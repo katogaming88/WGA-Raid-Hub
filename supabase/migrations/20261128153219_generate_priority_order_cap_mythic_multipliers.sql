@@ -2,8 +2,11 @@
 --
 -- On the Mythic list a raider with no version of the item scored x 1.15 and
 -- one with the Champion version x 1.07, so scores could pass 100. Only the
--- gaps between the multipliers change who wins, so the new numbers keep
--- today's order and read easier:
+-- gaps between the multipliers change who wins, so the new numbers stay
+-- close to today's order and read easier. Close calls can still flip: the
+-- Champion step is lighter, so when two raiders tie on every earlier sort
+-- key, a no-copy raider at 90 used to beat a Champion-copy raider at 96
+-- (103.5 to 102.7) and now loses to them (90.0 to 91.2).
 --
 --   no version of the item    1.15 -> 1.00
 --   has the Champion version  1.07 -> 0.95
