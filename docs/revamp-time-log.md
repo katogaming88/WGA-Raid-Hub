@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 64 h 32 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 68 h 22 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **240 h 11 m** |             |
+| **All revamp work**                | **244 h 1 m** |             |
 
 ### By area
 
@@ -32,7 +32,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 27 h 4 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 29 h 34 m | ~42 h |
+| Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -956,6 +957,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:32 AM-12:33 PM | #1579: Kat's call that #1593 waits on Russell's draft (assigned to him), then a loot import files each award under the season of its own date, leaves out non-gear and repeats, and returns what it left out; the new app's Import loot page lists them; PR #1957, CodeRabbit's review limit reached so the fresh-agent migration review ran at once (changes needed: real second copies, the boss spelling, an empty date) and its fixes; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1579) | 35 m | build, Kat decision | 331,000 | Tokens include the fresh-agent reviews (181,400). Kat's waits, 11:53 AM-12:11 PM (CodeRabbit) and 12:25-12:33 PM (merge), not counted. |
 | 12:33-1:21 PM | #1585: disenchants, bonus rolls, personal loot, transmog and pets stop counting in Suggest order and the loot reports (one rule in the database, the same as the new app's); the views ask the rule once per team and response so Loot pace stays fast; PR #1958, CodeRabbit's finding (Loot pace's Week 1) and the fresh-agent review fixed; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1585) | 30 m | build, Kat review | 260,800 | Tokens include the fresh-agent reviews (144,700). Kat's waits, 12:52-1:00 PM (CodeRabbit) and 1:09-1:20 PM (merge), not counted. |
 | 11:52 AM-1:22 PM | Addon (RCLootCouncil_PriorityLoot) #57-#61: each character's Great Vault; crests, upgrade caps and sparks (beta.4); priority data read from the Sync app's data addon (beta.5); a season's bonus roll history (beta.6); weekly character data shared with guildmates (beta.7); and the release setup: a [release X.Y.Z] in a PR title releases that version, and merge releases upload to CurseForge; addon #87 filed for the spark item ids | Phase 2: Before the new site goes live / Addon and Sync for cutover (addon #57-#61) | 1 h 20 m | build, Kat review | 395,100 | Kat's waits for merges and releases, 1:04-1:16 PM, not counted. |
+| 3:31-3:50 PM | #1200: the Mythic list's same-item multipliers capped at 1.0 / 0.95 / 0.75 (was 1.15 / 1.07 / 0.85); migration, Settings > Loot's numbers, database tests, generated docs, decision log, stamp 3.319.1, changelog, preflight (the rls failure was the known parallel deadlock, clean serially), these rows; the "/resume" summary before it is not counted | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1200) | 20 m | build | 114,100 | PR, reviews and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 
