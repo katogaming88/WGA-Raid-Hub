@@ -259,9 +259,9 @@ begin
       (role_mult
       -- Item-ownership multipliers stack on top, mythic and heroic branches
       -- are mutually exclusive since p_track is one or the other.
-      * case when p_track = 'Myth' and has_hero then 0.85 else 1.0 end
-      * case when p_track = 'Myth' and has_champ and not has_hero then 1.07 else 1.0 end
-      * case when p_track = 'Myth' and not has_hero and not has_champ then 1.15 else 1.0 end
+      * case when p_track = 'Myth' and has_hero then 0.75 else 1.0 end
+      * case when p_track = 'Myth' and has_champ and not has_hero then 0.95 else 1.0 end
+      -- No version of the item is x 1.0, so it needs no term (#1200).
       * case when p_track = 'Hero' and has_champ then 0.90 else 1.0 end
       -- Equipped-slot track steps: a weaker, independent signal from the
       -- same-item ones above -- "already itemized here," not "already owns

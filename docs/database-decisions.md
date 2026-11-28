@@ -4169,3 +4169,13 @@ Shipped: `20261128123627_loot_counts_one_rule.sql`.
 **Not here:** the RCLootCouncil export (`build_rclc_export()`) keeps its own rule with no list (every award counts), as #1561 left it.
 
 [Full discussion -> #1585](https://github.com/katogaming88/WGA-Raid-Hub/issues/1585).
+
+## #1200 -- the Mythic list's same-item multipliers stop at 1.0
+
+Shipped: `20261128153219_generate_priority_order_cap_mythic_multipliers.sql`.
+
+**The Mythic list's three same-item multipliers are now 1.0 / 0.95 / 0.75** (no version of the item / has the Champion version / has the Heroic version), where they were 1.15 / 1.07 / 0.85. Nothing on the list goes above 1 now, so a score never passes 100 from these and the table reads easier. Only the gaps between the multipliers change who wins, so the numbers stay close to today's order: a Heroic copy costs 25% against no copy (about 26% before) and a Champion copy costs 5% (about 7% before). Close calls can flip: with every earlier sort key tied, a no-copy raider at 90 beat a Champion-copy raider at 96 (103.5 to 102.7) and now loses (90.0 to 91.2; CodeRabbit on PR #1959). Keeping Heroic at 0.85 would have been a change in who wins, not a cleanup: a raider with the Heroic version and a base score of 9.0 would have beaten one with no version at 7.5.
+
+**Nothing else moves.** The Heroic list's Champion step (0.90), the equipped-slot steps (0.92 / 0.96) and the wishlist steps were already at or below 1. The "No Version" label still shows. Saved priority lists keep their old scores until an officer runs Suggest order again.
+
+[Full discussion -> #1200](https://github.com/katogaming88/WGA-Raid-Hub/issues/1200).

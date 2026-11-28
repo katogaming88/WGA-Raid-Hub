@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.319.1] - 2026-11-28
+
+### Backend
+
+- On the Mythic priority list, the same-item multipliers no longer go above 1 (#1200). A raider with no version of the item is x 1.0 (was 1.15), one with the Champion version x 0.95 (was 1.07), one with the Heroic version x 0.75 (was 0.85), so a score never passes 100 from them and the table is easier to read. Who wins is almost always the same: a Heroic copy costs a quarter against no copy (about 26% before), and a Champion copy costs 5% (about 7% before), so a close call between a Champion copy and none can now go the other way. The Heroic list, the equipped-slot steps and the wishlist steps are unchanged. Saved priority lists keep their old scores until an officer runs Suggest order again.
+
+### Project
+
+- New app: Settings > Loot shows the new Mythic numbers (1.0 / 0.95 / 0.75), and the database tests check them.
+- Time log rows for #1496, #1474, #1955, #1579, #1585, the addon session (#57-#61) and #1200.
+
 ## [3.319.0] - 2026-11-28
 
 ### Backend

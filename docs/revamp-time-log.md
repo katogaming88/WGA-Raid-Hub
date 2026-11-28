@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 64 h 32 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 68 h 22 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **240 h 11 m** |             |
+| **All revamp work**                | **244 h 1 m** |             |
 
 ### By area
 
@@ -32,7 +32,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 27 h 4 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 29 h 34 m | ~42 h |
+| Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -945,6 +946,18 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:37-9:48 PM | PR #1945 (#1473): preflight (one browser test needed the new report read in its harness), PR opened, screenshots; the row layout fixed from them (a long title collapsed into one letter a line, columns drifted between rows) | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1473) | 11 m | build | 45,000 | Kat's design review, 9:48-10:02 PM, not counted. |
 | 10:03-10:04 PM | PR #1945 (#1473): Kat's merge; cleanup, #1473's row out of #1487, totals re-summed, handoff | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1473) | 1 m | Kat review, build | 4,400 | |
 | 10:05-10:30 PM | #1496: Kat's call to close the pulls table (#1470 shipped it public, alt runs in it); team_raid_pulls() for the public chart and team_main_pulls() (#1938's matching, now shared with the card's rebuild), database tests, generated docs, RLS.md, decision log, stamp 3.315.0, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1496) | 25 m | build, Kat decision | 370,000 | Preflight, PR, reviews and merge not yet counted. |
+| 10:30-11:07 PM | PR #1946 (#1496): preflight and the PR opened; CodeRabbit's two findings (the sync's account could not run the shared pull matching, a same-team non-raider read no fights) fixed; the fresh-agent migration review (changes needed: every public call matched all of a team's pulls, so it now takes a boss) fixed and re-reviewed (approve); Kat's call to merge once approved and green, then the merge, cleanup, local database restored | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1496) | 20 m | build, Kat decision | 180,700 | Tokens include the fresh-agent reviews (137,300). Kat's waits, 10:38-10:49 PM (CodeRabbit) and 10:59-11:07 PM (checks), not counted. |
+
+### 2026-11-28
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:12-11:02 AM | #1474: each boss on the progression card opens its own pull chart page, built from the mockup Kat picked (data and tests first, then the hook, page, styles, route and the Home link), page tests and screenshots, PR #1947 opened; Kat's calls: the chart stops at the first kill, and hover text uses our own instant tooltip, never the browser's title (filed as its own issue); the dots' hover area fixed; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1474) | 35 m | build, Kat decision | 254,100 | Kat's design reviews, 10:31-10:39 and 10:50-10:59 AM, not counted. |
+| 11:02-11:28 AM | #1955: the progression card counts a killed boss's pulls up to its first kill, not every pull since (Nek'zali the Soulcoiler read 5 pulls and now reads 3); migration, tests, docs, PR #1956; CodeRabbit's review and the fresh-agent migration review; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1955) | 10 m | build, Kat review | 378,900 | Tokens include the fresh-agent review (120,100). Kat's waits, 11:09-11:16 AM (CodeRabbit) and 11:21-11:28 AM (merge), not counted. |
+| 11:32 AM-12:33 PM | #1579: Kat's call that #1593 waits on Russell's draft (assigned to him), then a loot import files each award under the season of its own date, leaves out non-gear and repeats, and returns what it left out; the new app's Import loot page lists them; PR #1957, CodeRabbit's review limit reached so the fresh-agent migration review ran at once (changes needed: real second copies, the boss spelling, an empty date) and its fixes; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1579) | 35 m | build, Kat decision | 331,000 | Tokens include the fresh-agent reviews (181,400). Kat's waits, 11:53 AM-12:11 PM (CodeRabbit) and 12:25-12:33 PM (merge), not counted. |
+| 12:33-1:21 PM | #1585: disenchants, bonus rolls, personal loot, transmog and pets stop counting in Suggest order and the loot reports (one rule in the database, the same as the new app's); the views ask the rule once per team and response so Loot pace stays fast; PR #1958, CodeRabbit's finding (Loot pace's Week 1) and the fresh-agent review fixed; Kat's merge | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1585) | 30 m | build, Kat review | 260,800 | Tokens include the fresh-agent reviews (144,700). Kat's waits, 12:52-1:00 PM (CodeRabbit) and 1:09-1:20 PM (merge), not counted. |
+| 11:52 AM-1:22 PM | Addon (RCLootCouncil_PriorityLoot) #57-#61: each character's Great Vault; crests, upgrade caps and sparks (beta.4); priority data read from the Sync app's data addon (beta.5); a season's bonus roll history (beta.6); weekly character data shared with guildmates (beta.7); and the release setup: a [release X.Y.Z] in a PR title releases that version, and merge releases upload to CurseForge; addon #87 filed for the spark item ids | Phase 2: Before the new site goes live / Addon and Sync for cutover (addon #57-#61) | 1 h 20 m | build, Kat review | 395,100 | Kat's waits for merges and releases, 1:04-1:16 PM, not counted. |
+| 3:31-3:50 PM | #1200: the Mythic list's same-item multipliers capped at 1.0 / 0.95 / 0.75 (was 1.15 / 1.07 / 0.85); migration, Settings > Loot's numbers, database tests, generated docs, decision log, stamp 3.319.1, changelog, preflight (the rls failure was the known parallel deadlock, clean serially), these rows; the "/resume" summary before it is not counted | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1200) | 20 m | build | 114,100 | PR, reviews and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

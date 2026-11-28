@@ -39,11 +39,11 @@ const RING_ITEM_ID = 8911;
 const OFFHAND_ITEM_ID = 8912;
 
 // A Myth-track generation for a candidate with no prior copy of the item
-// scores 100 * 1.15 ("No Version"); a Hero-track one scores 100 * 1.0.
+// scores 100 * 1.0 ("No Version"); a Hero-track one scores 100 * 1.0.
 // The slot steps multiply on top of those.
-const MYTH_GEN_NO_PENALTY = '115.0';
-const MYTH_GEN_MYTH_SLOT = '105.8'; // 115 * 0.92
-const MYTH_GEN_HERO_SLOT = '110.4'; // 115 * 0.96
+const MYTH_GEN_NO_PENALTY = '100.0';
+const MYTH_GEN_MYTH_SLOT = '92.0'; // 100 * 0.92
+const MYTH_GEN_HERO_SLOT = '96.0'; // 100 * 0.96
 const HERO_GEN_NO_PENALTY = '100.0';
 const HERO_GEN_MYTH_SLOT = '92.0'; // 100 * 0.92
 

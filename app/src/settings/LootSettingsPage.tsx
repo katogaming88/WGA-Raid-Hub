@@ -254,7 +254,7 @@ const PRIORITY_ROWS: [string, string][] = [
   ['DPS score', '50% performance · 50% attendance'],
   ['Healer and tank score', 'Attendance only'],
   ['Healers / tanks count at', '0.75× / 0.50×'],
-  ['Mythic list: no copy / has Champion / has Heroic', '1.15× / 1.07× / 0.85×'],
+  ['Mythic list: no copy / has Champion / has Heroic', '1.0× / 0.95× / 0.75×'],
   ['Heroic list: has Champion', '0.90×'],
   ['Tier tokens go first to raiders wearing', '1 › 0 › 3 › 2 › 4 pieces']
 ];
