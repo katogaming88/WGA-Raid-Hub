@@ -564,7 +564,7 @@ describe('Loot settings', () => {
     renderApp('/g/wga/t/phoenix/officer/settings/loot', officerHandlers({ from: lootRow(null) }));
     expect(await screen.findByRole('radio', { name: /Priority system/ })).toBeChecked();
     expect(screen.getByRole('heading', { name: 'How priority is worked out' })).toBeInTheDocument();
-    expect(screen.getByText('1.15× / 1.07× / 0.85×')).toBeInTheDocument();
+    expect(screen.getByText('1.0× / 0.95× / 0.75×')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Council with sims/ })).toBeDisabled();
   });
 
