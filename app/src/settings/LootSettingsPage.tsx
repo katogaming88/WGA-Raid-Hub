@@ -256,7 +256,7 @@ const PRIORITY_ROWS: [string, string][] = [
   ['Healers / tanks count at', '0.75× / 0.50×'],
   ['Mythic list: no copy / has Champion / has Heroic', '1.0× / 0.95× / 0.75×'],
   ['Heroic list: has Champion', '0.90×'],
-  ['Tier tokens go first to raiders wearing', '1 › 0 › 3 › 2 › 4 pieces']
+  ['Tier tokens go first to raiders wearing', '1 › 0 › 3 › 2 › 4 or 5 pieces']
 ];
 
 function PriorityCard() {

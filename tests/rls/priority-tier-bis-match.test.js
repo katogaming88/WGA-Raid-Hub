@@ -98,6 +98,31 @@ describe('generate_priority_order tier-token bis_match ranking', () => {
     });
   });
 
+  it('4 and 5 tier pieces tie, so the higher score goes first (#1201)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedTierToken(q);
+      for (const [id, pieces, score] of [
+        [241, 4, 80],
+        [242, 5, 90]
+      ]) {
+        await seedPlayer(q, { id, tierPiecesEquipped: pieces });
+        await q(
+          `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, $2, 'bis', '${SEASON}')`,
+          [id, TOKEN_ITEM_ID]
+        );
+        await q(
+          'insert into public.scoring (player_id, team_id, season, performance_score, attendance_score) values ($1, 1, $2, $3, $3)',
+          [id, SEASON, score]
+        );
+      }
+
+      const res = await generate(asUser, TOKEN_ITEM_ID);
+      const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
+      // Before #1201 the 4-piece raider went first whatever the score.
+      expect(idx(242)).toBeLessThan(idx(241));
+    });
+  });
+
   it('bis_match is a no-op on a non-tier item -- no tier_token_map row means the sidegrade tagger is unaffected', async () => {
     await withTxn(async ({ q, asUser }) => {
       // Seed Test Robe (item 2) has no tier_token_map row.
