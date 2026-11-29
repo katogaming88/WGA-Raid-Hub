@@ -50,7 +50,7 @@ begin
       perform 1 from public.players
        where team_id = v_open.team_id and archived_at is null
        order by id
-         for update;
+         for no key update;
 
       -- Signups closed by hand while this waited: nothing left to do.
       perform 1 from public.team_seasons where id = v_open.id and signups_open for update;

@@ -7,14 +7,22 @@
 -- removal reason left on record and no error.
 --
 -- Both ways of closing signups now hold every active character on the team
--- FOR UPDATE, lowest id first, right after the memberships and before the
--- plan is read. A Remove waits: a character ticked to archive is then already
--- archived, so the Remove stops on "already archived"; a character that stays
--- is then removed, as the officer meant. A Remove that got there first makes
--- the plan read differently, so a hand close refuses with "Read it again".
+-- FOR NO KEY UPDATE, lowest id first, right after the memberships and before
+-- the plan is read. A Remove waits: a character ticked to archive is then
+-- already archived, so the Remove stops on "already archived"; a character
+-- that stays is then removed, as the officer meant. A Remove that got there
+-- first makes the plan read differently, so a hand close refuses with "Read
+-- it again".
+--
+-- NO KEY UPDATE, not UPDATE: it blocks a Remove's update of the character
+-- but not the key-share check an insert into a table pointing at players
+-- makes (attendance, loot, RSVPs, lineups and the rest), so those writes do
+-- not wait on the close, and a lineup save holding its advisory lock never
+-- waits on a character (fresh-agent review on PR #1961).
 --
 -- Lock order is now: signups FOR UPDATE, memberships FOR SHARE, active
--- characters FOR UPDATE, the plan, the adds and archives, team_seasons last.
+-- characters FOR NO KEY UPDATE, the plan, the adds and archives,
+-- team_seasons last.
 -- The membership is still held before its character, the order every archive
 -- path takes (#1432). Only the new statement changes in each function.
 
@@ -65,7 +73,7 @@ begin
   perform 1 from public.players
    where team_id = p_team_id and archived_at is null
    order by id
-     for update;
+     for no key update;
 
   -- 3.
   v_plan := public.signup_promotion_plan(p_team_id, p_season);
@@ -163,7 +171,7 @@ begin
       perform 1 from public.players
        where team_id = v_open.team_id and archived_at is null
        order by id
-         for update;
+         for no key update;
 
       -- Signups closed by hand while this waited: nothing left to do.
       perform 1 from public.team_seasons where id = v_open.id and signups_open for update;

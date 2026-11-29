@@ -49,7 +49,7 @@ begin
   perform 1 from public.players
    where team_id = p_team_id and archived_at is null
    order by id
-     for update;
+     for no key update;
 
   -- 3.
   v_plan := public.signup_promotion_plan(p_team_id, p_season);
