@@ -3167,7 +3167,7 @@ Decided 2026-10-06 (#1342): closing signups archives the rostered raiders who di
 
 **`no_signup`, "Did not sign up"**, is the seventh removal reason, with the season's display name as the detail, in both checks, `archive_team_member()`, the current site's Remove list and the new app's.
 
-**Lock order:** the season's signups `FOR UPDATE`, then every membership on the team with an active character or a signup `FOR SHARE`, lowest id first, then the plan, then the adds and archives, then the `team_seasons` row. Every membership is held before any character, the order `archive_team_member()` takes (#1432). Not closed: a signup committed in the same instant by a caller that read signups as open stays pending after they close; it shows on the Projected Roster.
+**Lock order:** the season's signups `FOR UPDATE`, then every membership on the team with an active character or a signup `FOR SHARE`, lowest id first, then every active character on the team `FOR UPDATE`, lowest id first (#1607), then the plan, then the adds and archives, then the `team_seasons` row. Every membership is held before any character, the order `archive_team_member()` takes (#1432). Not closed: a signup committed in the same instant by a caller that read signups as open stays pending after they close; it shows on the Projected Roster.
 
 **Only the team leader and site admins** run either, as for opening signups.
 
@@ -4189,3 +4189,15 @@ Shipped: `20261128162416_generate_priority_order_tier_four_five_tie.sql`.
 **Only the tier step moves.** It is still the third sort key on a tier token list, after roster status (full, trial, bench) and whether the raider marked the token BiS (fresh-agent review on PR #1960). Saved priority lists keep their old order until an officer runs Suggest order again.
 
 [Full discussion -> #1201](https://github.com/katogaming88/WGA-Raid-Hub/issues/1201).
+
+## #1607 -- a Remove made while signups are closing waits for the close
+
+Shipped: `20261129084012_promote_season_signups_holds_characters.sql`.
+
+**Closing signups now holds every active character on the team `FOR UPDATE`**, lowest id first, right after the memberships and before the plan is read, in both `promote_season_signups()` and `close_started_season_signups()`. Before, both held the memberships `FOR SHARE`, the same hold a Remove (`archive_player()`) takes, so a Remove could land mid-close: on a character the plan keeps, the stays add (`add_signup_to_roster()`) brought it straight back, with the removal reason still on record and no error.
+
+**A Remove now waits.** A character ticked to archive is then already archived, so the Remove stops on "already archived"; a character that stays is then removed, as the officer meant. A Remove that got there first changes the plan, so a hand close refuses with "Read it again".
+
+**Order kept:** signups, memberships, characters, the plan, the adds and archives, `team_seasons` last. The membership is still held before its character, the order every archive path takes (#1432), and the characters sit before `team_seasons` in both functions, so a hand close and the automatic close still wait for each other instead of deadlocking.
+
+[Full discussion -> #1607](https://github.com/katogaming88/WGA-Raid-Hub/issues/1607).

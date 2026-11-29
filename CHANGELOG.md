@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.319.3] - 2026-11-29
+
+### Backend
+
+- A Remove on the Roster tab made in the same moment signups close is no longer quietly undone (#1607). Closing signups, by the team leader or automatically when the season starts, now holds every character on the roster until it finishes, so a Remove waits for it: a character ticked to archive is already gone, and one that stays is then removed, as the officer meant.
+
+### Project
+
+- A database test checks that closing signups holds every roster character, and the time log row for #1607.
+
 ## [3.319.2] - 2026-11-28
 
 ### Backend

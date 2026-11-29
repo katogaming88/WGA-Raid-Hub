@@ -45,6 +45,12 @@ begin
    order by tm.id
      for share;
 
+  -- 2b. Every active character, after its membership (#1607).
+  perform 1 from public.players
+   where team_id = p_team_id and archived_at is null
+   order by id
+     for update;
+
   -- 3.
   v_plan := public.signup_promotion_plan(p_team_id, p_season);
   if md5(v_plan::text) is distinct from p_expected then
