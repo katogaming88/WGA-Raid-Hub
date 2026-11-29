@@ -98,30 +98,39 @@ describe('generate_priority_order tier-token bis_match ranking', () => {
     });
   });
 
-  it('4 and 5 tier pieces tie, so the higher score goes first (#1201)', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedTierToken(q);
-      for (const [id, pieces, score] of [
-        [241, 4, 80],
-        [242, 5, 90]
-      ]) {
-        await seedPlayer(q, { id, tierPiecesEquipped: pieces });
-        await q(
-          `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, $2, 'bis', '${SEASON}')`,
-          [id, TOKEN_ITEM_ID]
-        );
-        await q(
-          'insert into public.scoring (player_id, team_id, season, performance_score, attendance_score) values ($1, 1, $2, $3, $3)',
-          [id, SEASON, score]
-        );
-      }
+  // Both score orders, so the tie is shown and not just 5 before 4.
+  for (const [fourScore, fiveScore] of [
+    [80, 90],
+    [90, 80]
+  ]) {
+    it(`4 and 5 tier pieces tie, so the higher score goes first (#1201): 4 at ${fourScore}, 5 at ${fiveScore}`, async () => {
+      await withTxn(async ({ q, asUser }) => {
+        await seedTierToken(q);
+        for (const [id, pieces, score] of [
+          [241, 4, fourScore],
+          [242, 5, fiveScore]
+        ]) {
+          await seedPlayer(q, { id, tierPiecesEquipped: pieces });
+          await q(
+            `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, $2, 'bis', '${SEASON}')`,
+            [id, TOKEN_ITEM_ID]
+          );
+          await q(
+            'insert into public.scoring (player_id, team_id, season, performance_score, attendance_score) values ($1, 1, $2, $3, $3)',
+            [id, SEASON, score]
+          );
+        }
 
-      const res = await generate(asUser, TOKEN_ITEM_ID);
-      const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
-      // Before #1201 the 4-piece raider went first whatever the score.
-      expect(idx(242)).toBeLessThan(idx(241));
+        const res = await generate(asUser, TOKEN_ITEM_ID);
+        const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
+        expect(idx(241)).toBeGreaterThanOrEqual(0);
+        expect(idx(242)).toBeGreaterThanOrEqual(0);
+        // Before #1201 the 4-piece raider went first whatever the score.
+        const [first, second] = fiveScore > fourScore ? [242, 241] : [241, 242];
+        expect(idx(first)).toBeLessThan(idx(second));
+      });
     });
-  });
+  }
 
   it('bis_match is a no-op on a non-tier item -- no tier_token_map row means the sidegrade tagger is unaffected', async () => {
     await withTxn(async ({ q, asUser }) => {
