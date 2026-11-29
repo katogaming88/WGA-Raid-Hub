@@ -302,6 +302,19 @@ describe('promote_season_signups()', () => {
       expect(await rowLockModes(q, 'season_signups', s.signups.skipped)).toContain('For Update');
     });
   });
+
+  // A Remove landing mid-promotion waits instead of being undone by the
+  // stays add (#1607): every active character is held before the plan is read.
+  it('holds the active characters on the team, so a Remove waits for it to finish', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await scene(q);
+      const p = await preview(asUser, s.team.leader.uid, s);
+      await promote(asUser, s.team.leader.uid, s, p.expected, []);
+      // The kept non-signer's character: only the new hold reaches it. (A
+      // stays character is rewritten by its add, so its row shows the add.)
+      expect(await rowLockModes(q, 'players', s.ids.quietId)).toContain('For No Key Update');
+    });
+  });
 });
 
 describe('"Did not sign up" (no_signup)', () => {
