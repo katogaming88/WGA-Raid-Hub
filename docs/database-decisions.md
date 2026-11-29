@@ -4186,6 +4186,6 @@ Shipped: `20261128162416_generate_priority_order_tier_four_five_tie.sql`.
 
 **The tier step now orders raiders 1, 0, 3, 2, then 4 or 5 pieces tied**, where 5 used to come after 4. Both already have the 2-piece and 4-piece bonuses, and most raiders stop at 4 and wear something else in the fifth slot, so a 5-piece raider is no more done than a 4-piece one. When they tie, the next checks decide (loot already lined up, then the score): a 5-piece raider at 9.0 now goes before a 4-piece raider at 8.0, where before the 4-piece raider went first whatever the score.
 
-**Only the tier step moves.** It is still the second sort key on a tier token list, after whether the raider marked the token BiS. Saved priority lists keep their old order until an officer runs Suggest order again.
+**Only the tier step moves.** It is still the third sort key on a tier token list, after roster status (full, trial, bench) and whether the raider marked the token BiS (fresh-agent review on PR #1960). Saved priority lists keep their old order until an officer runs Suggest order again.
 
 [Full discussion -> #1201](https://github.com/katogaming88/WGA-Raid-Hub/issues/1201).
