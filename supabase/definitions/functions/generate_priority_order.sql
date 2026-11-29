@@ -229,8 +229,8 @@ begin
           when 0 then 2
           when 3 then 3
           when 2 then 4
-          when 4 then 5
-          else 6
+          -- 4 and 5 pieces tie (#1201): both have the 4-piece bonus.
+          else 5
         end
       end as tier_rank,
       avg_existing_rank,

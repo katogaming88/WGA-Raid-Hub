@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.319.2] - 2026-11-28
+
+### Backend
+
+- On a tier token priority list, raiders wearing 4 and 5 tier pieces now tie (#1201). Both already have the 4-piece bonus, so the next checks decide between them: loot already lined up, then the score. A 5-piece raider at 9.0 now goes before a 4-piece raider at 8.0, where before the 4-piece raider always went first. The order is otherwise unchanged (1, 0, 3, 2, then 4 or 5 pieces). Saved priority lists keep their old order until an officer runs Suggest order again.
+
+### Project
+
+- New app: Settings > Loot says tier tokens go to raiders wearing 1 › 0 › 3 › 2 › 4 or 5 pieces, and a database test checks the tie.
+- Time log row for #1201, and the review and merge for #1200.
+
 ## [3.319.1] - 2026-11-28
 
 ### Backend
