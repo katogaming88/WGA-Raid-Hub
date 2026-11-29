@@ -4203,3 +4203,17 @@ Shipped: `20261129084012_promote_season_signups_holds_characters.sql`.
 **Order kept:** signups, memberships, characters, the plan, the adds and archives, `team_seasons` last. The membership is still held before its character, the order every archive path takes (#1432), and the characters sit before `team_seasons` in both functions, so a hand close and the automatic close still wait for each other instead of deadlocking.
 
 [Full discussion -> #1607](https://github.com/katogaming88/WGA-Raid-Hub/issues/1607).
+
+## #1933 -- every raid night shows the Boss Groups, however far out
+
+Shipped: `20261129153642_raid_night_from_groups.sql`.
+
+**A night nobody has filled shows the groups as they are now, and writes nothing.** A night gets its own lineup rows only when the hourly fill reaches it (a week ahead) or an officer edits it. The new app showed every other night as "not planned yet", so an officer who saved Boss Groups and opened a night two weeks out saw an empty lineup (an officer on Sandbox, 2026-11-26). `raid_night_from_groups()` returns what `fill_raid_night()` would write for one half of the night, and the app shows that when the night has no rows. Saving the groups changes those nights at once, since they are read from the groups each time; nights already filled follow as before (`confirmed_at` null).
+
+**The first edit fills the night first.** Every write to a night from the lineup page (a save for that night, a save for every night after, the pull order, a skip) calls `plan_raid_night()` before it, so what the officer saw is what gets saved and the stale checks compare against it. On a night already filled that call does nothing. The "This night isn't planned yet" page and its Fill from the groups button are gone.
+
+**A read function, not filling every night ahead.** Filling nights further out would still leave some night empty (an undated season has no end), and would write rows nobody asked for. Reading in the app alone was not possible: the team's pull order (`team_boss_order`) is not readable by the site. The function's selects mirror `fill_raid_night()`'s, so a change to how a night fills changes both; on Sandbox's prod-backup data, two weeks out, the two gave the same 10 bosses and 33 places.
+
+**Not closed:** the fill skips a night for an hour when an alt in the groups is being removed at that instant (`for key share nowait`). A save landing in that instant adds only the edited boss, and the rest of that half stays unfilled; the officer puts the others back by hand. Rare, as it was for the old Fill button.
+
+[Full discussion -> #1933](https://github.com/katogaming88/WGA-Raid-Hub/issues/1933).

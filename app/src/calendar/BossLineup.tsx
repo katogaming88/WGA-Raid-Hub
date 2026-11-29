@@ -69,7 +69,6 @@ import {
   lineupKey,
   useLineupRoleTargets,
   useNightPlan,
-  usePlanNight,
   useSaveGroups,
   useSaveNight,
   useRaiderOrder,
@@ -205,15 +204,9 @@ function Lineup({
   const saveOrder = useSaveOrder(team.id, night.date, half);
   const saveRaiders = useSaveRaiderOrder(team.id);
   const queryClient = useQueryClient();
-  const planNight = usePlanNight(team.id, night.date);
   const skip = useSkipBoss(team.id, night.date, half);
   const busy =
-    saveNight.isPending ||
-    saveGroups.isPending ||
-    saveOrder.isPending ||
-    saveRaiders.isPending ||
-    planNight.isPending ||
-    skip.isPending;
+    saveNight.isPending || saveGroups.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
 
   const season = seasonOn(seasons, night.date);
   const planned = plan.bosses.length > 0;
@@ -287,7 +280,6 @@ function Lineup({
 
   if (!raids.length) {
     const seasonBosses = encounters.filter((e) => e.zone.season === season);
-    const hasGroups = groups.some((g) => seasonBosses.some((e) => e.id === g.encounter_id));
     if (!seasonBosses.length) {
       return (
         <p className="card calendar-note">
@@ -297,34 +289,6 @@ function Lineup({
     }
     if (!canEdit) {
       return <p className="card calendar-note">Your officers haven’t set the boss lineup for this night yet.</p>;
-    }
-    if (hasGroups) {
-      return (
-        <section className="card lineup-empty" aria-labelledby="lineup-empty-title">
-          <h2 id="lineup-empty-title">This night isn’t planned yet.</h2>
-          <p className="text-muted">
-            Each raid night is filled from the boss groups automatically about a week ahead. You can fill this one now
-            and change it from there. Bench raiders start out on every boss.
-          </p>
-          <button
-            type="button"
-            className="button button-primary"
-            disabled={busy}
-            onClick={() =>
-              planNight.mutate(null, {
-                onSuccess: (n) => announce('success', `Filled ${plural(n, 'boss', 'bosses')} from their groups.`)
-              })
-            }
-          >
-            {planNight.isPending ? 'Filling…' : 'Fill from the groups'}
-          </button>
-          {planNight.isError && (
-            <p className="form-error" role="alert">
-              That did not fill: {planNight.error.message}
-            </p>
-          )}
-        </section>
-      );
     }
     return (
       <section className="card lineup-empty" aria-labelledby="lineup-empty-title">

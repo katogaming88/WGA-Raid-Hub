@@ -76,6 +76,7 @@ function handlers(
   return seededHandlers({
     session: fakeSession({ battlenet: 'A#1', discord: { id: 'd', name: 'Ana' } }),
     rpc(name, args) {
+      if (name === 'raid_night_from_groups') return { data: { bosses: [], places: [] } };
       if (name === 'current_discord_id') return { data: 'discord-ana' };
       if (name === 'resolve_person') return { data: who(role) };
       if (name === 'team_rsvp_answers') return { data: [] };

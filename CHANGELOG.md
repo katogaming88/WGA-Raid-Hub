@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.320.0] - 2026-11-29
+
+### Backend
+
+- A new read, `raid_night_from_groups()`, gives what filling a raid night from the Boss Groups would put on it, without writing anything (#1933). The team's raiders and officers can read it, as they read a filled night.
+
+### Project
+
+- New app: every raid night's Boss lineup shows the current Boss Groups, however far out the night is, for raiders and officers (#1933). Before, only nights in the coming week did, and a night further out read "This night isn't planned yet" with a Fill from the groups button, so an officer who saved the groups and looked two weeks ahead thought they had not saved. Saving the groups now changes every night nobody has adjusted. The first change an officer makes to a night fills it from the groups and saves it, and from then on that night keeps its own lineup, as before. The "not planned yet" page and its button are gone, and the Help guide and its picture say so.
+- Database and app tests for it, and time log rows for #1607's review and merge and for #1933.
+
 ## [3.319.3] - 2026-11-29
 
 ### Backend

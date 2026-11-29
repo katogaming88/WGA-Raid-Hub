@@ -265,12 +265,25 @@ export function useNightPlan(teamId: number, date: string, plan: Plan) {
     ]);
     const error = bosses.error ?? places.error;
     if (error) return { data: null, error };
-    return {
-      data: { bosses: (bosses.data ?? []) as NightBossRow[], places: (places.data ?? []) as PlaceRow[] },
-      error: null
-    };
+    if (bosses.data?.length) {
+      return {
+        data: { bosses: bosses.data as NightBossRow[], places: (places.data ?? []) as PlaceRow[] },
+        error: null
+      };
+    }
+    // A night nobody has filled yet shows the groups as they are now (#1933):
+    // what filling it would write, read without writing. Every save below
+    // fills it first, so what was shown is what gets saved.
+    const groups = await client.rpc('raid_night_from_groups', { p_team_id: teamId, p_raid_date: date, p_plan: plan });
+    if (groups.error) return { data: null, error: groups.error };
+    return { data: groups.data as unknown as NightPlan, error: null };
   });
 }
+
+// Fills a night nobody has filled yet from the groups, as the page shows it,
+// before the first write to it; a night already filled is left alone.
+const fillFirst = async (client: Client, teamId: number, date: string) =>
+  (await client.rpc('plan_raid_night', { p_team_id: teamId, p_raid_date: date })).error;
 
 // The team's usual group for every boss, with each raider's name so the Boss
 // groups page can name someone who left the roster but is still in a group.
@@ -335,8 +348,10 @@ async function saveEach(
 // so two officers on different bosses never get in each other's way.
 export function useSaveNight(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<SaveResult, BossSave[]>(
-    (client, saves) =>
-      saveEach(saves, (s) =>
+    async (client, saves) => {
+      const error = await fillFirst(client, teamId, date);
+      if (error) return { data: null, error };
+      return saveEach(saves, (s) =>
         client.rpc('set_raid_night_lineup', {
           p_team_id: teamId,
           p_raid_date: date,
@@ -347,7 +362,8 @@ export function useSaveNight(teamId: number, date: string, plan: Plan) {
           p_expected_picks: s.expectedPicks,
           p_plan: plan
         })
-      ),
+      );
+    },
     { key: ['save-night', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
@@ -361,6 +377,8 @@ export type GroupSave = { night: BossSave[]; groups: BossSave[] };
 export function useSaveGroups(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<SaveResult, GroupSave>(
     async (client, s) => {
+      const error = await fillFirst(client, teamId, date);
+      if (error) return { data: null, error };
       const night = await saveEach(s.night, (b) =>
         client.rpc('set_raid_night_lineup', {
           p_team_id: teamId,
@@ -465,6 +483,8 @@ export type OrderSave = { order: number[]; expected: number[]; everyNight: boole
 export function useSaveOrder(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<null, OrderSave>(
     async (client, s) => {
+      const unfilled = await fillFirst(client, teamId, date);
+      if (unfilled) return { data: null, error: unfilled };
       const { error } = await client.rpc('set_raid_night_boss_order', {
         p_team_id: teamId,
         p_raid_date: date,
@@ -479,25 +499,20 @@ export function useSaveOrder(teamId: number, date: string, plan: Plan) {
   );
 }
 
-// Fills a night from the groups now rather than waiting for the nightly job.
-export function usePlanNight(teamId: number, date: string) {
-  return useSupabaseMutation<number, null>(
-    (client) => client.rpc('plan_raid_night', { p_team_id: teamId, p_raid_date: date }),
-    { key: ['plan-night', teamId], refreshes: [lineupKey(teamId)] }
-  );
-}
-
 // "Skip" takes a boss off the night; "Put back" refills it from its group.
 export function useSkipBoss(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<undefined, { encounterId: number; skipped: boolean }>(
-    (client, s) =>
-      client.rpc('set_raid_night_boss_skipped', {
+    async (client, s) => {
+      const error = await fillFirst(client, teamId, date);
+      if (error) return { data: undefined, error };
+      return client.rpc('set_raid_night_boss_skipped', {
         p_team_id: teamId,
         p_raid_date: date,
         p_encounter_id: s.encounterId,
         p_skipped: s.skipped,
         p_plan: plan
-      }),
+      });
+    },
     { key: ['skip-boss', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
