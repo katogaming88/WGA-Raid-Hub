@@ -366,8 +366,7 @@ export function OfficerRecordWarning({ name, mark }: { name: string; mark: Welco
       <strong>
         {name} was an officer when {mark.marked_by ?? 'an officer'} marked them not welcome back:
       </strong>{' '}
-      {mark.why_not}
-      {mark.welcome_back && ' They have since been welcomed back.'} You can still go ahead.
+      “{mark.why_not}”{mark.welcome_back && ' They have since been welcomed back.'} You can still go ahead.
     </p>
   );
 }
