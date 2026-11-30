@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-11-30 -- Each team sets how much each attendance mark counts (#1525)
+
+Shipped: 20261130105355_attendance_shares.sql
+
+- **One row per team, date and mark in `team_attendance_shares`**, a share from 0 to 1. Every save writes a full set of eight dated today in Eastern time; a second save the same day replaces it. Each team starts with a set dated 2000-01-01 holding the old fixed numbers (Present, Bench, Medical Leave, Extended Leave 100%, Late with notice 90%, Excused 80%, Late without notice 50%, No Show 0%), so nothing moves when this lands. A new team gets that set from a trigger on `teams`, whichever function makes it.
+- **The team picks what a change does** (Kat, 2026-11-22): `team_settings.config.attendanceShares`, `recount` (the default and the old behavior: every night by the newest set) or `from_change` (each night by the newest set dated on or before it). A config key beside `attendanceTentative` rather than a column, since that is where the attendance choices live.
+- **`attendance_share(team, status, date)` is the one rule in the database**; `commit_attendance_scores()` now asks it per night instead of a fixed `case`. The app has the same rule in `shareFor()` for My profile, the Roster and the close-season snapshot. Not on Roster and a blank status still count for nothing.
+- **Anyone reads the shares**, as anyone reads attendance: the public profile works its percentage out from them. Written only through `set_team_attendance_shares()`, by whoever can change the Tentative choice (`promote_assistants`, the team's officers) or a site admin.
+- **The current site keeps its fixed numbers** (it is frozen); only the scores it commits move, through the database.
+- **Team setup:** a new team's settings open on the shares, and the new-guild page links to them.
+
+[Full discussion -> #1525](https://github.com/katogaming88/WGA-Raid-Hub/issues/1525).
+
+---
+
 ## 2026-11-30 -- Welcome back? on removal (#1500)
 
 Shipped: 20261130090255_welcome_back.sql

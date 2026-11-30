@@ -2688,6 +2688,10 @@
         {
           "name": "teams_seed_team_recruiting",
           "def": "CREATE TRIGGER teams_seed_team_recruiting AFTER INSERT ON public.teams FOR EACH ROW EXECUTE FUNCTION seed_team_recruiting()"
+        },
+        {
+          "name": "teams_seed_attendance_shares",
+          "def": "CREATE TRIGGER teams_seed_attendance_shares AFTER INSERT ON public.teams FOR EACH ROW EXECUTE FUNCTION seed_team_attendance_shares()"
         }
       ]
     },
@@ -16287,6 +16291,91 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.team_attendance_shares",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "effective_from",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "share",
+          "type": "numeric(4,3)",
+          "nullable": false
+        }
+      ],
+      "indexes": [
+        {
+          "name": "team_attendance_shares_pkey",
+          "def": "CREATE UNIQUE INDEX team_attendance_shares_pkey ON public.team_attendance_shares USING btree (team_id, effective_from, status)",
+          "table": "public.team_attendance_shares",
+          "columns": [
+            "team_id",
+            "effective_from",
+            "status"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "team_attendance_shares_share_check",
+          "type": "CHECK",
+          "def": "CHECK (((share \u003e= (0)::numeric) AND (share \u003c= (1)::numeric)))",
+          "table": "public.team_attendance_shares",
+          "referenced_table": "",
+          "columns": [
+            "share"
+          ]
+        },
+        {
+          "name": "team_attendance_shares_status_check",
+          "type": "CHECK",
+          "def": "CHECK ((status = ANY (ARRAY['Present'::text, 'Bench'::text, 'Medical Leave'::text, 'Extended Leave'::text, 'Excused'::text, 'Late (with notice)'::text, 'Late (no notice)'::text, 'No Show'::text])))",
+          "table": "public.team_attendance_shares",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "team_attendance_shares_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE",
+          "table": "public.team_attendance_shares",
+          "referenced_table": "public.teams",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_attendance_shares_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id, effective_from, status)",
+          "table": "public.team_attendance_shares",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "effective_from",
+            "status"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -18902,6 +18991,19 @@
       ],
       "parent_cardinality": "zero_or_one",
       "def": "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.team_attendance_shares",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.teams",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -20763,6 +20865,24 @@
       "name": "public.mark_not_welcome_back",
       "return_type": "void",
       "arguments": "p_team_id integer, p_team_member_id integer, p_why_not text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.seed_team_attendance_shares",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.attendance_share",
+      "return_type": "numeric",
+      "arguments": "p_team_id integer, p_status text, p_raid_date date",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_team_attendance_shares",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_shares jsonb, p_mode text",
       "type": "FUNCTION"
     }
   ],

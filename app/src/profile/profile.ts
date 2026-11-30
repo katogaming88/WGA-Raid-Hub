@@ -31,8 +31,9 @@ export function currentSeason(seasons: SeasonRow[], today = easternToday()): Sea
 
 export type AttendanceRow = { raid_date: string; status: string | null; report_excluded: boolean };
 
-// How much each status counts toward attendance. Not on Roster, and a night
-// with no status yet, do not count at all.
+// How much each status counts toward attendance, before a team sets its own
+// (#1525): every team starts on these. Not on Roster, and a night with no
+// status yet, do not count at all.
 export const ATTENDANCE_WEIGHTS: Record<string, number> = {
   Present: 1,
   Bench: 1,
@@ -44,6 +45,23 @@ export const ATTENDANCE_WEIGHTS: Record<string, number> = {
   'No Show': 0
 };
 
+// A team's shares (#1525): every set it has saved, newest first, and whether
+// a change recounts the season (every night by the newest set) or applies
+// from the change on (each night by the set in force on its date).
+export type ShareMode = 'recount' | 'from_change';
+export type AttendanceShares = { mode: ShareMode; sets: { from: string; shares: Record<string, number> }[] };
+
+export const DEFAULT_SHARES: AttendanceShares = {
+  mode: 'recount',
+  sets: [{ from: '2000-01-01', shares: ATTENDANCE_WEIGHTS }]
+};
+
+export function shareFor(shares: AttendanceShares, status: string, date: string): number {
+  const set =
+    shares.mode === 'recount' ? shares.sets[0] : (shares.sets.find((s) => s.from <= date) ?? shares.sets.at(-1));
+  return set?.shares[status] ?? 0;
+}
+
 const FLAGGED = new Set(['No Show', 'Excused', 'Late (with notice)', 'Late (no notice)']);
 
 const inWindow = (date: string, start: string | null, end: string | null) =>
@@ -51,7 +69,12 @@ const inWindow = (date: string, start: string | null, end: string | null) =>
 
 export type Attendance = { pct: number; flagged: { date: string; status: string }[] };
 
-export function attendance(rows: AttendanceRow[], season: SeasonWindow, joinDate: string | null): Attendance {
+export function attendance(
+  rows: AttendanceRow[],
+  season: SeasonWindow,
+  joinDate: string | null,
+  shares: AttendanceShares = DEFAULT_SHARES
+): Attendance {
   const nights = rows.filter((r) => !r.report_excluded);
   // The percentage starts at the later of the season start and the join date,
   // so nights before someone joined never count against them.
@@ -60,8 +83,9 @@ export function attendance(rows: AttendanceRow[], season: SeasonWindow, joinDate
     (r) => r.status && r.status !== 'Not on Roster' && inWindow(r.raid_date, from, season.end)
   );
   const pct = counted.length
-    ? Math.round((counted.reduce((sum, r) => sum + (ATTENDANCE_WEIGHTS[r.status!] ?? 0), 0) / counted.length) * 1000) /
-      10
+    ? Math.round(
+        (counted.reduce((sum, r) => sum + shareFor(shares, r.status!, r.raid_date), 0) / counted.length) * 1000
+      ) / 10
     : 100;
   const flagged = nights
     .filter((r) => r.status && FLAGGED.has(r.status) && inWindow(r.raid_date, season.start, season.end))

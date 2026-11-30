@@ -34,10 +34,11 @@ export function NewTeamDialog({
       { name: trimmed },
       {
         onSuccess: (rows) => {
-          announce('success', `${trimmed} added. You are its team leader.`);
+          announce('success', `${trimmed} added. You are its team leader. Look over how attendance marks count.`);
           onClose();
           const key = rows[0]?.team_key;
-          if (key) navigate(`/g/${guildKey}/t/${key}`);
+          // #1525: a new team starts with the usual shares; its settings open on them to look over.
+          if (key) navigate(`/g/${guildKey}/t/${key}/officer/settings#attendance-shares`);
         }
       }
     );

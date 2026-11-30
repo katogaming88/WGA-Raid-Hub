@@ -2,7 +2,15 @@
 // the component so the rules (who is listed, in what order, how item level is
 // worked out) are tested without rendering.
 
-import { attendance, seasonLoot, type AttendanceRow, type LootRow, type SeasonWindow } from '../profile/profile';
+import {
+  attendance,
+  DEFAULT_SHARES,
+  seasonLoot,
+  type AttendanceRow,
+  type AttendanceShares,
+  type LootRow,
+  type SeasonWindow
+} from '../profile/profile';
 import type { NameRow } from './names';
 
 export type Role = 'Tank' | 'Heal' | 'Melee' | 'Ranged';
@@ -387,7 +395,8 @@ export function officerStats(
   attendanceRows: (AttendanceRow & { player_id: number | null })[],
   lootRows: (LootRow & { player_id: number | null })[],
   season: SeasonWindow,
-  earlierOwner: Map<number, number> = new Map()
+  earlierOwner: Map<number, number> = new Map(),
+  shares: AttendanceShares = DEFAULT_SHARES
 ): Map<number, OfficerStats> {
   const nights = new Map<number, AttendanceRow[]>();
   for (const row of attendanceRows)
@@ -404,7 +413,7 @@ export function officerStats(
     players.map((p) => [
       p.id,
       {
-        attendancePct: attendance(nights.get(p.id) ?? [], season, p.join_date ?? null).pct,
+        attendancePct: attendance(nights.get(p.id) ?? [], season, p.join_date ?? null, shares).pct,
         items: seasonLoot(loot.get(p.id) ?? [], season).count
       }
     ])

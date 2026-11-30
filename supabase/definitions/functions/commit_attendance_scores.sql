@@ -18,16 +18,7 @@ begin
 
   with weighted as (
     select a.player_id, a.raid_date,
-           case a.status
-             when 'Present' then 1.0
-             when 'Bench' then 1.0
-             when 'Medical Leave' then 1.0
-             when 'Extended Leave' then 1.0
-             when 'Excused' then 0.8
-             when 'Late (with notice)' then 0.9
-             when 'Late (no notice)' then 0.5
-             when 'No Show' then 0.0
-           end as weight
+           public.attendance_share(p_team_id, a.status, a.raid_date) as weight
     from public.attendance a
     where a.team_id = p_team_id
       and a.report_excluded = false

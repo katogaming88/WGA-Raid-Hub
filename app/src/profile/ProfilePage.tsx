@@ -19,6 +19,7 @@ import {
 } from './profile';
 import {
   useAttendance,
+  useAttendanceShares,
   useCurrentSeason,
   useEquippedGear,
   useLoot,
@@ -362,6 +363,8 @@ function Profile({
 }) {
   const season = useCurrentSeason(teamId);
   const attendanceRows = useAttendance(attendanceOf ?? player.id);
+  // The team's own shares for each mark (#1525).
+  const shares = useAttendanceShares(teamId);
   const loot = useLoot(player.id);
   const gear = useEquippedGear(player.id);
   // Officers read every request; a raider reads their own (20260914201423).
@@ -397,8 +400,8 @@ function Profile({
   const itemLevel = gear.isSuccess ? equippedItemLevel(gear.data.rows) : null;
   // A new person has no nights yet, rather than full credit.
   const attend =
-    attendanceOf !== null && season.isSuccess && attendanceRows.isSuccess
-      ? attendance(attendanceRows.data, season.data, player.join_date)
+    attendanceOf !== null && season.isSuccess && attendanceRows.isSuccess && shares.isSuccess
+      ? attendance(attendanceRows.data, season.data, player.join_date, shares.data)
       : null;
   const allLoot = bothQueries(loot, earlier);
   const combinedLoot = allLoot.isSuccess
@@ -537,12 +540,12 @@ function Profile({
                   <h2 id="attendance-title" className="card-title">
                     Attendance
                   </h2>
-                  <DataState query={bothQueries(season, attendanceRows)} label="attendance">
-                    {([s, rows]) =>
+                  <DataState query={bothQueries(bothQueries(season, attendanceRows), shares)} label="attendance">
+                    {([[s, rows], teamShares]) =>
                       attendanceOf === null ? (
                         <p className="text-muted card-note">Counts from when it joins the roster.</p>
                       ) : (
-                        <AttendanceCard attend={attendance(rows, s, player.join_date)} />
+                        <AttendanceCard attend={attendance(rows, s, player.join_date, teamShares)} />
                       )
                     }
                   </DataState>

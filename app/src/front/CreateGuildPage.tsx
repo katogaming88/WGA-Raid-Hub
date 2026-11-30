@@ -164,13 +164,17 @@ function CreateForm() {
         <h2 className="section-title">Your guild is ready</h2>
         <p>
           You’re the leader of {fields.teamName.trim() || fields.name.trim()}. Next, make an invite link so your raiders
-          can join.
+          can join, and look over how much each attendance mark counts.
         </p>
         <Link
           className="button button-primary"
           to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#invite-link`}
         >
           Make an invite link
+        </Link>{' '}
+        {/* #1525: the team starts with the usual shares; this is the step to look at them. */}
+        <Link className="button" to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#attendance-shares`}>
+          How attendance counts
         </Link>
       </section>
     );

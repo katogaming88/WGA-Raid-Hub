@@ -912,3 +912,69 @@ describe('Attendance: a Tentative no-show (#1846)', () => {
     await expect.poll(() => calls).toEqual([{ p_team_id: 1, p_status: null }]);
   });
 });
+
+describe('Attendance: how each mark counts (#1525)', () => {
+  it("shows the team's shares, labels Tentative's choices with them, and saves a change with its mode", async () => {
+    const calls: unknown[] = [];
+    const set = (from: string, excused: number) =>
+      [
+        ['Present', 1],
+        ['Bench', 1],
+        ['Medical Leave', 1],
+        ['Extended Leave', 1],
+        ['Excused', excused],
+        ['Late (with notice)', 0.9],
+        ['Late (no notice)', 0.5],
+        ['No Show', 0]
+      ].map(([status, share]) => ({ effective_from: from, status, share }));
+    renderApp(
+      '/g/wga/t/phoenix/officer/settings',
+      officerHandlers({
+        from: (read) =>
+          read.table === 'team_attendance_shares'
+            ? { data: [...set('2026-11-01', 0.6), ...set('2000-01-01', 0.8)] }
+            : read.table === 'team_settings'
+              ? { data: { mode: 'from_change' } }
+              : read.table === 'raid_zones'
+                ? { data: [] }
+                : undefined,
+        rpc: (name, args) => {
+          if (name === 'set_team_attendance_shares') {
+            calls.push(args);
+            return { data: null };
+          }
+          return undefined;
+        }
+      })
+    );
+    const excused = (await screen.findByLabelText('Excused')) as HTMLInputElement;
+    expect(excused.value).toBe('60');
+    expect(screen.getByRole('radio', { name: /From the change on/ })).toBeChecked();
+    const tentative = screen.getByLabelText("Said Tentative, then wasn't in the log") as HTMLSelectElement;
+    expect([...tentative.options].map((o) => o.textContent)).toContain('Excused (60%)');
+
+    await userEvent.clear(excused);
+    await userEvent.type(excused, '100');
+    await userEvent.click(screen.getByRole('radio', { name: /Recount the season/ }));
+    const card = excused.closest('.settings-card') as HTMLElement;
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await expect
+      .poll(() => calls)
+      .toEqual([
+        {
+          p_team_id: 1,
+          p_mode: 'recount',
+          p_shares: {
+            Present: 1,
+            Bench: 1,
+            'Medical Leave': 1,
+            'Extended Leave': 1,
+            'Late (with notice)': 0.9,
+            Excused: 1,
+            'Late (no notice)': 0.5,
+            'No Show': 0
+          }
+        }
+      ]);
+  });
+});
