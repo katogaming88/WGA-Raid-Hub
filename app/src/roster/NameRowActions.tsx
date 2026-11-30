@@ -319,6 +319,9 @@ function ArchiveMemberDialog({
   const id = useId();
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
+  // Pre-set to Yes, so a normal removal takes no extra clicks (#1500).
+  const [welcomeBack, setWelcomeBack] = useState(true);
+  const [whyNot, setWhyNot] = useState('');
   const archiveMember = useArchiveTeamMember(teamId, onArchived);
   const { announce } = useStatus();
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -326,9 +329,9 @@ function ArchiveMemberDialog({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = detail.trim();
-    if (!reason || !trimmed) return;
+    if (!reason || !trimmed || (!welcomeBack && !whyNot.trim())) return;
     archiveMember.mutate(
-      { teamMemberId, reason, detail: trimmed },
+      { teamMemberId, reason, detail: trimmed, welcomeBack, whyNot: whyNot.trim() },
       {
         onSuccess: () => {
           announce('success', `${label} archived.`);
@@ -377,6 +380,36 @@ function ArchiveMemberDialog({
             onChange={(e) => setDetail(e.target.value)}
           />
         </div>
+        <fieldset className="field welcome-back-field">
+          <legend className="field-label">Welcome back?</legend>
+          <label>
+            <input type="radio" name={`${id}-welcome`} checked={welcomeBack} onChange={() => setWelcomeBack(true)} />{' '}
+            Yes
+          </label>
+          <label>
+            <input type="radio" name={`${id}-welcome`} checked={!welcomeBack} onChange={() => setWelcomeBack(false)} />{' '}
+            No
+          </label>
+        </fieldset>
+        {!welcomeBack && (
+          <div className="field">
+            <label className="field-label" htmlFor={`${id}-why-not`}>
+              Why not?
+            </label>
+            <textarea
+              id={`${id}-why-not`}
+              className="input"
+              rows={2}
+              maxLength={1000}
+              required
+              value={whyNot}
+              onChange={(e) => setWhyNot(e.target.value)}
+            />
+            <p className="text-dim">
+              Officers on every team see this. Re-add stays off until an officer changes it on the Archived tab.
+            </p>
+          </div>
+        )}
         {archiveMember.isError && (
           <p className="form-error" role="alert">
             That did not save: {archiveMember.error.message}
@@ -387,7 +420,11 @@ function ArchiveMemberDialog({
           <button type="button" className="button" onClick={onClose} disabled={archiveMember.isPending}>
             Cancel
           </button>
-          <button type="submit" className="button" disabled={archiveMember.isPending || !reason || !detail.trim()}>
+          <button
+            type="submit"
+            className="button"
+            disabled={archiveMember.isPending || !reason || !detail.trim() || (!welcomeBack && !whyNot.trim())}
+          >
             {archiveMember.isPending ? 'Saving…' : 'Archive Member'}
           </button>
         </div>

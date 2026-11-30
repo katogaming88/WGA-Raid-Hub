@@ -5537,6 +5537,74 @@ export type Database = {
           },
         ]
       }
+      welcome_back: {
+        Row: {
+          guild_id: number
+          marked_at: string
+          marked_by: number | null
+          officer_record: boolean
+          person_id: number
+          watch_note: string | null
+          welcome_back: boolean
+          welcomed_at: string | null
+          welcomed_by: number | null
+          why_not: string
+        }
+        Insert: {
+          guild_id: number
+          marked_at?: string
+          marked_by?: number | null
+          officer_record?: boolean
+          person_id: number
+          watch_note?: string | null
+          welcome_back: boolean
+          welcomed_at?: string | null
+          welcomed_by?: number | null
+          why_not: string
+        }
+        Update: {
+          guild_id?: number
+          marked_at?: string
+          marked_by?: number | null
+          officer_record?: boolean
+          person_id?: number
+          watch_note?: string | null
+          welcome_back?: boolean
+          welcomed_at?: string | null
+          welcomed_by?: number | null
+          why_not?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "welcome_back_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_welcomed_by_fkey"
+            columns: ["welcomed_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       bis_demand_vs_awards: {
@@ -6231,6 +6299,8 @@ export type Database = {
           p_reason: string
           p_team_id: number
           p_team_member_id: number
+          p_welcome_back?: boolean
+          p_why_not?: string
         }
         Returns: undefined
       }
@@ -6403,6 +6473,10 @@ export type Database = {
         Returns: {
           message_id: string
         }[]
+      }
+      clear_officer_record: {
+        Args: { p_team_id: number; p_team_member_id: number }
+        Returns: undefined
       }
       close_recruit: {
         Args: { p_application_id: number; p_reason: string; p_status: string }
@@ -7294,6 +7368,14 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_welcome_back: {
+        Args: {
+          p_team_id: number
+          p_team_member_id: number
+          p_watch_note?: string
+        }
+        Returns: undefined
+      }
       signup_promotion_plan: {
         Args: { p_season: string; p_team_id: number }
         Returns: Json
@@ -7547,6 +7629,18 @@ export type Database = {
           character_name: string
           discord_name: string
           team_member_id: number
+        }[]
+      }
+      team_welcome_back: {
+        Args: { p_team_id: number }
+        Returns: {
+          marked_at: string
+          marked_by: string
+          officer_record: boolean
+          team_member_id: number
+          watch_note: string
+          welcome_back: boolean
+          why_not: string
         }[]
       }
       text_items_match: {

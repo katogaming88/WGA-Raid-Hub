@@ -195,8 +195,44 @@ describe('Names on the Roster page', () => {
       p_team_id: 1,
       p_team_member_id: 9,
       p_reason: 'moved_guilds',
-      p_detail: 'Transferred realms'
+      p_detail: 'Transferred realms',
+      p_welcome_back: true,
+      p_why_not: ''
     });
+  });
+
+  it('No to Welcome back? needs a Why not?, and sends both (#1500)', async () => {
+    const user = userEvent.setup();
+    const seen: Record<string, unknown>[] = [];
+    renderApp(
+      '/g/wga/t/phoenix/roster',
+      namesHandlers({
+        role: 'officer',
+        rpc(name, args) {
+          if (name === 'archive_team_member') {
+            seen.push(args);
+            return { data: null };
+          }
+          return seededHandlers().rpc!(name, args);
+        }
+      })
+    );
+    const table = await rosterTable();
+    const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
+    await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
+    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
+    expect(within(dialog).getByRole('radio', { name: 'Yes' })).toBeChecked();
+    await user.selectOptions(within(dialog).getByLabelText('Reason'), 'drama');
+    await user.type(within(dialog).getByLabelText('Detail'), 'Walked out');
+    await user.click(within(dialog).getByRole('radio', { name: 'No' }));
+    const submit = within(dialog).getByRole('button', { name: 'Archive Member' });
+    expect(submit).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Why not?'), 'Left mid-progression');
+    await user.click(submit);
+    expect(await screen.findByText('Raz archived.')).toBeInTheDocument();
+    expect(seen[0]).toMatchObject({ p_welcome_back: false, p_why_not: 'Left mid-progression' });
   });
 
   it('an officer sees the Add a Member form, with a role picker', async () => {
@@ -330,7 +366,16 @@ describe('Archive Member on a row with no Name', () => {
     await user.type(within(dialog).getByLabelText('Detail'), 'New job');
     await user.click(within(dialog).getByRole('button', { name: 'Archive Member' }));
     await screen.findByText('Brannoc archived.');
-    expect(seen).toEqual([{ p_team_id: 1, p_team_member_id: 12, p_reason: 'schedule_conflict', p_detail: 'New job' }]);
+    expect(seen).toEqual([
+      {
+        p_team_id: 1,
+        p_team_member_id: 12,
+        p_reason: 'schedule_conflict',
+        p_detail: 'New job',
+        p_welcome_back: true,
+        p_why_not: ''
+      }
+    ]);
   });
 
   it('gives a raider no menu there', async () => {

@@ -10,6 +10,22 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-11-30 -- Welcome back? on removal (#1500)
+
+Shipped: 20261130090255_welcome_back.sql
+
+- **The answer is on the person, per guild: a new table, `welcome_back`, keyed by (guild, person).** A character or membership row would lose it on an alt or a new team; the person carries every membership in the guild. A row exists only for someone marked No at least once, so a normal removal writes nothing.
+- **Asked inside `archive_team_member()`, not a second call**, so a removal can't land without its answer. Two new arguments, `p_welcome_back` (default true) and `p_why_not`, required when No. The defaults keep the current site's four-argument call working. A Yes never lifts an earlier No: only `set_welcome_back()` does.
+- **No locks Re-add in `restore_player()`**, so the current site's Re-add is refused too, not only the app's. The officer lifts it with `set_welcome_back()`, optionally leaving a watch-closely note the Roster shows to officers.
+- **The officer record is `officer_record` on the same row**: true when the person held an officer or team-leader membership in the guild at the moment of the No. It survives a flip to Yes; only a guild officer (`my_guild_officer_team_ids()`) or a site admin clears it, through `clear_officer_record()`. Giving an officer role is not refused: the Ranks page and the Team Owner picker warn and go ahead.
+- **No direct access to the table.** Read through `team_welcome_back(team)`, by membership on that team: the team's `edit_roster`, the guild's `view_every_team` or `change_team_owner`, or a site admin. That is the Archived tab's audience plus whoever picks a Team Owner. Raiders get "Not authorized".
+- **Audit entries** `Not Welcome Back`, `Welcome Back` (with the note) and `Officer Record Cleared`, written straight to `audit_log`: a guild officer clearing a record may hold no team permission `write_audit_log()` asks for.
+- **Not here:** a warning when a marked person signs up or claims a spot (left out on purpose by the issue), and the current site's remove box, which keeps defaulting to Yes.
+
+[Full discussion -> #1500](https://github.com/katogaming88/WGA-Raid-Hub/issues/1500).
+
+---
+
 ## 2026-11-17 -- News posts in the database (#1523)
 
 Shipped: 20261117212811_news_posts.sql

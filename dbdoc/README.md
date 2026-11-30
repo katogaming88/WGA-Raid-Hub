@@ -124,6 +124,7 @@
 | [public.character_sims](public.character_sims.md) | 14 | A raider's latest droptimizer sim per difficulty, spec and setup (#1443, #1916, #1888): Raidbots or QE Live, written by save_character_sim(). | BASE TABLE |
 | [public.character_sim_results](public.character_sim_results.md) | 10 | Each result in a sim (#1443): the item, the slot simmed into (Raidbots only), its item level and the gain in percent (and DPS for Raidbots). | BASE TABLE |
 | [public.team_raid_fights](public.team_raid_fights.md) | 14 | Every Heroic and Mythic boss pull the progression sync reads for a team (#1470), alt runs included, one row per team, report and fight. Read by the team (its raiders, view_reports and attendance permissions) and site admins; the public reads the team's own raids' pulls through team_raid_pulls() (#1496). Written only by wcl-progression-sync. | BASE TABLE |
+| [public.welcome_back](public.welcome_back.md) | 10 |  | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -247,7 +248,6 @@
 | public.lockout_start_at | date | p_at timestamp with time zone | FUNCTION |
 | public.raid_night_info | record | p_team_id integer, p_raid_date date | FUNCTION |
 | public.team_members_archived_at_through_functions | trigger |  | FUNCTION |
-| public.archive_team_member | void | p_team_id integer, p_team_member_id integer, p_reason text, p_detail text | FUNCTION |
 | public.restore_team_member | bool | p_team_id integer, p_team_member_id integer | FUNCTION |
 | public.check_removal_reason_membership_team | trigger |  | FUNCTION |
 | public.record_removal_reason | trigger |  | FUNCTION |
@@ -433,6 +433,10 @@
 | public.team_raid_pulls | record | p_team_id integer, p_encounter_id integer | FUNCTION |
 | public.loot_award_counts_as | text | p_team_id integer, p_response text | FUNCTION |
 | public.raid_night_from_groups | jsonb | p_team_id integer, p_raid_date date, p_plan text | FUNCTION |
+| public.archive_team_member | void | p_team_id integer, p_team_member_id integer, p_reason text, p_detail text, p_welcome_back boolean DEFAULT true, p_why_not text DEFAULT NULL::text | FUNCTION |
+| public.team_welcome_back | record | p_team_id integer | FUNCTION |
+| public.set_welcome_back | void | p_team_id integer, p_team_member_id integer, p_watch_note text DEFAULT NULL::text | FUNCTION |
+| public.clear_officer_record | void | p_team_id integer, p_team_member_id integer | FUNCTION |
 
 ## Enums
 
@@ -652,6 +656,10 @@ erDiagram
 "public.character_sim_results" }o--|| "public.character_sims" : "FOREIGN KEY (sim_id) REFERENCES character_sims(id) ON DELETE CASCADE"
 "public.team_raid_fights" }o--|| "public.raid_encounters" : "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE"
 "public.team_raid_fights" }o--|| "public.team_raid_reports" : "FOREIGN KEY (team_id, report_code) REFERENCES team_raid_reports(team_id, report_code) ON DELETE CASCADE"
+"public.welcome_back" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
+"public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (marked_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.welcome_back" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+"public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
 
 "public.attendance" {
   integer id
@@ -1907,6 +1915,18 @@ erDiagram
   boolean last_phase_is_intermission
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
+}
+"public.welcome_back" {
+  integer guild_id FK
+  integer person_id FK
+  boolean welcome_back
+  text why_not
+  integer marked_by FK
+  timestamp_with_time_zone marked_at
+  text watch_note
+  integer welcomed_by FK
+  timestamp_with_time_zone welcomed_at
+  boolean officer_record
 }
 ```
 

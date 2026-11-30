@@ -53,7 +53,9 @@ import {
   useSetOwnSpec,
   useSignupSeasons,
   useWishlistsStarted,
-  type AccountLinks
+  useWelcomeBack,
+  type AccountLinks,
+  type WelcomeBackMark
 } from './useRoster';
 import './roster.css';
 import { SignupButton } from '../signup/SignupButton';
@@ -327,6 +329,8 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
   const pageCan = usePageCan();
   const seesAccounts = !!user && !pageCan.loading && pageCan.can('editRoster');
   const accountLinks = useAccountLinks(team.id, seesAccounts);
+  // The watch-closely note on someone let back in (#1500), the same audience.
+  const welcomeBack = useWelcomeBack(team.id, seesAccounts);
   // Quick Claim is for someone who holds no Name on the team yet; signed out,
   // that is unknown, and the link starts sign-in.
   const holdsName = ownMember !== undefined && names.some((n) => n.team_member_id === ownMember);
@@ -440,6 +444,7 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
                 nameRows={shownNameRows}
                 noSpecRows={shownNoSpec}
                 accounts={accountLinks.data ?? null}
+                watchNotes={welcomeBack.data ?? null}
                 quickClaim={!holdsName}
                 ownMember={ownMember}
               />
@@ -542,6 +547,7 @@ function RosterTable({
   nameRows = [],
   noSpecRows = [],
   accounts = null,
+  watchNotes = null,
   quickClaim = false,
   ownMember
 }: {
@@ -563,6 +569,8 @@ function RosterTable({
   noSpecRows?: NoSpecRow[];
   // Officers: each member's connected accounts (#1360 part 4).
   accounts?: Map<number, AccountLinks> | null;
+  // Officers: who the guild let back in with a note to watch (#1500).
+  watchNotes?: Map<number, WelcomeBackMark> | null;
   // Whether unclaimed rows offer Claim under the name.
   quickClaim?: boolean;
   // The signed-in person's membership on this team, for "+ Add" (#1464).
@@ -623,6 +631,9 @@ function RosterTable({
                     teamId={teamId}
                     officer={officer}
                     links={raider.teamMemberId != null ? (accounts?.get(raider.teamMemberId) ?? null) : null}
+                    watchNote={
+                      raider.teamMemberId != null ? (watchNotes?.get(raider.teamMemberId)?.watch_note ?? null) : null
+                    }
                     quickClaim={quickClaim}
                   />
                   {showAlts &&
@@ -677,6 +688,7 @@ function RosterRow({
   teamId,
   officer = false,
   links = null,
+  watchNote = null,
   quickClaim = false
 }: {
   raider: Raider;
@@ -691,6 +703,7 @@ function RosterRow({
   teamId?: number | undefined;
   officer?: boolean;
   links?: AccountLinks | null;
+  watchNote?: string | null;
   // A bare Name with a role guess sits in a role group (#1355) and gets
   // Claim under it like any other unclaimed Member.
   quickClaim?: boolean;
@@ -721,6 +734,7 @@ function RosterRow({
             {raider.spec} {raider.className}
           </span>
         )}
+        {watchNote && <span className="watch-note">Watch closely: {watchNote}</span>}
         {links && <AccountsLine links={links} />}
         {claimable && <QuickClaim teamId={teamId} nameId={raider.nameId!} label={raider.name} />}
       </th>

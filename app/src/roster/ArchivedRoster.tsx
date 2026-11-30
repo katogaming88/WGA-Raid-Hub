@@ -1,17 +1,34 @@
+import { useId, useState } from 'react';
+import { useAccess } from '../auth/access';
+import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { awardDate } from '../lib/dates';
 import { classColor } from './roster';
 import { specIcon } from './specIcons';
 import { ARCHIVE_REASONS } from './useNames';
-import { useRestorePlayer, type ArchivedRow } from './useRoster';
+import {
+  useClearOfficerRecord,
+  useRestorePlayer,
+  useSetWelcomeBack,
+  useWelcomeBack,
+  type ArchivedRow,
+  type WelcomeBackMark
+} from './useRoster';
 
 const reasonLabel = (value: string | null) => ARCHIVE_REASONS.find((r) => r.value === value)?.label ?? null;
 
 // Officers: everyone archived off the team (#1360 part 3), with when and why,
-// and Re-add to roster to put them back as they were.
+// and Re-add to roster to put them back as they were. Someone marked not
+// welcome back (#1500) gets a red tag and Welcome back in place of Re-add.
 export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: ArchivedRow[] }) {
   const restore = useRestorePlayer(teamId);
   const { announce } = useStatus();
+  // On the person, so a mark set on another team shows here too.
+  const marks = useWelcomeBack(teamId, true);
+  const clearRecord = useClearOfficerRecord(teamId);
+  const access = useAccess();
+  const guildOfficer = !!(access.data?.guildOfficer || access.data?.siteAdmin);
+  const [welcoming, setWelcoming] = useState<{ teamMemberId: number; name: string } | null>(null);
 
   if (rows.length === 0) {
     return (
@@ -29,6 +46,16 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
       {restore.isError && (
         <p className="form-error" role="alert">
           That did not go through: {restore.error.message}
+        </p>
+      )}
+      {clearRecord.isError && (
+        <p className="form-error" role="alert">
+          That did not go through: {clearRecord.error.message}
+        </p>
+      )}
+      {marks.isError && (
+        <p className="form-error" role="alert">
+          Couldn’t load who is not welcome back: {marks.error.message}
         </p>
       )}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable on a phone, as the roster table */}
@@ -54,6 +81,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
               const icon = specIcon(cls, spec);
               const notes = row.player_officer_notes;
               const reason = reasonLabel(notes?.archived_reason ?? null);
+              const mark = row.team_member_id !== null ? marks.data?.get(row.team_member_id) : undefined;
               return (
                 <tr key={row.id}>
                   <th scope="row" className="raider-cell">
@@ -80,21 +108,64 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                     ) : (
                       <span className="text-dim">No reason recorded</span>
                     )}
+                    {mark && !mark.welcome_back && (
+                      <span className="not-welcome">
+                        <span className="status-tag not-welcome-tag">Not welcome back</span> {mark.why_not}
+                        {mark.marked_by && <span className="text-dim"> (marked by {mark.marked_by})</span>}
+                      </span>
+                    )}
+                    {mark?.welcome_back && mark.watch_note && (
+                      <span className="archived-detail">Watch closely: {mark.watch_note}</span>
+                    )}
+                    {mark?.officer_record && (
+                      <span className="archived-detail">
+                        Was an officer when marked not welcome back, so making them an officer again warns first.
+                        {guildOfficer && (
+                          <>
+                            {' '}
+                            <button
+                              type="button"
+                              className="link-button"
+                              disabled={clearRecord.isPending}
+                              onClick={() =>
+                                clearRecord.mutate(
+                                  { teamMemberId: mark.team_member_id },
+                                  { onSuccess: () => announce('success', `${name}’s officer record is cleared.`) }
+                                )
+                              }
+                            >
+                              Clear<span className="visually-hidden"> {name}’s officer record</span>
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    )}
                   </td>
                   <td className="status-cell">
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={restore.isPending}
-                      onClick={() =>
-                        restore.mutate(
-                          { playerId: row.id, name },
-                          { onSuccess: () => announce('success', `${name} is back on the roster.`) }
-                        )
-                      }
-                    >
-                      Re-add to roster<span className="visually-hidden">: {name}</span>
-                    </button>
+                    {mark && !mark.welcome_back ? (
+                      <button
+                        type="button"
+                        className="button"
+                        onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
+                      >
+                        Welcome back<span className="visually-hidden">: {name}</span>
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        className="button"
+                        // Held until the marks load, so a No never shows Re-add.
+                        disabled={restore.isPending || marks.isPending}
+                        onClick={() =>
+                          restore.mutate(
+                            { playerId: row.id, name },
+                            { onSuccess: () => announce('success', `${name} is back on the roster.`) }
+                          )
+                        }
+                      >
+                        Re-add to roster<span className="visually-hidden">: {name}</span>
+                      </button>
+                    )}
                   </td>
                 </tr>
               );
@@ -102,6 +173,98 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
           </tbody>
         </table>
       </div>
+      {welcoming && (
+        <WelcomeBackDialog
+          teamId={teamId}
+          teamMemberId={welcoming.teamMemberId}
+          name={welcoming.name}
+          onClose={() => setWelcoming(null)}
+        />
+      )}
     </div>
+  );
+}
+
+// Lifts a No (#1500): Re-add comes back on every team, and an optional note
+// shows beside them on the Roster for officers.
+function WelcomeBackDialog({
+  teamId,
+  teamMemberId,
+  name,
+  onClose
+}: {
+  teamId: number;
+  teamMemberId: number;
+  name: string;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [note, setNote] = useState('');
+  const setWelcomeBack = useSetWelcomeBack(teamId);
+  const { announce } = useStatus();
+  return (
+    <Dialog title={`Welcome ${name} back?`} onClose={onClose} busy={setWelcomeBack.isPending}>
+      <form
+        className="archive-reason-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setWelcomeBack.mutate(
+            { teamMemberId, watchNote: note.trim() },
+            {
+              onSuccess: () => {
+                announce('success', `${name} is welcome back. Re-add is on again.`);
+                onClose();
+              }
+            }
+          );
+        }}
+      >
+        <p className="text-muted">Re-add to roster turns back on for {name}, on every team.</p>
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-note`}>
+            Watch closely (optional)
+          </label>
+          <textarea
+            id={`${id}-note`}
+            className="input"
+            rows={2}
+            maxLength={1000}
+            placeholder="Back on probation, watch attendance"
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+          />
+          <p className="text-dim">Officers see this beside them on the Roster.</p>
+        </div>
+        {setWelcomeBack.isError && (
+          <p className="form-error" role="alert">
+            That did not save: {setWelcomeBack.error.message}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <span className="grow" />
+          <button type="button" className="button" onClick={onClose} disabled={setWelcomeBack.isPending}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary" disabled={setWelcomeBack.isPending}>
+            {setWelcomeBack.isPending ? 'Saving…' : 'Welcome back'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+// Making someone an officer who was one when the guild marked them not
+// welcome back (#1500): a warning, never a block.
+export function OfficerRecordWarning({ name, mark }: { name: string; mark: WelcomeBackMark | undefined }) {
+  if (!mark?.officer_record) return null;
+  return (
+    <p className="form-error">
+      <strong>
+        {name} was an officer when {mark.marked_by ?? 'an officer'} marked them not welcome back:
+      </strong>{' '}
+      {mark.why_not}
+      {mark.welcome_back && ' They have since been welcomed back.'} You can still go ahead.
+    </p>
   );
 }

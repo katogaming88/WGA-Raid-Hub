@@ -138,23 +138,33 @@ export const ARCHIVE_REASONS: { value: string; label: string }[] = [
 // refreshing too, alongside this team's Names, the membership read a
 // name-only row depends on, and the waiting main swaps, which the archive
 // cancels.
-export function useArchiveTeamMember(
-  teamId: number,
-  done?: (variables: { teamMemberId: number; reason: string; detail: string }) => void
-) {
-  return useSupabaseMutation<null, { teamMemberId: number; reason: string; detail: string }>(
-    async (client, { teamMemberId, reason, detail }) => {
+// welcomeBack false needs a whyNot (#1500): the person is marked not welcome
+// back across the guild, which locks Re-add until an officer lifts it.
+type ArchiveMember = { teamMemberId: number; reason: string; detail: string; welcomeBack: boolean; whyNot: string };
+
+export function useArchiveTeamMember(teamId: number, done?: (variables: ArchiveMember) => void) {
+  return useSupabaseMutation<null, ArchiveMember>(
+    async (client, { teamMemberId, reason, detail, welcomeBack, whyNot }) => {
       const result = await client.rpc('archive_team_member', {
         p_team_id: teamId,
         p_team_member_id: teamMemberId,
         p_reason: reason,
-        p_detail: detail
+        p_detail: detail,
+        p_welcome_back: welcomeBack,
+        p_why_not: whyNot
       });
       return { data: null, error: result.error };
     },
     {
       key: ['archive-team-member', teamId],
-      refreshes: [key(teamId), ['roster', teamId], ['team-alts', teamId], ['team-main-swaps', teamId]],
+      refreshes: [
+        key(teamId),
+        ['roster', teamId],
+        ['team-alts', teamId],
+        ['team-main-swaps', teamId],
+        ['archived', teamId],
+        ['welcome-back', teamId]
+      ],
       ...onDone(done)
     }
   );

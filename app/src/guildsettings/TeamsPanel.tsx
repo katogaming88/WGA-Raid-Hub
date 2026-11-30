@@ -7,6 +7,8 @@ import { useAddress, useGuildTeams, type GuildTeamRow } from '../data/address';
 import { errorMessage } from '../lib/errors';
 import { NewTeamDialog } from './NewTeamDialog';
 import { useChangeTeamOwner, useTeamMemberRanks } from '../settings/useRanks';
+import { OfficerRecordWarning } from '../roster/ArchivedRoster';
+import { useWelcomeBack } from '../roster/useRoster';
 import { useSetTeamArchived, useSetTeamUnlisted, useUpdateTeam } from './useGuildSettings';
 
 type Editing = { kind: 'rename' | 'address' | 'archive' | 'owner'; team: GuildTeamRow };
@@ -209,6 +211,8 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
   const options = useTeamMemberRanks(team.id);
   const change = useChangeTeamOwner(team.id);
   const [picked, setPicked] = useState('');
+  // A Team Owner is an officer role too (#1500).
+  const marks = useWelcomeBack(team.id, true);
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -260,6 +264,12 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
                     ))}
                   </select>
                 </div>
+              )}
+              {picked !== '' && (
+                <OfficerRecordWarning
+                  name={others.find((m) => m.team_member_id === Number(picked))?.display_name ?? 'They'}
+                  mark={marks.data?.get(Number(picked))}
+                />
               )}
               {change.isError && (
                 <p className="form-error" role="alert">

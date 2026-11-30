@@ -2,7 +2,7 @@
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
 -- execute (site roles): authenticated
 
-CREATE OR REPLACE FUNCTION public.archive_team_member(p_team_id integer, p_team_member_id integer, p_reason text, p_detail text)
+CREATE OR REPLACE FUNCTION public.archive_team_member(p_team_id integer, p_team_member_id integer, p_reason text, p_detail text, p_welcome_back boolean DEFAULT true, p_why_not text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -14,6 +14,9 @@ declare
   v_rank text;
   v_archived_at timestamptz;
   v_player_ids integer[];
+  v_person_id integer;
+  v_guild_id integer;
+  v_was_officer boolean;
 begin
   if not (
     public.has_team_permission(p_team_id, 'edit_roster')
@@ -28,9 +31,17 @@ begin
     raise exception 'That is not one of the reasons a membership can be archived for';
   end if;
 
+  if p_welcome_back is null then
+    raise exception 'Say whether they are welcome back';
+  end if;
+  if not p_welcome_back and nullif(btrim(p_why_not), '') is null then
+    raise exception 'Say why they are not welcome back';
+  end if;
+
   -- Locked, so two archives of the same person cannot both pass the
   -- already-archived check below.
-  select team_id, role, rank, archived_at into v_team_id, v_role, v_rank, v_archived_at
+  select team_id, role, rank, archived_at, person_id
+    into v_team_id, v_role, v_rank, v_archived_at, v_person_id
     from public.team_members where id = p_team_member_id
     for update;
   if v_team_id is null or v_team_id <> p_team_id then
@@ -71,6 +82,39 @@ begin
     p_team_id, 'team_member_archived', 'team_member', p_team_member_id,
     jsonb_build_object('reason', p_reason, 'detail', p_detail, 'player_ids', to_jsonb(v_player_ids))
   );
+
+  -- Not welcome back (#1500): on the person, for the whole guild. Whether they
+  -- were an officer is read before the archive below, from this membership
+  -- and any other active one in the guild. A Yes leaves an earlier No alone:
+  -- only set_welcome_back() lifts it.
+  if not p_welcome_back then
+    select t.guild_id into v_guild_id from public.teams t where t.id = p_team_id;
+    select exists (
+      select 1 from public.team_members m
+        join public.teams t on t.id = m.team_id
+       where m.person_id = v_person_id
+         and t.guild_id = v_guild_id
+         and m.role in ('officer', 'team_leader')
+         and (m.archived_at is null or m.id = p_team_member_id)
+    ) into v_was_officer;
+
+    insert into public.welcome_back (guild_id, person_id, welcome_back, why_not, marked_by, officer_record)
+    values (v_guild_id, v_person_id, false, btrim(p_why_not), public.my_person_id(), v_was_officer)
+    on conflict (guild_id, person_id) do update
+       set welcome_back = false,
+           why_not = excluded.why_not,
+           marked_by = excluded.marked_by,
+           marked_at = now(),
+           watch_note = null,
+           welcomed_by = null,
+           welcomed_at = null,
+           officer_record = public.welcome_back.officer_record or excluded.officer_record;
+
+    insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
+    values (p_team_id, auth.uid(), 'Not Welcome Back', 'team_members', p_team_member_id,
+            jsonb_build_object('name', public.team_member_name(p_team_id, p_team_member_id),
+                               'why_not', btrim(p_why_not), 'officer_record', v_was_officer));
+  end if;
 
   -- The membership's own reason (#1427). Its characters' rows come from the
   -- notes write below, through record_removal_reason().

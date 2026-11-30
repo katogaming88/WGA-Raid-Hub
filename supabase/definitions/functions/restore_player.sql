@@ -27,6 +27,15 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  if exists (
+    select 1 from public.team_members m
+      join public.teams t on t.id = m.team_id
+      join public.welcome_back w on w.person_id = m.person_id and w.guild_id = t.guild_id
+     where m.id = v_team_member_id and not w.welcome_back
+  ) then
+    raise exception '% is marked not welcome back. An officer changes that on the Archived tab first.', v_name_realm;
+  end if;
+
   -- Asked about every linked character, not only one whose membership reads
   -- as archived: it locks the membership before the character is written, the
   -- order archive_team_member() takes, so an archive cannot land between this
