@@ -535,3 +535,18 @@ a.raider-name:hover {
 .guild-not-welcome h3 {
   margin: 0 0 var(--space-1);
 }
+
+/* Re-add, with Mark not welcome back under it (#1500). */
+.archived-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  white-space: nowrap;
+}
+
+.archived-locked {
+  display: block;
+  max-width: 12rem;
+  font-size: var(--text-xs);
+}

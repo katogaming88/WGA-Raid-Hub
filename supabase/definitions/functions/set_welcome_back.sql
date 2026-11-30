@@ -13,8 +13,8 @@ declare
   v_guild_id integer;
   v_note text := nullif(btrim(p_watch_note), '');
 begin
-  if not (public.has_team_permission(p_team_id, 'edit_roster') or public.is_site_admin()) then
-    raise exception 'Not authorized';
+  if not (p_team_id = any (public.my_guild_officer_team_ids()) or public.is_site_admin()) then
+    raise exception 'Only a guild officer can welcome them back';
   end if;
 
   select m.person_id, t.guild_id into v_person_id, v_guild_id

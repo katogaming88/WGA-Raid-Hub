@@ -406,7 +406,7 @@ function ArchiveMemberDialog({
               onChange={(e) => setWhyNot(e.target.value)}
             />
             <p className="text-dim">
-              Officers on every team see this. Re-add stays off until an officer changes it on the Archived tab.
+              Officers on every team see this. Re-add stays off until a guild Owner or Admin changes it.
             </p>
           </div>
         )}

@@ -20724,6 +20724,12 @@
       "type": "FUNCTION"
     },
     {
+      "name": "public.record_not_welcome_back",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_why_not text",
+      "type": "FUNCTION"
+    },
+    {
       "name": "public.archive_team_member",
       "return_type": "void",
       "arguments": "p_team_id integer, p_team_member_id integer, p_reason text, p_detail text, p_welcome_back boolean DEFAULT true, p_why_not text DEFAULT NULL::text",
@@ -20751,6 +20757,12 @@
       "name": "public.guild_welcome_back",
       "return_type": "record",
       "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.mark_not_welcome_back",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_why_not text",
       "type": "FUNCTION"
     }
   ],

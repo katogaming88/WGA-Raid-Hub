@@ -383,3 +383,19 @@ export function useGuildWelcomeBack(teamId: number, enabled: boolean) {
     { enabled }
   );
 }
+
+// Officers: marks someone not welcome back after they were removed (#1500),
+// for anyone archived before the question was asked.
+export function useMarkNotWelcomeBack(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number; whyNot: string }>(
+    async (client, { teamMemberId, whyNot }) => {
+      const result = await client.rpc('mark_not_welcome_back', {
+        p_team_id: teamId,
+        p_team_member_id: teamMemberId,
+        p_why_not: whyNot
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['mark-not-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}

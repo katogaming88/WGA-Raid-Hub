@@ -39,6 +39,65 @@ create policy "Claude readers read welcome_back" on public.welcome_back
 revoke all on table public.welcome_back from public, anon, authenticated, service_role;
 grant select on table public.welcome_back to service_role;
 
+-- Writes a No on the person behind a membership, for the membership's guild,
+-- with whether they held an officer role there: this membership's own role
+-- (read before it is archived, or as it was archived) or any other active one
+-- in the guild. Re-marking someone keeps an officer record they already have.
+-- Called by archive_team_member() and mark_not_welcome_back(), which check the
+-- caller; nothing on the site calls it.
+create function public.record_not_welcome_back(p_team_id integer, p_team_member_id integer, p_why_not text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path = public
+as $function$
+declare
+  v_person_id integer;
+  v_guild_id integer;
+  v_was_officer boolean;
+begin
+  if nullif(btrim(p_why_not), '') is null then
+    raise exception 'Say why they are not welcome back';
+  end if;
+
+  select m.person_id, t.guild_id into v_person_id, v_guild_id
+    from public.team_members m
+    join public.teams t on t.id = m.team_id
+   where m.id = p_team_member_id and m.team_id = p_team_id;
+  if v_person_id is null then
+    raise exception 'That membership is not on this team';
+  end if;
+
+  select exists (
+    select 1 from public.team_members m
+      join public.teams t on t.id = m.team_id
+     where m.person_id = v_person_id
+       and t.guild_id = v_guild_id
+       and m.role in ('officer', 'team_leader')
+       and (m.archived_at is null or m.id = p_team_member_id)
+  ) into v_was_officer;
+
+  insert into public.welcome_back (guild_id, person_id, welcome_back, why_not, marked_by, officer_record)
+  values (v_guild_id, v_person_id, false, btrim(p_why_not), public.my_person_id(), v_was_officer)
+  on conflict (guild_id, person_id) do update
+     set welcome_back = false,
+         why_not = excluded.why_not,
+         marked_by = excluded.marked_by,
+         marked_at = now(),
+         watch_note = null,
+         welcomed_by = null,
+         welcomed_at = null,
+         officer_record = public.welcome_back.officer_record or excluded.officer_record;
+
+  insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
+  values (p_team_id, auth.uid(), 'Not Welcome Back', 'team_members', p_team_member_id,
+          jsonb_build_object('name', public.team_member_name(p_team_id, p_team_member_id),
+                             'why_not', btrim(p_why_not), 'officer_record', v_was_officer));
+end;
+$function$;
+
+revoke all on function public.record_not_welcome_back(integer, integer, text) from public, anon, authenticated;
+
 -- Removing someone now takes Welcome back? and, for No, Why not?, in the same
 -- call, so a removal cannot land without its answer. The new arguments default
 -- to Yes, which keeps the current site's four-argument call working.
@@ -63,9 +122,6 @@ declare
   v_rank text;
   v_archived_at timestamptz;
   v_player_ids integer[];
-  v_person_id integer;
-  v_guild_id integer;
-  v_was_officer boolean;
 begin
   if not (
     public.has_team_permission(p_team_id, 'edit_roster')
@@ -89,8 +145,7 @@ begin
 
   -- Locked, so two archives of the same person cannot both pass the
   -- already-archived check below.
-  select team_id, role, rank, archived_at, person_id
-    into v_team_id, v_role, v_rank, v_archived_at, v_person_id
+  select team_id, role, rank, archived_at into v_team_id, v_role, v_rank, v_archived_at
     from public.team_members where id = p_team_member_id
     for update;
   if v_team_id is null or v_team_id <> p_team_id then
@@ -116,7 +171,12 @@ begin
     raise exception 'Only someone who can promote Assistants can archive one';
   end if;
 
+  -- Already archived: nothing more to archive, but a No still counts, so a
+  -- second removal running at the same moment cannot lose it (#1500).
   if v_archived_at is not null then
+    if not p_welcome_back then
+      perform public.record_not_welcome_back(p_team_id, p_team_member_id, p_why_not);
+    end if;
     return;
   end if;
 
@@ -132,37 +192,11 @@ begin
     jsonb_build_object('reason', p_reason, 'detail', p_detail, 'player_ids', to_jsonb(v_player_ids))
   );
 
-  -- Not welcome back (#1500): on the person, for the whole guild. Whether they
-  -- were an officer is read before the archive below, from this membership
-  -- and any other active one in the guild. A Yes leaves an earlier No alone:
-  -- only set_welcome_back() lifts it.
+  -- Not welcome back (#1500): on the person, for the whole guild, written
+  -- before the archive below so the officer role still reads as held. A Yes
+  -- leaves an earlier No alone: only set_welcome_back() lifts it.
   if not p_welcome_back then
-    select t.guild_id into v_guild_id from public.teams t where t.id = p_team_id;
-    select exists (
-      select 1 from public.team_members m
-        join public.teams t on t.id = m.team_id
-       where m.person_id = v_person_id
-         and t.guild_id = v_guild_id
-         and m.role in ('officer', 'team_leader')
-         and (m.archived_at is null or m.id = p_team_member_id)
-    ) into v_was_officer;
-
-    insert into public.welcome_back (guild_id, person_id, welcome_back, why_not, marked_by, officer_record)
-    values (v_guild_id, v_person_id, false, btrim(p_why_not), public.my_person_id(), v_was_officer)
-    on conflict (guild_id, person_id) do update
-       set welcome_back = false,
-           why_not = excluded.why_not,
-           marked_by = excluded.marked_by,
-           marked_at = now(),
-           watch_note = null,
-           welcomed_by = null,
-           welcomed_at = null,
-           officer_record = public.welcome_back.officer_record or excluded.officer_record;
-
-    insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
-    values (p_team_id, auth.uid(), 'Not Welcome Back', 'team_members', p_team_member_id,
-            jsonb_build_object('name', public.team_member_name(p_team_id, p_team_member_id),
-                               'why_not', btrim(p_why_not), 'officer_record', v_was_officer));
+    perform public.record_not_welcome_back(p_team_id, p_team_member_id, p_why_not);
   end if;
 
   -- The membership's own reason (#1427). Its characters' rows come from the
@@ -322,8 +356,10 @@ $function$;
 revoke all on function public.team_welcome_back(integer) from public, anon;
 grant execute on function public.team_welcome_back(integer) to authenticated;
 
--- An officer lifts a No: they're welcome back after all, with an optional
--- watch-closely note the Roster shows to officers. The officer record stays.
+-- A guild officer (Owner or Admin) of the team's guild, or a site admin, lifts
+-- a No: they're welcome back after all, with an optional watch-closely note
+-- the Roster shows to officers. The officer record stays. Not any team's
+-- officers, since a No speaks for the whole guild (Kat, 2026-11-30).
 create function public.set_welcome_back(p_team_id integer, p_team_member_id integer, p_watch_note text default null)
  returns void
  language plpgsql
@@ -335,8 +371,8 @@ declare
   v_guild_id integer;
   v_note text := nullif(btrim(p_watch_note), '');
 begin
-  if not (public.has_team_permission(p_team_id, 'edit_roster') or public.is_site_admin()) then
-    raise exception 'Not authorized';
+  if not (p_team_id = any (public.my_guild_officer_team_ids()) or public.is_site_admin()) then
+    raise exception 'Only a guild officer can welcome them back';
   end if;
 
   select m.person_id, t.guild_id into v_person_id, v_guild_id
@@ -464,3 +500,29 @@ $function$;
 
 revoke all on function public.guild_welcome_back(integer) from public, anon;
 grant execute on function public.guild_welcome_back(integer) to authenticated;
+
+-- Marks someone not welcome back after the fact (#1500): anyone with a
+-- membership on the team, archived or not, including someone archived before
+-- this question was asked. The same officers who can archive them.
+create function public.mark_not_welcome_back(p_team_id integer, p_team_member_id integer, p_why_not text)
+ returns void
+ language plpgsql
+ security definer
+ set search_path = public
+as $function$
+begin
+  if not (public.has_team_permission(p_team_id, 'edit_roster') or public.is_site_admin()) then
+    raise exception 'Not authorized';
+  end if;
+  perform public.record_not_welcome_back(p_team_id, p_team_member_id, p_why_not);
+end;
+$function$;
+
+revoke all on function public.mark_not_welcome_back(integer, integer, text) from public, anon;
+grant execute on function public.mark_not_welcome_back(integer, integer, text) to authenticated;
+
+-- restore_team_member() skips the not-welcome-back lock restore_player() adds,
+-- so the site no longer calls it directly (fresh review on PR #1973). Every
+-- caller is a database function (restore_player(), add_signup_to_roster(),
+-- close_started_season_signups()), which runs it as its owner.
+revoke execute on function public.restore_team_member(integer, integer) from public, anon, authenticated;

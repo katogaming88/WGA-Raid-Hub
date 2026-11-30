@@ -9,6 +9,7 @@ import { ARCHIVE_REASONS } from './useNames';
 import {
   useClearOfficerRecord,
   useGuildWelcomeBack,
+  useMarkNotWelcomeBack,
   useRestorePlayer,
   useSetWelcomeBack,
   useWelcomeBack,
@@ -30,6 +31,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
   const access = useAccess();
   const guildOfficer = !!(access.data?.guildOfficer || access.data?.siteAdmin);
   const [welcoming, setWelcoming] = useState<{ teamMemberId: number; name: string } | null>(null);
+  const [marking, setMarking] = useState<{ teamMemberId: number; name: string } | null>(null);
 
   if (rows.length === 0) {
     return (
@@ -147,28 +149,45 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                   </td>
                   <td className="status-cell">
                     {mark && !mark.welcome_back ? (
-                      <button
-                        type="button"
-                        className="button"
-                        onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
-                      >
-                        Welcome back<span className="visually-hidden">: {name}</span>
-                      </button>
+                      // Only a guild Owner or Admin lifts a No (Kat, 2026-11-30).
+                      guildOfficer ? (
+                        <button
+                          type="button"
+                          className="button"
+                          onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
+                        >
+                          Welcome back<span className="visually-hidden">: {name}</span>
+                        </button>
+                      ) : (
+                        <span className="text-dim archived-locked">A guild Owner or Admin can welcome them back.</span>
+                      )
                     ) : (
-                      <button
-                        type="button"
-                        className="button"
-                        // Held until the marks load, so a No never shows Re-add.
-                        disabled={restore.isPending || marks.isPending}
-                        onClick={() =>
-                          restore.mutate(
-                            { playerId: row.id, name },
-                            { onSuccess: () => announce('success', `${name} is back on the roster.`) }
-                          )
-                        }
-                      >
-                        Re-add to roster<span className="visually-hidden">: {name}</span>
-                      </button>
+                      <div className="archived-actions">
+                        <button
+                          type="button"
+                          className="button"
+                          // Held until the marks load, so a No never shows Re-add.
+                          disabled={restore.isPending || marks.isPending}
+                          onClick={() =>
+                            restore.mutate(
+                              { playerId: row.id, name },
+                              { onSuccess: () => announce('success', `${name} is back on the roster.`) }
+                            )
+                          }
+                        >
+                          Re-add to roster<span className="visually-hidden">: {name}</span>
+                        </button>
+                        {/* For anyone removed before the question existed (#1500). */}
+                        {row.team_member_id !== null && marks.isSuccess && (
+                          <button
+                            type="button"
+                            className="link-button"
+                            onClick={() => setMarking({ teamMemberId: row.team_member_id!, name })}
+                          >
+                            Mark not welcome back<span className="visually-hidden">: {name}</span>
+                          </button>
+                        )}
+                      </div>
                     )}
                   </td>
                 </tr>
@@ -186,7 +205,86 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
           onClose={() => setWelcoming(null)}
         />
       )}
+      {marking && (
+        <MarkNotWelcomeDialog
+          teamId={teamId}
+          teamMemberId={marking.teamMemberId}
+          name={marking.name}
+          onClose={() => setMarking(null)}
+        />
+      )}
     </div>
+  );
+}
+
+// Marks someone removed earlier not welcome back (#1500): Re-add turns off
+// on every team in the guild until a guild Owner or Admin lifts it.
+function MarkNotWelcomeDialog({
+  teamId,
+  teamMemberId,
+  name,
+  onClose
+}: {
+  teamId: number;
+  teamMemberId: number;
+  name: string;
+  onClose: () => void;
+}) {
+  const id = useId();
+  const [whyNot, setWhyNot] = useState('');
+  const mark = useMarkNotWelcomeBack(teamId);
+  const { announce } = useStatus();
+  return (
+    <Dialog title={`Mark ${name} not welcome back?`} onClose={onClose} busy={mark.isPending}>
+      <form
+        className="archive-reason-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!whyNot.trim()) return;
+          mark.mutate(
+            { teamMemberId, whyNot: whyNot.trim() },
+            {
+              onSuccess: () => {
+                announce('success', `${name} is marked not welcome back.`);
+                onClose();
+              }
+            }
+          );
+        }}
+      >
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-why-not`}>
+            Why not?
+          </label>
+          <textarea
+            id={`${id}-why-not`}
+            className="input"
+            rows={2}
+            maxLength={1000}
+            required
+            value={whyNot}
+            onChange={(e) => setWhyNot(e.target.value)}
+          />
+          <p className="text-dim">
+            Officers on every team see this. Re-add stays off until a guild Owner or Admin changes it.
+          </p>
+        </div>
+        {mark.isError && (
+          <p className="form-error" role="alert">
+            That did not save: {mark.error.message}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <span className="grow" />
+          <button type="button" className="button" onClick={onClose} disabled={mark.isPending}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary" disabled={mark.isPending || !whyNot.trim()}>
+            {mark.isPending ? 'Saving…' : 'Mark not welcome back'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 

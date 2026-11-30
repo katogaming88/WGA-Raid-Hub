@@ -6772,6 +6772,10 @@ export type Database = {
         Args: { p_response: string; p_team_id: number }
         Returns: string
       }
+      mark_not_welcome_back: {
+        Args: { p_team_id: number; p_team_member_id: number; p_why_not: string }
+        Returns: undefined
+      }
       mark_recruit_joined: {
         Args: { p_application_id: number }
         Returns: undefined
@@ -6869,6 +6873,10 @@ export type Database = {
       raid_today: { Args: never; Returns: string }
       rebuild_team_raid_progress: {
         Args: { p_team_id: number }
+        Returns: undefined
+      }
+      record_not_welcome_back: {
+        Args: { p_team_id: number; p_team_member_id: number; p_why_not: string }
         Returns: undefined
       }
       record_raid_night_participation: {
