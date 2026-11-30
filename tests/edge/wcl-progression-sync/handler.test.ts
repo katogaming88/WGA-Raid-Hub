@@ -652,6 +652,22 @@ Deno.test("fetches a team's reports once per run, from the tier start, with each
   assertMatch(fetched[0].body ?? '', /zone \{ id \}/);
 });
 
+Deno.test("a run logs the hour's Warcraft Logs points before and after it (#1592)", async () => {
+  const { deps } = testDeps({ state: { teams: [TEAM] }, responses: [tokenResponse(), reportsResponse(REPORTS)] });
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => void lines.push(args.join(' '));
+  try {
+    await handle(post({ 'x-cron-secret': CRON_SECRET }), deps);
+  } finally {
+    console.log = original;
+  }
+  assertEquals(
+    lines.filter((l) => l.startsWith('wcl points:')),
+    ['wcl points: progression run, every team: 140 of 1000 an hour spent, this run used about 40, resets in 1800s']
+  );
+});
+
 Deno.test('a tier with no start date fetches every report, as before the window', async () => {
   const { deps, calls } = testDeps({
     state: { teams: [TEAM], seasonStart: null },

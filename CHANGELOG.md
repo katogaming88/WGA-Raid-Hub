@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.326.0] - 2026-11-30
+
+### Functions
+
+- `wcl-sync` and `wcl-progression-sync` log the hour's Warcraft Logs points before and after a run: the hourly attendance run, the progression run, and the manual Refresh performance, season baseline and progression actions (#1592). Warcraft Logs is splitting its hourly limit, and our key drops to 1,000 App and 250 Database points an hour after its beta; nothing recorded what a refresh actually costs. The line reads like `wcl points: refreshPerformance team 1: 340 of 1000 an hour spent, this run used about 240, resets in 90s`. Asking costs no points, and a read that fails only logs "not readable". Nothing a user sees changes.
+
+### Project
+
+- Edge Function tests for the points log, the scripted Warcraft Logs fakes answer a points read without counting it, and time log rows for #1932's review and merge, #852 and #1592.
+
 ## [3.325.0] - 2026-11-30
 
 ### Backend
