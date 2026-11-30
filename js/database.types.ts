@@ -1569,6 +1569,149 @@ export type Database = {
           },
         ]
       }
+      mplus_group_members: {
+        Row: {
+          created_at: string
+          group_id: number
+          player_id: number
+          role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          group_id: number
+          player_id: number
+          role: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: number
+          player_id?: number
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mplus_group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+        ]
+      }
+      mplus_groups: {
+        Row: {
+          armor_type: string | null
+          created_at: string
+          dungeon_id: number | null
+          id: number
+          key_max: number | null
+          key_min: number
+          leader_player_id: number
+          need_dps: number
+          need_healer: number
+          need_tank: number
+          note: string | null
+          starts_at: string
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          armor_type?: string | null
+          created_at?: string
+          dungeon_id?: number | null
+          id?: number
+          key_max?: number | null
+          key_min: number
+          leader_player_id: number
+          need_dps?: number
+          need_healer?: number
+          need_tank?: number
+          note?: string | null
+          starts_at: string
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          armor_type?: string | null
+          created_at?: string
+          dungeon_id?: number | null
+          id?: number
+          key_max?: number | null
+          key_min?: number
+          leader_player_id?: number
+          need_dps?: number
+          need_healer?: number
+          need_tank?: number
+          note?: string | null
+          starts_at?: string
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mplus_groups_dungeon_id_fkey"
+            columns: ["dungeon_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_dungeons"
+            referencedColumns: ["dungeon_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       names: {
         Row: {
           created_at: string
@@ -3663,6 +3806,36 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "season_gems_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_mplus_dungeons: {
+        Row: {
+          dungeon_id: number
+          season: string
+        }
+        Insert: {
+          dungeon_id: number
+          season: string
+        }
+        Update: {
+          dungeon_id?: number
+          season?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_mplus_dungeons_dungeon_id_fkey"
+            columns: ["dungeon_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_dungeons"
+            referencedColumns: ["dungeon_id"]
+          },
+          {
+            foreignKeyName: "season_mplus_dungeons_season_fkey"
             columns: ["season"]
             isOneToOne: false
             referencedRelation: "seasons"
@@ -6173,6 +6346,10 @@ export type Database = {
       }
     }
     Functions: {
+      add_mplus_member: {
+        Args: { p_group_id: number; p_player_id: number; p_role: string }
+        Returns: undefined
+      }
       add_own_character: {
         Args: {
           p_character_id: number
@@ -6315,6 +6492,10 @@ export type Database = {
           player_id: number
           team_name: string
         }[]
+      }
+      answer_mplus_request: {
+        Args: { p_accept: boolean; p_group_id: number; p_player_id: number }
+        Returns: undefined
       }
       app_version: { Args: never; Returns: Json }
       application_picture_team: { Args: { p_name: string }; Returns: number }
@@ -6533,6 +6714,22 @@ export type Database = {
           team_key: string
         }[]
       }
+      create_mplus_group: {
+        Args: {
+          p_armor_type: string
+          p_dungeon_id: number
+          p_key_max: number
+          p_key_min: number
+          p_need_dps: number
+          p_need_healer: number
+          p_need_tank: number
+          p_note: string
+          p_player_id: number
+          p_role: string
+          p_starts_at: string
+        }
+        Returns: number
+      }
       create_own_name: {
         Args: { p_label: string; p_team_id: number }
         Returns: number
@@ -6580,6 +6777,7 @@ export type Database = {
         Returns: number
       }
       delete_character_sim: { Args: { p_sim_id: number }; Returns: undefined }
+      delete_mplus_group: { Args: { p_group_id: number }; Returns: undefined }
       delete_self_received_request: {
         Args: { p_id: number }
         Returns: undefined
@@ -7041,6 +7239,10 @@ export type Database = {
         Args: { p_code: string; p_guild_key: string }
         Returns: Json
       }
+      remove_mplus_member: {
+        Args: { p_group_id: number; p_player_id: number }
+        Returns: undefined
+      }
       remove_team_discord_signup_sheet: {
         Args: { p_sheet_id: number; p_team_id: number }
         Returns: undefined
@@ -7054,6 +7256,10 @@ export type Database = {
           p_team_id: number
         }
         Returns: number
+      }
+      request_mplus_join: {
+        Args: { p_group_id: number; p_player_id: number; p_role: string }
+        Returns: undefined
       }
       resolve_actor_name: {
         Args: { p_actor_id: string; p_team_id: number }

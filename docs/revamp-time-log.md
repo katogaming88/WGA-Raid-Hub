@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 74 h 2 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 74 h 37 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **249 h 41 m** |             |
+| **All revamp work**                | **250 h 16 m** |             |
 
 ### By area
 
@@ -32,7 +32,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 33 h 14 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 33 h 49 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
@@ -981,7 +981,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:59-4:18 PM | #1930: the audit's Gear tab marks a missing enchant with a red E and an empty socket with an amber S; the Enchants & gems tab shows each enchant and gem as a colored rank dot (green best, amber lower, a red ring for an empty socket) with shortened enchant names and the site's own tooltip; the PR, preflight, screenshots on seed data with the lower ranks and empty sockets faked in the browser, Kat's three design notes (colors for gems, short names, own tooltips), #1977 filed for showing an enchant's stat, the merge and cleanup; stamp 3.324.0, changelog | Phase 2: Before the new site goes live / Tester fixes (#1930) | 45 m | build, Kat review | 140,500 | Kat's waits between rounds not counted. #1487's row for #1930 taken out with #1932's. |
 | 4:30-5:22 PM | #1932: a team turns off the RSVP answers Late, Leaving Early and Tentative (Present and Absent always stay); a list on the team's settings and one function to save it, the three RSVP writes refuse a turned-off answer, a saved RSVP keeps it; a Settings card, the Calendar's answer forms and the Discord signup sheet's dropdown leave it out, a raider whose answer was turned off is asked to answer again, Tentative's no-show setting hidden with it; database, Edge Function and app tests, generated docs, decision log, RLS.md, stamp 3.325.0, changelog, these rows; then the PR, screenshots on the Sandbox (one light, the rest dark), the signup sheets refreshed when the setting is saved, CodeRabbit's two notes (refusal tests added; the leader's RSVP left as it is, Kat's call), the fresh-agent migration review (approve with notes), the schema docs rerun, the merge and cleanup | Phase 2: Before the new site goes live / Tester fixes (#1932) | 50 m | build, Kat review | 285,400 | Kat's waits between rounds not counted. |
 | 5:25-5:31 PM | #1487 updated (#1930 and #1932 out, #1977 in); #852 spike: its September findings brought up to date (most of the proposal had shipped: items.source, item_seasons, the dungeon and crafted importers), one follow-up filed (#1979, a new-season checklist and a report of what is missing), the spike closed; #1979 added to #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#852) | 5 m | build, Kat decision | 38,900 | |
-| 5:31-5:50 PM | #1592: the hourly attendance run, the progression run and the three manual Warcraft Logs actions log the hour's points before and after (rateLimitData), so the real cost of a refresh is measured against the 250 DB points an hour; one shared helper, tests, stamp 3.326.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1592) | 20 m | build | 62041 | PR, reviews and merge not yet counted. The numbers come after merge, from a Refresh performance press and one progression run. |
+| 5:31-6:00 PM | #1592: the hourly attendance run, the progression run and the three manual Warcraft Logs actions log the hour's points before and after (rateLimitData), so the real cost of a refresh is measured against the 250 DB points an hour; one shared helper, tests, stamp 3.326.0, changelog, these rows; then the merge, the two measurements Kat pasted from the function logs (Phoenix's Refresh performance about 82 points, Hellfire's about 294 against the 250 DB points it gets after the beta), and Kat's call to wait for Warcraft Logs' final rules | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1592) | 25 m | build, Kat decision | 84,400 | #1592 stays open: the hourly attendance and progression numbers are still to read. |
+| 6:13-6:45 PM | #1529: M+ Groups under Calendar; a raider starts a group (date and time in their own zone, dungeon or Any, key range, places wanted, armor type, note) or asks to join with a character and role, the leader accepts, declines, adds and removes, each member's class, role and armor type and the open places show, groups on the month grid on their date; three tables (the groups, their members, each season's dungeon list) and six functions, the Calendar's Raid nights and M+ groups tabs, database and app tests, generated docs, decision log, RLS.md, stamp 3.327.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1529) | 30 m | build, Kat decisions | 256,000 | PR, screenshots, the fresh-agent migration review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

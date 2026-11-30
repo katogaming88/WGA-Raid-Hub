@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.327.0] - 2026-11-30
+
+### Backend
+
+- M+ Groups (#1529): three new tables, `mplus_groups`, `mplus_group_members` and `season_mplus_dungeons`, and six functions that are the only way to write them: `create_mplus_group()`, `request_mplus_join()`, `answer_mplus_request()`, `add_mplus_member()`, `remove_mplus_member()` and `delete_mplus_group()`. A group belongs to one team; its team's raiders and officers read it. A group holds five (the leader and four), checked under a row lock. The leader answers requests and adds and removes people; the leader, an officer with Edit schedule, or a site admin deletes it. Midnight Season 2's eight dungeons are the first season pool.
+
+### Project
+
+- New app: a **M+ groups** view beside Raid nights on the Calendar (#1529). A raider starts a group (date and time in their own zone, dungeon or Any, key level or range, places wanted, armor type, note) or asks to join with a character and role; the leader accepts, declines, adds someone straight in, or removes a member; the raider sees whether they were accepted. Each group shows who is in it with class, spec, role and armor type, and the places still open. Groups show on the month grid on their date. Works at phone width. The Discord side is #1889.
+- Database and app tests for it, the decision log and RLS.md, and time log rows for #1529 and the rest of #1592.
+
 ## [3.326.0] - 2026-11-30
 
 ### Functions

@@ -8,7 +8,7 @@ Mythic+ dungeon names by the dungeon id the profile API uses, Blizzard's MapChal
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| dungeon_id | integer |  | false |  |  |  |
+| dungeon_id | integer |  | false | [public.season_mplus_dungeons](public.season_mplus_dungeons.md) [public.mplus_groups](public.mplus_groups.md) |  |  |
 | name | text |  | false |  |  |  |
 
 ## Constraints
@@ -30,10 +30,32 @@ Mythic+ dungeon names by the dungeon id the profile API uses, Blizzard's MapChal
 ```mermaid
 erDiagram
 
+"public.season_mplus_dungeons" }o--|| "public.mplus_dungeons" : "FOREIGN KEY (dungeon_id) REFERENCES mplus_dungeons(dungeon_id)"
+"public.mplus_groups" }o--o| "public.mplus_dungeons" : "FOREIGN KEY (dungeon_id) REFERENCES mplus_dungeons(dungeon_id)"
 
 "public.mplus_dungeons" {
   integer dungeon_id
   text name
+}
+"public.season_mplus_dungeons" {
+  text season FK
+  integer dungeon_id FK
+}
+"public.mplus_groups" {
+  integer id
+  integer team_id FK
+  integer leader_player_id FK
+  timestamp_with_time_zone starts_at
+  integer dungeon_id FK
+  smallint key_min
+  smallint key_max
+  smallint need_tank
+  smallint need_healer
+  smallint need_dps
+  text armor_type
+  text note
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
 }
 ```
 

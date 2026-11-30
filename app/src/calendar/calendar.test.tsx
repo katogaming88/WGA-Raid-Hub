@@ -297,3 +297,50 @@ describe('RSVP answers a team has turned off (#1932)', () => {
     }
   });
 });
+
+describe('M+ groups on the Calendar (#1529)', () => {
+  const GROUP = {
+    id: 7,
+    team_id: 1,
+    leader_player_id: 1,
+    starts_at: '2099-01-10T12:00:00Z',
+    dungeon_id: null,
+    key_min: 10,
+    key_max: 12,
+    need_tank: 0,
+    need_healer: 1,
+    need_dps: 2,
+    armor_type: null,
+    note: null
+  };
+
+  it('shows a group on its date, linking to the group on the M+ page, and has the two views as tabs', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/calendar?month=2099-01',
+      asMember(handlers(null, { tables: { mplus_groups: () => [GROUP], mplus_group_members: () => [] } }))
+    );
+    // The grid and the phone list each carry it.
+    const links = await screen.findAllByRole('link', { name: /M\+ group, .*\+10 to \+12/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar/mplus#group-7');
+    const tabs = within(screen.getByRole('navigation', { name: 'Calendar views' }));
+    expect(tabs.getByRole('link', { name: 'Raid nights' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getByRole('link', { name: 'M+ groups' })).toHaveAttribute('href', '/g/wga/t/phoenix/calendar/mplus');
+  });
+
+  it('leaves the raid nights alone when the groups cannot be read', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/calendar?month=2026-05',
+      asMember(
+        handlers(null, {
+          tables: {
+            mplus_groups: () => {
+              throw new Error('nope');
+            }
+          }
+        })
+      )
+    );
+    expect(await screen.findByRole('region', { name: 'Raid nights in May 2026' })).toBeInTheDocument();
+  });
+});

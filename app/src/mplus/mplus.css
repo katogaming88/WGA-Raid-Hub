@@ -1,0 +1,105 @@
+/* M+ Groups (#1529). Plain rows under each group, no boxes inside the card. */
+.mplus-actions {
+  display: flex;
+  margin-bottom: var(--space-4);
+}
+.mplus-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.mplus-card {
+  padding: var(--space-4);
+}
+.mplus-head h2 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-lg, 1.125rem);
+}
+.mplus-line {
+  margin: 0 0 var(--space-1);
+}
+.mplus-note {
+  margin: var(--space-2) 0 0;
+}
+.mplus-members,
+.mplus-requests ul {
+  display: flex;
+  flex-direction: column;
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.mplus-members li,
+.mplus-requests li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--border);
+}
+.mplus-requests {
+  margin-top: var(--space-4);
+}
+.mplus-requests h3 {
+  margin: 0;
+}
+.mplus-request-actions {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+.mplus-mine {
+  margin: var(--space-3) 0 0;
+}
+.mplus-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.mplus-page .button-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--brand);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.mplus-page .button-link:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.mplus-page .button-link.danger {
+  color: var(--bad);
+}
+.mplus-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.mplus-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-3);
+}
+.mplus-needs {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.mplus-triple {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-3);
+}
+.mplus-need {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
