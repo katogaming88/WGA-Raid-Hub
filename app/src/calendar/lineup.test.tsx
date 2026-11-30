@@ -624,6 +624,7 @@ function handlers(person: ReturnType<typeof who>, setup: Setup = PLANNED): FakeH
       if (name === 'team_rsvp_answers') return { data: [] };
       if (name === 'set_raid_night_lineup' || name === 'set_boss_group') return { data: 1 };
       if (name === 'plan_raid_night') return { data: 3 };
+      if (name === 'raid_night_from_groups') return { data: { bosses: [], places: [] } };
       if (
         name === 'set_raid_night_boss_skipped' ||
         name === 'set_raid_night_boss_order' ||
@@ -1222,12 +1223,39 @@ describe('the boss lineup tab', () => {
     expect(await screen.findByRole('region', { name: 'Heads up' })).toBeInTheDocument();
   });
 
-  it('fills a night that is not planned yet from the groups', async () => {
+  // A night nobody has filled yet shows the groups as they are now (#1933).
+  const UNFILLED: Setup = {
+    groups: PLANNED.groups!,
+    rpc: (name) =>
+      name === 'raid_night_from_groups' ? { data: { bosses: PLANNED.bosses, places: PLANNED.groups } } : undefined
+  };
+
+  it('shows a raider the groups on a night nobody has filled yet', async () => {
+    renderApp(LINEUP, handlers(who('raider'), UNFILLED));
+    const g = await grid();
+    expect(g.getAllByText(/Nek'zali the Soulcoiler/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/haven’t set the boss lineup/)).not.toBeInTheDocument();
+  });
+
+  it('shows an officer the groups on a night nobody has filled, and fills it before the first save', async () => {
     const user = userEvent.setup();
-    const { client } = renderApp(LINEUP, handlers(who('officer'), { groups: PLANNED.groups! }));
-    expect(await screen.findByRole('heading', { name: 'This night isn’t planned yet.' })).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Fill from the groups' }));
-    expect(rpcs(client, 'plan_raid_night')).toEqual([{ p_team_id: 1, p_raid_date: '2026-05-14' }]);
+    const { client } = renderApp(LINEUP, handlers(who('officer'), UNFILLED));
+    const g = await grid();
+    expect(screen.queryByRole('button', { name: 'Fill from the groups' })).not.toBeInTheDocument();
+    expect(
+      screen.getByText(/0 of 3 bosses saved for Thu, May 14; the rest follow their usual groups\./)
+    ).toBeInTheDocument();
+    // Opening the night wrote nothing.
+    expect(rpcs(client, 'plan_raid_night')).toEqual([]);
+
+    await user.click(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" }));
+    await save(user, 'Just Thursday');
+    const names = client.rpcs.map(([n]) => n);
+    expect(names.indexOf('plan_raid_night')).toBeGreaterThan(-1);
+    expect(names.indexOf('plan_raid_night')).toBeLessThan(names.indexOf('set_raid_night_lineup'));
+    expect(rpcs(client, 'set_raid_night_lineup')).toEqual([
+      expect.objectContaining({ p_encounter_id: 101, p_player_ids: [1, 3], p_expected_player_ids: [1, 2, 3] })
+    ]);
   });
 
   it('starts the very first night with everyone in but the bench', async () => {

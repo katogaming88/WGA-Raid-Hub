@@ -380,12 +380,11 @@ export const GUIDES: Guide[] = [
     quick: 'A raid night’s Boss lineup tab changes who’s in for each boss on that night only.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
     picture: 'A raid night’s Boss lineup tab: the tab, a cell in the grid and Save… marked.',
-    marked: [1, 2, 4, 5],
+    marked: [1, 2, 3, 4],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Choose the Boss lineup tab. It works on a phone too. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
-      'If the night isn’t planned yet, choose Fill from the groups.',
+      'Choose the Boss lineup tab. It works on a phone too. Every night starts from the usual boss groups, however far out it is. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
       'Click a cell to put someone in or sit them out for that boss. Click a name to do it for every boss. The ⇄ on a cell picks another of their characters or another spec for that boss. On a computer, drag a boss’s heading, or use its ‹ › arrows, to change the order you pull them in. Drag a raider’s name, or use its ▲ ▼ arrows, to move them up or down within their role; it saves at once for the whole team, and Sort A–Z in the role’s heading puts it back. The sliders button under a boss sets what it needs (tanks, healers, melee, ranged), saved at once for every night.',
       'Choose Save…, then Just that night, or that night and every night after, which also makes it the usual group.'
     ]

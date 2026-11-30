@@ -426,6 +426,11 @@ export async function openApp(browser, port, state) {
       }
       // Guild creation is off unless the state says otherwise (#1226).
       if (rest === 'rpc/guild_creation_open' && !state.rpc?.guild_creation_open) return route.fulfill(json(false));
+      // A night nobody has filled (#1933) shows nothing unless a state says so, and the fill before a save is a no-op.
+      if (rest === 'rpc/raid_night_from_groups' && !state.rpc?.raid_night_from_groups) {
+        return route.fulfill(json({ bosses: [], places: [] }));
+      }
+      if (rest === 'rpc/plan_raid_night' && !state.rpc?.plan_raid_night) return route.fulfill(json(0));
       // Other RPCs a state expects, like a form's submit.
       if (rest?.startsWith('rpc/') && state.rpc && rest.slice(4) in state.rpc) {
         return route.fulfill(json(state.rpc[rest.slice(4)]));

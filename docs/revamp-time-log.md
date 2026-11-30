@@ -18,21 +18,21 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 68 h 52 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 69 h 27 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **244 h 31 m** |             |
+| **All revamp work**                | **245 h 6 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 5 h 11 m | ~2 h |
+| Tester fixes | Phase 2 | 5 h 36 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 30 h 4 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 30 h 14 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
@@ -966,6 +966,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 8:38-8:50 AM | #1607: closing signups (by hand and the automatic close) holds every roster character before it reads the plan, so a Remove made in the same moment waits instead of being undone; migration, a red-first lock test, generated definitions, decision log, stamp 3.319.3, changelog, this row | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1607) | 10 m | build | 85,800 | PR, reviews and merge not yet counted. |
+| 1:43-1:54 PM | PR #1961 (#1607): the fresh-agent migration review (changes needed: hold the characters FOR NO KEY UPDATE, not FOR UPDATE, which blocked every insert pointing at a character and could deadlock a lineup save; RLS.md's lock order), the fix, its re-review (approve); Kat's go to merge on green CI, the merge, cleanup and #1607's row out of #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1607) | 10 m | build, Kat review | 370,000 | Tokens include the fresh-agent reviews (250,200). Kat's wait for CodeRabbit, 8:50 AM-1:43 PM, not counted. |
+| 3:34-4:00 PM | #1933: every raid night shows the Boss Groups however far out; a database read of what filling the night would write (checked against a real fill on Sandbox's data), the app shows it on any night nobody has filled and fills the night before the first edit; the "not planned yet" page and Fill button gone, the help guide and its picture; database and app tests, generated docs, decision log, stamp 3.320.0, changelog, these rows | Phase 2: Before the new site goes live / Tester fixes (#1933) | 25 m | build | 237,900 | PR, screenshots, reviews and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

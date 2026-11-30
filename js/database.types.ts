@@ -6761,6 +6761,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      raid_night_from_groups: {
+        Args: { p_plan: string; p_raid_date: string; p_team_id: number }
+        Returns: Json
+      }
       raid_night_info: {
         Args: { p_raid_date: string; p_team_id: number }
         Returns: {

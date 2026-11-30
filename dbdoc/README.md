@@ -432,6 +432,7 @@
 | public.team_main_pulls | team_raid_fights | p_team_id integer, p_encounter_id integer DEFAULT NULL::integer | FUNCTION |
 | public.team_raid_pulls | record | p_team_id integer, p_encounter_id integer | FUNCTION |
 | public.loot_award_counts_as | text | p_team_id integer, p_response text | FUNCTION |
+| public.raid_night_from_groups | jsonb | p_team_id integer, p_raid_date date, p_plan text | FUNCTION |
 
 ## Enums
 
