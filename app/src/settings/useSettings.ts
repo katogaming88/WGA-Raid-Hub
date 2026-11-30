@@ -1,5 +1,6 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { asResponseList, seenResponses, shownLoot, type ResponseList, type SeenResponse } from './lootResponses';
+import { asRsvpOff } from '../calendar/calendar';
 import type { Client } from '../lib/supabase';
 import { fetchAttendanceShares, sharesKey } from '../profile/useProfile';
 import type { ShareMode } from '../profile/profile';
@@ -55,6 +56,8 @@ export type GeneralSettings = {
   vaultRule: VaultRule | null;
   // #1846: what a Tentative RSVP becomes when the raider isn't in the log; null: Needs a look.
   attendanceTentative: string | null;
+  // #1932: the RSVP answers the team has turned off (Late, Leaving Early, Tentative).
+  rsvpOff: string[];
 };
 
 const generalKey = (teamId: number) => ['general-settings', teamId] as const;
@@ -64,14 +67,15 @@ export function useGeneralSettings(teamId: number) {
     const result = await client
       .from('team_settings')
       .select(
-        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative'
+        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
       )
       .eq('team_id', teamId)
       .maybeSingle();
     if (result.error) return { data: null, error: result.error };
-    const row = (result.data ?? {}) as Partial<Omit<GeneralSettings, 'enchantCheck' | 'vaultRule'>> & {
+    const row = (result.data ?? {}) as Partial<Omit<GeneralSettings, 'enchantCheck' | 'vaultRule' | 'rsvpOff'>> & {
       enchantCheck?: unknown;
       vaultRule?: unknown;
+      rsvpOff?: unknown;
     };
     return {
       data: {
@@ -83,7 +87,8 @@ export function useGeneralSettings(teamId: number) {
         warcraftLogsUrl: row.warcraftLogsUrl ?? '',
         enchantCheck: asEnchantCheck(row.enchantCheck),
         vaultRule: asVaultRule(row.vaultRule),
-        attendanceTentative: row.attendanceTentative ?? null
+        attendanceTentative: row.attendanceTentative ?? null,
+        rsvpOff: asRsvpOff(row.rsvpOff)
       },
       error: null
     };
@@ -173,6 +178,17 @@ export function useSaveAuditRules(teamId: number) {
       return { data: null, error: result.error };
     },
     { key: ['save-audit-rules', teamId], refreshes: [generalKey(teamId)] }
+  );
+}
+
+// #1932: save which RSVP answers the team has turned off.
+export function useSaveRsvpOff(teamId: number) {
+  return useSupabaseMutation<null, string[]>(
+    async (client, off) => {
+      const result = await client.rpc('set_team_rsvp_off', { p_team_id: teamId, p_off: off });
+      return { data: null, error: result.error };
+    },
+    { key: ['save-rsvp-off', teamId], refreshes: [generalKey(teamId), ['rsvp-off', teamId]] }
   );
 }
 

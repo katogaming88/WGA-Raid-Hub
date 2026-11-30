@@ -5,6 +5,7 @@ import { useAddress, useTeam } from '../data/address';
 import { GENERAL_SETTINGS_TABS, canAny } from '../layout/nav';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
+import { answerLabel, TURN_OFF_ANSWERS } from '../calendar/calendar';
 import { errorMessage } from '../lib/errors';
 import { InviteLinkSection } from '../invite/InviteLinkPage';
 import { RankPermissionsSection, RanksSection } from './RanksSettingsPage';
@@ -13,6 +14,7 @@ import {
   useGeneralSettings,
   useSaveAttendanceShares,
   useSaveAttendanceTentative,
+  useSaveRsvpOff,
   useSaveAuditRules,
   useSaveRosterTargets,
   useSaveSeasonView,
@@ -81,6 +83,7 @@ function TeamBasics({ teamId }: { teamId: number }) {
           <RosterTargetsCard teamId={teamId} settings={settings} />
           <TrialThresholdsCard teamId={teamId} settings={settings} />
           <AuditRulesCard teamId={teamId} settings={settings} />
+          <RsvpAnswersCard teamId={teamId} settings={settings} />
           <AttendanceCard teamId={teamId} settings={settings} />
           <AttendanceSharesCard teamId={teamId} />
         </div>
@@ -287,6 +290,49 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
   );
 }
 
+// #1932: which RSVP answers raiders can pick on the Calendar, in the Discord
+// signup sheet and from the bot. Present (Attending on an optional night) and
+// Absent are always offered, so a raider can always say whether they are coming.
+function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  const { announce } = useStatus();
+  const [off, setOff] = useState<string[]>(settings.rsvpOff);
+  const save = useSaveRsvpOff(teamId);
+  const unchanged = TURN_OFF_ANSWERS.every((a) => off.includes(a) === settings.rsvpOff.includes(a));
+
+  const toggle = (answer: string, offered: boolean) =>
+    setOff((now) => (offered ? now.filter((a) => a !== answer) : [...now, answer]));
+  const onSave = () =>
+    save.mutate(off, {
+      onSuccess: () => announce('success', 'Saved!'),
+      onError: (error) => announce('error', errorMessage(error))
+    });
+
+  return (
+    <div className="card settings-card">
+      <h2>RSVP answers</h2>
+      <p className="text-muted">
+        Tick the answers your raiders can pick. Present and Absent are always offered. An answer you turn off leaves the
+        Calendar, the Discord signup sheet and the bot. A raider who already picked it keeps it, and is asked to answer
+        again.
+      </p>
+      <fieldset className="settings-checks">
+        <legend className="visually-hidden">Answers raiders can pick</legend>
+        {TURN_OFF_ANSWERS.map((answer) => (
+          <label key={answer} className="settings-check">
+            <input type="checkbox" checked={!off.includes(answer)} onChange={(e) => toggle(answer, e.target.checked)} />
+            {answerLabel(answer)}
+          </label>
+        ))}
+      </fieldset>
+      <div className="settings-row">
+        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending || unchanged}>
+          {save.isPending ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // #1846: what a Calendar RSVP of Tentative becomes when the raider isn't in
 // the log. The other RSVPs fill in on their own; this one is the team's call
 // (Kat, 2026-11-16). The leave statuses are left out (#1860).
@@ -313,6 +359,8 @@ function AttendanceCard({ teamId, settings }: { teamId: number; settings: Genera
   const save = useSaveAttendanceTentative(teamId);
   const shares = useAttendanceShares(teamId);
   const newest = shares.data?.sets[0]?.shares;
+  // A team that turned Tentative off has no Tentative RSVPs to place (#1932).
+  const tentativeOn = !settings.rsvpOff.includes('Tentative');
 
   const onSave = () =>
     save.mutate(value || null, {
@@ -325,24 +373,33 @@ function AttendanceCard({ teamId, settings }: { teamId: number; settings: Genera
       <h2>Attendance</h2>
       <p className="text-muted">
         When a raider says Absent or Late in the Calendar before the raid starts, attendance marks them Excused or Late
-        (with notice) on its own. Tentative is your call:
+        (with notice) on its own.{tentativeOn && ' Tentative is your call:'}
       </p>
-      <label className="field-label" htmlFor="attendance-tentative">
-        Said Tentative, then wasn't in the log
-      </label>
-      <div className="settings-row">
-        <select id="attendance-tentative" className="input" value={value} onChange={(e) => setValue(e.target.value)}>
-          <option value="">Needs a look (an officer picks)</option>
-          {TENTATIVE_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {newest?.[status] !== undefined ? `${status} (${asPct(newest[status])}%)` : status}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
+      {tentativeOn && (
+        <>
+          <label className="field-label" htmlFor="attendance-tentative">
+            Said Tentative, then wasn't in the log
+          </label>
+          <div className="settings-row">
+            <select
+              id="attendance-tentative"
+              className="input"
+              value={value}
+              onChange={(e) => setValue(e.target.value)}
+            >
+              <option value="">Needs a look (an officer picks)</option>
+              {TENTATIVE_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {newest?.[status] !== undefined ? `${status} (${asPct(newest[status])}%)` : status}
+                </option>
+              ))}
+            </select>
+            <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
+              {save.isPending ? 'Saving…' : 'Save'}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }

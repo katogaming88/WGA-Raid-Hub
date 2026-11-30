@@ -44,6 +44,8 @@ export type SheetState = {
   nights?: Record<string, Night>;
   roster?: RosterRow[];
   rsvps?: Rsvp[];
+  // The answers the team turned off (#1932).
+  rsvpOff?: string[];
   rows?: Record<string, { channelId: string; messageId: string | null; finished?: boolean }>;
   saveFails?: boolean;
 };
@@ -58,6 +60,7 @@ export function fakeSheets(state: SheetState = {}) {
     night: (_team, date) => Promise.resolve(state.nights?.[date] ?? NO_RAID),
     roster: () => Promise.resolve(state.roster ?? []),
     rsvps: () => Promise.resolve(state.rsvps ?? []),
+    rsvpOff: () => Promise.resolve(state.rsvpOff ?? []),
     postedMessage: (_team, date) => Promise.resolve(rows.get(date)?.messageId ?? null),
     claim(_team, date, channelId) {
       log.push('claim ' + date);

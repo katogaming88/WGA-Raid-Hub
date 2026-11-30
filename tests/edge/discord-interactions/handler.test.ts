@@ -4,6 +4,7 @@
 // recording the cooldown only after a DM went out.
 import { assert, assertEquals } from 'jsr:@std/assert@1';
 import {
+  ANSWER_OFF,
   API,
   BENCH,
   CLEARED,
@@ -568,6 +569,17 @@ Deno.test("the database's refusal is told in plain words, and the sheet is left 
   await settle();
   assertEquals(reply(calls), BENCH);
   assertEquals(calls.length, 1);
+});
+
+Deno.test('an answer the team turned off since the sheet was posted is refused in plain words (#1932)', async () => {
+  const { deps, calls, settle } = setup(
+    { rsvpRefusal: 'Your team has turned off the Tentative answer.' },
+    [ok()],
+    POSTED
+  );
+  await handle(await signed(pick('clear')), deps);
+  await settle();
+  assertEquals(reply(calls), ANSWER_OFF);
 });
 
 Deno.test('a sheet that fails to refresh still tells the raider their answer saved', async () => {

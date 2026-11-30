@@ -2,7 +2,7 @@ import { useSession } from '../auth/session';
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
 import { visibleSeasons } from '../profile/profile';
-import type { Answer, ScheduleChange, ScheduleRule } from './calendar';
+import { asRsvpOff, type Answer, type ScheduleChange, type ScheduleRule } from './calendar';
 import type { Role } from '../roster/roster';
 import { asDifficulty, type Difficulty } from './schedule';
 import {
@@ -166,6 +166,18 @@ async function tellBot(client: Client, body: Record<string, unknown>) {
 const refreshes = (teamId: number) => [answersKey(teamId), ['calendar-month', teamId]];
 
 export type OwnAnswer = { date: string; status: string | null; note: string; teamKey: string };
+
+// #1932: the RSVP answers the team has turned off. team_settings is public to
+// read, so a raider's Calendar sees it too. Empty until it loads: nothing is
+// hidden for a moment rather than something wrongly hidden.
+export function useRsvpOff(teamId: number): string[] {
+  const result = useSupabaseQuery<string[]>(['rsvp-off', teamId], async (client) => {
+    const read = await client.from('team_settings').select('off:config->rsvpOff').eq('team_id', teamId).maybeSingle();
+    if (read.error) return { data: null, error: read.error };
+    return { data: asRsvpOff((read.data as { off?: unknown } | null)?.off), error: null };
+  });
+  return result.data ?? [];
+}
 
 // The reader's own answer. A null status goes back to the default.
 // set_own_rsvp() queues the RSVP change for Discord itself (#962).

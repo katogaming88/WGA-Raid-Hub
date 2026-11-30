@@ -4268,3 +4268,19 @@ Shipped: `20261129153642_raid_night_from_groups.sql`.
 **Not closed:** the fill skips a night for an hour when an alt in the groups is being removed at that instant (`for key share nowait`). A save landing in that instant finds the night still empty, so its stale check refuses it ("Reload to see their change"); a retry a moment later fills the night and saves. Rare, as it was for the old Fill button.
 
 [Full discussion -> #1933](https://github.com/katogaming88/WGA-Raid-Hub/issues/1933).
+
+## #1932 -- a team picks which RSVP answers its raiders can use
+
+Shipped: `20261130163153_rsvp_answers_per_team.sql`.
+
+**A list of what is turned off, in `team_settings.config`.** `rsvpOff` holds the answers a team has turned off (Late, Leaving Early, Tentative). A team that never saved one has none off, so no team changes until an officer unticks an answer. It sits beside `attendanceTentative` and is saved the same way (`set_team_rsvp_off()`, `promote_assistants` or a site admin), not in a new table: it is one short list per team, read with the rest of the team's settings, which anyone can read, so the Calendar can hide the answer without a new read path.
+
+**Present and Absent cannot be turned off.** `set_team_rsvp_off()` refuses anything but Late, Leaving Early and Tentative, so a raider can always say whether they are coming (Kat, 2026-11-30, from the issue).
+
+**The database refuses, not only the page.** `set_own_rsvp()`, `discord_set_rsvp()` and `officer_set_rsvp()` each refuse a turned-off answer through `rsvp_answer_off()`, so an old Discord sheet or an open Calendar tab cannot save one. An officer is refused too: a team that turned Tentative off should not get one back from an officer's change. Clearing an answer is always allowed.
+
+**Saved RSVPs are left alone.** Nothing rewrites `raid_rsvps`. A raider whose saved answer was turned off still has it, the Calendar shows it, and asks them to answer again; the Discord sheet keeps listing it under its name until it changes.
+
+**Tentative's no-show setting (#1846) is hidden, not cleared.** With Tentative off, the setting page stops showing "Said Tentative, then wasn't in the log". Its saved value stays, so turning Tentative back on restores it.
+
+[Full discussion -> #1932](https://github.com/katogaming88/WGA-Raid-Hub/issues/1932).

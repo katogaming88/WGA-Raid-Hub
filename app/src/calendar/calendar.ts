@@ -216,6 +216,14 @@ export type NightStatus = {
 // The answers a raider can give. Present is not stored: choosing it clears the
 // answer. Attending is only for an optional night, which has no default.
 export const ANSWERS = ['Late', 'Leaving Early', 'Tentative', 'Absent'] as const;
+// #1932: the three a team can turn off. Absent stays, so a raider can always say no.
+export const TURN_OFF_ANSWERS = ['Late', 'Leaving Early', 'Tentative'] as const;
+// The answers still offered once a team has turned some off.
+export const offeredAnswers = (off: readonly string[]) => ANSWERS.filter((a) => !off.includes(a));
+// The list saved as config.rsvpOff; anything that is not a list of text is none off.
+export function asRsvpOff(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
 export const PRESENT = 'Present';
 export const ATTENDING = 'Attending';
 

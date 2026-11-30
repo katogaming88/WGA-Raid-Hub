@@ -7103,6 +7103,10 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request_id: number }
         Returns: number
       }
+      rsvp_answer_off: {
+        Args: { p_status: string; p_team_id: number }
+        Returns: boolean
+      }
       same_lineup_picks: { Args: { a: Json; b: Json }; Returns: boolean }
       same_player_set: { Args: { a: number[]; b: number[] }; Returns: boolean }
       save_battlenet_characters: {
@@ -7372,6 +7376,10 @@ export type Database = {
       set_team_recruiting_spots: {
         Args: { p_spots: Json; p_team_id: number }
         Returns: undefined
+      }
+      set_team_rsvp_off: {
+        Args: { p_off: string[]; p_team_id: number }
+        Returns: Json
       }
       set_team_rsvp_post: {
         Args: {

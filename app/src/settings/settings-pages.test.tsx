@@ -913,6 +913,42 @@ describe('Attendance: a Tentative no-show (#1846)', () => {
   });
 });
 
+describe('RSVP answers a team offers (#1932)', () => {
+  const handlers = (rsvpOff: string[], calls: unknown[]) =>
+    officerHandlers({
+      from: (read) =>
+        read.table === 'team_settings' ? { data: { rsvpOff } } : read.table === 'raid_zones' ? { data: [] } : undefined,
+      rpc: (name, args) => {
+        if (name === 'set_team_rsvp_off') {
+          calls.push(args);
+          return { data: {} };
+        }
+        return undefined;
+      }
+    });
+
+  it('ticks every answer for a team that turned none off, and saves an unticked one', async () => {
+    const calls: unknown[] = [];
+    renderApp('/g/wga/t/phoenix/officer/settings', handlers([], calls));
+    const tentative = await screen.findByRole('checkbox', { name: 'Tentative' });
+    expect(tentative).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Late' })).toBeChecked();
+    expect(screen.queryByRole('checkbox', { name: 'Absent' })).not.toBeInTheDocument();
+    const card = tentative.closest('.settings-card') as HTMLElement;
+    const save = within(card).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    await userEvent.click(tentative);
+    await userEvent.click(save);
+    await expect.poll(() => calls).toEqual([{ p_team_id: 1, p_off: ['Tentative'] }]);
+  });
+
+  it('shows a turned-off answer unticked and drops the Tentative no-show choice with it', async () => {
+    renderApp('/g/wga/t/phoenix/officer/settings', handlers(['Tentative'], []));
+    expect(await screen.findByRole('checkbox', { name: 'Tentative' })).not.toBeChecked();
+    expect(screen.queryByLabelText("Said Tentative, then wasn't in the log")).not.toBeInTheDocument();
+  });
+});
+
 describe('Attendance: how each mark counts (#1525)', () => {
   it("shows the team's shares, labels Tentative's choices with them, and saves a change with its mode", async () => {
     const calls: unknown[] = [];

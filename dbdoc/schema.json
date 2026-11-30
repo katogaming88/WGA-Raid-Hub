@@ -20884,6 +20884,18 @@
       "return_type": "void",
       "arguments": "p_team_id integer, p_shares jsonb, p_mode text",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.rsvp_answer_off",
+      "return_type": "bool",
+      "arguments": "p_team_id integer, p_status text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_team_rsvp_off",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer, p_off text[]",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

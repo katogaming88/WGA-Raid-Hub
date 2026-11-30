@@ -46,6 +46,10 @@ begin
     raise exception 'Invalid RSVP status: %', p_status;
   end if;
 
+  if public.rsvp_answer_off(p_team_id, p_status) then
+    raise exception 'Your team has turned off the % answer.', p_status;
+  end if;
+
   if p_status = 'Attending' and not v_is_optional then
     raise exception 'Attending is only valid on an optional raid night.';
   end if;
