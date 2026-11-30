@@ -148,47 +148,52 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                     )}
                   </td>
                   <td className="status-cell">
-                    {mark && !mark.welcome_back ? (
-                      // Only a guild Owner or Admin lifts a No (Kat, 2026-11-30).
-                      guildOfficer ? (
-                        <button
-                          type="button"
-                          className="button"
-                          onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
-                        >
-                          Welcome back<span className="visually-hidden">: {name}</span>
-                        </button>
-                      ) : (
-                        <span className="text-dim archived-locked">A guild Owner or Admin can welcome them back.</span>
-                      )
-                    ) : (
-                      <div className="archived-actions">
-                        <button
-                          type="button"
-                          className="button"
-                          // Held until the marks load, so a No never shows Re-add.
-                          disabled={restore.isPending || marks.isPending}
-                          onClick={() =>
-                            restore.mutate(
-                              { playerId: row.id, name },
-                              { onSuccess: () => announce('success', `${name} is back on the roster.`) }
-                            )
-                          }
-                        >
-                          Re-add to roster<span className="visually-hidden">: {name}</span>
-                        </button>
-                        {/* For anyone removed before the question existed (#1500). */}
-                        {row.team_member_id !== null && marks.isSuccess && (
+                    {/* One right-aligned column, whichever buttons the row has. */}
+                    <div className="archived-actions">
+                      {mark && !mark.welcome_back ? (
+                        // Only a guild Owner or Admin lifts a No (Kat, 2026-11-30).
+                        guildOfficer ? (
                           <button
                             type="button"
-                            className="link-button"
-                            onClick={() => setMarking({ teamMemberId: row.team_member_id!, name })}
+                            className="button"
+                            onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
                           >
-                            Mark not welcome back<span className="visually-hidden">: {name}</span>
+                            Welcome back<span className="visually-hidden">: {name}</span>
                           </button>
-                        )}
-                      </div>
-                    )}
+                        ) : (
+                          <span className="text-dim archived-locked">
+                            A guild Owner or Admin can welcome them back.
+                          </span>
+                        )
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            className="button"
+                            // Held until the marks load, so a No never shows Re-add.
+                            disabled={restore.isPending || marks.isPending}
+                            onClick={() =>
+                              restore.mutate(
+                                { playerId: row.id, name },
+                                { onSuccess: () => announce('success', `${name} is back on the roster.`) }
+                              )
+                            }
+                          >
+                            Re-add to roster<span className="visually-hidden">: {name}</span>
+                          </button>
+                          {/* For anyone removed before the question existed (#1500). */}
+                          {row.team_member_id !== null && marks.isSuccess && (
+                            <button
+                              type="button"
+                              className="link-button"
+                              onClick={() => setMarking({ teamMemberId: row.team_member_id!, name })}
+                            >
+                              Mark not welcome back<span className="visually-hidden">: {name}</span>
+                            </button>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               );

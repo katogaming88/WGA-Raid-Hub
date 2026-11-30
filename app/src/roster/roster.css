@@ -552,6 +552,7 @@ a.raider-name:hover {
 .archived-locked {
   display: block;
   white-space: normal;
+  text-align: right;
   max-width: 12rem;
   font-size: var(--text-xs);
 }

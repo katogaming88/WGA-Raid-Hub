@@ -389,7 +389,10 @@ describe('who can write a Name, and what survives a membership ending', () => {
         asUser(team.officer.uid, "insert into public.names (team_id, label) values ($1, 'gone for now')", [team.teamId])
       ).rejects.toThrow(/names_team_id_label_key/);
 
-      await asUser.asOwner(team.officer.uid, 'select public.restore_team_member($1, $2)', [team.teamId, team.raider.memberId]);
+      await asUser.asOwner(team.officer.uid, 'select public.restore_team_member($1, $2)', [
+        team.teamId,
+        team.raider.memberId
+      ]);
       expect(await archivedAt()).toBeNull();
       expect((await linked()).rows[0].team_member_id).toBe(team.raider.memberId);
     });
