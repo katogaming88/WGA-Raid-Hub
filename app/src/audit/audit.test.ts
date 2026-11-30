@@ -6,6 +6,7 @@ import {
   killCounts,
   seasonBestKeys,
   enchantCell,
+  shortEnchant,
   enchantColumns,
   gemChips,
   gemColumns,
@@ -312,12 +313,19 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
     expect(gemChips(null, REFS)).toEqual([]);
   });
 
+  it('shortens an enchant name for a narrow cell', () => {
+    expect(shortEnchant('Empowered Hex of Leeching')).toBe('Emp. Hex');
+    expect(shortEnchant("Akil'zon's Swiftness")).toBe('Swiftness');
+    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Armor Kit');
+  });
+
   it('an enchant cell names the enchant and its rank, None, or an old one; nothing for an empty slot', () => {
     expect(enchantCell(piece('HEAD', { enchantment_id: 7959 }), REFS)).toEqual({
       name: 'Hex of Leeching',
       rank: 'Highest rank',
       kind: 'ok',
-      low: false
+      low: false,
+      short: 'Hex'
     });
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.rank).toBe('Lower rank');
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.low).toBe(true);

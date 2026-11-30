@@ -3,6 +3,7 @@ import { usePageCan } from '../auth/access';
 import { useAddress } from '../data/address';
 import { CrestsTab, DungeonsTab, RaidsTab, VaultTab } from './AuditSeasonTabs';
 import { classColor } from '../roster/roster';
+import { TipArea } from '../components/Tooltip';
 import { ENCHANT_CHECKS } from '../settings/settings';
 import {
   GEAR_SLOTS,
@@ -92,36 +93,38 @@ function GearTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit: Aud
         Every slot&rsquo;s item level, colored by its track. Marks under a level: red E no enchant, amber S empty
         socket, grey diamond embellished (information only: some specs wear none).
       </p>
-      <Scroller label="Equipped gear by slot">
-        <table className="audit-table">
-          <thead>
-            <tr>
-              <th scope="col">Raider</th>
-              <th scope="col" className="col-num" title="Embellishments worn">
-                Emb.
-              </th>
-              {GEAR_SLOTS.map((s) => (
-                <th key={s} scope="col" className="col-tier" title={SLOT_LABELS[s]}>
-                  {SHORT_SLOT[s]}
+      <TipArea>
+        <Scroller label="Equipped gear by slot">
+          <table className="audit-table">
+            <thead>
+              <tr>
+                <th scope="col">Raider</th>
+                <th scope="col" className="col-num" title="Embellishments worn">
+                  Emb.
                 </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {raiders.map((r) => (
-              <tr key={r.id}>
-                <Name r={r} />
-                <td className="col-num">{r.check.read ? r.check.embellishments : '–'}</td>
-                {GEAR_SLOTS.map((slot) => (
-                  <td key={slot} className="col-tier">
-                    <GearCell item={itemIn(r, slot)} read={r.check.read} enchantable={enchantable.has(slot)} />
-                  </td>
+                {GEAR_SLOTS.map((s) => (
+                  <th key={s} scope="col" className="col-tier" title={SLOT_LABELS[s]}>
+                    {SHORT_SLOT[s]}
+                  </th>
                 ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
-      </Scroller>
+            </thead>
+            <tbody>
+              {raiders.map((r) => (
+                <tr key={r.id}>
+                  <Name r={r} />
+                  <td className="col-num">{r.check.read ? r.check.embellishments : '–'}</td>
+                  {GEAR_SLOTS.map((slot) => (
+                    <td key={slot} className="col-tier">
+                      <GearCell item={itemIn(r, slot)} read={r.check.read} enchantable={enchantable.has(slot)} />
+                    </td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Scroller>
+      </TipArea>
       <NotRead />
     </>
   );
@@ -137,19 +140,19 @@ function GearCell({ item, read, enchantable }: { item: GearItem | null; read: bo
       <span className={`gear-ilvl ${trackClass(item.track)}`}>{item.item_level}</span>
       <span className="gear-marks">
         {noEnchant && (
-          <span className="mark mark-enchant" title="No enchant">
+          <span className="mark mark-enchant" data-tip="No enchant">
             <span aria-hidden="true">E</span>
             <span className="visually-hidden">No enchant</span>
           </span>
         )}
         {noGem && (
-          <span className="mark mark-socket" title="Empty socket">
+          <span className="mark mark-socket" data-tip="Empty socket">
             <span aria-hidden="true">S</span>
             <span className="visually-hidden">Empty socket</span>
           </span>
         )}
         {embellished && (
-          <span className="mark mark-emb" title="Embellished">
+          <span className="mark mark-emb" data-tip="Embellished">
             <span className="visually-hidden">Embellished</span>
           </span>
         )}
@@ -273,112 +276,114 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
           )}
         </span>
       </div>
-      <Scroller label="Enchants and gems by slot">
-        <table className="audit-table audit-enchants">
-          <thead>
-            <tr className="audit-sections">
-              <td />
-              <th scope="colgroup" colSpan={enchantSlots.length} className="sep">
-                Enchants
-              </th>
-              <th scope="colgroup" colSpan={gemSlots.length} className="sep">
-                Gems
-              </th>
-              <th scope="colgroup" colSpan={3} className="sep">
-                Totals
-              </th>
-            </tr>
-            <tr>
-              <th scope="col">Raider</th>
-              {enchantSlots.map((s, i) => (
-                <th key={s} scope="col" className={i === 0 ? 'sep' : undefined}>
-                  {SLOT_LABELS[s]}
+      <TipArea>
+        <Scroller label="Enchants and gems by slot">
+          <table className="audit-table audit-enchants">
+            <thead>
+              <tr className="audit-sections">
+                <td />
+                <th scope="colgroup" colSpan={enchantSlots.length} className="sep">
+                  Enchants
                 </th>
-              ))}
-              {gemSlots.map((s, i) => (
-                <th key={s} scope="col" className={i === 0 ? 'sep' : undefined}>
-                  {SLOT_LABELS[s]}
+                <th scope="colgroup" colSpan={gemSlots.length} className="sep">
+                  Gems
                 </th>
-              ))}
-              <th scope="col" className="sep">
-                Empty
-              </th>
-              <th scope="col">Low quality</th>
-              <th scope="col" title="Wearing at least one epic gem">
-                Epic gem
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {raiders.map((r) => {
-              const c = r.check;
-              const empty = c.sockets - c.filledSockets;
-              const low = lowGemCount(r, refs);
-              return (
-                <tr key={r.id}>
-                  <Name r={r} />
-                  {enchantSlots.map((slot, i) => {
-                    const cell = c.read ? enchantCell(itemIn(r, slot), refs) : null;
-                    return (
-                      <td
-                        key={slot}
-                        className={`enchant-cell${i === 0 ? ' sep' : ''}${cell?.kind === 'none' ? ' enchant-none' : ''}`}
-                      >
-                        {cell ? (
-                          <>
-                            <span className="enchant-name" title={cell.name}>
-                              {cell.name}
+                <th scope="colgroup" colSpan={3} className="sep">
+                  Totals
+                </th>
+              </tr>
+              <tr>
+                <th scope="col">Raider</th>
+                {enchantSlots.map((s, i) => (
+                  <th key={s} scope="col" className={i === 0 ? 'sep' : undefined}>
+                    {SLOT_LABELS[s]}
+                  </th>
+                ))}
+                {gemSlots.map((s, i) => (
+                  <th key={s} scope="col" className={i === 0 ? 'sep' : undefined}>
+                    {SLOT_LABELS[s]}
+                  </th>
+                ))}
+                <th scope="col" className="sep">
+                  Empty
+                </th>
+                <th scope="col">Low quality</th>
+                <th scope="col" title="Wearing at least one epic gem">
+                  Epic gem
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {raiders.map((r) => {
+                const c = r.check;
+                const empty = c.sockets - c.filledSockets;
+                const low = lowGemCount(r, refs);
+                return (
+                  <tr key={r.id}>
+                    <Name r={r} />
+                    {enchantSlots.map((slot, i) => {
+                      const cell = c.read ? enchantCell(itemIn(r, slot), refs) : null;
+                      return (
+                        <td
+                          key={slot}
+                          className={`enchant-cell${i === 0 ? ' sep' : ''}${cell?.kind === 'none' ? ' enchant-none' : ''}`}
+                        >
+                          {cell ? (
+                            <>
+                              <span
+                                className="enchant-name"
+                                data-tip={cell.rank ? `${cell.name}, ${cell.rank.toLowerCase()}` : cell.name}
+                              >
+                                {cell.rank && <span className={`rank-dot ${cell.low ? 'rank-low' : 'rank-top'}`} />}
+                                {cell.short}
+                                {cell.rank && <span className="visually-hidden">, {cell.rank}</span>}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted">–</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    {gemSlots.map((slot, i) => {
+                      const chips = c.read ? gemChips(itemIn(r, slot), refs) : [];
+                      return (
+                        <td key={slot} className={i === 0 ? 'sep' : undefined}>
+                          {chips.length ? (
+                            <span className="gem-chips">
+                              {chips.map((chip, k) => (
+                                <span key={k} className={`rank-dot rank-${chip.kind}`} data-tip={chip.title}>
+                                  <span className="visually-hidden">{chip.label}</span>
+                                </span>
+                              ))}
                             </span>
-                            {cell.rank && (
-                              <span className={cell.low ? 'audit-sub enchant-low' : 'text-muted audit-sub'}>
-                                {cell.rank}
-                              </span>
-                            )}
-                          </>
-                        ) : (
-                          <span className="text-muted">–</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                  {gemSlots.map((slot, i) => {
-                    const chips = c.read ? gemChips(itemIn(r, slot), refs) : [];
-                    return (
-                      <td key={slot} className={i === 0 ? 'sep' : undefined}>
-                        {chips.length ? (
-                          <span className="gem-chips">
-                            {chips.map((chip, k) => (
-                              <span key={k} className={`gem-chip gem-${chip.kind}`} title={chip.title}>
-                                {chip.label}
-                              </span>
-                            ))}
-                          </span>
-                        ) : (
-                          <span className="text-muted">–</span>
-                        )}
-                      </td>
-                    );
-                  })}
-                  <td className={`sep ${!c.read ? 'text-muted' : empty ? 'audit-bad' : 'audit-ok'}`}>
-                    {!c.read ? '–' : empty || 'None'}
-                  </td>
-                  <td className={!c.read ? 'text-muted' : low ? 'audit-warn' : 'audit-ok'}>
-                    {!c.read ? '–' : low || 'None'}
-                  </td>
-                  <td className={c.noEpicGem === null ? 'text-muted' : c.noEpicGem ? 'audit-bad' : 'audit-ok'}>
-                    {c.noEpicGem === null ? '–' : c.noEpicGem ? 'Missing' : 'Yes'}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Scroller>
+                          ) : (
+                            <span className="text-muted">–</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                    <td className={`sep ${!c.read ? 'text-muted' : empty ? 'audit-bad' : 'audit-ok'}`}>
+                      {!c.read ? '–' : empty || 'None'}
+                    </td>
+                    <td className={!c.read ? 'text-muted' : low ? 'audit-warn' : 'audit-ok'}>
+                      {!c.read ? '–' : low || 'None'}
+                    </td>
+                    <td className={c.noEpicGem === null ? 'text-muted' : c.noEpicGem ? 'audit-bad' : 'audit-ok'}>
+                      {c.noEpicGem === null ? '–' : c.noEpicGem ? 'Missing' : 'Yes'}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Scroller>
+      </TipArea>
       <p className="text-muted audit-note">
-        Each cell is the enchant on that slot with its rank; the slots are this season&rsquo;s. None: no enchant, fix
-        before raid. Sockets are read from each item as Blizzard reports it, so a blank Head, Wrist or Waist means that
-        piece has no socket (not counted against them). Gems: one chip per socket, Top the highest rank, Low a lower
-        rank (information only, never an issue), Empty no gem.
+        Each cell is the enchant on that slot, shortened (hover for the full name), with a dot for its rank; the slots
+        are this season&rsquo;s. None: no enchant, fix before raid. Sockets are read from each item as Blizzard reports
+        it, so a blank Head, Wrist or Waist means that piece has no socket (not counted against them). Gems: one dot per
+        socket, green the best rank, amber a lower rank (information only, never an issue), a red ring no gem.
       </p>
       <NotRead />
     </>

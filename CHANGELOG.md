@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: on the audit page's Gear tab, a missing enchant shows a red **E** and an empty socket an amber **S**, so the two are told apart without hovering (#1930). On the Enchants & gems tab, an enchant below the best rank shows its rank in amber; the best rank stays plain.
+- New app: on the audit page's Gear tab, a missing enchant shows a red **E** and an empty socket an amber **S**, so the two are told apart at a glance (#1930). On the Enchants & gems tab, each enchant and gem has a colored dot for its rank (green best, amber lower, a red ring for an empty socket), and enchant names are shortened to fit (the full name shows on hover). Hover text on these tabs uses the site's own tooltip.
 
 ## [3.323.0] - 2026-11-30
 

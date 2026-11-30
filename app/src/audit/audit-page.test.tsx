@@ -216,7 +216,7 @@ describe('Audit page', () => {
     expect(kat.querySelector('.enchant-none')).toHaveTextContent('None');
     expect(within(kat).getByText('Empty')).toBeInTheDocument();
     const torb = within(region).getByRole('row', { name: /Torbjorn/ });
-    expect(within(torb).getAllByText('Hex of Leeching').length).toBeGreaterThan(0);
+    expect(within(torb).getAllByText('Hex').length).toBeGreaterThan(0);
   });
 
   it('Upgrades shows each slot out of its track and the steps left', async () => {
