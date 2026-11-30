@@ -1,7 +1,7 @@
 // #1525: each team sets how much each attendance mark counts, and whether a
 // change recounts the season or applies from the change on.
 import { describe, it, expect } from 'vitest';
-import { withTxn, seedTeam, seedPlayer, OFFICER_T1, RAIDER_T1, RLS_DENIED } from './helpers.js';
+import { withTxn, seedTeam, seedPlayer, RLS_DENIED } from './helpers.js';
 
 const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_York' });
 
@@ -16,15 +16,15 @@ const DEFAULTS = {
   'No Show': 0
 };
 
-const save = (asUser, uid, shares, mode = 'recount', team = 1) =>
+const save = (asUser, uid, team, shares, mode = 'recount') =>
   asUser(uid, 'select public.set_team_attendance_shares($1, $2, $3)', [team, JSON.stringify(shares), mode]);
 
 // MID2 runs from 2026-08-11 and is the live season on the stack.
-const att = (q, player, date, status) =>
+const att = (q, team, player, date, status) =>
   q(
     `insert into public.attendance (team_id, player_id, raid_date, status, source, report_id, report_excluded)
-     values (1, $1, $2, $3, 'WCL', $4, false)`,
-    [player, date, status, 'rep-' + date]
+     values ($1, $2, $3, $4, 'WCL', $5, false)`,
+    [team, player, date, status, 'rep-' + date]
   );
 
 const pct = async (q, player) =>
@@ -35,7 +35,7 @@ const pct = async (q, player) =>
     )
   ).rows[0].p;
 
-const commit = (q) => q('select public.commit_attendance_scores(1)');
+const commit = (q, team) => q('select public.commit_attendance_scores($1)', [team]);
 
 describe('team attendance shares (#1525)', () => {
   it("a new team starts with today's numbers, which anyone can read", async () => {
@@ -50,11 +50,13 @@ describe('team attendance shares (#1525)', () => {
   });
 
   it('nobody writes the table directly', async () => {
-    await withTxn(async ({ asUser }) => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
       await expect(
         asUser(
-          OFFICER_T1,
-          "insert into public.team_attendance_shares (team_id, effective_from, status, share) values (1, '2026-09-01', 'Excused', 1)"
+          team.officer.uid,
+          "insert into public.team_attendance_shares (team_id, effective_from, status, share) values ($1, '2026-09-01', 'Excused', 1)",
+          [team.teamId]
         )
       ).rejects.toMatchObject({ code: RLS_DENIED });
     });
@@ -62,22 +64,29 @@ describe('team attendance shares (#1525)', () => {
 
   it('an officer saves a set; a raider cannot; every mark needs a share from 0 to 1', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await expect(save(asUser, RAIDER_T1, DEFAULTS)).rejects.toThrow(/Not authorized/);
-      await expect(save(asUser, OFFICER_T1, { ...DEFAULTS, Excused: 1.2 })).rejects.toThrow(/Excused needs a share/);
+      const team = await seedTeam(q);
+      const t = team.teamId;
+      await expect(save(asUser, team.raider.uid, t, DEFAULTS)).rejects.toThrow(/Not authorized/);
+      await expect(save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1.2 })).rejects.toThrow(
+        /Excused needs a share/
+      );
       const missing = { ...DEFAULTS };
       delete missing['No Show'];
-      await expect(save(asUser, OFFICER_T1, missing)).rejects.toThrow(/No Show needs a share/);
-      await expect(save(asUser, OFFICER_T1, DEFAULTS, 'sometimes')).rejects.toThrow(/recounts the season/);
+      await expect(save(asUser, team.officer.uid, t, missing)).rejects.toThrow(/No Show needs a share/);
+      await expect(save(asUser, team.officer.uid, t, DEFAULTS, 'sometimes')).rejects.toThrow(/recounts the season/);
 
-      await save(asUser, OFFICER_T1, { ...DEFAULTS, Excused: 1 }, 'from_change');
+      await save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1 }, 'from_change');
       const { rows } = await q(
-        "select share::float as share from public.team_attendance_shares where team_id = 1 and effective_from = $1 and status = 'Excused'",
-        [TODAY]
+        "select share::float as share from public.team_attendance_shares where team_id = $1 and effective_from = $2 and status = 'Excused'",
+        [t, TODAY]
       );
       expect(rows).toEqual([{ share: 1 }]);
-      const mode = await q("select config->>'attendanceShares' as m from public.team_settings where team_id = 1");
+      const mode = await q("select config->>'attendanceShares' as m from public.team_settings where team_id = $1", [t]);
       expect(mode.rows[0].m).toBe('from_change');
-      const audit = await q("select 1 from public.audit_log where team_id = 1 and action = 'Attendance Shares Saved'");
+      const audit = await q(
+        "select 1 from public.audit_log where team_id = $1 and action = 'Attendance Shares Saved'",
+        [t]
+      );
       expect(audit.rowCount).toBe(1);
     });
   });
@@ -85,33 +94,35 @@ describe('team attendance shares (#1525)', () => {
   // Kat's example on #1525: 10 nights, one Excused, Excused moves 80% -> 100%.
   it('Recount counts every night by the newest set; From the change on keeps older nights on theirs', async () => {
     await withTxn(async ({ q }) => {
-      await q('delete from public.attendance where team_id = 1');
-      const p = await seedPlayer(q, { teamId: 1 });
-      for (let d = 1; d <= 9; d++) await att(q, p, `2026-09-${String(d).padStart(2, '0')}`, 'Present');
-      await att(q, p, '2026-09-10', 'Excused');
+      const t = (await seedTeam(q)).teamId;
+      const p = await seedPlayer(q, { teamId: t });
+      for (let d = 1; d <= 9; d++) await att(q, t, p, `2026-09-${String(d).padStart(2, '0')}`, 'Present');
+      await att(q, t, p, '2026-09-10', 'Excused');
 
-      await commit(q);
+      await commit(q, t);
       expect(await pct(q, p)).toBe(98);
 
       // A set that took effect after every night so far.
       await q(
         `insert into public.team_attendance_shares (team_id, effective_from, status, share)
-         select 1, date '2026-09-15', status, case when status = 'Excused' then 1 else share end
-           from public.team_attendance_shares where team_id = 1 and effective_from = date '2000-01-01'`
+         select $1, date '2026-09-15', status, case when status = 'Excused' then 1 else share end
+           from public.team_attendance_shares where team_id = $1 and effective_from = date '2000-01-01'`,
+        [t]
       );
 
-      await commit(q);
+      await commit(q, t);
       expect(await pct(q, p)).toBe(100);
 
       await q(
-        `update public.team_settings set config = config || '{"attendanceShares": "from_change"}' where team_id = 1`
+        `update public.team_settings set config = config || '{"attendanceShares": "from_change"}' where team_id = $1`,
+        [t]
       );
-      await commit(q);
+      await commit(q, t);
       expect(await pct(q, p)).toBe(98);
 
       // A later Excused night counts by the new set.
-      await att(q, p, '2026-09-16', 'Excused');
-      await commit(q);
+      await att(q, t, p, '2026-09-16', 'Excused');
+      await commit(q, t);
       // (9 + 0.8 + 1) / 11 = 98.18
       expect(await pct(q, p)).toBe(98.2);
     });
