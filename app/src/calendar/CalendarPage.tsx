@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent, type ReactNode } from 'react';
+import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { formatInstant, localTimeZoneNote, monthLabel } from '../lib/dates';
@@ -878,10 +878,10 @@ function OwnAnswer({ night, answer }: { night: RaidNight; answer: Answer | null 
   // #1932: an answer the team has since turned off stays saved and shown, and
   // the raider is asked to answer again rather than having it changed for them.
   const retired = answer !== null && off.includes(answer.status);
-  const [choice, setChoice] = useState<string>(retired ? '' : (answer?.status ?? (night.optional ? '' : PRESENT)));
-  useEffect(() => {
-    if (retired) setChoice((c) => (c === answer?.status ? '' : c));
-  }, [retired, answer?.status]);
+  // What the raider picked; until they pick, the saved answer, or nothing when it was turned off.
+  const [picked, setPicked] = useState<string | null>(null);
+  const choice = picked ?? (retired ? '' : (answer?.status ?? (night.optional ? '' : PRESENT)));
+  const setChoice = setPicked;
   const [note, setNote] = useState(answer?.note ?? '');
   const [missing, setMissing] = useState(false);
   const noteNeeded = choice !== PRESENT && choice !== ATTENDING && choice !== '';
