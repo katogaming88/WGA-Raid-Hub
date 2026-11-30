@@ -113,6 +113,37 @@ describe('a turned-off answer', () => {
   });
 });
 
+// Every allowed write above has its refusal here (wrong team, wrong role,
+// signed out), and a refused call leaves the saved RSVP as it was.
+describe('the RSVP writes still refuse the wrong caller', () => {
+  it('set_own_rsvp(): refuses a raider with no character on that team, and a signed-out caller', async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const pid = await seedPlayer(q, { memberId: RAIDER_T1_MEMBER });
+      await setOwn(asUser, 'Absent', 'sick');
+      await expect(asUser(RAIDER_T1, 'select public.set_own_rsvp(2, $1, $2, $3)', [DATE, 'Late', 'x'])).rejects.toThrow(
+        /No active roster character/
+      );
+      await expect(
+        asRole('anon', null)('select public.set_own_rsvp(1, $1, $2, $3)', [DATE, 'Late', 'x'])
+      ).rejects.toThrow(/permission denied/);
+      expect(await rsvps(q, pid)).toEqual([{ status: 'Absent' }]);
+    });
+  });
+
+  it("officer_set_rsvp(): refuses another team's officer, a raider, and a signed-out caller", async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const pid = await seedPlayer(q, { memberId: RAIDER_T1_MEMBER });
+      await setOwn(asUser, 'Absent', 'sick');
+      const call = 'select public.officer_set_rsvp(1, $1, $2, $3, $4)';
+      const args = [pid, DATE, 'Late', 'Changed'];
+      await expect(asUser(OFFICER_T2, call, args)).rejects.toThrow(/Not authorized/);
+      await expect(asUser(RAIDER_T1, call, args)).rejects.toThrow(/Not authorized/);
+      await expect(asRole('anon', null)(call, args)).rejects.toThrow(/permission denied/);
+      expect(await rsvps(q, pid)).toEqual([{ status: 'Absent' }]);
+    });
+  });
+});
+
 describe('rsvp_answer_off()', () => {
   it('is false for every answer until a team turns one off', async () => {
     await withTxn(async ({ q, asUser }) => {
