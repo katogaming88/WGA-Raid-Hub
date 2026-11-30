@@ -387,6 +387,13 @@ a.raider-name:hover {
   margin-left: auto;
 }
 
+/* Archived rows run several lines (reason, detail, not welcome back), so
+   they get room above and below; the roster's one-line rows have none. */
+.roster-table.archived-table tbody tr:not(.role-row) > * {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
 /* Archived tab (#1360 part 3): the reason tag, then the officer's words,
    which wrap (#1500: a why-not runs long) rather than widen the table. */
 .roster-table tbody tr > td.archived-why {
@@ -545,7 +552,7 @@ a.raider-name:hover {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: var(--space-1);
+  gap: var(--space-2);
   white-space: nowrap;
 }
 
