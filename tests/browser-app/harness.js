@@ -274,6 +274,11 @@ export async function openApp(browser, port, state) {
     // The team default difficulty a raid night follows (#1361).
     team_schedule_settings: [],
     raid_rsvps: [],
+    // M+ Groups (#1529), read by the Calendar's month and the M+ groups page: none unless a state lists them.
+    mplus_groups: [],
+    mplus_group_members: [],
+    season_mplus_dungeons: [],
+    mplus_dungeons: [],
     // The boss lineup on a night (#1216): the season's bosses, each boss's
     // usual group, and the night's plan.
     seasons: [],
