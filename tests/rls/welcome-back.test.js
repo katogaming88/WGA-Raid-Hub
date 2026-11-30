@@ -137,3 +137,22 @@ describe('welcome back (#1500)', () => {
     });
   });
 });
+
+describe('the guild-wide list (#1500)', () => {
+  it('an officer on a team the person was never on sees them; a raider cannot', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const teamA = await seedTeam(q);
+      const teamB = await seedTeam(q);
+      await archive(asUser, teamA.officer.uid, teamA.teamId, teamA.raider.memberId, false, 'Left mid-prog');
+
+      const { rows } = await asUser(teamB.officer.uid, 'select * from public.guild_welcome_back($1)', [teamB.teamId]);
+      const row = rows.find((r) => r.why_not === 'Left mid-prog');
+      expect(row).toMatchObject({ welcome_back: false });
+      expect(row.teams).toContain('Fixture');
+
+      await expect(
+        asUser(teamB.raider.uid, 'select * from public.guild_welcome_back($1)', [teamB.teamId])
+      ).rejects.toThrow(/Not authorized/);
+    });
+  });
+});

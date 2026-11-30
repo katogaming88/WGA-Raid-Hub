@@ -6672,6 +6672,19 @@ export type Database = {
           person_id: number
         }[]
       }
+      guild_welcome_back: {
+        Args: { p_team_id: number }
+        Returns: {
+          marked_at: string
+          marked_by: string
+          name: string
+          officer_record: boolean
+          teams: string
+          watch_note: string
+          welcome_back: boolean
+          why_not: string
+        }[]
+      }
       has_guild_permission: {
         Args: { p_guild_id: number; p_permission: string }
         Returns: boolean

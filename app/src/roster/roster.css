@@ -526,3 +526,12 @@ a.raider-name:hover {
   text-align: right;
   width: 1%;
 }
+
+/* The guild-wide not-welcome-back list under the Archived tab (#1500). */
+.guild-not-welcome {
+  margin-top: var(--space-6);
+}
+
+.guild-not-welcome h3 {
+  margin: 0 0 var(--space-1);
+}

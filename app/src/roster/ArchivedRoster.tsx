@@ -8,6 +8,7 @@ import { specIcon } from './specIcons';
 import { ARCHIVE_REASONS } from './useNames';
 import {
   useClearOfficerRecord,
+  useGuildWelcomeBack,
   useRestorePlayer,
   useSetWelcomeBack,
   useWelcomeBack,
@@ -32,8 +33,11 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
 
   if (rows.length === 0) {
     return (
-      <div className="card placeholder">
-        <p>No one has been archived from this team.</p>
+      <div className="roster-main">
+        <div className="card placeholder">
+          <p>No one has been archived from this team.</p>
+        </div>
+        <GuildNotWelcomeList teamId={teamId} />
       </div>
     );
   }
@@ -173,6 +177,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
           </tbody>
         </table>
       </div>
+      <GuildNotWelcomeList teamId={teamId} />
       {welcoming && (
         <WelcomeBackDialog
           teamId={teamId}
@@ -266,5 +271,70 @@ export function OfficerRecordWarning({ name, mark }: { name: string; mark: Welco
       {mark.why_not}
       {mark.welcome_back && ' They have since been welcomed back.'} You can still go ahead.
     </p>
+  );
+}
+
+// Everyone the guild marked, whatever team they were on (#1500; a guild-wide
+// list, Kat 2026-11-30). Read-only here: Welcome back and Clear are on the
+// Archived tab of a team they were on.
+function GuildNotWelcomeList({ teamId }: { teamId: number }) {
+  const list = useGuildWelcomeBack(teamId, true);
+  const headingId = useId();
+  if (list.isError) {
+    return (
+      <p className="form-error" role="alert">
+        Couldn’t load the guild’s not-welcome-back list: {list.error.message}
+      </p>
+    );
+  }
+  if (!list.isSuccess || list.data.length === 0) return null;
+  return (
+    <section className="guild-not-welcome" aria-labelledby={headingId}>
+      <h3 id={headingId}>Across the guild</h3>
+      <p className="text-muted">
+        Everyone marked not welcome back on any team. Welcome back is on the Archived tab of a team they were on.
+      </p>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable on a phone, as the roster table */}
+      <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Across the guild">
+        <table className="roster-table archived-table">
+          <caption className="visually-hidden">Not welcome back across the guild</caption>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Marked</th>
+              <th scope="col">Why not</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.data.map((row, i) => (
+              <tr key={`${row.name}-${row.marked_at}-${i}`}>
+                <th scope="row" className="raider-cell">
+                  <span className="raider-name">{row.name ?? 'Unnamed'}</span>
+                  {row.teams && <span className="raider-spec">{row.teams}</span>}
+                </th>
+                <td className="num">{awardDate(row.marked_at)}</td>
+                <td className="archived-why">
+                  {row.welcome_back ? (
+                    <span className="status-tag">Welcomed back</span>
+                  ) : (
+                    <span className="status-tag not-welcome-tag">Not welcome back</span>
+                  )}{' '}
+                  {row.why_not}
+                  {row.marked_by && <span className="text-dim"> (marked by {row.marked_by})</span>}
+                  {row.welcome_back && row.watch_note && (
+                    <span className="archived-detail">Watch closely: {row.watch_note}</span>
+                  )}
+                  {row.officer_record && (
+                    <span className="archived-detail">
+                      Was an officer when marked: making them one again warns first.
+                    </span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   );
 }

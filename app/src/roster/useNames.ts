@@ -163,7 +163,8 @@ export function useArchiveTeamMember(teamId: number, done?: (variables: ArchiveM
         ['team-alts', teamId],
         ['team-main-swaps', teamId],
         ['archived', teamId],
-        ['welcome-back', teamId]
+        ['welcome-back', teamId],
+        ['guild-welcome-back', teamId]
       ],
       ...onDone(done)
     }

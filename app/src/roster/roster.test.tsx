@@ -684,7 +684,7 @@ describe('Roster page, alts', () => {
 
 // Everyone archived off the team, for officers (#1360 part 3).
 describe('Roster page, Archived', () => {
-  const handlers = (role: string, marks: Record<string, unknown>[] = []) => {
+  const handlers = (role: string, marks: Record<string, unknown>[] = [], guild: Record<string, unknown>[] = []) => {
     const base = rosterHandlers({
       players: [
         player(1, 'Torbjorn-Illidan', 'Death Knight', 'Frost', 'Melee'),
@@ -712,6 +712,7 @@ describe('Roster page, Archived', () => {
         if (name === 'restore_player') return { data: false };
         if (name === 'team_welcome_back') return { data: marks };
         if (name === 'set_welcome_back') return { data: null };
+        if (name === 'guild_welcome_back') return { data: guild };
         return base.rpc!(name, args);
       }
     };
@@ -741,7 +742,17 @@ describe('Roster page, Archived', () => {
       watch_note: null,
       officer_record: false
     };
-    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark]));
+    const guildRow = {
+      name: 'Grumpus',
+      teams: 'Hellfire Rollers',
+      welcome_back: false,
+      why_not: 'Ninja-looted a BoE',
+      marked_by: 'Katorri',
+      marked_at: '2026-10-01T23:30:00Z',
+      watch_note: null,
+      officer_record: true
+    };
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark], [guildRow]));
     await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
     const table = screen.getByRole('table', { name: 'Archived' });
     const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
@@ -749,6 +760,14 @@ describe('Roster page, Archived', () => {
     expect(row).toHaveTextContent('Left mid-progression');
     expect(row).toHaveTextContent('marked by Katorri');
     expect(within(row).queryByRole('button', { name: /Re-add to roster/ })).not.toBeInTheDocument();
+    // The guild-wide list: someone from another team, never on this one.
+    const across = await screen.findByRole('table', { name: 'Not welcome back across the guild' });
+    const grumpus = within(across)
+      .getByRole('rowheader', { name: /Grumpus/ })
+      .closest('tr')!;
+    expect(grumpus).toHaveTextContent('Hellfire Rollers');
+    expect(grumpus).toHaveTextContent('Ninja-looted a BoE');
+    expect(grumpus).toHaveTextContent('Was an officer when marked');
     await userEvent.click(within(row).getByRole('button', { name: 'Welcome back: Dodge' }));
     const dialog = await screen.findByRole('dialog', { name: 'Welcome Dodge back?' });
     await userEvent.type(within(dialog).getByLabelText('Watch closely (optional)'), 'Watch attendance');
@@ -764,7 +783,7 @@ describe('Roster page, Archived', () => {
     await screen.findByRole('table', { name: 'Current roster' });
     expect(screen.queryByRole('tab', { name: /Archived/ })).not.toBeInTheDocument();
     expect(client.reads.some((r) => r.filters.some(([op]) => op === 'not.is'))).toBe(false);
-    expect(client.rpcs.some(([name]) => name === 'team_welcome_back')).toBe(false);
+    expect(client.rpcs.some(([name]) => name === 'team_welcome_back' || name === 'guild_welcome_back')).toBe(false);
   });
 });
 

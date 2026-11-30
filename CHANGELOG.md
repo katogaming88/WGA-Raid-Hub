@@ -16,11 +16,11 @@ answers to.
 
 ### Backend
 
-- Removing someone now records whether the guild wants them back (#1500). A No needs a reason and goes on the person, not the character, so it follows them to alts and other teams in the guild. While it stands, Re-add is refused, on the current site too. An officer can lift it later and leave a watch-closely note. Anyone who held an officer role when marked No keeps a record of it even after it is lifted, and only a guild Owner or Admin can clear that record. Officers can read the marks; raiders can't. Every mark, lift and clear goes in the audit log.
+- Removing someone now records whether the guild wants them back (#1500). A No needs a reason and goes on the person, not the character, so it follows them to alts and other teams in the guild. While it stands, Re-add is refused, on the current site too. An officer can lift it later and leave a watch-closely note. Anyone who held an officer role when marked No keeps a record of it even after it is lifted, and only a guild Owner or Admin can clear that record. Officers can read the marks, team by team or as one list for the whole guild; raiders can't. Every mark, lift and clear goes in the audit log.
 
 ### Project
 
-- New app: the Archive Member box asks **Welcome back?**, Yes by default, and No opens a required **Why not?** box (#1500). On the Roster's Archived tab, someone marked No gets a red **Not welcome back** tag with the reason and who marked them, and **Welcome back** in place of Re-add to roster, with an optional watch-closely note. Officers see that note under the raider on the Roster. Making someone an Officer or Team Owner who was an officer when marked No shows a warning first, but still goes through.
+- New app: the Archive Member box asks **Welcome back?**, Yes by default, and No opens a required **Why not?** box (#1500). On the Roster's Archived tab, someone marked No gets a red **Not welcome back** tag with the reason and who marked them, and **Welcome back** in place of Re-add to roster, with an optional watch-closely note. Officers see that note under the raider on the Roster. Under the team's own list, **Across the guild** lists everyone marked on any team in the guild, with the teams they were on. Making someone an Officer or Team Owner who was an officer when marked No shows a warning first, but still goes through.
 - Database and app tests for it, and a time log row.
 
 ## [3.320.0] - 2026-11-29

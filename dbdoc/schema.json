@@ -20746,6 +20746,12 @@
       "return_type": "void",
       "arguments": "p_team_id integer, p_team_member_id integer",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_welcome_back",
+      "return_type": "record",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

@@ -437,6 +437,7 @@
 | public.team_welcome_back | record | p_team_id integer | FUNCTION |
 | public.set_welcome_back | void | p_team_id integer, p_team_member_id integer, p_watch_note text DEFAULT NULL::text | FUNCTION |
 | public.clear_officer_record | void | p_team_id integer, p_team_member_id integer | FUNCTION |
+| public.guild_welcome_back | record | p_team_id integer | FUNCTION |
 
 ## Enums
 

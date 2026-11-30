@@ -345,7 +345,7 @@ export function useSetWelcomeBack(teamId: number) {
       });
       return { data: null, error: result.error };
     },
-    { key: ['set-welcome-back', teamId], refreshes: [welcomeBackKey(teamId)] }
+    { key: ['set-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
   );
 }
 
@@ -356,6 +356,30 @@ export function useClearOfficerRecord(teamId: number) {
       const result = await client.rpc('clear_officer_record', { p_team_id: teamId, p_team_member_id: teamMemberId });
       return { data: null, error: result.error };
     },
-    { key: ['clear-officer-record', teamId], refreshes: [welcomeBackKey(teamId)] }
+    { key: ['clear-officer-record', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}
+
+export type GuildWelcomeBackRow = {
+  name: string | null;
+  teams: string | null;
+  welcome_back: boolean;
+  why_not: string;
+  marked_by: string | null;
+  marked_at: string;
+  watch_note: string | null;
+  officer_record: boolean;
+};
+
+// Officers: everyone marked in the guild, whatever team they were on (#1500).
+export function useGuildWelcomeBack(teamId: number, enabled: boolean) {
+  return useSupabaseQuery<GuildWelcomeBackRow[]>(
+    ['guild-welcome-back', teamId],
+    async (client) => {
+      // team-read-guard: one row per person marked in the guild, a handful
+      const result = await client.rpc('guild_welcome_back', { p_team_id: teamId });
+      return { data: result.error ? null : ((result.data ?? []) as GuildWelcomeBackRow[]), error: result.error };
+    },
+    { enabled }
   );
 }

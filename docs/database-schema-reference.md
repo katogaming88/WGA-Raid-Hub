@@ -302,7 +302,7 @@ Whether the guild wants someone back after a removal ([#1500](https://github.com
 | `welcomed_at`    | timestamptz | When                                                                                         |
 | `officer_record` | bool        | Held an officer role in the guild when marked No. Survives a flip; only a guild officer clears it |
 
-Written only by `archive_team_member()`, `set_welcome_back()` and `clear_officer_record()`; read through `team_welcome_back()`. A No makes `restore_player()` refuse the Re-add.
+Written only by `archive_team_member()`, `set_welcome_back()` and `clear_officer_record()`; read through `team_welcome_back()` (by membership on a team) and `guild_welcome_back()` (the guild-wide list). A No makes `restore_player()` refuse the Re-add.
 
 ---
 
