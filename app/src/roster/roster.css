@@ -387,9 +387,12 @@ a.raider-name:hover {
   margin-left: auto;
 }
 
-/* Archived tab (#1360 part 3): the reason tag, then the officer's words. */
-.archived-why {
+/* Archived tab (#1360 part 3): the reason tag, then the officer's words,
+   which wrap (#1500: a why-not runs long) rather than widen the table. */
+.roster-table tbody tr > td.archived-why {
+  min-width: 16rem;
   max-width: 28rem;
+  white-space: normal;
 }
 
 .archived-detail {

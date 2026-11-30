@@ -162,11 +162,33 @@ describe('marking someone already archived (#1500)', () => {
   it('a raider cannot mark anyone, and a why-not is required', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await seedTeam(q);
+      await archive(asUser, team.officer.uid, team.teamId, team.raider.memberId);
       await expect(markLater(asUser, team.raider.uid, team.teamId, team.officer.memberId, 'x')).rejects.toThrow(
         /Not authorized/
       );
       await expect(markLater(asUser, team.officer.uid, team.teamId, team.raider.memberId, ' ')).rejects.toThrow(
         /why they are not welcome back/
+      );
+    });
+  });
+
+  it('refuses anyone still on the team, and an officer marking an archived officer', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      for (const memberId of [team.leader.memberId, team.officer.memberId, team.raider.memberId]) {
+        await expect(markLater(asUser, team.officer.uid, team.teamId, memberId, 'x')).rejects.toThrow(
+          /still on the team/
+        );
+      }
+      await archive(asUser, team.leader.uid, team.teamId, team.officer.memberId);
+      const other = await seedTeam(q);
+      // A second officer on the team, who may archive raiders but not officers.
+      await q("insert into public.team_members (team_id, discord_id, role) values ($1, $2, 'officer')", [
+        team.teamId,
+        other.officer.discordId
+      ]);
+      await expect(markLater(asUser, other.officer.uid, team.teamId, team.officer.memberId, 'x')).rejects.toThrow(
+        /Only the team leader or a site admin/
       );
     });
   });
