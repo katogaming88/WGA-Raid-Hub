@@ -31,6 +31,9 @@ create table public.welcome_back (
 
 alter table public.welcome_back enable row level security;
 
+create policy "Claude readers read welcome_back" on public.welcome_back
+  for select to claude_readers using (true);
+
 -- Functions only: every site privilege revoked, so a direct read or write
 -- fails with 42501 rather than being filtered to nothing.
 revoke all on table public.welcome_back from public, anon, authenticated, service_role;
@@ -180,6 +183,9 @@ begin
 end;
 $function$;
 
+comment on function public.archive_team_member(integer, integer, text, text, boolean, text) is
+  'Officer-only: archives a team_members row for someone who left (#1355), and their active characters with it, rather than deleting either -- players.team_member_id is ON DELETE SET NULL, so a delete would sever an archived character''s history and free it for the next Battle.net import to claim as theirs (Rex''s review, 2026-09-28). Records the reason (one of the seven archive_player() takes) and the detail on each character it archives, in the audit entry with the archived character ids, and in removal_reasons, one row for the membership and one per character (#1427). An officer''s membership is archived only by the team leader or a site admin, the team leader''s only by a site admin. A second archive does nothing. team_invite_link_join() clears archived_at if they come back. Welcome back? (#1500): a No, with its required why-not, marks the person not welcome back across the guild in welcome_back, with whether they held an officer role there; a Yes writes nothing and never lifts an earlier No.';
+
 revoke all on function public.archive_team_member(integer, integer, text, text, boolean, text) from public, anon;
 grant execute on function public.archive_team_member(integer, integer, text, text, boolean, text) to authenticated;
 
@@ -210,6 +216,17 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  -- Asked about every linked character, not only one whose membership reads
+  -- as archived: it locks the membership before the character is written, the
+  -- order archive_team_member() takes, so an archive cannot land between this
+  -- function's read and its update.
+  if v_team_member_id is not null then
+    v_restored := public.restore_team_member(v_team_id, v_team_member_id);
+  end if;
+
+  -- Not welcome back (#1500). Asked after restore_team_member() has locked the
+  -- membership, so a No committed by an archive running at the same moment is
+  -- seen here; the exception rolls the membership restore back with it.
   if exists (
     select 1 from public.team_members m
       join public.teams t on t.id = m.team_id
@@ -219,13 +236,6 @@ begin
     raise exception '% is marked not welcome back. An officer changes that on the Archived tab first.', v_name_realm;
   end if;
 
-  -- Asked about every linked character, not only one whose membership reads
-  -- as archived: it locks the membership before the character is written, the
-  -- order archive_team_member() takes, so an archive cannot land between this
-  -- function's read and its update.
-  if v_team_member_id is not null then
-    v_restored := public.restore_team_member(v_team_id, v_team_member_id);
-  end if;
 
   -- A blank field keeps what the character had. Only the spelling of the name
   -- may change, and the link must still be the one read above, or the

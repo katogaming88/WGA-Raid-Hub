@@ -27,6 +27,17 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  -- Asked about every linked character, not only one whose membership reads
+  -- as archived: it locks the membership before the character is written, the
+  -- order archive_team_member() takes, so an archive cannot land between this
+  -- function's read and its update.
+  if v_team_member_id is not null then
+    v_restored := public.restore_team_member(v_team_id, v_team_member_id);
+  end if;
+
+  -- Not welcome back (#1500). Asked after restore_team_member() has locked the
+  -- membership, so a No committed by an archive running at the same moment is
+  -- seen here; the exception rolls the membership restore back with it.
   if exists (
     select 1 from public.team_members m
       join public.teams t on t.id = m.team_id
@@ -36,13 +47,6 @@ begin
     raise exception '% is marked not welcome back. An officer changes that on the Archived tab first.', v_name_realm;
   end if;
 
-  -- Asked about every linked character, not only one whose membership reads
-  -- as archived: it locks the membership before the character is written, the
-  -- order archive_team_member() takes, so an archive cannot land between this
-  -- function's read and its update.
-  if v_team_member_id is not null then
-    v_restored := public.restore_team_member(v_team_id, v_team_member_id);
-  end if;
 
   -- A blank field keeps what the character had. Only the spelling of the name
   -- may change, and the link must still be the one read above, or the

@@ -156,3 +156,49 @@ describe('the guild-wide list (#1500)', () => {
     });
   });
 });
+
+describe('who can call the welcome-back functions (#1500)', () => {
+  it('signed out, every one is refused', async () => {
+    await withTxn(async ({ q, asAnon }) => {
+      const team = await seedTeam(q);
+      for (const call of [
+        ['select * from public.team_welcome_back($1)', [team.teamId]],
+        ['select * from public.guild_welcome_back($1)', [team.teamId]],
+        ['select public.set_welcome_back($1, $2)', [team.teamId, team.raider.memberId]],
+        ['select public.clear_officer_record($1, $2)', [team.teamId, team.raider.memberId]]
+      ]) {
+        await expect(asAnon(...call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+
+  it("an officer cannot lift or clear through another team's membership", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const teamA = await seedTeam(q);
+      const teamB = await seedTeam(q);
+      await archive(asUser, teamA.leader.uid, teamA.teamId, teamA.officer.memberId, false, 'Drama');
+      await expect(
+        asUser(teamB.officer.uid, 'select public.set_welcome_back($1, $2)', [teamB.teamId, teamA.officer.memberId])
+      ).rejects.toThrow(/not on this team/);
+      await expect(
+        asUser(teamB.officer.uid, 'select public.set_welcome_back($1, $2)', [teamA.teamId, teamA.officer.memberId])
+      ).rejects.toThrow(/Not authorized/);
+    });
+  });
+
+  it('a site admin can read, lift and clear', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      await archive(asUser, team.leader.uid, team.teamId, team.officer.memberId, false, 'Drama');
+      const admin = randomUUID();
+      const discordId = `fixture-${randomUUID()}`;
+      await insertDiscordUser(q, admin, discordId);
+      await grantGuild(q, discordId, 'site_admin');
+      expect(await marks(asUser, admin, team.teamId)).toHaveLength(1);
+      await asUser(admin, 'select public.set_welcome_back($1, $2)', [team.teamId, team.officer.memberId]);
+      await asUser(admin, 'select public.clear_officer_record($1, $2)', [team.teamId, team.officer.memberId]);
+      const [mark] = await marks(asUser, admin, team.teamId);
+      expect(mark).toMatchObject({ welcome_back: true, officer_record: false });
+    });
+  });
+});
