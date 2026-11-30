@@ -879,3 +879,7 @@
 .shares-mode label {
   cursor: pointer;
 }
+
+.shares-grid .settings-row {
+  flex-wrap: nowrap;
+}
