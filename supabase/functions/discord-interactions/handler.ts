@@ -179,6 +179,8 @@ export const NO_CHARACTER =
   "You don't have a character on this team's roster on Raid Hub. If you should, ask one of its officers.";
 export const BENCH = "You're on the bench, so there's nothing to answer for a normal raid night.";
 export const ATTENDING_OPTIONAL = 'Attending is only for optional raid nights.';
+// An answer the team turned off after the sheet was posted (#1932).
+export const ANSWER_OFF = 'Your team no longer offers that answer. Press Refresh on the sheet and pick another.';
 export const NOTE_REQUIRED = 'A note is required so officers know why. Pick the answer again and add one.';
 export const SAVED = (status: string, day: string) => `Saved: **${status}** for ${day}.`;
 export const CLEARED = (day: string, optional: boolean) =>
@@ -419,6 +421,7 @@ function refusal(message: string, siteUrl?: string): string | null {
   if (message.includes('No active roster character')) return NO_CHARACTER;
   if (message.includes('Bench players')) return BENCH;
   if (message.includes('Attending is only valid')) return ATTENDING_OPTIONAL;
+  if (message.includes('has turned off the')) return ANSWER_OFF;
   if (message.includes('A note is required')) return NOTE_REQUIRED;
   return null;
 }

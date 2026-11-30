@@ -18,17 +18,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 72 h 2 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 73 h 2 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **247 h 41 m** |             |
+| **All revamp work**                | **248 h 41 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 5 h 36 m | ~2 h |
+| Tester fixes | Phase 2 | 6 h 36 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
@@ -978,6 +978,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:52-11:05 AM | #1525: each team sets how much each attendance mark counts, and whether a change recounts the season or applies from the change on; a dated shares table seeded for every team with today's numbers, the scores commit and the app's percentages (My profile, Roster, close-season snapshot) count by it, a Settings card, new teams open on it; database and app tests, generated docs, decision log, RLS.md, stamp 3.322.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1525) | 15 m | build | 93,800 | PR, screenshots, reviews and merge not yet counted. |
 | 11:05-11:40 AM | PR #1974 (#1525): preflight (the browser harness taught the shares read; the RLS deadlocks clean when run alone), the PR, screenshots on seed data (the phone % kept beside its box), the fresh-agent migration review (approve, four notes) and Kat's answers on it (switching to From the change on moves no night; a change counts from today; "percentage", not "share"), the test moved off team 1's seed rows, the backup note, the re-review (approve), the merge, cleanup and #1525's row out of #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1525) | 30 m | build, Kat review | 205,400 | Tokens include the fresh-agent reviews (134,300). Kat's waits not counted. |
 | 11:43 AM-2:05 PM | #1531: Kat's three calls (typed lists kept until cutover, this season's raids only, AOTC from the last boss's kill); both Warcraft Logs syncs read the season's raids from raid_zones and no longer write them; the team home, guild home, boss page and priority boss filter read them too; the last read of the typed list gone from the new app; Edge Function and app tests reworked, decision log, stamp 3.323.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1531) | 20 m | build, Kat decisions | 701,800 | Paused 12:10-1:54 PM, not counted. PR, reviews and merge not yet counted. |
+| 2:59-4:18 PM | #1930: the audit's Gear tab marks a missing enchant with a red E and an empty socket with an amber S; the Enchants & gems tab shows each enchant and gem as a colored rank dot (green best, amber lower, a red ring for an empty socket) with shortened enchant names and the site's own tooltip; the PR, preflight, screenshots on seed data with the lower ranks and empty sockets faked in the browser, Kat's three design notes (colors for gems, short names, own tooltips), #1977 filed for showing an enchant's stat, the merge and cleanup; stamp 3.324.0, changelog | Phase 2: Before the new site goes live / Tester fixes (#1930) | 45 m | build, Kat review | 140,500 | Kat's waits between rounds not counted. #1487's row for #1930 still to take out. |
+| 4:30-4:45 PM | #1932: a team turns off the RSVP answers Late, Leaving Early and Tentative (Present and Absent always stay); a list on the team's settings and one function to save it, the three RSVP writes refuse a turned-off answer, a saved RSVP keeps it; a Settings card, the Calendar's answer forms and the Discord signup sheet's dropdown leave it out, a raider whose answer was turned off is asked to answer again, Tentative's no-show setting hidden with it; database, Edge Function and app tests, generated docs, decision log, RLS.md, stamp 3.325.0, changelog, these rows | Phase 2: Before the new site goes live / Tester fixes (#1932) | 15 m | build | 160,600 | PR, screenshots, reviews and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

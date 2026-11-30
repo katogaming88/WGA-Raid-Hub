@@ -16,7 +16,7 @@ import { isoDate, WEEKDAYS } from './nights';
 import {
   ago,
   difficultyOf,
-  ANSWERS,
+  offeredAnswers,
   answerLabel,
   ATTENDING,
   firstOfMonth,
@@ -51,6 +51,7 @@ import { YourBosses } from './YourBosses';
 import {
   useAnswers,
   useOfficerSetAnswer,
+  useRsvpOff,
   useSchedule,
   useScheduleChanges,
   useSetOwnAnswer,
@@ -872,8 +873,15 @@ function OwnAnswer({ night, answer }: { night: RaidNight; answer: Answer | null 
   const { announce } = useStatus();
   const save = useSetOwnAnswer(team.id);
   const id = useId();
-  const choices = [...(night.optional ? [ATTENDING] : [PRESENT]), ...ANSWERS];
-  const [choice, setChoice] = useState<string>(answer?.status ?? (night.optional ? '' : PRESENT));
+  const off = useRsvpOff(team.id);
+  const choices = [...(night.optional ? [ATTENDING] : [PRESENT]), ...offeredAnswers(off)];
+  // #1932: an answer the team has since turned off stays saved and shown, and
+  // the raider is asked to answer again rather than having it changed for them.
+  const retired = answer !== null && off.includes(answer.status);
+  // What the raider picked; until they pick, the saved answer, or nothing when it was turned off.
+  const [picked, setPicked] = useState<string | null>(null);
+  const choice = picked ?? (retired ? '' : (answer?.status ?? (night.optional ? '' : PRESENT)));
+  const setChoice = setPicked;
   const [note, setNote] = useState(answer?.note ?? '');
   const [missing, setMissing] = useState(false);
   const noteNeeded = choice !== PRESENT && choice !== ATTENDING && choice !== '';
@@ -902,6 +910,11 @@ function OwnAnswer({ night, answer }: { night: RaidNight; answer: Answer | null 
     <form className="rail-section own-answer" onSubmit={onSubmit} noValidate>
       <fieldset>
         <legend className="eyebrow">Your answer</legend>
+        {retired && (
+          <p className="text-muted" role="status">
+            Your answer, {answerLabel(answer.status)}, is no longer offered for this team. Please choose another.
+          </p>
+        )}
         <div className="answer-choices">
           {choices.map((c) => (
             <label key={c} className={`answer-choice${choice === c ? ' is-chosen' : ''}`}>
@@ -956,7 +969,8 @@ function OfficerDialog({ row, night, onClose }: { row: NightRow; night: RaidNigh
   const save = useOfficerSetAnswer(team.id);
   const id = useId();
   const current = row.status.answered ? row.status.label : null;
-  const choices = [...(night.optional ? [ATTENDING] : []), ...ANSWERS];
+  const off = useRsvpOff(team.id);
+  const choices = [...(night.optional ? [ATTENDING] : []), ...offeredAnswers(off)];
   const [choice, setChoice] = useState('');
   const [note, setNote] = useState('');
   const [missing, setMissing] = useState(false);

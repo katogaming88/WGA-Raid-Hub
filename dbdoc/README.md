@@ -444,6 +444,8 @@
 | public.seed_team_attendance_shares | trigger |  | FUNCTION |
 | public.attendance_share | numeric | p_team_id integer, p_status text, p_raid_date date | FUNCTION |
 | public.set_team_attendance_shares | void | p_team_id integer, p_shares jsonb, p_mode text | FUNCTION |
+| public.rsvp_answer_off | bool | p_team_id integer, p_status text | FUNCTION |
+| public.set_team_rsvp_off | jsonb | p_team_id integer, p_off text[] | FUNCTION |
 
 ## Enums
 

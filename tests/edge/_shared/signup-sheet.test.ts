@@ -34,8 +34,12 @@ const player = (id: number, name: string, role: string | null, over: Partial<Ros
   ...over
 });
 
-const sheet = (roster: RosterRow[], rsvps: { playerId: number; status: string }[] = [], night: Night = RAID) =>
-  buildSheet({ team: TEAM, raidDate: '2026-11-03', night, roster, rsvps, siteUrl: 'https://site.test/' });
+const sheet = (
+  roster: RosterRow[],
+  rsvps: { playerId: number; status: string }[] = [],
+  night: Night = RAID,
+  rsvpOff: string[] = []
+) => buildSheet({ team: TEAM, raidDate: '2026-11-03', night, roster, rsvps, rsvpOff, siteUrl: 'https://site.test/' });
 
 const fieldsOf = (msg: ReturnType<typeof buildSheet>) => msg.embeds[0].fields.map((f) => [f.name, f.value]);
 
@@ -154,6 +158,15 @@ Deno.test('the "Set your status" dropdown sits in a row of its own; Attending on
   assertEquals(
     menuOf({ ...RAID, isOptional: true }).options.map((o) => o.value),
     ['Attending', 'Late', 'Leaving Early', 'Tentative', 'Absent', 'clear']
+  );
+});
+
+Deno.test('an answer the team turned off is left out of the dropdown; Absent and Clear stay (#1932)', () => {
+  const row = sheet([], [], RAID, ['Tentative', 'Late']).components[1].components;
+  const options = (row[0] as { options: { value: string }[] }).options;
+  assertEquals(
+    options.map((o) => o.value),
+    ['Leaving Early', 'Absent', 'clear']
   );
 });
 

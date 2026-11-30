@@ -98,6 +98,13 @@ export function sheetDb(client: () => SupabaseClient<any>): SheetDb {
       ) as any[] | null;
       return (rows ?? []).map((r) => ({ playerId: r.player_id, status: r.status }));
     },
+    async rsvpOff(teamId) {
+      const row = must(
+        await client().from('team_settings').select('off:config->rsvpOff').eq('team_id', teamId).maybeSingle(),
+        'team_settings'
+      ) as { off?: unknown } | null;
+      return Array.isArray(row?.off) ? row.off.filter((a): a is string => typeof a === 'string') : [];
+    },
     async postedMessage(teamId, raidDate) {
       const row = must(
         await client()

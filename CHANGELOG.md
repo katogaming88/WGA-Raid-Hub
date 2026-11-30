@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.325.0] - 2026-11-30
+
+### Backend
+
+- A team can turn off the RSVP answers Late, Leaving Early and Tentative (#1932). `set_team_rsvp_off()` saves the list on the team's settings (the Team Owner or anyone with the Promote assistants permission, or a site admin; Present and Absent can never be turned off), and `set_own_rsvp()`, `discord_set_rsvp()` and `officer_set_rsvp()` refuse an answer that is turned off. An RSVP already saved with it is kept, and clearing an answer always works. A team that never saves a list has none turned off, so no team changes until an officer unticks one.
+
+### Functions
+
+- The Discord signup sheet's "Set your status" dropdown leaves out the answers the team has turned off, and a raider who picks one from an old sheet is told to refresh and pick another (#1932). Saving the setting asks the bot to bring the team's posted sheets up to date right away (a new `signupSheetsRefresh` action on `discord-bot-webhook`), instead of at the next 15-minute run.
+
+### Project
+
+- New app: Settings > General has an "RSVP answers" card where officers untick the answers raiders can pick. A turned-off answer leaves the Calendar's answer form (the raider's and the officer's); a raider whose saved answer was turned off still sees it, with a note asking them to answer again. With Tentative off, the "Said Tentative, then wasn't in the log" attendance setting is hidden (#1932).
+- Database, Edge Function and app tests for it, the decision log and RLS.md, and time log rows for #1930 and #1932.
+
 ## [3.324.0] - 2026-11-30
 
 ### Project

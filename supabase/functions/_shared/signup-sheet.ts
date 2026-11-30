@@ -62,6 +62,8 @@ export interface SheetDb {
   night(teamId: number, raidDate: string): Promise<Night>;
   roster(teamId: number): Promise<RosterRow[]>;
   rsvps(teamId: number, raidDate: string): Promise<Rsvp[]>;
+  // The answers the team has turned off (#1932), left out of the dropdown.
+  rsvpOff(teamId: number): Promise<string[]>;
   // The posted sheet's message id, read only; null when none is posted.
   postedMessage(teamId: number, raidDate: string): Promise<string | null>;
   // claim_raid_signup_sheet(): the message to edit, or null to post one. A
@@ -195,6 +197,8 @@ export function buildSheet(input: {
   night: Night;
   roster: RosterRow[];
   rsvps: Rsvp[];
+  // Answers the team turned off: not offered in the dropdown (#1932).
+  rsvpOff?: string[];
   siteUrl?: string;
   emojis?: Map<string, string>;
   // The drawn roster (#983): its file name and its counts line. With it the
@@ -262,7 +266,7 @@ export function buildSheet(input: {
   // A select menu has to sit alone in its row (#983).
   const options = [
     ...(night.isOptional ? [{ label: 'Attending', value: 'Attending' }] : []),
-    ...OWN_STATUSES.map((st) => ({ label: st, value: st })),
+    ...OWN_STATUSES.filter((st) => !(input.rsvpOff ?? []).includes(st)).map((st) => ({ label: st, value: st })),
     { label: 'Clear', value: CLEAR, description: night.isOptional ? 'Back to no answer' : 'Back to Present' }
   ];
   const statusMenu: Record<string, unknown> = {
@@ -358,8 +362,12 @@ export async function syncSheet(
   // throws (Discord down, a timeout) only costs the icons, never the sheet
   // (CodeRabbit on #1750).
   ctx.emojis ??= await loadEmojis(discord).catch(() => new Map<string, string>());
-  const [roster, rsvps] = await Promise.all([db.roster(team.id), db.rsvps(team.id, raidDate)]);
-  const sheetInput = { team, raidDate, night, roster, rsvps, siteUrl: ctx.siteUrl, emojis: ctx.emojis };
+  const [roster, rsvps, rsvpOff] = await Promise.all([
+    db.roster(team.id),
+    db.rsvps(team.id, raidDate),
+    db.rsvpOff(team.id)
+  ]);
+  const sheetInput = { team, raidDate, night, roster, rsvps, rsvpOff, siteUrl: ctx.siteUrl, emojis: ctx.emojis };
   const text = buildSheet(sheetInput);
   // The drawn roster (#983): named after what it shows, so an unchanged sheet
   // is told apart without drawing, and drawn only when it's sent.

@@ -266,3 +266,34 @@ describe('the Calendar page', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeInTheDocument();
   });
 });
+
+describe('RSVP answers a team has turned off (#1932)', () => {
+  const off = (...answers: string[]) => ({ team_settings: () => ({ off: answers }) });
+
+  it('leaves a turned-off answer out of the raider’s choices and keeps Absent', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off('Tentative') }));
+    const form = within(await screen.findByRole('group', { name: 'Your answer' }));
+    expect(form.getByRole('radio', { name: 'Late' })).toBeInTheDocument();
+    expect(form.getByRole('radio', { name: 'Absent' })).toBeInTheDocument();
+    await expect.poll(() => form.queryByRole('radio', { name: 'Tentative' })).toBeNull();
+  });
+
+  it('offers every answer to a team that turned none off', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off() }));
+    const form = within(await screen.findByRole('group', { name: 'Your answer' }));
+    expect(await form.findByRole('radio', { name: 'Tentative' })).toBeInTheDocument();
+  });
+
+  it('keeps a saved answer the team has since turned off, and asks the raider to answer again', async () => {
+    // The raider's own row comes with the team's answers and in their own read.
+    ANSWERS.push({ ...answer(1, '2026-05-14', 'Tentative'), note: 'Maybe' });
+    try {
+      renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off('Tentative') }));
+      expect(await screen.findByText(/Your answer, Tentative, is no longer offered for this team/)).toBeInTheDocument();
+      const form = within(screen.getByRole('group', { name: 'Your answer' }));
+      expect(form.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    } finally {
+      ANSWERS.pop();
+    }
+  });
+});
