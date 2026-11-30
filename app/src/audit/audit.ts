@@ -616,21 +616,38 @@ export function gemChips(item: GearItem | null, refs: SeasonRefs): GemChip[] {
     const g = refs.gems.get(id);
     if (!g) return { label: 'Old', kind: 'old', title: 'Gem from an old expansion' };
     return g.top_rank
-      ? { label: 'Top', kind: 'top', title: `${g.name}, highest rank` }
-      : { label: 'Low', kind: 'low', title: `${g.name}, lower rank` };
+      ? { label: 'Highest', kind: 'top', title: `${g.name}, highest rank` }
+      : { label: 'Lower', kind: 'low', title: `${g.name}, lower rank` };
   });
 }
 
-export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old' };
+export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old'; low?: boolean; short: string };
+
+// The enchant's name for a narrow cell: "Empowered Hex of Leeching" -> "Emp. Hex",
+// "Akil'zon's Swiftness" -> "Swiftness". The slot already says what it is for;
+// the full name stays in the hover title.
+export function shortEnchant(name: string): string {
+  return name
+    .replace(/ of .*$/, '')
+    .replace(/^.*?'s /, '')
+    .replace(/^Empowered /, 'Emp. ')
+    .replace(/ Spellthread$/, ' thread');
+}
 
 // What the Enchants cell shows for a slot: the enchant's name and rank, None,
 // or one from an old expansion. Null when the slot has no item (nothing to enchant).
 export function enchantCell(item: GearItem | null, refs: SeasonRefs): EnchantCell | null {
   if (!item || item.wow_item_id == null) return null;
-  if (item.enchantment_id == null) return { name: 'None', rank: '', kind: 'none' };
+  if (item.enchantment_id == null) return { name: 'None', rank: '', kind: 'none', short: 'None' };
   const e = refs.enchants.get(item.enchantment_id);
-  if (!e) return { name: 'Old expansion', rank: '', kind: 'old' };
-  return { name: e.name, rank: e.top_rank ? 'Highest rank' : 'Lower rank', kind: 'ok' };
+  if (!e) return { name: 'Old expansion', rank: '', kind: 'old', short: 'Old' };
+  return {
+    name: e.name,
+    rank: e.top_rank ? 'Highest rank' : 'Lower rank',
+    kind: 'ok',
+    low: !e.top_rank,
+    short: shortEnchant(e.name)
+  };
 }
 
 // Low quality and old gems, counted as the tab's Low quality column does.

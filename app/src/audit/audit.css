@@ -445,23 +445,25 @@
 }
 .gear-marks {
   display: flex;
+  align-items: center;
   gap: 3px;
-  height: 7px;
+  height: 11px;
 }
 .mark {
   display: block;
-  width: 7px;
-  height: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 11px;
 }
 .mark-enchant {
-  border-radius: 50%;
-  background: var(--bad);
+  color: var(--bad);
 }
 .mark-socket {
-  border-radius: 1px;
-  background: var(--warn);
+  color: var(--warn);
 }
 .mark-emb {
+  width: 7px;
+  height: 7px;
   background: var(--text-muted);
   transform: rotate(45deg);
 }
@@ -486,7 +488,9 @@
   min-width: 4.5rem;
 }
 .enchant-name {
-  display: block;
+  display: flex;
+  align-items: center;
+  gap: 5px;
   max-width: 5.5rem;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -499,30 +503,29 @@
 .audit-enchants .audit-sub {
   display: block;
 }
+
 .gem-chips {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 3px;
+  align-items: center;
+  gap: 4px;
 }
-.gem-chip {
-  font-size: var(--text-xs);
-  font-weight: 600;
+.rank-dot {
+  display: block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
 }
-.gem-chip + .gem-chip::before {
-  content: '/';
-  margin-right: 3px;
-  color: var(--text-dim);
-  font-weight: 400;
+.rank-top {
+  background: var(--good);
 }
-.gem-top {
-  color: var(--text);
+.rank-low,
+.rank-old {
+  background: var(--warn);
 }
-.gem-low,
-.gem-old {
-  color: var(--warn);
-}
-.gem-empty {
-  color: var(--bad);
+.rank-empty {
+  border: 2px solid var(--bad);
 }
 
 /* The Great Vault, Raids, Dungeons and Crests tabs (#1641). */
