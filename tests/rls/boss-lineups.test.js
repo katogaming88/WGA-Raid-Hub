@@ -2218,6 +2218,77 @@ describe('raid_night_from_groups()', () => {
     });
   });
 
+  it('ranks a half added beside a filled one as the fill then does: a boss already on the night keeps its place', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { p1, p2 } = await seed(q);
+      await setGroup(asUser, OFFICER_T1, FIRST, [p1]);
+      await setGroup(asUser, OFFICER_T1, SECOND, [p2]);
+      await asUser(OFFICER_T1, 'select public.set_boss_group(1, $1, $2::int[], null, null, null, $3)', [
+        SECOND,
+        [p1],
+        'heroic'
+      ]);
+      await setTeamDifficulty(q, 'heroic');
+      const far = await today(q, 14);
+      await plan(asUser, OFFICER_T1, far);
+      await setTeamDifficulty(q, 'heroic_into_mythic');
+
+      const read = await fromGroups(asUser, OFFICER_T1, far);
+      expect(asNight(read)).toEqual([
+        { encounter_id: SECOND, position: 1, skipped: false, confirmed: false, players: [p2] },
+        { encounter_id: FIRST, position: 2, skipped: false, confirmed: false, players: [p1] }
+      ]);
+
+      await plan(asUser, OFFICER_T1, far);
+      const written = await q(
+        `select b.encounter_id, b.position, b.skipped, false as confirmed,
+                coalesce((select array_agg(l.player_id order by l.player_id) from public.raid_night_lineups l
+                          where l.team_id = 1 and l.raid_date = b.raid_date and l.encounter_id = b.encounter_id
+                            and l.plan = 'mythic'), '{}') as players
+           from public.raid_night_bosses b
+          where b.team_id = 1 and b.raid_date = $1 and b.plan = 'mythic'
+          order by b.position`,
+        [far]
+      );
+      expect(written.rows).toEqual(asNight(read));
+    });
+  });
+
+  it('skips a boss killed earlier in the lockout, with no places, as the fill does', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { p1, p2 } = await seed(q);
+      await setTeamDifficulty(q, 'mythic');
+      await setGroup(asUser, OFFICER_T1, FIRST, [p1, p2]);
+      await setGroup(asUser, OFFICER_T1, SECOND, [p1]);
+      const tuesday = await day(q, 0);
+      await pinToday(q, tuesday);
+      const monday = await day(q, 6);
+      await kill(q, { report: 'r1', date: tuesday });
+
+      const read = await fromGroups(asUser, RAIDER_T1, monday);
+      expect(asNight(read)).toEqual([
+        { encounter_id: FIRST, position: 1, skipped: true, confirmed: false, players: [] },
+        { encounter_id: SECOND, position: 2, skipped: false, confirmed: false, players: [p1] }
+      ]);
+
+      await plan(asUser, OFFICER_T1, monday);
+      expect(await night(q, monday)).toEqual(asNight(read));
+    });
+  });
+
+  it('refuses an officer whose rank has neither Edit schedule nor Attendance on the team', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { p1 } = await seed(q);
+      await setGroup(asUser, OFFICER_T1, FIRST, [p1]);
+      const far = await today(q, 14);
+      await q(
+        "delete from public.team_rank_permissions where team_id = 1 and rank = 'officer' and permission in ('edit_schedule', 'attendance')"
+      );
+      await expect(fromGroups(asUser, OFFICER_T1, far)).rejects.toThrow(/Not authorized/);
+      expect((await fromGroups(asUser, RAIDER_T1, far)).bosses).toHaveLength(1);
+    });
+  });
+
   it("reads to the team's raiders, officers, guild officers and site admins, and nobody else", async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
       const { p1 } = await seed(q);

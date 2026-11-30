@@ -18,8 +18,9 @@ begin
   end if;
 
   if not (
-    p_team_id = any (public.my_officer_team_ids())
-    or p_team_id = any (public.my_guild_officer_team_ids())
+    p_team_id = any (public.my_permission_team_ids('edit_schedule'))
+    or p_team_id = any (public.my_permission_team_ids('attendance'))
+    or p_team_id = any (public.my_guild_permission_team_ids('view_every_team'))
     or public.is_site_admin()
     or exists (
       select 1 from players p
@@ -38,17 +39,10 @@ begin
 
   select i.difficulty into v_difficulty from public.raid_night_info(p_team_id, p_raid_date) i;
 
-  -- As fill_raid_night() inserts raid_night_bosses, for one plan.
-  select coalesce(jsonb_agg(jsonb_build_object(
-           'raid_date', p_raid_date,
-           'encounter_id', x.encounter_id,
-           'position', x.position,
-           'skipped', x.kill_id is not null,
-           'skipped_for_kill_id', x.kill_id,
-           'confirmed_at', null
-         ) order by x.position), '[]'::jsonb)
-    into v_bosses
-  from (
+  -- As fill_raid_night() inserts raid_night_bosses, for one plan. When the
+  -- night already has rows on its other half, as fill_raid_night() then
+  -- re-ranks: a boss on that half keeps its place, a new boss goes after.
+  with fresh as (
     select e.id as encounter_id,
            dense_rank() over (order by o.position nulls last, z.sort_index, z.id, e.sort_index, e.id) as position,
            k.id as kill_id
@@ -65,7 +59,29 @@ begin
     ) k on true
     where p_raid_date between s.starts_at and coalesce(s.ends_at, 'infinity'::date)
       and exists (select 1 from boss_groups g where g.team_id = p_team_id and g.encounter_id = e.id and g.plan = p_plan)
-  ) x;
+  ), had as (
+    select b.encounter_id, min(b.position) as position
+    from raid_night_bosses b
+    where b.team_id = p_team_id and b.raid_date = p_raid_date and b.plan <> p_plan
+    group by b.encounter_id
+  ), night as (
+    select f.encounter_id, f.kill_id,
+           dense_rank() over (order by h.position nulls last, least(h.position, f.position),
+                                       coalesce(f.encounter_id, h.encounter_id)) as position
+    from fresh f
+    full join had h on h.encounter_id = f.encounter_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'raid_date', p_raid_date,
+           'encounter_id', x.encounter_id,
+           'position', x.position,
+           'skipped', x.kill_id is not null,
+           'skipped_for_kill_id', x.kill_id,
+           'confirmed_at', null
+         ) order by x.position), '[]'::jsonb)
+    into v_bosses
+  from night x
+  where x.encounter_id is not null;
 
   -- As fill_raid_night() inserts raid_night_lineups: the group of each boss
   -- not skipped, minus bench and removed raiders.
