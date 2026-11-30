@@ -52,6 +52,7 @@
 // argument (#1006), so tests/edge/ runs it against plain objects; deps.ts
 // supplies the real ones and index.ts is the one line that serves it.
 import { isAltRun } from '../_shared/alt-run.ts';
+import { logRateLimit, readRateLimit } from '../_shared/wcl-rate-limit.ts';
 import { gqlInt } from '../_shared/gql.ts';
 import { tierStartTimeMs } from '../_shared/tier-start.ts';
 import { VERSION } from './version.ts';
@@ -417,6 +418,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const token = await getAccessToken(deps);
     if (!token) return jsonResponse({ success: false, error: 'Failed to get WCL access token' }, 500);
 
+    // The hour's points before this run, logged with the after at the end (#1592).
+    const pointsBefore = await readRateLimit((q) => wclQuery(deps, token, q));
+
     // The stamp on every team's raid_zones rows and the start of the reports
     // window; no tier, no rows.
     const season = await deps.db.currentSeason();
@@ -501,6 +505,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
     }
 
+    logRateLimit('progression run, every team', pointsBefore, await readRateLimit((q) => wclQuery(deps, token, q)));
     return jsonResponse({ success: true, teams: teams.length, synced, errors, reports: reportsWritten });
   } catch (err) {
     console.error('wcl-progression-sync error:', err);

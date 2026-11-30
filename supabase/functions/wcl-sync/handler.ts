@@ -26,6 +26,7 @@
 // calls and the environment reads below still come from the platform, and
 // join Deps with the PR that first puts an action under test.
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { measured } from '../_shared/wcl-rate-limit.ts';
 import { isAltRun } from '../_shared/alt-run.ts';
 import { gqlInt, gqlString } from '../_shared/gql.ts';
 import { tierStartTimeMs } from '../_shared/tier-start.ts';
@@ -129,6 +130,15 @@ async function wclQuery(token: Wcl, query: string): Promise<any | null> {
     console.error('WCL request failed:', err);
     return null;
   }
+}
+
+// Logs the hour's Warcraft Logs points before and after `run` (#1592). It takes
+// its own sign-in, which costs no points, so the actions that sign in for
+// themselves need no change; a sign-in that fails just runs without the line.
+async function measure<T>(label: string, run: () => Promise<T>, io: Io = platformIo): Promise<T> {
+  const token = await getAccessToken(io).catch(() => null);
+  if (!token) return run();
+  return measured(label, (q) => wclQuery(token, q), run);
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
@@ -1483,7 +1493,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return jsonResponse({ success: false, error: 'Not authorized' }, 401);
     }
     try {
-      const runs = await runScheduled(deps.service(), deps.io ?? platformIo);
+      const io = deps.io ?? platformIo;
+      const runs = await measure('hourly attendance, every team', () => runScheduled(deps.service(), io), io);
       return jsonResponse({ success: true, teams: runs });
     } catch (err) {
       console.error('wcl-sync scheduled run error:', err);
@@ -1545,7 +1556,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!team?.wcl_guild_id) {
         return jsonResponse({ success: false, error: 'No WCL guild ID configured for this team' });
       }
-      const result = await fetchProgression(zoneId, team.wcl_guild_id);
+      const result = await measure(`fetchProgression team ${teamId}`, () =>
+        fetchProgression(zoneId, team.wcl_guild_id)
+      );
       return jsonResponse(result);
     }
 
@@ -1565,7 +1578,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           success: false,
           error: 'Failed to get WCL access token. Check WCL_CLIENT_ID/WCL_CLIENT_SECRET.'
         });
-      const result = await refreshPerformance(token, team.wcl_guild_id, teamId, supabase, scoringMetric);
+      const result = await measured(
+        `refreshPerformance team ${teamId}`,
+        (q) => wclQuery(token, q),
+        () => refreshPerformance(token, team.wcl_guild_id, teamId, supabase, scoringMetric)
+      );
       return jsonResponse(result);
     }
 
@@ -1593,7 +1610,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       // No wcl_guild_id lookup here -- unlike every other action in this
       // file, fetchSeasonPerf queries each character directly rather than
       // through guild membership, so it has no guild-ID dependency at all.
-      const result = await fetchSeasonPerf(teamId, season, zoneId, supabase);
+      const result = await measure(`fetchSeasonPerf team ${teamId}`, () =>
+        fetchSeasonPerf(teamId, season, zoneId, supabase)
+      );
       return jsonResponse(result);
     }
 

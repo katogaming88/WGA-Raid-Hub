@@ -112,6 +112,10 @@ function wcl(logs: Log[], { tokenFails = false, tokenThrows = false, actorsFail 
     if (url.endsWith('/oauth/token') && tokenThrows) return Promise.reject(new TypeError('network down'));
     if (url.endsWith('/oauth/token')) return respond(tokenFails ? {} : { access_token: 'wcl-token' });
     const query: string = JSON.parse(String(init?.body)).query;
+    // A points read (#1592) is answered at once and is not one of the run's queries.
+    if (query.includes('rateLimitData')) {
+      return respond({ data: { rateLimitData: { limitPerHour: 1000, pointsSpentThisHour: 0, pointsResetIn: 60 } } });
+    }
     queries.push(query);
     const guild = /reports\(guildID: (\d+)/.exec(query);
     if (guild) {
@@ -220,6 +224,22 @@ Deno.test(
     assertEquals(JSON.stringify(db.tables.attendance), before);
   }
 );
+
+Deno.test("the hourly run logs the hour's Warcraft Logs points once, around every team (#1592)", async () => {
+  const { deps } = setup(team1(ROSTER), [{ guildId: 11, inLog: ['Alpha'] }]);
+  const lines: string[] = [];
+  const original = console.log;
+  console.log = (...args: unknown[]) => void lines.push(args.join(' '));
+  try {
+    await handle(cronRequest(), deps);
+  } finally {
+    console.log = original;
+  }
+  assertEquals(
+    lines.filter((l) => l.startsWith('wcl points:')),
+    ['wcl points: hourly attendance, every team: 0 of 1000 an hour spent, this run used about 0, resets in 60s']
+  );
+});
 
 Deno.test('a late arrival waits too: Late? holds back the commit', async () => {
   const { deps, db } = setup(team1(ROSTER), [{ guildId: 11, inLog: ['Alpha', 'Bravo'], atFirstPull: ['Alpha'] }]);
