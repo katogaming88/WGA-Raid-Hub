@@ -387,15 +387,65 @@ a.raider-name:hover {
   margin-left: auto;
 }
 
-/* Archived tab (#1360 part 3): the reason tag, then the officer's words. */
-.archived-why {
+/* Archived rows run several lines (reason, detail, not welcome back), so
+   they get room above and below; the roster's one-line rows have none. */
+.roster-table.archived-table tbody tr:not(.role-row) > * {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
+}
+
+/* Archived tab (#1360 part 3): the reason tag, then the officer's words,
+   which wrap (#1500: a why-not runs long) rather than widen the table. */
+.roster-table tbody tr > td.archived-why {
+  min-width: 16rem;
   max-width: 28rem;
+  white-space: normal;
 }
 
 .archived-detail {
   display: block;
   margin-top: var(--space-1);
   color: var(--text-muted);
+}
+
+/* Not welcome back (#1500): the one red tag, then the why-not. */
+.not-welcome {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+/* Doubled class: profile.css also styles .status-tag and can load after this. */
+.status-tag.not-welcome-tag {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* The remove box's Welcome back? Yes/No, native radios on one line. */
+.welcome-back-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.welcome-back-field legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.welcome-back-field label {
+  cursor: pointer;
+}
+
+/* Officers: the watch-closely note under a raider let back in (#1500). */
+.watch-note {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--warn);
 }
 
 /* Accounts under a member's name (#1360 part 4): the real logos, lit with the
@@ -486,4 +536,30 @@ a.raider-name:hover {
 .roster-table .col-actions {
   text-align: right;
   width: 1%;
+}
+
+/* The guild-wide not-welcome-back list under the Archived tab (#1500). */
+.guild-not-welcome {
+  margin-top: var(--space-6);
+}
+
+.guild-not-welcome h3 {
+  margin: 0 0 var(--space-1);
+}
+
+/* Re-add, with Mark not welcome back under it (#1500). */
+.archived-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.archived-locked {
+  display: block;
+  white-space: normal;
+  text-align: right;
+  max-width: 12rem;
+  font-size: var(--text-xs);
 }

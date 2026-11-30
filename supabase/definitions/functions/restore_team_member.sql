@@ -1,6 +1,6 @@
 -- Function public.restore_team_member: current definition, generated from the database.
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
--- execute (site roles): authenticated
+-- execute (site roles): none
 
 CREATE OR REPLACE FUNCTION public.restore_team_member(p_team_id integer, p_team_member_id integer)
  RETURNS boolean

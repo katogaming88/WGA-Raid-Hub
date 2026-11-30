@@ -684,12 +684,17 @@ describe('Roster page, alts', () => {
 
 // Everyone archived off the team, for officers (#1360 part 3).
 describe('Roster page, Archived', () => {
-  const handlers = (role: string) => {
+  const handlers = (
+    role: string,
+    marks: Record<string, unknown>[] = [],
+    guild: Record<string, unknown>[] = [],
+    guildOfficer = false
+  ) => {
     const base = rosterHandlers({
       players: [
         player(1, 'Torbjorn-Illidan', 'Death Knight', 'Frost', 'Melee'),
         {
-          ...player(2, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { nickname: 'Dodge' }),
+          ...player(2, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { nickname: 'Dodge', team_member_id: 7 }),
           archived_at: '2026-09-20T23:30:00Z',
           player_officer_notes: { archived_reason: 'schedule_conflict', archived_reason_detail: 'New job, nights' }
         }
@@ -704,12 +709,16 @@ describe('Roster page, Archived', () => {
           return {
             data: {
               site_admin: false,
-              guild_officer: false,
+              guild_officer: guildOfficer,
               boe_manager: false,
               teams: [{ team_id: 1, team_member_id: 1, role, characters: [] }]
             }
           };
         if (name === 'restore_player') return { data: false };
+        if (name === 'team_welcome_back') return { data: marks };
+        if (name === 'set_welcome_back') return { data: null };
+        if (name === 'guild_welcome_back') return { data: guild };
+        if (name === 'mark_not_welcome_back') return { data: null };
         return base.rpc!(name, args);
       }
     };
@@ -729,11 +738,95 @@ describe('Roster page, Archived', () => {
     expect(client.rpcs).toContainEqual(['restore_player', { p_player_id: 2 }]);
   });
 
+  it('tags someone not welcome back, turns Re-add off, and lets an officer welcome them back (#1500)', async () => {
+    const mark = {
+      team_member_id: 7,
+      welcome_back: false,
+      why_not: 'Left mid-progression',
+      marked_by: 'Katorri',
+      marked_at: '2026-09-20T23:30:00Z',
+      watch_note: null,
+      officer_record: false
+    };
+    const guildRow = {
+      name: 'Grumpus',
+      teams: 'Hellfire Rollers',
+      welcome_back: false,
+      why_not: 'Ninja-looted a BoE',
+      marked_by: 'Katorri',
+      marked_at: '2026-10-01T23:30:00Z',
+      watch_note: null,
+      officer_record: true
+    };
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark], [guildRow]));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    expect(await within(row).findByText('Not welcome back')).toBeInTheDocument();
+    expect(row).toHaveTextContent('Left mid-progression');
+    expect(row).toHaveTextContent('marked by Katorri');
+    expect(within(row).queryByRole('button', { name: /Re-add to roster/ })).not.toBeInTheDocument();
+    // A team officer can't lift it; only a guild Owner or Admin can.
+    expect(within(row).queryByRole('button', { name: /Welcome back/ })).not.toBeInTheDocument();
+    expect(row).toHaveTextContent('A guild Owner or Admin can welcome them back.');
+    // The guild-wide list: someone from another team, never on this one.
+    const across = await screen.findByRole('table', { name: 'Not welcome back across the guild' });
+    const grumpus = within(across)
+      .getByRole('rowheader', { name: /Grumpus/ })
+      .closest('tr')!;
+    expect(grumpus).toHaveTextContent('Hellfire Rollers');
+    expect(grumpus).toHaveTextContent('Ninja-looted a BoE');
+    expect(grumpus).toHaveTextContent('Was an officer when marked');
+  });
+
+  it('lets a guild officer welcome them back, with a watch-closely note (#1500)', async () => {
+    const mark = {
+      team_member_id: 7,
+      welcome_back: false,
+      why_not: 'Left mid-progression',
+      marked_by: 'Katorri',
+      marked_at: '2026-09-20T23:30:00Z',
+      watch_note: null,
+      officer_record: false
+    };
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark], [], true));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    await within(row).findByText('Not welcome back');
+    await userEvent.click(within(row).getByRole('button', { name: 'Welcome back: Dodge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Welcome Dodge back?' });
+    await userEvent.type(within(dialog).getByLabelText('Watch closely (optional)'), 'Watch attendance');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Welcome back' }));
+    expect(client.rpcs).toContainEqual([
+      'set_welcome_back',
+      { p_team_id: 1, p_team_member_id: 7, p_watch_note: 'Watch attendance' }
+    ]);
+  });
+
+  it('marks someone removed earlier not welcome back (#1500)', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer'));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    await userEvent.click(await within(row).findByRole('button', { name: 'Mark not welcome back: Dodge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mark Dodge not welcome back?' });
+    const submit = within(dialog).getByRole('button', { name: 'Mark not welcome back' });
+    expect(submit).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('Why not?'), 'Found out they ninja-looted');
+    await userEvent.click(submit);
+    expect(client.rpcs).toContainEqual([
+      'mark_not_welcome_back',
+      { p_team_id: 1, p_team_member_id: 7, p_why_not: 'Found out they ninja-looted' }
+    ]);
+  });
+
   it('shows a raider no Archived tab, and does not read it', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('raider'));
     await screen.findByRole('table', { name: 'Current roster' });
     expect(screen.queryByRole('tab', { name: /Archived/ })).not.toBeInTheDocument();
     expect(client.reads.some((r) => r.filters.some(([op]) => op === 'not.is'))).toBe(false);
+    expect(client.rpcs.some(([name]) => name === 'team_welcome_back' || name === 'guild_welcome_back')).toBe(false);
   });
 });
 

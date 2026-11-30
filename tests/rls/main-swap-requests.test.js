@@ -697,7 +697,10 @@ describe('a waiting main swap is cancelled when its character leaves the roster'
     await withTxn(async ({ q, asUser }) => {
       const { team, id } = await swapOnOwnTeam(q, asUser);
       await archiveMember(asUser, team, 'other', 'Took a break');
-      await asUser(team.officer.uid, 'select public.restore_team_member($1, $2)', [team.teamId, team.raider.memberId]);
+      await asUser.asOwner(team.officer.uid, 'select public.restore_team_member($1, $2)', [
+        team.teamId,
+        team.raider.memberId
+      ]);
       expect((await requestOf(q, id)).status).toBe('cancelled');
     });
   });

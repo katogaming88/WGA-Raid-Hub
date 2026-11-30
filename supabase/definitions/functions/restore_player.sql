@@ -35,6 +35,19 @@ begin
     v_restored := public.restore_team_member(v_team_id, v_team_member_id);
   end if;
 
+  -- Not welcome back (#1500). Asked after restore_team_member() has locked the
+  -- membership, so a No committed by an archive running at the same moment is
+  -- seen here; the exception rolls the membership restore back with it.
+  if exists (
+    select 1 from public.team_members m
+      join public.teams t on t.id = m.team_id
+      join public.welcome_back w on w.person_id = m.person_id and w.guild_id = t.guild_id
+     where m.id = v_team_member_id and not w.welcome_back
+  ) then
+    raise exception '% is marked not welcome back. An officer changes that on the Archived tab first.', v_name_realm;
+  end if;
+
+
   -- A blank field keeps what the character had. Only the spelling of the name
   -- may change, and the link must still be the one read above, or the
   -- membership just restored would belong to someone else.

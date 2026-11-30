@@ -369,6 +369,9 @@ export async function openApp(browser, port, state) {
       // step 5b): none unless the state says otherwise.
       if (rest === 'rpc/earlier_characters' && !state.rpc?.earlier_characters) return route.fulfill(json([]));
       if (rest === 'rpc/also_on_teams') return route.fulfill(json([]));
+      // Nobody marked not welcome back (#1500) unless the state says otherwise.
+      if (rest === 'rpc/team_welcome_back' && !state.rpc?.team_welcome_back) return route.fulfill(json([]));
+      if (rest === 'rpc/guild_welcome_back' && !state.rpc?.guild_welcome_back) return route.fulfill(json([]));
       // Each member's accounts, for the Roster's accounts line (#1360,
       // #1484): from the state's team_members, Discord by its id, no
       // Battle.net and no names, unless the state says otherwise.

@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.321.0] - 2026-11-30
+
+### Backend
+
+- Removing someone now records whether the guild wants them back (#1500). A No needs a reason and goes on the person, not the character, so it follows them to alts and other teams in the guild. While it stands, Re-add is refused, on the current site too. Only a guild Owner or Admin can lift it, optionally leaving a watch-closely note. An officer can also mark someone removed earlier, before this question existed. Anyone who held an officer role when marked No keeps a record of it even after it is lifted, and only a guild Owner or Admin can clear that record. Officers can read the marks, team by team or as one list for the whole guild; raiders can't. Every mark, lift and clear goes in the audit log.
+
+### Project
+
+- New app: the Archive Member box asks **Welcome back?**, Yes by default, and No opens a required **Why not?** box (#1500). On the Roster's Archived tab, someone marked No gets a red **Not welcome back** tag with the reason and who marked them, and Re-add to roster is gone. A guild Owner or Admin sees **Welcome back** in its place, with an optional watch-closely note. Anyone else on the tab gets **Mark not welcome back** under Re-add, for people removed before this existed. Officers see that note under the raider on the Roster. Under the team's own list, **Across the guild** lists everyone marked on any team in the guild, with the teams they were on. Making someone an Officer or Team Owner who was an officer when marked No shows a warning first, but still goes through.
+- Database and app tests for it, and a time log row.
+
 ## [3.320.0] - 2026-11-29
 
 ### Backend

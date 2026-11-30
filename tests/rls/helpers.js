@@ -102,6 +102,10 @@ export async function withTxn(fn) {
     };
     const asUser = (uid, text, params) => asRole('authenticated', uid)(text, params);
     const asAnon = (text, params) => asRole('anon', null)(text, params);
+    // A function only other database functions may call (EXECUTE revoked from
+    // the site's roles, e.g. restore_team_member() since #1500): run as its
+    // owner, as a SECURITY DEFINER caller does, with this account as auth.uid().
+    asUser.asOwner = (uid, text, params) => asRole('postgres', uid)(text, params);
     return await fn({ q, asRole, asUser, asAnon });
   } finally {
     await client.query('rollback');

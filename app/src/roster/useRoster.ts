@@ -199,6 +199,7 @@ export type ArchivedRow = {
   id: number;
   name_realm: string;
   nickname: string | null;
+  team_member_id: number | null;
   archived_at: string;
   classes_specs: { class: string; spec: string } | null;
   player_officer_notes: { archived_reason: string | null; archived_reason_detail: string | null } | null;
@@ -214,7 +215,7 @@ export function useArchivedPlayers(teamId: number, enabled: boolean) {
         client
           .from('players')
           .select(
-            'id, name_realm, nickname, archived_at, classes_specs(class, spec), player_officer_notes(archived_reason, archived_reason_detail)'
+            'id, name_realm, nickname, team_member_id, archived_at, classes_specs(class, spec), player_officer_notes(archived_reason, archived_reason_detail)'
           )
           .eq('team_id', teamId)
           .not('archived_at', 'is', null)
@@ -298,5 +299,103 @@ export function useAccountLinks(teamId: number, enabled: boolean) {
       };
     },
     { enabled }
+  );
+}
+
+export type WelcomeBackMark = {
+  team_member_id: number;
+  welcome_back: boolean;
+  why_not: string;
+  marked_by: string | null;
+  marked_at: string;
+  watch_note: string | null;
+  officer_record: boolean;
+};
+
+const welcomeBackKey = (teamId: number) => ['welcome-back', teamId];
+
+// Officers: who the guild does not want back, by membership on this team
+// (#1500). The mark is on the person, so one set on another team shows here
+// too. Keyed by team_member_id for the Archived tab, the Roster's watch note
+// and the Ranks warning.
+export function useWelcomeBack(teamId: number, enabled: boolean) {
+  return useSupabaseQuery<Map<number, WelcomeBackMark>>(
+    welcomeBackKey(teamId),
+    async (client) => {
+      // team-read-guard: at most one row per membership on the team, marked people only
+      const result = await client.rpc('team_welcome_back', { p_team_id: teamId });
+      if (result.error) return { data: null, error: result.error };
+      return {
+        data: new Map(((result.data ?? []) as WelcomeBackMark[]).map((m) => [m.team_member_id, m])),
+        error: null
+      };
+    },
+    { enabled }
+  );
+}
+
+// Officers: lifts a No, with an optional watch-closely note.
+export function useSetWelcomeBack(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number; watchNote: string }>(
+    async (client, { teamMemberId, watchNote }) => {
+      const result = await client.rpc('set_welcome_back', {
+        p_team_id: teamId,
+        p_team_member_id: teamMemberId,
+        p_watch_note: watchNote
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['set-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}
+
+// Guild officers: clears the record that someone was an officer when marked No.
+export function useClearOfficerRecord(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number }>(
+    async (client, { teamMemberId }) => {
+      const result = await client.rpc('clear_officer_record', { p_team_id: teamId, p_team_member_id: teamMemberId });
+      return { data: null, error: result.error };
+    },
+    { key: ['clear-officer-record', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}
+
+export type GuildWelcomeBackRow = {
+  name: string | null;
+  teams: string | null;
+  welcome_back: boolean;
+  why_not: string;
+  marked_by: string | null;
+  marked_at: string;
+  watch_note: string | null;
+  officer_record: boolean;
+};
+
+// Officers: everyone marked in the guild, whatever team they were on (#1500).
+export function useGuildWelcomeBack(teamId: number, enabled: boolean) {
+  return useSupabaseQuery<GuildWelcomeBackRow[]>(
+    ['guild-welcome-back', teamId],
+    async (client) => {
+      // team-read-guard: one row per person marked in the guild, a handful
+      const result = await client.rpc('guild_welcome_back', { p_team_id: teamId });
+      return { data: result.error ? null : ((result.data ?? []) as GuildWelcomeBackRow[]), error: result.error };
+    },
+    { enabled }
+  );
+}
+
+// Officers: marks someone not welcome back after they were removed (#1500),
+// for anyone archived before the question was asked.
+export function useMarkNotWelcomeBack(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number; whyNot: string }>(
+    async (client, { teamMemberId, whyNot }) => {
+      const result = await client.rpc('mark_not_welcome_back', {
+        p_team_id: teamId,
+        p_team_member_id: teamMemberId,
+        p_why_not: whyNot
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['mark-not-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
   );
 }

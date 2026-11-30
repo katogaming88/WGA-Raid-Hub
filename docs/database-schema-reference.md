@@ -285,6 +285,27 @@ A character's row is written by a trigger on `player_officer_notes` whenever a r
 
 ---
 
+## `welcome_back`
+
+Whether the guild wants someone back after a removal ([#1500](https://github.com/katogaming88/WGA-Raid-Hub/issues/1500)). On the person, per guild, so it follows every character and team. A row exists only for someone marked No at least once.
+
+| Column           | Type        | Purpose                                                                                     |
+| ---------------- | ----------- | ------------------------------------------------------------------------------------------- |
+| `guild_id`       | int4        | PK (with `person_id`), FK -> `guilds.id` ON DELETE CASCADE                                   |
+| `person_id`      | int4        | FK -> `people.id` ON DELETE CASCADE                                                          |
+| `welcome_back`   | bool        | False while marked not welcome back; an officer flips it to true                            |
+| `why_not`        | text        | The required reason given with the No, 1 to 1000 characters                                 |
+| `marked_by`      | int4        | FK -> `people.id` ON DELETE SET NULL; who marked them                                        |
+| `marked_at`      | timestamptz | When                                                                                         |
+| `watch_note`     | text        | Optional watch-closely note left when flipping back to yes; shown to officers on the Roster |
+| `welcomed_by`    | int4        | FK -> `people.id` ON DELETE SET NULL; who flipped it back                                    |
+| `welcomed_at`    | timestamptz | When                                                                                         |
+| `officer_record` | bool        | Held an officer role in the guild when marked No. Survives a flip; only a guild officer clears it |
+
+Written only by `archive_team_member()`, `set_welcome_back()` and `clear_officer_record()`; read through `team_welcome_back()` (by membership on a team) and `guild_welcome_back()` (the guild-wide list). A No makes `restore_player()` refuse the Re-add.
+
+---
+
 ## `team_members`
 
 Links Discord/auth users to a team. The account-level membership layer, separate from the character roster.

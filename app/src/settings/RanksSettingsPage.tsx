@@ -14,6 +14,8 @@ import {
   type TeamRank
 } from './useRanks';
 import { TeamGridPanel } from './TeamGridPanel';
+import { OfficerRecordWarning } from '../roster/ArchivedRoster';
+import { useWelcomeBack } from '../roster/useRoster';
 import { useHashTarget } from '../lib/useHashTarget';
 import './settings.css';
 
@@ -126,6 +128,8 @@ function RanksTable({ teamId, rows }: { teamId: number; rows: TeamMemberRank[] }
   }, [rows, setRank.isPending]);
 
   const teamOwner = rows.some((m) => m.is_you && m.rank === 'owner');
+  // Only the Team Owner makes someone an Officer, so only they read the marks (#1500).
+  const marks = useWelcomeBack(teamId, teamOwner);
   const promotes = can('promoteAssistants');
   const term = search.trim().toLowerCase();
   const matching = rows.filter((m) => m.display_name.toLowerCase().includes(term));
@@ -235,7 +239,13 @@ function RanksTable({ teamId, rows }: { teamId: number; rows: TeamMemberRank[] }
           busy={setRank.isPending}
         >
           {confirming.to === 'officer' ? (
-            grid.isSuccess && <p>Officers can do this: {rankLine('officer', grid.data)}</p>
+            <>
+              <OfficerRecordWarning
+                name={confirming.member.display_name}
+                mark={marks.data?.get(confirming.member.team_member_id)}
+              />
+              {grid.isSuccess && <p>Officers can do this: {rankLine('officer', grid.data)}</p>}
+            </>
           ) : (
             <p>
               {confirming.member.display_name} becomes {confirming.to === 'assistant' ? 'an Assistant' : 'a Raider'}.

@@ -16133,6 +16133,160 @@
           "def": "CREATE TRIGGER trg_team_raid_fights_updated_at BEFORE UPDATE ON public.team_raid_fights FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
         }
       ]
+    },
+    {
+      "name": "public.welcome_back",
+      "type": "BASE TABLE",
+      "columns": [
+        {
+          "name": "guild_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "welcome_back",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "why_not",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "marked_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "marked_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "watch_note",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "welcomed_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "welcomed_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "officer_record",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "welcome_back_pkey",
+          "def": "CREATE UNIQUE INDEX welcome_back_pkey ON public.welcome_back USING btree (guild_id, person_id)",
+          "table": "public.welcome_back",
+          "columns": [
+            "guild_id",
+            "person_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "welcome_back_watch_note_check",
+          "type": "CHECK",
+          "def": "CHECK ((char_length(watch_note) \u003c= 1000))",
+          "table": "public.welcome_back",
+          "referenced_table": "",
+          "columns": [
+            "watch_note"
+          ]
+        },
+        {
+          "name": "welcome_back_why_not_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(btrim(why_not)) \u003e= 1) AND (char_length(btrim(why_not)) \u003c= 1000)))",
+          "table": "public.welcome_back",
+          "referenced_table": "",
+          "columns": [
+            "why_not"
+          ]
+        },
+        {
+          "name": "welcome_back_guild_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE",
+          "table": "public.welcome_back",
+          "referenced_table": "public.guilds",
+          "columns": [
+            "guild_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "welcome_back_marked_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (marked_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.welcome_back",
+          "referenced_table": "public.people",
+          "columns": [
+            "marked_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "welcome_back_person_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE",
+          "table": "public.welcome_back",
+          "referenced_table": "public.people",
+          "columns": [
+            "person_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "welcome_back_welcomed_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.welcome_back",
+          "referenced_table": "public.people",
+          "columns": [
+            "welcomed_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "welcome_back_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (guild_id, person_id)",
+          "table": "public.welcome_back",
+          "referenced_table": "",
+          "columns": [
+            "guild_id",
+            "person_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -18696,6 +18850,58 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (team_id, report_code) REFERENCES team_raid_reports(team_id, report_code) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.welcome_back",
+      "columns": [
+        "guild_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.guilds",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.welcome_back",
+      "columns": [
+        "marked_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (marked_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.welcome_back",
+      "columns": [
+        "person_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.welcome_back",
+      "columns": [
+        "welcomed_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
     }
   ],
   "functions": [
@@ -19405,12 +19611,6 @@
       "name": "public.team_members_archived_at_through_functions",
       "return_type": "trigger",
       "arguments": "",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.archive_team_member",
-      "return_type": "void",
-      "arguments": "p_team_id integer, p_team_member_id integer, p_reason text, p_detail text",
       "type": "FUNCTION"
     },
     {
@@ -20521,6 +20721,48 @@
       "name": "public.raid_night_from_groups",
       "return_type": "jsonb",
       "arguments": "p_team_id integer, p_raid_date date, p_plan text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.record_not_welcome_back",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_why_not text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.archive_team_member",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_reason text, p_detail text, p_welcome_back boolean DEFAULT true, p_why_not text DEFAULT NULL::text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_welcome_back",
+      "return_type": "record",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_welcome_back",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_watch_note text DEFAULT NULL::text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.clear_officer_record",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_welcome_back",
+      "return_type": "record",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.mark_not_welcome_back",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_team_member_id integer, p_why_not text",
       "type": "FUNCTION"
     }
   ],

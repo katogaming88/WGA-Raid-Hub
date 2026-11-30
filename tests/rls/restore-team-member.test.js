@@ -23,8 +23,10 @@ afterAll(() => pool.end());
 const archiveMember = (asUser, uid, teamId, memberId) =>
   asUser(uid, 'select public.archive_team_member($1, $2, $3, $4)', [teamId, memberId, 'moved_guilds', 'Left']);
 
+// Only database functions call it since #1500, so as they do: as its owner,
+// with the caller's identity.
 const restoreMember = (asUser, uid, teamId, memberId) =>
-  asUser(uid, 'select public.restore_team_member($1, $2)', [teamId, memberId]);
+  asUser.asOwner(uid, 'select public.restore_team_member($1, $2)', [teamId, memberId]);
 
 // Someone with a guild-wide grant and no membership on the team.
 const seedGrant = async (q, grantType) => {
