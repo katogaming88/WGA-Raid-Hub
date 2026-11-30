@@ -2263,9 +2263,10 @@ describe('raid_night_from_groups()', () => {
       const tuesday = await day(q, 0);
       await pinToday(q, tuesday);
       const monday = await day(q, 6);
-      await kill(q, { report: 'r1', date: tuesday });
+      const id = await kill(q, { report: 'r1', date: tuesday });
 
       const read = await fromGroups(asUser, RAIDER_T1, monday);
+      expect(read.bosses.map((b) => b.skipped_for_kill_id)).toEqual([id, null]);
       expect(asNight(read)).toEqual([
         { encounter_id: FIRST, position: 1, skipped: true, confirmed: false, players: [] },
         { encounter_id: SECOND, position: 2, skipped: false, confirmed: false, players: [p1] }
@@ -2273,6 +2274,7 @@ describe('raid_night_from_groups()', () => {
 
       await plan(asUser, OFFICER_T1, monday);
       expect(await night(q, monday)).toEqual(asNight(read));
+      expect(await reason(q, monday, FIRST)).toBe(id);
     });
   });
 
