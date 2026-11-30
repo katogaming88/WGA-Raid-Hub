@@ -125,6 +125,7 @@
 | [public.character_sim_results](public.character_sim_results.md) | 10 | Each result in a sim (#1443): the item, the slot simmed into (Raidbots only), its item level and the gain in percent (and DPS for Raidbots). | BASE TABLE |
 | [public.team_raid_fights](public.team_raid_fights.md) | 14 | Every Heroic and Mythic boss pull the progression sync reads for a team (#1470), alt runs included, one row per team, report and fight. Read by the team (its raiders, view_reports and attendance permissions) and site admins; the public reads the team's own raids' pulls through team_raid_pulls() (#1496). Written only by wcl-progression-sync. | BASE TABLE |
 | [public.welcome_back](public.welcome_back.md) | 10 |  | BASE TABLE |
+| [public.team_attendance_shares](public.team_attendance_shares.md) | 4 |  | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -440,6 +441,9 @@
 | public.clear_officer_record | void | p_team_id integer, p_team_member_id integer | FUNCTION |
 | public.guild_welcome_back | record | p_team_id integer | FUNCTION |
 | public.mark_not_welcome_back | void | p_team_id integer, p_team_member_id integer, p_why_not text | FUNCTION |
+| public.seed_team_attendance_shares | trigger |  | FUNCTION |
+| public.attendance_share | numeric | p_team_id integer, p_status text, p_raid_date date | FUNCTION |
+| public.set_team_attendance_shares | void | p_team_id integer, p_shares jsonb, p_mode text | FUNCTION |
 
 ## Enums
 
@@ -663,6 +667,7 @@ erDiagram
 "public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (marked_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.welcome_back" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 "public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.team_attendance_shares" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 
 "public.attendance" {
   integer id
@@ -1930,6 +1935,12 @@ erDiagram
   integer welcomed_by FK
   timestamp_with_time_zone welcomed_at
   boolean officer_record
+}
+"public.team_attendance_shares" {
+  integer team_id FK
+  date effective_from
+  text status
+  numeric_4_3_ share
 }
 ```
 

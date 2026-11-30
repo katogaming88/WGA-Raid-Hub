@@ -11,6 +11,7 @@ import { RankPermissionsSection, RanksSection } from './RanksSettingsPage';
 import { clampInt, ENCHANT_CHECKS, VAULT_ROWS, type EnchantCheck, type VaultRule } from './settings';
 import {
   useGeneralSettings,
+  useSaveAttendanceShares,
   useSaveAttendanceTentative,
   useSaveAuditRules,
   useSaveRosterTargets,
@@ -19,6 +20,9 @@ import {
   useSaveWclUrl,
   type GeneralSettings
 } from './useSettings';
+import { useAttendanceShares } from '../profile/useProfile';
+import type { AttendanceShares, ShareMode } from '../profile/profile';
+import { useHashTarget } from '../lib/useHashTarget';
 import './settings.css';
 
 // Settings > General (#1357, #1735, #1824): the team's setup, one tab per area,
@@ -78,6 +82,7 @@ function TeamBasics({ teamId }: { teamId: number }) {
           <TrialThresholdsCard teamId={teamId} settings={settings} />
           <AuditRulesCard teamId={teamId} settings={settings} />
           <AttendanceCard teamId={teamId} settings={settings} />
+          <AttendanceSharesCard teamId={teamId} />
         </div>
       )}
     </DataState>
@@ -285,20 +290,29 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
 // #1846: what a Calendar RSVP of Tentative becomes when the raider isn't in
 // the log. The other RSVPs fill in on their own; this one is the team's call
 // (Kat, 2026-11-16). The leave statuses are left out (#1860).
-const TENTATIVE_CHOICES: [string, string][] = [
-  ['', 'Needs a look (an officer picks)'],
-  ['Present', 'Present (100%)'],
-  ['Bench', 'Bench (100%)'],
-  ['Late (with notice)', 'Late (with notice) (90%)'],
-  ['Excused', 'Excused (80%)'],
-  ['Late (no notice)', 'Late (no notice) (50%)'],
-  ['No Show', 'No Show (0%)']
+// Each labelled with the share it counts for today on this team (#1525).
+const TENTATIVE_STATUSES = ['Present', 'Bench', 'Late (with notice)', 'Excused', 'Late (no notice)', 'No Show'];
+
+// The marks in the order the shares card lists them (#1525).
+const SHARE_MARKS = [
+  'Present',
+  'Bench',
+  'Medical Leave',
+  'Extended Leave',
+  'Late (with notice)',
+  'Excused',
+  'Late (no notice)',
+  'No Show'
 ];
+
+const asPct = (share: number) => Math.round(share * 100);
 
 function AttendanceCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
   const { announce } = useStatus();
   const [value, setValue] = useState(settings.attendanceTentative ?? '');
   const save = useSaveAttendanceTentative(teamId);
+  const shares = useAttendanceShares(teamId);
+  const newest = shares.data?.sets[0]?.shares;
 
   const onSave = () =>
     save.mutate(value || null, {
@@ -318,9 +332,10 @@ function AttendanceCard({ teamId, settings }: { teamId: number; settings: Genera
       </label>
       <div className="settings-row">
         <select id="attendance-tentative" className="input" value={value} onChange={(e) => setValue(e.target.value)}>
-          {TENTATIVE_CHOICES.map(([status, label]) => (
-            <option key={label} value={status}>
-              {label}
+          <option value="">Needs a look (an officer picks)</option>
+          {TENTATIVE_STATUSES.map((status) => (
+            <option key={status} value={status}>
+              {newest?.[status] !== undefined ? `${status} (${asPct(newest[status])}%)` : status}
             </option>
           ))}
         </select>
@@ -329,6 +344,97 @@ function AttendanceCard({ teamId, settings }: { teamId: number; settings: Genera
         </button>
       </div>
     </div>
+  );
+}
+
+// #1525: how much each mark counts toward a raider's attendance, the team's
+// own, and what a change does to nights already raided.
+function AttendanceSharesCard({ teamId }: { teamId: number }) {
+  const shares = useAttendanceShares(teamId);
+  const ref = useHashTarget<HTMLDivElement>('attendance-shares');
+  return (
+    <div className="card settings-card" id="attendance-shares" ref={ref}>
+      <h2>How much each attendance mark counts</h2>
+      <p className="text-muted">
+        Each raid night counts toward a raider’s attendance as the percentage you set for its mark. The attendance
+        percentage and the priority score both use them.
+      </p>
+      <DataState query={shares} label="how much each mark counts">
+        {(data) => <AttendanceSharesForm teamId={teamId} shares={data} />}
+      </DataState>
+    </div>
+  );
+}
+
+function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: AttendanceShares }) {
+  const { announce } = useStatus();
+  const save = useSaveAttendanceShares(teamId);
+  const newest = shares.sets[0]?.shares ?? {};
+  const [values, setValues] = useState<Record<string, string>>(() =>
+    Object.fromEntries(SHARE_MARKS.map((m) => [m, String(asPct(newest[m] ?? 0))]))
+  );
+  const [mode, setMode] = useState<ShareMode>(shares.mode);
+  const valid = SHARE_MARKS.every((m) => /^\d{1,3}$/.test(values[m] ?? '') && Number(values[m]) <= 100);
+
+  const onSave = () =>
+    save.mutate(
+      { shares: Object.fromEntries(SHARE_MARKS.map((m) => [m, Number(values[m]) / 100])), mode },
+      {
+        onSuccess: () => announce('success', 'Saved!'),
+        onError: (error) => announce('error', errorMessage(error))
+      }
+    );
+
+  return (
+    <>
+      <div className="shares-grid">
+        {SHARE_MARKS.map((mark) => {
+          const id = `share-${mark.replace(/\W+/g, '-').toLowerCase()}`;
+          return (
+            <div key={mark} className="shares-row">
+              <label htmlFor={id}>{mark}</label>
+              <span className="settings-row">
+                <input
+                  id={id}
+                  className="input settings-number"
+                  type="number"
+                  min={0}
+                  max={100}
+                  step={1}
+                  inputMode="numeric"
+                  value={values[mark]}
+                  onChange={(e) => setValues({ ...values, [mark]: e.target.value })}
+                />
+                %
+              </span>
+            </div>
+          );
+        })}
+      </div>
+      <fieldset className="shares-mode">
+        <legend className="field-label">When you change a percentage</legend>
+        <label>
+          <input type="radio" name="shares-mode" checked={mode === 'recount'} onChange={() => setMode('recount')} />{' '}
+          Recount the season: every night counts by the new percentages
+        </label>
+        <label>
+          <input
+            type="radio"
+            name="shares-mode"
+            checked={mode === 'from_change'}
+            onChange={() => setMode('from_change')}
+          />{' '}
+          From the change on: nights already raided keep the percentages they had
+        </label>
+        <p className="text-dim">A change counts from today, today’s raid included.</p>
+      </fieldset>
+      {!valid && <p className="form-error">Each percentage is a whole number from 0 to 100.</p>}
+      <div className="settings-row">
+        <button type="button" className="button button-primary" onClick={onSave} disabled={!valid || save.isPending}>
+          {save.isPending ? 'Saving…' : 'Save'}
+        </button>
+      </div>
+    </>
   );
 }
 

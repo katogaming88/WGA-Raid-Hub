@@ -6,7 +6,7 @@ import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
-import { useCurrentSeason } from '../profile/useProfile';
+import { useAttendanceShares, useCurrentSeason } from '../profile/useProfile';
 import {
   ROLE_LABELS,
   ROLE_ORDER,
@@ -273,14 +273,17 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
     useRosterOfficerData(team.id, season.isSuccess ? season.data : null, officer),
     useEarlierLoot(team.id, season.isSuccess ? season.data : null, officer)
   );
+  // The team's own shares for each mark (#1525).
+  const shares = useAttendanceShares(team.id);
   const stats =
-    officer && season.isSuccess && officerData.isSuccess
+    officer && season.isSuccess && officerData.isSuccess && shares.isSuccess
       ? officerStats(
           players,
           officerData.data[0].attendance,
           [...officerData.data[0].loot, ...officerData.data[1].loot],
           season.data,
-          earlierOwners(officerData.data[1].pairs)
+          earlierOwners(officerData.data[1].pairs),
+          shares.data
         )
       : null;
   // The Needs a look box (#1360): trials past the Settings thresholds, and

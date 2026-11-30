@@ -1,6 +1,8 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { asResponseList, seenResponses, shownLoot, type ResponseList, type SeenResponse } from './lootResponses';
 import type { Client } from '../lib/supabase';
+import { fetchAttendanceShares, sharesKey } from '../profile/useProfile';
+import type { ShareMode } from '../profile/profile';
 import type { Json } from '../../../js/database.types';
 import type { FullAttendanceRow } from '../attendance/attendance';
 import type { PlayerRow } from '../roster/roster';
@@ -436,10 +438,15 @@ export function useCloseSeason(teamId: number) {
     async (client, { code, tierEnd, players, attendanceRows }) => {
       const night = await client.rpc('team_season_start', { p_team_id: teamId, p_season: code });
       if (night.error) return { data: null, error: night.error };
-      const snapshot = rosterSnapshot(players, attendanceRows, {
-        start: (night.data as string | null) ?? null,
-        end: tierEnd
-      });
+      // The season's last word on attendance counts by the team's shares (#1525).
+      const shares = await fetchAttendanceShares(client, teamId);
+      if (shares.error) return { data: null, error: shares.error };
+      const snapshot = rosterSnapshot(
+        players,
+        attendanceRows,
+        { start: (night.data as string | null) ?? null, end: tierEnd },
+        shares.data
+      );
       const result = await client.rpc('close_season', {
         p_team_id: teamId,
         p_season: code,
@@ -450,5 +457,21 @@ export function useCloseSeason(teamId: number) {
       return { data: Array.isArray(history) ? (history as SettingsHistoryEntry[]) : [], error: null };
     },
     { key: ['close-season', teamId], refreshes: [seasonHistoryKey(teamId), ['roster', teamId]] }
+  );
+}
+
+// #1525: the team's share for every attendance mark, as 0 to 1, and whether a
+// change recounts the season or applies from the change on.
+export function useSaveAttendanceShares(teamId: number) {
+  return useSupabaseMutation<null, { shares: Record<string, number>; mode: ShareMode }>(
+    async (client, { shares, mode }) => {
+      const result = await client.rpc('set_team_attendance_shares', {
+        p_team_id: teamId,
+        p_shares: shares,
+        p_mode: mode
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['save-attendance-shares', teamId], refreshes: [sharesKey(teamId)] }
   );
 }

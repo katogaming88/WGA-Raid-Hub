@@ -298,6 +298,8 @@ export async function openApp(browser, port, state) {
     scoring: [],
     // Who was in a night's log but not on the roster (#1846).
     attendance_log_names: [],
+    // A team's shares for each mark (#1525): none, so the starting numbers.
+    team_attendance_shares: [],
     // Officer Settings (#1357): season/raid catalog reads and the WCL
     // performance-baseline count, empty unless a state lists them.
     raid_zones: [],

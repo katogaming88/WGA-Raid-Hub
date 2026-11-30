@@ -398,6 +398,21 @@ A team's own application questions, in `sort_order` after the starters ([#1536](
 
 ---
 
+## `team_attendance_shares`
+
+How much each attendance mark counts on a team ([#1525](https://github.com/katogaming88/WGA-Raid-Hub/issues/1525)). One row per team, date and mark; each save is a full set of eight.
+
+| Column           | Type         | Purpose                                                                 |
+| ---------------- | ------------ | ----------------------------------------------------------------------- |
+| `team_id`        | int4         | PK (with `effective_from`, `status`), FK -> `teams.id` ON DELETE CASCADE |
+| `effective_from` | date         | When the set took effect, Eastern. The starting set is 2000-01-01       |
+| `status`         | text         | One of the eight attendance marks                                       |
+| `share`          | numeric(4,3) | 0 to 1                                                                  |
+
+`team_settings.config.attendanceShares` says which set a night counts by: `recount` (the newest, the default) or `from_change` (the newest dated on or before the night). Read with `attendance_share()`.
+
+---
+
 ## `team_settings`
 
 Key-value config blob per team. One row per team.

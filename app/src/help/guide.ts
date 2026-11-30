@@ -495,7 +495,7 @@ export const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: 'Why isn’t my attendance 100%?',
-    a: 'Each raid night since you joined counts by how you were marked, using the share your team’s officers set for each mark. Depending on how your team has set them up, being absent, or late with or without notice, can bring it down. Every night that counted less than in full is listed under Flagged nights on My profile. If one looks wrong, ask an officer.'
+    a: 'Each raid night since you joined counts by how you were marked, as the percentage your team’s officers set for each mark. Depending on how your team has set them up, being absent, or late with or without notice, can bring it down. Every night that counted less than in full is listed under Flagged nights on My profile. If one looks wrong, ask an officer.'
   },
   {
     q: 'Why is the item I marked received showing as waiting?',

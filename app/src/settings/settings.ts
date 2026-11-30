@@ -4,7 +4,7 @@
 // site's Season Settings tab. Kept apart from the pages so the rules are
 // tested without rendering.
 
-import { ATTENDANCE_WEIGHTS } from '../profile/profile';
+import { DEFAULT_SHARES, shareFor, type AttendanceShares } from '../profile/profile';
 import type { FullAttendanceRow } from '../attendance/attendance';
 import type { PlayerRow } from '../roster/roster';
 import type { HistoryRosterRow } from '../history/history';
@@ -225,7 +225,8 @@ export type RosterSnapshotRow = {
 export function rosterSnapshot(
   players: PlayerRow[],
   rows: FullAttendanceRow[],
-  window: { start: string | null; end: string | null }
+  window: { start: string | null; end: string | null },
+  shares: AttendanceShares = DEFAULT_SHARES
 ): RosterSnapshotRow[] {
   const byPlayer = new Map<number, FullAttendanceRow[]>();
   for (const r of rows) {
@@ -246,7 +247,7 @@ export function rosterSnapshot(
     const attendance = eligible.length
       ? `${(
           Math.round(
-            (eligible.reduce((sum, r) => sum + (ATTENDANCE_WEIGHTS[r.status!] ?? 0), 0) / eligible.length) * 1000
+            (eligible.reduce((sum, r) => sum + shareFor(shares, r.status!, r.raid_date), 0) / eligible.length) * 1000
           ) / 10
         ).toFixed(1)}%`
       : '';

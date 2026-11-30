@@ -4398,6 +4398,35 @@ export type Database = {
           },
         ]
       }
+      team_attendance_shares: {
+        Row: {
+          effective_from: string
+          share: number
+          status: string
+          team_id: number
+        }
+        Insert: {
+          effective_from: string
+          share: number
+          status: string
+          team_id: number
+        }
+        Update: {
+          effective_from?: string
+          share?: number
+          status?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_attendance_shares_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_boss_order: {
         Row: {
           encounter_id: number
@@ -6313,6 +6342,10 @@ export type Database = {
           status: string
         }[]
       }
+      attendance_share: {
+        Args: { p_raid_date: string; p_status: string; p_team_id: number }
+        Returns: number
+      }
       auth_user_for_discord_id: {
         Args: { p_discord_id: string }
         Returns: string
@@ -7284,6 +7317,10 @@ export type Database = {
       }
       set_team_archived: {
         Args: { p_archived: boolean; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_attendance_shares: {
+        Args: { p_mode: string; p_shares: Json; p_team_id: number }
         Returns: undefined
       }
       set_team_attendance_tentative: {

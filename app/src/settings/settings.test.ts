@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ATTENDANCE_WEIGHTS, attendance, shareFor, type AttendanceShares } from '../profile/profile';
 import type { FullAttendanceRow } from '../attendance/attendance';
 import type { PlayerRow } from '../roster/roster';
 import {
@@ -255,5 +256,34 @@ describe('rosterSnapshot', () => {
   it('is blank, not 100%, for a player with no eligible night yet', () => {
     const snapshot = rosterSnapshot(players, rows, { start: '2026-01-01', end: '2026-03-31' });
     expect(snapshot[1]).toMatchObject({ playerId: 2, attendance: '' });
+  });
+});
+
+describe('attendance shares (#1525)', () => {
+  const shares = (mode: 'recount' | 'from_change'): AttendanceShares => ({
+    mode,
+    sets: [
+      { from: '2026-12-01', shares: { ...ATTENDANCE_WEIGHTS, Excused: 1 } },
+      { from: '2000-01-01', shares: ATTENDANCE_WEIGHTS }
+    ]
+  });
+  // Kat's example on #1525: nine Present nights and one Excused, then Excused 80% -> 100%.
+  const rows = [
+    ...Array.from({ length: 9 }, (_, i) => ({
+      raid_date: `2026-11-0${i + 1}`,
+      status: 'Present',
+      report_excluded: false
+    })),
+    { raid_date: '2026-11-24', status: 'Excused', report_excluded: false }
+  ];
+  const season = { name: 'Midnight Season 2', code: 'MID2', start: '2026-11-01', end: null };
+
+  it('Recount counts every night by the newest set', () => {
+    expect(attendance(rows, season, null, shares('recount')).pct).toBe(100);
+  });
+
+  it('From the change on keeps an earlier night on the set in force then', () => {
+    expect(attendance(rows, season, null, shares('from_change')).pct).toBe(98);
+    expect(shareFor(shares('from_change'), 'Excused', '2026-12-08')).toBe(1);
   });
 });

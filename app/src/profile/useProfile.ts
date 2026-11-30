@@ -1,6 +1,7 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
-import type { AttendanceRow, GearRow, LootRow, SeasonWindow } from './profile';
-import { currentSeason } from './profile';
+import type { Client } from '../lib/supabase';
+import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, ShareMode } from './profile';
+import { currentSeason, DEFAULT_SHARES } from './profile';
 import { countedLoot } from '../settings/useSettings';
 import type { CatalogItem, RankRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
 import type { NewPick, Pick, TokenRow, WritePlan } from './wishlist';
@@ -392,4 +393,36 @@ export function useSubmitMplusRequest(teamId: number, playerId: number) {
     },
     { key: ['submit-mplus', playerId], refreshes: [['mplus-refusal', teamId, playerId]] }
   );
+}
+
+export const sharesKey = (teamId: number) => ['attendance-shares', teamId] as const;
+
+// A team's attendance shares (#1525): every set it has saved, newest first,
+// and its choice of what a change does. Anyone reads them, as anyone reads
+// attendance.
+export function useAttendanceShares(teamId: number) {
+  return useSupabaseQuery<AttendanceShares>(sharesKey(teamId), (client) => fetchAttendanceShares(client, teamId));
+}
+
+export async function fetchAttendanceShares(client: Client, teamId: number) {
+  const [rows, settings] = await Promise.all([
+    // team-read-guard: eight rows per saved set, a handful of sets per team
+    client
+      .from('team_attendance_shares')
+      .select('effective_from, status, share')
+      .eq('team_id', teamId)
+      .order('effective_from', { ascending: false }),
+    client.from('team_settings').select('mode:config->>attendanceShares').eq('team_id', teamId).maybeSingle()
+  ]);
+  if (rows.error) return { data: null, error: rows.error };
+  if (settings.error) return { data: null, error: settings.error };
+  const sets: AttendanceShares['sets'] = [];
+  for (const r of rows.data ?? []) {
+    let set = sets.find((s) => s.from === r.effective_from);
+    if (!set) sets.push((set = { from: r.effective_from, shares: {} }));
+    set.shares[r.status] = Number(r.share);
+  }
+  const mode = (settings.data?.mode as ShareMode | null) ?? 'recount';
+  // A team with no set saved counts by the starting numbers.
+  return { data: { mode, sets: sets.length ? sets : DEFAULT_SHARES.sets } as AttendanceShares, error: null };
 }

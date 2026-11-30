@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.322.0] - 2026-11-30
+
+### Backend
+
+- Each team now sets how much each attendance mark counts (#1525). Before, the percentages were the same for every team: Present, Bench and both leaves in full, Late with notice 90%, Excused 80%, Late without notice 50%, No Show 0%. Every team starts on those numbers, so nothing moves today. The team also picks what a change does: **Recount the season** (the default, as before) works every night out again with the new shares, and **From the change on** leaves nights already raided as they were, and switching to it moves no night. A change counts from the day it is saved, that day's raid included. Committed attendance scores, and so the priority score, count by the team's percentages.
+
+### Project
+
+- New app: officer Settings has a **How much each attendance mark counts** card, with a percentage for each mark and the Recount / From the change on choice (#1525). My profile, the Roster and the season close count attendance by the team's percentages. The Help page says "as the percentage your team's officers set" in place of "share". The Tentative choice shows each mark with the team's own percentage. A new team's settings open on the card, and the new-guild page links to it.
+- Database and app tests for it, and time log rows for #1500's review and merge and for #1525.
+
 ## [3.321.0] - 2026-11-30
 
 ### Backend
