@@ -238,6 +238,22 @@ export const PROGRESSION = {
   ]
 };
 
+// PROGRESSION's raids as the new app reads them since #1531: the season's
+// raid_zones rows with their raid_encounters. A boss there always has its
+// encounter id; the one the typed list left without is given its row's, and
+// the raid with no zone gets one of its own.
+export const PROGRESSION_SEASON_RAIDS = PROGRESSION.raids.map((raid, i) => ({
+  name: raid.name,
+  is_mini_raid: raid.isMiniRaid,
+  wcl_zone_id: raid.wclZoneId ?? 45,
+  sort_index: i,
+  raid_encounters: raid.bosses.map((boss, j) => ({
+    name: boss.name,
+    wcl_encounter_id: boss.wclEncounterId ?? 9999,
+    sort_index: j
+  }))
+}));
+
 const report = (code, fight) =>
   code ? `https://www.warcraftlogs.com/reports/${code}${fight ? `#fight=${fight}` : ''}` : null;
 const line = (date, pulls, best = null, link = null) => ({ date, pulls, best, link });

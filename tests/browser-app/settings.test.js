@@ -80,7 +80,10 @@ describe('General settings (new app)', () => {
         warcraftLogsUrl: 'https://www.warcraftlogs.com/guild/id/12345'
       }
     ],
-    raid_zones: [{ season: 'MID1' }, { season: 'MID2' }],
+    raid_zones: [
+      { season: 'MID1', raid_encounters: [] },
+      { season: 'MID2', raid_encounters: [] }
+    ],
     // General holds the invite link and the ranks too (#1735).
     team_invite_links: []
   };

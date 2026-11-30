@@ -49,17 +49,22 @@ const handlers = (pulls: PullRow[] | { message: string } = PULLS): FakeHandlers 
   const base = asMember(
     seededHandlers({
       from: (read) => {
-        if (read.table === 'team_settings')
+        // The season's raids (#1531).
+        if (read.table === 'raid_zones')
           return {
-            data: {
-              raids: [
-                {
-                  name: 'Halls of the Fallen Choir',
-                  wclZoneId: 42,
-                  bosses: [{ name: 'Warden of Ash' }, { name: 'Choirmaster' }, { name: 'Hollow King' }]
-                }
-              ]
-            }
+            data: [
+              {
+                name: 'Halls of the Fallen Choir',
+                is_mini_raid: false,
+                wcl_zone_id: 42,
+                sort_index: 0,
+                raid_encounters: [
+                  { name: 'Warden of Ash', wcl_encounter_id: 107, sort_index: 0 },
+                  { name: 'Choirmaster', wcl_encounter_id: 108, sort_index: 1 },
+                  { name: 'Hollow King', wcl_encounter_id: 109, sort_index: 2 }
+                ]
+              }
+            ]
           };
         if (read.table === 'team_raid_progress')
           return { data: [progress('Warden of Ash', 7), progress('Choirmaster', 8), progress('Hollow King', 9)] };

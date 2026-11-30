@@ -12,7 +12,7 @@ import {
   type ScheduleRule
 } from '../calendar/calendar';
 import { isoDate } from '../calendar/nights';
-import { raidCards, type ProgressRow, type SettingsRaid } from '../home/progression';
+import { raidCards, type ProgressRow, type SeasonRaid } from '../home/progression';
 import type { StreamerRow } from '../streams/streams';
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ export function guildIntro(teamCount: number, realm: string | null): string {
 export type TeamSettingsRow = {
   team_id: number;
   logs: string | null;
-  raids: SettingsRaid[] | null;
+  raids: SeasonRaid[] | null;
 };
 
 // A team's signups switch for one tier (#939): the team_seasons row. No row
@@ -125,7 +125,7 @@ export function nextRaid(rules: ScheduleRule[], changes: ScheduleChange[], today
 
 // The season's first full raid, as "8/8 Heroic, 6/8 Mythic" and one pip per
 // boss: Mythic kill, Heroic kill, or not yet.
-export function teamProgress(raids: SettingsRaid[], rows: ProgressRow[]): TeamCard['progress'] {
+export function teamProgress(raids: SeasonRaid[], rows: ProgressRow[]): TeamCard['progress'] {
   const cards = raidCards(raids, rows);
   const index = raids.findIndex((r) => !r.isMiniRaid);
   const card = cards[index >= 0 ? index : 0];

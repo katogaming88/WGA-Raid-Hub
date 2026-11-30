@@ -94,8 +94,27 @@ describe('next raid', () => {
 describe('team progress', () => {
   const raid = {
     name: 'Halls of the Fallen Choir',
+    isMiniRaid: false,
     wclZoneId: 1,
-    bosses: [{ name: 'Warden of Ash', mythicDate: '2026-04-02' }, { name: 'Choirmaster' }, { name: 'Hollow King' }]
+    bosses: [
+      { name: 'Warden of Ash', wclEncounterId: 101 },
+      { name: 'Choirmaster', wclEncounterId: 102 },
+      { name: 'Hollow King', wclEncounterId: 103 }
+    ]
+  };
+  const mythicKill = {
+    encounter_id: 1,
+    mythic_date: '2026-04-02',
+    mythic_pulls: 12,
+    mythic_best_pct: null,
+    mythic_report_code: null,
+    mythic_fight_id: null,
+    heroic_date: '2026-03-10',
+    heroic_pulls: 4,
+    heroic_best_pct: null,
+    heroic_report_code: null,
+    heroic_fight_id: null,
+    raid_encounters: { name: 'Warden of Ash', wcl_encounter_id: 101, raid_zones: { wcl_zone_id: 1 } }
   };
   const heroicKill = {
     encounter_id: 3,
@@ -109,11 +128,11 @@ describe('team progress', () => {
     heroic_best_pct: null,
     heroic_report_code: null,
     heroic_fight_id: null,
-    raid_encounters: { name: 'Choirmaster', wcl_encounter_id: null, raid_zones: { wcl_zone_id: 1 } }
+    raid_encounters: { name: 'Choirmaster', wcl_encounter_id: 102, raid_zones: { wcl_zone_id: 1 } }
   };
 
   it('counts a Mythic kill as a Heroic one too', () => {
-    expect(teamProgress([raid], [heroicKill])).toEqual({
+    expect(teamProgress([raid], [mythicKill, heroicKill])).toEqual({
       text: '2/3 Heroic, 1/3 Mythic',
       pips: [
         { name: 'Warden of Ash', kill: 'mythic' },
@@ -124,7 +143,12 @@ describe('team progress', () => {
   });
 
   it('follows the first full raid, not a mini-raid listed before it', () => {
-    const mini = { name: 'Side Wing', isMiniRaid: true, bosses: [{ name: 'Gatekeeper' }] };
+    const mini = {
+      name: 'Side Wing',
+      isMiniRaid: true,
+      wclZoneId: 2,
+      bosses: [{ name: 'Gatekeeper', wclEncounterId: 201 }]
+    };
     expect(teamProgress([mini, raid], [])?.pips).toHaveLength(3);
   });
 

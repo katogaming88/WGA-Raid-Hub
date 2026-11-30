@@ -35,7 +35,15 @@ import {
   TODAY as CAL_TODAY,
   VIEWER as CAL_VIEWER
 } from '../behavior/calendar.js';
-import { SCENARIO as HOME, SEASON as HOME_SEASON, PROGRESSION, CALENDAR, STREAMS, TODAY } from '../behavior/home.js';
+import {
+  SCENARIO as HOME,
+  SEASON as HOME_SEASON,
+  PROGRESSION,
+  PROGRESSION_SEASON_RAIDS,
+  CALENDAR,
+  STREAMS,
+  TODAY
+} from '../behavior/home.js';
 import { TEAMS as STREAM_TEAMS, STREAMS as DIRECTORY, NOBODY_LIVE as DIRECTORY_OFFLINE } from '../behavior/streams.js';
 
 // The new app in a real browser (#1101 part 4): the shell's accessibility
@@ -479,7 +487,8 @@ const HOME_TABLES = {
       ends_at: null
     }
   ],
-  team_settings: [{ raids: PROGRESSION.raids }],
+  // The season's raids (#1531).
+  raid_zones: PROGRESSION_SEASON_RAIDS,
   team_raid_progress: PROGRESSION.rows,
   raid_schedule: CALENDAR.schedule,
   raid_schedule_exceptions: CALENDAR.exceptions,
@@ -537,15 +546,18 @@ const PULLS_PAGE = {
   path: '/g/wga/t/phoenix/progression/7',
   sentinel: 'main .pulls-table',
   tables: {
-    team_settings: [
+    // The season's raid (#1531).
+    raid_zones: [
       {
-        raids: [
-          {
-            name: 'The Venomous Abyss',
-            wclZoneId: 42,
-            bosses: [{ name: 'The Twin Fangs' }, { name: 'The Coiled Altar' }, { name: 'Ula’tek' }]
-          }
-        ]
+        name: 'The Venomous Abyss',
+        is_mini_raid: false,
+        wcl_zone_id: 42,
+        sort_index: 0,
+        raid_encounters: ['The Twin Fangs', 'The Coiled Altar', 'Ula’tek'].map((name, i) => ({
+          name,
+          wcl_encounter_id: 6 + i,
+          sort_index: i
+        }))
       }
     ],
     team_raid_progress: [6, 7, 8].map((id, i) => ({
@@ -567,7 +579,7 @@ const PULLS_PAGE = {
       }
     }))
   },
-  rpc: { team_raid_pulls: PULLS }
+  rpc: { current_season: 'MID2', team_raid_pulls: PULLS }
 };
 
 // The Calendar (tests/behavior/calendar.js): a month with answers, and a
@@ -973,9 +985,11 @@ const PRIORITY = {
   tables: {
     players: REPORT_TABLES.players,
     seasons: [{ code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-07-18', ends_at: null }],
-    team_settings: [{ team_id: 1, view: null, raidProgression: [] }],
+    team_settings: [{ team_id: 1, view: null }],
     team_seasons: [],
-    raid_zones: [{ wcl_zone_id: 100, season: 'MID2' }],
+    raid_zones: [
+      { wcl_zone_id: 100, season: 'MID2', name: 'Raid', is_mini_raid: false, sort_index: 0, raid_encounters: [] }
+    ],
     items: [
       priorityItem(1, 'Silken Voodoo Drape', 'Back'),
       priorityItem(2, 'Drape of the Dreadful Rite', 'Back'),
@@ -1114,7 +1128,10 @@ const SETTINGS_GENERAL_TABLES = {
       signupSheetLeadHours: 48
     }
   ],
-  raid_zones: [{ season: 'MID1' }, { season: 'MID2' }],
+  raid_zones: [
+    { season: 'MID1', raid_encounters: [] },
+    { season: 'MID2', raid_encounters: [] }
+  ],
   team_invite_links: [{ team_id: 1, code: 'phoenix-abc123', expires_at: null }]
 };
 // General holds the invite link (#1735, #1824).

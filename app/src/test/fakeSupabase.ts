@@ -190,7 +190,7 @@ export function fakeClient(handlers: FakeHandlers): Client & {
         return { data: a.data ?? null, error: a.error ?? null };
       }
     },
-    rpc(name: string, args: Record<string, unknown>) {
+    rpc(name: string, args: Record<string, unknown> = {}) {
       rpcs.push([name, args]);
       if (name === 'my_permissions' || name === 'my_permission_team_ids') {
         const grid = async (): Promise<Answer> => {
@@ -368,6 +368,8 @@ const byColumn = (rows: Record<string, unknown>[], column: string | undefined) =
 export function seededHandlers(overrides: FakeHandlers = {}): FakeHandlers {
   return {
     rpc(name, args) {
+      // The live season, whose raids a test lists in raid_zones (#1531).
+      if (name === 'current_season') return { data: 'MID2' };
       if (name !== 'resolve_address') return { data: null };
       const guildKey = String(args['p_guild_key']);
       const teamKey = args['p_team_key'] === undefined ? null : String(args['p_team_key']);

@@ -4,7 +4,7 @@
 // tests/edge/ cannot cover and the rehearsal against the local stack does
 // (docs/supabase-local-dev-setup.md, section 11).
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
-import type { Deps, ProgressDb, SavedEncounter, TeamRow } from './handler.ts';
+import type { Deps, ProgressDb, SeasonZone, TeamRow } from './handler.ts';
 
 export function supabaseDb(): ProgressDb {
   // Service role: this writes progress for every team at once, which no
@@ -28,47 +28,21 @@ export function supabaseDb(): ProgressDb {
       if (error) throw new Error(error.message);
       return (data || []) as TeamRow[];
     },
-    async teamConfig(teamId) {
-      const { data, error } = await db().from('team_settings').select('config').eq('team_id', teamId).maybeSingle();
-      if (error) throw new Error(error.message);
-      return ((data as any)?.config as Record<string, unknown>) || {};
-    },
     async currentSeason() {
       const { data: code, error } = await db().rpc('current_season');
       if (error) throw new Error(error.message);
       if (!code) return null;
       return { code: code as string, startsAt: await tierStart(code as string) };
     },
-    tierStart,
-    async raidZoneSeason(wclZoneId) {
-      // One row per zone under the app-wide season; the order covers a
-      // second row left from the cycle era, taking the later tier's.
+    async seasonZones(code) {
       const { data, error } = await db()
         .from('raid_zones')
-        .select('season')
-        .eq('wcl_zone_id', wclZoneId)
-        .order('season', { ascending: false })
-        .limit(1)
-        .maybeSingle();
+        .select('raid_encounters(id, wcl_encounter_id)')
+        .eq('season', code);
       if (error) throw new Error(error.message);
-      return ((data as { season: string } | null)?.season as string | undefined) ?? null;
-    },
-    async upsertRaidZone(row) {
-      const { data, error } = await db()
-        .from('raid_zones')
-        .upsert(row, { onConflict: 'wcl_zone_id,season' })
-        .select('id')
-        .single();
-      if (error || !data) throw new Error(error?.message || 'Failed to upsert raid_zones');
-      return data.id as number;
-    },
-    async upsertEncounters(rows) {
-      const { data, error } = await db()
-        .from('raid_encounters')
-        .upsert(rows, { onConflict: 'zone_id,wcl_encounter_id' })
-        .select('id, wcl_encounter_id');
-      if (error) throw new Error(error.message);
-      return (data || []) as SavedEncounter[];
+      return ((data || []) as Array<{ raid_encounters: SeasonZone['encounters'] | null }>).map((z) => ({
+        encounters: z.raid_encounters ?? []
+      }));
     },
     async upsertReports(rows) {
       // Sets only the columns sent, so an officer's kind_override stands.

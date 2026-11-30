@@ -1,5 +1,6 @@
 import { readAll, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
+import { fetchSeasonRaids } from '../home/useHome';
 import { isoDate } from '../calendar/nights';
 import type { AttentionCounts, OfficerBio, TeamData, TeamSeasonRow, TeamSettingsRow } from './guild';
 
@@ -16,11 +17,11 @@ export function useTeamCardData(teamIds: number[], today: Date) {
   return useSupabaseQuery<TeamData>(
     ['guild-team-cards', teamIds, from],
     async (client) => {
-      const [settings, seasons, progress, schedule, changes] = await Promise.all([
+      const [settings, seasons, progress, schedule, changes, seasonRaids] = await Promise.all([
         // team-read-guard: one row per team
         client
           .from('team_settings')
-          .select('team_id, logs:config->externalLinks->>warcraftLogsUrl, raids:config->raidProgression')
+          .select('team_id, logs:config->externalLinks->>warcraftLogsUrl')
           .in('team_id', teamIds),
         // team-read-guard: one row per team and tier an officer has touched (#939)
         client.from('team_seasons').select('team_id, season_code, signups_open').in('team_id', teamIds),
@@ -44,9 +45,12 @@ export function useTeamCardData(teamIds: number[], today: Date) {
           .in('team_id', teamIds)
           .gte('raid_date', from)
           .lte('raid_date', to)
-          .order('raid_date')
+          .order('raid_date'),
+        // The season's raids, the same on every card (#1531).
+        fetchSeasonRaids(client)
       ]);
-      const error = settings.error ?? seasons.error ?? progress.error ?? schedule.error ?? changes.error;
+      const error =
+        settings.error ?? seasons.error ?? progress.error ?? schedule.error ?? changes.error ?? seasonRaids.error;
       if (error) return { data: null, error };
       // A few hundred rows across the guild, paged anyway.
       const roles = await readAll<TeamData['roles'][number]>((start, end) =>
@@ -61,7 +65,7 @@ export function useTeamCardData(teamIds: number[], today: Date) {
       if (roles.error) return { data: null, error: roles.error };
       return {
         data: {
-          settings: (settings.data ?? []) as unknown as TeamSettingsRow[],
+          settings: (settings.data ?? []).map((row) => ({ ...row, raids: seasonRaids.data })) as TeamSettingsRow[],
           seasons: (seasons.data ?? []) as TeamSeasonRow[],
           progress: (progress.data ?? []) as unknown as TeamData['progress'],
           schedule: schedule.data ?? [],

@@ -71,9 +71,20 @@ const CATALOG = [
   item(7, 'Old Raid Cloak', 'Back', 200),
   item(8, 'M+', 'Placeholder', 100, { is_placeholder: true })
 ];
+// raid_zones, read for item seasons and, with bosses, for their kill order (#1531).
 const ZONES = [
-  { wcl_zone_id: 100, season: 'MID2' },
-  { wcl_zone_id: 200, season: 'MID1' }
+  {
+    wcl_zone_id: 100,
+    season: 'MID2',
+    name: 'Raid',
+    is_mini_raid: false,
+    sort_index: 0,
+    raid_encounters: [
+      { name: 'The Twin Fangs', wcl_encounter_id: 1, sort_index: 0 },
+      { name: 'The Coiled Altar', wcl_encounter_id: 2, sort_index: 1 }
+    ]
+  },
+  { wcl_zone_id: 200, season: 'MID1', name: 'Old Raid', is_mini_raid: false, sort_index: 0, raid_encounters: [] }
 ];
 
 const player = (
@@ -536,8 +547,7 @@ const PAYLOAD = { players: { 'Katorrí-Stormrage': { class: 'WARLOCK' } }, prior
 const TABLES = {
   seasons: [{ code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-07-18', ends_at: null }],
   team_settings: {
-    view: null,
-    raidProgression: [{ name: 'Raid', bosses: [{ name: 'The Twin Fangs' }, { name: 'The Coiled Altar' }] }]
+    view: null
   },
   team_seasons: [],
   items: CATALOG.map(({ seasons, ...i }) => ({ ...i, item_seasons: (seasons ?? []).map((season) => ({ season })) })),

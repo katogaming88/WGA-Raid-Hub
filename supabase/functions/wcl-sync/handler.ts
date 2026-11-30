@@ -452,7 +452,7 @@ async function getReportZone(token: Wcl, reportCode: string): Promise<number | n
 // silently excluding a real raid night that has boss pulls in it. Checked as
 // a fallback only (one extra query, just for reports the zone check already
 // rejected) rather than replacing the zone check outright, since it needs
-// `raidProgression` to actually have bosses configured with wclEncounterId
+// the season's raids (raid_encounters, #1531) to name the boss
 // and a zone-only report (wipes on a brand-new boss with no ranked kill yet)
 // wouldn't show up here either.
 async function getReportEncounterIds(token: Wcl, reportCode: string): Promise<Set<number>> {
@@ -821,6 +821,27 @@ async function readAllRows(
   }
 }
 
+// The current season's raids and bosses, the same for every team (#1531):
+// raid_zones and raid_encounters, kept by migration. A team's own typed list
+// (team_settings.config.raidProgression) is no longer read.
+export async function seasonRaidIds(
+  supabase: SupabaseClient<any>
+): Promise<{ zoneIds: Set<number>; encounterIds: Set<number> }> {
+  const { data: code, error: codeError } = await supabase.rpc('current_season');
+  if (codeError) throw new Error(codeError.message);
+  if (!code) return { zoneIds: new Set(), encounterIds: new Set() };
+  const { data, error } = await supabase
+    .from('raid_zones')
+    .select('wcl_zone_id, raid_encounters(wcl_encounter_id)')
+    .eq('season', code);
+  if (error) throw new Error(error.message);
+  const zones = (data ?? []) as Array<{ wcl_zone_id: number; raid_encounters: Array<{ wcl_encounter_id: number }> }>;
+  return {
+    zoneIds: new Set(zones.map((z) => z.wcl_zone_id)),
+    encounterIds: new Set(zones.flatMap((z) => (z.raid_encounters ?? []).map((e) => e.wcl_encounter_id)))
+  };
+}
+
 async function refreshAttendance(token: Wcl, guildId: number, teamId: number, supabase: SupabaseClient<any>) {
   const { data: settingsRow } = await supabase
     .from('team_settings')
@@ -828,14 +849,7 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
     .eq('team_id', teamId)
     .maybeSingle();
   const config: any = (settingsRow as any)?.config || {};
-  const raidProgression: any[] = Array.isArray(config.raidProgression) ? config.raidProgression : [];
-  const validZoneIds = new Set(raidProgression.map((r) => parseInt(r.wclZoneId, 10)).filter((id) => !Number.isNaN(id)));
-  const validEncounterIds = new Set(
-    raidProgression
-      .flatMap((r) => (Array.isArray(r.bosses) ? r.bosses : []))
-      .map((b: any) => parseInt(b.wclEncounterId, 10))
-      .filter((id) => !Number.isNaN(id))
-  );
+  const { zoneIds: validZoneIds, encounterIds: validEncounterIds } = await seasonRaidIds(supabase);
   const startTimeMs = await currentTierStartMs(supabase);
 
   const reports: Array<{ code: string; title: string; startTime: number }> = [];
