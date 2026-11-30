@@ -155,7 +155,7 @@ export function useAnswers(teamId: number, from: string, to: string, access: Ans
 
 // The Discord bot keeps the signup sheet current. A failed call does not undo
 // the answer, which is already saved.
-async function tellBot(client: Client, body: Record<string, unknown>) {
+export async function tellBot(client: Client, body: Record<string, unknown>) {
   try {
     await client.functions.invoke('discord-bot-webhook', { body });
   } catch {

@@ -20,7 +20,7 @@ answers to.
 
 ### Functions
 
-- The Discord signup sheet's "Set your status" dropdown leaves out the answers the team has turned off, and a raider who picks one from an old sheet is told to refresh and pick another (#1932).
+- The Discord signup sheet's "Set your status" dropdown leaves out the answers the team has turned off, and a raider who picks one from an old sheet is told to refresh and pick another (#1932). Saving the setting asks the bot to bring the team's posted sheets up to date right away (a new `signupSheetsRefresh` action on `discord-bot-webhook`), instead of at the next 15-minute run.
 
 ### Project
 

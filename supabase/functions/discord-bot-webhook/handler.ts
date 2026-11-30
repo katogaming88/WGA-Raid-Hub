@@ -364,6 +364,26 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     return jsonResponse({ success: true, result });
   }
 
+  if (action === 'signupSheetsRefresh') {
+    // The same team-only door as signupSheetSync: a refresh can post a deleted
+    // sheet again, so nobody off the team may ask for one.
+    if (!(await deps.db.onTeam(authHeader!, team.id))) return refuse('Not authorized', 403);
+    if (dest.kind !== 'bot') return jsonResponse({ success: true, refreshed: 0, failed: 0 });
+    const ctx = sheetContext(deps, token!, now);
+    let refreshed = 0;
+    let failed = 0;
+    for (const { raidDate } of await deps.sheets.unfinished(team.id)) {
+      try {
+        await refreshSheet(ctx, team.id, raidDate);
+        refreshed++;
+      } catch (err) {
+        failed++;
+        console.error(`signup sheet: team ${team.id} ${raidDate}:`, err instanceof Error ? err.message : err);
+      }
+    }
+    return jsonResponse({ success: true, refreshed, failed });
+  }
+
   if (action === 'verifyChannel') {
     const channelId = String(payload.channelId ?? '');
     if (dest.kind !== 'bot') {

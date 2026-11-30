@@ -295,6 +295,7 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
 // Absent are always offered, so a raider can always say whether they are coming.
 function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
   const { announce } = useStatus();
+  const team = useTeam();
   const [off, setOff] = useState<string[]>(settings.rsvpOff);
   const save = useSaveRsvpOff(teamId);
   const unchanged = TURN_OFF_ANSWERS.every((a) => off.includes(a) === settings.rsvpOff.includes(a));
@@ -302,10 +303,13 @@ function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: Gener
   const toggle = (answer: string, offered: boolean) =>
     setOff((now) => (offered ? now.filter((a) => a !== answer) : [...now, answer]));
   const onSave = () =>
-    save.mutate(off, {
-      onSuccess: () => announce('success', 'Saved!'),
-      onError: (error) => announce('error', errorMessage(error))
-    });
+    save.mutate(
+      { off, teamKey: team.key },
+      {
+        onSuccess: () => announce('success', 'Saved!'),
+        onError: (error) => announce('error', errorMessage(error))
+      }
+    );
 
   return (
     <div className="card settings-card">

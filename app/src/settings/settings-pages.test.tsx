@@ -929,7 +929,7 @@ describe('RSVP answers a team offers (#1932)', () => {
 
   it('ticks every answer for a team that turned none off, and saves an unticked one', async () => {
     const calls: unknown[] = [];
-    renderApp('/g/wga/t/phoenix/officer/settings', handlers([], calls));
+    const { client } = renderApp('/g/wga/t/phoenix/officer/settings', handlers([], calls));
     const tentative = await screen.findByRole('checkbox', { name: 'Tentative' });
     expect(tentative).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Late' })).toBeChecked();
@@ -940,6 +940,15 @@ describe('RSVP answers a team offers (#1932)', () => {
     await userEvent.click(tentative);
     await userEvent.click(save);
     await expect.poll(() => calls).toEqual([{ p_team_id: 1, p_off: ['Tentative'] }]);
+    // The bot is asked to bring the team's posted sheets up to date.
+    await expect
+      .poll(() => client.authCalls.filter(([kind]) => kind === 'invoke'))
+      .toEqual([
+        [
+          'invoke',
+          ['discord-bot-webhook', { body: { action: 'signupSheetsRefresh', team: 'phoenix', teamId: 1, payload: {} } }]
+        ]
+      ]);
   });
 
   it('shows a turned-off answer unticked and drops the Tentative no-show choice with it', async () => {

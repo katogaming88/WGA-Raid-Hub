@@ -186,7 +186,7 @@ const minutesAfterNow = (n: number) => new Date(Date.parse(NOW) + n * 60_000).to
 // -- The gate ---------------------------------------------------------------
 
 Deno.test('every signed-in action refuses a request with no sign-in, and calls Discord for none', async () => {
-  for (const action of ['signupSheetSync', 'verifyChannel']) {
+  for (const action of ['signupSheetSync', 'signupSheetsRefresh', 'verifyChannel']) {
     for (const headers of [{}, { Authorization: 'Bearer anon-key' }]) {
       const { status: code, calls } = await run(notice(action), {
         headers,
@@ -425,6 +425,39 @@ Deno.test('signupSheetSync refuses someone not on the team, and touches nothing'
     sheets: { nights: { '2026-11-05': RAID }, rows: { '2026-11-05': { channelId: CHANNEL, messageId: 'm9' } } }
   });
   assertEquals([code, calls.length], [403, 0]);
+});
+
+Deno.test('signupSheetsRefresh edits every posted sheet that is not finished (#1932)', async () => {
+  const {
+    status: code,
+    body,
+    calls
+  } = await run(notice('signupSheetsRefresh'), {
+    sheets: {
+      nights: { '2026-11-05': RAID, '2026-11-10': RAID },
+      rows: {
+        '2026-11-05': { channelId: CHANNEL, messageId: 'm9' },
+        '2026-11-10': { channelId: CHANNEL, messageId: 'm10' }
+      }
+    },
+    routes: {
+      ...DISCORD,
+      [`PATCH /channels/${CHANNEL}/messages/m9`]: ok({ id: 'm9' }),
+      [`PATCH /channels/${CHANNEL}/messages/m10`]: ok({ id: 'm10' })
+    }
+  });
+  assertEquals([code, body.refreshed, body.failed], [200, 2, 0]);
+  assertEquals(
+    calls.filter((c) => c.key.startsWith('PATCH')).map((c) => c.key),
+    [`PATCH /channels/${CHANNEL}/messages/m9`, `PATCH /channels/${CHANNEL}/messages/m10`]
+  );
+});
+
+Deno.test('signupSheetsRefresh touches nothing for someone not on the team, or a team with no sheets up', async () => {
+  const off = await run(notice('signupSheetsRefresh'), { state: { member: false } });
+  assertEquals([off.status, off.calls.length], [403, 0]);
+  const none = await run(notice('signupSheetsRefresh'), { sheets: { nights: { '2026-11-05': RAID } } });
+  assertEquals([none.status, none.body.refreshed, none.calls.length], [200, 0, 0]);
 });
 
 Deno.test('signupSheetSync refuses a missing or malformed date', async () => {

@@ -4279,7 +4279,7 @@ Shipped: `20261130163153_rsvp_answers_per_team.sql`.
 
 **The database refuses, not only the page.** `set_own_rsvp()`, `discord_set_rsvp()` and `officer_set_rsvp()` each refuse a turned-off answer through `rsvp_answer_off()`, so an old Discord sheet or an open Calendar tab cannot save one. An officer is refused too: a team that turned Tentative off should not get one back from an officer's change. Clearing an answer is always allowed.
 
-**Saved RSVPs are left alone.** Nothing rewrites `raid_rsvps`. A raider whose saved answer was turned off still has it, the Calendar shows it, and asks them to answer again; the Discord sheet keeps listing it under its name until it changes.
+**Saved RSVPs are left alone.** Nothing rewrites `raid_rsvps`. A raider whose saved answer was turned off still has it, the Calendar shows it, and asks them to answer again; the Discord sheet keeps listing it under its name until it changes. Saving the setting also asks the bot to refresh the team's posted sheets (`signupSheetsRefresh`, the same team-members-only door as the per-night refresh), so the dropdown loses the answer at once; a failed call is ignored and the 15-minute run catches up.
 
 **Tentative's no-show setting (#1846) is hidden, not cleared.** With Tentative off, the setting page stops showing "Said Tentative, then wasn't in the log". Its saved value stays, so turning Tentative back on restores it.
 

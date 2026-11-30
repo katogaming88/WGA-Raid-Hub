@@ -1,6 +1,7 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { asResponseList, seenResponses, shownLoot, type ResponseList, type SeenResponse } from './lootResponses';
 import { asRsvpOff } from '../calendar/calendar';
+import { tellBot } from '../calendar/useCalendar';
 import type { Client } from '../lib/supabase';
 import { fetchAttendanceShares, sharesKey } from '../profile/useProfile';
 import type { ShareMode } from '../profile/profile';
@@ -181,12 +182,17 @@ export function useSaveAuditRules(teamId: number) {
   );
 }
 
-// #1932: save which RSVP answers the team has turned off.
+// #1932: save which RSVP answers the team has turned off, then have the bot
+// bring the team's posted signup sheets up to date, so the dropdown on each
+// loses the answer now rather than at the next 15-minute run. A failed call
+// does not undo the save.
 export function useSaveRsvpOff(teamId: number) {
-  return useSupabaseMutation<null, string[]>(
-    async (client, off) => {
+  return useSupabaseMutation<null, { off: string[]; teamKey: string }>(
+    async (client, { off, teamKey }) => {
       const result = await client.rpc('set_team_rsvp_off', { p_team_id: teamId, p_off: off });
-      return { data: null, error: result.error };
+      if (result.error) return { data: null, error: result.error };
+      await tellBot(client, { action: 'signupSheetsRefresh', team: teamKey, teamId, payload: {} });
+      return { data: null, error: null };
     },
     { key: ['save-rsvp-off', teamId], refreshes: [generalKey(teamId), ['rsvp-off', teamId]] }
   );

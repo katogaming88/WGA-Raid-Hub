@@ -47,6 +47,8 @@ export const ACTIONS: Record<string, Action> = {
   signupSheets: { gate: 'cron' },
   // An RSVP changed on the site: bring that night's posted sheet up to date.
   signupSheetSync: { gate: 'signedIn' },
+  // A team changed which RSVP answers it offers (#1932): every posted sheet that is not finished.
+  signupSheetsRefresh: { gate: 'signedIn' },
   verifyChannel: { gate: 'signedIn', officer: true }
 };
 
