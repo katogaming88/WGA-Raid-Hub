@@ -621,7 +621,7 @@ export function gemChips(item: GearItem | null, refs: SeasonRefs): GemChip[] {
   });
 }
 
-export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old' };
+export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old'; low?: boolean };
 
 // What the Enchants cell shows for a slot: the enchant's name and rank, None,
 // or one from an old expansion. Null when the slot has no item (nothing to enchant).
@@ -630,7 +630,7 @@ export function enchantCell(item: GearItem | null, refs: SeasonRefs): EnchantCel
   if (item.enchantment_id == null) return { name: 'None', rank: '', kind: 'none' };
   const e = refs.enchants.get(item.enchantment_id);
   if (!e) return { name: 'Old expansion', rank: '', kind: 'old' };
-  return { name: e.name, rank: e.top_rank ? 'Highest rank' : 'Lower rank', kind: 'ok' };
+  return { name: e.name, rank: e.top_rank ? 'Highest rank' : 'Lower rank', kind: 'ok', low: !e.top_rank };
 }
 
 // Low quality and old gems, counted as the tab's Low quality column does.

@@ -89,7 +89,7 @@ function GearTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit: Aud
   return (
     <>
       <p className="text-muted audit-note">
-        Every slot&rsquo;s item level, colored by its track. Marks under a level: red dot no enchant, amber square empty
+        Every slot&rsquo;s item level, colored by its track. Marks under a level: red E no enchant, amber S empty
         socket, grey diamond embellished (information only: some specs wear none).
       </p>
       <Scroller label="Equipped gear by slot">
@@ -138,11 +138,13 @@ function GearCell({ item, read, enchantable }: { item: GearItem | null; read: bo
       <span className="gear-marks">
         {noEnchant && (
           <span className="mark mark-enchant" title="No enchant">
+            <span aria-hidden="true">E</span>
             <span className="visually-hidden">No enchant</span>
           </span>
         )}
         {noGem && (
           <span className="mark mark-socket" title="Empty socket">
+            <span aria-hidden="true">S</span>
             <span className="visually-hidden">Empty socket</span>
           </span>
         )}
@@ -327,7 +329,11 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
                             <span className="enchant-name" title={cell.name}>
                               {cell.name}
                             </span>
-                            {cell.rank && <span className="text-muted audit-sub">{cell.rank}</span>}
+                            {cell.rank && (
+                              <span className={cell.low ? 'audit-sub enchant-low' : 'text-muted audit-sub'}>
+                                {cell.rank}
+                              </span>
+                            )}
                           </>
                         ) : (
                           <span className="text-muted">–</span>

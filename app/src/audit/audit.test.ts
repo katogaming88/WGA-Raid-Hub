@@ -316,9 +316,11 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
     expect(enchantCell(piece('HEAD', { enchantment_id: 7959 }), REFS)).toEqual({
       name: 'Hex of Leeching',
       rank: 'Highest rank',
-      kind: 'ok'
+      kind: 'ok',
+      low: false
     });
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.rank).toBe('Lower rank');
+    expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.low).toBe(true);
     expect(enchantCell(piece('HEAD'), REFS)?.kind).toBe('none');
     expect(enchantCell(piece('HEAD', { enchantment_id: 9999 }), REFS)?.kind).toBe('old');
     expect(enchantCell(piece('HEAD', { wow_item_id: null }), REFS)).toBeNull();

@@ -445,23 +445,25 @@
 }
 .gear-marks {
   display: flex;
+  align-items: center;
   gap: 3px;
-  height: 7px;
+  height: 11px;
 }
 .mark {
   display: block;
-  width: 7px;
-  height: 7px;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 11px;
 }
 .mark-enchant {
-  border-radius: 50%;
-  background: var(--bad);
+  color: var(--bad);
 }
 .mark-socket {
-  border-radius: 1px;
-  background: var(--warn);
+  color: var(--warn);
 }
 .mark-emb {
+  width: 7px;
+  height: 7px;
   background: var(--text-muted);
   transform: rotate(45deg);
 }
@@ -498,6 +500,10 @@
 }
 .audit-enchants .audit-sub {
   display: block;
+}
+.enchant-low {
+  color: var(--warn);
+  font-weight: 600;
 }
 .gem-chips {
   display: inline-flex;
