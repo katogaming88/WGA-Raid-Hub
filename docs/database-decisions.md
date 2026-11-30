@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-11-30 -- Raid progression is site-wide: the season's raids from one list, a team's kills from its logs (#1531)
+
+Shipped: no migration
+
+- **The season's raids and bosses are `raid_zones` and `raid_encounters`, kept by migration** (Kat, 2026-11-22), as season dates are (#1189). No Staff page, and nothing filled in from Warcraft Logs: when a season's raids are known, a migration adds each raid (its Warcraft Logs zone id, name, season, mini-raid flag and order) and its bosses (encounter ids and order). Production already held MID2's The Venomous Abyss and its 10 bosses, written by the old sync. Tidebound Grotto is not on file yet (Warcraft Logs had no bosses for it); it needs that migration once it has.
+- **Both Warcraft Logs syncs read that list and never write it.** `wcl-progression-sync` used to take each team's typed list (`team_settings.config.raidProgression`), ask Warcraft Logs for each zone's bosses, and upsert `raid_zones` and `raid_encounters` from it; `wcl-sync` used the typed list to decide which reports were raid nights. Both now read the current season's raids from the tables.
+- **Only the current season's raids count** (Kat, 2026-11-30): last season's raid drops off the cards and the sync the day the new season starts, and its kills stay in `team_raid_progress`, `team_raid_fights` and `team_raid_kills`. The old earlier-tier reads, for a raid an officer had left on the list across a season change, are gone with the typed list.
+- **AOTC is the team's first Heroic (or Mythic) kill of the raid's last boss**, from its logs (Kat, 2026-11-30), not a typed date. A mini raid has none.
+- **The typed lists stay in the database until cutover** (Kat, 2026-11-30): the current site still reads them for its progression card, priority boss filter and audit. Nothing in the new app or the syncs reads them now; they are deleted at the switch.
+
+[Full discussion -> #1531](https://github.com/katogaming88/WGA-Raid-Hub/issues/1531).
+
+---
+
 ## 2026-11-30 -- Each team sets how much each attendance mark counts (#1525)
 
 Shipped: 20261130105355_attendance_shares.sql

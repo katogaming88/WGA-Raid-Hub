@@ -33,37 +33,15 @@
 // it. See twitch-live-check's header comment for why this differs from
 // wcl-sync (verify_jwt: true).
 //
-// Source of the "which zone/bosses" question: a team's raidProgression entry
-// in team_settings.config (the same officer-curated list Season Settings'
-// "Refresh from WCL" button writes, see js/tabs/tab-season.js). Bosses fetched
-// via that button now carry a wclEncounterId -- a boss display name renamed
-// in Season Settings used to silently break the join to team_raid_progress,
-// since the site side matched purely by normalised name -- but
-// manually-added bosses and rows saved before that fix still won't have one.
-// Rather than depend on it, this re-queries WCL's own
-// zone(id).encounters for the canonical id list every run, same query
-// wcl-sync's getZoneEncounters action already uses.
-//
-// The season a raid_zones row is filed under is the current tier's code,
-// current_season(), read once per run and the same for every team: since
-// #1189 (2026-09-20) the season is app-wide, so a raid belongs to the tier
-// that is live when it is first seen, whatever a team's own settings say
-// (#933), and a raid already on file keeps its tier. A raid's progress is
-// rebuilt from the reports since the start of the tier it is filed under
-// (#1469). The current tier's are read once per team; raids filed under an
-// earlier tier cost one more read, from the earliest such tier's start up to
-// the current tier's, which shares only a report starting on that instant
-// with the first. That is the
-// outgoing raid on launch day, until an officer replaces it in the list, and
-// a new raid an officer added before the launch, which was filed under the
-// outgoing tier; read from the new tier's start, the first would lose its
-// first kills and its pulls. raid_zones is one row per (wcl_zone_id,
-// season) shared by every team. Until #933 the stamp was the syncing team's
-// seasonName, to keep two teams on different cycles apart, and a team with no
-// name was skipped; the cycle is gone, so a team with raids syncs whatever it
-// has named, and a day with no tier row (before the first tier's migration,
-// or after a slipped date) writes nothing, since the column is a foreign key
-// to seasons.
+// Which raids and bosses: the current season's, the same for every team
+// (#1531, Kat 2026-11-22): raid_zones and raid_encounters, added by a
+// migration when a season's raids are known, as season dates are (#1189).
+// The sync reads that list and never writes it; a team's own typed list
+// (team_settings.config.raidProgression) is no longer read. Only the current
+// season's raids are synced (Kat, 2026-11-30): last season's drop off the day
+// the new one starts, and their kills stay where they are. Every raid counts
+// the reports since the current season's start (#1469), and a day with no
+// season, or a season with no raids on file, writes nothing.
 //
 // Every report it reads is also kept in team_raid_reports (#1469), one row per
 // team and report, with the title rule's verdict (_shared/alt-run.ts) in kind.
@@ -81,15 +59,8 @@ import { VERSION } from './version.ts';
 export type Env = { get(name: string): string | undefined };
 
 export type TeamRow = { id: number; wcl_guild_id: number };
-export type RaidZoneRow = {
-  wcl_zone_id: number;
-  name: string;
-  season: string;
-  is_mini_raid: boolean;
-  sort_index: number;
-};
-export type EncounterRow = { zone_id: number; wcl_encounter_id: number; name: string; sort_index: number };
-export type SavedEncounter = { id: number; wcl_encounter_id: number };
+// One of the season's raids: Warcraft Logs' encounter id and raid_encounters' id for each boss.
+export type SeasonZone = { encounters: Array<{ id: number; wcl_encounter_id: number }> };
 // One row of team_raid_fights (#1470): a Heroic or Mythic pull on a listed raid's boss.
 export type FightRow = {
   team_id: number;
@@ -137,18 +108,10 @@ export type CurrentSeason = { code: string; startsAt: string | null };
 export interface ProgressDb {
   // Teams with a wcl_guild_id.
   teams(): Promise<TeamRow[]>;
-  // The team's team_settings.config, {} when it has no row.
-  teamConfig(teamId: number): Promise<Record<string, unknown>>;
   // current_season() and its seasons.starts_at, null when no tier has started.
   currentSeason(): Promise<CurrentSeason | null>;
-  // A tier's seasons.starts_at by its code, null when it has none.
-  tierStart(code: string): Promise<string | null>;
-  // The season a zone is already filed under, null when raid_zones has no row for it.
-  raidZoneSeason(wclZoneId: number): Promise<string | null>;
-  // Upserts on (wcl_zone_id, season); returns the row id.
-  upsertRaidZone(row: RaidZoneRow): Promise<number>;
-  // Upserts on (zone_id, wcl_encounter_id); returns the ids.
-  upsertEncounters(rows: EncounterRow[]): Promise<SavedEncounter[]>;
+  // The season's raids (raid_zones by season) and their bosses.
+  seasonZones(code: string): Promise<SeasonZone[]>;
   // Upserts on (team_id, report_code).
   upsertReports(rows: ReportRow[]): Promise<void>;
   // Sets missing_since on the team's reports starting at or after `from`
@@ -260,12 +223,6 @@ const MAX_REPORT_PAGES = 40;
 const MYTHIC_DIFF = 5;
 const HEROIC_DIFF = 4;
 
-type RaidConfigEntry = {
-  wclZoneId?: string | number;
-  name?: string;
-  isMiniRaid?: boolean;
-};
-
 type WclReport = {
   code: string;
   title?: string | null;
@@ -273,16 +230,6 @@ type WclReport = {
   zone?: { id: number } | null;
   fights?: any[];
 };
-
-// One raid on the team's list as this run syncs it: the tier it is filed
-// under, and Warcraft Logs' encounter ids for its bosses, mapped to
-// raid_encounters ids.
-type SyncedZone = { season: string; encounterIdByWcl: Map<number, number> };
-
-function zoneIdOf(raid: RaidConfigEntry): number | null {
-  const zoneId = parseInt(String(raid.wclZoneId || ''), 10);
-  return !zoneId || Number.isNaN(zoneId) ? null : zoneId;
-}
 
 // Every report the guild has logged between two instants (#1469): the current
 // tier's start and now, or an earlier tier's start and the current tier's.
@@ -368,45 +315,6 @@ async function fetchReports(
 // synced this run: no usable zone id, or a zone Warcraft Logs does not know.
 // A zone query it does not answer throws instead, as a reports page does:
 // read as an unknown zone, its bosses would drop out of every report's counts.
-async function prepareZone(
-  deps: Deps,
-  token: string,
-  currentSeason: string,
-  raid: RaidConfigEntry,
-  sortIndex: number
-): Promise<SyncedZone | null> {
-  const zoneId = zoneIdOf(raid);
-  if (zoneId === null) return null;
-  const season = (await deps.db.raidZoneSeason(zoneId)) ?? currentSeason;
-
-  const zoneQuery = `query { worldData { zone(id: ${gqlInt(zoneId)}) { name encounters { id name } } } }`;
-  const zoneResult = await wclQuery(deps, token, zoneQuery);
-  if (!zoneResult) throw new Error('Zone ' + zoneId + ' not returned');
-  const zone = zoneResult.data?.worldData?.zone;
-  if (!zone) return null;
-  const encounters: Array<{ id: number; name: string }> = zone.encounters || [];
-  const encounterIdByWcl = new Map<number, number>();
-  if (encounters.length === 0) return { season, encounterIdByWcl };
-
-  const zoneRowId = await deps.db.upsertRaidZone({
-    wcl_zone_id: zoneId,
-    name: raid.name || zone.name || 'Unnamed Raid',
-    season,
-    is_mini_raid: !!raid.isMiniRaid,
-    sort_index: sortIndex
-  });
-
-  const encounterRows = encounters.map((e, i) => ({
-    zone_id: zoneRowId,
-    wcl_encounter_id: e.id,
-    name: e.name,
-    sort_index: i
-  }));
-  const savedEncounters = await deps.db.upsertEncounters(encounterRows);
-  for (const row of savedEncounters || []) encounterIdByWcl.set(row.wcl_encounter_id as number, row.id as number);
-  return { season, encounterIdByWcl };
-}
-
 // A team_raid_reports row per report: its Heroic and Mythic pulls and kills
 // on the bosses of the raids synced this run, each from the start of its
 // raid's tier, as the progression card counts them, and the title rule's
@@ -520,67 +428,29 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     let reportsWritten = 0;
     const errors: Array<{ teamId: number; error: string }> = [];
 
+    // The season's raids, the same for every team: Warcraft Logs' encounter
+    // id to raid_encounters' id, one map per raid.
+    const zones = (await deps.db.seasonZones(season.code))
+      .map((zone) => new Map(zone.encounters.map((e) => [e.wcl_encounter_id, e.id] as [number, number])))
+      .filter((encounterIdByWcl) => encounterIdByWcl.size > 0);
+    if (zones.length === 0)
+      return jsonResponse({ success: true, teams: teams.length, synced: 0, errors: [], note: 'no raids this season' });
+    const bossStarts = new Map<number, number | null>();
+    for (const zone of zones) for (const wclId of zone.keys()) bossStarts.set(wclId, startMs);
+
     for (const team of teams) {
       try {
-        const config: any = await deps.db.teamConfig(team.id);
-        const raids: RaidConfigEntry[] = Array.isArray(config.raidProgression) ? config.raidProgression : [];
-        if (!raids.some((raid) => zoneIdOf(raid) !== null)) continue;
-
         const reports = await fetchReports(deps, token, team.wcl_guild_id, startMs);
-        const zones: SyncedZone[] = [];
-        for (let i = 0; i < raids.length; i++) {
-          const zone = await prepareZone(deps, token, season.code, raids[i], i);
-          if (zone) zones.push(zone);
-        }
-        // Each raid counts the reports since the start of the tier it is filed
-        // under (see the header). A raid filed under an earlier tier needs one
-        // more read, from the earliest such start up to the current tier's; a
-        // tier that starts later is inside the current read already, and so is
-        // every tier when the current one has no start. A raid with no bosses
-        // needs no reports. A raid filed under a season Blizzard has not dated
-        // yet (#1714) has no reports of its own and counts from the current
-        // tier's start, not from the beginning of the guild's logs.
-        const zoneStarts = new Map<string, number | null>([[season.code, startMs]]);
-        for (const zone of zones) {
-          if (zone.encounterIdByWcl.size === 0 || zoneStarts.has(zone.season)) continue;
-          zoneStarts.set(zone.season, tierStartTimeMs(await deps.db.tierStart(zone.season)) ?? startMs);
-        }
-        const earlierStarts =
-          startMs === null ? [] : [...zoneStarts.values()].filter((start) => start === null || start < startMs);
-        let earlier: WclReport[] = [];
-        // Where this run's reads begin: every report on file from here on
+        // Where this run's read begins: every report on file from here on
         // that Warcraft Logs did not return is gone from it.
-        let readFrom = startMs;
-        if (earlierStarts.length > 0) {
-          readFrom = earlierStarts.includes(null) ? null : Math.min(...(earlierStarts as number[]));
-          earlier = await fetchReports(deps, token, team.wcl_guild_id, readFrom, startMs);
-        }
-        // Each report once, the earlier read's first: a report starting on the
-        // current tier's start comes back from both reads (see fetchReports).
-        const read = new Map<string, WclReport>();
-        for (const report of [...earlier, ...reports]) {
-          if (!read.has(report.code)) read.set(report.code, report);
-        }
-        const allReports = [...read.values()];
-        const since = (start: number | null | undefined) => (report: WclReport) =>
-          start == null || report.startTime >= start;
+        const readFrom = startMs;
+        const rows = reportRows(team.id, reports, bossStarts);
 
-        // A boss counts in a report's row from its raid's tier start, as its
-        // fights do.
-        const bossStarts = new Map<number, number | null>();
-        for (const zone of zones) {
-          for (const wclId of zone.encounterIdByWcl.keys()) bossStarts.set(wclId, zoneStarts.get(zone.season) ?? null);
-        }
-        const rows = reportRows(team.id, allReports, bossStarts);
-
-        // Each raid's fights from the reports since its tier's start, each
-        // fight once: a raid listed twice reads the same fights twice, and an
-        // upsert refuses a row it would write twice.
+        // Each raid's fights, each fight once.
         const fights = new Map<string, FightRow>();
         const kills: KillRow[] = [];
-        for (const zone of zones) {
-          const zoneReports = allReports.filter(since(zoneStarts.get(zone.season)));
-          const found = zoneFights(team.id, zoneReports, zone.encounterIdByWcl);
+        for (const encounterIdByWcl of zones) {
+          const found = zoneFights(team.id, reports, encounterIdByWcl);
           for (const fight of found.fights) fights.set(`${fight.report_code}#${fight.fight_id}`, fight);
           kills.push(...found.kills);
         }

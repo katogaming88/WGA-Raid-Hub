@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.323.0] - 2026-11-30
+
+### Functions
+
+- `wcl-progression-sync` and `wcl-sync` take the season's raids and bosses from the one site-wide list (`raid_zones` and `raid_encounters`), not from each team's typed raid list (#1531). The progression sync no longer writes that list; a new season's raids are added by migration. Only the current season's raids are synced, so last season's raid stops syncing the day the new season starts.
+
+### Project
+
+- New app: the team home's Raid progression card, Guild home's team cards, the boss page and the Priority boss filter all show the season's raids from the site-wide list (#1531). A team's kills and AOTC come from its Warcraft Logs reports: AOTC is the first Heroic (or Mythic) kill of the raid's last boss, and nobody types dates. Each team's typed raid list is no longer read by the new app; it stays in the database for the current site until the switch.
+- Edge Function and app tests for it, and time log rows for #1525's review and merge and for #1531.
+
 ## [3.322.0] - 2026-11-30
 
 ### Backend

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 71 h 12 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 72 h 2 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **246 h 51 m** |             |
+| **All revamp work**                | **247 h 41 m** |             |
 
 ### By area
 
@@ -32,7 +32,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 5 h 50 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 31 h 59 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 32 h 49 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
@@ -976,6 +976,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:00-10:05 AM | #1500: removing someone asks Welcome back?, and a No (with its why-not) goes on the person for the whole guild; a new table and three functions, archive_team_member() takes the answer, restore_player() refuses a Re-add while it stands, the officer record a guild officer clears; the remove box, the Archived tab's tag and Welcome back, the Roster's watch note, the warning on Make Officer and Change Team Owner; database and app tests, generated docs, decision log, RLS.md, stamp 3.321.0, changelog, this row; then Kat's two picks (a guild-wide list under the Archived tab; a Yes never lifts a No), the fresh-agent migration review (approve, 9 notes) and Kat's three answers on it (only guild officers lift a No, Mark not welcome back for people removed earlier, restore_team_member() off the site), the re-review (one blocking fix: mark only someone already archived) and its approve, PR #1973, 9 screenshots on seed data | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1500) | 1 h 5 m | build, Kat decisions | 697,800 | Tokens include the fresh-agent reviews (240,000). Kat's design review and merge not yet counted. |
 | 10:10-10:52 AM | PR #1973 (#1500): Kat's design review: the Archived tab's row buttons into one right-aligned column, more room in the rows, Prettier on two test files (the lint failure), seven screenshots retaken twice on seed data; the merge, cleanup and #1500's row out of #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1500) | 25 m | build, Kat review | 34,900 | Kat's waits between rounds not counted. |
 | 10:52-11:05 AM | #1525: each team sets how much each attendance mark counts, and whether a change recounts the season or applies from the change on; a dated shares table seeded for every team with today's numbers, the scores commit and the app's percentages (My profile, Roster, close-season snapshot) count by it, a Settings card, new teams open on it; database and app tests, generated docs, decision log, RLS.md, stamp 3.322.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1525) | 15 m | build | 93,800 | PR, screenshots, reviews and merge not yet counted. |
+| 11:05-11:40 AM | PR #1974 (#1525): preflight (the browser harness taught the shares read; the RLS deadlocks clean when run alone), the PR, screenshots on seed data (the phone % kept beside its box), the fresh-agent migration review (approve, four notes) and Kat's answers on it (switching to From the change on moves no night; a change counts from today; "percentage", not "share"), the test moved off team 1's seed rows, the backup note, the re-review (approve), the merge, cleanup and #1525's row out of #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1525) | 30 m | build, Kat review | 205,400 | Tokens include the fresh-agent reviews (134,300). Kat's waits not counted. |
+| 11:43 AM-2:05 PM | #1531: Kat's three calls (typed lists kept until cutover, this season's raids only, AOTC from the last boss's kill); both Warcraft Logs syncs read the season's raids from raid_zones and no longer write them; the team home, guild home, boss page and priority boss filter read them too; the last read of the typed list gone from the new app; Edge Function and app tests reworked, decision log, stamp 3.323.0, changelog, these rows | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1531) | 20 m | build, Kat decisions | 701,800 | Paused 12:10-1:54 PM, not counted. PR, reviews and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

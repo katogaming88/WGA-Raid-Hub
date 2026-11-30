@@ -1,8 +1,9 @@
 import { readAll, useSupabaseQuery } from '../data/query';
+import type { Client } from '../lib/supabase';
 import type { SeasonWindow } from '../profile/profile';
 import { countedLoot } from '../settings/useSettings';
 import type { FeedLootRow } from './home';
-import type { ProgressRow, SettingsRaid } from './progression';
+import type { ProgressRow, SeasonRaid } from './progression';
 import { monthRange, type ExceptionRow, type RsvpRow, type ScheduleRow } from '../calendar/nights';
 
 // The team's awards for the season, for the stats row and the recent loot
@@ -28,14 +29,43 @@ export function useSeasonLoot(teamId: number, season: SeasonWindow | null) {
   );
 }
 
-// The season's raids as officers list them, and what the WCL sync has seen of
-// each boss. One progress row per boss the team has pulled.
+// The current season's raids and bosses, the same for every team (#1531):
+// raid_zones and raid_encounters, in their order. Only this season's (Kat,
+// 2026-11-30); none on a day with no season.
+export async function fetchSeasonRaids(client: Client) {
+  const season = await client.rpc('current_season');
+  if (season.error) return { data: null, error: season.error };
+  if (!season.data) return { data: [] as SeasonRaid[], error: null };
+  const zones = await client
+    .from('raid_zones')
+    .select('name, is_mini_raid, wcl_zone_id, sort_index, raid_encounters(name, wcl_encounter_id, sort_index)')
+    .eq('season', season.data)
+    .order('sort_index');
+  if (zones.error) return { data: null, error: zones.error };
+  const raids: SeasonRaid[] = zones.data.map((z) => ({
+    name: z.name,
+    isMiniRaid: z.is_mini_raid,
+    wclZoneId: z.wcl_zone_id,
+    bosses: [...z.raid_encounters]
+      .sort((a, b) => a.sort_index - b.sort_index)
+      .map((e) => ({ name: e.name, wclEncounterId: e.wcl_encounter_id }))
+  }));
+  return { data: raids, error: null };
+}
+
+// The season's raids alone, for the bosses' kill order (#1531).
+export function useSeasonRaids() {
+  return useSupabaseQuery<SeasonRaid[]>(['season-raids'], fetchSeasonRaids);
+}
+
+// The season's raids, and what the WCL sync has seen of each boss. One
+// progress row per boss the team has pulled.
 export function useRaidProgression(teamId: number) {
-  return useSupabaseQuery<{ raids: SettingsRaid[]; rows: ProgressRow[] }>(
+  return useSupabaseQuery<{ raids: SeasonRaid[]; rows: ProgressRow[] }>(
     ['raid-progression', teamId],
     async (client) => {
-      const [settings, progress] = await Promise.all([
-        client.from('team_settings').select('raids:config->raidProgression').eq('team_id', teamId).maybeSingle(),
+      const [raids, progress] = await Promise.all([
+        fetchSeasonRaids(client),
         // team-read-guard: one row per raid boss
         client
           .from('team_raid_progress')
@@ -44,16 +74,9 @@ export function useRaidProgression(teamId: number) {
           )
           .eq('team_id', teamId)
       ]);
-      const error = settings.error ?? progress.error;
+      const error = raids.error ?? progress.error;
       if (error) return { data: null, error };
-      const raids = (settings.data as { raids?: unknown } | null)?.raids;
-      return {
-        data: {
-          raids: Array.isArray(raids) ? (raids as SettingsRaid[]) : [],
-          rows: (progress.data ?? []) as ProgressRow[]
-        },
-        error: null
-      };
+      return { data: { raids: raids.data!, rows: (progress.data ?? []) as ProgressRow[] }, error: null };
     }
   );
 }

@@ -7,7 +7,6 @@ import type { CatalogItem, ZoneRow } from '../profile/lootPriority';
 import { inSeasonZone } from '../profile/wishlist';
 import { timeAgoLabel } from '../profile/profile';
 import { firstName, type PlayerRow } from '../roster/roster';
-import type { Raid } from '../settings/settings';
 
 export type Track = 'Hero' | 'Myth';
 export const TRACK_LABEL: Record<Track, string> = { Hero: 'Heroic', Myth: 'Mythic' };
@@ -146,12 +145,12 @@ export function sections(items: PriorityItem[], filters: Filters): Section[] {
   })).filter((s) => s.items.length > 0);
 }
 
-// The bosses the items drop from, in kill order (the Raid progression
-// setting), then any it does not list alphabetically.
-export function bossOptions(items: PriorityItem[], raids: Raid[]): string[] {
+// The bosses the items drop from, in kill order (the season's raids, #1531),
+// then any it does not list alphabetically.
+export function bossOptions(items: PriorityItem[], raids: { bosses: { name: string }[] }[]): string[] {
   const killOrder = new Map<string, number>();
   for (const raid of raids) {
-    for (const boss of raid.bosses ?? []) {
+    for (const boss of raid.bosses) {
       if (boss.name && !killOrder.has(boss.name)) killOrder.set(boss.name, killOrder.size);
     }
   }

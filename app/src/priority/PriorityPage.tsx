@@ -12,7 +12,8 @@ import { editorSeason } from '../profile/wishlist';
 import { useCatalog, useCurrentSeason, useRaidZones, useWishlistSettings } from '../profile/useProfile';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
-import { useLootCouncil, useProgressionSettings } from '../settings/useSettings';
+import { useLootCouncil } from '../settings/useSettings';
+import { useSeasonRaids } from '../home/useHome';
 import type { CatalogItem } from '../profile/lootPriority';
 import {
   bossOptions,
@@ -171,7 +172,7 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
   const simSettings = useSimSettings(teamId);
   const reads = bothQueries(
     bothQueries(usePriorityData(teamId, season), useCatalog()),
-    bothQueries(bothQueries(useRaidZones(), useRosterPlayers(teamId)), useProgressionSettings(teamId))
+    bothQueries(bothQueries(useRaidZones(), useRosterPlayers(teamId)), useSeasonRaids())
   );
 
   return (

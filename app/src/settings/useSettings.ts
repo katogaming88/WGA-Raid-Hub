@@ -11,11 +11,9 @@ import {
   asLootSystem,
   asVaultRule,
   LOOT_SYSTEMS,
-  normalizeRaids,
   rosterSnapshot,
   type EnchantCheck,
   type LootSystem,
-  type Raid,
   type SettingsHistoryEntry,
   type VaultRule
 } from './settings';
@@ -337,23 +335,6 @@ export function useSaveLootResponses(teamId: number) {
     },
     { key: ['save-loot-responses', teamId], refreshes: [lootResponsesKey(teamId), ...LOOT_READS] }
   );
-}
-
-// -- Raid progression ----------------------------------------------------
-
-const progressionKey = (teamId: number) => ['progression-settings', teamId] as const;
-
-export function useProgressionSettings(teamId: number) {
-  return useSupabaseQuery<Raid[]>(progressionKey(teamId), async (client) => {
-    const result = await client
-      .from('team_settings')
-      .select('raidProgression:config->raidProgression')
-      .eq('team_id', teamId)
-      .maybeSingle();
-    if (result.error) return { data: null, error: result.error };
-    const raids = (result.data as { raidProgression?: unknown } | null)?.raidProgression;
-    return { data: normalizeRaids(raids), error: null };
-  });
 }
 
 // -- Season History / WCL Performance Baseline ---------------------------

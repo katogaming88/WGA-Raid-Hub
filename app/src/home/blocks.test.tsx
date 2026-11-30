@@ -29,33 +29,44 @@ const row = (name: string, id: number, fields: Partial<ProgressRow>): ProgressRo
 });
 
 describe('raid progression', () => {
-  it('uses the AOTC date an officer typed until the sync sees the last boss', () => {
-    const [raid] = raidCards(
-      [{ name: 'Spire', aotcDate: 'Apr 1', wclZoneId: 42, bosses: [{ name: 'Only Boss', wclEncounterId: 1 }] }],
-      [row('Only Boss', 1, { heroic_pulls: 3 })]
-    );
-    expect(raid!.aotc).toBe('Apr 1');
-    expect(raid!.score).toEqual({ heroic: null, mythic: 0, total: 1 });
+  const spire = (isMiniRaid = false) => ({
+    name: 'Spire',
+    isMiniRaid,
+    wclZoneId: 42,
+    bosses: [
+      { name: 'First Boss', wclEncounterId: 1 },
+      { name: 'Last Boss', wclEncounterId: 2 }
+    ]
   });
 
-  it('never shows AOTC on a mini-raid, even with a typed date', () => {
-    const [raid] = raidCards([{ name: 'Mini', aotcDate: '2026-04-01', isMiniRaid: true, bosses: [] }], []);
+  // AOTC from the logs (#1531): the first Heroic kill of the last boss.
+  it('dates AOTC by the Heroic kill of the last boss, and has none before it', () => {
+    expect(
+      raidCards([spire()], [row('First Boss', 1, { heroic_date: '2026-03-01', heroic_pulls: 3 })])[0]!.aotc
+    ).toBeNull();
+    const [raid] = raidCards(
+      [spire()],
+      [
+        row('First Boss', 1, { heroic_date: '2026-03-01', heroic_pulls: 3 }),
+        row('Last Boss', 2, { heroic_date: '2026-03-08', heroic_pulls: 9 })
+      ]
+    );
+    expect(raid!.aotc).toBe('2026-03-08');
+    expect(raid!.score).toEqual({ heroic: null, mythic: 0, total: 2 });
+  });
+
+  it('counts a Mythic kill of the last boss as AOTC when no Heroic kill is logged', () => {
+    const [raid] = raidCards([spire()], [row('Last Boss', 2, { mythic_date: '2026-03-15', mythic_pulls: 20 })]);
+    expect(raid!.aotc).toBe('2026-03-15');
+  });
+
+  it('never shows AOTC on a mini-raid', () => {
+    const [raid] = raidCards([spire(true)], [row('Last Boss', 2, { heroic_date: '2026-03-08', heroic_pulls: 9 })]);
     expect(raid!.aotc).toBeNull();
   });
 
-  it('matches nothing without a zone, even by name', () => {
-    const [raid] = raidCards(
-      [{ name: 'No zone', bosses: [{ name: 'Only Boss', wclEncounterId: 1 }] }],
-      [row('Only Boss', 1, { mythic_date: '2026-04-01', mythic_pulls: 4 })]
-    );
-    expect(raid!.bosses[0]).toEqual({ number: 1, name: 'Only Boss', encounterId: null, mythic: null, heroic: null });
-  });
-
   it('shows a Mythic kill with no pulls recorded as just the date', () => {
-    const [raid] = raidCards(
-      [{ name: 'Spire', wclZoneId: 42, bosses: [{ name: 'Only Boss', mythicDate: '2026-04-02' }] }],
-      []
-    );
+    const [raid] = raidCards([spire()], [row('First Boss', 1, { mythic_date: '2026-04-02' })]);
     expect(raid!.bosses[0]!.mythic).toEqual({ date: '2026-04-02', pulls: null, best: null, link: null });
   });
 
@@ -148,14 +159,18 @@ const handlers = (options: { fail?: string; raids?: unknown[]; live?: boolean } 
       { id: 1, name_realm: 'Aurelith-Illidan', nickname: 'Aur', classes_specs: { role: 'Tank' } },
       { id: 2, name_realm: 'Brightmoor-Illidan', nickname: null, is_bench: true, classes_specs: { role: 'Heal' } }
     ],
-    team_settings: (read) =>
-      read.columns?.includes('raids')
-        ? {
-            raids: options.raids ?? [
-              { name: 'Halls of the Fallen Choir', wclZoneId: 42, bosses: [{ name: 'Warden of Ash' }] }
-            ]
-          }
-        : { name: 'Midnight Season 3', start: null, end: null },
+    // The season's raids (#1531).
+    raid_zones: () =>
+      options.raids ?? [
+        {
+          name: 'Halls of the Fallen Choir',
+          is_mini_raid: false,
+          wcl_zone_id: 42,
+          sort_index: 0,
+          raid_encounters: [{ name: 'Warden of Ash', wcl_encounter_id: 1, sort_index: 0 }]
+        }
+      ],
+    team_settings: () => ({ name: 'Midnight Season 3', start: null, end: null }),
     team_raid_progress: () => [row('Warden of Ash', 1, { heroic_pulls: 17, heroic_best_pct: 3.2 })],
     rclc_loot: () => [],
     raid_schedule: () => [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({ weekday, is_optional: false })),
