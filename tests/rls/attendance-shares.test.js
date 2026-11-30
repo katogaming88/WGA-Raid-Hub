@@ -68,11 +68,11 @@ describe('team attendance shares (#1525)', () => {
       const t = team.teamId;
       await expect(save(asUser, team.raider.uid, t, DEFAULTS)).rejects.toThrow(/Not authorized/);
       await expect(save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1.2 })).rejects.toThrow(
-        /Excused needs a share/
+        /Excused needs a percentage/
       );
       const missing = { ...DEFAULTS };
       delete missing['No Show'];
-      await expect(save(asUser, team.officer.uid, t, missing)).rejects.toThrow(/No Show needs a share/);
+      await expect(save(asUser, team.officer.uid, t, missing)).rejects.toThrow(/No Show needs a percentage/);
       await expect(save(asUser, team.officer.uid, t, DEFAULTS, 'sometimes')).rejects.toThrow(/recounts the season/);
 
       await save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1 }, 'from_change');
@@ -125,6 +125,35 @@ describe('team attendance shares (#1525)', () => {
       await commit(q, t);
       // (9 + 0.8 + 1) / 11 = 98.18
       expect(await pct(q, p)).toBe(98.2);
+    });
+  });
+
+  it('switching from Recount to From the change on moves no night already raided', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      const t = team.teamId;
+      const p = await seedPlayer(q, { teamId: t });
+      for (let d = 1; d <= 9; d++) await att(q, t, p, `2026-09-${String(d).padStart(2, '0')}`, 'Present');
+      await att(q, t, p, '2026-09-10', 'Excused');
+      // Under Recount, a set from after every night makes Excused count in full.
+      await q(
+        `insert into public.team_attendance_shares (team_id, effective_from, status, share)
+         select $1, date '2026-09-15', status, case when status = 'Excused' then 1 else share end
+           from public.team_attendance_shares where team_id = $1 and effective_from = date '2000-01-01'`,
+        [t]
+      );
+      await commit(q, t);
+      expect(await pct(q, p)).toBe(100);
+
+      // The switch, with the same numbers: the Sept 10 night stays at 100%.
+      await save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1 }, 'from_change');
+      await commit(q, t);
+      expect(await pct(q, p)).toBe(100);
+      const sets = await q(
+        'select distinct effective_from::text as d from public.team_attendance_shares where team_id = $1 order by 1',
+        [t]
+      );
+      expect(sets.rows.map((r) => r.d)).toEqual(['2000-01-01', TODAY]);
     });
   });
 });

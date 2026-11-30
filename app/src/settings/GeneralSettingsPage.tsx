@@ -354,12 +354,12 @@ function AttendanceSharesCard({ teamId }: { teamId: number }) {
   const ref = useHashTarget<HTMLDivElement>('attendance-shares');
   return (
     <div className="card settings-card" id="attendance-shares" ref={ref}>
-      <h2>How attendance marks count</h2>
+      <h2>How much each attendance mark counts</h2>
       <p className="text-muted">
-        Each raid night counts toward a raider’s attendance by the share you set for its mark. The attendance percentage
-        and the priority score both use them.
+        Each raid night counts toward a raider’s attendance as the percentage you set for its mark. The attendance
+        percentage and the priority score both use them.
       </p>
-      <DataState query={shares} label="the attendance shares">
+      <DataState query={shares} label="how much each mark counts">
         {(data) => <AttendanceSharesForm teamId={teamId} shares={data} />}
       </DataState>
     </div>
@@ -412,10 +412,10 @@ function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: Atte
         })}
       </div>
       <fieldset className="shares-mode">
-        <legend className="field-label">When you change a share</legend>
+        <legend className="field-label">When you change a percentage</legend>
         <label>
           <input type="radio" name="shares-mode" checked={mode === 'recount'} onChange={() => setMode('recount')} />{' '}
-          Recount the season: every night counts by the new shares
+          Recount the season: every night counts by the new percentages
         </label>
         <label>
           <input
@@ -424,10 +424,11 @@ function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: Atte
             checked={mode === 'from_change'}
             onChange={() => setMode('from_change')}
           />{' '}
-          From the change on: nights already raided keep the shares they had
+          From the change on: nights already raided keep the percentages they had
         </label>
+        <p className="text-dim">A change counts from today, today’s raid included.</p>
       </fieldset>
-      {!valid && <p className="form-error">Each share is a whole number from 0 to 100.</p>}
+      {!valid && <p className="form-error">Each percentage is a whole number from 0 to 100.</p>}
       <div className="settings-row">
         <button type="button" className="button button-primary" onClick={onSave} disabled={!valid || save.isPending}>
           {save.isPending ? 'Saving…' : 'Save'}
