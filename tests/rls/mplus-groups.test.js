@@ -11,8 +11,7 @@ import {
   RAIDER_T1,
   RAIDER_T2,
   TEAM_LEADER_T1,
-  SITE_ADMIN,
-  GUILD_OFFICER
+  SITE_ADMIN
 } from './helpers.js';
 
 const RAIDER_T1_MEMBER = 3;
@@ -382,7 +381,7 @@ describe('delete_mplus_group()', () => {
 });
 
 describe('who can read the groups', () => {
-  it("the team's raiders and officers, a guild officer and a site admin read them; another team's raider and officer and an anonymous caller do not", async () => {
+  it("the team's raiders and officers and a site admin read them; another team's raider and officer and an anonymous caller do not", async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
       const lead = await raider(q);
       const gid = idOf(await create(asUser, lead.uid, lead.pid));
@@ -392,7 +391,7 @@ describe('who can read the groups', () => {
       const seenMembers = async (uid) =>
         (await asUser(uid, 'select count(*)::int as n from public.mplus_group_members where group_id = $1', [gid]))
           .rows[0].n;
-      for (const uid of [lead.uid, RAIDER_T1, OFFICER_T1, GUILD_OFFICER, SITE_ADMIN]) {
+      for (const uid of [lead.uid, RAIDER_T1, OFFICER_T1, SITE_ADMIN]) {
         expect(await seen(uid), uid).toBe(1);
         expect(await seenMembers(uid), uid).toBe(1);
       }

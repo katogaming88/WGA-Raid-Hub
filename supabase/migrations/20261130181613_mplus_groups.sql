@@ -91,7 +91,7 @@ create trigger trg_mplus_groups_updated_at
 
 create policy "Claude readers read mplus_groups" on public.mplus_groups for select to claude_readers using (true);
 create policy "Officers read mplus_groups" on public.mplus_groups for select
-  using (((team_id = any ((select my_officer_team_ids())::integer[])) or (select is_guild_officer()) or (select is_site_admin())));
+  using (((team_id = any ((select my_officer_team_ids())::integer[])) or (select is_site_admin())));
 create policy "Team raiders read mplus_groups" on public.mplus_groups for select
   using ((team_id in (select p.team_id from players p where p.id = any ((select my_active_player_ids())::integer[]))));
 

@@ -278,7 +278,6 @@ export async function openApp(browser, port, state) {
     mplus_groups: [],
     mplus_group_members: [],
     season_mplus_dungeons: [],
-    mplus_dungeons: [],
     // The boss lineup on a night (#1216): the season's bosses, each boss's
     // usual group, and the night's plan.
     seasons: [],

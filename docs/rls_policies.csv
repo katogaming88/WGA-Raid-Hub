@@ -96,7 +96,7 @@ mplus_group_members,Claude readers read mplus_group_members,claude_readers,SELEC
 mplus_group_members,Readers of the group read mplus_group_members,public,SELECT,PERMISSIVE,"(group_id IN ( SELECT g.id
    FROM mplus_groups g))",
 mplus_groups,Claude readers read mplus_groups,claude_readers,SELECT,PERMISSIVE,true,
-mplus_groups,Officers read mplus_groups,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_officer_team_ids() AS my_officer_team_ids)::integer[])) OR ( SELECT is_guild_officer() AS is_guild_officer) OR ( SELECT is_site_admin() AS is_site_admin)),
+mplus_groups,Officers read mplus_groups,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_officer_team_ids() AS my_officer_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
 mplus_groups,Team raiders read mplus_groups,public,SELECT,PERMISSIVE,"(team_id IN ( SELECT p.team_id
    FROM players p
   WHERE (p.id = ANY (( SELECT my_active_player_ids() AS my_active_player_ids)::integer[]))))",
