@@ -4356,3 +4356,15 @@ Shipped: `20261201134210_discord_leave.sql`.
 **The audit row names the raider's account** (`people.auth_user_id`), so a change from Discord reads the same as one from the site. Someone with a Discord account on their profile but no sign-in yet gets an audit row with no actor (one person on production, 2026-12-01); `team_leave.set_by` still names them.
 
 [Full discussion -> #1985](https://github.com/katogaming88/WGA-Raid-Hub/issues/1985).
+
+## #1441 -- Both priority tracks in one call for the Sync app
+
+Shipped: `20261201152634_rclc_sync_export.sql`.
+
+**A wrapper, not a new export.** `build_rclc_sync_export()` calls `build_rclc_export()` once per track and puts both under `tracks`, so the pasted `/rcpl import` string and the Sync app read the same rules and cannot drift, and the addon decodes each track the way it decodes a paste. The paste stays per track (#859); a file the Sync app writes has no paste limit.
+
+**`formatVersion` and `writtenAt`.** The version (1) lets the addon refuse a shape it does not know; the time lets it skip data it already has (addon #61). `writtenAt` is the transaction time.
+
+**Sims are a follow-up, #1991** (Kat, 2026-12-01). The Priority page works out a sim gain in the new app (setups weighted by the team's settings, out-of-date rules, upgrade level), so carrying it in this export is its own issue.
+
+[Full discussion -> #1441](https://github.com/katogaming88/WGA-Raid-Hub/issues/1441).

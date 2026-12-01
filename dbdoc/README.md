@@ -466,6 +466,7 @@
 | public.stop_team_leave | void | p_team_member_id integer, p_actor_person integer, p_actor_uid uuid, p_manager boolean | FUNCTION |
 | public.discord_set_leave | void | p_discord_id text, p_team_id integer, p_starts_on date, p_ends_on date, p_reason text | FUNCTION |
 | public.discord_end_leave | void | p_discord_id text, p_team_id integer | FUNCTION |
+| public.build_rclc_sync_export | jsonb | p_team_id integer, p_season text | FUNCTION |
 
 ## Enums
 
