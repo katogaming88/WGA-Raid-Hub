@@ -1547,10 +1547,12 @@ export async function runBossSetups(supabase: SupabaseClient<any>, io: Io): Prom
         result[boss.id] = 0;
         continue;
       }
-      const { error: clearError } = await supabase.from('boss_setups').delete().eq('encounter_id', boss.id);
-      if (clearError) throw new Error(clearError.message);
-      const { error: insertError } = await supabase.from('boss_setups').insert(tallySetups(boss.id, rankings));
-      if (insertError) throw new Error(insertError.message);
+      // One call, one transaction: a failed insert keeps the old rows.
+      const { error: replaceError } = await supabase.rpc('replace_boss_setups', {
+        p_encounter_id: boss.id,
+        p_rows: tallySetups(boss.id, rankings).map(({ role, raiders, kills }) => ({ role, raiders, kills }))
+      });
+      if (replaceError) throw new Error(replaceError.message);
       result[boss.id] = rankings.length;
     } catch (err) {
       console.error('wcl-sync: boss setups failed for encounter', boss.id, err);

@@ -42,8 +42,13 @@ function fakeDb(tables: Record<string, Row[]>) {
   }
   const client = {
     from,
-    rpc(name: string) {
+    rpc(name: string, args?: { p_encounter_id: number; p_rows: Row[] }) {
       rpcCalls.push(name);
+      if (name === 'replace_boss_setups' && args) {
+        const kept = (tables.boss_setups ??= []).filter((r) => r.encounter_id !== args.p_encounter_id);
+        tables.boss_setups = [...kept, ...args.p_rows.map((r) => ({ encounter_id: args.p_encounter_id, ...r }))];
+        return Promise.resolve({ data: null, error: null });
+      }
       return Promise.resolve(
         name === 'current_season' ? { data: 'MID2', error: null } : { data: null, error: { message: 'no ' + name } }
       );
@@ -152,7 +157,7 @@ Deno.test(
     );
     assertEquals(db.tables.boss_setups.filter((r) => r.encounter_id === 900).length, 1);
     // The hourly attendance run did not run.
-    assertEquals(db.rpcCalls, ['current_season']);
+    assertEquals(db.rpcCalls, ['current_season', 'replace_boss_setups', 'replace_boss_setups']);
   }
 );
 

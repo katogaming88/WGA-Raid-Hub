@@ -4317,4 +4317,6 @@ Shipped: `20261130235020_team_plan_boss_setups.sql`.
 
 **The plan is checked in the database, not the page.** No client role reads `boss_setups`. `team_boss_setups(team)` is the read: it refuses anyone who is not one of the team's raiders or officers or a site admin, and returns the counts only when the team is on the plan. Otherwise it returns `team_plan: false` and nothing else, which the tip shows as a greyed "Team plan" line.
 
+**A boss's rows are replaced in one call.** The daily job calls `replace_boss_setups(boss, rows)`, which deletes and inserts in one transaction (CodeRabbit, PR #1982). Two separate calls would leave a boss with no chart until the next day if the insert failed.
+
 [Full discussion -> #1935](https://github.com/katogaming88/WGA-Raid-Hub/issues/1935).

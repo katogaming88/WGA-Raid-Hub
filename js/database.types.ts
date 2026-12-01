@@ -7287,6 +7287,10 @@ export type Database = {
         Returns: undefined
       }
       reopen_recruit: { Args: { p_application_id: number }; Returns: undefined }
+      replace_boss_setups: {
+        Args: { p_encounter_id: number; p_rows: Json }
+        Returns: undefined
+      }
       request_main_swap: {
         Args: {
           p_character_id: number

@@ -457,6 +457,7 @@
 | public.remove_mplus_member | void | p_group_id integer, p_player_id integer | FUNCTION |
 | public.delete_mplus_group | void | p_group_id integer | FUNCTION |
 | public.admin_set_team_plan | void | p_team_id integer, p_on boolean | FUNCTION |
+| public.replace_boss_setups | void | p_encounter_id integer, p_rows jsonb | FUNCTION |
 | public.team_boss_setups | jsonb | p_team_id integer | FUNCTION |
 
 ## Enums

@@ -21599,6 +21599,12 @@
       "type": "FUNCTION"
     },
     {
+      "name": "public.replace_boss_setups",
+      "return_type": "void",
+      "arguments": "p_encounter_id integer, p_rows jsonb",
+      "type": "FUNCTION"
+    },
+    {
       "name": "public.team_boss_setups",
       "return_type": "jsonb",
       "arguments": "p_team_id integer",

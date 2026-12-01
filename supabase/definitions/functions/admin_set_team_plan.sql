@@ -17,7 +17,8 @@ begin
   if p_on is null then
     raise exception 'Say whether the team is on the team plan.';
   end if;
-  select t.team_plan into v_was from teams t where t.id = p_team_id;
+  -- Locked, so two site admins at once write one audit line, not two.
+  select t.team_plan into v_was from teams t where t.id = p_team_id for update;
   if v_was is null then
     raise exception 'There is no such team.';
   end if;

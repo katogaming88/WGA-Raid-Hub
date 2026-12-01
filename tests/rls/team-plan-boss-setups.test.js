@@ -132,6 +132,29 @@ describe('team_boss_setups()', () => {
   });
 });
 
+describe('replace_boss_setups()', () => {
+  it("replaces a boss's rows; a failed insert keeps the old ones; no client role may call it", async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const boss = await seedSetups(q);
+      const rows = () =>
+        q('select role, raiders, kills from public.boss_setups where encounter_id = $1 order by role, raiders', [
+          boss
+        ]).then((r) => r.rows);
+      const before = await rows();
+      const call = `select public.replace_boss_setups(${boss}, $1::jsonb)`;
+      const service = asRole('service_role', null);
+      await expect(service(call, [JSON.stringify([{ role: 'Nope', raiders: 2, kills: 5 }])])).rejects.toThrow(/check/);
+      expect(await rows()).toEqual(before);
+      await service(call, [JSON.stringify([{ role: 'Melee', raiders: 6, kills: 7 }])]);
+      expect(await rows()).toEqual([{ role: 'Melee', raiders: 6, kills: 7 }]);
+      for (const uid of [SITE_ADMIN, OFFICER_T1]) {
+        await expect(asUser(uid, call, ['[]'])).rejects.toThrow(/permission denied/);
+      }
+      await expect(asRole('anon', null)(call, ['[]'])).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
 describe('boss_setups', () => {
   it('is read and written by no client role: the function is the read, the daily job the write', async () => {
     await withTxn(async ({ q, asUser, asRole }) => {

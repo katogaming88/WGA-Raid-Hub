@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- The team plan and a Recommended setup from Warcraft Logs (#1935). `teams.team_plan` says whether a team is on the monthly team plan; until billing exists only a site admin sets it, through `admin_set_team_plan()`, with an audit entry. New table `boss_setups`: for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged. No client role reads it; `team_boss_setups(team)` is the read, for the team's raiders, officers and site admins, and gives the counts only to a team on the plan. A daily job (09:41 UTC) asks `wcl-sync` to refresh it.
+- The team plan and a Recommended setup from Warcraft Logs (#1935). `teams.team_plan` says whether a team is on the monthly team plan; until billing exists only a site admin sets it, through `admin_set_team_plan()`, with an audit entry. New table `boss_setups`: for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged. No client role reads it; `team_boss_setups(team)` is the read, for the team's raiders, officers and site admins, and gives the counts only to a team on the plan. A daily job (09:41 UTC) asks `wcl-sync` to refresh it, one boss at a time through `replace_boss_setups()`, which keeps a boss's old rows if the new ones fail to save.
 
 ### Functions
 

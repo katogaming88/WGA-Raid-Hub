@@ -34,7 +34,8 @@ begin
   if p_on is null then
     raise exception 'Say whether the team is on the team plan.';
   end if;
-  select t.team_plan into v_was from teams t where t.id = p_team_id;
+  -- Locked, so two site admins at once write one audit line, not two.
+  select t.team_plan into v_was from teams t where t.id = p_team_id for update;
   if v_was is null then
     raise exception 'There is no such team.';
   end if;
@@ -83,6 +84,28 @@ create policy "Claude readers read boss_setups" on public.boss_setups
 -- the daily job on the service role the write.
 revoke all on table public.boss_setups from public, anon, authenticated, service_role;
 grant select, insert, update, delete on table public.boss_setups to service_role;
+
+-- The daily job replaces one boss's rows in one call, so a failed insert
+-- keeps the rows the boss had instead of leaving it empty.
+create function public.replace_boss_setups(p_encounter_id integer, p_rows jsonb)
+returns void
+language plpgsql
+security invoker
+set search_path = public
+as $$
+begin
+  delete from boss_setups where encounter_id = p_encounter_id;
+  insert into boss_setups (encounter_id, role, raiders, kills)
+  select p_encounter_id, r.role, r.raiders, r.kills
+  from jsonb_to_recordset(p_rows) as r(role text, raiders smallint, kills integer);
+end;
+$$;
+
+comment on function public.replace_boss_setups(integer, jsonb) is
+  'Replaces one boss''s rows in boss_setups in one transaction (#1935). The daily wcl-sync job only, on the service role.';
+
+revoke all on function public.replace_boss_setups(integer, jsonb) from public, anon, authenticated;
+grant execute on function public.replace_boss_setups(integer, jsonb) to service_role;
 
 -- 3.
 create function public.team_boss_setups(p_team_id integer)
