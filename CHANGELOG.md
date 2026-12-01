@@ -12,6 +12,22 @@ answers to.
 
 ---
 
+## [3.328.0] - 2026-12-01
+
+### Backend
+
+- The team plan and a Recommended setup from Warcraft Logs (#1935). `teams.team_plan` says whether a team is on the monthly team plan; until billing exists only a site admin sets it, through `admin_set_team_plan()`, with an audit entry. New table `boss_setups`: for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged. No client role reads it; `team_boss_setups(team)` is the read, for the team's raiders, officers and site admins, and gives the counts only to a team on the plan. A daily job (09:41 UTC) asks `wcl-sync` to refresh it.
+
+### Functions
+
+- `wcl-sync`: a daily run, sent by its own cron job, reads the 1,000 fastest Mythic kills of each boss this season from Warcraft Logs (20 pages of `fightRankings`, about 260 points) and replaces each boss's counts in `boss_setups`. A boss Warcraft Logs refuses or has no kills for keeps the counts it had. The hourly attendance run is unchanged (#1935).
+
+### Project
+
+- New app: hovering a Mythic boss on Boss lineup or Boss groups shows, under its counts, a small chart per role of how many tanks, healers, melee and ranged other guilds' 1,000 fastest kills brought, with ours in blue (#1935). A team not on the team plan sees a greyed "Team plan" line instead. Heroic and Normal tips are unchanged.
+- New app: Site admin's lookup has a Team plan box on each team. The lookup's character search works again: since #1683 it failed with "more than one relationship was found for 'players' and 'teams'".
+- Tests for both, the decision log, RLS.md, and time log rows for #1935 and the rest of #1529.
+
 ## [3.327.0] - 2026-11-30
 
 ### Backend

@@ -20,7 +20,7 @@
 | [public.self_received_requests](public.self_received_requests.md) | 12 |  | BASE TABLE |
 | [public.team_members](public.team_members.md) | 10 |  | BASE TABLE |
 | [public.team_settings](public.team_settings.md) | 4 |  | BASE TABLE |
-| [public.teams](public.teams.md) | 7 |  | BASE TABLE |
+| [public.teams](public.teams.md) | 8 |  | BASE TABLE |
 | [public.pending_roster](public.pending_roster.md) | 15 |  | VIEW |
 | [public.rnlsi](public.rnlsi.md) | 6 |  | VIEW |
 | [public.bis_demand_vs_awards](public.bis_demand_vs_awards.md) | 7 |  | VIEW |
@@ -129,6 +129,7 @@
 | [public.season_mplus_dungeons](public.season_mplus_dungeons.md) | 2 | The Mythic+ dungeons in each season's pool (#1529), one row per season and dungeon. The group form offers these and Any. Never edited by a team: added to by the migration that adds a season. | BASE TABLE |
 | [public.mplus_groups](public.mplus_groups.md) | 14 | A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started. | BASE TABLE |
 | [public.mplus_group_members](public.mplus_group_members.md) | 6 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
+| [public.boss_setups](public.boss_setups.md) | 5 | For each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged (#1935). One row per boss, role and count. Written once a day by wcl-sync on the service role, which replaces a boss's rows only when Warcraft Logs returned kills for it. Read through team_boss_setups(), for teams on the team plan. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -455,6 +456,8 @@
 | public.add_mplus_member | void | p_group_id integer, p_player_id integer, p_role text | FUNCTION |
 | public.remove_mplus_member | void | p_group_id integer, p_player_id integer | FUNCTION |
 | public.delete_mplus_group | void | p_group_id integer | FUNCTION |
+| public.admin_set_team_plan | void | p_team_id integer, p_on boolean | FUNCTION |
+| public.team_boss_setups | jsonb | p_team_id integer | FUNCTION |
 
 ## Enums
 
@@ -686,6 +689,7 @@ erDiagram
 "public.mplus_groups" }o--o| "public.mplus_dungeons" : "FOREIGN KEY (dungeon_id) REFERENCES mplus_dungeons(dungeon_id)"
 "public.mplus_group_members" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.mplus_group_members" }o--|| "public.mplus_groups" : "FOREIGN KEY (group_id) REFERENCES mplus_groups(id) ON DELETE CASCADE"
+"public.boss_setups" }o--|| "public.raid_encounters" : "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE"
 
 "public.attendance" {
   integer id
@@ -893,6 +897,7 @@ erDiagram
   integer wcl_guild_id
   integer guild_id FK
   boolean unlisted
+  boolean team_plan
 }
 "public.pending_roster" {
   integer signup_id
@@ -1986,6 +1991,13 @@ erDiagram
   text role
   text status
   timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
+}
+"public.boss_setups" {
+  integer encounter_id FK
+  text role
+  smallint raiders
+  integer kills
   timestamp_with_time_zone updated_at
 }
 ```

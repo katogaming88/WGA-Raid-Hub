@@ -417,6 +417,10 @@ export async function openApp(browser, port, state) {
       if (rest === 'rpc/get_own_signup' && !state.rpc?.get_own_signup) return route.fulfill(json([]));
       // The sidebar asks for the signed-in person's applications (#1547).
       if (rest === 'rpc/my_applications' && !state.rpc?.my_applications) return route.fulfill(json([]));
+      // The boss tip's Recommended setup (#1935): not on the team plan unless a state says so.
+      if (rest === 'rpc/team_boss_setups' && !state.rpc?.team_boss_setups) {
+        return route.fulfill(json({ team_plan: false, setups: [] }));
+      }
       // Not a recruiter unless a state says so (#1550).
       if (rest === 'rpc/my_recruiter_code' && !state.rpc?.my_recruiter_code) return route.fulfill(json(null));
       if (rest === 'rpc/my_recruits' && !state.rpc?.my_recruits) return route.fulfill(json([]));

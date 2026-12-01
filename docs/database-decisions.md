@@ -4304,3 +4304,17 @@ Shipped: `20261130181613_mplus_groups.sql`.
 **Not here:** the Discord reminders, the new-group post and `/mplus start` and `/mplus find` are #1889.
 
 [Full discussion -> #1529](https://github.com/katogaming88/WGA-Raid-Hub/issues/1529).
+
+## #1935 -- a Recommended setup from Warcraft Logs, and the team plan
+
+Shipped: `20261130235020_team_plan_boss_setups.sql`.
+
+**The counts are world data, stored once.** `boss_setups` holds, for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged: one row per boss, role and count. Every team sees the same numbers, so there is no `team_id`. `wcl-sync` refreshes it once a day on the service role (about 260 points: 10 bosses, 20 pages of 50). A boss's rows are replaced only when Warcraft Logs returned kills for it, so a refused day keeps yesterday's.
+
+**Why the fastest 1,000, and Mythic only.** Checked against the live API (2026-11-30): `fightRankings` carries each kill's role counts, so no query per kill is needed, but it lists at most 20 pages and only by speed, execution or progress, never by date. "The latest 100 kills" was not available, and Kat picked the fastest 1,000. Flex raids cannot be filtered by size ("You cannot specify a size for a flexibly-sized raid zone"), so Heroic and Normal would mix 10- and 30-person kills; Kat chose Mythic only.
+
+**The team plan is a column a site admin sets.** `teams.team_plan` says whether a team is on the monthly team plan (#1259). Billing does not exist yet, so only `admin_set_team_plan()` writes it, for site admins, with an audit entry. Billing can set the same column later. `teams` has no client write rule, so a team cannot turn it on itself.
+
+**The plan is checked in the database, not the page.** No client role reads `boss_setups`. `team_boss_setups(team)` is the read: it refuses anyone who is not one of the team's raiders or officers or a site admin, and returns the counts only when the team is on the plan. Otherwise it returns `team_plan: false` and nothing else, which the tip shows as a greyed "Team plan" line.
+
+[Full discussion -> #1935](https://github.com/katogaming88/WGA-Raid-Hub/issues/1935).

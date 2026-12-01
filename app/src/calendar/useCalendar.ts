@@ -552,6 +552,28 @@ export function useLineupRoleTargets(teamId: number) {
   });
 }
 
+// The boss tip's Recommended setup (#1935): whether the team is on the team
+// plan, and for each Mythic boss how many of the 1,000 fastest Warcraft Logs
+// kills brought each number of each role. Empty unless the team is on it.
+export type BossSetups = { teamPlan: boolean; bosses: Map<number, Record<Role, Map<number, number>>> };
+type SetupRow = { encounter_id: number; role: Role; raiders: number; kills: number };
+
+export function useBossSetups(teamId: number) {
+  return useSupabaseQuery<BossSetups>([...lineupKey(teamId), 'boss-setups'], async (client) => {
+    const result = await client.rpc('team_boss_setups', { p_team_id: teamId });
+    if (result.error) return { data: null, error: result.error };
+    const body = (result.data ?? {}) as { team_plan?: boolean; setups?: SetupRow[] };
+    const bosses: BossSetups['bosses'] = new Map();
+    for (const s of body.setups ?? []) {
+      if (!bosses.has(s.encounter_id)) {
+        bosses.set(s.encounter_id, { Tank: new Map(), Heal: new Map(), Melee: new Map(), Ranged: new Map() });
+      }
+      bosses.get(s.encounter_id)![s.role]?.set(s.raiders, s.kills);
+    }
+    return { data: { teamPlan: body.team_plan === true, bosses }, error: null };
+  });
+}
+
 // One boss's standing targets (#1682), saved the moment an officer presses
 // - or +; all null puts the boss back on the team's targets.
 export function useSetBossTargets(teamId: number) {

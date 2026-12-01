@@ -1995,6 +1995,90 @@ button.blg-cell[data-in='false']:hover:not(:disabled) {
   margin-top: 0;
 }
 
+/* The Recommended setup in the boss tip (#1935). */
+.blg-setup {
+  display: grid;
+  gap: 3px;
+  margin-top: 2px;
+}
+
+.blg-setup-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  align-items: end;
+  padding-top: 3px;
+  border-top: 1px solid var(--border);
+}
+
+.blg-setup-role {
+  color: var(--text-muted);
+  font-weight: 500;
+  padding-bottom: 1px;
+}
+
+.blg-setup-bars {
+  display: flex;
+  gap: 4px;
+  align-items: flex-end;
+}
+
+.blg-setup-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 18px;
+}
+
+.blg-setup-bar {
+  width: 12px;
+  background: var(--text-muted);
+  opacity: 0.55;
+}
+
+.blg-setup-col[data-ours] .blg-setup-bar {
+  opacity: 1;
+}
+
+.blg-setup-col[data-ours] .blg-setup-bar {
+  background: var(--brand);
+}
+
+.blg-setup-n {
+  color: var(--text-muted);
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+.blg-setup-col[data-ours] .blg-setup-n {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.blg-setup-key {
+  display: block;
+  margin-top: 3px;
+  color: var(--text-muted);
+  font-size: 10px;
+}
+
+.blg-setup-locked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  margin: var(--space-2) 0 0;
+  color: var(--text-muted);
+}
+
+.blg-setup-plan {
+  padding: 0 6px;
+  border: 1px solid var(--brand);
+  border-radius: 999px;
+  color: var(--text);
+  font-size: 10px;
+  font-weight: 600;
+}
+
 .blg-tip-table {
   width: 100%;
   margin-top: 4px;

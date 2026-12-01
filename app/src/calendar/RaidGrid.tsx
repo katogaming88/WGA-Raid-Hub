@@ -26,7 +26,8 @@ import {
   type RoleTargets
 } from './lineup';
 import { useStatus } from '../components/Status';
-import { useCellStyle, useSaveCellStyle, type CellStyle } from './useCalendar';
+import { useBossSetups, useCellStyle, useSaveCellStyle, type BossSetups, type CellStyle } from './useCalendar';
+import { useTeam } from '../data/address';
 
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -102,7 +103,63 @@ function tipAt(el: HTMLElement, t: BossTotal, pull: number): Tip {
     : { total: t, pull, left, top: r.bottom + 6 };
 }
 
-function TipBody({ tip }: { tip: Tip }) {
+// The Recommended setup (#1935, board A, Kat 2026-11-30): on a Mythic boss,
+// a small bar chart per role of how many of the 1,000 fastest Warcraft Logs
+// kills brought each number, our count in blue. Our count always has a
+// column, even when no kill brought it. Part of the team plan: a team not on
+// it sees one greyed line.
+const SETUP_ROLES: [string, Role][] = [
+  ['Tanks', 'Tank'],
+  ['Healers', 'Heal'],
+  ['Melee', 'Melee'],
+  ['Ranged', 'Ranged']
+];
+
+function SetupBars({ t, setups }: { t: BossTotal; setups: BossSetups }) {
+  if (!setups.teamPlan) {
+    return (
+      <p className="blg-setup-locked">
+        Recommended setup from Warcraft Logs <span className="blg-setup-plan">Team plan</span>
+      </p>
+    );
+  }
+  const boss = setups.bosses.get(t.boss.id);
+  if (!boss) return <p className="blg-setup-locked">No Warcraft Logs kills counted for this boss yet.</p>;
+  const kills = Math.max(...SETUP_ROLES.map(([, r]) => [...boss[r].values()].reduce((a, b) => a + b, 0)));
+  return (
+    <>
+      <span className="blg-tip-label">Other guilds ({kills.toLocaleString()} fastest Mythic kills)</span>
+      <div className="blg-setup">
+        {SETUP_ROLES.map(([label, r]) => {
+          const ours = t.roles[r];
+          // Counts under half a percent of kills are one-offs that crowd the
+          // chart (and could run past the tip), so they are left out, ours aside.
+          const counts = new Map([...boss[r]].filter(([n, k]) => n === ours || k / kills >= 0.005));
+          if (!counts.has(ours)) counts.set(ours, 0);
+          const top = Math.max(1, ...counts.values());
+          return (
+            <div className="blg-setup-row" key={r}>
+              <span className="blg-setup-role">{label}</span>
+              <div className="blg-setup-bars">
+                {[...counts]
+                  .sort((x, y) => x[0] - y[0])
+                  .map(([n, k]) => (
+                    <span className="blg-setup-col" key={n} data-ours={n === ours || undefined}>
+                      <span className="blg-setup-bar" style={{ height: `${Math.max(2, (k / top) * 22)}px` }} />
+                      <span className="blg-setup-n">{n}</span>
+                    </span>
+                  ))}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <span className="blg-setup-key">Bar height: share of kills. Ours in blue.</span>
+    </>
+  );
+}
+
+function TipBody({ tip, setups }: { tip: Tip; setups: BossSetups | undefined }) {
   const t = tip.total;
   const row = (label: string, value: string, warn: boolean) => (
     <tr key={label}>
@@ -127,6 +184,8 @@ function TipBody({ tip }: { tip: Tip }) {
           {role('Ranged', 'Ranged')}
         </tbody>
       </table>
+      {/* Mythic only (Kat, 2026-11-30): flex raids mix every raid size. */}
+      {setups && !t.boss.flex && <SetupBars t={t} setups={setups} />}
       {t.missing.length > 0 && (
         <>
           <span className="blg-tip-label">Missing buffs ({t.missing.length})</span>
@@ -213,6 +272,8 @@ export function RaidGrid({
   // The column under the pointer, brightened top to bottom.
   const [hot, setHot] = useState<number | null>(null);
   const [tip, setTip] = useState<Tip | null>(null);
+  const team = useTeam();
+  const setups = useBossSetups(team.id);
   // The boss being dragged, and where it would land: a line before or after
   // the boss under the pointer.
   const [dragging, setDragging] = useState<number | null>(null);
@@ -754,7 +815,7 @@ export function RaidGrid({
             role="tooltip"
             style={{ left: tip.left, top: tip.top, bottom: tip.bottom, width: TIP_WIDTH }}
           >
-            <TipBody tip={tip} />
+            <TipBody tip={tip} setups={setups.data ?? undefined} />
           </div>,
           document.body
         )}

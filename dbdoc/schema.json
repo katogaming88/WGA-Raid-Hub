@@ -2600,6 +2600,13 @@
           "nullable": false,
           "default": "false",
           "comment": "Kept off the team switcher, the cold-landing picker and the guild's pages for anyone not on the team, and out of also_on_teams(); still opened by its address. Set by a guild officer of the team's guild through set_team_unlisted() (#1643)."
+        },
+        {
+          "name": "team_plan",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "Whether the team is on the monthly team plan (#1259, #1935). Set only by a site admin through admin_set_team_plan() until billing exists."
         }
       ],
       "indexes": [
@@ -16822,6 +16829,108 @@
           "def": "CREATE TRIGGER trg_mplus_group_members_updated_at BEFORE UPDATE ON public.mplus_group_members FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
         }
       ]
+    },
+    {
+      "name": "public.boss_setups",
+      "type": "BASE TABLE",
+      "comment": "For each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged (#1935). One row per boss, role and count. Written once a day by wcl-sync on the service role, which replaces a boss's rows only when Warcraft Logs returned kills for it. Read through team_boss_setups(), for teams on the team plan.",
+      "columns": [
+        {
+          "name": "encounter_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "role",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "raiders",
+          "type": "smallint",
+          "nullable": false
+        },
+        {
+          "name": "kills",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "boss_setups_pkey",
+          "def": "CREATE UNIQUE INDEX boss_setups_pkey ON public.boss_setups USING btree (encounter_id, role, raiders)",
+          "table": "public.boss_setups",
+          "columns": [
+            "encounter_id",
+            "role",
+            "raiders"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "boss_setups_kills_check",
+          "type": "CHECK",
+          "def": "CHECK ((kills \u003e 0))",
+          "table": "public.boss_setups",
+          "referenced_table": "",
+          "columns": [
+            "kills"
+          ]
+        },
+        {
+          "name": "boss_setups_raiders_check",
+          "type": "CHECK",
+          "def": "CHECK (((raiders \u003e= 0) AND (raiders \u003c= 40)))",
+          "table": "public.boss_setups",
+          "referenced_table": "",
+          "columns": [
+            "raiders"
+          ]
+        },
+        {
+          "name": "boss_setups_role_check",
+          "type": "CHECK",
+          "def": "CHECK ((role = ANY (ARRAY['Tank'::text, 'Heal'::text, 'Melee'::text, 'Ranged'::text])))",
+          "table": "public.boss_setups",
+          "referenced_table": "",
+          "columns": [
+            "role"
+          ]
+        },
+        {
+          "name": "boss_setups_encounter_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE",
+          "table": "public.boss_setups",
+          "referenced_table": "public.raid_encounters",
+          "columns": [
+            "encounter_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "boss_setups_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (encounter_id, role, raiders)",
+          "table": "public.boss_setups",
+          "referenced_table": "",
+          "columns": [
+            "encounter_id",
+            "role",
+            "raiders"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -19541,6 +19650,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (group_id) REFERENCES mplus_groups(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.boss_setups",
+      "columns": [
+        "encounter_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.raid_encounters",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -21468,6 +21590,18 @@
       "name": "public.delete_mplus_group",
       "return_type": "void",
       "arguments": "p_group_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.admin_set_team_plan",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_on boolean",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_boss_setups",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
       "type": "FUNCTION"
     }
   ],

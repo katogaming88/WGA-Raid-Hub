@@ -29,7 +29,8 @@ const SCHEDULED = [
   'recruit-reminders',
   'twitch-live-check',
   'wcl-progression-sync',
-  'wcl-sync-attendance'
+  'wcl-sync-attendance',
+  'wcl-sync-boss-setups'
 ];
 
 // Jobs that run SQL in the database and call nothing outside it (#1216 fills

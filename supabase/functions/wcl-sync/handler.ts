@@ -1480,6 +1480,86 @@ export async function runScheduled(supabase: SupabaseClient<any>, io: Io): Promi
   return runs;
 }
 
+// ── Recommended setup (#1935) ────────────────────────────────────────────
+
+// WCL refuses page 21 ("The maximum page value supported by the API is 20"),
+// so 1,000 kills is the most a boss can count. About 1.3 points a page.
+const SETUP_PAGES = 20;
+const SETUP_ROLES = [
+  ['tanks', 'Tank'],
+  ['healers', 'Heal'],
+  ['melee', 'Melee'],
+  ['ranged', 'Ranged']
+] as const;
+export type SetupRow = { encounter_id: number; role: string; raiders: number; kills: number };
+
+// How many kills brought each number of each role, from fightRankings'
+// entries (each carries its own tanks, healers, melee and ranged counts). An
+// entry without a count for a role is left out of that role only.
+export function tallySetups(encounterId: number, rankings: any[]): SetupRow[] {
+  const rows: SetupRow[] = [];
+  for (const [field, role] of SETUP_ROLES) {
+    const counts = new Map<number, number>();
+    for (const r of rankings) {
+      const n = r?.[field];
+      if (Number.isInteger(n) && n >= 0 && n <= 40) counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    for (const [raiders, kills] of [...counts].sort((a, b) => a[0] - b[0])) {
+      rows.push({ encounter_id: encounterId, role, raiders, kills });
+    }
+  }
+  return rows;
+}
+
+// The daily run: for each boss of the current season, the 1,000 fastest
+// public Mythic kills (Kat, 2026-11-30: fastest, Mythic only). A boss's rows
+// are replaced only when WCL returned kills for it, so a bad day keeps
+// yesterday's. Returns each boss's kill count, or its error.
+export async function runBossSetups(supabase: SupabaseClient<any>, io: Io): Promise<Record<number, number | string>> {
+  const { data: season, error: seasonError } = await supabase.rpc('current_season');
+  if (seasonError) throw new Error(seasonError.message);
+  if (!season) return {};
+  const { data: bosses, error: bossError } = await supabase
+    .from('raid_encounters')
+    .select('id, wcl_encounter_id, raid_zones!inner(season)')
+    .eq('raid_zones.season', season)
+    .order('sort_index');
+  if (bossError) throw new Error(bossError.message);
+
+  const token = await getAccessToken(io);
+  if (!token) throw new Error('Failed to get WCL access token. Check WCL_CLIENT_ID/WCL_CLIENT_SECRET.');
+
+  const result: Record<number, number | string> = {};
+  for (const boss of (bosses ?? []) as { id: number; wcl_encounter_id: number }[]) {
+    try {
+      const rankings: any[] = [];
+      for (let page = 1; page <= SETUP_PAGES; page++) {
+        const data = await wclQuery(
+          token,
+          `query { worldData { encounter(id: ${gqlInt(boss.wcl_encounter_id)}) { fightRankings(difficulty: ${MYTHIC_DIFF}, metric: speed, page: ${page}) } } }`
+        );
+        const ranked = data?.data?.worldData?.encounter?.fightRankings;
+        if (!ranked || ranked.error) throw new Error(ranked?.error ?? 'No answer from Warcraft Logs');
+        rankings.push(...(ranked.rankings ?? []));
+        if (!ranked.hasMorePages) break;
+      }
+      if (!rankings.length) {
+        result[boss.id] = 0;
+        continue;
+      }
+      const { error: clearError } = await supabase.from('boss_setups').delete().eq('encounter_id', boss.id);
+      if (clearError) throw new Error(clearError.message);
+      const { error: insertError } = await supabase.from('boss_setups').insert(tallySetups(boss.id, rankings));
+      if (insertError) throw new Error(insertError.message);
+      result[boss.id] = rankings.length;
+    } catch (err) {
+      console.error('wcl-sync: boss setups failed for encounter', boss.id, err);
+      result[boss.id] = err instanceof Error ? err.message : String(err);
+    }
+  }
+  return result;
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
@@ -1494,6 +1574,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
     try {
       const io = deps.io ?? platformIo;
+      // The daily job (#1935) says which it is in its body; the hourly one
+      // sends {}.
+      const body = await req.json().catch(() => ({}));
+      if (body?.job === 'bossSetups') {
+        const bosses = await measure('daily boss setups', () => runBossSetups(deps.service(), io), io);
+        return jsonResponse({ success: true, bosses });
+      }
       const runs = await measure('hourly attendance, every team', () => runScheduled(deps.service(), io), io);
       return jsonResponse({ success: true, teams: runs });
     } catch (err) {
