@@ -1378,6 +1378,20 @@ describe('Leave', () => {
     );
   });
 
+  it("a raider's own leave starts at most 7 days back", async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(null)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Set leave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    const from = within(dialog).getByLabelText('From');
+    expect(from).toHaveAttribute('min', shift(-7));
+    await userEvent.clear(from);
+    await userEvent.type(from, shift(-8));
+    await userEvent.type(within(dialog).getByLabelText('Why you are away'), 'Moving');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/at most 7 days ago/);
+    expect(client.rpcs.some(([name]) => name === 'set_team_leave')).toBe(false);
+  });
+
   it('shows leave that is running, with the reason, and ends it', async () => {
     const leave = { team_member_id: 1, starts_on: shift(-3), ends_on: null, reason: 'Military deployment' };
     const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));

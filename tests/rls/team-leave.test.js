@@ -3,7 +3,18 @@
 // for anyone. Nights in range that read Absent? fill in as Extended Leave.
 // Everything runs inside the shared withTxn and is rolled back.
 import { describe, it, expect } from 'vitest';
-import { withTxn, seedPlayer, seedMember, OFFICER_T1, OFFICER_T2, RAIDER_T1, RAIDER_T2 } from './helpers.js';
+import {
+  withTxn,
+  seedPlayer,
+  seedMember,
+  OFFICER_T1,
+  OFFICER_T2,
+  RAIDER_T1,
+  RAIDER_T2,
+  TEAM_LEADER_T1,
+  SITE_ADMIN,
+  GUILD_OFFICER
+} from './helpers.js';
 
 const RAIDER_T1_MEMBER = 3;
 // The Eastern day, as end_team_leave() reads it.
@@ -76,7 +87,7 @@ describe('set_team_leave()', () => {
       const player = await seedPlayer(q, { memberId: RAIDER_T1_MEMBER });
       const t = today();
       await night(q, player, addDays(t, -20), null, 'WCL (Absent?)');
-      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -22), addDays(t, -15));
+      await set(asUser, OFFICER_T1, RAIDER_T1_MEMBER, addDays(t, -22), addDays(t, -15));
       await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, 5), addDays(t, 8), 'Moving');
       expect(await nights(q, player)).toEqual([{ date: addDays(t, -20), status: 'Extended Leave', source: 'Leave' }]);
       const audit = await q(
@@ -183,6 +194,81 @@ describe('team_leave', () => {
       await expect(asUser(OFFICER_T1, "update public.team_leave set reason = 'x'")).rejects.toThrow(
         /permission denied/
       );
+    });
+  });
+});
+
+// Fresh review on PR #1987: who reads leave is who may change it.
+describe('who reads and changes leave', () => {
+  const readable = (asUser, uid) =>
+    asUser(uid, 'select count(*)::int as n from public.team_leave where team_member_id = 3').then((r) => r.rows[0].n);
+
+  it('an Assistant with the attendance permission, the team leader and a site admin read and change it', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const assistant = await seedMember(q, { teamId: 1 });
+      await q("update public.team_members set rank = 'assistant' where id = $1", [assistant.memberId]);
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, today(), null);
+      for (const uid of [assistant.uid, TEAM_LEADER_T1, SITE_ADMIN]) {
+        expect(await readable(asUser, uid), uid).toBe(1);
+        await set(asUser, uid, RAIDER_T1_MEMBER, today(), addDays(today(), 3));
+      }
+    });
+  });
+
+  it('a guild officer with no attendance permission on the team neither reads nor changes it', async () => {
+    await withTxn(async ({ asUser }) => {
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, today(), null);
+      expect(await readable(asUser, GUILD_OFFICER)).toBe(0);
+      await expect(set(asUser, GUILD_OFFICER, RAIDER_T1_MEMBER, today(), null)).rejects.toThrow(/Not authorized/);
+    });
+  });
+
+  it('refuses an archived membership and one that does not exist', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const gone = await seedMember(q, { teamId: 1 });
+      await q('update public.team_members set archived_at = now() where id = $1', [gone.memberId]);
+      for (const member of [gone.memberId, 999999]) {
+        await expect(set(asUser, OFFICER_T1, member, today(), null)).rejects.toThrow(/no such raider/);
+      }
+      await expect(end(asUser, OFFICER_T1, 999999)).rejects.toThrow(/no such raider/);
+    });
+  });
+});
+
+describe('how far back leave starts', () => {
+  it("a raider's own leave starts at most 7 days back; an officer's has no limit", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = today();
+      await expect(set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -8), null)).rejects.toThrow(/at most 7 days/);
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -7), null);
+      await set(asUser, OFFICER_T1, RAIDER_T1_MEMBER, addDays(t, -30), null);
+      // The raider may still change the end of leave that already started long ago.
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -30), addDays(t, 2));
+      expect((await leaveOf(q, RAIDER_T1_MEMBER)).ends_on).toBe(addDays(t, 2));
+    });
+  });
+});
+
+describe('what saving leave fills', () => {
+  it('fills a night an RSVP filled from Absent?, as the hourly refresh would, but not a Late with notice', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const player = await seedPlayer(q, { memberId: RAIDER_T1_MEMBER });
+      const t = today();
+      await night(q, player, addDays(t, -3), 'Excused', 'Calendar (RSVP)');
+      await night(q, player, addDays(t, -2), 'Late (with notice)', 'Calendar (RSVP)');
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -5), null);
+      expect(await nights(q, player)).toEqual([
+        { date: addDays(t, -3), status: 'Extended Leave', source: 'Leave' },
+        { date: addDays(t, -2), status: 'Late (with notice)', source: 'Calendar (RSVP)' }
+      ]);
+    });
+  });
+
+  it('keeps the reason out of the audit log, which more people read', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, today(), null, 'Private reason');
+      const { rows } = await q("select detail from public.audit_log where action = 'Leave Set' and target_id = 3");
+      expect(rows[0].detail).toEqual({ starts_on: today(), ends_on: null });
     });
   });
 });

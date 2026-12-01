@@ -339,7 +339,8 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
   // The watch-closely note on someone let back in (#1500), the same audience.
   const welcomeBack = useWelcomeBack(team.id, seesAccounts);
   // Who is on leave (#1860), beside the raider for officers.
-  const teamLeave = useTeamLeave(team.id, officer);
+  // Read by the same people who may change it: the attendance permission (fresh review, PR #1987).
+  const teamLeave = useTeamLeave(team.id, !!user && !pageCan.loading && pageCan.can('manageAttendance'));
   const leaves = teamLeave.isSuccess ? leaveByMember(teamLeave.data, easternToday()) : null;
   // Quick Claim is for someone who holds no Name on the team yet; signed out,
   // that is unknown, and the link starts sign-in.

@@ -4329,11 +4329,13 @@ Shipped: `20261201122119_team_leave.sql`.
 
 **Extended Leave only.** Medical Leave and Extended Leave counted the same, and the reason says why, so the new app offers only Extended Leave. The database still accepts Medical Leave until the switch, because the old site still offers it; #1986 converts the old nights and removes it then.
 
-**A reason is required**, up to 500 characters. It can be private (surgery), so `team_leave` is read only by the raider and the team's officers.
+**A reason is required**, up to 500 characters. It can be private (surgery), so `team_leave` is read only by the raider and the people who may change it: the team's `attendance` permission and site admins (fresh review, PR #1987: reading by officers while Assistants could write let an Assistant overwrite leave they could not see). The audit log keeps the dates, not the reason, since more people read it.
+
+**A raider's own leave starts at most 7 days back** (Kat, 2026-12-01), so one save cannot turn a season of unreviewed Absent? nights into leave. Keeping the start of leave already running is allowed. An officer has no limit.
 
 **One row per membership.** Leave is per raider, not per character: it covers every character the membership has on the team. Setting leave again replaces the row; the audit log keeps what came before.
 
-**What fills in.** Only a night the log left as `WCL (Absent?)` with no status becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled. New leave after one that already ended is a new period: the old one's nights stay Extended Leave (CodeRabbit, PR #1987).
+**What fills in.** A night the log left as `WCL (Absent?)` with no status, or one a Calendar RSVP filled from it (anything but Late (with notice), which means they were in the log), becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled. New leave after one that already ended is a new period: the old one's nights stay Extended Leave (CodeRabbit, PR #1987).
 
 **Officers may act on the team leader's leave**, as on any other status of theirs (Kat's standing rule: only team settings and removing the leader are off-limits to officers).
 

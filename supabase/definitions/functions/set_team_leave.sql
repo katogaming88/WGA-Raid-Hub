@@ -14,6 +14,7 @@ declare
   v_owner integer;
   v_had boolean;
   v_old team_leave%rowtype;
+  v_manager boolean;
   v_today date := (now() at time zone 'America/New_York')::date;
   v_reason text := btrim(coalesce(p_reason, ''));
   v_name text;
@@ -28,7 +29,8 @@ begin
   if v_team is null then
     raise exception 'There is no such raider on this team.';
   end if;
-  if v_owner is distinct from v_person and not public.has_team_permission(v_team, 'attendance') then
+  v_manager := public.has_team_permission(v_team, 'attendance') or public.is_site_admin();
+  if v_owner is distinct from v_person and not v_manager then
     raise exception 'Not authorized';
   end if;
   if p_starts_on is null then
@@ -50,6 +52,14 @@ begin
   select * into v_old from team_leave where team_member_id = p_team_member_id;
   v_had := found and (v_old.ends_on is null or v_old.ends_on >= v_today);
 
+  -- A raider's own leave starts at most 7 days back (Kat, 2026-12-01), so one
+  -- save cannot clear a season of Absent? nights; earlier needs an officer.
+  -- Keeping the start of leave already running is fine.
+  if not v_manager and p_starts_on < v_today - 7
+     and not (v_had and p_starts_on = v_old.starts_on) then
+    raise exception 'Leave you set yourself can start at most 7 days ago. Ask an officer to set an earlier start.';
+  end if;
+
   insert into team_leave (team_id, team_member_id, starts_on, ends_on, reason, set_by, updated_at)
   values (v_team, p_team_member_id, p_starts_on, p_ends_on, v_reason, v_person, now())
   on conflict (team_member_id) do update
@@ -69,11 +79,15 @@ begin
   end if;
 
   -- Nights in range the log left as Absent? fill in now (Kat, 2026-12-01).
+  -- An RSVP fill other than Late (with notice) came from Absent?, and the
+  -- refresh lays leave over the RSVP, so it fills too (fresh review).
   update attendance a
      set status = 'Extended Leave', source = 'Leave'
     from players p
    where p.id = a.player_id and p.team_member_id = p_team_member_id
-     and a.team_id = v_team and a.source = 'WCL (Absent?)' and a.status is null
+     and a.team_id = v_team
+     and ((a.source = 'WCL (Absent?)' and a.status is null)
+          or (a.source = 'Calendar (RSVP)' and a.status is distinct from 'Late (with notice)'))
      and a.raid_date >= p_starts_on and (p_ends_on is null or a.raid_date <= p_ends_on);
 
   -- Straight into the log: write_audit_log() takes officers only, and a
@@ -81,7 +95,7 @@ begin
   insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
   values (v_team, auth.uid(), case when v_had then 'Leave Changed' else 'Leave Set' end, 'team_members',
           p_team_member_id,
-          jsonb_build_object('starts_on', p_starts_on, 'ends_on', p_ends_on, 'reason', v_reason));
+          jsonb_build_object('starts_on', p_starts_on, 'ends_on', p_ends_on));
 
   select p.name_realm into v_name from players p
    where p.team_member_id = p_team_member_id and p.archived_at is null

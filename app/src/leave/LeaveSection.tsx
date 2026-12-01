@@ -6,6 +6,12 @@ import { easternToday, isoDateShort } from '../lib/dates';
 import { current, useEndLeave, useMemberLeave, useSetLeave, type Leave } from './useLeave';
 import './leave.css';
 
+const addDays = (iso: string, days: number): string => {
+  const d = new Date(`${iso}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+};
+
 // The Leave part of the profile's Attendance card (#1860). The raider sets,
 // changes or ends their own; someone who manages the team's attendance does
 // the same for anyone. No approval: it starts when it is saved, and the
@@ -27,7 +33,9 @@ export function LeaveSection({
     <div className="leave-section">
       <h3 className="side-subtitle">Leave</h3>
       <DataState query={leave} label="leave">
-        {(row) => <LeaveBody leave={current(row, easternToday())} {...{ teamMemberId, name, own, canChange }} />}
+        {(row) => (
+          <LeaveBody leave={current(row, easternToday())} {...{ teamMemberId, name, own, canChange, canManage }} />
+        )}
       </DataState>
     </div>
   );
@@ -38,13 +46,15 @@ function LeaveBody({
   teamMemberId,
   name,
   own,
-  canChange
+  canChange,
+  canManage
 }: {
   leave: Leave | null;
   teamMemberId: number;
   name: string;
   own: boolean;
   canChange: boolean;
+  canManage: boolean;
 }) {
   const { announce } = useStatus();
   const end = useEndLeave();
@@ -64,7 +74,9 @@ function LeaveBody({
             Set leave
           </button>
         )}
-        {editing && <LeaveDialog {...{ teamMemberId, name, own }} leave={null} onClose={() => setEditing(false)} />}
+        {editing && (
+          <LeaveDialog {...{ teamMemberId, name, own, canManage }} leave={null} onClose={() => setEditing(false)} />
+        )}
       </>
     );
   }
@@ -109,7 +121,7 @@ function LeaveBody({
           That did not go through: {end.error.message}
         </p>
       )}
-      {editing && <LeaveDialog {...{ teamMemberId, name, own, leave }} onClose={() => setEditing(false)} />}
+      {editing && <LeaveDialog {...{ teamMemberId, name, own, canManage, leave }} onClose={() => setEditing(false)} />}
     </>
   );
 }
@@ -118,12 +130,14 @@ function LeaveDialog({
   teamMemberId,
   name,
   own,
+  canManage,
   leave,
   onClose
 }: {
   teamMemberId: number;
   name: string;
   own: boolean;
+  canManage: boolean;
   leave: Leave | null;
   onClose: () => void;
 }) {
@@ -134,10 +148,17 @@ function LeaveDialog({
   const [endsOn, setEndsOn] = useState(leave?.ends_on ?? '');
   const [reason, setReason] = useState(leave?.reason ?? '');
   const [problem, setProblem] = useState<string | null>(null);
+  // A raider's own leave starts at most 7 days back, unless it keeps the start
+  // it already has (Kat, 2026-12-01); the database checks the same.
+  const earliest = canManage ? undefined : addDays(easternToday(), -7);
+  const keepsStart = leave !== null && startsOn === leave.starts_on;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!startsOn) return setProblem('Say when the leave starts.');
+    if (earliest && startsOn < earliest && !keepsStart) {
+      return setProblem('Leave you set yourself can start at most 7 days ago. Ask an officer to set an earlier start.');
+    }
     if (endsOn && endsOn < startsOn) return setProblem('The leave ends before it starts.');
     if (!reason.trim()) return setProblem(own ? 'Say why you are away.' : `Say why ${name} is away.`);
     setProblem(null);
@@ -164,6 +185,7 @@ function LeaveDialog({
             className="input"
             type="date"
             required
+            min={keepsStart ? undefined : earliest}
             value={startsOn}
             onChange={(e) => setStartsOn(e.target.value)}
           />

@@ -25,7 +25,8 @@ begin
   if v_team is null then
     raise exception 'There is no such raider on this team.';
   end if;
-  if v_owner is distinct from v_person and not public.has_team_permission(v_team, 'attendance') then
+  if v_owner is distinct from v_person
+     and not (public.has_team_permission(v_team, 'attendance') or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
   select * into v_leave from team_leave where team_member_id = p_team_member_id;

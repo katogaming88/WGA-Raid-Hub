@@ -260,9 +260,9 @@ team_discord_signup_sheets,Claude readers read team_discord_signup_sheets,claude
 team_invite_links,Claude readers read team_invite_links,claude_readers,SELECT,PERMISSIVE,true,
 team_invite_links,Officers read team_invite_links,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('edit_roster'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
 team_leave,Claude readers read team_leave,claude_readers,SELECT,PERMISSIVE,true,
-team_leave,Raider and officers read team_leave,authenticated,SELECT,PERMISSIVE,"((team_id = ANY (my_officer_team_ids())) OR (EXISTS ( SELECT 1
+team_leave,Raider and attendance read team_leave,authenticated,SELECT,PERMISSIVE,"((team_id = ANY (( SELECT my_permission_team_ids('attendance'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin) OR (EXISTS ( SELECT 1
    FROM team_members tm
-  WHERE ((tm.id = team_leave.team_member_id) AND (tm.person_id = my_person_id())))))",
+  WHERE ((tm.id = team_leave.team_member_id) AND (tm.person_id = ( SELECT my_person_id() AS my_person_id))))))",
 team_lineup_posts,Claude readers read team_lineup_posts,claude_readers,SELECT,PERMISSIVE,true,
 team_lineup_settings,Claude readers read team_lineup_settings,claude_readers,SELECT,PERMISSIVE,true,
 team_lineup_settings,Public read team_lineup_settings,public,SELECT,PERMISSIVE,true,
