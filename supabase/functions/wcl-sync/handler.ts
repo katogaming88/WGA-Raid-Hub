@@ -614,6 +614,17 @@ export function applyRsvp(
   return decided;
 }
 
+// #1860: a raider on leave who is not in the night's log is Extended Leave,
+// not Absent?. Only that flag is filled: a raider in the log stays Present,
+// and an officer-set night never reaches here.
+export type LeaveRange = { startsOn: string; endsOn: string | null };
+
+export function applyLeave(decided: SyncedStatus, date: string, leave: LeaveRange | undefined): SyncedStatus {
+  if (!leave || decided.source !== 'WCL (Absent?)') return decided;
+  if (date < leave.startsOn || (leave.endsOn !== null && date > leave.endsOn)) return decided;
+  return { status: 'Extended Leave', source: 'Leave' };
+}
+
 // Two roster raiders sharing a first name can't be told apart in WCL data by
 // name alone -- excluded here rather than guessed at, so a real match never
 // gets written to the wrong player_id in raid_night_participation. (#1242;
@@ -916,17 +927,31 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
 
   const { data: players, error: playersError } = await supabase
     .from('players')
-    .select('id, name_realm, is_bench, join_date')
+    .select('id, name_realm, is_bench, join_date, team_member_id')
     .eq('team_id', teamId)
     .is('archived_at', null);
   if (playersError) throw new Error(playersError.message);
+
+  // #1860: each membership's leave, at most one row per raider on the team.
+  const leaveRows = await readAllRows((from, to) =>
+    supabase
+      .from('team_leave')
+      .select('id, team_member_id, starts_on, ends_on')
+      .eq('team_id', teamId)
+      .order('id')
+      .range(from, to)
+  );
+  const leaveByMember = new Map<number, LeaveRange>(
+    leaveRows.map((r: any) => [r.team_member_id, { startsOn: r.starts_on, endsOn: r.ends_on }])
+  );
 
   const roster = (players || [])
     .map((p: any) => ({
       playerId: p.id as number,
       firstName: String(p.name_realm).split('-')[0].trim().toLowerCase(),
       isBench: !!p.is_bench,
-      joinDate: p.join_date as string | null
+      joinDate: p.join_date as string | null,
+      leave: p.team_member_id == null ? undefined : leaveByMember.get(p.team_member_id)
     }))
     .filter((p) => p.firstName);
 
@@ -1188,8 +1213,11 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
         rowsToUpsert.set(key, { ...base, status: null, source: 'WCL (Absent?)' });
       }
 
+      // Leave before the RSVP: a raider on leave is on leave, whatever they
+      // answered for the night.
       const row = rowsToUpsert.get(key);
-      const withRsvp = applyRsvp(row, rsvpByKey.get(key), tentativeStatus);
+      const withLeave = applyLeave(row, date, player.leave);
+      const withRsvp = applyRsvp(withLeave, rsvpByKey.get(key), tentativeStatus);
       if (withRsvp !== row) rowsToUpsert.set(key, { ...row, ...withRsvp });
     }
 

@@ -130,6 +130,7 @@
 | [public.mplus_groups](public.mplus_groups.md) | 14 | A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started. | BASE TABLE |
 | [public.mplus_group_members](public.mplus_group_members.md) | 6 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
 | [public.boss_setups](public.boss_setups.md) | 5 | For each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged (#1935). One row per boss, role and count. Written once a day by wcl-sync on the service role, which replaces a boss's rows only when Warcraft Logs returned kills for it. Read through team_boss_setups(), for teams on the team plan. | BASE TABLE |
+| [public.team_leave](public.team_leave.md) | 8 | A raider's current or coming leave on a team (#1860): Extended Leave from starts_on to ends_on (null: until it is ended), with the reason they gave. One row per membership. Raid nights in range fill in as Extended Leave. Written only by set_team_leave() and end_team_leave(). | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -459,6 +460,8 @@
 | public.admin_set_team_plan | void | p_team_id integer, p_on boolean | FUNCTION |
 | public.replace_boss_setups | void | p_encounter_id integer, p_rows jsonb | FUNCTION |
 | public.team_boss_setups | jsonb | p_team_id integer | FUNCTION |
+| public.set_team_leave | void | p_team_member_id integer, p_starts_on date, p_ends_on date, p_reason text | FUNCTION |
+| public.end_team_leave | void | p_team_member_id integer | FUNCTION |
 
 ## Enums
 
@@ -691,6 +694,9 @@ erDiagram
 "public.mplus_group_members" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.mplus_group_members" }o--|| "public.mplus_groups" : "FOREIGN KEY (group_id) REFERENCES mplus_groups(id) ON DELETE CASCADE"
 "public.boss_setups" }o--|| "public.raid_encounters" : "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE"
+"public.team_leave" |o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
+"public.team_leave" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.team_leave" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
 
 "public.attendance" {
   integer id
@@ -1999,6 +2005,16 @@ erDiagram
   text role
   smallint raiders
   integer kills
+  timestamp_with_time_zone updated_at
+}
+"public.team_leave" {
+  integer id
+  integer team_id FK
+  integer team_member_id FK
+  date starts_on
+  date ends_on
+  text reason
+  integer set_by FK
   timestamp_with_time_zone updated_at
 }
 ```

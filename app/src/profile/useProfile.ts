@@ -10,6 +10,8 @@ export type ProfilePlayer = {
   id: number;
   name_realm: string;
   nickname: string | null;
+  // The raider's membership, for their leave (#1860); null on a bare character.
+  team_member_id?: number | null;
   url_code: string | null;
   is_trial: boolean;
   is_bench: boolean;
@@ -24,7 +26,7 @@ export type ProfilePlayer = {
 };
 
 const PLAYER_COLUMNS =
-  'id, name_realm, nickname, url_code, is_trial, is_bench, is_backup_tank, is_backup_healer, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, classes_specs(class, spec, role)';
+  'id, name_realm, nickname, url_code, is_trial, is_bench, is_backup_tank, is_backup_healer, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, team_member_id, classes_specs(class, spec, role)';
 
 // The profile's character, by id (My profile) or by its address code (an
 // officer opening someone else's). Active characters only.

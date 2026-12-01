@@ -18,9 +18,14 @@ export const ATTENDANCE_STATUSES = [
   'Late (no notice)',
   'No Show',
   'Extended Leave',
-  'Medical Leave',
   'Not on Roster'
 ] as const;
+
+// Medical Leave is not offered any more (#1860): Extended Leave covers any
+// long absence. A night already marked it still shows it until the go-live
+// conversion turns it into Extended Leave.
+export const statusOptions = (current: string | null): readonly string[] =>
+  current === 'Medical Leave' ? [...ATTENDANCE_STATUSES, current] : ATTENDANCE_STATUSES;
 
 export type FullAttendanceRow = {
   id: number;

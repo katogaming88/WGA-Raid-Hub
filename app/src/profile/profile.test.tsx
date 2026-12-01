@@ -508,6 +508,33 @@ describe('Roster names', () => {
       '/g/wga/t/phoenix/p/dg000012'
     );
   });
+
+  it('shows an officer who is on leave, beside the raider (#1860)', async () => {
+    const tables = {
+      players: (read: Read) =>
+        read.single
+          ? { data: TORBJORN }
+          : {
+              data: [
+                { ...TORBJORN, team_member_id: 7 },
+                { ...TORBJORN, id: 12, name_realm: 'Dodgey-Illidan', nickname: null, team_member_id: 8 }
+              ]
+            },
+      team_leave: () => ({
+        data: [
+          { team_member_id: 7, starts_on: '2026-01-01', ends_on: '2099-12-20', reason: 'Surgery' },
+          { team_member_id: 8, starts_on: '2026-01-01', ends_on: '2026-01-05', reason: 'Moving' }
+        ]
+      })
+    };
+    renderApp('/g/wga/t/phoenix/roster', profileHandlers(person('officer', null), tables));
+    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const raz = (await within(table).findByRole('link', { name: 'Raz' })).closest('tr')!;
+    expect(await within(raz).findByText('Extended Leave until Dec 20')).toBeInTheDocument();
+    // Leave that already ended shows nothing.
+    const dodgey = within(table).getByRole('link', { name: 'Dodgey' }).closest('tr')!;
+    expect(within(dodgey).queryByText(/Extended Leave/)).not.toBeInTheDocument();
+  });
 });
 
 describe('lootPriority', () => {
@@ -1314,5 +1341,81 @@ describe('Profile > Sims', () => {
     await screen.findByRole('row', { name: /Band of the Abyss/ });
     await userEvent.click(screen.getByRole('button', { name: 'Remove the Mythic Frost sim' }));
     await waitFor(() => expect(client.rpcs).toContainEqual(['delete_character_sim', { p_sim_id: 7 }]));
+  });
+});
+
+// #1860: leave, set by the raider with no approval; officers are told by the database.
+describe('Leave', () => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const shift = (days: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const withLeave = (leave: unknown) => ({
+    players: (read: Read) =>
+      read.single ? { data: { ...TORBJORN, team_member_id: 1 } } : seededHandlers().from!(read),
+    team_leave: () => ({ data: leave })
+  });
+
+  it('a raider sets their own; the reason is required', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(null)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Set leave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    expect(within(dialog).getByText(/military deployment, surgery, a new baby, moving/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Until (optional)'), shift(10));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Say why you are away.');
+    expect(client.rpcs.some(([name]) => name === 'set_team_leave')).toBe(false);
+
+    await userEvent.type(within(dialog).getByLabelText('Why you are away'), '  Surgery ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'set_team_leave',
+        { p_team_member_id: 1, p_starts_on: today, p_ends_on: shift(10), p_reason: 'Surgery' }
+      ])
+    );
+  });
+
+  it("a raider's own leave starts at most 7 days back", async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(null)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Set leave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    const from = within(dialog).getByLabelText('From');
+    expect(from).toHaveAttribute('min', shift(-7));
+    await userEvent.clear(from);
+    await userEvent.type(from, shift(-8));
+    await userEvent.type(within(dialog).getByLabelText('Why you are away'), 'Moving');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/at most 7 days ago/);
+    expect(client.rpcs.some(([name]) => name === 'set_team_leave')).toBe(false);
+  });
+
+  it('shows leave that is running, with the reason, and ends it', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(-3), ends_on: null, reason: 'Military deployment' };
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByText('On Extended Leave')).toBeInTheDocument();
+    expect(screen.getByText(/no end date yet/)).toBeInTheDocument();
+    expect(screen.getByText('“Military deployment”')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'End leave now' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['end_team_leave', { p_team_member_id: 1 }]));
+  });
+
+  it('reads leave that already ended as none', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(-20), ends_on: shift(-2), reason: 'Moving' };
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByRole('button', { name: 'Set leave' })).toBeInTheDocument();
+    expect(screen.queryByText('“Moving”')).not.toBeInTheDocument();
+  });
+
+  it('offers leave that has not started yet as Cancel leave, and Change dates keeps what was saved', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(5), ends_on: shift(9), reason: 'A new baby' };
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByRole('button', { name: 'Cancel leave' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Change dates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    expect(within(dialog).getByLabelText('From')).toHaveValue(shift(5));
+    expect(within(dialog).getByLabelText('Why you are away')).toHaveValue('A new baby');
   });
 });

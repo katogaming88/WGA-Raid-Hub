@@ -12,6 +12,23 @@ answers to.
 
 ---
 
+## [3.329.0] - 2026-12-01
+
+### Backend
+
+- Leave (#1860). New table `team_leave`: a raider's current or coming Extended Leave, one row per membership, with the reason they gave (required). No approval: `set_team_leave()` saves it at once, for the raider (starting at most 7 days back) or, for anyone, someone with the team's attendance permission or a site admin; `end_team_leave()` ends it yesterday, so tonight counts again, or drops leave that has not started. Saving fills the raider's nights in range that read Absent? with Extended Leave (a new source, `Leave`) and puts back nights it filled that are now out of range; officer-set nights are never touched. Each change is in the audit log and queues a post for the officer channel. Read by the raider and the people who may change it.
+
+### Functions
+
+- `wcl-sync`: the hourly attendance refresh marks a raider on leave who is not in the night's log as Extended Leave instead of Absent?, so they never reach Needs a look. A raider in the log stays Present (#1860).
+- `discord-bot-webhook`: a new officer-channel post when leave is set, changed or ended, saying who, the dates and why (#1860).
+
+### Project
+
+- New app: a Leave section under Attendance on the profile. A raider sets their own leave (from, until if they know it, and why they are away), changes the dates or ends it; someone who manages attendance does the same for anyone. Officers see "Extended Leave until Dec 20" beside the raider on the Roster (#1860).
+- New app: Medical Leave is no longer offered in the Attendance grid or Settings; Extended Leave covers any long absence. Old nights marked Medical Leave still show it until #1986 converts them at the switch.
+- Tests for all of it, the decision log, RLS.md, the backup guide, and time log rows for #1860 and the rest of #1935.
+
 ## [3.328.0] - 2026-12-01
 
 ### Backend

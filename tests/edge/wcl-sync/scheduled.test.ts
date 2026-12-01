@@ -433,6 +433,62 @@ Deno.test('an RSVP never touches a status an officer set', async () => {
   assertEquals(night(db.tables)[1], { player_id: 102, status: 'No Show', source: 'Officer' });
 });
 
+// #1860: a raider on leave who is not in the log is Extended Leave.
+const ON_LEAVE = [
+  { id: 101, name_realm: 'Alpha-Stormrage', team_member_id: 1 },
+  { id: 102, name_realm: 'Bravo-Stormrage', team_member_id: 2 }
+];
+const leave = (team_member_id: number, starts_on: string, ends_on: string | null) => ({
+  id: team_member_id,
+  team_id: 1,
+  team_member_id,
+  starts_on,
+  ends_on
+});
+
+Deno.test('on leave and not in the log: Extended Leave, and nothing holds back the commit', async () => {
+  const tables = {
+    ...team1(ON_LEAVE),
+    team_leave: [leave(2, '2026-09-10', null)],
+    raid_rsvps: [rsvp(102, 'Tentative')]
+  };
+  const { deps, db } = setup(tables, [{ guildId: 11, inLog: ['Alpha'] }]);
+  await handle(cronRequest(), deps);
+  assertEquals(night(db.tables)[1], { player_id: 102, status: 'Extended Leave', source: 'Leave' });
+  assertEquals(db.tables.team_settings[0].attendance_sync_last_run.committed, 3);
+});
+
+Deno.test('a night after the leave ended, or before it starts, is Absent? as usual', async () => {
+  for (const range of [leave(2, '2026-09-01', '2026-09-14'), leave(2, '2026-09-16', null)]) {
+    const { deps, db } = setup({ ...team1(ON_LEAVE), team_leave: [range] }, [{ guildId: 11, inLog: ['Alpha'] }]);
+    await handle(cronRequest(), deps);
+    assertEquals(night(db.tables)[1], { player_id: 102, status: null, source: 'WCL (Absent?)' });
+  }
+});
+
+Deno.test('on leave but in the log: Present', async () => {
+  const tables = { ...team1(ON_LEAVE), team_leave: [leave(2, '2026-09-10', '2026-09-20')] };
+  const { deps, db } = setup(tables, [{ guildId: 11, inLog: ['Alpha', 'Bravo'] }]);
+  await handle(cronRequest(), deps);
+  assertEquals(night(db.tables)[1], { player_id: 102, status: 'Present', source: 'WCL' });
+});
+
+Deno.test('leave never touches a status an officer set', async () => {
+  const officerRow = {
+    team_id: 1,
+    player_id: 102,
+    raid_date: NIGHT,
+    status: 'No Show',
+    source: 'Officer',
+    report_id: null,
+    report_excluded: false
+  };
+  const tables = { ...team1(ON_LEAVE, [officerRow]), team_leave: [leave(2, '2026-09-10', null)] };
+  const { deps, db } = setup(tables, [{ guildId: 11, inLog: ['Alpha'] }]);
+  await handle(cronRequest(), deps);
+  assertEquals(night(db.tables)[1], { player_id: 102, status: 'No Show', source: 'Officer' });
+});
+
 Deno.test('an archived team is skipped', async () => {
   const tables = team1(ROSTER);
   tables.teams.push({ id: 2, wcl_guild_id: 22, archived_at: '2026-10-01' });

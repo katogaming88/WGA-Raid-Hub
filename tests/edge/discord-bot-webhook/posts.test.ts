@@ -29,7 +29,15 @@ export const PAYLOADS: Record<string, Record<string, unknown>> = {
   bis: { nameRealm: 'Katorrí-Stormrage', bisLink: 'https://example.com/bis', notes: '@everyone' },
   mplus: { nameRealm: 'Katorrí-Stormrage', raiderioUrl: 'https://raider.io/x', notes: '@everyone' },
   rsvp: { charName: '@everyone', raidDate: '2026-11-04', status: 'Late', note: '@here' },
-  mainswap: { fromNameRealm: '@everyone', toNameRealm: 'Katalt-Stormrage', spec: 'Demonology Warlock', notes: '@here' }
+  mainswap: { fromNameRealm: '@everyone', toNameRealm: 'Katalt-Stormrage', spec: 'Demonology Warlock', notes: '@here' },
+  leave: {
+    event: 'set',
+    nameRealm: '@everyone',
+    startsOn: '2026-12-03',
+    endsOn: null,
+    reason: '@here',
+    byOfficer: false
+  }
 };
 
 const CHANNEL_POSTS = [...QUEUED_ACTIONS];
@@ -122,7 +130,30 @@ Deno.test('a main swap request names both characters, the spec and the note', ()
   );
 });
 
+Deno.test('leave says who set it, the dates and why; an end says only who and why (#1860)', () => {
+  const base = { nameRealm: 'Katorrí-Stormrage', startsOn: '2026-12-03', reason: 'Surgery' };
+  const set = buildPost('leave', { ...base, event: 'set', endsOn: '2026-12-20', byOfficer: false }, ROLE, AT);
+  assertEquals(set.content, `<@&${ROLE}> Katorrí-Stormrage set Extended Leave.`);
+  assertEquals(
+    set.embeds[0].fields?.map((f) => [f.name, f.value]),
+    [
+      ['Raider', 'Katorrí-Stormrage'],
+      ['Away', 'Dec 3 to Dec 20'],
+      ['Why', 'Surgery'],
+      ['Submitted At', '<t:1793541600:f>']
+    ]
+  );
+  const open = buildPost('leave', { ...base, event: 'changed', endsOn: null, byOfficer: true }, null, AT);
+  assertEquals(open.content, undefined);
+  assertEquals(open.embeds[0].description, 'An officer changed Extended Leave for Katorrí-Stormrage.');
+  assertEquals(open.embeds[0].fields?.[1], { name: 'Away', value: 'From Dec 3, no end date yet' });
+  const ended = buildPost('leave', { ...base, event: 'ended', endsOn: null, byOfficer: false }, null, AT);
+  assertEquals(ended.embeds[0].description, 'Katorrí-Stormrage ended their Extended Leave.');
+  assertEquals(ended.embeds[0].title, 'Leave Ended');
+});
+
 Deno.test('a post missing what it needs is refused', () => {
+  assertThrows(() => buildPost('leave', { nameRealm: 'Katorrí-Stormrage' }, null, AT), MissingFields);
   assertThrows(() => buildPost('rsvp', { charName: 'Katorrí-Stormrage' }, null, AT), MissingFields);
   assertThrows(() => buildPost('mplus', { raiderioUrl: 'https://raider.io/x' }, null, AT), MissingFields);
   assertThrows(() => buildPost('mainswap', { fromNameRealm: 'Katorrí-Stormrage' }, null, AT), MissingFields);

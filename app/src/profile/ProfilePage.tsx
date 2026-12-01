@@ -1,3 +1,4 @@
+import { LeaveSection } from '../leave/LeaveSection';
 import { PlayerSettingsButton } from '../roster/PlayerSettings';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -362,6 +363,7 @@ function Profile({
   attendanceOf?: number | null;
 }) {
   const season = useCurrentSeason(teamId);
+  const pageCan = usePageCan();
   const attendanceRows = useAttendance(attendanceOf ?? player.id);
   // The team's own shares for each mark (#1525).
   const shares = useAttendanceShares(teamId);
@@ -549,6 +551,15 @@ function Profile({
                       )
                     }
                   </DataState>
+                  {/* Leave is per raider, so a signup not on the roster has none (#1860). */}
+                  {!signup && player.team_member_id != null && (
+                    <LeaveSection
+                      teamMemberId={player.team_member_id}
+                      name={name}
+                      own={own}
+                      canManage={pageCan.can('manageAttendance')}
+                    />
+                  )}
                 </section>
 
                 {/* An exclusion is asked for a roster character. */}

@@ -79,7 +79,7 @@
         {
           "name": "attendance_source_check",
           "type": "CHECK",
-          "def": "CHECK ((source = ANY (ARRAY['WCL'::text, 'Officer'::text, 'Auto (Bench)'::text, 'WCL (Late?)'::text, 'WCL (Absent?)'::text, 'Calendar (RSVP)'::text])))",
+          "def": "CHECK ((source = ANY (ARRAY['WCL'::text, 'Officer'::text, 'Auto (Bench)'::text, 'WCL (Late?)'::text, 'WCL (Absent?)'::text, 'Calendar (RSVP)'::text, 'Leave'::text])))",
           "table": "public.attendance",
           "referenced_table": "",
           "columns": [
@@ -10739,7 +10739,7 @@
         {
           "name": "discord_post_queue_action_check",
           "type": "CHECK",
-          "def": "CHECK ((action = ANY (ARRAY['signup'::text, 'addCharacter'::text, 'selfreceived'::text, 'bis'::text, 'mplus'::text, 'rsvp'::text, 'mainswap'::text])))",
+          "def": "CHECK ((action = ANY (ARRAY['signup'::text, 'addCharacter'::text, 'selfreceived'::text, 'bis'::text, 'mplus'::text, 'rsvp'::text, 'mainswap'::text, 'leave'::text])))",
           "table": "public.discord_post_queue",
           "referenced_table": "",
           "columns": [
@@ -16931,6 +16931,154 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.team_leave",
+      "type": "BASE TABLE",
+      "comment": "A raider's current or coming leave on a team (#1860): Extended Leave from starts_on to ends_on (null: until it is ended), with the reason they gave. One row per membership. Raid nights in range fill in as Extended Leave. Written only by set_team_leave() and end_team_leave().",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "team_member_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "starts_on",
+          "type": "date",
+          "nullable": false
+        },
+        {
+          "name": "ends_on",
+          "type": "date",
+          "nullable": true
+        },
+        {
+          "name": "reason",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "team_leave_pkey",
+          "def": "CREATE UNIQUE INDEX team_leave_pkey ON public.team_leave USING btree (id)",
+          "table": "public.team_leave",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_leave_team_member_id_key",
+          "def": "CREATE UNIQUE INDEX team_leave_team_member_id_key ON public.team_leave USING btree (team_member_id)",
+          "table": "public.team_leave",
+          "columns": [
+            "team_member_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "team_leave_check",
+          "type": "CHECK",
+          "def": "CHECK (((ends_on IS NULL) OR (ends_on \u003e= starts_on)))",
+          "table": "public.team_leave",
+          "referenced_table": "",
+          "columns": [
+            "ends_on",
+            "starts_on"
+          ]
+        },
+        {
+          "name": "team_leave_reason_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(btrim(reason)) \u003e= 1) AND (char_length(btrim(reason)) \u003c= 500)))",
+          "table": "public.team_leave",
+          "referenced_table": "",
+          "columns": [
+            "reason"
+          ]
+        },
+        {
+          "name": "team_leave_team_member_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE",
+          "table": "public.team_leave",
+          "referenced_table": "public.team_members",
+          "columns": [
+            "team_member_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_leave_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE",
+          "table": "public.team_leave",
+          "referenced_table": "public.teams",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_leave_set_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.team_leave",
+          "referenced_table": "public.people",
+          "columns": [
+            "set_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_leave_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.team_leave",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_leave_team_member_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (team_member_id)",
+          "table": "public.team_leave",
+          "referenced_table": "",
+          "columns": [
+            "team_member_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -19663,6 +19811,45 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (encounter_id) REFERENCES raid_encounters(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_leave",
+      "columns": [
+        "team_member_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.team_members",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_leave",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.teams",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_leave",
+      "columns": [
+        "set_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
     }
   ],
   "functions": [
@@ -21608,6 +21795,18 @@
       "name": "public.team_boss_setups",
       "return_type": "jsonb",
       "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_team_leave",
+      "return_type": "void",
+      "arguments": "p_team_member_id integer, p_starts_on date, p_ends_on date, p_reason text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.end_team_leave",
+      "return_type": "void",
+      "arguments": "p_team_member_id integer",
       "type": "FUNCTION"
     }
   ],
