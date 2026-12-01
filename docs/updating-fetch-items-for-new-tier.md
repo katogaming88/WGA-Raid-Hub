@@ -4,6 +4,27 @@
 
 This is now the **sole** source for the web app's item catalog (name/slot/armor-type/boss) -- the GAS "Item Lookup" sheet was retired as a data source in [#391](https://github.com/katogaming88/WGA-Raid-Hub/issues/391). There's no second catalog to keep in sync each tier; whatever lands in `items`/`item_bosses` via this workflow is what the site shows.
 
+## New season: catalog (#1979)
+
+In this order. Each step has its own section below.
+
+1. [The season row](#the-tier-itself-seasons-932): a migration, before anything else names the season.
+2. The raid zone and its bosses (`raid_zones`, `season_raid_bosses`): by migration.
+3. [Raid loot](#what-to-update-each-tier): `fetch-items.js`, then the `item_bosses` and import steps.
+4. [BoEs](#boes-fetch-boe-itemsjs-875): `fetch-boe-items.js`.
+5. [Dungeon loot](#m-dungeon-items-wga_lootdump-and-dungeon-items-sqljs-1166): `/wgaloot` and `dungeon-items-sql.js`.
+6. [Crafted gear](#crafted-gear): `/wgacrafts`.
+7. [Stats](#fetching-secondary-stats-main-stats-and-weapon-subtype-560-609): `fetch-item-stats.js`.
+8. [Tier tokens](#tier-set-tokens-tier_token_map-1108): `tier_token_map`.
+
+**Then run the report**, once after step 7 and again after step 8 (it does not need the tokens until the last run):
+
+```
+node scripts/season-catalog-report.js MID3
+```
+
+It only reads. It lists raid bosses with no items ("Boss 4 (...) has 0 items"), armor slots with no raid item, a missing raid zone, BoE, dungeon, crafted or tier-token set, dungeon bosses with no gear in `scripts/season-items/<SEASON>-dungeons.txt`, and items with no icon or stats. It reads the local stack by default; point `DATABASE_URL` at a read-only connection to check production. A boss named differently in `season_raid_bosses` and `item_bosses` shows as "0 items", so fix the spelling or the `ENCOUNTER_MAP` entry. It exits 1 while any gap is left; a clean run prints "nothing missing."
+
 ## What to update each tier
 
 ### 1. `TOKEN_SLOT_KEYWORDS` (top of the file)
