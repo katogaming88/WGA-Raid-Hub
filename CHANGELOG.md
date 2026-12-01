@@ -27,6 +27,7 @@ answers to.
 - New app: hovering a Mythic boss on Boss lineup or Boss groups shows, under its counts, a small chart per role of how many tanks, healers, melee and ranged other guilds' 1,000 fastest kills brought, with ours in blue (#1935). A team not on the team plan sees a greyed "Team plan" line instead. Heroic and Normal tips are unchanged.
 - New app: Site admin's lookup has a Team plan box on each team. The lookup's character search works again: since #1683 it failed with "more than one relationship was found for 'players' and 'teams'".
 - Tests for both, the decision log, RLS.md, and time log rows for #1935 and the rest of #1529.
+- New app tests: the My recruits test runs on a fixed clock. It failed in the first hours of each month, when "2 hours ago" was still last month.
 
 ## [3.327.0] - 2026-11-30
 
