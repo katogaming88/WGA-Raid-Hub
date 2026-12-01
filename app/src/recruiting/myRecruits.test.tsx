@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
@@ -9,7 +9,12 @@ import { links, summary, type MyRecruit } from './myRecruits';
 // hidden from anyone who is not a recruiter, and the Members tab's switch.
 
 const HOUR = 3_600_000;
-const ago = (ms: number) => new Date(Date.now() - ms - 60_000).toISOString();
+// A fixed clock, mid-month at noon Eastern: "2 hours ago" must land in this
+// month whenever the suite runs (it failed in the first hours of a month).
+const NOW = new Date('2026-11-15T17:00:00Z');
+const ago = (ms: number) => new Date(NOW.getTime() - ms - 60_000).toISOString();
+beforeEach(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }));
+afterEach(() => vi.useRealTimers());
 
 const PEOPLE: MyRecruit[] = [
   {

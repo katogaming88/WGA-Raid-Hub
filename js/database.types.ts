@@ -547,6 +547,38 @@ export type Database = {
           },
         ]
       }
+      boss_setups: {
+        Row: {
+          encounter_id: number
+          kills: number
+          raiders: number
+          role: string
+          updated_at: string
+        }
+        Insert: {
+          encounter_id: number
+          kills: number
+          raiders: number
+          role: string
+          updated_at?: string
+        }
+        Update: {
+          encounter_id?: number
+          kills?: number
+          raiders?: number
+          role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boss_setups_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "raid_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       character_sim_results: {
         Row: {
           catalyst_from: number | null
@@ -5627,6 +5659,7 @@ export type Database = {
           id: number
           name: string
           slug: string
+          team_plan: boolean
           unlisted: boolean
           wcl_guild_id: number | null
         }
@@ -5636,6 +5669,7 @@ export type Database = {
           id?: number
           name: string
           slug?: string
+          team_plan?: boolean
           unlisted?: boolean
           wcl_guild_id?: number | null
         }
@@ -5645,6 +5679,7 @@ export type Database = {
           id?: number
           name?: string
           slug?: string
+          team_plan?: boolean
           unlisted?: boolean
           wcl_guild_id?: number | null
         }
@@ -6482,6 +6517,10 @@ export type Database = {
         Args: { p_archived: boolean; p_team_id: number }
         Returns: undefined
       }
+      admin_set_team_plan: {
+        Args: { p_on: boolean; p_team_id: number }
+        Returns: undefined
+      }
       admin_update_team: {
         Args: { p_name: string; p_slug: string; p_team_id: number }
         Returns: undefined
@@ -7248,6 +7287,10 @@ export type Database = {
         Returns: undefined
       }
       reopen_recruit: { Args: { p_application_id: number }; Returns: undefined }
+      replace_boss_setups: {
+        Args: { p_encounter_id: number; p_rows: Json }
+        Returns: undefined
+      }
       request_main_swap: {
         Args: {
           p_character_id: number
@@ -7744,6 +7787,7 @@ export type Database = {
           team_member_id: number
         }[]
       }
+      team_boss_setups: { Args: { p_team_id: number }; Returns: Json }
       team_discord_activity: {
         Args: { p_limit?: number; p_team_id: number }
         Returns: Json

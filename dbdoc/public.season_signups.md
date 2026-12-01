@@ -118,6 +118,7 @@ erDiagram
   integer wcl_guild_id
   integer guild_id FK
   boolean unlisted
+  boolean team_plan
 }
 "public.classes_specs" {
   integer id

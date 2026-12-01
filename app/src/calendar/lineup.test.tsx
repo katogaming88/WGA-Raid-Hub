@@ -828,6 +828,77 @@ describe('the boss lineup tab', () => {
     expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
   });
 
+  describe('the Recommended setup in the tip (#1935)', () => {
+    // Sszorak (102): 1,000 kills. One 1-tank kill is a one-off and left out;
+    // our 1 tank still gets its column, as does our 0 melee.
+    const SETUPS = [
+      { encounter_id: 102, role: 'Tank', raiders: 1, kills: 1 },
+      { encounter_id: 102, role: 'Tank', raiders: 2, kills: 999 },
+      { encounter_id: 102, role: 'Heal', raiders: 4, kills: 700 },
+      { encounter_id: 102, role: 'Heal', raiders: 5, kills: 300 },
+      { encounter_id: 102, role: 'Melee', raiders: 6, kills: 1000 },
+      { encounter_id: 102, role: 'Ranged', raiders: 8, kills: 1000 }
+    ];
+    const onPlan = (teamPlan: boolean): Setup => ({
+      ...PLANNED,
+      rpc: (name) =>
+        name === 'team_boss_setups' ? { data: { team_plan: teamPlan, setups: teamPlan ? SETUPS : [] } } : undefined
+    });
+    const tipFor = async (user: ReturnType<typeof userEvent.setup>, setup: Setup) => {
+      renderApp(LINEUP, handlers(who('officer'), setup));
+      const g = await grid();
+      await user.hover(g.getByRole('columnheader', { name: /^Sszorak, pull 2/ }));
+      return within(screen.getByRole('tooltip'));
+    };
+    // A role's chart as its counts, ours starred.
+    const columns = (role: string) => {
+      const row = [...screen.getByRole('tooltip').querySelectorAll('.blg-setup-row')].find(
+        (r) => r.querySelector('.blg-setup-role')?.textContent === role
+      )!;
+      return [...row.querySelectorAll('.blg-setup-col')].map(
+        (c) => `${c.textContent}${c.hasAttribute('data-ours') ? '*' : ''}`
+      );
+    };
+
+    it('charts what other guilds brought on a Mythic boss, ours marked, for a team on the plan', async () => {
+      const user = userEvent.setup();
+      const tip = await tipFor(user, onPlan(true));
+      expect(await tip.findByText('Other guilds (1,000 fastest Mythic kills)')).toBeInTheDocument();
+      expect(columns('Tanks')).toEqual(['1*', '2']);
+      expect(columns('Healers')).toEqual(['1*', '4', '5']);
+      expect(columns('Melee')).toEqual(['0*', '6']);
+      expect(columns('Ranged')).toEqual(['0*', '8']);
+    });
+
+    it('shows a team not on the plan one greyed line, and no chart', async () => {
+      const user = userEvent.setup();
+      const tip = await tipFor(user, onPlan(false));
+      expect(await tip.findByText('Recommended setup from Warcraft Logs')).toBeInTheDocument();
+      expect(tip.getByText('Team plan')).toBeInTheDocument();
+      expect(tip.queryByText(/fastest Mythic kills/)).not.toBeInTheDocument();
+    });
+
+    it('leaves the chart off the Heroic plan, where raid sizes mix', async () => {
+      const user = userEvent.setup();
+      renderApp(
+        GROUPS,
+        handlers(who('officer'), {
+          ...GROUPED,
+          groups: [...(GROUPED.groups ?? []), ...heroic(places([[101, [1, 4]]]))],
+          rpc: onPlan(true).rpc!
+        })
+      );
+      await groupsGrid();
+      await user.click(screen.getByRole('radio', { name: 'Heroic (Normal too)' }));
+      const g = within(await screen.findByRole('table', { name: /boss groups, up to 10-30 per boss/ }));
+      await user.hover(g.getByRole('columnheader', { name: /^Sszorak, pull 2/ }));
+      const tip = within(screen.getByRole('tooltip'));
+      expect(tip.getByText('2. Sszorak')).toBeInTheDocument();
+      expect(tip.queryByText(/fastest Mythic kills/)).not.toBeInTheDocument();
+      expect(tip.queryByText('Team plan')).not.toBeInTheDocument();
+    });
+  });
+
   it('saves a change for tonight only', async () => {
     const user = userEvent.setup();
     const { client } = renderApp(LINEUP, handlers(who('officer')));

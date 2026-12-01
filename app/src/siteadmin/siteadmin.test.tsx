@@ -144,6 +144,22 @@ describe('look someone up', () => {
     expect(client.reads.find((r) => r.table === 'players')?.filters).toContainEqual(['ilike', 'name_realm', '%kae%']);
   });
 
+  it('turns the team plan on for a team it finds (#1935)', async () => {
+    const teams: ExtraFrom = (read) =>
+      read.table === 'teams' && read.filters.some(([op]) => op === 'ilike')
+        ? { data: [{ id: 1, name: 'Phoenix', slug: 'phoenix', archived_at: null, team_plan: false, guilds: guild }] }
+        : read.table === 'players' && read.filters.some(([op]) => op === 'ilike')
+          ? { data: [] }
+          : extraFrom(read);
+    const { client } = renderApp('/g/wga/site-admin', signedIn(true, { extraFrom: teams }));
+    await userEvent.type(await screen.findByLabelText('Name to look up'), 'phoe');
+    await userEvent.click(screen.getByRole('button', { name: 'Look up' }));
+    const box = await screen.findByRole('checkbox', { name: 'Team plan' });
+    expect(box).not.toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() => expect(client.rpcs).toContainEqual(['admin_set_team_plan', { p_team_id: 1, p_on: true }]));
+  });
+
   it('matches a typed % or _ as itself', () => {
     expect(likePattern(' 50%_off ')).toBe('%50\\%\\_off%');
   });
