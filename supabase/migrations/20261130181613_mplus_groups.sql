@@ -182,6 +182,10 @@ begin
   if p_armor_type is not null and p_armor_type not in ('Plate', 'Mail', 'Leather', 'Cloth') then
     raise exception 'Choose Plate, Mail, Leather or Cloth.';
   end if;
+  if p_dungeon_id is not null
+     and not exists (select 1 from mplus_dungeons d where d.dungeon_id = p_dungeon_id) then
+    raise exception 'That dungeon is not on the list.';
+  end if;
 
   insert into mplus_groups (
     team_id, leader_player_id, starts_at, dungeon_id, key_min, key_max,
@@ -264,13 +268,14 @@ set search_path = public
 as $$
 declare
   v_leader integer;
+  v_team_id integer;
   v_status text;
 begin
   if auth.uid() is null then
     raise exception 'Not signed in';
   end if;
 
-  select g.leader_player_id into v_leader from mplus_groups g where g.id = p_group_id for update;
+  select g.leader_player_id, g.team_id into v_leader, v_team_id from mplus_groups g where g.id = p_group_id for update;
   if v_leader is null or not public.is_own_player(v_leader) then
     raise exception 'Not authorized';
   end if;
@@ -287,6 +292,12 @@ begin
   if p_accept
      and (select count(*) from mplus_group_members m where m.group_id = p_group_id and m.status = 'member') >= 5 then
     raise exception 'This group is full.';
+  end if;
+  -- A character archived since it asked is not taken in.
+  if p_accept and not exists (
+    select 1 from players p where p.id = p_player_id and p.team_id = v_team_id and p.archived_at is null
+  ) then
+    raise exception 'That character is archived or no longer on this team.';
   end if;
 
   update mplus_group_members
@@ -393,18 +404,31 @@ as $$
 declare
   v_team_id integer;
   v_leader integer;
+  v_starts_at timestamp with time zone;
 begin
   if auth.uid() is null then
     raise exception 'Not signed in';
   end if;
 
-  select g.team_id, g.leader_player_id into v_team_id, v_leader
+  select g.team_id, g.leader_player_id, g.starts_at into v_team_id, v_leader, v_starts_at
   from mplus_groups g where g.id = p_group_id for update;
   if v_team_id is null
      or not (public.is_own_player(v_leader)
              or public.has_team_permission(v_team_id, 'edit_schedule')
              or public.is_site_admin()) then
     raise exception 'Not authorized';
+  end if;
+
+  -- Someone other than the leader deleting it, an officer or a site admin, is
+  -- recorded with who did it (an officer's write).
+  if not public.is_own_player(v_leader) then
+    perform public.write_audit_log(
+      v_team_id,
+      'M+ Group Deleted',
+      'mplus_groups',
+      p_group_id,
+      jsonb_build_object('starts_at', v_starts_at, 'leader_player_id', v_leader)
+    );
   end if;
 
   delete from mplus_groups where id = p_group_id;
@@ -416,13 +440,13 @@ comment on function public.create_mplus_group(integer, text, timestamp with time
 comment on function public.request_mplus_join(integer, integer, text) is
   'Asks to join an M+ group with a character the caller owns, on the group''s team (#1529). A declined request can be sent again; a full or started group is refused.';
 comment on function public.answer_mplus_request(integer, integer, boolean) is
-  'The group''s leader accepts or declines a waiting request (#1529). A sixth member is refused.';
+  'The group''s leader accepts or declines a waiting request (#1529). A sixth member is refused, and so is a character archived since it asked.';
 comment on function public.add_mplus_member(integer, integer, text) is
   'The group''s leader adds an active character from the group''s team straight in (#1529).';
 comment on function public.remove_mplus_member(integer, integer) is
   'Takes a character out of an M+ group (#1529): the leader removing someone, or the raider withdrawing their own request or leaving. The leader''s character stays.';
 comment on function public.delete_mplus_group(integer) is
-  'Deletes an M+ group (#1529): its leader, an officer with edit_schedule on the team, or a site admin.';
+  'Deletes an M+ group (#1529): its leader, an officer with edit_schedule on the team, or a site admin. A delete by anyone but the leader is written to the audit log.';
 
 alter function public.create_mplus_group(integer, text, timestamp with time zone, integer, integer, integer, integer, integer, integer, text, text) owner to postgres;
 alter function public.request_mplus_join(integer, integer, text) owner to postgres;

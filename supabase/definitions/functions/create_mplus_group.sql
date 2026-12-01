@@ -40,6 +40,10 @@ begin
   if p_armor_type is not null and p_armor_type not in ('Plate', 'Mail', 'Leather', 'Cloth') then
     raise exception 'Choose Plate, Mail, Leather or Cloth.';
   end if;
+  if p_dungeon_id is not null
+     and not exists (select 1 from mplus_dungeons d where d.dungeon_id = p_dungeon_id) then
+    raise exception 'That dungeon is not on the list.';
+  end if;
 
   insert into mplus_groups (
     team_id, leader_player_id, starts_at, dungeon_id, key_min, key_max,

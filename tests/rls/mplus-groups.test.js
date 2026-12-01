@@ -10,6 +10,7 @@ import {
   OFFICER_T2,
   RAIDER_T1,
   RAIDER_T2,
+  TEAM_LEADER_T1,
   SITE_ADMIN,
   GUILD_OFFICER
 } from './helpers.js';
@@ -249,6 +250,91 @@ describe('add_mplus_member() and remove_mplus_member()', () => {
       await expect(remove(a.uid, a.pid)).rejects.toThrow(/not in the group/);
       await expect(remove(lead.uid, lead.pid)).rejects.toThrow(/cannot leave their own group/);
       expect((await members(q, gid)).map((m) => m.player_id)).toEqual([lead.pid, b.pid].sort((x, y) => x - y));
+    });
+  });
+});
+
+describe('what the functions check beyond who is calling', () => {
+  it('refuses a dungeon that is not on the list, in plain words', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      await expect(create(asUser, lead.uid, lead.pid, { dungeon: 999999 })).rejects.toThrow(/not on the list/);
+    });
+  });
+
+  it('does not take in a character archived since it asked', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      const gone = await seedPlayer(q, { teamId: 1, memberId, archivedAt: new Date().toISOString() });
+      const gid = idOf(await create(asUser, lead.uid, lead.pid));
+      await q(
+        "insert into public.mplus_group_members (group_id, player_id, role, status) values ($1, $2, 'DPS', 'requested')",
+        [gid, gone]
+      );
+      await expect(asUser(lead.uid, 'select public.answer_mplus_request($1, $2, true)', [gid, gone])).rejects.toThrow(
+        /archived or no longer/
+      );
+      expect((await members(q, gid)).find((m) => m.player_id === gone).status).toBe('requested');
+      // Declining one is still allowed.
+      await asUser(lead.uid, 'select public.answer_mplus_request($1, $2, false)', [gid, gone]);
+      expect((await members(q, gid)).find((m) => m.player_id === gone).status).toBe('declined');
+    });
+  });
+
+  it("an officer's delete is written to the audit log with who did it, the leader's own is not, and an officer may delete the team leader's group", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const audit = async () =>
+        (await q("select actor_id, target_id from public.audit_log where action = 'M+ Group Deleted'")).rows;
+      const lead = await raider(q);
+      const own = idOf(await create(asUser, lead.uid, lead.pid));
+      await asUser(lead.uid, 'select public.delete_mplus_group($1)', [own]);
+      expect(await audit()).toEqual([]);
+
+      const theirs = idOf(await create(asUser, lead.uid, lead.pid));
+      await asUser(OFFICER_T1, 'select public.delete_mplus_group($1)', [theirs]);
+      expect(await audit()).toEqual([{ actor_id: OFFICER_T1, target_id: theirs }]);
+
+      const teamLeaderPid = await seedPlayer(q, { memberId: 2 });
+      const leaders = idOf(await create(asUser, TEAM_LEADER_T1, teamLeaderPid));
+      await asUser(OFFICER_T1, 'select public.delete_mplus_group($1)', [leaders]);
+      expect((await q('select count(*)::int as n from public.mplus_groups where id = $1', [leaders])).rows[0].n).toBe(
+        0
+      );
+    });
+  });
+});
+
+describe('the membership functions refuse the wrong caller, and leave the rows as they were', () => {
+  it('a signed-out caller and a raider from another team can neither ask, answer, add nor remove', async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const lead = await raider(q);
+      const a = await raider(q);
+      const friend = await raider(q);
+      const outsider = await raider(q, 2);
+      const gid = idOf(await create(asUser, lead.uid, lead.pid));
+      await asUser(a.uid, 'select public.request_mplus_join($1, $2, $3)', [gid, a.pid, 'DPS']);
+      await asUser(lead.uid, 'select public.add_mplus_member($1, $2, $3)', [gid, friend.pid, 'DPS']);
+      const before = await members(q, gid);
+
+      const anon = asRole('anon', null);
+      for (const [sql, args] of [
+        ['select public.request_mplus_join($1, $2, $3)', [gid, a.pid, 'DPS']],
+        ['select public.answer_mplus_request($1, $2, true)', [gid, a.pid]],
+        ['select public.add_mplus_member($1, $2, $3)', [gid, friend.pid, 'DPS']],
+        ['select public.remove_mplus_member($1, $2)', [gid, friend.pid]]
+      ]) {
+        await expect(anon(sql, args)).rejects.toThrow(/permission denied/);
+      }
+      for (const [sql, args] of [
+        ['select public.request_mplus_join($1, $2, $3)', [gid, outsider.pid, 'DPS']],
+        ['select public.answer_mplus_request($1, $2, true)', [gid, a.pid]],
+        ['select public.add_mplus_member($1, $2, $3)', [gid, outsider.pid, 'DPS']],
+        ['select public.remove_mplus_member($1, $2)', [gid, friend.pid]]
+      ]) {
+        await expect(asUser(outsider.uid, sql, args)).rejects.toThrow(/Not authorized/);
+      }
+      expect(await members(q, gid)).toEqual(before);
     });
   });
 });

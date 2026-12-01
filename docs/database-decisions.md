@@ -4295,7 +4295,7 @@ Shipped: `20261130181613_mplus_groups.sql`.
 
 **Six functions are the only writes.** Start, ask, answer, add, remove and delete, all SECURITY DEFINER and all taking who is acting from `auth.uid()` through `is_own_player()`. The tables grant `select` and nothing else. Anyone on the team can start a group or ask, bench and trial characters included; the leader (the owner of the leader's character) answers, adds and removes.
 
-**Who may delete.** The leader, an officer with `edit_schedule` on the team (the Calendar's own permission, so a team's grid decides it), or a site admin. The issue says "that team's officers"; tying it to the permission, not the rank, follows how the rest of the Calendar is governed (#1646).
+**Who may delete.** The leader, an officer with `edit_schedule` on the team (the Calendar's own permission, so a team's grid decides it), or a site admin. The issue says "that team's officers"; tying it to the permission, not the rank, follows how the rest of the Calendar is governed (#1646). An officer may delete the team leader's group too: officers may change anyone's status, the limits being team settings and removing the leader from the team (Kat, 2026-11-30), and a group is neither. A delete by anyone but the leader is written to the audit log, so who cleared it is on record.
 
 **A season's dungeon list is a table** (Kat, 2026-11-30): `season_mplus_dungeons`, one row per season and dungeon, filled by the migration that adds a season (Midnight Season 2's eight here). `mplus_dungeons` holds all 87 dungeons ever, which cannot say which are in this season. The form offers the current season's, plus Any.
 
