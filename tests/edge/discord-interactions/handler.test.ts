@@ -1292,6 +1292,7 @@ Deno.test('the pop-up with a date it cannot read asks again and saves nothing', 
   const { body, log } = await answer(popUp({ from: 'next tuesday', until: '', why: 'Moving' }));
   assertEquals(body.content, BAD_DAY('next tuesday'));
   assert(!log.includes('db:setLeave'));
+  assertEquals(body.components[0].components[0].custom_id, 'raider-leave-set:1');
 });
 
 Deno.test("the database's refusal reaches the raider in its own words", async () => {

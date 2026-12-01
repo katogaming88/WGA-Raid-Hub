@@ -558,10 +558,21 @@ function leaveWork(
         const today = easternToday((deps.now ?? (() => new Date()))());
         let refused: string | null;
         if (typed) {
+          // A date it can't read: asked again, with the button to try again.
+          const again = (word: string) =>
+            finish(deps, i, {
+              content: BAD_DAY(word),
+              components: [
+                {
+                  type: 1,
+                  components: [{ type: 2, style: 1, label: 'Set leave', custom_id: LEAVE_SET_PREFIX + team.id }]
+                }
+              ]
+            });
           const from = readDay(typed.from, today);
-          if (!from) return finish(deps, i, { content: BAD_DAY(typed.from) });
+          if (!from) return again(typed.from);
           const until = typed.until ? readDay(typed.until, today) : null;
-          if (typed.until && !until) return finish(deps, i, { content: BAD_DAY(typed.until) });
+          if (typed.until && !until) return again(typed.until);
           refused = await deps.db.setLeave(caller, team.id, from, until, typed.why);
         } else {
           refused = await deps.db.endLeave(caller, team.id);

@@ -168,7 +168,7 @@ export function leaveModal(teamId: string, from = '', until = '', reason = '') {
 }
 
 export const BAD_DAY = (typed: string) =>
-  `Couldn't read "${typed}" as a date. Try Dec 3, 12/3 or 2026-12-03, and press the button again.`;
+  `Couldn't read "${typed}" as a date. Try Dec 3, 12/3 or 2026-12-03.`;
 export const LEAVE_SAVED = 'Saved. Officers are told.';
 export const LEAVE_ENDED = 'Your leave is ended; the next raid night counts as normal.';
 
