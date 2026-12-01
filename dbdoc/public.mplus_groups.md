@@ -2,7 +2,7 @@
 
 ## Description
 
-A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers, a guild officer and a site admin. Past groups are kept; the page lists only those not yet started.
+A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started.
 
 ## Columns
 

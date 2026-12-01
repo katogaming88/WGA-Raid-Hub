@@ -72,7 +72,7 @@ create table public.mplus_groups (
 create index mplus_groups_team_starts_idx on public.mplus_groups (team_id, starts_at);
 
 comment on table public.mplus_groups is
-  'A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team''s raiders and officers, a guild officer and a site admin. Past groups are kept; the page lists only those not yet started.';
+  'A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team''s raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started.';
 comment on column public.mplus_groups.leader_player_id is
   'The character that started the group. The raider who owns it is the leader: accepts, declines, adds and removes.';
 comment on column public.mplus_groups.dungeon_id is
@@ -182,6 +182,9 @@ begin
   if p_armor_type is not null and p_armor_type not in ('Plate', 'Mail', 'Leather', 'Cloth') then
     raise exception 'Choose Plate, Mail, Leather or Cloth.';
   end if;
+  if char_length(btrim(coalesce(p_note, ''))) > 200 then
+    raise exception 'A note is at most 200 characters.';
+  end if;
   if p_dungeon_id is not null
      and not exists (select 1 from mplus_dungeons d where d.dungeon_id = p_dungeon_id) then
     raise exception 'That dungeon is not on the list.';
@@ -270,12 +273,13 @@ declare
   v_leader integer;
   v_team_id integer;
   v_status text;
+  v_starts_at timestamp with time zone;
 begin
   if auth.uid() is null then
     raise exception 'Not signed in';
   end if;
 
-  select g.leader_player_id, g.team_id into v_leader, v_team_id from mplus_groups g where g.id = p_group_id for update;
+  select g.leader_player_id, g.team_id, g.starts_at into v_leader, v_team_id, v_starts_at from mplus_groups g where g.id = p_group_id for update;
   if v_leader is null or not public.is_own_player(v_leader) then
     raise exception 'Not authorized';
   end if;
@@ -288,6 +292,9 @@ begin
 
   if p_accept is null then
     raise exception 'Accept or decline.';
+  end if;
+  if p_accept and v_starts_at <= now() then
+    raise exception 'This group has already started.';
   end if;
   if p_accept
      and (select count(*) from mplus_group_members m where m.group_id = p_group_id and m.status = 'member') >= 5 then

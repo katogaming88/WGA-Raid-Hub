@@ -261,6 +261,48 @@ describe('what the functions check beyond who is calling', () => {
     });
   });
 
+  it('refuses a note over 200 characters in plain words, and trims one that fits', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      await expect(create(asUser, lead.uid, lead.pid, { note: 'x'.repeat(201) })).rejects.toThrow(/at most 200/);
+      const gid = idOf(await create(asUser, lead.uid, lead.pid, { note: `  ${'x'.repeat(200)}  ` }));
+      expect((await q('select char_length(note) as n from public.mplus_groups where id = $1', [gid])).rows[0].n).toBe(
+        200
+      );
+    });
+  });
+
+  it('does not accept a request once the group has started, but still declines one', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      const asker = await seedPlayer(q, { teamId: 1, memberId });
+      const gid = idOf(await create(asUser, lead.uid, lead.pid));
+      await q(
+        "insert into public.mplus_group_members (group_id, player_id, role, status) values ($1, $2, 'DPS', 'requested')",
+        [gid, asker]
+      );
+      await q("update public.mplus_groups set starts_at = now() - interval '1 minute' where id = $1", [gid]);
+      await expect(asUser(lead.uid, 'select public.answer_mplus_request($1, $2, true)', [gid, asker])).rejects.toThrow(
+        /already started/
+      );
+      await asUser(lead.uid, 'select public.answer_mplus_request($1, $2, false)', [gid, asker]);
+      expect((await members(q, gid)).find((m) => m.player_id === asker).status).toBe('declined');
+    });
+  });
+
+  it('an officer without Edit schedule cannot delete a group that is not theirs', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const gid = idOf(await create(asUser, lead.uid, lead.pid));
+      await q(
+        "delete from public.team_rank_permissions where team_id = 1 and rank = 'officer' and permission = 'edit_schedule'"
+      );
+      await expect(asUser(OFFICER_T1, 'select public.delete_mplus_group($1)', [gid])).rejects.toThrow(/Not authorized/);
+      expect((await q('select count(*)::int as n from public.mplus_groups where id = $1', [gid])).rows[0].n).toBe(1);
+    });
+  });
+
   it('does not take in a character archived since it asked', async () => {
     await withTxn(async ({ q, asUser }) => {
       const lead = await raider(q);
