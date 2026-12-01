@@ -75,6 +75,8 @@ declare
   v_team integer;
   v_owner integer;
   v_had boolean;
+  v_old team_leave%rowtype;
+  v_today date := (now() at time zone 'America/New_York')::date;
   v_reason text := btrim(coalesce(p_reason, ''));
   v_name text;
 begin
@@ -104,7 +106,11 @@ begin
     raise exception 'The reason is at most 500 characters.';
   end if;
 
-  v_had := exists (select 1 from team_leave where team_member_id = p_team_member_id);
+  -- Leave that already ended is done: saving again starts a new period and
+  -- leaves the old one's nights as they are (CodeRabbit, PR #1987). Only an
+  -- edit of the running or coming leave puts its nights back.
+  select * into v_old from team_leave where team_member_id = p_team_member_id;
+  v_had := found and (v_old.ends_on is null or v_old.ends_on >= v_today);
 
   insert into team_leave (team_id, team_member_id, starts_on, ends_on, reason, set_by, updated_at)
   values (v_team, p_team_member_id, p_starts_on, p_ends_on, v_reason, v_person, now())
@@ -112,14 +118,17 @@ begin
     set starts_on = excluded.starts_on, ends_on = excluded.ends_on, reason = excluded.reason,
         set_by = excluded.set_by, updated_at = now();
 
-  -- Nights this leave filled before that are out of range now read Absent?
-  -- again, for an officer or the next refresh.
-  update attendance a
-     set status = null, source = 'WCL (Absent?)'
-    from players p
-   where p.id = a.player_id and p.team_member_id = p_team_member_id
-     and a.team_id = v_team and a.source = 'Leave'
-     and (a.raid_date < p_starts_on or (p_ends_on is not null and a.raid_date > p_ends_on));
+  -- An edit: nights the old dates filled that the new ones leave out read
+  -- Absent? again, for an officer or the next refresh.
+  if v_had then
+    update attendance a
+       set status = null, source = 'WCL (Absent?)'
+      from players p
+     where p.id = a.player_id and p.team_member_id = p_team_member_id
+       and a.team_id = v_team and a.source = 'Leave'
+       and a.raid_date >= v_old.starts_on and (v_old.ends_on is null or a.raid_date <= v_old.ends_on)
+       and (a.raid_date < p_starts_on or (p_ends_on is not null and a.raid_date > p_ends_on));
+  end if;
 
   -- Nights in range the log left as Absent? fill in now (Kat, 2026-12-01).
   update attendance a

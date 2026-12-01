@@ -71,6 +71,22 @@ describe('set_team_leave()', () => {
     });
   });
 
+  it('new leave after one that ended keeps the old leave nights (CodeRabbit, PR #1987)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const player = await seedPlayer(q, { memberId: RAIDER_T1_MEMBER });
+      const t = today();
+      await night(q, player, addDays(t, -20), null, 'WCL (Absent?)');
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, -22), addDays(t, -15));
+      await set(asUser, RAIDER_T1, RAIDER_T1_MEMBER, addDays(t, 5), addDays(t, 8), 'Moving');
+      expect(await nights(q, player)).toEqual([{ date: addDays(t, -20), status: 'Extended Leave', source: 'Leave' }]);
+      const audit = await q(
+        "select action from public.audit_log where action like 'Leave%' and target_id = $1 order by id",
+        [RAIDER_T1_MEMBER]
+      );
+      expect(audit.rows.map((r) => r.action)).toEqual(['Leave Set', 'Leave Set']);
+    });
+  });
+
   it('tells the officer channel each time, saying whether an officer did it', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedPlayer(q, { memberId: RAIDER_T1_MEMBER, nameRealm: 'Leavetest-Stormrage' });

@@ -4333,7 +4333,9 @@ Shipped: `20261201122119_team_leave.sql`.
 
 **One row per membership.** Leave is per raider, not per character: it covers every character the membership has on the team. Setting leave again replaces the row; the audit log keeps what came before.
 
-**What fills in.** Only a night the log left as `WCL (Absent?)` with no status becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled.
+**What fills in.** Only a night the log left as `WCL (Absent?)` with no status becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled. New leave after one that already ended is a new period: the old one's nights stay Extended Leave (CodeRabbit, PR #1987).
+
+**Officers may act on the team leader's leave**, as on any other status of theirs (Kat's standing rule: only team settings and removing the leader are off-limits to officers).
 
 **Ending it** sets the end to yesterday, so tonight counts as normal, or drops leave that has not started.
 
