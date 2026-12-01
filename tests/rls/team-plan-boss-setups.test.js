@@ -11,7 +11,8 @@ import {
   RAIDER_T1,
   RAIDER_T2,
   TEAM_LEADER_T1,
-  SITE_ADMIN
+  SITE_ADMIN,
+  GUILD_OFFICER
 } from './helpers.js';
 
 const RAIDER_T1_MEMBER = 3;
@@ -67,9 +68,9 @@ describe('admin_set_team_plan()', () => {
     });
   });
 
-  it("refuses the team's own leader and officers, a raider, and a signed-out caller, and leaves the team as it was", async () => {
+  it("refuses the team's own leader and officers, a raider, a guild officer, and a signed-out caller, and leaves the team as it was", async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
-      for (const uid of [TEAM_LEADER_T1, OFFICER_T1, RAIDER_T1]) {
+      for (const uid of [TEAM_LEADER_T1, OFFICER_T1, RAIDER_T1, GUILD_OFFICER]) {
         await expect(asUser(uid, 'select public.admin_set_team_plan(1, true)')).rejects.toThrow(/Not authorized/);
       }
       await expect(asRole('anon', null)('select public.admin_set_team_plan(1, true)')).rejects.toThrow(
@@ -120,11 +121,11 @@ describe('team_boss_setups()', () => {
     });
   });
 
-  it("refuses another team's raider and officer, and a signed-out caller", async () => {
+  it("refuses another team's raider and officer, a guild officer with no team spot, and a signed-out caller", async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
       await seedSetups(q);
       await q('update public.teams set team_plan = true where id = 1');
-      for (const uid of [RAIDER_T2, OFFICER_T2]) {
+      for (const uid of [RAIDER_T2, OFFICER_T2, GUILD_OFFICER]) {
         await expect(read(asUser, uid)).rejects.toThrow(/Not authorized/);
       }
       await expect(asRole('anon', null)('select public.team_boss_setups(1)')).rejects.toThrow(/permission denied/);
