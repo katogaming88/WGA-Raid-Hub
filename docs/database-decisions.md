@@ -4344,3 +4344,15 @@ Shipped: `20261201122119_team_leave.sql`.
 **Audit rows go straight into `audit_log`.** `write_audit_log()` refuses anyone without an officer permission, and a raider sets their own leave.
 
 [Full discussion -> #1860](https://github.com/katogaming88/WGA-Raid-Hub/issues/1860).
+
+## #1985 -- /raider leave in Discord
+
+Shipped: `20261201134210_discord_leave.sql`.
+
+**A pop-up and buttons** (Kat, 2026-12-01). `/raider leave` shows the raider their leave with Set leave, or Change dates and End leave now; Set leave and Change dates open a pop-up with From, Until and Why. The same rules as the site (#1860): no approval, the reason required, a raider's own start at most 7 days back, and the officer channel told each time.
+
+**The rules live in one place.** The bot runs on the service role with no signed-in user, so it can't call `set_team_leave()`, which takes the caller from `auth.uid()`. Rather than copy the rules, they moved into `save_team_leave()` and `stop_team_leave()`, which take an actor the caller has already checked. The site's functions check the signed-in caller and call them; the new `discord_set_leave()` and `discord_end_leave()` find the raider by Discord account, as `discord_set_rsvp()` does, and call them as that raider, never as a manager. The inner functions are callable by no client role.
+
+**The audit row names the raider's account** (`people.auth_user_id`), so a change from Discord reads the same as one from the site. Someone with a Discord account on their profile but no sign-in yet gets an audit row with no actor (one person on production, 2026-12-01); `team_leave.set_by` still names them.
+
+[Full discussion -> #1985](https://github.com/katogaming88/WGA-Raid-Hub/issues/1985).

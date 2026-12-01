@@ -38,7 +38,8 @@ export const COMMANDS = [
     contexts: GUILD_ONLY,
     options: [
       sub('me', 'Your wishlist, season signup and items received'),
-      sub('schedule', 'Your next raid nights and your RSVP for each')
+      sub('schedule', 'Your next raid nights and your RSVP for each'),
+      sub('leave', 'Set, change or end your leave')
     ]
   },
   {

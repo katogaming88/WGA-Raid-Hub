@@ -245,6 +245,31 @@ function supabaseDb(): InteractionsDb {
       if (!row || (row.expires_at && new Date(row.expires_at) <= new Date())) return null;
       return row.code;
     },
+    async leave(personId, teamId) {
+      const { data, error } = await db()
+        .from('team_leave')
+        .select('starts_on, ends_on, reason, team_members!inner(person_id)')
+        .eq('team_id', teamId)
+        .eq('team_members.person_id', personId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const row = data as { starts_on: string; ends_on: string | null; reason: string } | null;
+      return row ? { startsOn: row.starts_on, endsOn: row.ends_on, reason: row.reason } : null;
+    },
+    async setLeave(discordId, teamId, from, until, reason) {
+      const { error } = await db().rpc('discord_set_leave', {
+        p_discord_id: discordId,
+        p_team_id: teamId,
+        p_starts_on: from,
+        p_ends_on: until,
+        p_reason: reason
+      });
+      return error ? error.message : null;
+    },
+    async endLeave(discordId, teamId) {
+      const { error } = await db().rpc('discord_end_leave', { p_discord_id: discordId, p_team_id: teamId });
+      return error ? error.message : null;
+    },
     async posts(teamId) {
       const { data, error } = await db()
         .from('team_discord_posts')

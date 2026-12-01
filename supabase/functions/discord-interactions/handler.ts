@@ -12,7 +12,7 @@
 //
 // The recruiting card's and trial message's buttons (#1542) are recruit.ts's.
 //
-// Commands (#961): /help, /raider me, /raider schedule, /officer
+// Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985), /officer
 // nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
 // and its "Set your status" dropdown and note pop-up (#983) land here too:
 // Discord sends a press to the application that posted the message, and
@@ -54,6 +54,21 @@ import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
 import { type RecruitDb, handleRecruit } from './recruit.ts';
+import {
+  BAD_DAY,
+  LEAVE_EDIT_PREFIX,
+  LEAVE_END_PREFIX,
+  LEAVE_ENDED,
+  LEAVE_SAVED,
+  LEAVE_SAVE_PREFIX,
+  LEAVE_SET_PREFIX,
+  type Leave,
+  current,
+  leaveMessage,
+  leaveModal,
+  leaveRefusal,
+  readDay
+} from './leave.ts';
 import { VERSION } from './version.ts';
 
 export type Team = { id: number; name: string };
@@ -102,6 +117,18 @@ export interface InteractionsDb {
   inviteCode(teamId: number): Promise<string | null>;
   // The kinds of post the team has a channel for.
   posts(teamId: number): Promise<{ kind: string; channelId: string }[]>;
+  // The person's leave on the team, ended or not; null when they have none (#1985).
+  leave(personId: number, teamId: number): Promise<Leave | null>;
+  // discord_set_leave() and discord_end_leave(): the raider's own leave.
+  // Answer null when saved, else the database's refusal.
+  setLeave(
+    discordId: string,
+    teamId: number,
+    from: string,
+    until: string | null,
+    reason: string
+  ): Promise<string | null>;
+  endLeave(discordId: string, teamId: number): Promise<string | null>;
 }
 
 export type Env = { get(name: string): string | undefined };
@@ -247,6 +274,9 @@ type Interaction = {
     values?: string[];
     components?: { components?: { custom_id?: string; value?: string }[] }[];
   };
+  // The message a button sits on: Change dates reads the reason from it, as
+  // no read may come before its pop-up (#1985).
+  message?: { id: string; embeds?: { fields?: { name: string; value: string }[] }[] };
 };
 type Opt = { name: string; type?: number; value?: string; focused?: boolean; options?: Opt[] };
 
@@ -345,6 +375,31 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!WANTS_NOTE.has(status)) return say(UNKNOWN_COMMAND);
     const note = String(interaction.data?.components?.[0]?.components?.[0]?.value ?? '').trim();
     return setOwn(deps, interaction, Number(teamId), raidDate, status, note || null);
+  }
+  // /raider leave's buttons and pop-up (#1985). A pop-up has to be the first
+  // answer, so Set leave and Change dates open it with no read.
+  if (interaction.type === BUTTON && customId.startsWith(LEAVE_SET_PREFIX)) {
+    return json({ type: MODAL, data: leaveModal(customId.slice(LEAVE_SET_PREFIX.length)) });
+  }
+  if (interaction.type === BUTTON && customId.startsWith(LEAVE_EDIT_PREFIX)) {
+    const [teamId, from, until] = customId.slice(LEAVE_EDIT_PREFIX.length).split(':');
+    const reason = interaction.message?.embeds?.[0]?.fields?.find((f) => f.name === 'Why')?.value ?? '';
+    return json({ type: MODAL, data: leaveModal(teamId, from, until, reason) });
+  }
+  if (interaction.type === BUTTON && customId.startsWith(LEAVE_END_PREFIX)) {
+    return leaveWork(deps, interaction, Number(customId.slice(LEAVE_END_PREFIX.length)), null);
+  }
+  if (interaction.type === MODAL_SUBMIT && customId.startsWith(LEAVE_SAVE_PREFIX)) {
+    const value = (id: string) =>
+      String(
+        (interaction.data?.components ?? []).flatMap((row) => row.components ?? []).find((c) => c.custom_id === id)
+          ?.value ?? ''
+      ).trim();
+    return leaveWork(deps, interaction, Number(customId.slice(LEAVE_SAVE_PREFIX.length)), {
+      from: value('from'),
+      until: value('until'),
+      why: value('why')
+    });
   }
   if (deps.recruits) {
     // The recruiting card and trial message (#1542), and their pop-ups.
@@ -473,6 +528,81 @@ function setOwn(
       })
       .catch(async (err) => {
         console.error('discord-interactions: signup sheet answer failed:', err);
+        await finish(deps, i, { content: BROKE }).catch(() => null);
+      })
+  );
+  return json({ type: DEFERRED_MESSAGE, data: { flags: EPHEMERAL } });
+}
+
+// The Eastern day, which is the day leave is counted by (#1860).
+const easternToday = (now: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(now);
+
+// A leave button or pop-up (#1985): "thinking", which only the raider sees;
+// then saved or ended for the Discord account that pressed it, and the leave
+// shown again. `typed` is the pop-up's fields; null is End leave now.
+function leaveWork(
+  deps: Deps,
+  i: Interaction,
+  teamId: number,
+  typed: { from: string; until: string; why: string } | null
+): Response {
+  const caller = i.member?.user?.id;
+  if (!caller || !i.guild_id) return say(NOT_IN_SERVER);
+  const serverId = i.guild_id;
+  deps.waitUntil(
+    new Promise((r) => setTimeout(r, 0))
+      .then(async () => {
+        // The team has to be one of this server's, whatever the button says.
+        const team = (await deps.db.teamsInServer(serverId)).find((t) => t.id === teamId);
+        if (!team) return finish(deps, i, { content: UNKNOWN_TEAM });
+        // Leave is for someone with a character on the roster (#1985).
+        const member = await deps.db.member(caller, team.id);
+        if (!member) return finish(deps, i, { content: NO_PROFILE(deps.env.get('SITE_URL')) });
+        if (!member.players.some((p) => !p.archived)) return finish(deps, i, { content: NO_CHARACTER });
+        const today = easternToday((deps.now ?? (() => new Date()))());
+        let refused: string | null;
+        if (typed) {
+          // A date it can't read: asked again, with the button to try again.
+          const again = (word: string) =>
+            finish(deps, i, {
+              content: BAD_DAY(word),
+              components: [
+                {
+                  type: 1,
+                  components: [{ type: 2, style: 1, label: 'Set leave', custom_id: LEAVE_SET_PREFIX + team.id }]
+                }
+              ]
+            });
+          const from = readDay(typed.from, today);
+          if (!from) return again(typed.from);
+          const until = typed.until ? readDay(typed.until, today, from) : null;
+          if (typed.until && !until) return again(typed.until);
+          refused = await deps.db.setLeave(caller, team.id, from, until, typed.why);
+        } else {
+          refused = await deps.db.endLeave(caller, team.id);
+        }
+        if (refused !== null) {
+          const told = leaveRefusal(refused) ?? refusal(refused, deps.env.get('SITE_URL'));
+          if (!told) console.error('discord-interactions: leave failed:', refused);
+          return finish(deps, i, { content: told ?? BROKE });
+        }
+        // Saved: from here a failed read only loses the view, never says "try
+        // again", which would post to the officers twice (CodeRabbit on PR #1989).
+        const said = typed ? LEAVE_SAVED : LEAVE_ENDED;
+        const shown = await (async () => {
+          const member = await deps.db.member(caller, team.id);
+          return member ? current(await deps.db.leave(member.personId, team.id), today) : null;
+        })().then(
+          (leave) => leaveMessage(team.id, team.name, leave, today, said),
+          (err) => {
+            console.error('discord-interactions: leave saved, reading it back failed:', err);
+            return { content: said };
+          }
+        );
+        await finish(deps, i, shown);
+      })
+      .catch(async (err) => {
+        console.error('discord-interactions: leave failed:', err);
         await finish(deps, i, { content: BROKE }).catch(() => null);
       })
   );
@@ -609,6 +739,21 @@ const schedule: Run = async (deps, i, serverId, options) => {
   await finish(deps, i, scheduleMessage(team.name, answered));
 };
 
+// /raider leave (#1985): the raider's own leave, with the buttons to set,
+// change or end it.
+const leave: Run = async (deps, i, serverId, options) => {
+  const on = await raiderOn(deps, i, serverId, options);
+  if (!on) return;
+  // A membership with no character on the roster has no leave to set (#1985).
+  if (!on.member.players.some((p) => !p.archived)) {
+    await finish(deps, i, { content: NO_CHARACTER });
+    return;
+  }
+  const today = easternToday((deps.now ?? (() => new Date()))());
+  const row = current(await deps.db.leave(on.member.personId, on.team.id), today);
+  await finish(deps, i, leaveMessage(on.team.id, on.team.name, row, today));
+};
+
 const invite: Run = async (deps, i, serverId, options) => {
   const team = await teamFor(deps, i, serverId, options);
   if (!team) return;
@@ -642,6 +787,7 @@ const HELP_COMMANDS: {
 }[] = [
   { line: '`/raider me` -- your wishlist, season signup and items received', may: (_p, on) => Promise.resolve(on) },
   { line: '`/raider schedule` -- your next raid nights and your RSVP for each', may: (_p, on) => Promise.resolve(on) },
+  { line: '`/raider leave` -- set, change or end your leave', may: (_p, on) => Promise.resolve(on) },
   {
     line: '`/officer nudge-missing` -- DM raiders whose loot setup is missing something',
     may: async (perm) => (await Promise.all(NUDGE_PERMISSIONS.map(perm))).every(Boolean)
@@ -904,6 +1050,7 @@ const RUNS: Record<string, Run> = {
   help,
   'raider me': me,
   'raider schedule': schedule,
+  'raider leave': leave,
   'officer nudge-missing': nudge,
   'officer missing-signups': missingSignups,
   'officer invite': invite,

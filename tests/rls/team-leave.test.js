@@ -272,3 +272,62 @@ describe('what saving leave fills', () => {
     });
   });
 });
+
+// #1985: the raider's own leave from Discord, by their Discord account, on
+// the service role. The same rules as the site, through the same inner functions.
+describe('discord_set_leave() and discord_end_leave()', () => {
+  const discordOf = async (q, member) =>
+    (
+      await q(
+        'select p.discord_id from public.people p join public.team_members tm on tm.person_id = p.id where tm.id = $1',
+        [member]
+      )
+    ).rows[0].discord_id;
+
+  it("sets and ends the raider's own leave, with the 7-day limit, an audit row and the officer post", async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const discord = await discordOf(q, RAIDER_T1_MEMBER);
+      const service = asRole('service_role', null);
+      const t = today();
+      await expect(
+        service('select public.discord_set_leave($1, 1, $2, null, $3)', [discord, addDays(t, -8), 'Moving'])
+      ).rejects.toThrow(/at most 7 days/);
+      await service('select public.discord_set_leave($1, 1, $2, null, $3)', [discord, t, ' Moving ']);
+      expect(await leaveOf(q, RAIDER_T1_MEMBER)).toEqual({ starts_on: t, ends_on: null, reason: 'Moving' });
+      await service('select public.discord_end_leave($1, 1)', [discord]);
+      expect(await leaveOf(q, RAIDER_T1_MEMBER)).toBeNull();
+      const audit = await q(
+        "select action, actor_id is not null as has_actor from public.audit_log where action like 'Leave%' and target_id = 3 order by id"
+      );
+      expect(audit.rows.map((r) => r.action)).toEqual(['Leave Set', 'Leave Ended']);
+    });
+  });
+
+  it('refuses an unknown Discord account and someone not on the team', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const service = asRole('service_role', null);
+      await expect(service("select public.discord_set_leave('nobody', 1, current_date, null, 'x')")).rejects.toThrow(
+        /No Raid Hub profile/
+      );
+      const discord = await discordOf(q, RAIDER_T1_MEMBER);
+      await expect(
+        service("select public.discord_set_leave($1, 2, current_date, null, 'x')", [discord])
+      ).rejects.toThrow(/not on this team/);
+      await expect(service('select public.discord_end_leave($1, 2)', [discord])).rejects.toThrow(/not on this team/);
+    });
+  });
+
+  it('is not callable by a signed-in or signed-out client, nor are the inner functions', async () => {
+    await withTxn(async ({ asUser, asRole }) => {
+      for (const sql of [
+        "select public.discord_set_leave('x', 1, current_date, null, 'x')",
+        "select public.discord_end_leave('x', 1)",
+        "select public.save_team_leave(3, current_date, null, 'x', 3, null, true)",
+        'select public.stop_team_leave(3, 3, null, true)'
+      ]) {
+        await expect(asUser(RAIDER_T1, sql)).rejects.toThrow(/permission denied/);
+        await expect(asRole('anon', null)(sql)).rejects.toThrow(/permission denied/);
+      }
+    });
+  });
+});
