@@ -6726,6 +6726,10 @@ export type Database = {
         Args: { p_season: string; p_team_id: number; p_track: string }
         Returns: Json
       }
+      build_rclc_sync_export: {
+        Args: { p_season: string; p_team_id: number }
+        Returns: Json
+      }
       can_settle_boe: { Args: { p_team_id: number }; Returns: boolean }
       cancel_main_swap_request: {
         Args: { p_request_id: number }

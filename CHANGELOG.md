@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.332.0] - 2026-12-01
+
+### Backend
+
+- Both priority tracks in one call for the Sync app (#1441). `build_rclc_sync_export(team, season)` returns the Heroic and Mythic exports together, each exactly what `build_rclc_export()` gives for that track, with a format version and the time it was written, so the addon can skip data it already has. The pasted `/rcpl import` string stays one track at a time. Sim gains in this export are #1991.
+
 ## [3.331.0] - 2026-12-01
 
 ### Project

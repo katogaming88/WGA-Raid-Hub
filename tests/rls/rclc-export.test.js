@@ -409,3 +409,47 @@ describe('build_rclc_export', () => {
     });
   });
 });
+
+// The Sync app's export (#1441): both tracks in one call, each exactly what
+// build_rclc_export() returns for it, with a format version and a time.
+describe('build_rclc_sync_export', () => {
+  it("returns each track's build_rclc_export() payload, a format version and the time written", async () => {
+    await withPriorityAndWishlistSeeded(
+      'authenticated',
+      OFFICER_T1,
+      `(1, 1, 2, 'bis', 'export-test'), (1, 2, 2, 'good', 'export-test')`,
+      async (q) => {
+        const res = await q(
+          `select public.build_rclc_sync_export(1, $1) as sync,
+                  public.build_rclc_export(1, $1, 'Hero') as hero,
+                  public.build_rclc_export(1, $1, 'Myth') as myth,
+                  now() as at`,
+          ['export-test']
+        );
+        const { sync, hero, myth, at } = res.rows[0];
+        expect(sync.tracks).toEqual({ Hero: hero, Myth: myth });
+        expect(hero.priority['100002'].H).toEqual(['Seedplayertwo-Illidan', 'Seedraider-Illidan']);
+        expect(sync).toMatchObject({ formatVersion: 1, teamId: 1, season: 'export-test' });
+        expect(Date.parse(sync.writtenAt)).toBe(at.getTime());
+      }
+    );
+  });
+
+  it('refuses a raider and an officer on another team, as build_rclc_export() does', async () => {
+    for (const uid of [RAIDER_T1, OFFICER_T2]) {
+      await withSeasons('authenticated', uid, async (q) => {
+        await expect(q('select public.build_rclc_sync_export(1, $1)', ['export-test'])).rejects.toThrow(
+          'Not authorized'
+        );
+      });
+    }
+  });
+
+  it('is not callable by anon', async () => {
+    await withSeasons('anon', null, async (q) => {
+      await expect(q('select public.build_rclc_sync_export(1, $1)', ['export-test'])).rejects.toThrow(
+        'permission denied'
+      );
+    });
+  });
+});
