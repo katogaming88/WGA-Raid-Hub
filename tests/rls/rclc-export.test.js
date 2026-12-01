@@ -429,6 +429,7 @@ describe('build_rclc_sync_export', () => {
         const { sync, hero, myth, at } = res.rows[0];
         expect(sync.tracks).toEqual({ Hero: hero, Myth: myth });
         expect(hero.priority['100002'].H).toEqual(['Seedplayertwo-Illidan', 'Seedraider-Illidan']);
+        expect(myth.priority['100002'].M).toEqual(['Seedraider-Illidan']);
         expect(sync).toMatchObject({ formatVersion: 1, teamId: 1, season: 'export-test' });
         expect(Date.parse(sync.writtenAt)).toBe(at.getTime());
       }
