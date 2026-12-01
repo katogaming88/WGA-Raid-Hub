@@ -36,8 +36,9 @@ const iso = (y: number, m: number, d: number): string | null => {
 
 // A date as a raider would type it: 2026-12-03, 12/3, 12/3/2026, Dec 3,
 // December 3, Dec 3 2026. With no year, the one that puts it nearest today:
-// in December, "Jan 5" is next January. Null when it can't be read.
-export function readDay(typed: string, today: string): string | null {
+// in December, "Jan 5" is next January. An end date passes its start as
+// onOrAfter and takes the first match from there. Null when it can't be read.
+export function readDay(typed: string, today: string, onOrAfter?: string): string | null {
   const t = typed.trim().toLowerCase().replace(/,/g, ' ').replace(/\s+/g, ' ');
   if (!t) return null;
   let y: number | null = null;
@@ -66,6 +67,9 @@ export function readDay(typed: string, today: string): string | null {
     .map((year) => iso(year, m, d))
     .filter((v): v is string => v !== null);
   if (candidates.length === 0) return null;
+  // An end date: the first one on or after the start, so "Dec 3" to "Jul 1"
+  // is next July (fresh review, PR #1989).
+  if (onOrAfter) return candidates.find((c) => c >= onOrAfter) ?? candidates[candidates.length - 1];
   const at = Date.parse(today + 'T00:00:00Z');
   return candidates.reduce((best, c) =>
     Math.abs(Date.parse(c + 'T00:00:00Z') - at) < Math.abs(Date.parse(best + 'T00:00:00Z') - at) ? c : best

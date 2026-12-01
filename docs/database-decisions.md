@@ -4353,6 +4353,6 @@ Shipped: `20261201134210_discord_leave.sql`.
 
 **The rules live in one place.** The bot runs on the service role with no signed-in user, so it can't call `set_team_leave()`, which takes the caller from `auth.uid()`. Rather than copy the rules, they moved into `save_team_leave()` and `stop_team_leave()`, which take an actor the caller has already checked. The site's functions check the signed-in caller and call them; the new `discord_set_leave()` and `discord_end_leave()` find the raider by Discord account, as `discord_set_rsvp()` does, and call them as that raider, never as a manager. The inner functions are callable by no client role.
 
-**The audit row names the raider's account** (`people.auth_user_id`), so a change from Discord reads the same as one from the site.
+**The audit row names the raider's account** (`people.auth_user_id`), so a change from Discord reads the same as one from the site. Someone with a Discord account on their profile but no sign-in yet gets an audit row with no actor (one person on production, 2026-12-01); `team_leave.set_by` still names them.
 
 [Full discussion -> #1985](https://github.com/katogaming88/WGA-Raid-Hub/issues/1985).

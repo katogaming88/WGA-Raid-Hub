@@ -1211,6 +1211,9 @@ Deno.test('readDay reads the ways a raider types a date, and the nearest year wh
   assertEquals(readDay('Dec 3, 2026', today), '2026-12-03');
   assertEquals(readDay('Jan 5', today), '2027-01-05');
   assertEquals(readDay('Nov 28', today), '2026-11-28');
+  // An end date takes the first match on or after the start: a long deployment.
+  assertEquals(readDay('Jul 1', today, '2026-12-03'), '2027-07-01');
+  assertEquals(readDay('Dec 20', today, '2026-12-03'), '2026-12-20');
   for (const bad of ['next tuesday', 'Decmber 3', '2/30', '13/1', '', 'Dec']) assertEquals(readDay(bad, today), null);
 });
 

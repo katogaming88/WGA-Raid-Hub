@@ -575,7 +575,7 @@ function leaveWork(
             });
           const from = readDay(typed.from, today);
           if (!from) return again(typed.from);
-          const until = typed.until ? readDay(typed.until, today) : null;
+          const until = typed.until ? readDay(typed.until, today, from) : null;
           if (typed.until && !until) return again(typed.until);
           refused = await deps.db.setLeave(caller, team.id, from, until, typed.why);
         } else {
