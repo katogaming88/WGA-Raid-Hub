@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.331.0] - 2026-12-01
+
+### Project
+
+- Season catalog checklist and report (#1979). `docs/updating-fetch-items-for-new-tier.md` now opens with the new-season steps in order (season row, raid zone, raid loot, BoEs, dungeon loot, crafted gear, stats, tier tokens), each linked to its section. `node scripts/season-catalog-report.js MID3` reads the catalog and lists what looks missing after an import: raid bosses with no items, armor slots with no raid item, dungeon bosses with no gear, and items with no icon or stats. It writes nothing.
+
 ## [3.330.0] - 2026-12-01
 
 ### Backend
