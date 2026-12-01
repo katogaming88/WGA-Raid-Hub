@@ -555,6 +555,10 @@ function leaveWork(
         // The team has to be one of this server's, whatever the button says.
         const team = (await deps.db.teamsInServer(serverId)).find((t) => t.id === teamId);
         if (!team) return finish(deps, i, { content: UNKNOWN_TEAM });
+        // Leave is for someone with a character on the roster (#1985).
+        const member = await deps.db.member(caller, team.id);
+        if (!member) return finish(deps, i, { content: NO_PROFILE(deps.env.get('SITE_URL')) });
+        if (!member.players.some((p) => !p.archived)) return finish(deps, i, { content: NO_CHARACTER });
         const today = easternToday((deps.now ?? (() => new Date()))());
         let refused: string | null;
         if (typed) {
@@ -582,9 +586,20 @@ function leaveWork(
           if (!told) console.error('discord-interactions: leave failed:', refused);
           return finish(deps, i, { content: told ?? BROKE });
         }
-        const member = await deps.db.member(caller, team.id);
-        const leave = member ? current(await deps.db.leave(member.personId, team.id), today) : null;
-        await finish(deps, i, leaveMessage(team.id, team.name, leave, today, typed ? LEAVE_SAVED : LEAVE_ENDED));
+        // Saved: from here a failed read only loses the view, never says "try
+        // again", which would post to the officers twice (CodeRabbit on PR #1989).
+        const said = typed ? LEAVE_SAVED : LEAVE_ENDED;
+        const shown = await (async () => {
+          const member = await deps.db.member(caller, team.id);
+          return member ? current(await deps.db.leave(member.personId, team.id), today) : null;
+        })().then(
+          (leave) => leaveMessage(team.id, team.name, leave, today, said),
+          (err) => {
+            console.error('discord-interactions: leave saved, reading it back failed:', err);
+            return { content: said };
+          }
+        );
+        await finish(deps, i, shown);
       })
       .catch(async (err) => {
         console.error('discord-interactions: leave failed:', err);
@@ -729,6 +744,11 @@ const schedule: Run = async (deps, i, serverId, options) => {
 const leave: Run = async (deps, i, serverId, options) => {
   const on = await raiderOn(deps, i, serverId, options);
   if (!on) return;
+  // A membership with no character on the roster has no leave to set (#1985).
+  if (!on.member.players.some((p) => !p.archived)) {
+    await finish(deps, i, { content: NO_CHARACTER });
+    return;
+  }
   const today = easternToday((deps.now ?? (() => new Date()))());
   const row = current(await deps.db.leave(on.member.personId, on.team.id), today);
   await finish(deps, i, leaveMessage(on.team.id, on.team.name, row, today));

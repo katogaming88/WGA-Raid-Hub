@@ -18,6 +18,7 @@ import {
   PICK_TEAM,
   BROKE,
   type Member,
+  NO_CHARACTER,
   NO_INVITE,
   NO_PROFILE,
   NOT_ON_TEAM,
@@ -1278,7 +1279,7 @@ Deno.test('Change dates fills the pop-up from the button and the message it sits
   const values = (await res.json()).data.components.map(
     (r: { components: { value?: string }[] }) => r.components[0].value
   );
-  assertEquals(values, ['Oct 30', undefined, 'Surgery']);
+  assertEquals(values, ['2026-10-30', undefined, 'Surgery']);
 });
 
 Deno.test('the pop-up saves the leave as typed, for the account that sent it, and shows it', async () => {
@@ -1299,6 +1300,25 @@ Deno.test("the database's refusal reaches the raider in its own words", async ()
   const refusal = 'Leave you set yourself can start at most 7 days ago. Ask an officer to set an earlier start.';
   const { body } = await answer(popUp({ from: 'Oct 1', until: '', why: 'Moving' }), { leaveRefusal: refusal });
   assertEquals(body.content, refusal);
+});
+
+Deno.test('a raider with no character on the roster is refused, with nothing saved', async () => {
+  const noCharacter = { member: { ...KAT, players: [{ id: 1, nameRealm: 'Katorrí-Stormrage', archived: true }] } };
+  const shown = await answer(sub('raider', 'leave'), noCharacter);
+  assertEquals(shown.body.content, NO_CHARACTER);
+  const saved = await answer(popUp({ from: 'Nov 5', until: '', why: 'Moving' }), noCharacter);
+  assertEquals(saved.body.content, NO_CHARACTER);
+  assert(!saved.log.includes('db:setLeave'));
+});
+
+Deno.test('saved, but reading it back fails: still says saved, never "try again"', async () => {
+  const s = setup({}, [ok()]);
+  let reads = 0;
+  const member = s.deps.db.member;
+  s.deps.db.member = (...args) => (++reads > 1 ? Promise.reject(new Error('read failed')) : member(...args));
+  await handle(await signed(popUp({ from: 'Nov 5', until: '', why: 'Moving' })), s.deps);
+  await s.settle();
+  assertEquals(JSON.parse(s.calls[s.calls.length - 1].body!).content, LEAVE_SAVED);
 });
 
 Deno.test('End leave now ends it and says so', async () => {

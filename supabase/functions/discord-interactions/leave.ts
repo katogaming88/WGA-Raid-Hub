@@ -135,7 +135,8 @@ const field = (customId: string, label: string, opts: Record<string, unknown>) =
 });
 
 // The pop-up. Discord shows no hint under a field, so the examples are the
-// placeholders. Change dates fills in the dates and the reason it had. No
+// placeholders. Change dates fills in the dates (as 2026-12-03, so the year
+// stays what it was: CodeRabbit on PR #1989) and the reason it had. No
 // read may come before a pop-up, so it names no team.
 export function leaveModal(teamId: string, from = '', until = '', reason = '') {
   return {
@@ -147,14 +148,14 @@ export function leaveModal(teamId: string, from = '', until = '', reason = '') {
         required: true,
         max_length: 20,
         placeholder: 'Like Dec 3, 12/3 or 2026-12-03',
-        ...(from ? { value: shortDay(from) } : {})
+        ...(from ? { value: from } : {})
       }),
       field('until', "Until (leave empty if you don't know yet)", {
         style: 1,
         required: false,
         max_length: 20,
         placeholder: 'Like Dec 20',
-        ...(until ? { value: shortDay(until) } : {})
+        ...(until ? { value: until } : {})
       }),
       field('why', 'Why you are away', {
         style: 2,
@@ -167,8 +168,7 @@ export function leaveModal(teamId: string, from = '', until = '', reason = '') {
   };
 }
 
-export const BAD_DAY = (typed: string) =>
-  `Couldn't read "${typed}" as a date. Try Dec 3, 12/3 or 2026-12-03.`;
+export const BAD_DAY = (typed: string) => `Couldn't read "${typed}" as a date. Try Dec 3, 12/3 or 2026-12-03.`;
 export const LEAVE_SAVED = 'Saved. Officers are told.';
 export const LEAVE_ENDED = 'Your leave is ended; the next raid night counts as normal.';
 
