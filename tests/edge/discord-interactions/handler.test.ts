@@ -38,6 +38,13 @@ import type { NudgeCategory, WishlistSetupStatusRow } from '../../../supabase/fu
 import type { MissingSignups } from '../../../supabase/functions/discord-interactions/missing.ts';
 import type { Award, Signup } from '../../../supabase/functions/discord-interactions/raider.ts';
 import { VERSION } from '../../../supabase/functions/discord-interactions/version.ts';
+import {
+  BAD_DAY,
+  LEAVE_ENDED,
+  LEAVE_SAVED,
+  type Leave,
+  readDay
+} from '../../../supabase/functions/discord-interactions/leave.ts';
 import type { LineupDb } from '../../../supabase/functions/_shared/lineup-post.ts';
 import { recordingFetch } from '../_support/fetch.ts';
 import { CHANNEL, RAID, type SheetState, fakeSheets } from '../_support/sheets.ts';
@@ -119,6 +126,10 @@ type State = {
   rsvpRefusal?: string | null;
   // The coming season's roster and who signed up (#990); none open unless set.
   missing?: MissingSignups;
+  // The caller's leave (#1985); none unless set.
+  leave?: Leave | null;
+  // What discord_set_leave() / discord_end_leave() answer: null when saved.
+  leaveRefusal?: string | null;
 };
 
 const KAT: Member = {
@@ -186,6 +197,20 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
       log.push('db:setRsvp');
       saved.push(args);
       return Promise.resolve(state.rsvpRefusal ?? null);
+    },
+    leave(personId, teamId) {
+      log.push(`db:leave:${personId}:${teamId}`);
+      return Promise.resolve(state.leave ?? null);
+    },
+    setLeave(...args) {
+      log.push('db:setLeave');
+      saved.push(args);
+      return Promise.resolve(state.leaveRefusal ?? null);
+    },
+    endLeave(...args) {
+      log.push('db:endLeave');
+      saved.push(args);
+      return Promise.resolve(state.leaveRefusal ?? null);
     }
   };
   const rec = recordingFetch(discord);
@@ -913,6 +938,7 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
       '`/help` -- this message',
       '`/raider me` -- your wishlist, season signup and items received',
       '`/raider schedule` -- your next raid nights and your RSVP for each',
+      '`/raider leave` -- set, change or end your leave',
       "`/officer invite` -- post the team's invite link"
     ].join('\n')
   );
@@ -1150,4 +1176,138 @@ Deno.test('the reminder button after signups closed DMs nobody', async () => {
   assertEquals(calls.length, 1);
   assertEquals(recorded, []);
   assert(body.content.includes("aren't open"));
+});
+
+// -- /raider leave (#1985) ---------------------------------------------------------------
+
+// NOW is Nov 2 in Eastern time.
+const button = (customId: string, over: Record<string, unknown> = {}) => ({
+  ...command('x'),
+  type: 3,
+  member: { user: { id: KAT_DISCORD } },
+  data: { custom_id: customId },
+  ...over
+});
+const KAT_DISCORD = '500000000000000005';
+const popUp = (fields: Record<string, string>) => ({
+  ...command('x'),
+  type: 5,
+  member: { user: { id: KAT_DISCORD } },
+  data: {
+    custom_id: 'raider-leave-save:1',
+    components: Object.entries(fields).map(([custom_id, value]) => ({ type: 1, components: [{ custom_id, value }] }))
+  }
+});
+const ON_LEAVE: Leave = { startsOn: '2026-10-30', endsOn: '2026-11-20', reason: 'Surgery' };
+
+Deno.test('readDay reads the ways a raider types a date, and the nearest year when none is given', () => {
+  const today = '2026-12-01';
+  assertEquals(readDay('2026-12-03', today), '2026-12-03');
+  assertEquals(readDay('12/3', today), '2026-12-03');
+  assertEquals(readDay('12/3/27', today), '2027-12-03');
+  assertEquals(readDay('Dec 3', today), '2026-12-03');
+  assertEquals(readDay('december 3rd', today), '2026-12-03');
+  assertEquals(readDay('Dec 3, 2026', today), '2026-12-03');
+  assertEquals(readDay('Jan 5', today), '2027-01-05');
+  assertEquals(readDay('Nov 28', today), '2026-11-28');
+  for (const bad of ['next tuesday', 'Decmber 3', '2/30', '13/1', '', 'Dec']) assertEquals(readDay(bad, today), null);
+});
+
+Deno.test('/raider leave, not on leave: says so, with Set leave', async () => {
+  const { body, log } = await answer(sub('raider', 'leave'));
+  assert(log.includes('db:leave:3:1'));
+  assert(body.content.includes("You're not on leave with **Phoenix**"));
+  assertEquals(body.components[0].components[0].custom_id, 'raider-leave-set:1');
+});
+
+Deno.test('/raider leave, on leave: the dates and why, with Change dates and End leave now', async () => {
+  const { body } = await answer(sub('raider', 'leave'), { leave: ON_LEAVE });
+  assertEquals(body.embeds[0].title, 'On Extended Leave with Phoenix');
+  assertEquals(
+    body.embeds[0].fields.map((f: { value: string }) => f.value),
+    ['Oct 30 to Nov 20', 'Surgery']
+  );
+  assertEquals(
+    body.components[0].components.map((c: { label: string; custom_id: string }) => [c.label, c.custom_id]),
+    [
+      ['Change dates', 'raider-leave-edit:1:2026-10-30:2026-11-20'],
+      ['End leave now', 'raider-leave-end:1']
+    ]
+  );
+});
+
+Deno.test('/raider leave, leave that ended: reads as none', async () => {
+  const { body } = await answer(sub('raider', 'leave'), { leave: { ...ON_LEAVE, endsOn: '2026-11-01' } });
+  assertEquals(body.components[0].components[0].label, 'Set leave');
+});
+
+Deno.test('Set leave opens the pop-up at once, with no read', async () => {
+  const { deps, log } = setup();
+  const res = await handle(await signed(button('raider-leave-set:1')), deps);
+  const json = await res.json();
+  assertEquals(json.type, 9);
+  assertEquals(json.data.custom_id, 'raider-leave-save:1');
+  assertEquals(
+    json.data.components.map((r: { components: { custom_id: string; required: boolean }[] }) => [
+      r.components[0].custom_id,
+      r.components[0].required
+    ]),
+    [
+      ['from', true],
+      ['until', false],
+      ['why', true]
+    ]
+  );
+  assertEquals(log, []);
+});
+
+Deno.test('Change dates fills the pop-up from the button and the message it sits on', async () => {
+  const { deps } = setup();
+  const message = {
+    id: 'm1',
+    embeds: [
+      {
+        fields: [
+          { name: 'Away', value: 'x' },
+          { name: 'Why', value: 'Surgery' }
+        ]
+      }
+    ]
+  };
+  const res = await handle(await signed(button('raider-leave-edit:1:2026-10-30:', { message })), deps);
+  const values = (await res.json()).data.components.map(
+    (r: { components: { value?: string }[] }) => r.components[0].value
+  );
+  assertEquals(values, ['Oct 30', undefined, 'Surgery']);
+});
+
+Deno.test('the pop-up saves the leave as typed, for the account that sent it, and shows it', async () => {
+  const { body, saved } = await answer(popUp({ from: 'Nov 5', until: '12/1', why: 'Moving' }), { leave: ON_LEAVE });
+  assertEquals(saved, [[KAT_DISCORD, 1, '2026-11-05', '2026-12-01', 'Moving']]);
+  assertEquals(body.content, LEAVE_SAVED);
+  assertEquals(body.embeds[0].title, 'On Extended Leave with Phoenix');
+});
+
+Deno.test('the pop-up with a date it cannot read asks again and saves nothing', async () => {
+  const { body, log } = await answer(popUp({ from: 'next tuesday', until: '', why: 'Moving' }));
+  assertEquals(body.content, BAD_DAY('next tuesday'));
+  assert(!log.includes('db:setLeave'));
+});
+
+Deno.test("the database's refusal reaches the raider in its own words", async () => {
+  const refusal = 'Leave you set yourself can start at most 7 days ago. Ask an officer to set an earlier start.';
+  const { body } = await answer(popUp({ from: 'Oct 1', until: '', why: 'Moving' }), { leaveRefusal: refusal });
+  assertEquals(body.content, refusal);
+});
+
+Deno.test('End leave now ends it and says so', async () => {
+  const { body, saved } = await answer(button('raider-leave-end:1'));
+  assertEquals(saved, [[KAT_DISCORD, 1]]);
+  assert(body.content.startsWith(LEAVE_ENDED));
+});
+
+Deno.test("a leave button for a team that is not this server's is refused", async () => {
+  const { body, log } = await answer(button('raider-leave-end:2'));
+  assertEquals(body.content, UNKNOWN_TEAM);
+  assert(!log.includes('db:endLeave'));
 });

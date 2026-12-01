@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.330.0] - 2026-12-01
+
+### Backend
+
+- Leave from Discord (#1985). `discord_set_leave()` and `discord_end_leave()` set, change or end a raider's own leave by their Discord account, for the bot only, with the same rules as the site: the reason required, the start at most 7 days back, the nights filled, the audit log and the officer-channel post. The rules moved into two inner functions, `save_team_leave()` and `stop_team_leave()`, which the site's `set_team_leave()` and `end_team_leave()` now call too, so both paths share them; the site behaves as before.
+
+### Functions
+
+- `discord-interactions`: `/raider leave` shows the raider their leave, only to them, with **Set leave**, or **Change dates** and **End leave now**. Set leave and Change dates open a pop-up (From, Until, Why) that reads dates the way people type them: Dec 3, 12/3, 2026-12-03. `/help` lists it (#1985).
+
+### Project
+
+- Tests for it, the decision log, RLS.md, and time log rows for #1985 and the rest of #1860.
+
 ## [3.329.0] - 2026-12-01
 
 ### Backend

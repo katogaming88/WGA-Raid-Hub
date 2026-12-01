@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 77 h 29 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 78 h 39 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **253 h 8 m** |             |
+| **All revamp work**                | **254 h 18 m** |             |
 
 ### By area
 
@@ -31,7 +31,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Tester fixes | Phase 2 | 7 h 11 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
-| Attendance on its own | Phase 2 | 6 h 35 m | ~3 h 10 m |
+| Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 35 h 56 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
@@ -993,6 +993,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:14-12:28 AM | PR #1982 (#1935): preflight on a fresh seed (the cron test taught the new job), the PR, five screenshots on real data | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1935) | 14 m | build | 36,200 | |
 | 11:03-11:46 AM | PR #1982 (#1935), the rest: the My recruits test pinned to a fixed clock (it failed in the first hours of a month); CodeRabbit's two comments (each boss's rows replaced in one transaction, the team plan row locked); the fresh-agent review (the backup guide's coverage map, a guild officer in both refusal tests); the schema docs job rerun after a GitHub download hiccup; merge, cleanup, #1487 | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1935) | 43 m | build, Kat review | 130,900 | |
 | 11:50 AM-12:35 PM | #1860: leave on the profile, mocked up on the real profile and roster and redone four times with Kat (no approval, Extended Leave only, a required reason with US examples, a post every time); team_leave and two functions that fill and put back Absent? nights, the hourly refresh filling leave, the officer-channel post, the profile section and roster text, Medical Leave out of the new app's pickers; #1985 (`/raider leave`) and #1986 (the Medical Leave conversion at the switch) filed; database, function and app tests, docs, stamp 3.329.0, changelog, these rows | Phase 2: Before the new site goes live / Attendance on its own (#1860) | 45 m | build, Kat decisions | 276,200 | PR, screenshots, review and merge not yet counted. |
+| 12:35-1:18 PM | PR #1987 (#1860), the rest: the PR screenshots on Katorrí's real profile; CodeRabbit's two comments (new leave after ended leave keeps the old nights; officers acting on the leader's leave declined, Kat's standing rule); the fresh-agent review (who reads leave now matches who changes it, the 7-day limit on a raider's own start, Kat's call; RSVP-filled nights fill too; the reason out of the audit log; missing refusal tests); the rule-shape CI failure; merge, cleanup, #1487 | Phase 2: Before the new site goes live / Attendance on its own (#1860) | 43 m | build, Kat decision and review | 106,000 | |
+| 1:21-1:48 PM | #1985: `/raider leave` in Discord; two mockups drawn in Discord's look (Kat picked the pop-up and buttons); the leave rules moved into two inner functions the site and the bot share, `discord_set_leave()` and `discord_end_leave()`, the command, buttons, pop-up and a date reader, function and database tests, docs, stamp 3.330.0, changelog, these rows | Phase 2: Before the new site goes live / Attendance on its own (#1985) | 27 m | build, Kat decision | 125,200 | PR, screenshots, review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

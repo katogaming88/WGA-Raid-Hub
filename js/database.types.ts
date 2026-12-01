@@ -6888,6 +6888,20 @@ export type Database = {
         }
         Returns: number
       }
+      discord_end_leave: {
+        Args: { p_discord_id: string; p_team_id: number }
+        Returns: undefined
+      }
+      discord_set_leave: {
+        Args: {
+          p_discord_id: string
+          p_ends_on: string
+          p_reason: string
+          p_starts_on: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       discord_set_rsvp: {
         Args: {
           p_discord_id: string
@@ -7481,6 +7495,18 @@ export type Database = {
         }
         Returns: number
       }
+      save_team_leave: {
+        Args: {
+          p_actor_person: number
+          p_actor_uid: string
+          p_ends_on: string
+          p_manager: boolean
+          p_reason: string
+          p_starts_on: string
+          p_team_member_id: number
+        }
+        Returns: undefined
+      }
       save_team_recruiting: {
         Args: { p_changes: Json; p_team_id: number }
         Returns: undefined
@@ -7780,6 +7806,15 @@ export type Database = {
       start_recruit_trial: {
         Args: { p_application_id: number }
         Returns: number
+      }
+      stop_team_leave: {
+        Args: {
+          p_actor_person: number
+          p_actor_uid: string
+          p_manager: boolean
+          p_team_member_id: number
+        }
+        Returns: undefined
       }
       submit_bis_link: {
         Args: {
