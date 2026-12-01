@@ -323,6 +323,7 @@ export const TEAM_PAGES: Record<string, string> = {
   'audit/dungeons': 'Audit: dungeons',
   'audit/crests': 'Audit: crests',
   calendar: 'Calendar',
+  'calendar/mplus': 'M+ groups',
   loot: 'Loot history',
   me: 'My profile',
   // Linked from Guild home's team cards; the page itself is still to come.

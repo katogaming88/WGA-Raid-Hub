@@ -4284,3 +4284,23 @@ Shipped: `20261130163153_rsvp_answers_per_team.sql`.
 **Tentative's no-show setting (#1846) is hidden, not cleared.** With Tentative off, the setting page stops showing "Said Tentative, then wasn't in the log". Its saved value stays, so turning Tentative back on restores it.
 
 [Full discussion -> #1932](https://github.com/katogaming88/WGA-Raid-Hub/issues/1932).
+
+## #1529 -- M+ Groups
+
+Shipped: `20261130181613_mplus_groups.sql`.
+
+**A group and who is in it are two tables.** `mplus_groups` is one row per group (team, leader, start, dungeon, key range, places wanted, armor type, note). `mplus_group_members` is one row per group and character. The leader's own character is a member row, so "who is in it" is one list. A request is a member row too, with status `requested`; the leader's answer makes it `member` or `declined`. Keeping the declined row, not deleting it, is what lets the raider see the answer, and a declined raider may ask again.
+
+**The places wanted are stored; the places taken are counted.** `need_tank`, `need_healer` and `need_dps` hold what the leader still wanted beside themselves, at most 4 in all (five in a group). The page counts off the members who have taken each, so a member who leaves opens their place again and nothing has to be put back. A group is full at five members, checked under a row lock (`for update` on the group) so two accepts at once cannot make a sixth.
+
+**Six functions are the only writes.** Start, ask, answer, add, remove and delete, all SECURITY DEFINER and all taking who is acting from `auth.uid()` through `is_own_player()`. The tables grant `select` and nothing else. Anyone on the team can start a group or ask, bench and trial characters included; the leader (the owner of the leader's character) answers, adds and removes.
+
+**Who may delete.** The leader, an officer with `edit_schedule` on the team (the Calendar's own permission, so a team's grid decides it), or a site admin. The issue says "that team's officers"; tying it to the permission, not the rank, follows how the rest of the Calendar is governed (#1646). An officer may delete the team leader's group too: officers may change anyone's status, the limits being team settings and removing the leader from the team (Kat, 2026-11-30), and a group is neither. A delete by anyone but the leader is written to the audit log, so who cleared it is on record.
+
+**A season's dungeon list is a table** (Kat, 2026-11-30): `season_mplus_dungeons`, one row per season and dungeon, filled by the migration that adds a season (Midnight Season 2's eight here). `mplus_dungeons` holds all 87 dungeons ever, which cannot say which are in this season. The form offers the current season's, plus Any.
+
+**Past groups are kept.** Nothing deletes a group at its start; the page lists only those that have not started. A group is a few small rows, and keeping them leaves room for a history later.
+
+**Not here:** the Discord reminders, the new-group post and `/mplus start` and `/mplus find` are #1889.
+
+[Full discussion -> #1529](https://github.com/katogaming88/WGA-Raid-Hub/issues/1529).

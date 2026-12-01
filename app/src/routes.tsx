@@ -5,6 +5,7 @@ import { MyProfilePage, PlayerProfilePage } from './profile/ProfilePage';
 import { AppShell } from './layout/AppShell';
 import { HomePage } from './home/HomePage';
 import { CalendarPage } from './calendar/CalendarPage';
+import { MplusPage } from './mplus/MplusPage';
 import { BossGroupsPage } from './calendar/BossGroupsPage';
 import { AttendanceManagePage } from './attendance/AttendanceManagePage';
 import { BenchFairnessPage, LootFairnessPage } from './reports/FairnessPages';
@@ -70,6 +71,7 @@ const BUILT_PAGES: Record<string, ReactElement> = {
   'audit/dungeons': <AuditPage tab="dungeons" />,
   'audit/crests': <AuditPage tab="crests" />,
   calendar: <CalendarPage />,
+  'calendar/mplus': <MplusPage />,
   me: <MyProfilePage />,
   'officer/priority': <PriorityPage />,
   'officer/import': <ImportLootPage />,

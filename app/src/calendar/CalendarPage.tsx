@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
-import { formatInstant, localTimeZoneNote, monthLabel } from '../lib/dates';
+import { formatInstant, formatInstantTime, localTimeZoneNote, monthLabel } from '../lib/dates';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { useStatus } from '../components/Status';
@@ -12,6 +12,9 @@ import { bothQueries } from '../data/query';
 import { useTouchScreen } from '../lib/device';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
+import { CalendarTabs } from '../mplus/MplusPage';
+import { keyLabel, localDateOf, upcoming, type GroupRow } from '../mplus/mplus';
+import { useMplusGroups } from '../mplus/useMplus';
 import { isoDate, WEEKDAYS } from './nights';
 import {
   ago,
@@ -154,6 +157,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
   const viewer = useViewer(roster.data);
   const answers = useAnswers(team.id, from, to, viewer.access, viewer.ready);
   const page = bothQueries(bothQueries(schedule, changes), bothQueries(roster, answers));
+  // M+ groups on their dates (#1529): a failed read leaves the raid nights as they were.
+  const mplus = useMplusGroups(team.id);
   const label = monthLabel(year, month);
   const prev = new Date(year, month - 1, 1);
   const next = new Date(year, month + 1, 1);
@@ -205,6 +210,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
         </nav>
       </div>
 
+      <CalendarTabs current="nights" />
+
       {officerTools && editing && <ScheduleEditor id={editorId} onClose={() => setEditing(false)} />}
 
       <DataState query={page} label="the calendar">
@@ -217,6 +224,7 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
             viewer={viewer}
             players={players}
             answers={rows}
+            groups={mplus.data?.groups ?? []}
             {...nightsBetween(weekly.rules, dayChanges.changes, from, to, weekly.teamDefault, dayChanges.titles)}
           />
         )}
@@ -233,6 +241,7 @@ function Month({
   viewer,
   players,
   answers,
+  groups,
   nights,
   cancelled
 }: {
@@ -243,6 +252,7 @@ function Month({
   viewer: Viewer;
   players: PlayerRow[];
   answers: Answer[];
+  groups: GroupRow[];
   nights: RaidNight[];
   cancelled: CancelledNight[];
 }) {
@@ -258,14 +268,36 @@ function Month({
         )
       : null;
 
-  type Entry = { date: string; night: RaidNight | null; cancelled: CancelledNight | null };
+  type Entry = { date: string; night: RaidNight | null; cancelled: CancelledNight | null; group: GroupRow | null };
+  // The M+ groups still to come, on the viewer's own date for their start (#1529).
+  const monthGroups = upcoming(groups, today).filter((g) => {
+    const date = localDateOf(g.starts_at);
+    return date >= isoDate(new Date(year, month, 1)) && date <= isoDate(new Date(year, month + 1, 0));
+  });
   const entries: Entry[] = [
-    ...nights.map((night) => ({ date: night.date, night, cancelled: null })),
-    ...cancelled.map((c) => ({ date: c.date, night: null, cancelled: c }))
-  ].sort((a, b) => a.date.localeCompare(b.date));
+    ...nights.map((night) => ({ date: night.date, night, cancelled: null, group: null })),
+    ...cancelled.map((c) => ({ date: c.date, night: null, cancelled: c, group: null })),
+    ...monthGroups.map((g) => ({ date: localDateOf(g.starts_at), night: null, cancelled: null, group: g }))
+  ].sort((a, b) => a.date.localeCompare(b.date) || (a.group ? 1 : 0) - (b.group ? 1 : 0));
   const nextUp = viewer.me ? nights.find((n) => n.date >= todayIso) : undefined;
 
   const chip = (entry: Entry) => {
+    if (entry.group) {
+      const g = entry.group;
+      return (
+        <Link
+          className="night-chip night-mplus"
+          to={`${base}/mplus#group-${g.id}`}
+          aria-label={`${shortDay(entry.date)}, M+ group, ${formatInstantTime(g.starts_at)}, ${keyLabel(g)}`}
+        >
+          <span className="night-chip-row">
+            <span className="night-title">M+ group</span>{' '}
+            <span className="night-time">{formatInstantTime(g.starts_at)}</span>
+          </span>{' '}
+          <span className="night-difficulty">{keyLabel(g)}</span>
+        </Link>
+      );
+    }
     if (entry.cancelled) {
       return (
         <Link
@@ -401,15 +433,18 @@ function Month({
                       {chip(e)}
                     </div>
                   ))}
-              {officerTools && d.inMonth && d.date >= todayIso && !entries.some((e) => e.date === d.date) && (
-                <Link
-                  className="month-day-add"
-                  to={`${base}?date=${d.date}`}
-                  aria-label={`Add a raid night on ${shortDay(d.date)}`}
-                >
-                  <Icon name="plus" size={14} />
-                </Link>
-              )}
+              {officerTools &&
+                d.inMonth &&
+                d.date >= todayIso &&
+                !entries.some((e) => e.date === d.date && !e.group) && (
+                  <Link
+                    className="month-day-add"
+                    to={`${base}?date=${d.date}`}
+                    aria-label={`Add a raid night on ${shortDay(d.date)}`}
+                  >
+                    <Icon name="plus" size={14} />
+                  </Link>
+                )}
             </div>
           ))}
         </div>
@@ -450,6 +485,10 @@ function Month({
         <li>
           <span className="legend-edge legend-extra" aria-hidden="true" />
           Extra night
+        </li>
+        <li>
+          <span className="legend-edge legend-mplus" aria-hidden="true" />
+          M+ group
         </li>
         {seesAnswers && (
           <>

@@ -126,6 +126,9 @@
 | [public.team_raid_fights](public.team_raid_fights.md) | 14 | Every Heroic and Mythic boss pull the progression sync reads for a team (#1470), alt runs included, one row per team, report and fight. Read by the team (its raiders, view_reports and attendance permissions) and site admins; the public reads the team's own raids' pulls through team_raid_pulls() (#1496). Written only by wcl-progression-sync. | BASE TABLE |
 | [public.welcome_back](public.welcome_back.md) | 10 |  | BASE TABLE |
 | [public.team_attendance_shares](public.team_attendance_shares.md) | 4 |  | BASE TABLE |
+| [public.season_mplus_dungeons](public.season_mplus_dungeons.md) | 2 | The Mythic+ dungeons in each season's pool (#1529), one row per season and dungeon. The group form offers these and Any. Never edited by a team: added to by the migration that adds a season. | BASE TABLE |
+| [public.mplus_groups](public.mplus_groups.md) | 14 | A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started. | BASE TABLE |
+| [public.mplus_group_members](public.mplus_group_members.md) | 6 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -446,6 +449,12 @@
 | public.set_team_attendance_shares | void | p_team_id integer, p_shares jsonb, p_mode text | FUNCTION |
 | public.rsvp_answer_off | bool | p_team_id integer, p_status text | FUNCTION |
 | public.set_team_rsvp_off | jsonb | p_team_id integer, p_off text[] | FUNCTION |
+| public.create_mplus_group | int4 | p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text | FUNCTION |
+| public.request_mplus_join | void | p_group_id integer, p_player_id integer, p_role text | FUNCTION |
+| public.answer_mplus_request | void | p_group_id integer, p_player_id integer, p_accept boolean | FUNCTION |
+| public.add_mplus_member | void | p_group_id integer, p_player_id integer, p_role text | FUNCTION |
+| public.remove_mplus_member | void | p_group_id integer, p_player_id integer | FUNCTION |
+| public.delete_mplus_group | void | p_group_id integer | FUNCTION |
 
 ## Enums
 
@@ -670,6 +679,13 @@ erDiagram
 "public.welcome_back" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 "public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.team_attendance_shares" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.season_mplus_dungeons" }o--|| "public.seasons" : "FOREIGN KEY (season) REFERENCES seasons(code)"
+"public.season_mplus_dungeons" }o--|| "public.mplus_dungeons" : "FOREIGN KEY (dungeon_id) REFERENCES mplus_dungeons(dungeon_id)"
+"public.mplus_groups" }o--|| "public.players" : "FOREIGN KEY (leader_player_id) REFERENCES players(id) ON DELETE CASCADE"
+"public.mplus_groups" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.mplus_groups" }o--o| "public.mplus_dungeons" : "FOREIGN KEY (dungeon_id) REFERENCES mplus_dungeons(dungeon_id)"
+"public.mplus_group_members" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
+"public.mplus_group_members" }o--|| "public.mplus_groups" : "FOREIGN KEY (group_id) REFERENCES mplus_groups(id) ON DELETE CASCADE"
 
 "public.attendance" {
   integer id
@@ -1943,6 +1959,34 @@ erDiagram
   date effective_from
   text status
   numeric_4_3_ share
+}
+"public.season_mplus_dungeons" {
+  text season FK
+  integer dungeon_id FK
+}
+"public.mplus_groups" {
+  integer id
+  integer team_id FK
+  integer leader_player_id FK
+  timestamp_with_time_zone starts_at
+  integer dungeon_id FK
+  smallint key_min
+  smallint key_max
+  smallint need_tank
+  smallint need_healer
+  smallint need_dps
+  text armor_type
+  text note
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
+}
+"public.mplus_group_members" {
+  integer group_id FK
+  integer player_id FK
+  text role
+  text status
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
 }
 ```
 

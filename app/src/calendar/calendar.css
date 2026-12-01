@@ -235,6 +235,12 @@ a.night-chip:hover {
   border-left-color: var(--good);
 }
 
+/* An M+ group (#1529): a dotted edge in the brand blue, not a raid night. */
+.night-mplus {
+  border-left-style: dotted;
+  border-left-color: var(--brand);
+}
+
 /* A past night steps back without fading its text below reading contrast. */
 .night-past {
   border-color: var(--border);
@@ -395,6 +401,10 @@ a.night-chip:hover {
 
 .legend-extra {
   border-left-color: var(--good);
+}
+
+.legend-mplus {
+  border-left: 3px dotted var(--brand);
 }
 
 /* The night page */

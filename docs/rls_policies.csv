@@ -92,6 +92,14 @@ mplus_exclusion_requests,Claude readers read mplus_exclusion_requests,claude_rea
 mplus_exclusion_requests,Officers read mplus_exclusion_requests,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('view_loot'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
 mplus_exclusion_requests,Officers update mplus_exclusion_requests,public,UPDATE,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('manage_loot'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),((team_id = ANY (( SELECT my_permission_team_ids('manage_loot'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin))
 mplus_exclusion_requests,Raiders read own mplus_exclusion_requests,public,SELECT,PERMISSIVE,(player_id = ANY (( SELECT my_active_player_ids() AS my_active_player_ids)::integer[])),
+mplus_group_members,Claude readers read mplus_group_members,claude_readers,SELECT,PERMISSIVE,true,
+mplus_group_members,Readers of the group read mplus_group_members,public,SELECT,PERMISSIVE,"(group_id IN ( SELECT g.id
+   FROM mplus_groups g))",
+mplus_groups,Claude readers read mplus_groups,claude_readers,SELECT,PERMISSIVE,true,
+mplus_groups,Officers read mplus_groups,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_officer_team_ids() AS my_officer_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
+mplus_groups,Team raiders read mplus_groups,public,SELECT,PERMISSIVE,"(team_id IN ( SELECT p.team_id
+   FROM players p
+  WHERE (p.id = ANY (( SELECT my_active_player_ids() AS my_active_player_ids)::integer[]))))",
 names,Claude readers read names,claude_readers,SELECT,PERMISSIVE,true,
 names,Officers write names,public,ALL,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('edit_roster'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),((team_id = ANY (( SELECT my_permission_team_ids('edit_roster'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin))
 names,Public read names,public,SELECT,PERMISSIVE,true,
@@ -203,6 +211,8 @@ season_enchants,Claude readers read season_enchants,claude_readers,SELECT,PERMIS
 season_enchants,Public read season_enchants,public,SELECT,PERMISSIVE,true,
 season_gems,Claude readers read season_gems,claude_readers,SELECT,PERMISSIVE,true,
 season_gems,Public read season_gems,public,SELECT,PERMISSIVE,true,
+season_mplus_dungeons,Claude readers read season_mplus_dungeons,claude_readers,SELECT,PERMISSIVE,true,
+season_mplus_dungeons,Public read season_mplus_dungeons,public,SELECT,PERMISSIVE,true,
 season_raid_bosses,Claude readers read season_raid_bosses,claude_readers,SELECT,PERMISSIVE,true,
 season_raid_bosses,Public read season_raid_bosses,public,SELECT,PERMISSIVE,true,
 season_signups,Claude readers read season_signups,claude_readers,SELECT,PERMISSIVE,true,
