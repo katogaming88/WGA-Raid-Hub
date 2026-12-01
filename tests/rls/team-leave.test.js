@@ -6,7 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { withTxn, seedPlayer, seedMember, OFFICER_T1, OFFICER_T2, RAIDER_T1, RAIDER_T2 } from './helpers.js';
 
 const RAIDER_T1_MEMBER = 3;
-const today = () => new Date(Date.now() - 5 * 3600_000).toISOString().slice(0, 10);
+// The Eastern day, as end_team_leave() reads it.
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
 const addDays = (iso, n) => {
   const d = new Date(`${iso}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
