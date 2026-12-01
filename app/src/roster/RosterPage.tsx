@@ -37,6 +37,10 @@ import { AccountsLine, QuickClaim } from './AccountsLine';
 import { ArchivedRoster } from './ArchivedRoster';
 import { NameRowActions } from './NameRowActions';
 import { NeedsALook } from './NeedsALook';
+import { LeaveTag, leaveByMember } from '../leave/LeaveTag';
+import type { Leave } from '../leave/useLeave';
+import { useTeamLeave } from '../leave/useLeave';
+import { easternToday } from '../lib/dates';
 import { ProjectedRoster } from './ProjectedRoster';
 import { PlayerSettingsProvider, SettingsRowButton, groupByClass } from './PlayerSettings';
 import { useClassSpecs } from '../characters/useMainSwaps';
@@ -334,6 +338,9 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
   const accountLinks = useAccountLinks(team.id, seesAccounts);
   // The watch-closely note on someone let back in (#1500), the same audience.
   const welcomeBack = useWelcomeBack(team.id, seesAccounts);
+  // Who is on leave (#1860), beside the raider for officers.
+  const teamLeave = useTeamLeave(team.id, officer);
+  const leaves = teamLeave.isSuccess ? leaveByMember(teamLeave.data, easternToday()) : null;
   // Quick Claim is for someone who holds no Name on the team yet; signed out,
   // that is unknown, and the link starts sign-in.
   const holdsName = ownMember !== undefined && names.some((n) => n.team_member_id === ownMember);
@@ -448,6 +455,7 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
                 noSpecRows={shownNoSpec}
                 accounts={accountLinks.data ?? null}
                 watchNotes={welcomeBack.data ?? null}
+                leaves={leaves}
                 quickClaim={!holdsName}
                 ownMember={ownMember}
               />
@@ -551,6 +559,7 @@ function RosterTable({
   noSpecRows = [],
   accounts = null,
   watchNotes = null,
+  leaves = null,
   quickClaim = false,
   ownMember
 }: {
@@ -574,6 +583,7 @@ function RosterTable({
   accounts?: Map<number, AccountLinks> | null;
   // Officers: who the guild let back in with a note to watch (#1500).
   watchNotes?: Map<number, WelcomeBackMark> | null;
+  leaves?: Map<number, Leave> | null;
   // Whether unclaimed rows offer Claim under the name.
   quickClaim?: boolean;
   // The signed-in person's membership on this team, for "+ Add" (#1464).
@@ -638,6 +648,7 @@ function RosterTable({
                       raider.teamMemberId != null ? (watchNotes?.get(raider.teamMemberId)?.watch_note ?? null) : null
                     }
                     quickClaim={quickClaim}
+                    leave={raider.teamMemberId != null ? (leaves?.get(raider.teamMemberId) ?? null) : null}
                   />
                   {showAlts &&
                     raiderAlts.map((alt) => (
@@ -692,7 +703,8 @@ function RosterRow({
   officer = false,
   links = null,
   watchNote = null,
-  quickClaim = false
+  quickClaim = false,
+  leave = null
 }: {
   raider: Raider;
   details: boolean;
@@ -710,6 +722,8 @@ function RosterRow({
   // A bare Name with a role guess sits in a role group (#1355) and gets
   // Claim under it like any other unclaimed Member.
   quickClaim?: boolean;
+  // This raider's leave, running or coming (#1860); officers only.
+  leave?: Leave | null;
 }) {
   const icon = specIcon(raider.className, raider.spec);
   const claimable = quickClaim && teamId !== undefined && raider.nameId != null && raider.teamMemberId == null;
@@ -769,6 +783,7 @@ function RosterRow({
                   {s}
                 </span>
               ))}
+              {leave && <LeaveTag leave={leave} />}
               {/* Officers: one click to this player's settings, never buried in
                   the menu, at the row's right end (Kat, 2026-10-07). */}
               {officer && raider.playerId !== null && (

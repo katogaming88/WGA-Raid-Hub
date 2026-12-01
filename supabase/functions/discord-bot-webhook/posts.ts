@@ -23,7 +23,7 @@ export type Kind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes';
 
 // The channel posts the queue carries (#962): discord_post_queue.action's
 // list, each with a builder below.
-export const QUEUED_ACTIONS = ['signup', 'addCharacter', 'selfreceived', 'bis', 'mplus', 'rsvp', 'mainswap'];
+export const QUEUED_ACTIONS = ['signup', 'addCharacter', 'selfreceived', 'bis', 'mplus', 'rsvp', 'mainswap', 'leave'];
 
 // Who may ask for each action (#959):
 //   cron     a scheduled job, by the optional-rsvp-reminders secret: its DM,
@@ -58,6 +58,9 @@ const field = (name: string, value: unknown, fallback: string, inline?: boolean)
   value: truncate(text(value) || fallback, EMBED_FIELD_VALUE_MAX),
   ...(inline ? { inline } : {})
 });
+// A date as "Dec 3", the way the site shows it.
+const day = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const when = (submittedAt: string): string => `<t:${Math.floor(new Date(submittedAt).getTime() / 1000)}:f>`;
 
 export function mentions(roleId: string | null): Message['allowed_mentions'] {
@@ -200,6 +203,33 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
           field('Notes', p.notes, '*(none)*')
         ],
         footer: { text: 'Approve or decline it on the Roster page' }
+      });
+    }
+    case 'leave': {
+      // #1860: leave set, changed or ended, by the raider or an officer.
+      const player = text(p.nameRealm);
+      const event = text(p.event);
+      const from = text(p.startsOn);
+      need(player, from, event);
+      const until = text(p.endsOn);
+      const range = until ? `${day(from)} to ${day(until)}` : `From ${day(from)}, no end date yet`;
+      const who = p.byOfficer === true ? 'An officer' : player;
+      const line =
+        event === 'ended'
+          ? `${who} ended ${p.byOfficer === true ? `${player}'s` : 'their'} Extended Leave.`
+          : `${who} ${event === 'changed' ? 'changed' : 'set'} Extended Leave${p.byOfficer === true ? ` for ${player}` : ''}.`;
+      return withPing(roleId, line, {
+        color: 0xd9a441,
+        title: event === 'ended' ? 'Leave Ended' : event === 'changed' ? 'Leave Changed' : 'Leave Set',
+        // The ping line only shows with a ping role; this says it either way.
+        description: line,
+        fields: [
+          field('Raider', player, ''),
+          ...(event === 'ended' ? [] : [field('Away', range, '')]),
+          field('Why', p.reason, '*(none)*'),
+          { name: 'Submitted At', value: when(submittedAt) }
+        ],
+        footer: { text: 'Raid nights in range fill in as Extended Leave' }
       });
     }
     case 'rsvp': {

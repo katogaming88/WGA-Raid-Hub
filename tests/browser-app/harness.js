@@ -315,6 +315,8 @@ export async function openApp(browser, port, state) {
     season_gems: [],
     season_raid_bosses: [],
     mplus_dungeons: [],
+    // Nobody on leave unless a state says so (#1860).
+    team_leave: [],
     ...state.tables
   };
 

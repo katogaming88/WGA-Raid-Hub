@@ -4320,3 +4320,23 @@ Shipped: `20261130235020_team_plan_boss_setups.sql`.
 **A boss's rows are replaced in one call.** The daily job calls `replace_boss_setups(boss, rows)`, which deletes and inserts in one transaction (CodeRabbit, PR #1982). Two separate calls would leave a boss with no chart until the next day if the insert failed.
 
 [Full discussion -> #1935](https://github.com/katogaming88/WGA-Raid-Hub/issues/1935).
+
+## #1860 -- leave a raider sets, and attendance that fills it in
+
+Shipped: `20261201122119_team_leave.sql`.
+
+**No approval** (Kat, 2026-12-01). Leave tells the officers someone will be away; it is not a request. `set_team_leave()` saves it at once, for the raider themselves or, for anyone, someone with the team's `attendance` permission. The officer channel gets a post every time leave is set, changed or ended, whoever did it.
+
+**Extended Leave only.** Medical Leave and Extended Leave counted the same, and the reason says why, so the new app offers only Extended Leave. The database still accepts Medical Leave until the switch, because the old site still offers it; #1986 converts the old nights and removes it then.
+
+**A reason is required**, up to 500 characters. It can be private (surgery), so `team_leave` is read only by the raider and the team's officers.
+
+**One row per membership.** Leave is per raider, not per character: it covers every character the membership has on the team. Setting leave again replaces the row; the audit log keeps what came before.
+
+**What fills in.** Only a night the log left as `WCL (Absent?)` with no status becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled.
+
+**Ending it** sets the end to yesterday, so tonight counts as normal, or drops leave that has not started.
+
+**Audit rows go straight into `audit_log`.** `write_audit_log()` refuses anyone without an officer permission, and a raider sets their own leave.
+
+[Full discussion -> #1860](https://github.com/katogaming88/WGA-Raid-Hub/issues/1860).

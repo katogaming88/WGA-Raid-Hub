@@ -4916,6 +4916,61 @@ export type Database = {
           },
         ]
       }
+      team_leave: {
+        Row: {
+          ends_on: string | null
+          id: number
+          reason: string
+          set_by: number | null
+          starts_on: string
+          team_id: number
+          team_member_id: number
+          updated_at: string
+        }
+        Insert: {
+          ends_on?: string | null
+          id?: never
+          reason: string
+          set_by?: number | null
+          starts_on: string
+          team_id: number
+          team_member_id: number
+          updated_at?: string
+        }
+        Update: {
+          ends_on?: string | null
+          id?: never
+          reason?: string
+          set_by?: number | null
+          starts_on?: string
+          team_id?: number
+          team_member_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_leave_set_by_fkey"
+            columns: ["set_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_leave_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_leave_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_lineup_posts: {
         Row: {
           channel_id: string | null
@@ -6850,6 +6905,7 @@ export type Database = {
           player_id: number
         }[]
       }
+      end_team_leave: { Args: { p_team_member_id: number }; Returns: undefined }
       extend_recruit_trial: {
         Args: { p_application_id: number; p_reason: string }
         Returns: string
@@ -7608,6 +7664,15 @@ export type Database = {
       }
       set_team_discord_server: {
         Args: { p_server_id: string; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_leave: {
+        Args: {
+          p_ends_on: string
+          p_reason: string
+          p_starts_on: string
+          p_team_member_id: number
+        }
         Returns: undefined
       }
       set_team_officer_bios: {
