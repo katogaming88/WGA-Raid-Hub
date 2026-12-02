@@ -455,6 +455,17 @@ describe('Profile page', () => {
     await waitFor(() => expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument());
   });
 
+  it('lists your linked Sync apps when you have no character on the team', async () => {
+    const base = profileHandlers(person('raider', null));
+    const rpc = vi.fn((name: string, args: Record<string, unknown>) =>
+      name === 'my_sync_devices'
+        ? { data: [{ id: 5, name: 'KATO', system: 'Windows', linked_at: '2026-12-01T20:00:00Z', last_used_at: null }] }
+        : base.rpc!(name, args)
+    );
+    renderApp('/g/wga/t/phoenix/me', { ...base, rpc });
+    expect(await screen.findByRole('heading', { name: 'Linked devices' })).toBeInTheDocument();
+  });
+
   it('shows no Linked devices card when none is linked', async () => {
     renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11)));
     await screen.findByRole('heading', { level: 1, name: 'Raz' });

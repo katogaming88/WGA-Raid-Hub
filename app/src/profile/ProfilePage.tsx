@@ -63,11 +63,12 @@ export const PROFILE_TABS = [
 type Tab = (typeof PROFILE_TABS)[number];
 type TabKey = Tab['key'];
 
-function Closed({ children }: { children: ReactNode }) {
+function Closed({ children, after }: { children: ReactNode; after?: ReactNode }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Profile</h1>
       <div className="card placeholder">{children}</div>
+      {after}
     </section>
   );
 }
@@ -112,8 +113,10 @@ export function MyProfilePage() {
     return <ProjectedProfile teamId={team.id} signup={projected} base={base} rosterPlayer={null} />;
   if (!own) {
     const membership = access.data.teams.find((t) => t.teamId === team.id);
+    // Linked devices are the account's, so an officer with no character on the
+    // team still sees theirs (#1452).
     return (
-      <Closed>
+      <Closed after={<LinkedDevicesCard />}>
         {membership ? (
           <NoCharacterCard teamMemberId={membership.teamMemberId} />
         ) : (

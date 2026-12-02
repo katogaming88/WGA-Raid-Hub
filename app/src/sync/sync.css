@@ -50,3 +50,8 @@
 .linked-devices li + li {
   border-top: 1px solid var(--border);
 }
+
+/* Under the no-character card on your own profile (#1452). */
+.placeholder + .profile-card {
+  margin-top: var(--space-4);
+}
