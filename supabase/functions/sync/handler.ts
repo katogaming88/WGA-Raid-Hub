@@ -18,8 +18,15 @@
 //   the key may not act for, or one the database refuses (a rank that changed
 //   since the key was checked, or a rank that can't view loot); 401 as above.
 //
-// Later actions (uploads) check the key the same way, through access(). Keys
-// and codes are never logged.
+// - { action: 'upload', data } with the X-Sync-Key header (#1998): what the
+//   addon saved in the game, for the Sync app to send after a logout. data is
+//   { characters, guildData } as the addon keeps them in its saved file. Hands
+//   them to upload_game_data() for the key's person and answers { written,
+//   refused } (the characters it wrote, and the ones it refused). 400 when data
+//   is not an object; 413 when it is too big, so the Sync app does not retry it.
+//
+// Later actions (the loot history) check the key the same way, through
+// access(). Keys and codes are never logged.
 import { VERSION } from './version.ts';
 
 export type Access = { device_id: number; person_id: number; teams: Array<{ id: number; name: string }> };
@@ -27,6 +34,8 @@ export type Access = { device_id: number; person_id: number; teams: Array<{ id: 
 export interface SyncDb {
   redeem(code: string, verifier: string): Promise<{ key?: string; error?: string }>;
   access(key: string): Promise<Access | null>;
+  /** What the addon saved in the game, written for the person the key belongs to (#1998): { written, refused }. */
+  upload(personId: number, data: Record<string, unknown>): Promise<unknown>;
   /**
    * A team's priority export, built for the person the key belongs to (#1996).
    * Null when the database refuses the person for the team (a rank changed since
@@ -36,6 +45,11 @@ export interface SyncDb {
 }
 
 export type Deps = { db: SyncDb };
+
+// upload_game_data() refuses more than 2,000,000 characters of the jsonb's own text, which has a space after every
+// colon and comma, so compact JSON can grow by up to a half or more in the database. These stay well inside it.
+export const MAX_UPLOAD_BYTES = 1_000_000;
+const MAX_BODY_BYTES = MAX_UPLOAD_BYTES + 100_000;
 
 const CORS_HEADERS = {
   'Content-Type': 'application/json',
@@ -47,7 +61,9 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
-  let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown };
+  // Said before the body is read, so an oversized upload is not parsed at all.
+  if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) return reply({ error: 'too_large' }, 413);
+  let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown; data?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -75,6 +91,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!access.teams.some((t) => t.id === teamId)) return reply({ error: 'forbidden' }, 403);
       const data = await deps.db.exportFor(access.person_id, teamId);
       return data === null ? reply({ error: 'forbidden' }, 403) : reply(data);
+    }
+    if (body?.action === 'upload') {
+      const data = body.data;
+      if (typeof data !== 'object' || data === null || Array.isArray(data)) return reply({ error: 'bad_request' }, 400);
+      if (new TextEncoder().encode(JSON.stringify(data)).length > MAX_UPLOAD_BYTES)
+        return reply({ error: 'too_large' }, 413);
+      return reply(await deps.db.upload(access.person_id, data as Record<string, unknown>));
     }
     return reply({ error: 'unknown_action' }, 400);
   } catch (err) {

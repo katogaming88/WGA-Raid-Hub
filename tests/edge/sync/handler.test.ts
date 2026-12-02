@@ -1,18 +1,24 @@
 // sync's handler against a fake database: the link trade, the key check on
 // every other call, and nothing answered without a linked key.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { type Access, type SyncDb, handle } from '../../../supabase/functions/sync/handler.ts';
+import { type Access, MAX_UPLOAD_BYTES, type SyncDb, handle } from '../../../supabase/functions/sync/handler.ts';
 import { VERSION } from '../../../supabase/functions/sync/version.ts';
 
 const URL = 'http://edge.test/functions/v1/sync';
 const ACCESS: Access = { device_id: 7, person_id: 42, teams: [{ id: 1, name: 'Phoenix' }] };
 
-function fakeDb(): SyncDb & { redeemed: string[][]; exported: number[][] } {
+function fakeDb(): SyncDb & { redeemed: string[][]; exported: number[][]; uploaded: Array<[number, unknown]> } {
   const redeemed: string[][] = [];
   const exported: number[][] = [];
+  const uploaded: Array<[number, unknown]> = [];
   return {
     redeemed,
     exported,
+    uploaded,
+    upload(personId, data) {
+      uploaded.push([personId, data]);
+      return Promise.resolve({ written: ['Kato-Stormrage'], refused: [] });
+    },
     exportFor(personId, teamId) {
       exported.push([personId, teamId]);
       return Promise.resolve({ formatVersion: 1, teamId });
@@ -95,6 +101,60 @@ Deno.test('any other export failure is a server error, never data', async () => 
   const db = fakeDb();
   db.exportFor = () => Promise.reject(new Error('connection lost'));
   const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [500, { error: 'server' }]);
+});
+
+Deno.test(
+  'upload hands the saved data to the person the key belongs to and answers what was written and refused',
+  async () => {
+    const db = fakeDb();
+    const data = { characters: { 'Kato-Stormrage': { sparks: { seenAt: 1, data: 2 } } }, guildData: {} };
+    const res = await handle(post({ action: 'upload', data }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [200, { written: ['Kato-Stormrage'], refused: [] }]);
+    assertEquals(db.uploaded, [[42, data]]);
+  }
+);
+
+Deno.test('upload refuses an unlinked key and data that is not an object', async () => {
+  const db = fakeDb();
+  let res = await handle(post({ action: 'upload', data: {} }, { 'X-Sync-Key': 'wgas_unlinked' }), { db });
+  assertEquals([res.status, await res.json()], [401, { error: 'unlinked' }]);
+  for (const data of [undefined, null, 'text', 5, [1, 2]]) {
+    res = await handle(post({ action: 'upload', data }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [400, { error: 'bad_request' }]);
+  }
+  assertEquals(db.uploaded, []);
+});
+
+Deno.test(
+  'upload answers 413 for data over the limit, by size and by Content-Length, without calling the database',
+  async () => {
+    const db = fakeDb();
+    const big = { characters: { 'Kato-Stormrage': { note: 'x'.repeat(MAX_UPLOAD_BYTES) } } };
+    let res = await handle(post({ action: 'upload', data: big }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [413, { error: 'too_large' }]);
+    // Said before the body is read at all.
+    res = await handle(
+      post({ action: 'upload', data: {} }, { 'X-Sync-Key': 'wgas_good', 'Content-Length': '5000000' }),
+      { db }
+    );
+    assertEquals([res.status, await res.json()], [413, { error: 'too_large' }]);
+    assertEquals(db.uploaded, []);
+  }
+);
+
+Deno.test('upload just under the limit goes through', async () => {
+  const db = fakeDb();
+  const data = { characters: { 'Kato-Stormrage': { note: 'x'.repeat(MAX_UPLOAD_BYTES - 200) } } };
+  const res = await handle(post({ action: 'upload', data }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals(res.status, 200);
+  assertEquals(db.uploaded.length, 1);
+});
+
+Deno.test('a database failure on upload is a server error the Sync app retries', async () => {
+  const db = fakeDb();
+  db.upload = () => Promise.reject(new Error('connection lost'));
+  const res = await handle(post({ action: 'upload', data: {} }, { 'X-Sync-Key': 'wgas_good' }), { db });
   assertEquals([res.status, await res.json()], [500, { error: 'server' }]);
 });
 

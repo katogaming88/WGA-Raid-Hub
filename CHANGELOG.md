@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.337.0] - 2026-12-02
+
+### Functions
+
+- `sync`: a new `upload` action (#1998), `{ action: 'upload', data }` with the device key. `data` is the `{ characters, guildData }` the addon keeps in its saved file; the function hands it to `upload_game_data()` for the key's person and answers `{ written, refused }`. 400 when `data` is not an object, 413 when it is over about 1 MB (said before the body is read), so the Sync app can tell "too big" from "site down". No database change. It is the site's half of [sync #2](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/2).
+
+### Project
+
+- Time log rows for #1996's review and merge, sync #3, and #1998.
+
 ## [3.336.0] - 2026-12-02
 
 ### Backend
