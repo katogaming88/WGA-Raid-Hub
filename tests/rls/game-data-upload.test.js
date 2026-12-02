@@ -105,6 +105,37 @@ describe('upload_game_data', () => {
     });
   });
 
+  it('files a value under the week it was last checked, even when it has not changed since', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const service = asRole('service_role', null);
+      const { epoch, tuesday } = lastWeek();
+      const old = epoch - 14 * 86400;
+      const data = { crests: { seenAt: old, checkedAt: epoch, data: [{ track: 'Myth', id: 3446, quantity: 7 }] } };
+      await service('select public.upload_game_data($1, $2)', [
+        await personOf(q, OFFICER_T1),
+        { guildData: { 'Seedraider-Illidan': { receivedAt: epoch, data } } }
+      ]);
+      expect((await rowOf(q, 'Seedraider-Illidan', tuesday)).game_crests.data[0].quantity).toBe(7);
+    });
+  });
+
+  it('does not report an upload that changes nothing as written', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const service = asRole('service_role', null);
+      const officer = await personOf(q, OFFICER_T1);
+      const { epoch } = lastWeek();
+      const send = async (seen) =>
+        (
+          await service('select public.upload_game_data($1, $2) as r', [
+            officer,
+            { guildData: { 'Seedraider-Illidan': { receivedAt: seen, data: parts(seen) } } }
+          ])
+        ).rows[0].r.written;
+      expect(await send(epoch)).toEqual(['Seedraider-Illidan']);
+      expect(await send(epoch - 3600)).toEqual([]);
+    });
+  });
+
   it('skips a time the database cannot hold, and still writes the rest', async () => {
     await withTxn(async ({ q, asRole }) => {
       const service = asRole('service_role', null);

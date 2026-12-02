@@ -5,7 +5,7 @@
 CREATE OR REPLACE FUNCTION public.game_part_newer(p_old jsonb, p_new jsonb)
  RETURNS jsonb
  LANGUAGE sql
- IMMUTABLE
+ STABLE
  SET search_path TO 'public'
 AS $function$
   select case

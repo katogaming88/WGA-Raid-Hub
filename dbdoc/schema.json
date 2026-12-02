@@ -13974,7 +13974,7 @@
           "name": "game_vault",
           "type": "jsonb",
           "nullable": true,
-          "comment": "The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present."
+          "comment": "The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's record (slots, items offered, the pick or currency). Filed under the week the game showed it: the items offered after a reset were earned the week before, so they set the previous week's vault, which is worked out, when present."
         },
         {
           "name": "game_crests",

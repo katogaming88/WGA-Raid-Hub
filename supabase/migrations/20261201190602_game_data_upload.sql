@@ -32,7 +32,7 @@ alter table public.character_weeks
   add column game_bonus_rolls jsonb;
 
 comment on column public.character_weeks.game_vault is
-  'The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon''s record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present.';
+  'The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon''s record (slots, items offered, the pick or currency). Filed under the week the game showed it: the items offered after a reset were earned the week before, so they set the previous week''s vault, which is worked out, when present.';
 comment on column public.character_weeks.game_crests is
   'Crests on hand per track, from the game (#1440): {seen_at, relayed, uploaded_by, data}, data the addon''s list of {track, id, quantity, totalEarned}.';
 comment on column public.character_weeks.game_upgrade_caps is
@@ -46,7 +46,7 @@ comment on column public.character_weeks.game_bonus_rolls is
 create function public.game_part_newer(p_old jsonb, p_new jsonb)
 returns jsonb
 language sql
-immutable
+stable
 set search_path = public
 as $$
   select case
@@ -123,9 +123,15 @@ begin
     -- seen more than a day ahead or 60 days back is skipped.
     with parts as (
       select 'vault' as part, v_char.parts -> 'vault' as data, v_char.parts #> '{vault,seenAt}' as seen
-      union all select 'crests', v_char.parts #> '{crests,data}', v_char.parts #> '{crests,seenAt}'
-      union all select 'upgradeCaps', v_char.parts #> '{upgradeCaps,data}', v_char.parts #> '{upgradeCaps,seenAt}'
-      union all select 'sparks', v_char.parts #> '{sparks,data}', v_char.parts #> '{sparks,seenAt}'
+      -- These three keep seenAt for when the value last changed, and from
+      -- addon 1.0.0-beta.8 checkedAt for when it was last read (Kat,
+      -- 2026-12-01), so an unchanged value still lands on this week's row.
+      union all select 'crests', v_char.parts #> '{crests,data}',
+        coalesce(v_char.parts #> '{crests,checkedAt}', v_char.parts #> '{crests,seenAt}')
+      union all select 'upgradeCaps', v_char.parts #> '{upgradeCaps,data}',
+        coalesce(v_char.parts #> '{upgradeCaps,checkedAt}', v_char.parts #> '{upgradeCaps,seenAt}')
+      union all select 'sparks', v_char.parts #> '{sparks,data}',
+        coalesce(v_char.parts #> '{sparks,checkedAt}', v_char.parts #> '{sparks,seenAt}')
       union all select 'bonusRolls', v_char.parts -> 'bonusRolls',
         (select to_jsonb(max((r.value ->> 'time')::numeric)) from jsonb_array_elements(
            case when jsonb_typeof(v_char.parts #> '{bonusRolls,rolls}') = 'array'
@@ -164,7 +170,16 @@ begin
       game_crests = game_part_newer(w.game_crests, excluded.game_crests),
       game_upgrade_caps = game_part_newer(w.game_upgrade_caps, excluded.game_upgrade_caps),
       game_sparks = game_part_newer(w.game_sparks, excluded.game_sparks),
-      game_bonus_rolls = game_part_newer(w.game_bonus_rolls, excluded.game_bonus_rolls);
+      game_bonus_rolls = game_part_newer(w.game_bonus_rolls, excluded.game_bonus_rolls)
+    -- An upload that changes nothing leaves the row alone, so it is not
+    -- reported as written and the row's triggers do not run for it.
+    where (w.game_vault, w.game_crests, w.game_upgrade_caps, w.game_sparks, w.game_bonus_rolls)
+          is distinct from
+          (game_part_newer(w.game_vault, excluded.game_vault),
+           game_part_newer(w.game_crests, excluded.game_crests),
+           game_part_newer(w.game_upgrade_caps, excluded.game_upgrade_caps),
+           game_part_newer(w.game_sparks, excluded.game_sparks),
+           game_part_newer(w.game_bonus_rolls, excluded.game_bonus_rolls));
 
     if found then
       v_written := v_written || v_char.name_realm;
