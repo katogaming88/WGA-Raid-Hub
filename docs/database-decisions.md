@@ -4419,7 +4419,7 @@ Shipped: `20261202103510_sync_export.sql`.
 
 **One identity setting, the first in a production function.** `tests/rls/helpers.js` sets `request.jwt.claims` the same way. It is local to the transaction, restored before the function returns, and rolled back with the transaction if the call fails. The fresh-agent review should look hardest here.
 
-**Refusals look the same.** A raider, a team the person is not on, a team that does not exist, an archived team, an unknown person and missing arguments all raise "Not authorized". The Edge Function answers 403 first for a team the key does not list, so a database refusal is rare and answers 500.
+**Refusals look the same.** A raider, a team the person is not on, a team that does not exist, an archived team, an unknown person and missing arguments all raise "Not authorized". The Edge Function answers 403 first for a team the key does not list, and a database refusal after that (a rank that changed in between) answers 403 too; any other database failure is a 500. A rank with Manage loot but not View loot is still listed by `teams` but refused by `export` (403), because the export keeps `view_loot` as its one rule. The default grid gives officers both; if an owner splits them the Sync app shows the team and the refusal.
 
 **One team at a time** (Kat, 2026-12-02, [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3)). The main addon keeps one dataset and replaces it on each import, so the Sync app writes one team's data into the game, picked by the officer. This function serves any team the key may act for; which one goes into the game is the Sync app's choice.
 

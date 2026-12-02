@@ -15,7 +15,8 @@
 //   priority data, for the Sync app to write into the game as a data addon.
 //   Answers build_rclc_sync_export()'s JSON (both tracks, formatVersion,
 //   writtenAt, for the current season). 403 { error: 'forbidden' } for a team
-//   the key may not act for; 401 as above.
+//   the key may not act for, or one the database refuses (a rank that changed
+//   since the key was checked, or a rank that can't view loot); 401 as above.
 //
 // Later actions (uploads) check the key the same way, through access(). Keys
 // and codes are never logged.
@@ -26,8 +27,12 @@ export type Access = { device_id: number; person_id: number; teams: Array<{ id: 
 export interface SyncDb {
   redeem(code: string, verifier: string): Promise<{ key?: string; error?: string }>;
   access(key: string): Promise<Access | null>;
-  /** A team's priority export, built for the person the key belongs to (#1996). */
-  exportFor(personId: number, teamId: number): Promise<unknown>;
+  /**
+   * A team's priority export, built for the person the key belongs to (#1996).
+   * Null when the database refuses the person for the team (a rank changed since
+   * access() read it, or the rank can't view loot); any other failure throws.
+   */
+  exportFor(personId: number, teamId: number): Promise<unknown | null>;
 }
 
 export type Deps = { db: SyncDb };
@@ -66,9 +71,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (body?.action === 'export') {
       const teamId = body.teamId;
       if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return reply({ error: 'bad_request' }, 400);
-      // The database checks again; this answers a plain 403 for the usual case.
+      // The database checks again, so a rank that changed since access() read it is also a 403.
       if (!access.teams.some((t) => t.id === teamId)) return reply({ error: 'forbidden' }, 403);
-      return reply(await deps.db.exportFor(access.person_id, teamId));
+      const data = await deps.db.exportFor(access.person_id, teamId);
+      return data === null ? reply({ error: 'forbidden' }, 403) : reply(data);
     }
     return reply({ error: 'unknown_action' }, 400);
   } catch (err) {

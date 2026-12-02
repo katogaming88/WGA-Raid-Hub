@@ -84,9 +84,16 @@ Deno.test('export refuses another team, an unlinked key and a team id that is no
   assertEquals(db.exported, []);
 });
 
-Deno.test('an export the database refuses is a server error, never data', async () => {
+Deno.test('an export the database refuses after the key check is a 403, never data', async () => {
   const db = fakeDb();
-  db.exportFor = () => Promise.reject(new Error('Not authorized'));
+  db.exportFor = () => Promise.resolve(null);
+  const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [403, { error: 'forbidden' }]);
+});
+
+Deno.test('any other export failure is a server error, never data', async () => {
+  const db = fakeDb();
+  db.exportFor = () => Promise.reject(new Error('connection lost'));
   const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });
   assertEquals([res.status, await res.json()], [500, { error: 'server' }]);
 });

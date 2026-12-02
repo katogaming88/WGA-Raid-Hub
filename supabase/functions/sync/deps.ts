@@ -26,6 +26,8 @@ function supabaseDb(): SyncDb {
     },
     async exportFor(personId, teamId) {
       const { data, error } = await db().rpc('sync_export', { p_person_id: personId, p_team_id: teamId });
+      // sync_export() and the export it runs both raise exactly "Not authorized" for a refusal.
+      if (error?.message === 'Not authorized') return null;
       if (error) throw new Error(error.message);
       return data;
     }

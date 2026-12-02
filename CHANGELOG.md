@@ -20,7 +20,7 @@ answers to.
 
 ### Functions
 
-- `sync`: a new `export` action (#1996), `{ action: 'export', teamId }` with the device key. It answers the team's export (both tracks, format version, written-at time) for a team the key may act for, 403 for any other team, 401 for a key the site no longer accepts. It is the site's half of [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3).
+- `sync`: a new `export` action (#1996), `{ action: 'export', teamId }` with the device key. It answers the team's export (both tracks, format version, written-at time) for a team the key may act for, 403 for any other team or one the database refuses, 401 for a key the site no longer accepts. It is the site's half of [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3).
 
 ### Project
 
