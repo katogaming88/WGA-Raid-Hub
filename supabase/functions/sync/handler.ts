@@ -11,8 +11,14 @@
 // - { action: 'teams' } with the X-Sync-Key header: the teams the key may act
 //   for. Answers { teams: [{ id, name }] }, or 401 { error: 'unlinked' }.
 //
-// Later actions (uploads, the priority export) check the key the same way,
-// through access(). Keys and codes are never logged.
+// - { action: 'export', teamId } with the X-Sync-Key header (#1996): a team's
+//   priority data, for the Sync app to write into the game as a data addon.
+//   Answers build_rclc_sync_export()'s JSON (both tracks, formatVersion,
+//   writtenAt, for the current season). 403 { error: 'forbidden' } for a team
+//   the key may not act for; 401 as above.
+//
+// Later actions (uploads) check the key the same way, through access(). Keys
+// and codes are never logged.
 import { VERSION } from './version.ts';
 
 export type Access = { device_id: number; person_id: number; teams: Array<{ id: number; name: string }> };
@@ -20,6 +26,8 @@ export type Access = { device_id: number; person_id: number; teams: Array<{ id: 
 export interface SyncDb {
   redeem(code: string, verifier: string): Promise<{ key?: string; error?: string }>;
   access(key: string): Promise<Access | null>;
+  /** A team's priority export, built for the person the key belongs to (#1996). */
+  exportFor(personId: number, teamId: number): Promise<unknown>;
 }
 
 export type Deps = { db: SyncDb };
@@ -34,7 +42,7 @@ const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body)
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
-  let body: { action?: unknown; code?: unknown; verifier?: unknown };
+  let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -55,6 +63,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!access) return reply({ error: 'unlinked' }, 401);
 
     if (body?.action === 'teams') return reply({ teams: access.teams });
+    if (body?.action === 'export') {
+      const teamId = body.teamId;
+      if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return reply({ error: 'bad_request' }, 400);
+      // The database checks again; this answers a plain 403 for the usual case.
+      if (!access.teams.some((t) => t.id === teamId)) return reply({ error: 'forbidden' }, 403);
+      return reply(await deps.db.exportFor(access.person_id, teamId));
+    }
     return reply({ error: 'unknown_action' }, 400);
   } catch (err) {
     console.error('sync failed:', err instanceof Error ? err.message : err);

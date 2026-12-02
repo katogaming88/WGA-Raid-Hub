@@ -7,10 +7,16 @@ import { VERSION } from '../../../supabase/functions/sync/version.ts';
 const URL = 'http://edge.test/functions/v1/sync';
 const ACCESS: Access = { device_id: 7, person_id: 42, teams: [{ id: 1, name: 'Phoenix' }] };
 
-function fakeDb(): SyncDb & { redeemed: string[][] } {
+function fakeDb(): SyncDb & { redeemed: string[][]; exported: number[][] } {
   const redeemed: string[][] = [];
+  const exported: number[][] = [];
   return {
     redeemed,
+    exported,
+    exportFor(personId, teamId) {
+      exported.push([personId, teamId]);
+      return Promise.resolve({ formatVersion: 1, teamId });
+    },
     redeem(code, verifier) {
       redeemed.push([code, verifier]);
       if (code !== 'good-code') return Promise.resolve({ error: 'expired' });
@@ -56,6 +62,33 @@ Deno.test('teams answers for a linked key only', async () => {
   assertEquals([res.status, await res.json()], [401, { error: 'unlinked' }]);
   res = await handle(post({ action: 'teams' }), { db });
   assertEquals(res.status, 401);
+});
+
+Deno.test("export answers a team the key may act for, for the key's own person", async () => {
+  const db = fakeDb();
+  const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [200, { formatVersion: 1, teamId: 1 }]);
+  assertEquals(db.exported, [[42, 1]]);
+});
+
+Deno.test('export refuses another team, an unlinked key and a team id that is not a whole number', async () => {
+  const db = fakeDb();
+  let res = await handle(post({ action: 'export', teamId: 2 }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [403, { error: 'forbidden' }]);
+  res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_unlinked' }), { db });
+  assertEquals([res.status, await res.json()], [401, { error: 'unlinked' }]);
+  for (const teamId of ['1', 1.5, null, undefined]) {
+    res = await handle(post({ action: 'export', teamId }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [400, { error: 'bad_request' }]);
+  }
+  assertEquals(db.exported, []);
+});
+
+Deno.test('an export the database refuses is a server error, never data', async () => {
+  const db = fakeDb();
+  db.exportFor = () => Promise.reject(new Error('Not authorized'));
+  const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [500, { error: 'server' }]);
 });
 
 Deno.test('an unknown action, a GET and a body that is not JSON are refused', async () => {
