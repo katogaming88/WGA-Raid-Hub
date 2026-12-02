@@ -1,4 +1,6 @@
 import { LeaveSection } from '../leave/LeaveSection';
+import { LinkedDevicesCard } from '../sync/LinkedDevicesCard';
+import '../sync/sync.css';
 import { PlayerSettingsButton } from '../roster/PlayerSettings';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
@@ -580,6 +582,7 @@ function Profile({
                     />
                   </section>
                 )}
+                {own && <LinkedDevicesCard />}
               </aside>
             </div>
           </>

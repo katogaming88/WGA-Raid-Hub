@@ -131,6 +131,8 @@
 | [public.mplus_group_members](public.mplus_group_members.md) | 6 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
 | [public.boss_setups](public.boss_setups.md) | 5 | For each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged (#1935). One row per boss, role and count. Written once a day by wcl-sync on the service role, which replaces a boss's rows only when Warcraft Logs returned kills for it. Read through team_boss_setups(), for teams on the team plan. | BASE TABLE |
 | [public.team_leave](public.team_leave.md) | 8 | A raider's current or coming leave on a team (#1860): Extended Leave from starts_on to ends_on (null: until it is ended), with the reason they gave. One row per membership. Raid nights in range fill in as Extended Leave. Written only by set_team_leave() and end_team_leave(). | BASE TABLE |
+| [public.sync_link_codes](public.sync_link_codes.md) | 8 | One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it. | BASE TABLE |
+| [public.sync_devices](public.sync_devices.md) | 8 | Linked Sync apps (#1452): whose account each acts for, a hash of its device key, when it was linked and last used, and when it was unlinked. An unlinked device's key is refused. Read through my_sync_devices(); only the database's own functions write it. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -469,6 +471,11 @@
 | public.build_rclc_sync_export | jsonb | p_team_id integer, p_season text | FUNCTION |
 | public.game_part_newer | jsonb | p_old jsonb, p_new jsonb | FUNCTION |
 | public.upload_game_data | jsonb | p_person_id integer, p_data jsonb | FUNCTION |
+| public.create_sync_link_code | text | p_challenge text, p_device_name text, p_device_system text | FUNCTION |
+| public.redeem_sync_link_code | jsonb | p_code text, p_verifier text | FUNCTION |
+| public.sync_device_access | jsonb | p_key text | FUNCTION |
+| public.my_sync_devices | record |  | FUNCTION |
+| public.unlink_sync_device | void | p_device_id bigint | FUNCTION |
 
 ## Enums
 
@@ -704,6 +711,8 @@ erDiagram
 "public.team_leave" |o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
 "public.team_leave" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.team_leave" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.sync_link_codes" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+"public.sync_devices" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 
 "public.attendance" {
   integer id
@@ -2028,6 +2037,26 @@ erDiagram
   text reason
   integer set_by FK
   timestamp_with_time_zone updated_at
+}
+"public.sync_link_codes" {
+  bytea code_hash
+  integer person_id FK
+  text challenge
+  text device_name
+  text device_system
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone expires_at
+  timestamp_with_time_zone used_at
+}
+"public.sync_devices" {
+  bigint id
+  integer person_id FK
+  text name
+  text system
+  bytea key_hash
+  timestamp_with_time_zone linked_at
+  timestamp_with_time_zone last_used_at
+  timestamp_with_time_zone unlinked_at
 }
 ```
 

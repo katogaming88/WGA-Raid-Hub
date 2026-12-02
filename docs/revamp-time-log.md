@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 78 h 39 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 80 h 34 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **254 h 18 m** |             |
+| **All revamp work**                | **256 h 13 m** |             |
 
 ### By area
 
@@ -32,8 +32,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 35 h 56 m | ~42 h |
-| Addon and Sync for cutover | Phase 2 | 1 h 20 m | ~11 h 40 m |
+| Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
+| Addon and Sync for cutover | Phase 2 | 3 h 6 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -995,6 +995,10 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:50 AM-12:35 PM | #1860: leave on the profile, mocked up on the real profile and roster and redone four times with Kat (no approval, Extended Leave only, a required reason with US examples, a post every time); team_leave and two functions that fill and put back Absent? nights, the hourly refresh filling leave, the officer-channel post, the profile section and roster text, Medical Leave out of the new app's pickers; #1985 (`/raider leave`) and #1986 (the Medical Leave conversion at the switch) filed; database, function and app tests, docs, stamp 3.329.0, changelog, these rows | Phase 2: Before the new site goes live / Attendance on its own (#1860) | 45 m | build, Kat decisions | 276,200 | PR, screenshots, review and merge not yet counted. |
 | 12:35-1:18 PM | PR #1987 (#1860), the rest: the PR screenshots on Katorrí's real profile; CodeRabbit's two comments (new leave after ended leave keeps the old nights; officers acting on the leader's leave declined, Kat's standing rule); the fresh-agent review (who reads leave now matches who changes it, the 7-day limit on a raider's own start, Kat's call; RSVP-filled nights fill too; the reason out of the audit log; missing refusal tests); the rule-shape CI failure; merge, cleanup, #1487 | Phase 2: Before the new site goes live / Attendance on its own (#1860) | 43 m | build, Kat decision and review | 106,000 | |
 | 1:21-1:48 PM | #1985: `/raider leave` in Discord; two mockups drawn in Discord's look (Kat picked the pop-up and buttons); the leave rules moved into two inner functions the site and the bot share, `discord_set_leave()` and `discord_end_leave()`, the command, buttons, pop-up and a date reader, function and database tests, docs, stamp 3.330.0, changelog, these rows | Phase 2: Before the new site goes live / Attendance on its own (#1985) | 27 m | build, Kat decision | 125,200 | PR, screenshots, review and merge not yet counted. |
+| 2:47-2:56 PM | #1979: the new-season catalog checklist at the top of the item runbook, `scripts/season-catalog-report.js` (raid bosses with no items, armor slots, BoEs, dungeon and crafted sets, icons and stats, tier tokens) and its test, stamp 3.331.0, PR #1990, a fresh-agent review (approve; optional notes), merge, cleanup | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1979) | 9 m | build, Kat review | 90,200 | |
+| 3:17-3:54 PM | #1441: #1979 off #1487; Kat split sims out to #1991 (filed, blocked by #1441, added to #1487 before addon #62); `build_rclc_sync_export()` wraps both tracks with a format version and written-at time, RLS tests, docs, stamp 3.332.0, PR #1992; CodeRabbit nothing actionable; the fresh-agent review (approve; a Myth content check added, the export-button box ticked) | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1441) | 37 m | build, Kat decision | 159,600 | Merged at 6:59 PM after a break; the wait is not counted. |
+| 6:59-7:48 PM | #1441 merge, cleanup and #1487; the `writtenAt` note on Sync #3; #1440: Kat picked Manage loot for uploads; five `game_*` parts on the weekly row and `upload_game_data()` for the Sync app's device-key Edge Function, RLS tests, docs, stamp 3.333.0, PR #1993; CodeRabbit's three comments (archived rows, out-of-range times, the uploader named per part in place of an audit row); the fresh-agent review (changes needed): Kat picked the addon stamping each check, addon PR #94 (1.0.0-beta.8) and the upload filing by it, `game_part_newer()` stable, no-op uploads skipped; merges, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1440) | 49 m | build, Kat decisions and review | 138,800 | |
+| 7:52-8:12 PM | These rows, from the transcript; #1452: `sync_link_codes` and `sync_devices`, the link and key functions (a code used up even by a wrong secret), the `sync` Edge Function, `/sync/link` (Kat renamed it from `/bridge/link`) and Linked devices on the profile, database, function, app and browser tests, one real link against the local stack (a script playing the Sync app, Playwright approving as the Phoenix officer), docs, stamp 3.334.0 | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1452) | 20 m | build, Kat decision | 180,600 | /security-review, PR, the two fresh-agent reviews, screenshots and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

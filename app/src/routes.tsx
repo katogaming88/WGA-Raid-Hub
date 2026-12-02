@@ -41,6 +41,7 @@ import { SiteAdminPage } from './siteadmin/SiteAdminPage';
 import { CreateGuildPage } from './front/CreateGuildPage';
 import { FrontPage } from './front/FrontPage';
 import { JoinRoute } from './join/JoinRoute';
+import { SyncLinkPage } from './sync/SyncLinkPage';
 import { GuildApplyPage, TeamApplyPage } from './apply/ApplyPages';
 import { RecruitingSettingsPage } from './recruiting/RecruitingSettingsPage';
 import { RecruitsPage } from './recruiting/RecruitsPage';
@@ -204,6 +205,12 @@ export const routes: RouteObject[] = [
             handle: { title: 'Joining the Discord' } satisfies RouteHandle
           },
           { path: '/join/:code', element: <JoinRoute />, handle: { title: 'Join a team' } satisfies RouteHandle },
+          // The Sync app's link page (#1452): it opens this, the officer approves.
+          {
+            path: '/sync/link',
+            element: <SyncLinkPage />,
+            handle: { title: 'Link the Raid Hub Sync' } satisfies RouteHandle
+          },
           ...Object.entries(SITE_PAGES).map(([path, title]) => ({
             // A guide open over the Help page has its own address, to post in
             // Discord (#1526); one route, so the page stays put as guides open.

@@ -8,7 +8,7 @@ One row per human (#942). auth_user_id is their sign-in account, null for a Disc
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer |  | false | [public.season_signups](public.season_signups.md) [public.team_members](public.team_members.md) [public.guild_grants](public.guild_grants.md) [public.characters](public.characters.md) [public.main_swap_requests](public.main_swap_requests.md) [public.raid_night_bosses](public.raid_night_bosses.md) [public.removal_reasons](public.removal_reasons.md) [public.team_raid_reports](public.team_raid_reports.md) [public.guild_ranks](public.guild_ranks.md) [public.discord_server_access](public.discord_server_access.md) [public.guild_recruiters](public.guild_recruiters.md) [public.recruit_applications](public.recruit_applications.md) [public.recruit_notes](public.recruit_notes.md) [public.recruit_events](public.recruit_events.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.news_posts](public.news_posts.md) [public.character_sims](public.character_sims.md) [public.welcome_back](public.welcome_back.md) [public.team_leave](public.team_leave.md) |  |  |
+| id | integer |  | false | [public.season_signups](public.season_signups.md) [public.team_members](public.team_members.md) [public.guild_grants](public.guild_grants.md) [public.characters](public.characters.md) [public.main_swap_requests](public.main_swap_requests.md) [public.raid_night_bosses](public.raid_night_bosses.md) [public.removal_reasons](public.removal_reasons.md) [public.team_raid_reports](public.team_raid_reports.md) [public.guild_ranks](public.guild_ranks.md) [public.discord_server_access](public.discord_server_access.md) [public.guild_recruiters](public.guild_recruiters.md) [public.recruit_applications](public.recruit_applications.md) [public.recruit_notes](public.recruit_notes.md) [public.recruit_events](public.recruit_events.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.news_posts](public.news_posts.md) [public.character_sims](public.character_sims.md) [public.welcome_back](public.welcome_back.md) [public.team_leave](public.team_leave.md) [public.sync_link_codes](public.sync_link_codes.md) [public.sync_devices](public.sync_devices.md) |  |  |
 | auth_user_id | uuid |  | true |  |  |  |
 | discord_id | text |  | true |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
@@ -65,6 +65,8 @@ erDiagram
 "public.welcome_back" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 "public.welcome_back" }o--o| "public.people" : "FOREIGN KEY (welcomed_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.team_leave" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.sync_link_codes" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+"public.sync_devices" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 
 "public.people" {
   integer id
@@ -322,6 +324,26 @@ erDiagram
   text reason
   integer set_by FK
   timestamp_with_time_zone updated_at
+}
+"public.sync_link_codes" {
+  bytea code_hash
+  integer person_id FK
+  text challenge
+  text device_name
+  text device_system
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone expires_at
+  timestamp_with_time_zone used_at
+}
+"public.sync_devices" {
+  bigint id
+  integer person_id FK
+  text name
+  text system
+  bytea key_hash
+  timestamp_with_time_zone linked_at
+  timestamp_with_time_zone last_used_at
+  timestamp_with_time_zone unlinked_at
 }
 ```
 

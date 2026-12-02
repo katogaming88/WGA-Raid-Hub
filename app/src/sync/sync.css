@@ -1,0 +1,52 @@
+/* /sync/link (#1452): one narrow card, the way the join page sits. */
+.sync-card {
+  max-width: 32rem;
+  margin: var(--space-6) auto;
+  padding: var(--space-4);
+}
+
+.sync-does {
+  margin: 0 0 var(--space-3);
+  padding-left: var(--space-4);
+}
+
+.sync-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.sync-facts dt {
+  color: var(--text-muted);
+}
+
+.sync-facts dd {
+  margin: 0;
+}
+
+.sync-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+/* Linked devices on the profile (#1452): a plain list, hairlines between. */
+.linked-devices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.linked-devices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+}
+
+.linked-devices li + li {
+  border-top: 1px solid var(--border);
+}

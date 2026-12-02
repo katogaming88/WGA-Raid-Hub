@@ -4500,6 +4500,88 @@ export type Database = {
           },
         ]
       }
+      sync_devices: {
+        Row: {
+          id: number
+          key_hash: string
+          last_used_at: string | null
+          linked_at: string
+          name: string
+          person_id: number
+          system: string
+          unlinked_at: string | null
+        }
+        Insert: {
+          id?: never
+          key_hash: string
+          last_used_at?: string | null
+          linked_at?: string
+          name: string
+          person_id: number
+          system: string
+          unlinked_at?: string | null
+        }
+        Update: {
+          id?: never
+          key_hash?: string
+          last_used_at?: string | null
+          linked_at?: string
+          name?: string
+          person_id?: number
+          system?: string
+          unlinked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_devices_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sync_link_codes: {
+        Row: {
+          challenge: string
+          code_hash: string
+          created_at: string
+          device_name: string
+          device_system: string
+          expires_at: string
+          person_id: number
+          used_at: string | null
+        }
+        Insert: {
+          challenge: string
+          code_hash: string
+          created_at?: string
+          device_name: string
+          device_system: string
+          expires_at: string
+          person_id: number
+          used_at?: string | null
+        }
+        Update: {
+          challenge?: string
+          code_hash?: string
+          created_at?: string
+          device_name?: string
+          device_system?: string
+          expires_at?: string
+          person_id?: number
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_link_codes_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_application_questions: {
         Row: {
           answer_type: string
@@ -6847,6 +6929,14 @@ export type Database = {
         Args: { p_label: string; p_team_id: number }
         Returns: number
       }
+      create_sync_link_code: {
+        Args: {
+          p_challenge: string
+          p_device_name: string
+          p_device_system: string
+        }
+        Returns: string
+      }
       create_team: {
         Args: { p_guild_id: number; p_name: string }
         Returns: {
@@ -7167,6 +7257,16 @@ export type Database = {
       my_player_ids: { Args: never; Returns: number[] }
       my_recruiter_code: { Args: { p_guild_id: number }; Returns: string }
       my_recruits: { Args: never; Returns: Json }
+      my_sync_devices: {
+        Args: never
+        Returns: {
+          id: number
+          last_used_at: string
+          linked_at: string
+          name: string
+          system: string
+        }[]
+      }
       my_team_role: { Args: { p_team_id: number }; Returns: string }
       my_wishlist_signup_ids: { Args: never; Returns: number[] }
       new_url_code: { Args: never; Returns: string }
@@ -7366,6 +7466,10 @@ export type Database = {
       }
       recruiter_for_code: {
         Args: { p_code: string; p_guild_key: string }
+        Returns: Json
+      }
+      redeem_sync_link_code: {
+        Args: { p_code: string; p_verifier: string }
         Returns: Json
       }
       remove_mplus_member: {
@@ -7895,6 +7999,7 @@ export type Database = {
           id: number
         }[]
       }
+      sync_device_access: { Args: { p_key: string }; Returns: Json }
       team_application_form: { Args: { p_team_id: number }; Returns: Json }
       team_application_question_list: {
         Args: { p_team_id: number }
@@ -8087,6 +8192,7 @@ export type Database = {
         Args: { p_guild_id: number; p_person_id: number }
         Returns: undefined
       }
+      unlink_sync_device: { Args: { p_device_id: number }; Returns: undefined }
       update_own_signup: {
         Args: {
           p_class: string

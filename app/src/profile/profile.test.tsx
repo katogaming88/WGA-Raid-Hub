@@ -429,6 +429,38 @@ describe('Profile page', () => {
     expect(rpc).not.toHaveBeenCalledWith('also_on_teams', expect.anything());
   });
 
+  // Linked devices (#1452): only on your own profile, only once one is linked.
+  it('lists your linked Sync apps and unlinks one', async () => {
+    const base = profileHandlers(person('raider', 11));
+    let linked = true;
+    const rpc = vi.fn((name: string, args: Record<string, unknown>) => {
+      if (name === 'my_sync_devices') {
+        return {
+          data: linked
+            ? [{ id: 5, name: 'KATO', system: 'Windows', linked_at: '2026-12-01T20:00:00Z', last_used_at: null }]
+            : []
+        };
+      }
+      if (name === 'unlink_sync_device') {
+        linked = false;
+        return { data: null };
+      }
+      return base.rpc!(name, args);
+    });
+    renderApp('/g/wga/t/phoenix/me', { ...base, rpc });
+    const card = (await screen.findByRole('heading', { name: 'Linked devices' })).closest('section')!;
+    expect(within(card).getByText(/not used yet/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Unlink KATO' }));
+    expect(rpc).toHaveBeenCalledWith('unlink_sync_device', { p_device_id: 5 });
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument());
+  });
+
+  it('shows no Linked devices card when none is linked', async () => {
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11)));
+    await screen.findByRole('heading', { level: 1, name: 'Raz' });
+    expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument();
+  });
+
   it('shows a failed read in its own card with a way to retry', async () => {
     renderApp(
       '/g/wga/t/phoenix/me/loot',

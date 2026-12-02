@@ -1878,6 +1878,12 @@ const JOIN_MEMBER_STEP = {
     ]
   }
 };
+// The Sync app's link page (#1452): an officer approving the Sync app on KATO.
+const SYNC_LINK = {
+  path: '/sync/link?device=KATO&system=Windows&challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&port=51234',
+  sentinel: 'main .sync-actions',
+  session: OFFICER
+};
 // The Roster for that person: Add me to the roster above the table.
 const TEAM_OWNER_DIALOG = {
   ...GUILD_SETTINGS,
@@ -2025,6 +2031,9 @@ const STATES = [
     click: 'main .character-ask >> nth=0',
     afterClick: '[role="dialog"]'
   },
+  { label: 'sync link, approve', ...SYNC_LINK },
+  { label: 'sync link, approve, light', ...SYNC_LINK, colorScheme: 'light' },
+  { label: 'sync link, approve, on a phone', ...SYNC_LINK, viewport: NARROW },
   { label: 'join, which Member is you', ...JOIN_MEMBER_STEP },
   { label: 'join, which Member is you, light', ...JOIN_MEMBER_STEP, colorScheme: 'light' },
   { label: 'join, which Member is you, on a phone', ...JOIN_MEMBER_STEP, viewport: NARROW },
