@@ -7,10 +7,12 @@
 -- any officer on the team, at least one per team; the newer data wins).
 --
 -- 1. Five columns on character_weeks, one per part. Each holds
---    {"seen_at": <when the game saw it>, "relayed": <bool>, "data": <the
---    addon's value>}. relayed is true when the uploader does not own the
---    character: it reached their game over guild sync, so it is only as
---    trustworthy as the guildmate's addon.
+--    {"seen_at": <when the game saw it>, "relayed": <bool>, "uploaded_by":
+--    <people.id>, "data": <the addon's value>}. relayed is true when the
+--    uploader does not own the character: it reached their game over guild
+--    sync, so it is only as trustworthy as the guildmate's addon. uploaded_by
+--    names whose Sync sent it, in place of an audit row: uploads come on every
+--    logout, and the row itself says who wrote each part.
 -- 2. game_part_newer(): keeps whichever of two parts the game saw later.
 -- 3. upload_game_data(): the upload. The Sync app's calls arrive through an
 --    Edge Function that checks its device key and names the account (#1452),
@@ -30,15 +32,15 @@ alter table public.character_weeks
   add column game_bonus_rolls jsonb;
 
 comment on column public.character_weeks.game_vault is
-  'The Great Vault as the game offered it (#1440): {seen_at, relayed, data}, data the addon''s record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present.';
+  'The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon''s record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present.';
 comment on column public.character_weeks.game_crests is
-  'Crests on hand per track, from the game (#1440): {seen_at, relayed, data}, data the addon''s list of {track, id, quantity, totalEarned}.';
+  'Crests on hand per track, from the game (#1440): {seen_at, relayed, uploaded_by, data}, data the addon''s list of {track, id, quantity, totalEarned}.';
 comment on column public.character_weeks.game_upgrade_caps is
-  'Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, data}, data {slot: {character, account}}.';
+  'Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, uploaded_by, data}, data {slot: {character, account}}.';
 comment on column public.character_weeks.game_sparks is
-  'Unused sparks in bags and bank (#1440): {seen_at, relayed, data}, data a count.';
+  'Unused sparks in bags and bank (#1440): {seen_at, relayed, uploaded_by, data}, data a count.';
 comment on column public.character_weeks.game_bonus_rolls is
-  'The season''s bonus rolls (#1440): {seen_at, relayed, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll.';
+  'The season''s bonus rolls (#1440): {seen_at, relayed, uploaded_by, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll.';
 
 -- 2.
 create function public.game_part_newer(p_old jsonb, p_new jsonb)
@@ -106,6 +108,7 @@ begin
       union all
       select 1 from players pl join team_members tm on tm.id = pl.team_member_id
        where pl.name_realm_key = v_key and tm.person_id = p_person_id
+         and pl.archived_at is null and tm.archived_at is null
     );
     if jsonb_typeof(v_char.parts) is distinct from 'object' or v_char.name_realm !~ '\S'
        or (v_relayed and not exists (
@@ -129,17 +132,23 @@ begin
                 then v_char.parts #> '{bonusRolls,rolls}' else '[]' end) r
           where jsonb_typeof(r.value -> 'time') = 'number')
     ),
+    -- The window is checked on the number, inside the case, so a value
+    -- to_timestamp() cannot take (1e20) is skipped rather than failing the upload.
     dated as (
-      select part, data, to_timestamp((seen)::text::numeric) as seen_at
+      select part, data,
+             case when jsonb_typeof(seen) = 'number'
+                       and (seen)::text::numeric between extract(epoch from now() - interval '60 days')
+                                                     and extract(epoch from now() + interval '1 day')
+                  then to_timestamp((seen)::text::numeric) end as seen_at
         from parts
-       where data is not null and jsonb_typeof(seen) = 'number'
+       where data is not null
     ),
     kept as (
       select part,
              lockout_week_start(((seen_at at time zone 'UTC') - interval '15 hours')::date) as week_of,
-             jsonb_build_object('seen_at', seen_at, 'relayed', v_relayed, 'data', data) as value
+             jsonb_build_object('seen_at', seen_at, 'relayed', v_relayed, 'uploaded_by', p_person_id, 'data', data) as value
         from dated
-       where seen_at between now() - interval '60 days' and now() + interval '1 day'
+       where seen_at is not null
     )
     insert into character_weeks as w (name_realm, week_of, game_vault, game_crests, game_upgrade_caps, game_sparks, game_bonus_rolls)
     select v_char.name_realm, k.week_of,

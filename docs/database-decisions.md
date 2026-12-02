@@ -4377,9 +4377,9 @@ Shipped: `20261201190602_game_data_upload.sql`.
 
 **Who may upload: `manage_loot`** (Kat, 2026-12-01). It is the loot council, the same people who upload loot (#1442), so one Sync link covers both. A person's own characters always count. Roles are read on every call, so losing `manage_loot` stops the upload at once.
 
-**Five columns on `character_weeks`, not a new table.** `game_vault`, `game_crests`, `game_upgrade_caps`, `game_sparks` and `game_bonus_rolls`, each `{seen_at, relayed, data}`, with `data` as the addon saved it. One store for the audit, as #1440 asked. Each part lands on the week the game saw it, and parts are merged one by one, the later `seen_at` winning (`game_part_newer()`), so an older copy arriving late never replaces a newer one.
+**Five columns on `character_weeks`, not a new table.** `game_vault`, `game_crests`, `game_upgrade_caps`, `game_sparks` and `game_bonus_rolls`, each `{seen_at, relayed, uploaded_by, data}`, with `data` as the addon saved it. One store for the audit, as #1440 asked. Each part lands on the week the game saw it, and parts are merged one by one, the later `seen_at` winning (`game_part_newer()`), so an older copy arriving late never replaces a newer one.
 
-**`relayed` marks data the uploader does not own.** It reached their game over guild sync, so it is only as trustworthy as that guildmate's addon (#1439). Vault and crests are low stakes; loot uploads stay officer-only.
+**`relayed` marks data the uploader does not own.** It reached their game over guild sync, so it is only as trustworthy as that guildmate's addon (#1439). Vault and crests are low stakes; loot uploads stay officer-only. `uploaded_by` names whose Sync sent each part, in place of an audit row: uploads come on every logout, so an audit row each time would bury the officer actions the log is for (CodeRabbit on #1993).
 
 **Service role, person named by the caller.** The Sync app has a device key, not a session (#1452), so `upload_game_data()` takes the person the way `discord_set_leave()` takes a Discord account. It is not callable by any client role.
 

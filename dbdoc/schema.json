@@ -13974,31 +13974,31 @@
           "name": "game_vault",
           "type": "jsonb",
           "nullable": true,
-          "comment": "The Great Vault as the game offered it (#1440): {seen_at, relayed, data}, data the addon's record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present."
+          "comment": "The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's record (slots, items offered, the pick or currency). Wins over vault, which is worked out, when present."
         },
         {
           "name": "game_crests",
           "type": "jsonb",
           "nullable": true,
-          "comment": "Crests on hand per track, from the game (#1440): {seen_at, relayed, data}, data the addon's list of {track, id, quantity, totalEarned}."
+          "comment": "Crests on hand per track, from the game (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's list of {track, id, quantity, totalEarned}."
         },
         {
           "name": "game_upgrade_caps",
           "type": "jsonb",
           "nullable": true,
-          "comment": "Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, data}, data {slot: {character, account}}."
+          "comment": "Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, uploaded_by, data}, data {slot: {character, account}}."
         },
         {
           "name": "game_sparks",
           "type": "jsonb",
           "nullable": true,
-          "comment": "Unused sparks in bags and bank (#1440): {seen_at, relayed, data}, data a count."
+          "comment": "Unused sparks in bags and bank (#1440): {seen_at, relayed, uploaded_by, data}, data a count."
         },
         {
           "name": "game_bonus_rolls",
           "type": "jsonb",
           "nullable": true,
-          "comment": "The season's bonus rolls (#1440): {seen_at, relayed, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll."
+          "comment": "The season's bonus rolls (#1440): {seen_at, relayed, uploaded_by, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll."
         }
       ],
       "indexes": [

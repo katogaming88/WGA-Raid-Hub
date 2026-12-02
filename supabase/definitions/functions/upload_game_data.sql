@@ -48,6 +48,7 @@ begin
       union all
       select 1 from players pl join team_members tm on tm.id = pl.team_member_id
        where pl.name_realm_key = v_key and tm.person_id = p_person_id
+         and pl.archived_at is null and tm.archived_at is null
     );
     if jsonb_typeof(v_char.parts) is distinct from 'object' or v_char.name_realm !~ '\S'
        or (v_relayed and not exists (
@@ -71,17 +72,23 @@ begin
                 then v_char.parts #> '{bonusRolls,rolls}' else '[]' end) r
           where jsonb_typeof(r.value -> 'time') = 'number')
     ),
+    -- The window is checked on the number, inside the case, so a value
+    -- to_timestamp() cannot take (1e20) is skipped rather than failing the upload.
     dated as (
-      select part, data, to_timestamp((seen)::text::numeric) as seen_at
+      select part, data,
+             case when jsonb_typeof(seen) = 'number'
+                       and (seen)::text::numeric between extract(epoch from now() - interval '60 days')
+                                                     and extract(epoch from now() + interval '1 day')
+                  then to_timestamp((seen)::text::numeric) end as seen_at
         from parts
-       where data is not null and jsonb_typeof(seen) = 'number'
+       where data is not null
     ),
     kept as (
       select part,
              lockout_week_start(((seen_at at time zone 'UTC') - interval '15 hours')::date) as week_of,
-             jsonb_build_object('seen_at', seen_at, 'relayed', v_relayed, 'data', data) as value
+             jsonb_build_object('seen_at', seen_at, 'relayed', v_relayed, 'uploaded_by', p_person_id, 'data', data) as value
         from dated
-       where seen_at between now() - interval '60 days' and now() + interval '1 day'
+       where seen_at is not null
     )
     insert into character_weeks as w (name_realm, week_of, game_vault, game_crests, game_upgrade_caps, game_sparks, game_bonus_rolls)
     select v_char.name_realm, k.week_of,

@@ -58,6 +58,7 @@ describe('upload_game_data', () => {
       expect(row.game_crests).toEqual({
         seen_at: new Date(epoch * 1000).toISOString().replace('.000Z', '+00:00'),
         relayed: true,
+        uploaded_by: await personOf(q, OFFICER_T1),
         data: [{ track: 'Myth', id: 3446, quantity: 7, totalEarned: 90 }]
       });
       expect(row.game_vault.data.items[0].picked).toBe(true);
@@ -101,6 +102,39 @@ describe('upload_game_data', () => {
       expect((await rowOf(q, 'Seedraider-Illidan', tuesday)).game_crests.data[0].quantity).toBe(9);
       await send(epoch + 3600, 12);
       expect((await rowOf(q, 'Seedraider-Illidan', tuesday)).game_crests.data[0].quantity).toBe(12);
+    });
+  });
+
+  it('skips a time the database cannot hold, and still writes the rest', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const service = asRole('service_role', null);
+      const { epoch, tuesday } = lastWeek();
+      const bad = { ...parts(epoch), sparks: { seenAt: 1e20, data: 5 } };
+      const res = await service('select public.upload_game_data($1, $2) as r', [
+        await personOf(q, OFFICER_T1),
+        { guildData: { 'Seedraider-Illidan': { receivedAt: epoch, data: bad } } }
+      ]);
+      expect(res.rows[0].r.written).toEqual(['Seedraider-Illidan']);
+      const row = await rowOf(q, 'Seedraider-Illidan', tuesday);
+      expect(row.game_sparks).toBeNull();
+      expect(row.game_crests.data[0].quantity).toBe(7);
+    });
+  });
+
+  it("does not count an archived roster row as the raider's own", async () => {
+    await withTxn(async ({ q, asRole }) => {
+      await q(
+        `update public.players set archived_at = now(), team_member_id =
+           (select id from public.team_members where auth_user_id = $1 and team_id = 1) where id = 2`,
+        [RAIDER_T1]
+      );
+      const service = asRole('service_role', null);
+      const { epoch } = lastWeek();
+      const res = await service('select public.upload_game_data($1, $2) as r', [
+        await personOf(q, RAIDER_T1),
+        { characters: { 'Seedplayertwo-Illidan': parts(epoch) } }
+      ]);
+      expect(res.rows[0].r).toEqual({ written: [], refused: ['Seedplayertwo-Illidan'] });
     });
   });
 
