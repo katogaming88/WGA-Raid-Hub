@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.333.0] - 2026-12-01
+
+### Backend
+
+- What only the game knows, on the roster audit's weekly row (#1440). Five new parts per character per week: the Great Vault as the game offers it and the pick, crests on hand, upgrade caps per slot, sparks on hand and the season's bonus rolls, each with when the game saw it and whether it was relayed by a guildmate's addon. `upload_game_data()` takes the addon's saved data from an officer's Sync app and writes the characters they own or may upload for (Manage loot on the team), keeping whichever copy the game saw later. Nothing shows them yet: the audit columns are #1444.
+
 ## [3.332.0] - 2026-12-01
 
 ### Backend

@@ -4368,3 +4368,23 @@ Shipped: `20261201152634_rclc_sync_export.sql`.
 **Sims are a follow-up, #1991** (Kat, 2026-12-01). The Priority page works out a sim gain in the new app (setups weighted by the team's settings, out-of-date rules, upgrade level), so carrying it in this export is its own issue.
 
 [Full discussion -> #1441](https://github.com/katogaming88/WGA-Raid-Hub/issues/1441).
+
+## #1440 -- What only the game knows, on the weekly row
+
+Shipped: `20261201190602_game_data_upload.sql`.
+
+**One officer's Sync uploads the team's data** (#1439, Kat, 2026-10-04, amended the same day). Raiders install only the addon, which shares each character's weekly data with guildmates (addon #60). Any officer on the team may run the Sync app, and at least one per team should. When two uploads overlap, the newer data wins.
+
+**Who may upload: `manage_loot`** (Kat, 2026-12-01). It is the loot council, the same people who upload loot (#1442), so one Sync link covers both. A person's own characters always count. Roles are read on every call, so losing `manage_loot` stops the upload at once.
+
+**Five columns on `character_weeks`, not a new table.** `game_vault`, `game_crests`, `game_upgrade_caps`, `game_sparks` and `game_bonus_rolls`, each `{seen_at, relayed, uploaded_by, data}`, with `data` as the addon saved it. One store for the audit, as #1440 asked. Each part lands on the week the game saw it, and parts are merged one by one, the later `seen_at` winning (`game_part_newer()`), so an older copy arriving late never replaces a newer one.
+
+**Each part is filed under the week the game last read it** (Kat, 2026-12-01, from the fresh review on #1993). The addon moved its saved time only when a value changed, so 7 Myth crests on Tuesday and still 7 on Friday said "Tuesday", and this week's row got nothing. Addon 1.0.0-beta.8 (addon PR #94) also saves `checkedAt` on every scan; the upload reads it for crests, upgrade caps and sparks, and falls back to `seenAt` from an older addon. The vault's `seenAt` already moved on every scan. Bonus rolls are a season list, filed under the newest roll. The vault offer seen after a reset was earned the week before, which #1444 reads when it sets the game's vault over the worked-out one.
+
+**`relayed` marks data the uploader does not own.** It reached their game over guild sync, so it is only as trustworthy as that guildmate's addon (#1439). Vault and crests are low stakes; loot uploads stay officer-only. `uploaded_by` names whose Sync sent each part, in place of an audit row: uploads come on every logout, so an audit row each time would bury the officer actions the log is for (CodeRabbit on #1993).
+
+**Service role, person named by the caller.** The Sync app has a device key, not a session (#1452), so `upload_game_data()` takes the person the way `discord_set_leave()` takes a Discord account. It is not callable by any client role.
+
+**Bounds.** A part seen more than 60 days back or a day ahead is skipped (the addon drops guildmates' copies after 14 days), and an upload over 2 MB is refused.
+
+[Full discussion -> #1440](https://github.com/katogaming88/WGA-Raid-Hub/issues/1440), [#1439](https://github.com/katogaming88/WGA-Raid-Hub/issues/1439).

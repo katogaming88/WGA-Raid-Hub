@@ -730,6 +730,11 @@ export type Database = {
           embellishments: number | null
           empty_sockets: number | null
           epic_gem: boolean | null
+          game_bonus_rolls: Json | null
+          game_crests: Json | null
+          game_sparks: Json | null
+          game_upgrade_caps: Json | null
+          game_vault: Json | null
           gear_at: string | null
           item_level: number | null
           missing_enchants: number | null
@@ -754,6 +759,11 @@ export type Database = {
           embellishments?: number | null
           empty_sockets?: number | null
           epic_gem?: boolean | null
+          game_bonus_rolls?: Json | null
+          game_crests?: Json | null
+          game_sparks?: Json | null
+          game_upgrade_caps?: Json | null
+          game_vault?: Json | null
           gear_at?: string | null
           item_level?: number | null
           missing_enchants?: number | null
@@ -778,6 +788,11 @@ export type Database = {
           embellishments?: number | null
           empty_sockets?: number | null
           epic_gem?: boolean | null
+          game_bonus_rolls?: Json | null
+          game_crests?: Json | null
+          game_sparks?: Json | null
+          game_upgrade_caps?: Json | null
+          game_vault?: Json | null
           gear_at?: string | null
           item_level?: number | null
           missing_enchants?: number | null
@@ -6942,6 +6957,7 @@ export type Database = {
         Returns: number
       }
       format_boe_gold: { Args: { n: number }; Returns: string }
+      game_part_newer: { Args: { p_new: Json; p_old: Json }; Returns: Json }
       generate_priority_order: {
         Args: {
           p_item_id: number
@@ -8087,6 +8103,10 @@ export type Database = {
       update_team: {
         Args: { p_key: string; p_name: string; p_team_id: number }
         Returns: undefined
+      }
+      upload_game_data: {
+        Args: { p_data: Json; p_person_id: number }
+        Returns: Json
       }
       upload_rclc_loot: {
         Args: { p_rows: Json; p_season: string; p_team_id: number }

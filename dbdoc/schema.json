@@ -13969,6 +13969,36 @@
           "type": "smallint",
           "nullable": true,
           "comment": "The highest item_level the character has had in any week (#1639), kept by character_weeks_keep_best_item_level() on every write; never goes down within a season and starts over with the next."
+        },
+        {
+          "name": "game_vault",
+          "type": "jsonb",
+          "nullable": true,
+          "comment": "The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's record (slots, items offered, the pick or currency). Filed under the week the game showed it: the items offered after a reset were earned the week before, so they set the previous week's vault, which is worked out, when present."
+        },
+        {
+          "name": "game_crests",
+          "type": "jsonb",
+          "nullable": true,
+          "comment": "Crests on hand per track, from the game (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's list of {track, id, quantity, totalEarned}."
+        },
+        {
+          "name": "game_upgrade_caps",
+          "type": "jsonb",
+          "nullable": true,
+          "comment": "Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, uploaded_by, data}, data {slot: {character, account}}."
+        },
+        {
+          "name": "game_sparks",
+          "type": "jsonb",
+          "nullable": true,
+          "comment": "Unused sparks in bags and bank (#1440): {seen_at, relayed, uploaded_by, data}, data a count."
+        },
+        {
+          "name": "game_bonus_rolls",
+          "type": "jsonb",
+          "nullable": true,
+          "comment": "The season's bonus rolls (#1440): {seen_at, relayed, uploaded_by, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll."
         }
       ],
       "indexes": [
@@ -21837,6 +21867,18 @@
       "name": "public.build_rclc_sync_export",
       "return_type": "jsonb",
       "arguments": "p_team_id integer, p_season text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.game_part_newer",
+      "return_type": "jsonb",
+      "arguments": "p_old jsonb, p_new jsonb",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.upload_game_data",
+      "return_type": "jsonb",
+      "arguments": "p_person_id integer, p_data jsonb",
       "type": "FUNCTION"
     }
   ],

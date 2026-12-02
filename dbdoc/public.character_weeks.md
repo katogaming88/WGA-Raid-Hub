@@ -30,6 +30,11 @@ The roster audit's weekly row (#1635, #1261): one per character (name_realm_key,
 | gear_at | timestamp with time zone |  | true |  |  |  |  |
 | item_level | smallint |  | true |  |  |  | The equipped item level at the week's last read (#1639). |
 | best_item_level | smallint |  | true |  |  |  | The highest item_level the character has had in any week (#1639), kept by character_weeks_keep_best_item_level() on every write; never goes down within a season and starts over with the next. |
+| game_vault | jsonb |  | true |  |  |  | The Great Vault as the game offered it (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's record (slots, items offered, the pick or currency). Filed under the week the game showed it: the items offered after a reset were earned the week before, so they set the previous week's vault, which is worked out, when present. |
+| game_crests | jsonb |  | true |  |  |  | Crests on hand per track, from the game (#1440): {seen_at, relayed, uploaded_by, data}, data the addon's list of {track, id, quantity, totalEarned}. |
+| game_upgrade_caps | jsonb |  | true |  |  |  | Per slot, the item level the cheaper upgrade cost reaches (#1440): {seen_at, relayed, uploaded_by, data}, data {slot: {character, account}}. |
+| game_sparks | jsonb |  | true |  |  |  | Unused sparks in bags and bank (#1440): {seen_at, relayed, uploaded_by, data}, data a count. |
+| game_bonus_rolls | jsonb |  | true |  |  |  | The season's bonus rolls (#1440): {seen_at, relayed, uploaded_by, data}, data {season, rolls: [{boss, bossID, difficultyID, instance, instanceID, promptSpec, kind, link, quantity, specID, time}]}. seen_at is the newest roll. |
 
 ## Constraints
 
@@ -93,6 +98,11 @@ erDiagram
   timestamp_with_time_zone gear_at
   smallint item_level
   smallint best_item_level
+  jsonb game_vault
+  jsonb game_crests
+  jsonb game_upgrade_caps
+  jsonb game_sparks
+  jsonb game_bonus_rolls
 }
 ```
 
