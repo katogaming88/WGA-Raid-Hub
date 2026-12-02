@@ -24,13 +24,13 @@ export interface SyncDb {
 
 export type Deps = { db: SyncDb };
 
-const HEADERS = {
+const CORS_HEADERS = {
   'Content-Type': 'application/json',
   'Access-Control-Expose-Headers': 'X-WGA-Version',
   'X-WGA-Version': VERSION
 };
 
-const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: HEADERS });
+const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: CORS_HEADERS });
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);

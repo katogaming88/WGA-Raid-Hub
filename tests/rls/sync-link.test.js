@@ -16,6 +16,9 @@ async function link(asUser, asRole, uid = OFFICER_T1, verifier = VERIFIER) {
   return { code, service: asRole('service_role', null) };
 }
 
+// Each test starts with no linked devices, whatever an earlier local run left.
+const fresh = (q) => q('delete from public.sync_devices');
+
 const redeem = async (service, code, verifier = VERIFIER) =>
   (await service('select public.redeem_sync_link_code($1, $2) as r', [code, verifier])).rows[0].r;
 const access = async (service, key) => (await service('select public.sync_device_access($1) as a', [key])).rows[0].a;
@@ -23,6 +26,7 @@ const access = async (service, key) => (await service('select public.sync_device
 describe('Sync app link (#1452)', () => {
   it("trades an approved code and its secret for a device key that acts for the officer's teams", async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       const { code, service } = await link(asUser, asRole);
       expect(code).toMatch(/^[0-9a-f]{64}$/);
       const { key } = await redeem(service, code);
@@ -45,6 +49,7 @@ describe('Sync app link (#1452)', () => {
 
   it('refuses a reused code, an expired code and a wrong secret, and a wrong secret uses the code up', async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       let { code, service } = await link(asUser, asRole);
       await redeem(service, code);
       expect(await redeem(service, code)).toEqual({ error: 'expired' });
@@ -62,7 +67,8 @@ describe('Sync app link (#1452)', () => {
   });
 
   it('refuses an unknown or unlinked key', async () => {
-    await withTxn(async ({ asUser, asRole }) => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       const { code, service } = await link(asUser, asRole);
       const { key } = await redeem(service, code);
       expect(await access(service, 'wgas_unknown')).toBeNull();
@@ -77,6 +83,7 @@ describe('Sync app link (#1452)', () => {
 
   it('drops a team on the next call once the officer is no longer on its loot council', async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       const { code, service } = await link(asUser, asRole);
       const { key } = await redeem(service, code);
       expect((await access(service, key)).teams.map((t) => t.id)).toContain(1);
@@ -86,7 +93,8 @@ describe('Sync app link (#1452)', () => {
   });
 
   it("gives a raider's key no teams, and nobody can unlink someone else's device", async () => {
-    await withTxn(async ({ asUser, asRole }) => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       const { code, service } = await link(asUser, asRole, RAIDER_T1);
       const { key } = await redeem(service, code);
       expect((await access(service, key)).teams).toEqual([]);
@@ -99,7 +107,8 @@ describe('Sync app link (#1452)', () => {
   });
 
   it('refuses a challenge it cannot read, and a signed-out caller', async () => {
-    await withTxn(async ({ asUser, asRole }) => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       await expect(
         asUser(OFFICER_T1, "select public.create_sync_link_code('short', 'KATO', 'Windows')")
       ).rejects.toThrow(/cannot read/);
@@ -110,7 +119,8 @@ describe('Sync app link (#1452)', () => {
   });
 
   it('keeps the tables and the key functions away from clients', async () => {
-    await withTxn(async ({ asUser, asRole }) => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
       for (const sql of [
         'select * from public.sync_devices',
         'select * from public.sync_link_codes',

@@ -419,6 +419,8 @@ export async function openApp(browser, port, state) {
       if (rest === 'rpc/get_own_signup' && !state.rpc?.get_own_signup) return route.fulfill(json([]));
       // The sidebar asks for the signed-in person's applications (#1547).
       if (rest === 'rpc/my_applications' && !state.rpc?.my_applications) return route.fulfill(json([]));
+      // Linked devices on your own profile (#1452): none unless a state says.
+      if (rest === 'rpc/my_sync_devices' && !state.rpc?.my_sync_devices) return route.fulfill(json([]));
       // The boss tip's Recommended setup (#1935): not on the team plan unless a state says so.
       if (rest === 'rpc/team_boss_setups' && !state.rpc?.team_boss_setups) {
         return route.fulfill(json({ team_plan: false, setups: [] }));
