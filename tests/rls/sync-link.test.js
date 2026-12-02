@@ -92,6 +92,18 @@ describe('Sync app link (#1452)', () => {
     });
   });
 
+  it('drops the team on the next call once the officer leaves it', async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      await fresh(q);
+      const { code, service } = await link(asUser, asRole);
+      const { key } = await redeem(service, code);
+      await q('update public.team_members set archived_at = now() where auth_user_id = $1 and team_id = 1', [
+        OFFICER_T1
+      ]);
+      expect((await access(service, key)).teams.map((t) => t.id)).not.toContain(1);
+    });
+  });
+
   it("gives a raider's key no teams, and nobody can unlink someone else's device", async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
       await fresh(q);

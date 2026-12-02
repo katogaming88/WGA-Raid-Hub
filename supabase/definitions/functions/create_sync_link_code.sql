@@ -21,6 +21,8 @@ begin
   if coalesce(btrim(p_device_name), '') = '' or coalesce(btrim(p_device_system), '') = '' then
     raise exception 'The Sync app did not say which computer it is on. Start the link again from the Sync app.';
   end if;
+  -- Old codes are only kept long enough to refuse a second use.
+  delete from sync_link_codes where expires_at < now() - interval '1 day';
   -- 244 random bits from two v4 uuids; no extension needed.
   v_code := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
   insert into sync_link_codes (code_hash, person_id, challenge, device_name, device_system, expires_at)

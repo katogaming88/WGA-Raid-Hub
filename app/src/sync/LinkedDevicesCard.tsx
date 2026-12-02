@@ -3,7 +3,7 @@
 // there is at least one, so a raider who never linked one sees nothing new.
 import { useStatus } from '../components/Status';
 import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
-import { formatInstantDate } from '../lib/dates';
+import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
 
 type Device = { id: number; name: string; system: string; linked_at: string; last_used_at: string | null };
 
@@ -24,6 +24,7 @@ export function LinkedDevicesCard() {
       <h2 id="devices-title" className="card-title">
         Linked devices
       </h2>
+      <p className="text-dim">{localTimeZoneNote()}</p>
       <ul className="linked-devices">
         {devices.data.map((d) => (
           <li key={d.id}>

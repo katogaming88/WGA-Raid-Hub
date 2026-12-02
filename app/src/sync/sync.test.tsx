@@ -37,6 +37,7 @@ describe('readLinkRequest', () => {
     expect(readLinkRequest('?device=KATO&system=Windows&challenge=short&port=51234')).toBeNull();
     expect(readLinkRequest(`?device=KATO&system=Windows&challenge=${CHALLENGE}&port=80`)).toBeNull();
     expect(readLinkRequest(`?device=KATO&system=Windows&challenge=${CHALLENGE}&port=evil.com`)).toBeNull();
+    expect(readLinkRequest(`?device=KATO&system=Windows&challenge=${CHALLENGE}&port=1e4`)).toBeNull();
   });
 
   it('only ever answers to 127.0.0.1', () => {

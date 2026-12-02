@@ -8,7 +8,8 @@ export function readLinkRequest(search: string): LinkRequest | null {
   const device = (p.get('device') ?? '').trim();
   const system = (p.get('system') ?? '').trim();
   const challenge = p.get('challenge') ?? '';
-  const port = Number(p.get('port'));
+  const portText = p.get('port') ?? '';
+  const port = /^\d{4,5}$/.test(portText) ? Number(portText) : NaN;
   if (!device || device.length > 64 || !system || system.length > 32) return null;
   if (!/^[A-Za-z0-9_-]{43}$/.test(challenge)) return null;
   if (!Number.isInteger(port) || port < 1024 || port > 65535) return null;
