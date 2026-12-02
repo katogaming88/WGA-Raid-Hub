@@ -4408,3 +4408,19 @@ Shipped: `20261201195748_sync_link.sql`.
 **The `sync` Edge Function is the only door.** `verify_jwt` is off for it because the Sync app has no session; every action but `link` needs a key that `sync_device_access()` accepts. Uploads and the priority export become its actions in #1440's and #1441's follow-ups (Sync #2, #3, #4).
 
 [Full discussion -> #1452](https://github.com/katogaming88/WGA-Raid-Hub/issues/1452).
+
+## #1996 -- The Sync app asks for a team's priority data
+
+Shipped: `20261202103510_sync_export.sql`.
+
+**The service role runs the existing export as the officer** (Kat, 2026-12-02). `build_rclc_export()` checks the caller's `view_loot` by `auth.uid()`, and the Sync app has a device key, not a session (#1452). `sync_export(person, team)` checks the person has Manage loot or Team Owner on a live team, sets `auth.uid()` to that person's account for the one call, runs `build_rclc_sync_export()` for the current season, and puts the identity back. The other way, splitting the 250-line `build_rclc_export()` into a checked wrapper and an unchecked core, was turned down: it would have re-created a working function the Priority tab's Export button uses, with a much longer migration and review, to avoid setting an identity for one call.
+
+**SECURITY DEFINER, service role only.** The two export functions are executable by signed-in users only, and the service role is not one, so the call as the service role failed with permission denied (the first test run). Running as the function's owner fixes that without widening either export function's grants. It is safe because only the service role may execute `sync_export()` and it authorises the named person itself before doing anything.
+
+**One identity setting, the first in a production function.** `tests/rls/helpers.js` sets `request.jwt.claims` the same way. It is local to the transaction, restored before the function returns, and rolled back with the transaction if the call fails. The fresh-agent review looked hardest here (approve with notes, 2026-12-02) and found no leak. Two things it asked to be written down, now done: `auth.uid()` reads `request.jwt.claim.sub` before `request.jwt.claims`, so the function sets and restores both, and "runs as that person" means only `auth.uid()` changes. The export still runs as the function's owner, so row-level security does not apply inside it and `view_loot` is the gate.
+
+**Refusals look the same.** A raider, a team the person is not on, a team that does not exist, an archived team, an unknown person and missing arguments all raise "Not authorized". The Edge Function answers 403 first for a team the key does not list, and a database refusal after that (a rank that changed in between) answers 403 too; any other database failure is a 500. A rank with Manage loot but not View loot is still listed by `teams` but refused by `export` (403), because the export keeps `view_loot` as its one rule. The default grid gives officers both; if an owner splits them the Sync app shows the team and the refusal.
+
+**One team at a time** (Kat, 2026-12-02, [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3)). The main addon keeps one dataset and replaces it on each import, so the Sync app writes one team's data into the game, picked by the officer. This function serves any team the key may act for; which one goes into the game is the Sync app's choice.
+
+[Full discussion -> #1996](https://github.com/katogaming88/WGA-Raid-Hub/issues/1996).

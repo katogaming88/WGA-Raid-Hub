@@ -22178,6 +22178,12 @@
       "return_type": "void",
       "arguments": "p_device_id bigint",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.sync_export",
+      "return_type": "jsonb",
+      "arguments": "p_person_id integer, p_team_id integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

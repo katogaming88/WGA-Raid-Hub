@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 81 h 39 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 81 h 49 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **257 h 18 m** |             |
+| **All revamp work**                | **257 h 28 m** |             |
 
 ### By area
 
@@ -33,7 +33,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
-| Addon and Sync for cutover | Phase 2 | 4 h 11 m | ~11 h 40 m |
+| Addon and Sync for cutover | Phase 2 | 4 h 21 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1007,6 +1007,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 9:47-9:58 AM | Addon #87: `SPARK_ITEM_IDS` filled with the 12.1 spark (PR #95, 1.0.0-beta.8); #93 and #94 turned out never released, because the release reads the merged commit's first line and not the PR title; Kat's saved variables read before and after a reload (3 sparks, right); #87's boxes ticked, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (addon #87) | 10 m | build, Kat check in game | 59,400 | |
 | 10:07-10:26 AM | Sync #1: #1487 checked for what is next; the Sync app links to a Raid Hub account (a secret and its hash, a listener on this computer, the `sync` function's `link` and `teams`, the key kept under Windows' own encryption), lists the officer's teams to tick, unlinks and handles a refused key, 29 tests, four screenshots; Sync PR #13; my own review (a late teams answer could drop a new key, a link answer lost when the browser hung up, a window stuck on Waiting) and the fixes; merge, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #1) | 20 m | build, Kat review | 282,700 | Sync PR #13 is in the WGA-Raid-Hub-Sync repo. These rows and their docs PR are not counted. |
+| 10:31-10:39 AM | Sync #3 started: the issue, the export's shape and the addon's reader read; Kat's two calls (one team's data goes into the game at a time, picked by the officer; the service role runs the existing export as the officer); #1996 filed and made a blocker of sync #3; `sync_export()` (Manage loot check, identity set for the one call and put back), the `sync` function's `export` action, six database tests and four handler tests (the first run found the service role may not call the export, so it became SECURITY DEFINER), a real call over the local API, docs, decision log, RLS.md, stamp 3.336.0, changelog, this row | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1996) | 10 m | build, Kat decisions | 112,300 | PR, fresh-agent review and merge not yet counted. The Sync app half of sync #3 is its own PR. |
 
 ## Not counted (same sessions, not revamp)
 

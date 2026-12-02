@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.336.0] - 2026-12-02
+
+### Backend
+
+- The Sync app can ask for a team's priority data (#1996). `sync_export(person_id, team_id)` is for the service role only: it checks the person has Manage loot (or is Team Owner) on a live team, then runs `build_rclc_sync_export()` for the current season as that person, so the existing export's own check stays the one rule. It is SECURITY DEFINER, because the two export functions are executable by signed-in users only. The caller identity is set for that one call and put back before it returns. The Priority tab's Export button is not touched.
+
+### Functions
+
+- `sync`: a new `export` action (#1996), `{ action: 'export', teamId }` with the device key. It answers the team's export (both tracks, format version, written-at time) for a team the key may act for, 403 for any other team or one the database refuses, 401 for a key the site no longer accepts. It is the site's half of [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3).
+
+### Project
+
+- Time log row for #1996.
+
 ## [3.335.0] - 2026-12-02
 
 ### Project

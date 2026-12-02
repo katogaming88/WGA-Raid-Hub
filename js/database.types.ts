@@ -8000,6 +8000,10 @@ export type Database = {
         }[]
       }
       sync_device_access: { Args: { p_key: string }; Returns: Json }
+      sync_export: {
+        Args: { p_person_id: number; p_team_id: number }
+        Returns: Json
+      }
       team_application_form: { Args: { p_team_id: number }; Returns: Json }
       team_application_question_list: {
         Args: { p_team_id: number }
