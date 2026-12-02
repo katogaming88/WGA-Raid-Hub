@@ -34,7 +34,7 @@
     "db:rls": "psql \"postgres://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable\" -f docs/rls_policies.sql"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
+    "@axe-core/playwright": "^4.14.1",
     "@supabase/supabase-js": "^2.119.2",
     "acorn": "^8.19.0",
     "csv-parse": "^7.0.3",
@@ -43,6 +43,6 @@
     "playwright": "^1.65.1",
     "prettier": "^3.10.1",
     "typescript": "^7.0.2",
-    "vitest": "^5.1.1"
+    "vitest": "^5.1.2"
   }
 }
