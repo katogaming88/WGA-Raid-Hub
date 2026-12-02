@@ -59,13 +59,41 @@ const CORS_HEADERS = {
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: CORS_HEADERS });
 
+/** The request body as text, or null once it passes max bytes (the rest is never read). */
+async function readCapped(req: Request, max: number): Promise<string | null> {
+  const reader = req.body?.getReader();
+  if (!reader) return '';
+  const chunks: Uint8Array[] = [];
+  let total = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    total += value.length;
+    if (total > max) {
+      await reader.cancel();
+      return null;
+    }
+    chunks.push(value);
+  }
+  const all = new Uint8Array(total);
+  let at = 0;
+  for (const c of chunks) {
+    all.set(c, at);
+    at += c.length;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
   // Said before the body is read, so an oversized upload is not parsed at all.
   if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) return reply({ error: 'too_large' }, 413);
   let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown; data?: unknown };
+  // A request with no Content-Length (chunked) skips the check above, so the bytes are counted as they arrive.
+  const text = await readCapped(req, MAX_BODY_BYTES);
+  if (text === null) return reply({ error: 'too_large' }, 413);
   try {
-    body = await req.json();
+    body = JSON.parse(text);
   } catch {
     return reply({ error: 'bad_request' }, 400);
   }

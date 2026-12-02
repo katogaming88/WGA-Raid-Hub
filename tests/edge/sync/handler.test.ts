@@ -143,6 +143,29 @@ Deno.test(
   }
 );
 
+Deno.test('a streamed body with no Content-Length is cut off at the cap, not read whole', async () => {
+  const db = fakeDb();
+  let sent = 0;
+  const chunk = new Uint8Array(100_000).fill(120);
+  const body = new ReadableStream<Uint8Array>({
+    pull(c) {
+      if (sent >= 50) return c.close();
+      sent++;
+      c.enqueue(chunk);
+    }
+  });
+  const req = new Request(URL, {
+    method: 'POST',
+    body,
+    headers: { 'X-Sync-Key': 'wgas_good' },
+    duplex: 'half'
+  } as RequestInit);
+  const res = await handle(req, { db });
+  assertEquals([res.status, await res.json()], [413, { error: 'too_large' }]);
+  assertEquals(sent < 50, true);
+  assertEquals(db.uploaded, []);
+});
+
 Deno.test('upload just under the limit goes through', async () => {
   const db = fakeDb();
   const data = { characters: { 'Kato-Stormrage': { note: 'x'.repeat(MAX_UPLOAD_BYTES - 200) } } };
