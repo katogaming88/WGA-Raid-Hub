@@ -10,7 +10,8 @@ CREATE OR REPLACE FUNCTION public.sync_export(p_person_id integer, p_team_id int
 AS $function$
 declare
   v_user uuid;
-  v_before text;
+  v_before_claims text;
+  v_before_sub text;
   v_export jsonb;
 begin
   -- Manage loot (or the team's owner) on a live team, as sync_device_access()
@@ -36,11 +37,14 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  v_before := current_setting('request.jwt.claims', true);
+  v_before_claims := current_setting('request.jwt.claims', true);
+  v_before_sub := current_setting('request.jwt.claim.sub', true);
   perform set_config('request.jwt.claims',
     jsonb_build_object('sub', v_user, 'role', 'authenticated')::text, true);
+  perform set_config('request.jwt.claim.sub', v_user::text, true);
   v_export := public.build_rclc_sync_export(p_team_id, public.current_season());
-  perform set_config('request.jwt.claims', coalesce(v_before, ''), true);
+  perform set_config('request.jwt.claims', coalesce(v_before_claims, ''), true);
+  perform set_config('request.jwt.claim.sub', coalesce(v_before_sub, ''), true);
   return v_export;
 end;
 $function$;
