@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.335.0] - 2026-12-02
+
+### Project
+
+- Time log rows for addon #87, [sync #1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/1) and the rest of #1452; the addon's 12.1.7 release goes under "Not counted". Phase 2 and the Addon and Sync for cutover area re-summed from the rows.
+
 ## [3.334.0] - 2026-12-01
 
 ### Backend
