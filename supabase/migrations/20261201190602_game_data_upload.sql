@@ -70,8 +70,8 @@ declare
   v_char record;
   v_key text;
   v_relayed boolean;
-  v_written text[] := '{}';
-  v_refused text[] := '{}';
+  v_written text[] := '{}'::text[];
+  v_refused text[] := '{}'::text[];
 begin
   if p_person_id is null or not exists (select 1 from people where id = p_person_id) then
     raise exception 'No such person.';
