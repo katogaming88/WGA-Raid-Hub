@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.334.0] - 2026-12-01
+
+### Backend
+
+- Linking the Sync app (#1452). Two new tables no client reads or writes: `sync_link_codes` (one-time codes, 5 minutes, usable once, bound to the Sync app's PKCE-style challenge) and `sync_devices` (each linked Sync app, with a hash of its device key, never the key). `create_sync_link_code()` for the signed-in officer approving a link; `redeem_sync_link_code()` and `sync_device_access()` for the `sync` Edge Function only, the second reading the account's teams from its ranks on every call (Manage loot), so a demoted officer loses access on their next call; `my_sync_devices()` and `unlink_sync_device()` for the profile.
+
+### Functions
+
+- `sync` (new): the Sync app's door. `link` trades the code from the link page and the app's secret for a device key; `teams` answers the teams that key may act for. Every call but `link` needs a linked key in `X-Sync-Key`.
+
+### Project
+
+- New app: **Link the Raid Hub Sync** at `/sync/link`. The Sync app opens it; the officer signs in if needed, sees the computer's name and their account, and approves or cancels, and the answer goes back only to the Sync app on 127.0.0.1. Your own profile lists **Linked devices** (name, system, when linked and last used) with **Unlink**, once one is linked (#1452).
+- Time log rows for #1979, #1441, #1440 and #1452.
+
 ## [3.333.0] - 2026-12-01
 
 ### Backend

@@ -4388,3 +4388,23 @@ Shipped: `20261201190602_game_data_upload.sql`.
 **Bounds.** A part seen more than 60 days back or a day ahead is skipped (the addon drops guildmates' copies after 14 days), and an upload over 2 MB is refused.
 
 [Full discussion -> #1440](https://github.com/katogaming88/WGA-Raid-Hub/issues/1440), [#1439](https://github.com/katogaming88/WGA-Raid-Hub/issues/1439).
+
+## #1452 -- Linking the Sync app
+
+Shipped: `20261201195748_sync_link.sql`.
+
+**Approve in the browser, the way Viserio does it** (Kat, 2026-10-04). The Sync app opens `/sync/link` (renamed from `/bridge/link`, the app's old name; Kat, 2026-12-01) with the computer's name, a challenge and the local port it listens on. The officer approves there, and the page hands a one-time code back to the Sync app on `127.0.0.1` only. No password or copied key goes into the app.
+
+**PKCE-style challenge.** The challenge is the base64url SHA-256 of a secret the Sync app keeps. Trading the code for a device key takes the secret, so a code seen by anything else on the computer, or in the browser history, is useless alone.
+
+**A code works once, even with the wrong secret.** `redeem_sync_link_code()` marks the code used before it checks the secret, and returns the refusal rather than raising, since a raise would undo the mark. So a code cannot be guessed at. Codes last 5 minutes.
+
+**Only hashes are stored**, of codes and of device keys (`sha256()`, built into Postgres; no extension). A copy of the database does not give anyone a working key.
+
+**Teams come from current ranks on every call** (`sync_device_access()`): Manage loot or Team Owner, the rule #1440 set for uploads. An officer who is demoted or leaves loses access on their next call with nothing to revoke. A raider may link too; their key has no teams until uploads for one's own characters are wanted (#1439's Option 1).
+
+**Unlink** sets `unlinked_at` rather than deleting, so the key is refused and the row says when.
+
+**The `sync` Edge Function is the only door.** `verify_jwt` is off for it because the Sync app has no session; every action but `link` needs a key that `sync_device_access()` accepts. Uploads and the priority export become its actions in #1440's and #1441's follow-ups (Sync #2, #3, #4).
+
+[Full discussion -> #1452](https://github.com/katogaming88/WGA-Raid-Hub/issues/1452).

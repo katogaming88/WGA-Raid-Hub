@@ -17109,6 +17109,248 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.sync_link_codes",
+      "type": "BASE TABLE",
+      "comment": "One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it.",
+      "columns": [
+        {
+          "name": "code_hash",
+          "type": "bytea",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "challenge",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "device_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "device_system",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sync_link_codes_pkey",
+          "def": "CREATE UNIQUE INDEX sync_link_codes_pkey ON public.sync_link_codes USING btree (code_hash)",
+          "table": "public.sync_link_codes",
+          "columns": [
+            "code_hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sync_link_codes_challenge_check",
+          "type": "CHECK",
+          "def": "CHECK ((challenge ~ '^[A-Za-z0-9_-]{43}$'::text))",
+          "table": "public.sync_link_codes",
+          "referenced_table": "",
+          "columns": [
+            "challenge"
+          ]
+        },
+        {
+          "name": "sync_link_codes_device_name_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(device_name) \u003e= 1) AND (char_length(device_name) \u003c= 64)))",
+          "table": "public.sync_link_codes",
+          "referenced_table": "",
+          "columns": [
+            "device_name"
+          ]
+        },
+        {
+          "name": "sync_link_codes_device_system_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(device_system) \u003e= 1) AND (char_length(device_system) \u003c= 32)))",
+          "table": "public.sync_link_codes",
+          "referenced_table": "",
+          "columns": [
+            "device_system"
+          ]
+        },
+        {
+          "name": "sync_link_codes_person_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE",
+          "table": "public.sync_link_codes",
+          "referenced_table": "public.people",
+          "columns": [
+            "person_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sync_link_codes_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (code_hash)",
+          "table": "public.sync_link_codes",
+          "referenced_table": "",
+          "columns": [
+            "code_hash"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.sync_devices",
+      "type": "BASE TABLE",
+      "comment": "Linked Sync apps (#1452): whose account each acts for, a hash of its device key, when it was linked and last used, and when it was unlinked. An unlinked device's key is refused. Read through my_sync_devices(); only the database's own functions write it.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "bigint",
+          "nullable": false
+        },
+        {
+          "name": "person_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "system",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "key_hash",
+          "type": "bytea",
+          "nullable": false
+        },
+        {
+          "name": "linked_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "last_used_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "unlinked_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "sync_devices_pkey",
+          "def": "CREATE UNIQUE INDEX sync_devices_pkey ON public.sync_devices USING btree (id)",
+          "table": "public.sync_devices",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sync_devices_key_hash_key",
+          "def": "CREATE UNIQUE INDEX sync_devices_key_hash_key ON public.sync_devices USING btree (key_hash)",
+          "table": "public.sync_devices",
+          "columns": [
+            "key_hash"
+          ]
+        },
+        {
+          "name": "sync_devices_person_idx",
+          "def": "CREATE INDEX sync_devices_person_idx ON public.sync_devices USING btree (person_id)",
+          "table": "public.sync_devices",
+          "columns": [
+            "person_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "sync_devices_name_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(name) \u003e= 1) AND (char_length(name) \u003c= 64)))",
+          "table": "public.sync_devices",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "sync_devices_system_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(system) \u003e= 1) AND (char_length(system) \u003c= 32)))",
+          "table": "public.sync_devices",
+          "referenced_table": "",
+          "columns": [
+            "system"
+          ]
+        },
+        {
+          "name": "sync_devices_person_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE",
+          "table": "public.sync_devices",
+          "referenced_table": "public.people",
+          "columns": [
+            "person_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sync_devices_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.sync_devices",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "sync_devices_key_hash_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (key_hash)",
+          "table": "public.sync_devices",
+          "referenced_table": "",
+          "columns": [
+            "key_hash"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -19880,6 +20122,32 @@
       ],
       "parent_cardinality": "zero_or_one",
       "def": "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.sync_link_codes",
+      "columns": [
+        "person_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.sync_devices",
+      "columns": [
+        "person_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -21879,6 +22147,36 @@
       "name": "public.upload_game_data",
       "return_type": "jsonb",
       "arguments": "p_person_id integer, p_data jsonb",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.create_sync_link_code",
+      "return_type": "text",
+      "arguments": "p_challenge text, p_device_name text, p_device_system text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.redeem_sync_link_code",
+      "return_type": "jsonb",
+      "arguments": "p_code text, p_verifier text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.sync_device_access",
+      "return_type": "jsonb",
+      "arguments": "p_key text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.my_sync_devices",
+      "return_type": "record",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.unlink_sync_device",
+      "return_type": "void",
+      "arguments": "p_device_id bigint",
       "type": "FUNCTION"
     }
   ],
