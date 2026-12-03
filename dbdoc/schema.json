@@ -7319,24 +7319,24 @@
         {
           "name": "realm",
           "type": "text",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "realm_slug",
           "type": "text",
-          "nullable": false
+          "nullable": true
         },
         {
           "name": "name_realm",
           "type": "text",
           "nullable": true,
-          "extra_def": "GENERATED ALWAYS AS ((name || '-'::text) || realm) STORED"
+          "extra_def": "GENERATED ALWAYS AS \nCASE game\n    WHEN 'forever'::text THEN ((name || ' '::text) || surname)\n    ELSE ((name || '-'::text) || realm)\nEND STORED"
         },
         {
           "name": "name_realm_key",
           "type": "text",
           "nullable": true,
-          "extra_def": "GENERATED ALWAYS AS lower(replace(((name || '-'::text) || realm), ' '::text, ''::text)) STORED"
+          "extra_def": "GENERATED ALWAYS AS lower(replace(\nCASE game\n    WHEN 'forever'::text THEN ((name || ' '::text) || surname)\n    ELSE ((name || '-'::text) || realm)\nEND, ' '::text, ''::text)) STORED"
         },
         {
           "name": "class_name",
@@ -7363,6 +7363,25 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "game",
+          "type": "text",
+          "nullable": false,
+          "default": "'retail'::text",
+          "comment": "Which game the character is in: retail or forever (WoW: Forever, #2000). Battle.net numbers each game's characters separately, so blizzard_id is unique per game."
+        },
+        {
+          "name": "surname",
+          "type": "text",
+          "nullable": true,
+          "comment": "WoW: Forever only: the surname that stands in for a realm (\"Katorri Lothian\")."
+        },
+        {
+          "name": "ruleset",
+          "type": "text",
+          "nullable": true,
+          "comment": "WoW: Forever only: the server ruleset Battle.net names (Normal, PvP, Roleplay, Roleplay PvP)."
         }
       ],
       "indexes": [
@@ -7375,23 +7394,48 @@
           ]
         },
         {
-          "name": "characters_blizzard_id_key",
-          "def": "CREATE UNIQUE INDEX characters_blizzard_id_key ON public.characters USING btree (blizzard_id)",
-          "table": "public.characters",
-          "columns": [
-            "blizzard_id"
-          ]
-        },
-        {
           "name": "characters_person_id_idx",
           "def": "CREATE INDEX characters_person_id_idx ON public.characters USING btree (person_id)",
           "table": "public.characters",
           "columns": [
             "person_id"
           ]
+        },
+        {
+          "name": "characters_game_blizzard_id_key",
+          "def": "CREATE UNIQUE INDEX characters_game_blizzard_id_key ON public.characters USING btree (game, blizzard_id)",
+          "table": "public.characters",
+          "columns": [
+            "game",
+            "blizzard_id"
+          ]
         }
       ],
       "constraints": [
+        {
+          "name": "characters_game_check",
+          "type": "CHECK",
+          "def": "CHECK ((game = ANY (ARRAY['retail'::text, 'forever'::text])))",
+          "table": "public.characters",
+          "referenced_table": "",
+          "columns": [
+            "game"
+          ]
+        },
+        {
+          "name": "characters_game_fields_check",
+          "type": "CHECK",
+          "def": "CHECK (\nCASE game\n    WHEN 'retail'::text THEN ((realm IS NOT NULL) AND (realm_slug IS NOT NULL) AND (surname IS NULL) AND (ruleset IS NULL))\n    ELSE ((realm IS NULL) AND (realm_slug IS NULL) AND (surname IS NOT NULL))\nEND)",
+          "table": "public.characters",
+          "referenced_table": "",
+          "columns": [
+            "game",
+            "realm",
+            "realm_slug",
+            "surname",
+            "ruleset"
+          ]
+        },
         {
           "name": "characters_person_id_fkey",
           "type": "FOREIGN KEY",
@@ -7416,12 +7460,13 @@
           ]
         },
         {
-          "name": "characters_blizzard_id_key",
+          "name": "characters_game_blizzard_id_key",
           "type": "UNIQUE",
-          "def": "UNIQUE (blizzard_id)",
+          "def": "UNIQUE (game, blizzard_id)",
           "table": "public.characters",
           "referenced_table": "",
           "columns": [
+            "game",
             "blizzard_id"
           ]
         }

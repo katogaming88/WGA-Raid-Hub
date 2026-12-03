@@ -12,31 +12,36 @@ Characters a person chose to show from their Battle.net account (#942 step 5, #1
 | person_id | integer |  | false |  |  | [public.people](public.people.md) |  |
 | blizzard_id | bigint |  | false |  |  |  |  |
 | name | text |  | false |  |  |  |  |
-| realm | text |  | false |  |  |  |  |
-| realm_slug | text |  | false |  |  |  |  |
-| name_realm | text |  | true | GENERATED ALWAYS AS ((name \|\| '-'::text) \|\| realm) STORED |  |  |  |
-| name_realm_key | text |  | true | GENERATED ALWAYS AS lower(replace(((name \|\| '-'::text) \|\| realm), ' '::text, ''::text)) STORED |  |  |  |
+| realm | text |  | true |  |  |  |  |
+| realm_slug | text |  | true |  |  |  |  |
+| name_realm | text |  | true | GENERATED ALWAYS AS <br />CASE game<br />    WHEN 'forever'::text THEN ((name \|\| ' '::text) \|\| surname)<br />    ELSE ((name \|\| '-'::text) \|\| realm)<br />END STORED |  |  |  |
+| name_realm_key | text |  | true | GENERATED ALWAYS AS lower(replace(<br />CASE game<br />    WHEN 'forever'::text THEN ((name \|\| ' '::text) \|\| surname)<br />    ELSE ((name \|\| '-'::text) \|\| realm)<br />END, ' '::text, ''::text)) STORED |  |  |  |
 | class_name | text |  | true |  |  |  |  |
 | spec_name | text |  | true |  |  |  |  |
 | level | integer |  | true |  |  |  |  |
 | item_level | integer |  | true |  |  |  |  |
 | saved_at | timestamp with time zone | now() | false |  |  |  |  |
+| game | text | 'retail'::text | false |  |  |  | Which game the character is in: retail or forever (WoW: Forever, #2000). Battle.net numbers each game's characters separately, so blizzard_id is unique per game. |
+| surname | text |  | true |  |  |  | WoW: Forever only: the surname that stands in for a realm ("Katorri Lothian"). |
+| ruleset | text |  | true |  |  |  | WoW: Forever only: the server ruleset Battle.net names (Normal, PvP, Roleplay, Roleplay PvP). |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| characters_game_check | CHECK | CHECK ((game = ANY (ARRAY['retail'::text, 'forever'::text]))) |
+| characters_game_fields_check | CHECK | CHECK (<br />CASE game<br />    WHEN 'retail'::text THEN ((realm IS NOT NULL) AND (realm_slug IS NOT NULL) AND (surname IS NULL) AND (ruleset IS NULL))<br />    ELSE ((realm IS NULL) AND (realm_slug IS NULL) AND (surname IS NOT NULL))<br />END) |
 | characters_person_id_fkey | FOREIGN KEY | FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE |
 | characters_pkey | PRIMARY KEY | PRIMARY KEY (id) |
-| characters_blizzard_id_key | UNIQUE | UNIQUE (blizzard_id) |
+| characters_game_blizzard_id_key | UNIQUE | UNIQUE (game, blizzard_id) |
 
 ## Indexes
 
 | Name | Definition |
 | ---- | ---------- |
 | characters_pkey | CREATE UNIQUE INDEX characters_pkey ON public.characters USING btree (id) |
-| characters_blizzard_id_key | CREATE UNIQUE INDEX characters_blizzard_id_key ON public.characters USING btree (blizzard_id) |
 | characters_person_id_idx | CREATE INDEX characters_person_id_idx ON public.characters USING btree (person_id) |
+| characters_game_blizzard_id_key | CREATE UNIQUE INDEX characters_game_blizzard_id_key ON public.characters USING btree (game, blizzard_id) |
 
 ## Triggers
 
@@ -71,6 +76,9 @@ erDiagram
   integer level
   integer item_level
   timestamp_with_time_zone saved_at
+  text game
+  text surname
+  text ruleset
 }
 "public.season_signups" {
   integer id

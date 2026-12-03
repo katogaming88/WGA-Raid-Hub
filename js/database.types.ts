@@ -814,6 +814,7 @@ export type Database = {
         Row: {
           blizzard_id: number
           class_name: string | null
+          game: string
           id: number
           item_level: number | null
           level: number | null
@@ -821,14 +822,17 @@ export type Database = {
           name_realm: string | null
           name_realm_key: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm: string | null
+          realm_slug: string | null
+          ruleset: string | null
           saved_at: string
           spec_name: string | null
+          surname: string | null
         }
         Insert: {
           blizzard_id: number
           class_name?: string | null
+          game?: string
           id?: never
           item_level?: number | null
           level?: number | null
@@ -836,14 +840,17 @@ export type Database = {
           name_realm?: string | null
           name_realm_key?: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm?: string | null
+          realm_slug?: string | null
+          ruleset?: string | null
           saved_at?: string
           spec_name?: string | null
+          surname?: string | null
         }
         Update: {
           blizzard_id?: number
           class_name?: string | null
+          game?: string
           id?: never
           item_level?: number | null
           level?: number | null
@@ -851,10 +858,12 @@ export type Database = {
           name_realm?: string | null
           name_realm_key?: string | null
           person_id?: number
-          realm?: string
-          realm_slug?: string
+          realm?: string | null
+          realm_slug?: string | null
+          ruleset?: string | null
           saved_at?: string
           spec_name?: string | null
+          surname?: string | null
         }
         Relationships: [
           {
@@ -7557,6 +7566,7 @@ export type Database = {
         Returns: {
           blizzard_id: number
           class_name: string | null
+          game: string
           id: number
           item_level: number | null
           level: number | null
@@ -7564,10 +7574,12 @@ export type Database = {
           name_realm: string | null
           name_realm_key: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm: string | null
+          realm_slug: string | null
+          ruleset: string | null
           saved_at: string
           spec_name: string | null
+          surname: string | null
         }[]
         SetofOptions: {
           from: "*"

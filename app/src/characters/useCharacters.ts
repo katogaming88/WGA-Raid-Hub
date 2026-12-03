@@ -7,6 +7,16 @@ import type { CharactersAnswer, EarlierPair, EarlierPlayer, SavedCharacter } fro
 
 const CHARACTER_COLUMNS = 'id, person_id, name, realm, class_name, spec_name, item_level';
 
+// Retail characters only, until the app shows WoW: Forever ones (#2000). A retail row always has its realm (a
+// database check), so the rows are SavedCharacter as they are.
+type Retail = { data: SavedCharacter[] | null; error: { message: string } | null };
+const retailOf = (client: Client, people: number[]) =>
+  client
+    .from('characters')
+    .select(CHARACTER_COLUMNS)
+    .eq('game', 'retail')
+    .in('person_id', people) as unknown as PromiseLike<Retail>;
+
 // The person behind a roster row. Read through the membership, which only the
 // raider and their team's officers can read, so anyone else gets null.
 export function usePersonOfPlayer(playerId: number, enabled: boolean) {
@@ -30,7 +40,7 @@ export function usePersonOfPlayer(playerId: number, enabled: boolean) {
 export function usePersonCharacters(personId: number | null) {
   return useSupabaseQuery<SavedCharacter[]>(
     ['person-characters', personId],
-    (client) => client.from('characters').select(CHARACTER_COLUMNS).eq('person_id', personId!),
+    (client) => retailOf(client, [personId!]),
     { enabled: personId !== null }
   );
 }
@@ -43,7 +53,7 @@ export function useMySavedCharacters() {
     const person = await client.rpc('my_person_id');
     if (person.error) return { data: null, error: person.error };
     if (person.data == null) return { data: [], error: null };
-    return client.from('characters').select(CHARACTER_COLUMNS).eq('person_id', person.data);
+    return retailOf(client, [person.data]);
   });
 }
 
@@ -72,7 +82,7 @@ export function useTeamAlts(teamId: number, enabled: boolean) {
       const currentMembers = new Set(rows.map((m) => m.id));
       const people = [...new Set(rows.map((m) => m.person_id))];
       if (!people.length) return { data: { personByMember, currentMembers, characters: [] }, error: null };
-      const characters = await client.from('characters').select(CHARACTER_COLUMNS).in('person_id', people);
+      const characters = await retailOf(client, people);
       if (characters.error) return { data: null, error: characters.error };
       return {
         data: { personByMember, currentMembers, characters: (characters.data ?? []) as SavedCharacter[] },

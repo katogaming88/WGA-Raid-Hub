@@ -46,6 +46,7 @@ begin
     select * into v_character
       from public.characters c
      where c.blizzard_id = p_blizzard_id
+       and c.game = 'retail'
        and c.person_id = public.my_person_id();
     if not found then
       raise exception 'That character is not on your account';

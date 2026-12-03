@@ -100,7 +100,12 @@ export function useSendApplication() {
       });
       if (saved.error)
         return { data: null, error: await refusalOf(saved.error as { message: string; context?: unknown }) };
-      const row = await client.from('characters').select('id').eq('blizzard_id', v.blizzardId).maybeSingle();
+      const row = await client
+        .from('characters')
+        .select('id')
+        .eq('game', 'retail')
+        .eq('blizzard_id', v.blizzardId)
+        .maybeSingle();
       if (row.error || !row.data)
         return { data: null, error: row.error ?? { message: 'That character did not save. Try again.' } };
 

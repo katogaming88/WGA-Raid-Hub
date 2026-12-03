@@ -105,6 +105,28 @@ describe('team_invite_link_join()', () => {
     });
   });
 
+  it('joins with the retail character when a Forever character on the account shares its id (#2000)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const code = await mint(asUser);
+      const uid = await newcomer(q);
+      const blizzardId = await character(q, uid);
+      await q(
+        `insert into public.characters (person_id, game, blizzard_id, name, surname, ruleset, class_name, level)
+         values ($1, 'forever', $2, 'Foreverkat', 'Lothian', 'Normal', 'Mage', 60)`,
+        [await personOf(q, uid), blizzardId]
+      );
+      expect((await join(asUser, uid, code, blizzardId)).rows[0].outcome).toBe('joined');
+      const { rows } = await q(
+        `select p.name_realm from public.players p
+           join public.team_members tm on tm.id = p.team_member_id
+           join public.people pe on pe.id = tm.person_id
+          where pe.auth_user_id = $1`,
+        [uid]
+      );
+      expect(rows).toEqual([{ name_realm: 'Newbie-Stormrage' }]);
+    });
+  });
+
   it('refuses a character that is not on the caller account', async () => {
     await withTxn(async ({ q, asUser }) => {
       const code = await mint(asUser);

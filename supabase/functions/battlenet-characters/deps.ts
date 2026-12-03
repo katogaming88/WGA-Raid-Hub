@@ -55,7 +55,11 @@ function supabaseDb(): CharactersDb {
       if (error) throw new Error(error.message);
     },
     async savedBlizzardIds(personId) {
-      const { data, error } = await db().from('characters').select('blizzard_id').eq('person_id', personId);
+      const { data, error } = await db()
+        .from('characters')
+        .select('blizzard_id')
+        .eq('game', 'retail')
+        .eq('person_id', personId);
       if (error) throw new Error(error.message);
       return ((data as Array<{ blizzard_id: number | string }> | null) ?? []).map((r) => Number(r.blizzard_id));
     }

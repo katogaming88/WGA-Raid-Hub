@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.339.0] - 2026-12-03
+
+### Backend
+
+- `characters` can hold WoW: Forever characters (#2000): a `game` column (`retail` or `forever`, default `retail`), plus `surname` and `ruleset` for Forever, where `realm` and `realm_slug` (now nullable) stay retail only, held by a check. `blizzard_id` is unique per game rather than across the table. `name_realm` is "Name Surname" for a Forever character and "Name-Realm" as before for retail; `name_realm_key` keeps its rule. `save_battlenet_characters()` takes `game`, `surname` and `ruleset` and keys on game and id; `team_invite_link_join()` picks the retail character for an id. No row on file changes: every one is retail.
+
+### Functions
+
+- `battlenet-characters` and `character-stats` read retail characters only, until the Forever list comes in #2000's next pull request.
+
+### Project
+
+- New app: the profile, signup, team alts and apply reads of saved characters ask for retail ones only, until the app shows Forever characters (#2000). Nothing changes on screen.
+- Time log rows for the rest of sync #4 and the start of #2000.
+
 ## [3.338.0] - 2026-12-03
 
 ### Backend

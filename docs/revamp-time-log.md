@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 84 h 39 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 85 h 14 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **260 h 18 m** |             |
+| **All revamp work**                | **260 h 53 m** |             |
 
 ### By area
 
@@ -33,7 +33,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
-| Addon and Sync for cutover | Phase 2 | 7 h 11 m | ~11 h 40 m |
+| Addon and Sync for cutover | Phase 2 | 7 h 31 m | ~11 h 40 m |
+| WoW: Forever | Phase 2 | 15 m | ~7 h 10 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1020,6 +1021,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 10:52-11:42 AM | Sync PR #19 (sync #17), the rest: Kat's edits to the app's wording and a second pass over every line, the screenshots retaken, the branch brought up to date after #18, merge | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #2) | 50 m | build, Kat review | 278,600 | |
 | 5:10-5:30 PM | Sync #4 started: sync #2 found already closed and taken off #1487; RCLootCouncil's saved loot history and `upload_rclc_loot()` read; #2006 filed and made a blocker of sync #4, added to #1487; `sync_upload_loot()` (Manage loot check, `upload_rclc_loot()` run as the officer, identity put back), the `sync` function's `loot` action, six database and three handler tests, docs, these rows, stamp 3.338.0; the Sync app half begun alongside (RCLootCouncil's 924 awards on Kat's own saved file read in under half a second) | Phase 2: Before the new site goes live / Addon and Sync for cutover (#2006) | 20 m | build | 221,000 | PR, review and merge not yet counted. The Sync app half of sync #4 is its own PR. |
+| 5:30-5:48 PM | Sync #4, the rest: PR #2007 (#2006) opened; CodeRabbit nothing actionable; the fresh-agent migration review (approve with notes) and its fixes (the audit actor, both identity settings put back, a site admin and a guild officer refused, two doc nits); #2008 filed for its pre-existing note, at Kat's word; the Sync app half, Sync PR #20 (RCLootCouncil's saved file read after logout, the last 14 days sent to each ticked team), screenshots against a stand-in site, a stray data-addon write to the real game folder found and removed; Kat's two wording asks (name the team that turned it down, then one line per team); CodeRabbit's two comments (a team ticked later, and one ticked while a send is out); merges, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (#2006, sync #4) | 20 m | build, Kat review | 143,300 | |
+| 5:48-6:05 PM | #2000 started (the database half): `characters` gets `game`, `surname` and `ruleset`; `blizzard_id` unique per game; "Name Surname" as a Forever character's `name_realm`; `save_battlenet_characters()` and `team_invite_link_join()` updated; the app's and two Edge Functions' reads kept retail-only; seven new RLS tests; docs, these rows, stamp 3.339.0 | Phase 2: Before the new site goes live / WoW: Forever (#2000) | 15 m | build | 70,800 | PR, review and merge not yet counted. The Edge Function and the app come in #2000's second PR. |
 
 ## Not counted (same sessions, not revamp)
 
