@@ -8004,6 +8004,10 @@ export type Database = {
         Args: { p_person_id: number; p_team_id: number }
         Returns: Json
       }
+      sync_upload_loot: {
+        Args: { p_person_id: number; p_rows: Json; p_team_id: number }
+        Returns: Json
+      }
       team_application_form: { Args: { p_team_id: number }; Returns: Json }
       team_application_question_list: {
         Args: { p_team_id: number }

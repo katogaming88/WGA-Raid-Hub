@@ -4424,3 +4424,15 @@ Shipped: `20261202103510_sync_export.sql`.
 **One team at a time** (Kat, 2026-12-02, [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3)). The main addon keeps one dataset and replaces it on each import, so the Sync app writes one team's data into the game, picked by the officer. This function serves any team the key may act for; which one goes into the game is the Sync app's choice.
 
 [Full discussion -> #1996](https://github.com/katogaming88/WGA-Raid-Hub/issues/1996).
+
+## #2006 -- The Sync app sends RCLootCouncil's loot history
+
+Shipped: `20261203171351_sync_upload_loot.sql`.
+
+**The same shape as `sync_export()`** (#1996). `upload_rclc_loot()` (#1442) checks the caller by `auth.uid()`, and the Sync app has a device key, not a session. `sync_upload_loot(person, team, rows)` checks the person has Manage loot or Team Owner on a live team, sets `auth.uid()` to that person's account for the one call, runs `upload_rclc_loot()`, and puts the identity back. SECURITY DEFINER and service role only for the same reason as there: `upload_rclc_loot()` is executable by signed-in users only.
+
+**No new import rules.** The Loot Import access setting, the roster filter and the duplicate checks are all `upload_rclc_loot()`'s and `import_rclc_loot()`'s, so the Loot Import tab and the Sync app cannot drift. The Edge Function answers 403 for a team the key does not list, and for a database refusal after that, which now also covers a team whose Loot Import is set to the leader only.
+
+**Today's season** goes in as the fallback. `import_rclc_loot()` files each entry by its own date (#1579), and the season passed is used only for an entry with no date.
+
+[Full discussion -> #2006](https://github.com/katogaming88/WGA-Raid-Hub/issues/2006).

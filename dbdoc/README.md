@@ -477,6 +477,7 @@
 | public.my_sync_devices | record |  | FUNCTION |
 | public.unlink_sync_device | void | p_device_id bigint | FUNCTION |
 | public.sync_export | jsonb | p_person_id integer, p_team_id integer | FUNCTION |
+| public.sync_upload_loot | jsonb | p_person_id integer, p_team_id integer, p_rows jsonb | FUNCTION |
 
 ## Enums
 

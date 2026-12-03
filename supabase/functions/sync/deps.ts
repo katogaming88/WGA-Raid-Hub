@@ -1,6 +1,6 @@
 // The production side of sync: supabase-js on the service role behind the
 // SyncDb interface handler.ts reads through (#1006). The only module that
-// imports supabase-js. All four database functions are granted to the service
+// imports supabase-js. All five database functions are granted to the service
 // role only.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Access, Deps, SyncDb } from './handler.ts';
@@ -32,6 +32,17 @@ function supabaseDb(): SyncDb {
     async exportFor(personId, teamId) {
       const { data, error } = await db().rpc('sync_export', { p_person_id: personId, p_team_id: teamId });
       // sync_export() and the export it runs both raise exactly "Not authorized" for a refusal.
+      if (error?.message === 'Not authorized') return null;
+      if (error) throw new Error(error.message);
+      return data;
+    },
+    async loot(personId, teamId, rows) {
+      const { data, error } = await db().rpc('sync_upload_loot', {
+        p_person_id: personId,
+        p_team_id: teamId,
+        p_rows: rows
+      });
+      // sync_upload_loot() and upload_rclc_loot() both raise exactly "Not authorized" for a refusal.
       if (error?.message === 'Not authorized') return null;
       if (error) throw new Error(error.message);
       return data;
