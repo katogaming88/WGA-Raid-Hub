@@ -82,7 +82,7 @@ end;
 $$;
 
 comment on function public.sync_upload_loot(integer, integer, jsonb) is
-  'The Sync app''s upload of RCLootCouncil loot history (#2006). Service role only. Checks the person has Manage loot on the live team, then runs upload_rclc_loot() with today''s season and auth.uid() set to that person (it still runs as the function owner, so row-level security does not apply inside), so its own Loot Import access check, roster filter and duplicate checks stay the one rule.';
+  'The Sync app''s upload of RCLootCouncil loot history (#2006). Service role only. Checks the person has Manage loot (or is Team Owner) on the live team, then runs upload_rclc_loot() with today''s season and auth.uid() set to that person (it still runs as the function owner, so row-level security does not apply inside), so its own Loot Import access check, roster filter and duplicate checks stay the one rule.';
 
 revoke all on function public.sync_upload_loot(integer, integer, jsonb) from public;
 revoke execute on function public.sync_upload_loot(integer, integer, jsonb) from anon, authenticated;

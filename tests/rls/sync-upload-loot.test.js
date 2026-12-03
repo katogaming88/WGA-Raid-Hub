@@ -5,7 +5,16 @@
 // own checks (the Loot Import access setting, the roster filter, duplicates)
 // stay the one rule.
 import { describe, it, expect } from 'vitest';
-import { withTxn, seedPlayer, RLS_DENIED, OFFICER_T1, RAIDER_T1, TEAM_LEADER_T1 } from './helpers.js';
+import {
+  withTxn,
+  seedPlayer,
+  RLS_DENIED,
+  OFFICER_T1,
+  RAIDER_T1,
+  TEAM_LEADER_T1,
+  SITE_ADMIN,
+  GUILD_OFFICER
+} from './helpers.js';
 
 const ON_ROSTER = 'Fixturesync-Illidan';
 
@@ -44,6 +53,19 @@ describe('sync_upload_loot', () => {
       expect(await send(service, person, 1, rows)).toMatchObject({ inserted: 0, skipped_duplicate: 2 });
       const n = await q(`select count(*)::int as n from public.rclc_loot where rclc_id like 'sync-%'`);
       expect(n.rows[0].n).toBe(2);
+      // The audit log names the officer, as an import from the Loot Import tab would.
+      const actors = await q(
+        `select distinct actor_id from public.audit_log where team_id = 1 and action = 'Loot Imported (RCLC)'`
+      );
+      expect(actors.rows.map((r) => r.actor_id)).toEqual([OFFICER_T1]);
+    }));
+
+  it('refuses a site admin and a guild officer who are on no team of their own here', () =>
+    withRoster(async ({ q, service }) => {
+      for (const uid of [SITE_ADMIN, GUILD_OFFICER]) {
+        const person = (await q('select id from public.people where auth_user_id = $1', [uid])).rows[0].id;
+        await expect(send(service, person, 1, [row('sync-admin')])).rejects.toThrow(/Not authorized/);
+      }
     }));
 
   it('refuses a raider, another team, an unknown person and missing arguments, the same way', () =>
@@ -90,9 +112,13 @@ describe('sync_upload_loot', () => {
       await service(`do $$
         begin
           perform set_config('request.jwt.claim.sub', '${RAIDER_T1}', true);
+          perform set_config('request.jwt.claims', '{"sub":"${RAIDER_T1}"}', true);
           perform public.sync_upload_loot(${person}, 1, '[]'::jsonb);
           if current_setting('request.jwt.claim.sub', true) <> '${RAIDER_T1}' then
             raise exception 'claim.sub not put back';
+          end if;
+          if current_setting('request.jwt.claims', true) <> '{"sub":"${RAIDER_T1}"}' then
+            raise exception 'claims not put back';
           end if;
           perform set_config('request.jwt.claim.sub', '', true);
           perform set_config('request.jwt.claims', '', true);
