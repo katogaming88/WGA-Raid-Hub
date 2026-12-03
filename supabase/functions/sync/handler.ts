@@ -25,8 +25,15 @@
 //   refused } (the characters it wrote, and the ones it refused). 400 when data
 //   is not an object; 413 when it is too big, so the Sync app does not retry it.
 //
-// Later actions (the loot history) check the key the same way, through
-// access(). Keys and codes are never logged.
+// - { action: 'loot', teamId, rows } with the X-Sync-Key header (#2006):
+//   RCLootCouncil's loot history, for the Sync app to send after a raid. rows
+//   are the entries RCLootCouncil's JSON export gives. Hands them to
+//   upload_rclc_loot() as the key's person and answers what the import did
+//   (inserted, skipped_duplicate, skipped_not_on_roster and the rest). 403 as
+//   for export (also when the team's Loot Import is set to the leader only);
+//   400 when rows is not a list; 413 as for upload.
+//
+// Keys and codes are never logged.
 import { VERSION } from './version.ts';
 
 export type Access = { device_id: number; person_id: number; teams: Array<{ id: number; name: string }> };
@@ -42,6 +49,8 @@ export interface SyncDb {
    * access() read it, or the rank can't view loot); any other failure throws.
    */
   exportFor(personId: number, teamId: number): Promise<unknown | null>;
+  /** RCLootCouncil entries imported for the team as the person (#2006). Null when the database refuses, as exportFor. */
+  loot(personId: number, teamId: number, rows: unknown[]): Promise<unknown | null>;
 }
 
 export type Deps = { db: SyncDb };
@@ -88,7 +97,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method !== 'POST') return reply({ error: 'method' }, 405);
   // Said before the body is read, so an oversized upload is not parsed at all.
   if (Number(req.headers.get('Content-Length') ?? 0) > MAX_BODY_BYTES) return reply({ error: 'too_large' }, 413);
-  let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown; data?: unknown };
+  let body: { action?: unknown; code?: unknown; verifier?: unknown; teamId?: unknown; data?: unknown; rows?: unknown };
   // A request with no Content-Length (chunked) skips the check above, so the bytes are counted as they arrive.
   const text = await readCapped(req, MAX_BODY_BYTES);
   if (text === null) return reply({ error: 'too_large' }, 413);
@@ -112,12 +121,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!access) return reply({ error: 'unlinked' }, 401);
 
     if (body?.action === 'teams') return reply({ teams: access.teams });
-    if (body?.action === 'export') {
+    if (body?.action === 'export' || body?.action === 'loot') {
       const teamId = body.teamId;
       if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return reply({ error: 'bad_request' }, 400);
+      if (body.action === 'loot' && !Array.isArray(body.rows)) return reply({ error: 'bad_request' }, 400);
       // The database checks again, so a rank that changed since access() read it is also a 403.
       if (!access.teams.some((t) => t.id === teamId)) return reply({ error: 'forbidden' }, 403);
-      const data = await deps.db.exportFor(access.person_id, teamId);
+      const data =
+        body.action === 'loot'
+          ? await deps.db.loot(access.person_id, teamId, body.rows as unknown[])
+          : await deps.db.exportFor(access.person_id, teamId);
       return data === null ? reply({ error: 'forbidden' }, 403) : reply(data);
     }
     if (body?.action === 'upload') {

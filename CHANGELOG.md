@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.338.0] - 2026-12-03
+
+### Backend
+
+- The Sync app can send RCLootCouncil's loot history (#2006). `sync_upload_loot(person_id, team_id, rows)` is for the service role only: it checks the person has Manage loot (or is Team Owner) on a live team, then runs `upload_rclc_loot()` with today's season as that person, so the Loot Import access setting, the roster filter and the duplicate checks stay the one rule. SECURITY DEFINER, because `upload_rclc_loot()` is executable by signed-in users only; the caller identity is set for that one call and put back. The Loot Import tab is not touched.
+
+### Functions
+
+- `sync`: a new `loot` action (#2006), `{ action: 'loot', teamId, rows }` with the device key. `rows` are the entries RCLootCouncil's JSON export gives; the function hands them to `sync_upload_loot()` for the key's person and answers what the import did. 403 for a team the key may not act for or one the database refuses (including Loot Import set to the leader only), 400 when `rows` is not a list. It is the site's half of [sync #4](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/4).
+
+### Project
+
+- Time log rows for the rest of sync #2 (PR #1999, Sync PRs #18 and #19) and the start of #2006.
+
 ## [3.337.0] - 2026-12-02
 
 ### Functions

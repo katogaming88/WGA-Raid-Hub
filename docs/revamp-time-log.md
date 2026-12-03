@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 82 h 49 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 84 h 39 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **258 h 28 m** |             |
+| **All revamp work**                | **260 h 18 m** |             |
 
 ### By area
 
@@ -33,7 +33,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
-| Addon and Sync for cutover | Phase 2 | 5 h 21 m | ~11 h 40 m |
+| Addon and Sync for cutover | Phase 2 | 7 h 11 m | ~11 h 40 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1011,6 +1011,15 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:00-11:21 AM | PR #1997 (#1996), the rest: CodeRabbit's two comments (a database refusal after the key check is a 403, and Manage loot without View loot is a clean refusal); the fresh-agent migration review (approve with notes) and its three nits (five refusal tests, the older `claim.sub` setting set and restored, the docs saying the export runs as the function owner); merge, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1996) | 20 m | build, Kat review | 56,200 | Kat's wait for CodeRabbit (10:39-11:00) is not counted. |
 | 11:28 AM-12:03 PM | Sync #3, the Sync app half: the export fetched for the team the officer picks, the Hero and Myth parts joined and written as the `WGA_RaidHub_Data` addon (only files Sync wrote are overwritten, temp file and swap, nothing written when unchanged), a team pick on Teams and the result on Uploads, 24 tests, a real Phoenix export loaded by the main addon's own import in Lua, the linked-state screenshots against a stand-in site, Kat's call to refresh an unchanged file once it is 12 hours old so the game's "N days old" note stays honest; Sync PR #15, merge, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #3) | 35 m | build, Kat decision and review | 133,700 | Sync PR #15 is in the WGA-Raid-Hub-Sync repo. |
 | 12:08-12:11 PM | Sync #2 started: the issue, the saved-file shape and `upload_game_data()` read; #1998 filed and made a blocker of sync #2; the `sync` function's `upload` action (data must be an object, 413 over about 1 MB before the body is read), six handler tests, these rows, stamp 3.337.0, changelog | Phase 2: Before the new site goes live / Addon and Sync for cutover (#1998) | 5 m | build | 33,800 | PR, review and merge not yet counted. The Sync app half of sync #2 is its own PR. |
+| 12:11-12:29 PM | Sync #2, the rest of the build: PR #1999 (#1998); the Sync app half, Sync PR #18 (a Lua reader that matches the game's saved file byte for byte, uploads after logout on a 15-second check with a 10-second quiet wait, backoff on failures); the wording cleanup Kat asked for (sync #17, Sync PR #19, 43 lines); screenshots; no CI ran on any of them (GitHub Actions outage) | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #2) | 20 m | build | 208,200 | Kat left the three PRs open until CI came back; the wait is not counted. |
+| 3:45-4:06 PM | PR #1999 (#1998), the rest: CodeRabbit's comment (the body read stops at the cap even with no Content-Length); merge; Sync PR #18 merge, cleanup, #1487 | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #2) | 20 m | build, Kat review | 78,100 | |
+
+### 2026-12-03
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:52-11:42 AM | Sync PR #19 (sync #17), the rest: Kat's edits to the app's wording and a second pass over every line, the screenshots retaken, the branch brought up to date after #18, merge | Phase 2: Before the new site goes live / Addon and Sync for cutover (sync #2) | 50 m | build, Kat review | 278,600 | |
+| 5:10-5:30 PM | Sync #4 started: sync #2 found already closed and taken off #1487; RCLootCouncil's saved loot history and `upload_rclc_loot()` read; #2006 filed and made a blocker of sync #4, added to #1487; `sync_upload_loot()` (Manage loot check, `upload_rclc_loot()` run as the officer, identity put back), the `sync` function's `loot` action, six database and three handler tests, docs, these rows, stamp 3.338.0; the Sync app half begun alongside (RCLootCouncil's 924 awards on Kat's own saved file read in under half a second) | Phase 2: Before the new site goes live / Addon and Sync for cutover (#2006) | 20 m | build | 221,000 | PR, review and merge not yet counted. The Sync app half of sync #4 is its own PR. |
 
 ## Not counted (same sessions, not revamp)
 

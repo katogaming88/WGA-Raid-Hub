@@ -7,14 +7,25 @@ import { VERSION } from '../../../supabase/functions/sync/version.ts';
 const URL = 'http://edge.test/functions/v1/sync';
 const ACCESS: Access = { device_id: 7, person_id: 42, teams: [{ id: 1, name: 'Phoenix' }] };
 
-function fakeDb(): SyncDb & { redeemed: string[][]; exported: number[][]; uploaded: Array<[number, unknown]> } {
+function fakeDb(): SyncDb & {
+  redeemed: string[][];
+  exported: number[][];
+  uploaded: Array<[number, unknown]>;
+  looted: Array<[number, number, unknown]>;
+} {
   const redeemed: string[][] = [];
   const exported: number[][] = [];
   const uploaded: Array<[number, unknown]> = [];
+  const looted: Array<[number, number, unknown]> = [];
   return {
     redeemed,
     exported,
     uploaded,
+    looted,
+    loot(personId, teamId, rows) {
+      looted.push([personId, teamId, rows]);
+      return Promise.resolve({ inserted: rows.length, skipped_not_on_roster: 0 });
+    },
     upload(personId, data) {
       uploaded.push([personId, data]);
       return Promise.resolve({ written: ['Kato-Stormrage'], refused: [] });
@@ -186,4 +197,39 @@ Deno.test('an unknown action, a GET and a body that is not JSON are refused', as
   assertEquals((await handle(post({ action: 'nope' }, { 'X-Sync-Key': 'wgas_good' }), { db })).status, 400);
   assertEquals((await handle(new Request(URL), { db })).status, 405);
   assertEquals((await handle(new Request(URL, { method: 'POST', body: '{' }), { db })).status, 400);
+});
+
+Deno.test("loot hands the entries to the key's person for the team and answers what the import did", async () => {
+  const db = fakeDb();
+  const rows = [{ player: 'Kato-Stormrage', id: '1792638897-12' }];
+  const res = await handle(post({ action: 'loot', teamId: 1, rows }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [200, { inserted: 1, skipped_not_on_roster: 0 }]);
+  assertEquals(db.looted, [[42, 1, rows]]);
+});
+
+Deno.test('loot refuses another team, an unlinked key, a bad team id and rows that are not a list', async () => {
+  const db = fakeDb();
+  let res = await handle(post({ action: 'loot', teamId: 2, rows: [] }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [403, { error: 'forbidden' }]);
+  res = await handle(post({ action: 'loot', teamId: 1, rows: [] }, { 'X-Sync-Key': 'wgas_unlinked' }), { db });
+  assertEquals([res.status, await res.json()], [401, { error: 'unlinked' }]);
+  for (const teamId of ['1', 1.5, null]) {
+    res = await handle(post({ action: 'loot', teamId, rows: [] }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [400, { error: 'bad_request' }]);
+  }
+  for (const rows of [{}, 'x', null, undefined]) {
+    res = await handle(post({ action: 'loot', teamId: 1, rows }, { 'X-Sync-Key': 'wgas_good' }), { db });
+    assertEquals([res.status, await res.json()], [400, { error: 'bad_request' }]);
+  }
+  assertEquals(db.looted, []);
+});
+
+Deno.test('a loot upload the database refuses is a 403, and any other failure a server error', async () => {
+  const db = fakeDb();
+  db.loot = () => Promise.resolve(null);
+  let res = await handle(post({ action: 'loot', teamId: 1, rows: [] }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [403, { error: 'forbidden' }]);
+  db.loot = () => Promise.reject(new Error('connection lost'));
+  res = await handle(post({ action: 'loot', teamId: 1, rows: [] }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [500, { error: 'server' }]);
 });
