@@ -385,7 +385,34 @@ const PICKER_ANSWER = {
       team_id: 2,
       name_realm: 'Holygrihz-Illidan',
       outcome: 'claimed_by_someone_else'
-    })
+    }),
+    // WoW: Forever (#2000): its own section; 102 is also a retail id.
+    {
+      game: 'forever',
+      blizzard_id: 102,
+      name: 'Katorrí',
+      surname: 'Lothian',
+      ruleset: 'Normal',
+      class_name: 'Warlock',
+      level: 24,
+      spec_name: null,
+      item_level: null,
+      saved: true,
+      roster: null
+    },
+    {
+      game: 'forever',
+      blizzard_id: 301,
+      name: 'Katorrí',
+      surname: 'Vale',
+      ruleset: 'PvP',
+      class_name: 'Priest',
+      level: 1,
+      spec_name: null,
+      item_level: null,
+      saved: false,
+      roster: null
+    }
   ],
   roster: []
 };
@@ -2651,6 +2678,30 @@ const STATES = [
       players: [{ ...VIEWERS.torbjorn.player, team_members: { person_id: 70 } }],
       characters: ALT_CHARACTERS,
       classes_specs: SPECS
+    }
+  }),
+  // A saved WoW: Forever alt (#2000): its mark, and no ask to raid on it.
+  profileState('my profile, a WoW: Forever alt', 'torbjorn', 'torbjorn', {
+    sentinel: 'main .character-forever',
+    tables: {
+      ...profileState('', 'torbjorn', 'torbjorn').tables,
+      players: [{ ...VIEWERS.torbjorn.player, team_members: { person_id: 70 } }],
+      characters: [
+        ...ALT_CHARACTERS,
+        {
+          id: 90,
+          person_id: 70,
+          game: 'forever',
+          name: 'Katorrí',
+          realm: null,
+          surname: 'Lothian',
+          ruleset: 'Normal',
+          class_name: 'Warlock',
+          spec_name: null,
+          level: 24,
+          item_level: null
+        }
+      ]
     }
   }),
   profileState('my profile, a main swap waiting for an officer', 'torbjorn', 'torbjorn', {

@@ -3,9 +3,16 @@
 // to them, and saves the ones they pick as alts, with their own roster
 // characters alongside.
 //
-// POST { token, save? }. `token` is the Battle.net access token the app holds
-// right after a Battle.net sign-in or connect. `save`, when present, is the
-// Blizzard ids of the characters to keep as alts; without it nothing is saved.
+// POST { token, save?, forever?, saveForever? }. `token` is the Battle.net
+// access token the app holds right after a Battle.net sign-in or connect.
+// `save`, when present, is the Blizzard ids of the characters to keep as alts;
+// without it nothing is saved.
+//
+// WoW: Forever (#2000): `forever: true` lists the account's Forever characters
+// too, at every level, and `saveForever` is the Forever ids to keep. Saving
+// replaces a person's characters in both games, so a save that did not read
+// the Forever list (not asked, or Blizzard failed) keeps the Forever ones
+// already saved, unchanged.
 //
 // The token is only ever sent to Blizzard, never stored or logged. Before it is
 // used, Blizzard is asked whose token it is, and the answer must be the
@@ -17,11 +24,14 @@
 // supplies the real ones and index.ts serves it.
 import {
   type AccountCharacter,
+  type CharacterDetail,
+  type ForeverCharacter,
   type ShownCharacter,
   atMaxLevel,
   battlenetAccountIdOf,
   charactersOf,
   detailOf,
+  foreverCharactersOf,
   pickedFrom,
   summaryPath
 } from '../_shared/battlenet.ts';
@@ -34,6 +44,9 @@ export type RosterLink = {
   outcome: 'linked' | 'already_yours' | 'claimed_by_someone_else' | 'needs_discord' | 'membership_ended';
 };
 
+// A Forever character as saved: Blizzard shares no spec or item level for one.
+export type ForeverRow = ForeverCharacter & CharacterDetail;
+
 // One method per read or write the function performs.
 export interface CharactersDb {
   getUser(authHeader: string): Promise<{ id: string } | null>;
@@ -41,8 +54,10 @@ export interface CharactersDb {
   battlenetAccountId(userId: string): Promise<string | null>;
   personId(userId: string): Promise<number | null>;
   linkRosterCharacters(personId: number, characters: Array<{ name: string; realm: string }>): Promise<RosterLink[]>;
-  saveCharacters(personId: number, characters: ShownCharacter[]): Promise<void>;
+  saveCharacters(personId: number, characters: Array<ShownCharacter | ForeverRow>): Promise<void>;
+  // Retail only.
   savedBlizzardIds(personId: number): Promise<number[]>;
+  savedForever(personId: number): Promise<ForeverRow[]>;
 }
 
 export type Deps = { fetch: typeof fetch; db: CharactersDb };
@@ -50,6 +65,7 @@ export type Deps = { fetch: typeof fetch; db: CharactersDb };
 export const USERINFO_URL = 'https://oauth.battle.net/userinfo';
 export const API_BASE = 'https://us.api.blizzard.com';
 const PROFILE_QUERY = '?namespace=profile-us&locale=en_US';
+const FOREVER_QUERY = '?namespace=profile-forever-us&locale=en_US';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -82,7 +98,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return refuse('Not signed in', 401);
 
-  let body: { token?: unknown; save?: unknown; allLevels?: unknown };
+  let body: { token?: unknown; save?: unknown; allLevels?: unknown; forever?: unknown; saveForever?: unknown };
   try {
     body = await req.json();
   } catch {
@@ -114,6 +130,21 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let everyone: AccountCharacter[] = [];
   if (list.ok) everyone = charactersOf(await list.json());
   else if (list.status !== 404) return refuse(BLIZZARD_DOWN, 502);
+
+  // The Forever list, when asked. Null when Blizzard did not answer with one
+  // (a 404 included: forum posts report them coming and going), so a save
+  // below cannot mistake a failed read for "no Forever characters".
+  let forever: ForeverRow[] | null = null;
+  if (body.forever === true) {
+    try {
+      const res = await deps.fetch(API_BASE + '/profile/user/wow' + FOREVER_QUERY, bearer);
+      if (res.ok) {
+        forever = foreverCharactersOf(await res.json()).map((c) => ({ ...c, spec_name: null, item_level: null }));
+      }
+    } catch {
+      // read as failed
+    }
+  }
 
   // Gear/spec detail is only worth a Blizzard call for a max-level character;
   // a leveling alt has neither. Signup's allLevels asks for the pool itself
@@ -189,6 +220,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (picked && picked.length === 0 && Array.isArray(body.save) && body.save.length > 0) {
     return refuse(BLIZZARD_DOWN, 502);
   }
+  // Picks made from a Forever list, but no list read now: refused, as retail
+  // is above, rather than a save that quietly drops the raider's change
+  // (fresh-agent review of #2010).
+  if (body.forever === true && Array.isArray(body.saveForever) && !forever) return refuse(BLIZZARD_DOWN, 502);
+  // Forever picks count only against a Forever list just read; otherwise the
+  // saved Forever characters go back as they are.
+  const pickedForever = forever && Array.isArray(body.saveForever) ? pickedFrom(forever, body.saveForever)! : null;
+  if (pickedForever && pickedForever.length === 0 && (body.saveForever as unknown[]).length > 0) {
+    return refuse(BLIZZARD_DOWN, 502);
+  }
 
   // A save also keeps the person's own roster characters (#1620): the signup
   // picks from saved characters, and the picker never offers a roster
@@ -197,15 +238,28 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   // rosters, and rosterByKey keeps only the last.
   if (picked) {
     const own = shown.filter((c) => ownKeys.has(key(c.name, c.realm)) && !picked.includes(c));
-    await deps.db.saveCharacters(personId, [...picked, ...own]);
+    const keptForever = pickedForever ?? (await deps.db.savedForever(personId));
+    await deps.db.saveCharacters(personId, [...picked, ...own, ...keptForever]);
   }
   const saved = new Set(await deps.db.savedBlizzardIds(personId));
+  const savedForever = forever ? new Set((await deps.db.savedForever(personId)).map((c) => c.blizzard_id)) : null;
 
   return jsonResponse({
     success: true,
-    characters: shown
-      .map((c) => ({ ...c, saved: saved.has(c.blizzard_id), roster: rosterByKey.get(key(c.name, c.realm)) ?? null }))
-      .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)),
+    characters: [
+      ...shown
+        .map((c) => ({
+          ...c,
+          game: 'retail' as const,
+          saved: saved.has(c.blizzard_id),
+          roster: rosterByKey.get(key(c.name, c.realm)) ?? null
+        }))
+        .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name)),
+      // After retail: a Forever character is never on a roster yet (#2001).
+      ...(forever ?? [])
+        .map((c) => ({ ...c, saved: savedForever!.has(c.blizzard_id), roster: null }))
+        .sort((a, b) => b.level - a.level || a.name.localeCompare(b.name))
+    ],
     roster
   });
 }

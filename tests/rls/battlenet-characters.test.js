@@ -408,3 +408,46 @@ describe('who reads characters', () => {
     });
   });
 });
+
+describe('a saved Forever character is refused where a retail one is taken by id (#2000)', () => {
+  it('add_own_character, declare_season_signup, request_main_swap and send_application answer as not yours', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      const person = (await q('select person_id from public.team_members where id = $1', [team.raider.memberId]))
+        .rows[0].person_id;
+      const id = (await save(q, person, [forever({ blizzard_id: 424242 })]))[0].id;
+      // Signups open for a season of its own, so the signup gets as far as the character.
+      await q("update public.seasons set ends_at = '2098-12-31' where ends_at is null and starts_at is not null");
+      await q(
+        "insert into public.seasons (code, display_name, starts_at, ends_at) values ('fv-next', 'fv-next', '2099-01-01', '2099-03-01')"
+      );
+      await q("insert into public.team_seasons (team_id, season_code, signups_open) values ($1, 'fv-next', true)", [
+        team.teamId
+      ]);
+      const calls = [
+        ['select public.add_own_character($1, $2, 1)', [team.teamId, id]],
+        ["select public.declare_season_signup($1, 'fv-next', $2, 1)", [team.teamId, id]],
+        ['select public.request_main_swap($1, $2, 1)', [team.teamId, id]],
+        ["select public.send_application($1, $2, '[]'::jsonb, null, null, 'America/New_York')", [team.teamId, id]]
+      ];
+      for (const [sql, params] of calls) {
+        await q('savepoint refused');
+        await expect(asUser(team.raider.uid, sql, params)).rejects.toThrow(/not on your account|not one of yours/);
+        await q('rollback to savepoint refused');
+      }
+    });
+  });
+
+  it('guild_members marks a Forever character and lists it after the retail ones', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const person = await personOf(q, RAIDER_T1);
+      await save(q, person, [alt(), forever()]);
+      const wga = "(select id from public.guilds where url_key = 'wga')";
+      const rows = (await asUser(GUILD_OFFICER, `select * from public.guild_members(${wga})`)).rows;
+      expect(rows.find((r) => r.person_id === person).characters).toEqual([
+        'Grihzy-Illidan',
+        'Katorri Lothian (WoW: Forever)'
+      ]);
+    });
+  });
+});

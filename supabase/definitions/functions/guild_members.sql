@@ -55,7 +55,8 @@ begin
       '[]'::jsonb),
     (select u.last_sign_in_at from auth.users u where u.id = pe.auth_user_id),
     coalesce(
-      (select array_agg(c.name_realm order by c.name_realm)
+      (select array_agg(c.name_realm || case when c.game = 'forever' then ' (WoW: Forever)' else '' end
+                        order by c.game desc, c.name_realm)
          from characters c
         where c.person_id = pe.id and c.name_realm is not null),
       '{}'::text[])

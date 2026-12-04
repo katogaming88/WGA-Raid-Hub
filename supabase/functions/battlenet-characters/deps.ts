@@ -2,7 +2,7 @@
 // CharactersDb interface handler.ts reads through (#1006). The only module
 // that imports supabase-js.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
-import type { CharactersDb, Deps, RosterLink } from './handler.ts';
+import type { CharactersDb, Deps, ForeverRow, RosterLink } from './handler.ts';
 
 function supabaseDb(): CharactersDb {
   // The caller's own token answers who they are. Everything else is the
@@ -62,6 +62,15 @@ function supabaseDb(): CharactersDb {
         .eq('person_id', personId);
       if (error) throw new Error(error.message);
       return ((data as Array<{ blizzard_id: number | string }> | null) ?? []).map((r) => Number(r.blizzard_id));
+    },
+    async savedForever(personId) {
+      const { data, error } = await db()
+        .from('characters')
+        .select('game, blizzard_id, name, surname, ruleset, class_name, level, spec_name, item_level')
+        .eq('game', 'forever')
+        .eq('person_id', personId);
+      if (error) throw new Error(error.message);
+      return ((data as ForeverRow[] | null) ?? []).map((r) => ({ ...r, blizzard_id: Number(r.blizzard_id) }));
     }
   };
 }

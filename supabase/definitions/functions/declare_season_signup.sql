@@ -44,7 +44,7 @@ begin
   end if;
 
   select * into v_character from public.characters
-   where id = p_character_id and person_id = v_person_id;
+   where id = p_character_id and person_id = v_person_id and game = 'retail';
   if not found then
     raise exception 'That character is not on your account';
   end if;

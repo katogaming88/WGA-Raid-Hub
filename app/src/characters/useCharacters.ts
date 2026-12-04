@@ -3,12 +3,13 @@ import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
 import type { LootRow, SeasonWindow } from '../profile/profile';
 import { countedLoot } from '../settings/useSettings';
-import type { CharactersAnswer, EarlierPair, EarlierPlayer, SavedCharacter } from './characters';
+import type { AnySavedCharacter, CharactersAnswer, EarlierPair, EarlierPlayer, SavedCharacter } from './characters';
 
 const CHARACTER_COLUMNS = 'id, person_id, name, realm, class_name, spec_name, item_level';
 
-// Retail characters only, until the app shows WoW: Forever ones (#2000). A retail row always has its realm (a
-// database check), so the rows are SavedCharacter as they are.
+// Retail characters only, for the screens that are retail only: the roster and the signup. A retail row always has
+// its realm (a database check), so the rows are SavedCharacter as they are. The profile shows WoW: Forever ones too
+// (#2000).
 type Retail = { data: SavedCharacter[] | null; error: { message: string } | null };
 const retailOf = (client: Client, people: number[]) =>
   client
@@ -36,11 +37,18 @@ export function usePersonOfPlayer(playerId: number, enabled: boolean) {
   );
 }
 
-// A person's saved characters, for the profile's Characters card.
+// A person's saved characters in both games, for the profile's Characters card.
 export function usePersonCharacters(personId: number | null) {
-  return useSupabaseQuery<SavedCharacter[]>(
+  return useSupabaseQuery<AnySavedCharacter[]>(
     ['person-characters', personId],
-    (client) => retailOf(client, [personId!]),
+    (client) =>
+      client
+        .from('characters')
+        .select(CHARACTER_COLUMNS + ', game, surname, ruleset, level')
+        .eq('person_id', personId!) as unknown as PromiseLike<{
+        data: AnySavedCharacter[] | null;
+        error: { message: string } | null;
+      }>,
     { enabled: personId !== null }
   );
 }
@@ -192,17 +200,26 @@ export async function refusalOf(error: { message: string; context?: unknown }): 
 }
 
 // The raider's characters from Battle.net. Without `save` it only lists (and
-// links roster matches); with it, the picked ids are saved as alts.
+// links roster matches); with it, the picked ids are saved as alts. `forever`
+// lists WoW: Forever characters too, and `saveForever` keeps the picked ones
+// (#2000); a save without it leaves the saved Forever ones as they are.
 export function useBattlenetCharacters() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation<CharactersAnswer, { token: string; save?: number[]; allLevels?: boolean }>(
+  return useSupabaseMutation<
+    CharactersAnswer,
+    { token: string; save?: number[]; allLevels?: boolean; forever?: boolean; saveForever?: number[] }
+  >(
     async (client, body) => {
       const { data, error } = await client.functions.invoke('battlenet-characters', { body });
       if (error) {
         // unwrap() keeps it as the thrown error's cause, for refusalStatus().
         return { data: null, error: await refusalOf(error as { message: string; context?: unknown }) };
       }
-      const answer = data as { characters?: CharactersAnswer['characters']; roster?: CharactersAnswer['roster'] };
+      const answer = data as {
+        characters?: Array<CharactersAnswer['characters'][number] | CharactersAnswer['forever'][number]>;
+        roster?: CharactersAnswer['roster'];
+      };
+      const all = answer.characters ?? [];
       // A roster character just linked changes what the signed-in person can
       // open, so their access and the roster are read again.
       if (answer.roster?.some((r) => r.outcome === 'linked')) {
@@ -212,7 +229,16 @@ export function useBattlenetCharacters() {
           )
         );
       }
-      return { data: { characters: answer.characters ?? [], roster: answer.roster ?? [] }, error: null };
+      return {
+        data: {
+          characters: all.filter(
+            (c): c is CharactersAnswer['characters'][number] => !('game' in c) || c.game !== 'forever'
+          ),
+          forever: all.filter((c): c is CharactersAnswer['forever'][number] => 'game' in c && c.game === 'forever'),
+          roster: answer.roster ?? []
+        },
+        error: null
+      };
     },
     {
       key: ['battlenet-characters'],
