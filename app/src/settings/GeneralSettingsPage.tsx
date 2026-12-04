@@ -316,8 +316,8 @@ function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: Gener
       <h2>RSVP answers</h2>
       <p className="text-muted">
         Tick the answers your raiders can pick. Present and Absent are always offered. An answer you turn off leaves the
-        Calendar, the Discord raid night post and the bot. A raider who already picked it keeps it, and is asked to answer
-        again.
+        Calendar, the Discord raid night post and the bot. A raider who already picked it keeps it, and is asked to
+        answer again.
       </p>
       <fieldset className="settings-checks">
         <legend className="visually-hidden">Answers raiders can pick</legend>
