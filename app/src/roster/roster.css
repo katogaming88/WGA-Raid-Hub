@@ -75,7 +75,7 @@
 
 .roster-table thead th {
   height: 34px;
-  padding: 0 var(--space-3);
+  padding: 0 10px;
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--text-xs);
@@ -111,8 +111,9 @@
 
 .roster-table tbody tr:not(.role-row) > * {
   height: 34px;
-  /* 12px, so an officer's two extra columns still fit beside the summary. */
-  padding: 0 var(--space-3);
+  /* 10px, so an officer's two extra columns and the row's two buttons still
+     fit beside the summary at 1280px (#1971). */
+  padding: 0 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   white-space: nowrap;
@@ -323,8 +324,9 @@ a.raider-name:hover {
   margin-left: auto;
 }
 
+/* The two buttons touch: each has room around its own icon. */
 .status-line .settings-row-button ~ .name-actions .menu {
-  margin-left: 0;
+  margin-left: calc(-1 * var(--space-2));
 }
 
 .status-line:has(.form-error) {
