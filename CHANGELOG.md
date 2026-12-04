@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: on Boss groups and a night's Boss Lineup, a raider picked to play another role on every boss they're in now shows in that role's section, for example a Restoration Druid playing Balance on every boss shows under Ranged (#1931). A swap on only some bosses keeps them in their main section, and the cells show the swap. Boss groups' Needs a look now counts each raider as what they play, as the grid's counts already did.
+- New app: on Boss groups and a night's Boss Lineup, a raider picked to play another role on every boss they're in now shows in that role's section, for example a Restoration Druid playing Balance on every boss shows under Ranged, with Balance as her spec there (#1931). A swap on only some bosses keeps them in their main section, and the cells show the swap. Boss groups' Needs a look now counts each raider as what they play, as the grid's counts already did.
 - New app tests: the profile's Wishlist sims test pins its clock, so its sim no longer goes out of date as the calendar moves on.
 - Time log row for #1931.
 

@@ -568,8 +568,12 @@ export function RaidGrid({
                 </tr>
                 {g.rows.map((r) => {
                   const name = r.row.name;
-                  const spec = r.row.player.classes_specs;
-                  const color = classColor(spec?.class ?? '');
+                  const main = r.row.player.classes_specs;
+                  const color = classColor(main?.class ?? '');
+                  // A raider listed under another role (#1931) shows the spec
+                  // they play there.
+                  const played = g.role !== r.row.role ? r.cells.find((c) => c.in)?.play : undefined;
+                  const spec = played ? { class: played.class, spec: played.spec } : main;
                   const icon = specIcon(spec?.class ?? null, spec?.spec ?? null);
                   const off = r.count === 0;
                   const id = r.row.player.id;
