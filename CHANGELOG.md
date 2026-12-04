@@ -20,7 +20,7 @@ answers to.
 
 ### Functions
 
-- `battlenet-characters` lists WoW: Forever characters when asked (`forever: true`, #2000): the same account list under the profile-forever namespace, every level, by name, surname and ruleset, after the retail ones and never on a roster. `saveForever` keeps the picked ones. A save that did not read the Forever list (not asked, or Blizzard failing) keeps the saved Forever characters as they are, and Forever picks that match nothing listed are refused rather than clearing them.
+- `battlenet-characters` lists WoW: Forever characters when asked (`forever: true`, #2000): the same account list under the profile-forever namespace, every level, by name, surname and ruleset, after the retail ones and never on a roster. `saveForever` keeps the picked ones. A save that did not read the Forever list (not asked, or Blizzard failing) keeps the saved Forever characters as they are, and Forever picks that match nothing listed, or sent when the Forever list could not be read, are refused rather than clearing or dropping them. The app sends Forever picks only when it showed a Forever list.
 
 ### Project
 

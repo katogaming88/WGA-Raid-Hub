@@ -492,8 +492,8 @@ Deno.test('a save that did not read the Forever list keeps the saved Forever cha
   // Not asked (the signup and join pages), and asked but Blizzard failing or answering 404.
   const cases: Array<[unknown, Response[]]> = [
     [{ token: TOKEN, save: [201] }, happyQueue()],
-    [{ token: TOKEN, forever: true, save: [201], saveForever: [] }, foreverQueue(status(500))],
-    [{ token: TOKEN, forever: true, save: [201], saveForever: [] }, foreverQueue(status(404))]
+    [{ token: TOKEN, forever: true, save: [201] }, foreverQueue(status(500))],
+    [{ token: TOKEN, forever: true, save: [201] }, foreverQueue(status(404))]
   ];
   for (const [body, queue] of cases) {
     const r = await run(body, { savedForever: [LOTHIAN] }, queue);
@@ -516,4 +516,19 @@ Deno.test('Forever picks that match nothing Blizzard listed refuse instead of cl
     foreverQueue(jsonOk(FOREVER_PROFILE))
   );
   assertEquals(savedRows(cleared), ['retail:201']);
+});
+
+Deno.test('Forever picks with no Forever list read now refuse, so the change is not dropped quietly', async () => {
+  for (const forever of [status(500), status(404)]) {
+    const r = await run(
+      { token: TOKEN, forever: true, save: [201], saveForever: [101] },
+      { savedForever: [LOTHIAN] },
+      foreverQueue(forever)
+    );
+    assertEquals([r.status, r.body.error], [502, BLIZZARD_DOWN]);
+    assertEquals(
+      r.db.calls.some((c) => c.method === 'saveCharacters'),
+      false
+    );
+  }
 });

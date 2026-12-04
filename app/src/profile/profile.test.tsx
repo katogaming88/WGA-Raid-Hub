@@ -921,7 +921,8 @@ describe('Characters card and alts picker', () => {
     const calls = client.authCalls.filter(([kind]) => kind === 'invoke').map(([, call]) => call);
     expect(calls).toEqual([
       ['battlenet-characters', { body: { token: 'bnet-token', forever: true } }],
-      ['battlenet-characters', { body: { token: 'bnet-token', save: [102, 103], forever: true, saveForever: [] } }]
+      // No Forever list shown, so no Forever picks: the saved ones are kept, never cleared.
+      ['battlenet-characters', { body: { token: 'bnet-token', save: [102, 103] } }]
     ]);
   });
 

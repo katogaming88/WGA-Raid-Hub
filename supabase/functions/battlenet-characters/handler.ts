@@ -220,6 +220,10 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (picked && picked.length === 0 && Array.isArray(body.save) && body.save.length > 0) {
     return refuse(BLIZZARD_DOWN, 502);
   }
+  // Picks made from a Forever list, but no list read now: refused, as retail
+  // is above, rather than a save that quietly drops the raider's change
+  // (fresh-agent review of #2010).
+  if (body.forever === true && Array.isArray(body.saveForever) && !forever) return refuse(BLIZZARD_DOWN, 502);
   // Forever picks count only against a Forever list just read; otherwise the
   // saved Forever characters go back as they are.
   const pickedForever = forever && Array.isArray(body.saveForever) ? pickedFrom(forever, body.saveForever)! : null;

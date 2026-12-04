@@ -177,7 +177,12 @@ function PickerList({
 
   const onSave = () =>
     save.mutate(
-      { token, save: [...picked], forever: true, saveForever: [...pickedForever] },
+      // Forever picks only when a Forever list was shown: with none (no Forever
+      // characters, or Blizzard failed to list them), an empty pick would clear
+      // the saved ones (fresh-agent review of #2010). Left out, they are kept.
+      answer && answer.forever.length > 0
+        ? { token, save: [...picked], forever: true, saveForever: [...pickedForever] }
+        : { token, save: [...picked] },
       {
         onSuccess: () => {
           announce('success', 'Characters saved.');
