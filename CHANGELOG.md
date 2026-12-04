@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.341.2] - 2026-12-04
+
+### Project
+
+- New app: on Roster, each row's "..." menu sits on the same line as the status tags and the Player settings gear, at the row's right end, so the menus line up down the column (#1971). A save that fails shows its message under them.
+- Time log rows for #1970's merge and #1971.
+
 ## [3.341.1] - 2026-12-04
 
 ### Project
