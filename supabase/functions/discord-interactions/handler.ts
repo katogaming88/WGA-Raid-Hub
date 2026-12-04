@@ -824,7 +824,7 @@ const help: Run = async (deps, i, serverId) => {
         name: team.name,
         posts: [
           ...[...new Set((sheets?.sheets ?? []).map((s) => s.channelId))].map((channelId) => ({
-            label: 'Signup sheets',
+            label: 'Raid night posts',
             channelId
           })),
           ...posts.map((p) => ({ label: POST_LABELS[p.kind] ?? p.kind, channelId: p.channelId }))

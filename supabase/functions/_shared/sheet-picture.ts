@@ -1,8 +1,8 @@
-// The signup sheet's roster drawn as a picture (#983, look C picked by Kat on
-// 2026-11-04): each raider who is in, their name in its class colour with the
-// spec under it and the spec icon before it, grouped Tanks, Healers, Melee and
-// Ranged under a heading with the count, four to a row. A Late raider stays
-// in with "Late" after the spec. Anyone out stays in the embed's text list.
+// The raid night post's roster drawn as a picture (#983): each raider who is
+// in, their name in its class colour with the spec under it and the spec
+// icon before it, grouped Tanks, Healers, Melee and Ranged under a heading
+// with the count, in columns by role (#1969). A Late raider stays in with
+// "Late" after the name. Anyone out stays in the embed's text list.
 //
 // Pure: the SVG is built here and turned into a PNG by sheet-picture-draw.ts,
 // so tests/edge checks the layout without a renderer.
@@ -73,7 +73,8 @@ export function pictureOf(roster: RosterRow[], rsvps: Rsvp[], night: Night): Pic
 
 export const pictureCount = (picture: Picture) => picture.groups.reduce((n, g) => n + g.raiders.length, 0);
 
-// "Tanks 2 · Healers 4 · Melee 8 · Ranged 9", for the picture and the text.
+// "Tanks 2 · Healers 4 · Melee 8 · Ranged 9", for the post's text; the
+// picture leaves it out and keeps each group's own count (#1969).
 export const countsLine = (picture: Picture) => picture.groups.map((g) => `${g.label} ${g.raiders.length}`).join(' · ');
 
 // The picture's alt text: everyone it shows, by role, with the spec and class
@@ -90,49 +91,54 @@ export function pictureAltText(picture: Picture): string {
 const escape = (s: string) =>
   s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-// A name too long for its cell is cut with an ellipsis (no text measuring in
-// the renderer; 14 characters fit at this size).
-const fit = (s: string, max = 14) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
+// A name too long for its column is cut with an ellipsis (no text measuring
+// in the renderer; 11 characters fit beside a Late at this size).
+const fit = (s: string, max = 11) => (s.length > max ? s.slice(0, max - 1) + '…' : s);
 
+// Columns by role, one raider a line (#1969, look C picked by Kat on
+// 2026-12-04): Tanks over Healers, then Melee, then Ranged, side by side.
+// Discord shows the picture about 400 px wide in the post and shrinks a tall
+// one further, so the picture stays short and wide, and its text is drawn
+// big enough to read at 40%: a name 30 px here is 12 there.
 export const WIDTH = 1000;
-const PAD = 28;
-const COLS = 4;
-const CELL = (WIDTH - PAD * 2) / COLS;
-const ROW = 60;
-const HEADING = 46;
-const GAP = 14;
+const PAD = 24;
+const COLUMN = (WIDTH - PAD * 2) / 3;
+const LINE = 65;
+const HEADING = 55;
+const GAP = 20;
+const COLUMNS = [['Tanks', 'Healers'], ['Melee'], ['Ranged']];
 
 // The picture as SVG. `icons` holds each spec icon as a data: URL, by
 // specIconKey(); a missing one leaves its space empty.
 export function pictureSvg(picture: Picture, icons: Map<string, string>): string {
   const parts: string[] = [];
-  let y = PAD;
-  parts.push(
-    `<text x="${PAD}" y="${y + 24}" font-size="24" font-weight="700" fill="#e8eaf0">${escape(countsLine(picture))}</text>`
-  );
-  y += 44;
-  for (const group of picture.groups) {
-    parts.push(
-      `<text x="${PAD}" y="${y + 24}" font-size="22" font-weight="700" fill="#e8eaf0">${escape(group.label)}` +
-        `<tspan dx="10" font-size="18" font-weight="400" fill="#9aa3b5">${group.raiders.length}</tspan></text>`,
-      `<rect x="${PAD}" y="${y + 36}" width="${WIDTH - PAD * 2}" height="1" fill="#2a3040"/>`
-    );
-    y += HEADING;
-    group.raiders.forEach((r, i) => {
-      const x = PAD + (i % COLS) * CELL;
-      const top = y + Math.floor(i / COLS) * ROW;
-      const icon = icons.get(specIconKey(r.className, r.spec));
-      if (icon) parts.push(`<image href="${icon}" x="${x}" y="${top + 6}" width="40" height="40"/>`);
+  let bottom = 0;
+  COLUMNS.forEach((labels, c) => {
+    const x = PAD + c * COLUMN;
+    let y = PAD;
+    for (const group of picture.groups.filter((g) => labels.includes(g.label))) {
       parts.push(
-        `<text x="${x + 50}" y="${top + 26}" font-size="22" font-weight="700" fill="${CLASS_COLORS[r.className] ?? '#e8eaf0'}">${escape(fit(r.name))}</text>`,
-        `<text x="${x + 50}" y="${top + 45}" font-size="15" fill="#9aa3b5">${escape(r.spec)}` +
-          (r.late ? `<tspan dx="6" fill="#f5b14c" font-weight="700">· Late</tspan>` : '') +
-          `</text>`
+        `<text x="${x}" y="${y + 30}" font-size="30" font-weight="700" fill="#e8eaf0">${escape(group.label)}` +
+          `<tspan dx="12" font-size="25" font-weight="400" fill="#9aa3b5">${group.raiders.length}</tspan></text>`,
+        `<rect x="${x}" y="${y + 42}" width="${COLUMN - 24}" height="1" fill="#2a3040"/>`
       );
-    });
-    y += Math.ceil(group.raiders.length / COLS) * ROW + GAP;
-  }
-  const height = y + PAD - GAP;
+      y += HEADING;
+      for (const r of group.raiders) {
+        const icon = icons.get(specIconKey(r.className, r.spec));
+        if (icon) parts.push(`<image href="${icon}" x="${x}" y="${y + 8}" width="50" height="50"/>`);
+        parts.push(
+          `<text x="${x + 62}" y="${y + 32}" font-size="30" font-weight="700" fill="${CLASS_COLORS[r.className] ?? '#e8eaf0'}">${escape(fit(r.name))}` +
+            (r.late ? `<tspan dx="10" font-size="25" fill="#f5b14c">Late</tspan>` : '') +
+            `</text>`,
+          `<text x="${x + 62}" y="${y + 59}" font-size="22" fill="#9aa3b5">${escape(r.spec)}</text>`
+        );
+        y += LINE;
+      }
+      y += GAP;
+    }
+    bottom = Math.max(bottom, y - GAP);
+  });
+  const height = bottom + PAD;
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${height}" viewBox="0 0 ${WIDTH} ${height}" font-family="Onest">` +
     `<rect width="${WIDTH}" height="${height}" fill="#11141b"/>` +

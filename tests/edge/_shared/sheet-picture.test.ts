@@ -85,9 +85,15 @@ Deno.test('the drawing names each raider in its class colour with the spec, esca
     ]
   };
   const svg = pictureSvg(picture, new Map([[specIconKey('Rogue', 'Subtlety'), 'data:image/jpeg;base64,AAAA']]));
-  assert(svg.includes('fill="#fff468">Tom &amp; &lt;Jerry&gt;</text>'));
-  assert(svg.includes('· Late'));
-  assert(svg.includes('Spoonsakimböx…'));
+  // Escaped, cut at 11 characters, Late after the name (#1969).
+  assert(
+    svg.includes('fill="#fff468">Tom &amp; &lt;Jer…<tspan dx="10" font-size="25" fill="#f5b14c">Late</tspan></text>')
+  );
+  assert(svg.includes('Spoonsakim…'));
+  // Columns by role: Melee heads the second column, and the counts line is
+  // left to the post's text.
+  assert(svg.includes('<text x="341.3333333333333" y="54" font-size="30" font-weight="700" fill="#e8eaf0">Melee'));
+  assert(!svg.includes(' · '));
   assert(svg.includes('fill="#e55870"'));
   // One icon given, one image drawn.
   assertEquals(svg.split('<image ').length - 1, 1);

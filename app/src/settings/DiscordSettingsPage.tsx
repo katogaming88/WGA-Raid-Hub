@@ -233,8 +233,8 @@ function ServerPicker({
         </select>
         {warn && (
           <p className="field-hint">
-            Changing the server turns off every kind of post and removes the signup sheets, since their channels belong
-            to the old server.
+            Changing the server turns off every kind of post and removes the raid night posts, since their channels
+            belong to the old server.
           </p>
         )}
       </div>
@@ -758,10 +758,10 @@ function SheetsCard({
   const allTaken = DAY_ORDER.every((d) => takenDays(sheets, null).has(d));
   return (
     <section className="card settings-card discord-card">
-      <h2>Signup sheets</h2>
+      <h2>Raid night posts</h2>
       <p className="text-muted">
         One post per raid night with everyone’s RSVP, kept up to date. Give some raid days their own channel by adding a
-        sheet for them.
+        post for them.
       </p>
       {sheets.length > 0 && (
         <ul className="discord-rows">
@@ -795,7 +795,7 @@ function SheetsCard({
       )}
       <div>
         <button type="button" className="button" onClick={() => setOpen('new')} disabled={allTaken}>
-          Add a signup sheet
+          Add a raid night post
         </button>
       </div>
       <AfterRaidChoice teamId={teamId} saved={afterRaid} />
@@ -843,7 +843,7 @@ function SheetDialog({
   const takenNotes = [...new Set(taken.values())].map((channel) => {
     const list = DAY_ORDER.filter((d) => taken.get(d) === channel);
     const names = daysLabel(list, false);
-    return `${names} ${list.length > 1 ? 'are' : 'is'} on ${channelName(server, channel) ?? 'another sheet'}.`;
+    return `${names} ${list.length > 1 ? 'are' : 'is'} on ${channelName(server, channel) ?? 'another raid night post'}.`;
   });
   const hoursNumber = Math.round(Number(hours));
   const hoursOk = Number.isFinite(hoursNumber) && hoursNumber >= 1 && hoursNumber <= 168;
@@ -870,7 +870,7 @@ function SheetDialog({
   const toggle = (day: number) => setDays((now) => (now.includes(day) ? now.filter((d) => d !== day) : [...now, day]));
 
   return (
-    <Dialog title="Signup sheet" onClose={onClose} busy={busy}>
+    <Dialog title="Raid night post" onClose={onClose} busy={busy}>
       <p className="text-muted">One post per raid night with everyone’s RSVP, updated as people answer.</p>
       <ChannelField server={server} value={channelId} onChange={setChannelId} saved={sheet?.channel_id ?? null} />
       <fieldset className="field discord-fieldset">
@@ -889,7 +889,9 @@ function SheetDialog({
             </button>
           ))}
         </div>
-        {takenNotes.length > 0 && <p className="field-hint">{takenNotes.join(' ')} A day can be on one sheet only.</p>}
+        {takenNotes.length > 0 && (
+          <p className="field-hint">{takenNotes.join(' ')} A day can be on one raid night post only.</p>
+        )}
       </fieldset>
       <fieldset className="field discord-fieldset">
         <legend className="field-label">When to post</legend>
@@ -944,7 +946,7 @@ function SheetDialog({
         )}
         <p className="field-hint">
           {byHours
-            ? 'Each raid gets its sheet this many hours before it starts, up to a week (168).'
+            ? 'Each raid is posted this many hours before it starts, up to a week (168).'
             : 'The next raids are always posted; when one passes, the next one goes up.'}
         </p>
       </fieldset>
@@ -964,7 +966,7 @@ function SheetDialog({
             onClick={() => remove.mutate(sheet.id, done('Sheet removed.'))}
             disabled={busy}
           >
-            Remove sheet
+            Remove post
           </button>
         )}
         <button type="button" className="button" onClick={onClose} disabled={busy}>
@@ -1045,7 +1047,7 @@ function AfterRaidChoice({ teamId, saved }: { teamId: number; saved: AfterRaid }
           [
             'finish',
             'Mark it as finished',
-            'The sheet says the raid has finished and loses its dropdown. The roster picture stays as a record.'
+            'The post says the raid has finished and loses its dropdown. The roster picture stays as a record.'
           ],
           ['delete', 'Delete it', 'The channel only shows raids still to come.']
         ] as const

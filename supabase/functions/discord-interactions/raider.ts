@@ -154,7 +154,7 @@ export function helpMessage(input: { teams: HelpTeam[]; commands: string[]; vers
       {
         color: BLUE,
         title: 'Raid Hub bot',
-        description: 'Raid Hub posts signup sheets and officer notices here, and answers the commands below.',
+        description: 'Raid Hub posts raid nights and officer notices here, and answers the commands below.',
         fields: [
           { name: 'Teams and where their posts go', value: teams.slice(0, 1024) },
           {

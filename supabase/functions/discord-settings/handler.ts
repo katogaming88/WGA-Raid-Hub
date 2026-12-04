@@ -67,7 +67,7 @@ export const TEST_FOR: Record<string, string> = {
   mplus_requests: 'M+ requests',
   rsvp_changes: 'RSVP changes',
   weekly_lineup: 'weekly boss lineup',
-  signup_sheet: 'a signup sheet'
+  signup_sheet: 'a raid night post'
 };
 
 const SNOWFLAKE = /^[0-9]{17,20}$/;

@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.342.1] - 2026-12-04
+
+### Functions
+
+- The bot's post for each raid night is called "<Team> — Raid Night", not "Signup Sheet", so raiders don't mix it up with season signups (#1969). The bot's channel list says "Raid night posts" and a test message says "a raid night post".
+- Its picture is redrawn as columns by role (Tanks over Healers, Melee, Ranged), one raider a line, with bigger names, specs and "Late", so it reads at the size Discord shows it. The counts line is left to the post's text, so it shows once.
+
+### Project
+
+- New app: Settings › Discord says "Raid night posts" and "Add a raid night post", and Help and the RSVP answers card match.
+- Time log rows for #1934's review rounds and merge, and #1969.
+
 ## [3.342.0] - 2026-12-04
 
 ### Backend

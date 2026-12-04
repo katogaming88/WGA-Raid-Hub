@@ -1325,7 +1325,7 @@ const SETTINGS_DISCORD = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/discord',
-  sentinel: 'main:has(.discord-rows) button:text("Add a signup sheet")',
+  sentinel: 'main:has(.discord-rows) button:text("Add a raid night post")',
   rpc: {
     team_discord_settings: {
       server_id: '100000000000000001',
@@ -1405,7 +1405,7 @@ const SETTINGS_DISCORD_POST = {
 };
 const SETTINGS_DISCORD_SHEET = {
   ...SETTINGS_DISCORD,
-  click: 'button:text("Add a signup sheet")',
+  click: 'button:text("Add a raid night post")',
   afterClick: 'role=dialog >> .discord-days'
 };
 
