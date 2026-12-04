@@ -16,6 +16,9 @@ begin
     return new;
   end if;
 
+  perform 1 from public.players p where p.id = new.player_id for update;
+
+  with added as (
   insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, slot, status)
   select distinct new.team_id, new.player_id, i.id, v_track, 'Gear sync', i.slot, 'approved'
     from public.item_preferences ip
@@ -40,7 +43,15 @@ begin
           and r.self_item_id = i.id
           and r.status in ('pending', 'approved')
           and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) >= v_rank
-     );
+     )
+  returning self_item_id, track
+  )
+  insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
+  select new.team_id, auth.uid(), 'Self-Received Gear Sync', 'players', new.player_id,
+         jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
+    from added a
+    join public.items i on i.id = a.self_item_id
+   where auth.uid() is not null;
 
   return new;
 end;

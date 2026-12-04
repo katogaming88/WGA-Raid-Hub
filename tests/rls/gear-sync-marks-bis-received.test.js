@@ -7,7 +7,7 @@
 // production, so a join on the wrong id space cannot pass by coincidence.
 // Each test runs in one rolled-back transaction.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn, OFFICER_T1, seedPlayer } from './helpers.js';
+import { pool, withTxn, OFFICER_T1, OFFICER_T2, RAIDER_T1, seedPlayer } from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -143,4 +143,46 @@ describe('the gear sync marks an equipped BiS wishlist item as received (#1934)'
       expect(await receipts(q, playerId)).toHaveLength(1);
     });
   });
+
+  it("writes an audit row for an officer's sync, and none for the nightly sweep", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const playerId = await seed(q);
+      await wish(q, playerId, RING);
+      await wear(q, playerId, 'FINGER_1', RING_WOW, 'Hero');
+      await asUser(
+        OFFICER_T1,
+        `update public.player_equipped_gear set track = 'Myth' where player_id = $1 and equipment_slot = 'FINGER_1'`,
+        [playerId]
+      );
+      const { rows } = await q(
+        "select actor_id, detail from public.audit_log where target_id = $1 and action = 'Self-Received Gear Sync'",
+        [playerId]
+      );
+      expect(rows).toEqual([
+        { actor_id: OFFICER_T1, detail: { item: 'Seed Synced Ring', track: 'Myth', source: 'Gear sync' } }
+      ]);
+    });
+  });
+
+  for (const [who, run] of [
+    ['an officer on another team', (t, sql, args) => t.asUser(OFFICER_T2, sql, args)],
+    ['a raider', (t, sql, args) => t.asUser(RAIDER_T1, sql, args)],
+    ['a signed-out caller', (t, sql, args) => t.asAnon(sql, args)]
+  ]) {
+    it(`refuses ${who} a gear write, so no receipt appears`, async () => {
+      await withTxn(async (t) => {
+        const playerId = await seed(t.q);
+        await wish(t.q, playerId, RING);
+        await expect(
+          run(
+            t,
+            `insert into public.player_equipped_gear (player_id, team_id, equipment_slot, wow_item_id, item_level, track)
+             values ($1, 1, 'FINGER_1', $2, 700, 'Hero')`,
+            [playerId, RING_WOW]
+          )
+        ).rejects.toThrow();
+        expect(await receipts(t.q, playerId)).toEqual([]);
+      });
+    });
+  }
 });

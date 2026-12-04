@@ -25,8 +25,12 @@
 -- both reach this table. self_received_requests takes no direct inserts, so
 -- the function is security definer; it takes no identity, since it only acts
 -- on the row the write already made, and nobody can call it directly.
--- ponytail: two syncs of the same raider at the same moment could both add a
--- receipt; harmless (the profile shows the best), add a lock if it shows up.
+--
+-- It takes the player row lock submit_self_received() and
+-- direct_mark_received() take before their check, so a Mark Received or a
+-- second sync for the same raider finishes first and its receipt is seen.
+-- An officer's sync writes an audit row per receipt it adds, with the
+-- officer as the actor; the nightly sweep has no caller and writes none.
 create function public.mark_equipped_bis_received()
  returns trigger
  language plpgsql
@@ -41,6 +45,9 @@ begin
     return new;
   end if;
 
+  perform 1 from public.players p where p.id = new.player_id for update;
+
+  with added as (
   insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, slot, status)
   select distinct new.team_id, new.player_id, i.id, v_track, 'Gear sync', i.slot, 'approved'
     from public.item_preferences ip
@@ -65,7 +72,15 @@ begin
           and r.self_item_id = i.id
           and r.status in ('pending', 'approved')
           and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) >= v_rank
-     );
+     )
+  returning self_item_id, track
+  )
+  insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
+  select new.team_id, auth.uid(), 'Self-Received Gear Sync', 'players', new.player_id,
+         jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
+    from added a
+    join public.items i on i.id = a.self_item_id
+   where auth.uid() is not null;
 
   return new;
 end;
