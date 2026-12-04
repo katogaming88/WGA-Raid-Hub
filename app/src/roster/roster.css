@@ -312,15 +312,31 @@ a.raider-name:hover {
   }
 }
 
-/* A row's Name actions (#1355): Claim on a bare row, officer actions on a
-   claimed or bare one, inline in the status cell rather than a separate
-   section. */
+/* A row's Name actions (#1355): the "..." menu ends the status line, after the
+   gear where there is one, so the menus line up down the column (#1971). Its
+   parts sit in that line directly, so a failed save can drop below it. */
 .name-actions {
-  display: flex;
-  align-items: center;
+  display: contents;
+}
+
+.status-line .menu {
+  margin-left: auto;
+}
+
+.status-line .settings-row-button ~ .name-actions .menu {
+  margin-left: 0;
+}
+
+.status-line:has(.form-error) {
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+}
+
+/* No width of its own, so a long message never widens the column. */
+.status-line .form-error {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  white-space: normal;
 }
 
 .unclaimed-row .raider-name {

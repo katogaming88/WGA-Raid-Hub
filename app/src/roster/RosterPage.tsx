@@ -790,19 +790,19 @@ function RosterRow({
               {officer && raider.playerId !== null && (
                 <SettingsRowButton playerId={raider.playerId} name={raider.name} />
               )}
-            </div>
-            {/* The menu is on any row with a Name, and for officers on any
+              {/* The menu is on any row with a Name, and for officers on any
                 row with a membership, so Archive Member never needs a Name. */}
-            {teamId !== undefined && (raider.nameId != null || (officer && raider.teamMemberId != null)) && (
-              <NameRowActions
-                teamId={teamId}
-                officer={officer}
-                nameId={raider.nameId ?? null}
-                label={raider.name}
-                role={raider.role}
-                teamMemberId={raider.teamMemberId ?? null}
-              />
-            )}
+              {teamId !== undefined && (raider.nameId != null || (officer && raider.teamMemberId != null)) && (
+                <NameRowActions
+                  teamId={teamId}
+                  officer={officer}
+                  nameId={raider.nameId ?? null}
+                  label={raider.name}
+                  role={raider.role}
+                  teamMemberId={raider.teamMemberId ?? null}
+                />
+              )}
+            </div>
           </td>
         </>
       )}
@@ -860,16 +860,18 @@ function NameOnlyRow({
             </>
           )}
           <td className="status-cell">
-            {claimed && <span className="status-tag">No characters yet</span>}
-            <NameRowActions
-              teamId={teamId}
-              officer={officer}
-              nameId={name.id}
-              label={name.label}
-              role={name.role}
-              teamMemberId={name.team_member_id}
-              canAdd={claimed && name.team_member_id === ownMember}
-            />
+            <div className="status-line">
+              {claimed && <span className="status-tag">No characters yet</span>}
+              <NameRowActions
+                teamId={teamId}
+                officer={officer}
+                nameId={name.id}
+                label={name.label}
+                role={name.role}
+                teamMemberId={name.team_member_id}
+                canAdd={claimed && name.team_member_id === ownMember}
+              />
+            </div>
           </td>
         </>
       )}
@@ -926,17 +928,17 @@ function NoSpecRowView({
             <div className="status-line">
               <span className="status-tag">No spec yet</span>
               {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}
+              {(row.nameId != null || (officer && row.teamMemberId != null)) && (
+                <NameRowActions
+                  teamId={teamId}
+                  officer={officer}
+                  nameId={row.nameId}
+                  label={row.name}
+                  role={NO_ROLE_GUESS}
+                  teamMemberId={row.teamMemberId}
+                />
+              )}
             </div>
-            {(row.nameId != null || (officer && row.teamMemberId != null)) && (
-              <NameRowActions
-                teamId={teamId}
-                officer={officer}
-                nameId={row.nameId}
-                label={row.name}
-                role={NO_ROLE_GUESS}
-                teamMemberId={row.teamMemberId}
-              />
-            )}
           </td>
         </>
       )}
