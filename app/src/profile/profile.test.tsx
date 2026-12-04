@@ -710,6 +710,14 @@ describe('lootPriority', () => {
       ]
     });
     expect(both!.received).toEqual({ track: 'Mythic', detail: 'Bonus Roll' });
+    // The gear sync's own mark says so (#1934).
+    const [synced] = lootPriority({
+      ...base,
+      loot: [],
+      wishlist: [pick(2, 'Finger 1')],
+      selfReceived: [{ ...ring, track: 'Hero', source: 'Gear sync' }]
+    });
+    expect(synced!.received).toEqual({ track: 'Heroic', detail: 'Equipped, marked by the gear sync' });
     // The report names the catalog item, not the class piece a token shows as.
     const [token] = lootPriority({ ...base, wishlist: [pick(1, 'Hands')] });
     expect([token!.item, token!.itemName]).toEqual(['Grave-Knight Deathgrips', 'Venomforged Idol']);
