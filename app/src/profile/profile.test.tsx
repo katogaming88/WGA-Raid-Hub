@@ -1273,6 +1273,8 @@ describe('Profile > Sims', () => {
   // Kat, 2026-11-24: a team with wishlists shows each item's gain on the
   // Wishlist tab, with the sims listed above it, and has no Sims tab.
   it('shows each difficulty’s gain beside the item on the Wishlist tab, and no Sims tab', async () => {
+    // SAVED is fresh on this date; the Heroic sim is out of date on any.
+    vi.useFakeTimers({ now: new Date('2026-11-24T12:00:00Z'), toFake: ['Date'] });
     const HEROIC = {
       ...SAVED,
       id: 8,
@@ -1337,6 +1339,7 @@ describe('Profile > Sims', () => {
     expect(screen.queryByRole('tab', { name: 'Sims' })).not.toBeInTheDocument();
     // The list above names each sim but leaves the upgrades to the slots below.
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    vi.useRealTimers();
   });
 
   it('reads the pasted report and saves it for the raider’s own character', async () => {
