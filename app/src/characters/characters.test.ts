@@ -118,6 +118,7 @@ describe('altsOf', () => {
       realm: null,
       surname: 'Lothian',
       ruleset: 'Normal',
+      level: 24,
       item_level: 900
     };
     expect(altsOf([forever, retail], ['Someone-Illidan']).map((a) => a.id)).toEqual([1, 2]);

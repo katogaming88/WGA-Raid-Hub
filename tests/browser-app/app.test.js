@@ -2698,6 +2698,7 @@ const STATES = [
           ruleset: 'Normal',
           class_name: 'Warlock',
           spec_name: null,
+          level: 24,
           item_level: null
         }
       ]

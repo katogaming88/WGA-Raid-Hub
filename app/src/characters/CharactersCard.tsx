@@ -153,7 +153,16 @@ function AltRow({
       >
         {ask?.kind === 'waiting' ? 'Waiting' : ask?.kind === 'declined' ? 'Declined' : 'Alt'}
       </span>
-      <span className="num character-level">{alt.item_level ?? '–'}</span>
+      <span className="num character-level">
+        {forever ? (
+          <>
+            <span className="visually-hidden">Level </span>
+            {alt.level ?? '–'}
+          </>
+        ) : (
+          (alt.item_level ?? '–')
+        )}
+      </span>
       {ask?.kind === 'ask' && (
         <button type="button" className="button button-small character-ask" onClick={() => setAsking(true)}>
           Ask to raid on this one

@@ -978,6 +978,8 @@ describe('Characters card and alts picker', () => {
     const alts = await screen.findByRole('list', { name: 'Alts' });
     const row = within(alts).getByText('Katorri Lothian').closest('li')!;
     expect(row).toHaveTextContent('WoW: Forever · Normal');
+    // Its level where a retail alt shows item level (Kat, 2026-12-03).
+    expect(row).toHaveTextContent('Level 24');
     expect(within(row).queryByRole('button', { name: 'Ask to raid on this one' })).not.toBeInTheDocument();
   });
 

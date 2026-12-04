@@ -110,6 +110,8 @@ export type SavedForeverCharacter = Omit<SavedCharacter, 'realm'> & {
   realm: null;
   surname: string;
   ruleset: string | null;
+  // Shown where a retail alt shows its item level, which Blizzard does not share for Forever (Kat, 2026-12-03).
+  level: number | null;
 };
 
 export type AnySavedCharacter = SavedCharacter | SavedForeverCharacter;

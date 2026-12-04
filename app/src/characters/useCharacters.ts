@@ -44,7 +44,7 @@ export function usePersonCharacters(personId: number | null) {
     (client) =>
       client
         .from('characters')
-        .select(CHARACTER_COLUMNS + ', game, surname, ruleset')
+        .select(CHARACTER_COLUMNS + ', game, surname, ruleset, level')
         .eq('person_id', personId!) as unknown as PromiseLike<{
         data: AnySavedCharacter[] | null;
         error: { message: string } | null;

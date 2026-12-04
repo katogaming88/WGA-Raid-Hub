@@ -24,7 +24,7 @@ answers to.
 
 ### Project
 
-- New app: Import your characters lists WoW: Forever characters in their own section, as "Katorri Lothian" with a WoW: Forever mark and the ruleset, to keep as alts (#2000). The profile's Characters card shows saved Forever alts after the retail ones, with the mark and no "Ask to raid on this one". The roster, signup and apply pages stay retail only.
+- New app: Import your characters lists WoW: Forever characters in their own section, as "Katorri Lothian" with a WoW: Forever mark and the ruleset, to keep as alts (#2000). The profile's Characters card shows saved Forever alts after the retail ones, with the mark, its level where a retail alt shows item level, and no "Ask to raid on this one". The roster, signup and apply pages stay retail only.
 - Time log rows for #2009's review and merge and #2000's second pull request.
 
 ## [3.339.0] - 2026-12-03
