@@ -32,7 +32,24 @@ export type AccountCharacter = {
   roster: RosterLink | null;
 };
 
-export type CharactersAnswer = { characters: AccountCharacter[]; roster: RosterLink[] };
+// A WoW: Forever character (#2000): a surname in place of a realm, and no
+// spec, item level or roster yet. Listed only when the picker asks for them.
+export type ForeverAccountCharacter = {
+  game: 'forever';
+  blizzard_id: number;
+  name: string;
+  surname: string;
+  ruleset: string | null;
+  class_name: string | null;
+  level: number;
+  saved: boolean;
+};
+
+export type CharactersAnswer = {
+  characters: AccountCharacter[];
+  forever: ForeverAccountCharacter[];
+  roster: RosterLink[];
+};
 
 // The same key the database uses for name_realm_key: lower case, no spaces.
 export const nameRealmKey = (nameRealm: string) => nameRealm.replace(/ /g, '').toLowerCase();
@@ -87,13 +104,31 @@ export type SavedCharacter = {
   item_level: number | null;
 };
 
+// A saved WoW: Forever character (#2000), shown on the profile with its mark.
+export type SavedForeverCharacter = Omit<SavedCharacter, 'realm'> & {
+  game: 'forever';
+  realm: null;
+  surname: string;
+  ruleset: string | null;
+};
+
+export type AnySavedCharacter = SavedCharacter | SavedForeverCharacter;
+
+export const isForever = (c: AnySavedCharacter): c is SavedForeverCharacter => 'game' in c && c.game === 'forever';
+
 // A person's alts: their saved characters, less any that is a roster row on
-// this team (a character picked as an alt and later put on the roster).
-export function altsOf(saved: SavedCharacter[], rosterNameRealms: string[]): SavedCharacter[] {
+// this team (a character picked as an alt and later put on the roster). Forever
+// characters come last: they are never on a retail roster.
+export function altsOf<T extends AnySavedCharacter>(saved: T[], rosterNameRealms: string[]): T[] {
   const onRoster = new Set(rosterNameRealms.map(nameRealmKey));
   return saved
-    .filter((c) => !onRoster.has(nameRealmKey(`${c.name}-${c.realm}`)))
-    .sort((a, b) => (b.item_level ?? 0) - (a.item_level ?? 0) || a.name.localeCompare(b.name));
+    .filter((c) => isForever(c) || !onRoster.has(nameRealmKey(`${c.name}-${c.realm}`)))
+    .sort(
+      (a, b) =>
+        Number(isForever(a)) - Number(isForever(b)) ||
+        (b.item_level ?? 0) - (a.item_level ?? 0) ||
+        a.name.localeCompare(b.name)
+    );
 }
 
 export const altCountLabel = (n: number) => `${n} ${n === 1 ? 'alt' : 'alts'}`;

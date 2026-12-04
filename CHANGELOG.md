@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.340.0] - 2026-12-03
+
+### Backend
+
+- `add_own_character()`, `declare_season_signup()`, `request_main_swap()` and `send_application()` take a retail character only (#2000): a saved WoW: Forever character answers as not the caller's, as `team_invite_link_join()` already did. `guild_members()` lists a Forever character as "Name Surname (WoW: Forever)", after the retail ones.
+
+### Functions
+
+- `battlenet-characters` lists WoW: Forever characters when asked (`forever: true`, #2000): the same account list under the profile-forever namespace, every level, by name, surname and ruleset, after the retail ones and never on a roster. `saveForever` keeps the picked ones. A save that did not read the Forever list (not asked, or Blizzard failing) keeps the saved Forever characters as they are, and Forever picks that match nothing listed are refused rather than clearing them.
+
+### Project
+
+- New app: Import your characters lists WoW: Forever characters in their own section, as "Katorri Lothian" with a WoW: Forever mark and the ruleset, to keep as alts (#2000). The profile's Characters card shows saved Forever alts after the retail ones, with the mark and no "Ask to raid on this one". The roster, signup and apply pages stay retail only.
+- Time log rows for #2009's review and merge and #2000's second pull request.
+
 ## [3.339.0] - 2026-12-03
 
 ### Backend

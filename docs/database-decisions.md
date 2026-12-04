@@ -4452,3 +4452,15 @@ Shipped: `20261203174909_forever_characters.sql`.
 **Lookups by Battle.net id name the game.** `team_invite_link_join()` reads the caller's character by id: it now asks for a retail one, since the join page offers only those until #2001 gives Forever teams their own way in. The app's and the Edge Functions' reads of `characters` ask for retail too until the app shows Forever characters (#2000's second pull request).
 
 [Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).
+
+## #2000 -- Functions that take a character id refuse a Forever one
+
+Shipped: `20261203204940_forever_characters_refused.sql`.
+
+The import now lists and saves WoW: Forever characters, so a person's saved characters can include one. Four functions take a saved character by id and put it somewhere retail: `add_own_character()` (a roster), `declare_season_signup()` (a season signup), `request_main_swap()` (a main swap) and `send_application()` (a recruit application, whose Discord ticket reads the character's realm). Each now reads the character as retail only, so a Forever id answers as "not on your account", the same as any id that is not the caller's. The app never offers a Forever character on those screens; the check is the database's own, as with `team_invite_link_join()` in the first pull request. #2001 gives Forever teams their own way in.
+
+`guild_members()` lists a Forever character as "Katorri Lothian (WoW: Forever)", after the retail ones, so a guild Admin never takes it for a retail character.
+
+**A save that did not read the Forever list keeps the saved Forever characters.** `save_battlenet_characters()` still replaces a person's characters in both games. The signup, application and join pages save without asking for Forever characters, and Blizzard's Forever list can fail (forum posts report 404s that come and go), so the `battlenet-characters` Edge Function sends the saved Forever characters back unchanged whenever it has no Forever list in hand. The cost: someone who deletes every Forever character in the game and whose Forever list then answers 404 keeps the old ones until a later read succeeds. A wrongly kept character is visible and harmless; a wrongly wiped one is lost.
+
+[Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).

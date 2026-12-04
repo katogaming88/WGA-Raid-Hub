@@ -51,6 +51,7 @@ describe('pickerRows', () => {
           character(5, 'Grihznew', { roster: link('linked') }),
           character(6, 'Grihzback', { roster: link('membership_ended', 2) })
         ],
+        forever: [],
         roster: []
       },
       TEAMS
@@ -98,6 +99,30 @@ describe('altsOf', () => {
       ['Grihz-Illidan', 'Someone-Area52']
     );
     expect(alts.map((a) => a.name)).toEqual(['Grihzy', 'Grihzbear']);
+  });
+
+  it('keeps a WoW: Forever character, after the retail ones, whatever the roster holds (#2000)', () => {
+    const retail = {
+      id: 1,
+      person_id: 3,
+      name: 'Katorri',
+      realm: 'Lothian',
+      class_name: null,
+      spec_name: null,
+      item_level: 1
+    };
+    const forever = {
+      ...retail,
+      id: 2,
+      game: 'forever' as const,
+      realm: null,
+      surname: 'Lothian',
+      ruleset: 'Normal',
+      item_level: 900
+    };
+    expect(altsOf([forever, retail], ['Someone-Illidan']).map((a) => a.id)).toEqual([1, 2]);
+    // A roster name that looks like it never hides the Forever one.
+    expect(altsOf([forever, retail], ['Katorri-Lothian']).map((a) => a.id)).toEqual([2]);
   });
 });
 

@@ -920,9 +920,64 @@ describe('Characters card and alts picker', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const calls = client.authCalls.filter(([kind]) => kind === 'invoke').map(([, call]) => call);
     expect(calls).toEqual([
-      ['battlenet-characters', { body: { token: 'bnet-token' } }],
-      ['battlenet-characters', { body: { token: 'bnet-token', save: [102, 103] } }]
+      ['battlenet-characters', { body: { token: 'bnet-token', forever: true } }],
+      ['battlenet-characters', { body: { token: 'bnet-token', save: [102, 103], forever: true, saveForever: [] } }]
     ]);
+  });
+
+  // WoW: Forever (#2000): its own section, by name and surname, with the mark.
+  const LOTHIAN = {
+    game: 'forever',
+    blizzard_id: 102,
+    name: 'Katorri',
+    surname: 'Lothian',
+    ruleset: 'Normal',
+    class_name: 'Warlock',
+    level: 24,
+    spec_name: null,
+    item_level: null,
+    saved: false,
+    roster: null
+  };
+
+  it('lists WoW: Forever characters in their own section and saves the picked ones apart (#2000)', async () => {
+    const handlers = {
+      ...profileHandlers(person('raider', 11), withPerson()),
+      invoke: () => ({ data: { ...answer, characters: [...answer.characters, LOTHIAN] } })
+    };
+    const { client } = renderApp('/g/wga/t/phoenix/me', handlers, {
+      authReturn: { intent: 'choose-alts', error: null },
+      battlenetToken: 'bnet-token'
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Import your characters' });
+    const section = await within(dialog).findByRole('region', { name: 'Your WoW: Forever characters' });
+    expect(within(section).getByText('Katorri Lothian')).toBeInTheDocument();
+    expect(section).toHaveTextContent('WoW: Forever · Normal');
+    // The retail Grihzy shares the id 102 and stays its own choice.
+    expect(within(dialog).getByText(/alts? selected/)).toHaveTextContent('1 alt selected');
+    const lothian = within(section).getByRole('group', { name: 'Show Katorri Lothian as' });
+    await userEvent.click(within(lothian).getByRole('button', { name: 'Alt' }));
+    expect(within(dialog).getByText(/alts? selected/)).toHaveTextContent('2 alts selected');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save characters' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const calls = client.authCalls.filter(([kind]) => kind === 'invoke').map(([, call]) => call);
+    expect(calls.at(-1)).toEqual([
+      'battlenet-characters',
+      { body: { token: 'bnet-token', save: [102], forever: true, saveForever: [102] } }
+    ]);
+  });
+
+  it('shows a saved WoW: Forever alt with its mark and no swap ask (#2000)', async () => {
+    const saved = { id: 9, person_id: 70, ...LOTHIAN, realm: null, item_level: null };
+    renderApp(
+      '/g/wga/t/phoenix/me',
+      profileHandlers(person('raider', 11), withPerson({ characters: () => ({ data: [GRIHZY, saved] }) }))
+    );
+    const alts = await screen.findByRole('list', { name: 'Alts' });
+    const row = within(alts).getByText('Katorri Lothian').closest('li')!;
+    expect(row).toHaveTextContent('WoW: Forever · Normal');
+    expect(within(row).queryByRole('button', { name: 'Ask to raid on this one' })).not.toBeInTheDocument();
   });
 
   it('tells a raider whose membership on a team ended to ask its officers (#1401)', async () => {

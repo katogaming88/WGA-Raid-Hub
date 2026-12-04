@@ -7,6 +7,7 @@ import {
   battlenetAccountIdOf,
   charactersOf,
   detailOf,
+  foreverCharactersOf,
   pickedFrom,
   summaryPath
 } from '../../../supabase/functions/_shared/battlenet.ts';
@@ -105,4 +106,45 @@ Deno.test('the summary path lower-cases and encodes the name', () => {
     }),
     '/profile/wow/character/kelthuzad/%C3%ABlune'
   );
+});
+
+// The Forever list (#2000), as profile-forever-us answered for a real account on
+// 2026-12-03: no realm, a surname and a ruleset. Two characters share a first
+// name, and the id 101 is also a retail character's in PROFILE above.
+export const FOREVER_PROFILE = {
+  wow_accounts: [
+    {
+      id: 9,
+      characters: [
+        {
+          id: 101,
+          name: 'Katorri',
+          surname: 'Lothian',
+          ruleset: { id: 2, name: 'Normal' },
+          playable_class: { name: 'Warlock' },
+          level: 1
+        },
+        { id: 301, name: 'Katorri', surname: 'Vale', ruleset: { id: 3, name: 'PvP' }, level: 24 },
+        { id: 302, name: 'Nosurname', level: 10 },
+        { id: 303, name: 'Retailish', realm: { name: 'Illidan', slug: 'illidan' }, level: 60 }
+      ]
+    }
+  ]
+};
+
+Deno.test('reads Forever characters by surname and ruleset, dropping entries with no surname', () => {
+  assertEquals(foreverCharactersOf(FOREVER_PROFILE), [
+    {
+      game: 'forever',
+      blizzard_id: 101,
+      name: 'Katorri',
+      surname: 'Lothian',
+      ruleset: 'Normal',
+      class_name: 'Warlock',
+      level: 1
+    },
+    { game: 'forever', blizzard_id: 301, name: 'Katorri', surname: 'Vale', ruleset: 'PvP', class_name: null, level: 24 }
+  ]);
+  assertEquals(foreverCharactersOf(null), []);
+  assertEquals(foreverCharactersOf(PROFILE), []);
 });

@@ -7,7 +7,7 @@ import type { ProfilePlayer } from '../profile/useProfile';
 import { useOpenAltsPicker } from './AltsPicker';
 import { CharacterIcon } from './CharacterIcon';
 import { MainSwapDialog } from './MainSwapDialog';
-import { altsOf, type SavedCharacter } from './characters';
+import { altsOf, isForever, type AnySavedCharacter } from './characters';
 import { altAsk, type MySwaps, type SwapRequest } from './mainSwap';
 import { useCancelMainSwap, useMyMainSwaps } from './useMainSwaps';
 import { usePersonCharacters, usePersonOfPlayer } from './useCharacters';
@@ -114,23 +114,34 @@ function AltRow({
   own,
   mine
 }: {
-  alt: SavedCharacter;
+  alt: AnySavedCharacter;
   player: ProfilePlayer;
   own: boolean;
   mine: MySwaps;
 }) {
   const [asking, setAsking] = useState(false);
-  const ask = own ? altAsk(mine.pending, `${alt.name}-${alt.realm}`, mine.declined) : null;
+  // A Forever character is never on a retail roster, so it is not offered as a main (#2000).
+  const forever = isForever(alt);
+  const ask = own && !forever ? altAsk(mine.pending, `${alt.name}-${alt.realm}`, mine.declined) : null;
   return (
     <li className={own ? 'character-row character-row-own' : 'character-row'}>
       <CharacterIcon className={alt.class_name} spec={alt.spec_name} />
       <span className="character-text">
         <span className="character-name" style={{ color: alt.class_name ? classColor(alt.class_name) : undefined }}>
-          {alt.name}
+          {forever ? `${alt.name} ${alt.surname}` : alt.name}
         </span>
         <span className="character-sub">
-          {alt.realm}
-          {alt.spec_name && ` · ${alt.spec_name}`}
+          {forever ? (
+            <>
+              <span className="character-forever">WoW: Forever</span>
+              {alt.ruleset && ` · ${alt.ruleset}`}
+            </>
+          ) : (
+            <>
+              {alt.realm}
+              {alt.spec_name && ` · ${alt.spec_name}`}
+            </>
+          )}
         </span>
       </span>
       <span
@@ -155,7 +166,9 @@ function AltRow({
           {ask.note && <p>Officer’s note: {ask.note}</p>}
         </div>
       )}
-      {asking && <MainSwapDialog alt={alt} fromNameRealm={player.name_realm} onClose={() => setAsking(false)} />}
+      {asking && !forever && (
+        <MainSwapDialog alt={alt} fromNameRealm={player.name_realm} onClose={() => setAsking(false)} />
+      )}
     </li>
   );
 }

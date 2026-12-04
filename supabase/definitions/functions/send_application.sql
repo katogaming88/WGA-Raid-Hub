@@ -33,7 +33,7 @@ begin
   if not exists (select 1 from people where id = v_me and discord_id is not null) then
     raise exception 'Link your Discord account before applying';
   end if;
-  select * into v_char from characters where id = p_character_id and person_id = v_me;
+  select * into v_char from characters where id = p_character_id and person_id = v_me and game = 'retail';
   if not found then
     raise exception 'That character is not one of yours';
   end if;
