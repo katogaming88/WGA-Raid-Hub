@@ -135,6 +135,11 @@ describe('Player settings on the Roster', () => {
     await waitFor(() => expect(within(panel).getByLabelText('Spec')).toHaveValue('11'));
     expect(within(panel).getByLabelText('Joined the team')).toHaveValue('2026-08-12');
     expect(within(panel).getByLabelText(/Officer note/)).toHaveValue('Swaps to Blood on farm.');
+    // Each class in its own color, not the raider's (#1970).
+    const holy = within(panel).getByRole('option', { name: 'Holy Priest' });
+    expect(holy.style.color).toContain('--class-priest');
+    expect(holy.closest('optgroup')!.style.color).toContain('--class-priest');
+    expect(within(panel).getByLabelText('Spec').style.color).toContain('--class-death-knight');
   });
 
   it('saves a switch at once, logs it, and Undo puts it back', async () => {

@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.341.1] - 2026-12-04
+
+### Project
+
+- New app: on Roster, Player settings' Spec list shows each class and its specs in their own class colour, instead of every one in the raider's current class colour (#1970). The closed box still shows the raider's spec in its class colour.
+- Time log rows for #1931's pull request and merge, and #1970.
+
 ## [3.341.0] - 2026-12-04
 
 ### Project
