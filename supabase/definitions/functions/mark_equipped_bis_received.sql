@@ -16,7 +16,7 @@ begin
     return new;
   end if;
 
-  perform 1 from public.players p where p.id = new.player_id for update;
+  perform 1 from public.players p where p.id = new.player_id for no key update;
 
   with added as (
   insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, slot, status)

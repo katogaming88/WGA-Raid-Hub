@@ -26,9 +26,12 @@
 -- the function is security definer; it takes no identity, since it only acts
 -- on the row the write already made, and nobody can call it directly.
 --
--- It takes the player row lock submit_self_received() and
--- direct_mark_received() take before their check, so a Mark Received or a
--- second sync for the same raider finishes first and its receipt is seen.
+-- It locks the player row before its check, so a Mark Received (which takes
+-- the row for update) or a second sync for the same raider finishes first
+-- and its receipt is seen. "For no key update", not "for update": the gear
+-- rows being written hold a key-share lock on the same player row through
+-- their foreign key, and a full update lock would wait on (and could
+-- deadlock with) another slot's insert in the same sync.
 -- An officer's sync writes an audit row per receipt it adds, with the
 -- officer as the actor; the nightly sweep has no caller and writes none.
 create function public.mark_equipped_bis_received()
@@ -45,7 +48,7 @@ begin
     return new;
   end if;
 
-  perform 1 from public.players p where p.id = new.player_id for update;
+  perform 1 from public.players p where p.id = new.player_id for no key update;
 
   with added as (
   insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, slot, status)
