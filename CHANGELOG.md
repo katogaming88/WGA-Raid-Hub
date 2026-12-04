@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- The gear sync marks an equipped BiS wishlist item as received (#1934). When a raider is wearing an item that is BiS on their wishlist (a tier piece through its token, for the current season), it is saved as received outside guild raids, approved with no officer review. Taking the item off never un-marks it.
+- The gear sync marks an equipped BiS wishlist item as received (#1934). When a raider is wearing an item that is BiS on this season's wishlist (a tier piece through its token), it is saved as received outside guild raids, approved with no officer review. Taking the item off never un-marks it. Each one is in the audit log: an officer's Sync gear under the officer, the nightly sync as Automatic.
 
 ### Project
 

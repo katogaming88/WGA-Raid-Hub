@@ -20,6 +20,11 @@
 -- - Like Mark Received, a receipt is gear from outside guild raids, so it is
 --   never guild loot and never counts toward loot counts.
 --
+-- - Only this season's wishlist picks match (Kat, 2026-12-04): an old
+--   season's pick still worn is left alone.
+-- - A receipt an officer rejects or deletes comes back at the next sync while
+--   the item is still worn (Kat, 2026-12-04): the raider is wearing it.
+--
 -- A trigger rather than a call from the Edge Function: the sweep writes with
 -- the service role and an officer's sync with the officer's own token, and
 -- both reach this table. self_received_requests takes no direct inserts, so
@@ -32,8 +37,9 @@
 -- rows being written hold a key-share lock on the same player row through
 -- their foreign key, and a full update lock would wait on (and could
 -- deadlock with) another slot's insert in the same sync.
--- An officer's sync writes an audit row per receipt it adds, with the
--- officer as the actor; the nightly sweep has no caller and writes none.
+-- Every receipt it adds gets an audit row: an officer's sync names the
+-- officer as the actor, the nightly sweep has no caller and is marked
+-- automatic, as other scheduled jobs are (#1608). Kat, 2026-12-04.
 create function public.mark_equipped_bis_received()
  returns trigger
  language plpgsql
@@ -57,6 +63,7 @@ begin
     join public.items i on i.id = ip.item_id
    where ip.player_id = new.player_id
      and ip.status = 'bis'
+     and ip.season = public.current_season()
      and (
        i.wow_item_id = new.wow_item_id
        or exists (
@@ -78,12 +85,11 @@ begin
      )
   returning self_item_id, track
   )
-  insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  select new.team_id, auth.uid(), 'Self-Received Gear Sync', 'players', new.player_id,
+  insert into public.audit_log (team_id, actor_id, automatic, action, target_type, target_id, detail)
+  select new.team_id, auth.uid(), auth.uid() is null, 'Self-Received Gear Sync', 'players', new.player_id,
          jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
     from added a
-    join public.items i on i.id = a.self_item_id
-   where auth.uid() is not null;
+    join public.items i on i.id = a.self_item_id;
 
   return new;
 end;

@@ -25,6 +25,7 @@ begin
     join public.items i on i.id = ip.item_id
    where ip.player_id = new.player_id
      and ip.status = 'bis'
+     and ip.season = public.current_season()
      and (
        i.wow_item_id = new.wow_item_id
        or exists (
@@ -46,12 +47,11 @@ begin
      )
   returning self_item_id, track
   )
-  insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  select new.team_id, auth.uid(), 'Self-Received Gear Sync', 'players', new.player_id,
+  insert into public.audit_log (team_id, actor_id, automatic, action, target_type, target_id, detail)
+  select new.team_id, auth.uid(), auth.uid() is null, 'Self-Received Gear Sync', 'players', new.player_id,
          jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
     from added a
-    join public.items i on i.id = a.self_item_id
-   where auth.uid() is not null;
+    join public.items i on i.id = a.self_item_id;
 
   return new;
 end;

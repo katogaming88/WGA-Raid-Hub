@@ -29,12 +29,13 @@ async function seed(q) {
   return playerId;
 }
 
-const wish = (q, playerId, itemId, status = 'bis') =>
-  q('insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, $2, $3)', [
-    playerId,
-    itemId,
-    status
-  ]);
+// A BiS pick on this season's wishlist unless a season is named.
+const wish = (q, playerId, itemId, status = 'bis', season = null) =>
+  q(
+    `insert into public.item_preferences (team_id, player_id, item_id, status, season)
+     values (1, $1, $2, $3, coalesce($4, public.current_season()))`,
+    [playerId, itemId, status, season]
+  );
 
 const wear = (q, playerId, slot, wowItemId, track) =>
   q(
@@ -144,7 +145,7 @@ describe('the gear sync marks an equipped BiS wishlist item as received (#1934)'
     });
   });
 
-  it("writes an audit row for an officer's sync, and none for the nightly sweep", async () => {
+  it("writes an audit row per receipt: the officer's on their sync, automatic on the nightly sweep", async () => {
     await withTxn(async ({ q, asUser }) => {
       const playerId = await seed(q);
       await wish(q, playerId, RING);
@@ -154,13 +155,32 @@ describe('the gear sync marks an equipped BiS wishlist item as received (#1934)'
         `update public.player_equipped_gear set track = 'Myth' where player_id = $1 and equipment_slot = 'FINGER_1'`,
         [playerId]
       );
+      // A re-sync that adds nothing logs nothing.
+      await wear(q, playerId, 'FINGER_1', RING_WOW, 'Myth');
       const { rows } = await q(
-        "select actor_id, detail from public.audit_log where target_id = $1 and action = 'Self-Received Gear Sync'",
+        "select actor_id, automatic, detail from public.audit_log where target_id = $1 and action = 'Self-Received Gear Sync' order by id",
         [playerId]
       );
       expect(rows).toEqual([
-        { actor_id: OFFICER_T1, detail: { item: 'Seed Synced Ring', track: 'Myth', source: 'Gear sync' } }
+        { actor_id: null, automatic: true, detail: { item: 'Seed Synced Ring', track: 'Hero', source: 'Gear sync' } },
+        {
+          actor_id: OFFICER_T1,
+          automatic: false,
+          detail: { item: 'Seed Synced Ring', track: 'Myth', source: 'Gear sync' }
+        }
       ]);
+    });
+  });
+
+  it("leaves an old season's BiS pick alone", async () => {
+    await withTxn(async ({ q }) => {
+      const playerId = await seed(q);
+      await q(
+        "insert into public.seasons (code, display_name, starts_at, ends_at) values ('gear-sync-old-pick', 'Old', '2001-01-01', '2001-02-01')"
+      );
+      await wish(q, playerId, RING, 'bis', 'gear-sync-old-pick');
+      await wear(q, playerId, 'FINGER_1', RING_WOW, 'Hero');
+      expect(await receipts(q, playerId)).toEqual([]);
     });
   });
 
