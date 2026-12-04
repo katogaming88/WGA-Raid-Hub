@@ -18,17 +18,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 87 h 4 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 87 h 9 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **262 h 43 m** |             |
+| **All revamp work**                | **262 h 48 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 8 h 31 m | ~2 h |
+| Tester fixes | Phase 2 | 8 h 36 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
@@ -1034,7 +1034,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:50-11:10 AM | #1931, the rest: PR #2011 opened; preflight's one failure (the profile's Wishlist sims test, dated so it went out of date today) fixed by pinning its clock; screenshots desktop, phone and light from the browser-app fixtures, which showed a moved row still naming its main spec, so a moved row now shows the spec played there; merge, cleanup, #1931's row taken off #1487 and its totals re-summed | Phase 2: Before the new site goes live / Tester fixes (#1931) | 20 m | build, Kat review | 50,200 | |
 | 11:10-11:15 AM | #1970: Player settings' Spec list colours each class and its specs in their own class colour (the closed box keeps the raider's); 1 app test; these rows, stamp 3.341.1 | Phase 2: Before the new site goes live / Tester fixes (#1970) | 5 m | build | 17,600 | PR, screenshots, review and merge not yet counted. |
 | 11:15-11:30 AM, 11:38-11:40 AM | #1970, the rest: preflight (a missed CHANGELOG entry added), PR #2012 opened, dark and light screenshots with the list shown open in place and uploaded to the PR at Kat's ask, merge, cleanup, its row taken off #1487 | Phase 2: Before the new site goes live / Tester fixes (#1970) | 20 m | build, Kat review | 227,800 | |
-| 11:40-11:45 AM | #1971: on Roster the "..." menu moved into the status line after the gear, in all three kinds of row, a failed save's message dropping below; alignment measured on desktop and phone; these rows, stamp 3.341.2 | Phase 2: Before the new site goes live / Tester fixes (#1971) | 5 m | build | 223,400 | PR, review and merge not yet counted. |
+| 11:40-11:50 AM | #1971: on Roster the "..." menu moved into the status line after the gear, in all three kinds of row, a failed save's message dropping below; alignment measured on desktop and phone; preflight; these rows, stamp 3.341.2 | Phase 2: Before the new site goes live / Tester fixes (#1971) | 10 m | build | 223,400 | PR, review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 
