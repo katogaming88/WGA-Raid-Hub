@@ -415,7 +415,6 @@ function GroupsGrid({
   onEditCap: (boss: LineupBoss) => void;
 }) {
   const team = useTeam();
-  const view = groupsView(players, raid, places, saved, groups, targets);
   const [cellStyle, pickStyle] = useCellStyleChoice();
   const raiderOrder = useRaiderOrder(team.id).data ?? NO_ORDER;
   const specs = useClassSpecs();
@@ -428,6 +427,7 @@ function GroupsGrid({
       groups.flatMap((r) => (r.character ? [[r.character.id, r.character] as const] : []))
     )
   };
+  const view = groupsView(players, raid, places, saved, groups, targets, picks, look);
   const gaps = view.totals.filter((t) => t.problems.length);
   const nights = comingNights(coming, raid.bosses, changedBosses);
   const roster = [
