@@ -4436,3 +4436,19 @@ Shipped: `20261203171351_sync_upload_loot.sql`.
 **Today's season** goes in as the fallback. `import_rclc_loot()` files each entry by its own date (#1579), and the season passed is used only for an entry with no date.
 
 [Full discussion -> #2006](https://github.com/katogaming88/WGA-Raid-Hub/issues/2006).
+
+## #2000 -- WoW: Forever characters on `characters`
+
+Shipped: `20261203174909_forever_characters.sql`.
+
+**One table, a `game` column.** Battle.net lists a person's WoW: Forever characters from the same sign-in (the profile-forever namespace), and every place that reads a person's characters (the profile, signups, lineups, the join page) will want both games, so they share `characters` rather than a second table. `game` is `retail` or `forever` and defaults to `retail`, so the rows on file and every call that names no game stay as they were.
+
+**Forever has a surname where retail has a realm.** `surname` and `ruleset` are Forever only, `realm` and `realm_slug` retail only (now nullable), and a check holds each game to its own fields. The ruleset is kept as Battle.net names it (Normal, PvP, Roleplay, Roleplay PvP); it may be missing, since Blizzard has not documented the Forever API yet.
+
+**`blizzard_id` is unique per game.** The two games number characters separately, so a retail and a Forever character can share an id; uniqueness moved to `(game, blizzard_id)`, and `save_battlenet_characters()` keys its delete and upsert on the pair.
+
+**`name_realm` is "Name Surname" for Forever** (the issue left this to the PR). It is how the game and Viserio show a Forever character, and `name_realm_key` keeps its rule (spaces stripped, lowercased), which is how every roster read normalises `players.name_realm`, so a Forever roster row (#2001) will key the same way with nothing new. The other choice, keeping the two columns retail-only, would have left #2001 to invent a second key for Forever rosters. A retail key always holds a '-' and a Forever key never does, so keys from the two games cannot collide. Two Forever characters can share a first name (Kat has two); their surnames keep their names apart. Stripping the space does lose where the name ends, so "Katorri Lothian" and "Katorril Othian" share a key (the fresh-agent review reproduced it). That needs two such characters on one team; #2001, which brings Forever characters onto rosters, decides whether to guard it.
+
+**Lookups by Battle.net id name the game.** `team_invite_link_join()` reads the caller's character by id: it now asks for a retail one, since the join page offers only those until #2001 gives Forever teams their own way in. The app's and the Edge Functions' reads of `characters` ask for retail too until the app shows Forever characters (#2000's second pull request).
+
+[Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).

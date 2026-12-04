@@ -1,15 +1,15 @@
 {
-  "version": "3.338.0",
+  "version": "3.339.0",
   "pieces": {
     "frontend": "3.288.0",
-    "db": "3.338.0",
+    "db": "3.339.0",
     "bot": "3.225.0",
     "functions": {
-      "battlenet-characters": "3.255.0",
+      "battlenet-characters": "3.339.0",
       "blizzard-gear-sync": "3.279.0",
       "boe-sold-webhook": "3.229.0",
       "boe-webhook": "3.237.0",
-      "character-stats": "3.264.0",
+      "character-stats": "3.339.0",
       "contact-webhook": "3.237.0",
       "discard-empty-account": "3.114.0",
       "discord-bot-webhook": "3.329.0",

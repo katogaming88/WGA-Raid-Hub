@@ -63,6 +63,7 @@ function supabaseDb(): StatsDb {
         )
         .eq('id', applicationId)
         .eq('person_id', person.id)
+        .eq('characters.game', 'retail')
         .eq('characters.blizzard_id', blizzardId)
         .is('closed_at', null)
         .maybeSingle();

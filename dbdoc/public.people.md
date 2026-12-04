@@ -132,6 +132,9 @@ erDiagram
   integer level
   integer item_level
   timestamp_with_time_zone saved_at
+  text game
+  text surname
+  text ruleset
 }
 "public.main_swap_requests" {
   integer id
