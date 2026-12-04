@@ -530,6 +530,14 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 // A raider as the grids list them.
 type Raider = { player: PlayerRow; name: string; role: Role };
 
+// A raider as they play a boss: the role counts and buffs follow a pick
+// (Kat, #1680).
+const asPlayed = (r: Raider, play: Play): Raider => ({
+  name: r.name,
+  role: play.role,
+  player: { ...r.player, classes_specs: { class: play.class, spec: play.spec, role: play.role } }
+});
+
 const providersOf = (buff: Buff, inn: Raider[]) =>
   inn
     .filter((r) => brings(buff, r.player.classes_specs?.class ?? '', r.player.classes_specs?.spec ?? ''))
@@ -648,27 +656,28 @@ export function lineupView(
     };
   };
 
-  // Whoever is in, as what they play on the boss: the role counts and buffs
-  // follow a pick (Kat, #1680).
+  // Whoever is in, as what they play on the boss.
   const inFor = (boss: LineupBoss): Raider[] =>
-    rows
-      .filter((r) => isIn(boss, r.player.id))
-      .map((r) => {
-        const play = playFor(boss, r.player);
-        return {
-          name: r.name,
-          role: play.role,
-          player: { ...r.player, classes_specs: { class: play.class, spec: play.spec, role: play.role } }
-        };
-      });
+    rows.filter((r) => isIn(boss, r.player.id)).map((r) => asPlayed(r, playFor(boss, r.player)));
+
+  // A raider sits under the role they play on every boss they're in, so one
+  // picked onto a tank spec on every boss shows under Tanks; a swap on only
+  // some bosses keeps them under their main role (Kat, #1931).
+  const section = new Map(
+    rows.map((r) => {
+      const roles = new Set(live.filter((b) => isIn(b, r.player.id)).map((b) => playFor(b, r.player).role));
+      return [r.player.id, roles.size === 1 ? [...roles][0]! : r.role] as const;
+    })
+  );
+  const sectionOf = (r: NightRow) => section.get(r.player.id)!;
 
   return {
     groups: ROLE_ORDER.map((role) => ({
       role,
       label: ROLE_LABELS[role],
-      ordered: rows.some((r) => r.role === role && raiderOrder.get(r.player.id)?.role === role),
+      ordered: rows.some((r) => sectionOf(r) === role && raiderOrder.get(r.player.id)?.role === role),
       rows: inRaiderOrder(
-        rows.filter((r) => r.role === role),
+        rows.filter((r) => sectionOf(r) === role),
         (r) => r.player.id,
         raiderOrder,
         role
@@ -793,7 +802,9 @@ export function groupsView(
   places: Places,
   saved: Places,
   savedRows: LeaverRow[],
-  targets: RoleTargets = DEFAULT_ROLE_TARGETS
+  targets: RoleTargets = DEFAULT_ROLE_TARGETS,
+  picks: Picks = new Map(),
+  look: PlayLookup = NO_LOOKUP
 ): GroupsView {
   const roster = rosterOf(players);
   const rows: Raider[] = roster
@@ -835,7 +846,9 @@ export function groupsView(
     totals: raid.bosses.map((boss) =>
       totalOf(
         boss,
-        rows.filter((r) => isIn(boss, r.player.id)),
+        rows
+          .filter((r) => isIn(boss, r.player.id))
+          .map((r) => asPlayed(r, playOf(r.player, picksFor(picks, boss.id).get(r.player.id), look))),
         targets
       )
     ),

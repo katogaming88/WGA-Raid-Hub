@@ -39,7 +39,8 @@ import {
   type EncounterRow,
   type LeaverRow,
   type NightBossRow,
-  type PlaceRow
+  type PlaceRow,
+  type Picks
 } from './lineup';
 
 // The boss lineup on a raid night (#1216): the grid's rules, and the officer
@@ -488,6 +489,41 @@ describe('the lineup rules', () => {
       "Bo back to Spec for Nek'zali",
       'Bo back to Spec for Sszorak'
     ]);
+  });
+
+  it('lists a raider under the role they play on every boss they are in (#1931)', () => {
+    const raid = lineupRaids(ENCOUNTERS, [nightBoss(101, 1), nightBoss(102, 2)], { fresh: false, season: 'S1' })[0]!;
+    const all = placesOf(
+      places([
+        [101, [1, 2]],
+        [102, [1, 2]]
+      ])
+    );
+    const section = (picks: Picks) =>
+      lineupView(ROSTER, NIGHT, [], raid, all, all, DEFAULT_ROLE_TARGETS, picks, LOOK)
+        .groups.filter((g) => g.rows.some((r) => r.row.name === 'Bo'))
+        .map((g) => g.label);
+    const shadow = (boss: number) => ({ encounter_id: boss, player_id: 2, character_id: null, class_spec_id: 2 });
+    // Shadow on one boss only: still a healer.
+    expect(section(picksOf([shadow(101)]))).toEqual(['Healers']);
+    // Shadow on both: under Ranged.
+    expect(section(picksOf([shadow(101), shadow(102)]))).toEqual(['Ranged']);
+    // Out of one boss and Shadow on the other: the boss they play counts.
+    const one = placesOf(
+      places([
+        [101, [1, 2]],
+        [102, [1]]
+      ])
+    );
+    const view = lineupView(ROSTER, NIGHT, [], raid, one, one, DEFAULT_ROLE_TARGETS, picksOf([shadow(101)]), LOOK);
+    expect(view.groups.find((g) => g.role === 'Ranged')!.rows.map((r) => r.row.name)).toContain('Bo');
+  });
+
+  it('counts Boss groups checks as what each raider plays (#1931)', () => {
+    const all = placesOf(places([[101, [1, 2]]]));
+    const picks = picksOf([{ encounter_id: 101, player_id: 2, character_id: null, class_spec_id: 2 }]);
+    const view = groupsView(ROSTER, abyss(), all, all, [], DEFAULT_ROLE_TARGETS, picks, LOOK);
+    expect(view.totals[0]!.roles).toEqual({ Tank: 1, Heal: 0, Melee: 0, Ranged: 1 });
   });
 
   it('moves a boss after the one it lands on going later, before it going earlier (#1679)', () => {
