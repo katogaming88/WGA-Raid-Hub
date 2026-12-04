@@ -259,10 +259,12 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
             }}
           >
             {player.class_spec_id === null && <option value="">Not set</option>}
+            {/* Each class in its own color: the select's own color would
+                otherwise carry down to every option (#1970). */}
             {classes.map(([cls, list]) => (
-              <optgroup key={cls} label={cls}>
+              <optgroup key={cls} label={cls} style={{ color: classColor(cls) }}>
                 {list.map((s) => (
-                  <option key={s.id} value={s.id}>
+                  <option key={s.id} value={s.id} style={{ color: classColor(cls) }}>
                     {s.spec} {s.class}
                   </option>
                 ))}
