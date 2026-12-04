@@ -280,7 +280,8 @@ export function buildSheet(input: {
     embeds: [
       {
         color: COLOR,
-        title: `${team.name} — Signup Sheet`,
+        // "Raid Night", not "Signup Sheet": season signups are another thing (#1969).
+        title: `${team.name} — Raid Night`,
         description,
         fields,
         footer: { text: `${inCount} of ${input.roster.length} available · Refresh to update` },

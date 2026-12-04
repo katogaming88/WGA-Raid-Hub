@@ -1,5 +1,5 @@
 {
-  "version": "3.342.0",
+  "version": "3.342.1",
   "pieces": {
     "frontend": "3.288.0",
     "db": "3.342.0",
@@ -12,10 +12,10 @@
       "character-stats": "3.340.0",
       "contact-webhook": "3.237.0",
       "discard-empty-account": "3.114.0",
-      "discord-bot-webhook": "3.329.0",
-      "discord-interactions": "3.330.0",
+      "discord-bot-webhook": "3.342.1",
+      "discord-interactions": "3.342.1",
       "discord-join": "3.262.1",
-      "discord-settings": "3.265.0",
+      "discord-settings": "3.342.1",
       "optional-rsvp-reminders": "3.240.0",
       "recruit-reminders": "3.263.0",
       "recruit-ticket": "3.263.0",

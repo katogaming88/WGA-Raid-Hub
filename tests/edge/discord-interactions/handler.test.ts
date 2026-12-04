@@ -516,7 +516,7 @@ Deno.test('Refresh answers "the message will change" at once, then edits the she
     calls.map((c) => `${c.method} ${c.url.replace(API, '')}`),
     ['GET /applications/@me', `PATCH /channels/${CHANNEL}/messages/m9`]
   );
-  assertEquals(JSON.parse(calls[1].body!).embeds[0].title, 'Phoenix — Signup Sheet');
+  assertEquals(JSON.parse(calls[1].body!).embeds[0].title, 'Phoenix — Raid Night');
 });
 
 Deno.test('Refresh on a night no sheet is posted for changes nothing', async () => {
@@ -931,7 +931,7 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
   const [embed] = body.embeds;
   assertEquals(
     embed.fields[0].value,
-    `**Phoenix**\n- Signup sheets: <#${CHANNEL}>\n- Officer requests: <#800000000000000008>`
+    `**Phoenix**\n- Raid night posts: <#${CHANNEL}>\n- Officer requests: <#800000000000000008>`
   );
   assertEquals(
     embed.fields[1].value,

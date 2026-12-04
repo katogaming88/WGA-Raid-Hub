@@ -112,7 +112,7 @@ Deno.test("the header is the start in each reader's own time, with Optional Nigh
   assertEquals(sheet([], [], { ...RAID, isOptional: true }).embeds[0].description, `<t:${unix}:F> — Optional Night`);
   assertEquals(sheet([], [], { ...RAID, startTime: null, isOptional: true }).embeds[0].description, 'Optional Night');
   assertEquals(sheet([], [], { ...RAID, startTime: null }).embeds[0].description, '');
-  assertEquals(sheet([]).embeds[0].title, 'Phoenix — Signup Sheet');
+  assertEquals(sheet([]).embeds[0].title, 'Phoenix — Raid Night');
 });
 
 Deno.test('View on Site leaves ?team= off for the default team; Refresh carries the team id and date', () => {

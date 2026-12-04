@@ -233,8 +233,8 @@ function ServerPicker({
         </select>
         {warn && (
           <p className="field-hint">
-            Changing the server turns off every kind of post and removes the signup sheets, since their channels belong
-            to the old server.
+            Changing the server turns off every kind of post and removes the raid night posts, since their channels
+            belong to the old server.
           </p>
         )}
       </div>
@@ -758,10 +758,10 @@ function SheetsCard({
   const allTaken = DAY_ORDER.every((d) => takenDays(sheets, null).has(d));
   return (
     <section className="card settings-card discord-card">
-      <h2>Signup sheets</h2>
+      <h2>Raid night posts</h2>
       <p className="text-muted">
         One post per raid night with everyone’s RSVP, kept up to date. Give some raid days their own channel by adding a
-        sheet for them.
+        post for them.
       </p>
       {sheets.length > 0 && (
         <ul className="discord-rows">
@@ -795,7 +795,7 @@ function SheetsCard({
       )}
       <div>
         <button type="button" className="button" onClick={() => setOpen('new')} disabled={allTaken}>
-          Add a signup sheet
+          Add a raid night post
         </button>
       </div>
       <AfterRaidChoice teamId={teamId} saved={afterRaid} />
@@ -870,7 +870,7 @@ function SheetDialog({
   const toggle = (day: number) => setDays((now) => (now.includes(day) ? now.filter((d) => d !== day) : [...now, day]));
 
   return (
-    <Dialog title="Signup sheet" onClose={onClose} busy={busy}>
+    <Dialog title="Raid night post" onClose={onClose} busy={busy}>
       <p className="text-muted">One post per raid night with everyone’s RSVP, updated as people answer.</p>
       <ChannelField server={server} value={channelId} onChange={setChannelId} saved={sheet?.channel_id ?? null} />
       <fieldset className="field discord-fieldset">

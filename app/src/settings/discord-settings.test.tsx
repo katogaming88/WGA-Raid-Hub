@@ -120,7 +120,7 @@ describe('Settings › Discord (#994)', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('In the server')).toBeInTheDocument();
     expect(screen.getByText(/Discord lists the bot as offline/)).toBeInTheDocument();
-    expect(screen.queryByText(/Signup sheets start working/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Raid night posts start working/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /M\+ requests.*Off/ })).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /RSVP changes.*The bot can't post in #phoenix-attendance/ })
@@ -295,8 +295,8 @@ describe('Settings › Discord (#994)', () => {
   it("adds a sheet: another sheet's days are taken, and it saves the days picked", async () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(PATH, handlers({ rpcs }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Add a signup sheet' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Signup sheet' });
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a raid night post' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Raid night post' });
     expect(within(dialog).getByRole('button', { name: 'Thu' })).toBeDisabled();
     expect(within(dialog).getByText(/Thursday and Sunday are on #thursday-raids\./)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#tuesday-raids');
@@ -320,7 +320,7 @@ describe('Settings › Discord (#994)', () => {
   it('picks what the bot does with a raid’s posts once it has passed (#1825), Mark it as finished by default', async () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(PATH, handlers({ rpcs }));
-    const card = (await screen.findByRole('heading', { name: 'Signup sheets' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: 'Raid night posts' })).closest('section')!;
     const choice = within(card).getByRole('group', { name: 'Once a raid has passed' });
     expect(within(choice).getByRole('radio', { name: /Mark it as finished/ })).toBeChecked();
     await userEvent.click(within(choice).getByRole('radio', { name: /Delete it/ }));
