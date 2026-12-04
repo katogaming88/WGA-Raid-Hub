@@ -258,6 +258,10 @@ function received(item: CatalogItem, slot: string, loot: ReceivedLoot[], self: S
   if (bestAward && awardRank >= receiptRank) {
     return { track: bestAward.track as Received['track'], detail: awardDate(bestAward.at) };
   }
-  if (receipt) return { track: receiptTrack as Received['track'], detail: receipt.source ?? 'Self-reported' };
+  if (receipt) {
+    // The gear sync's own receipts (#1934) say where they came from.
+    const detail = receipt.source === 'Gear sync' ? 'Equipped, marked by the gear sync' : receipt.source;
+    return { track: receiptTrack as Received['track'], detail: detail ?? 'Self-reported' };
+  }
   return null;
 }

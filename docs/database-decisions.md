@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-04 -- The gear sync marks an equipped BiS wishlist item as received (#1934)
+
+Shipped: 20261204152653_gear_sync_marks_bis_received.sql
+
+- **No officer review** (Kat, 2026-12-04): the receipt is saved approved, with source `Gear sync`. The profile shows it as "Equipped, marked by the gear sync".
+- **A trigger on `player_equipped_gear`, not a call from the Edge Function.** The nightly sweep writes gear as the service role and an officer's sync with the officer's own token; the trigger covers both with no change to `blizzard-gear-sync`. It is security definer because `self_received_requests` takes no direct inserts. Officers who can write gear rows could already mark an item received with `direct_mark_received()`, so this opens nothing new.
+- **Items match by Blizzard id**; a tier token through the piece it becomes in the current season's `tier_token_map` rows.
+- **It only adds.** Taking an item off never removes a receipt. A pending or approved receipt for the item at the same or a higher track means nothing is added, so re-syncs add nothing and an upgrade adds one row.
+- **Outside guild raids, like Mark Received**: a `self_received_requests` row, never guild loot or a loot count.
+- **Free** (Kat's default for base features): it keeps the wishlist honest, not a team-plan extra.
+
+[Full discussion -> #1934](https://github.com/katogaming88/WGA-Raid-Hub/issues/1934).
+
+---
+
 ## 2026-11-30 -- Raid progression is site-wide: the season's raids from one list, a team's kills from its logs (#1531)
 
 Shipped: no migration

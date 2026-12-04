@@ -49,6 +49,7 @@ One row per player per physical gear slot (Blizzard API slot keys: HEAD, FINGER_
 | Name | Definition |
 | ---- | ---------- |
 | trg_player_equipped_gear_team_id_check | CREATE TRIGGER trg_player_equipped_gear_team_id_check BEFORE INSERT OR UPDATE ON public.player_equipped_gear FOR EACH ROW EXECUTE FUNCTION check_team_id_matches_player() |
+| player_equipped_gear_marks_bis_received | CREATE TRIGGER player_equipped_gear_marks_bis_received AFTER INSERT OR UPDATE OF wow_item_id, track ON public.player_equipped_gear FOR EACH ROW EXECUTE FUNCTION mark_equipped_bis_received() |
 
 ## Relations
 
