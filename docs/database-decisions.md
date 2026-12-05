@@ -4513,3 +4513,15 @@ Shipped: `20261205160029_forever_raids.sql`.
 **No lineup yet** (Kat, 2026-12-05). The retail lineup is per boss, from Warcraft Logs' boss lists, which Forever doesn't have. A Forever night has a size and a Present count only for now.
 
 [Full discussion -> #2002](https://github.com/katogaming88/WGA-Raid-Hub/issues/2002).
+
+## #2022 -- A guild Admin running an open-roster team saves its officer bios and reads its boss setups
+
+Shipped: `20261205180017_admin_runs_open_roster_team.sql`.
+
+**Both gates ask the team's permissions** (Kat, 2026-12-05: guild Admins running the team should be able to do both). #2001 lets a guild Admin run We Go Forever at the Officer rank without being on it, but `set_team_officer_bios()` still asked `my_team_role()` for an officer spot and `team_boss_setups()` asked `my_officer_team_ids()`, so the Admin saw the Edit button and got "Not authorized", and the calendar tip hid its boss-setup bars. They now ask `has_team_permission()`, as everything has since #1647.
+
+**Which permission.** The bios take `promote_assistants`, the one behind the app's Edit button (`manageTeam`), so the app and the database name the same people. The setups take `edit_schedule`, beside the team's active players and site admins: the tip sits on the calendar, which `edit_schedule` runs. A team that takes either permission off its officers takes this with it, which is what the grid is for.
+
+**`my_team_role()` is now called by no function**, only the `incoming_roster` view. The T6 invariant (no bare comparison of it) stays as a guard for the next one; its "at least one coalesced call" check became a check on a sample string, so the pattern still can't pass by matching nothing.
+
+[Full discussion -> #2022](https://github.com/katogaming88/WGA-Raid-Hub/issues/2022).
