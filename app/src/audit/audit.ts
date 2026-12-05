@@ -626,20 +626,21 @@ export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'o
 // The enchant's name for a narrow cell, one that still tells it apart from the
 // other enchants for the same slot (#1977). A head enchant shows what it gives:
 // "Empowered Hex of Leeching" -> "Leeching" (the rank dot tells Empowered apart).
-// "Mark of Nalorakk" -> "Nalorakk", "Blood Knight's Armor Kit" -> "Blood Knight",
+// "Mark of Nalorakk" -> "Nalorakk", a leg enchant by its first word ("Blood
+// Knight's Armor Kit" -> "Blood", "Sunfire Silk Spellthread" -> "Sunfire"),
 // "Nature's Grace" -> "Nat. Grace". The full name stays in the hover.
 const SHORT_WORDS: Record<string, string> = {
   Thalassian: 'Thal.',
   Versatility: 'Vers',
   Amirdrassil: 'Amir.',
-  Nature: 'Nat.'
+  Nature: 'Nat.',
+  Arcanoweave: 'Arcano.'
 };
 export function shortEnchant(name: string): string {
   return name
     .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of /, '')
     .replace(/^Mark of (the )?/, '')
-    .replace(/ Spellthread$/, '')
-    .replace(/(?:'s)? Armor Kit$/, '')
+    .replace(/^(\S+?)(?:'s)? .*(?:Spellthread|Armor Kit)$/, '$1')
     .replace(/^(.*)'s Grace$/, '$1 Grace')
     .replace(/ of .*$/, '')
     .replace(/^.*?'s /, '')

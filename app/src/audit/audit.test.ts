@@ -317,10 +317,11 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
     expect(shortEnchant('Empowered Hex of Leeching')).toBe('Leeching');
     expect(shortEnchant('Rune of Avoidance')).toBe('Avoidance');
     expect(shortEnchant("Akil'zon's Swiftness")).toBe('Swiftness');
-    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Blood Knight');
-    expect(shortEnchant('Thalassian Scout Armor Kit')).toBe('Thal. Scout');
+    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Blood');
+    expect(shortEnchant('Thalassian Scout Armor Kit')).toBe('Thal.');
     expect(shortEnchant('Mark of the Worldsoul')).toBe('Worldsoul');
-    expect(shortEnchant('Sunfire Silk Spellthread')).toBe('Sunfire Silk');
+    expect(shortEnchant('Sunfire Silk Spellthread')).toBe('Sunfire');
+    expect(shortEnchant('Arcanoweave Spellthread')).toBe('Arcano.');
     expect(shortEnchant("Nature's Grace")).toBe('Nat. Grace');
     expect(shortEnchant('Thalassian Versatility')).toBe('Thal. Vers');
   });

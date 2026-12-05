@@ -1046,7 +1046,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:21-10:40 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed); the short-name rules and a test that each of Midnight Season 2's slots reads differently; these rows, stamp 3.342.2 | Phase 2: Before the new site goes live / Tester fixes (#1977) | 19 m | build, ~1 m Kat deciding | 110,000 | PR, screenshots, review and merge not yet counted. |
+| 10:21-10:40 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed), and the legs by their first word to fit (Kat, from the page); the short-name rules and a test that each of Midnight Season 2's slots reads differently; these rows, stamp 3.342.2 | Phase 2: Before the new site goes live / Tester fixes (#1977) | 19 m | build, ~1 m Kat deciding | 110,000 | PR, screenshots, review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 
