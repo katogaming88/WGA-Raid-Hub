@@ -16,8 +16,8 @@ answers to.
 
 ### Project
 
-- The new app shows a WoW: Forever night by its raid (#2002). In Edit schedule, a Forever team picks each weekly night's raid and, if it brings fewer, its size; the team default difficulty is hidden. An extra night on a Forever team needs its raid instead of a difficulty. The calendar heads the night by its raid and counts against its size ("38 of 40"); signups over the size are allowed and flagged in amber ("41 of 40 · 1 over the raid's size").
-- Tests: the raid picker saving `forever_raid_id` and `raid_size` on weekly and extra nights, the raid heading, the over-size flag, and the size rules.
+- The new app shows a WoW: Forever night by its raid (#2002). In Edit schedule, a Forever team picks each weekly night's raid and, if it brings fewer, its size; the team default difficulty is hidden. An extra night on a Forever team needs its raid instead of a difficulty. A Forever night's page has no Boss lineup tab until there's a Forever lineup. The calendar heads the night by its raid and counts against its size ("38 of 40"); signups over the size are allowed and flagged in amber ("41 of 40 · 1 over the raid's size").
+- Tests: the raid picker saving `forever_raid_id` and `raid_size` on weekly and extra nights, the raid heading, the over-size flag, no Boss lineup tab, and the size rules.
 - Time log row for #2002's app half.
 
 ## [3.345.0] - 2026-12-05

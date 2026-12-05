@@ -387,6 +387,12 @@ describe('changes to one date', () => {
     );
   });
 
+  it('shows a WoW: Forever night no Boss lineup tab, even from its address (#2002)', async () => {
+    renderApp(`/g/wga/t/phoenix/calendar?date=${FUTURE_NIGHT}&view=lineup`, handlers('officer', [], [], true));
+    expect(await screen.findByRole('button', { name: 'Cancel this night' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Boss lineup' })).not.toBeInTheDocument();
+  });
+
   it('needs Edit schedule, not only seeing RSVPs, to change the schedule', async () => {
     const base = handlers('officer');
     const rsvpsOnly: FakeHandlers = {

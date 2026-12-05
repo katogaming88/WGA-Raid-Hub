@@ -675,8 +675,10 @@ function Night({
 
   // The boss lineup (#1216): officers change it on any device, the one
   // exception to edits needing a computer (#1681), and the team's raiders see
-  // it read-only.
-  if (viewer.officer || viewer.me) {
+  // it read-only. A WoW: Forever night has no lineup yet (Kat, 2026-12-05):
+  // its bosses aren't the retail ones the lineup lists.
+  const forever = useTeam().game === 'forever';
+  if ((viewer.officer || viewer.me) && !forever) {
     return (
       <>
         <nav className="night-tabs" aria-label="Night views">
