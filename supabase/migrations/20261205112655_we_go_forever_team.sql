@@ -111,17 +111,10 @@ begin
     raise exception 'This team does not take sign-ups from its guild';
   end if;
 
-  -- In the guild: a current membership on one of its teams, or a guild rank.
-  if not exists (
-       select 1 from public.team_members m
-         join public.teams t on t.id = m.team_id
-        where t.guild_id = v_team.guild_id and m.person_id = v_person_id and m.archived_at is null)
-     and not exists (
-       select 1 from public.guild_ranks g
-        where g.guild_id = v_team.guild_id and g.person_id = v_person_id
-          -- A Member row is what is left of a revoked rank; a current Member
-          -- is on a team and passes above (CodeRabbit on PR #2019).
-          and g.rank <> 'member') then
+  -- In the guild: a current membership on one of its teams, or a guild rank
+  -- above Member (a Member row is what is left of a revoked rank; CodeRabbit
+  -- on PR #2019).
+  if not public.in_guild(v_team.guild_id, v_person_id) then
     raise exception 'Only members of this guild can join this team';
   end if;
 
