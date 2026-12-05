@@ -132,6 +132,28 @@ const SLOT_ORDER = Object.keys(SLOT_LABELS);
 
 // An enchant or gem passes a rule when it is the season's and, for Strict, the
 // top rank; for Lenient, the top rank unless it only gives a tertiary stat.
+// Death knights put a runeforge on their weapons instead of an expansion
+// enchant (#1977). Runeforges stay the same from season to season, so they are
+// listed here, not in season_enchants, and always count as the best there is.
+const RUNEFORGES: Record<number, string> = {
+  3368: 'Rune of the Fallen Crusader',
+  3370: 'Rune of Razorice',
+  3847: 'Rune of the Stoneskin Gargoyle',
+  6241: 'Rune of Sanguination',
+  6242: 'Rune of Spellwarding',
+  6243: 'Rune of Hysteria',
+  6244: 'Rune of Unending Thirst',
+  6245: 'Rune of the Apocalypse'
+};
+
+// The season's enchant for an id, or a death knight's runeforge.
+function enchantFor(refs: SeasonRefs, id: number) {
+  const e = refs.enchants.get(id);
+  if (e) return e;
+  const rune = RUNEFORGES[id];
+  return rune ? { name: rune, top_rank: true, tertiary: false } : undefined;
+}
+
 function enchantPasses(rule: EnchantCheck, e: { top_rank: boolean; tertiary: boolean }) {
   return rule === 'casual' || e.top_rank || (rule === 'lenient' && e.tertiary);
 }
@@ -181,7 +203,7 @@ export function gearCheck(
     const slot = item.equipment_slot;
     if (slots.has(slot) && !(slot === 'OFF_HAND' && !weaponOffHand) && item.wow_item_id != null) {
       enchantable++;
-      const e = item.enchantment_id == null ? undefined : refs.enchants.get(item.enchantment_id);
+      const e = item.enchantment_id == null ? undefined : enchantFor(refs, item.enchantment_id);
       if (item.enchantment_id == null) {
         problems.push({ kind: 'enchant', slot, item: item.wow_item_id, problem: 'No enchant', issue: true });
       } else if (!e) {
@@ -640,11 +662,14 @@ const SHORT_WORDS: Record<string, string> = {
   Versatility: 'Vers',
   Amirdrassil: 'Amir.',
   Nature: 'Nat.',
-  Arcanoweave: 'Arcano.'
+  Arcanoweave: 'Arcano.',
+  Sanguination: 'Sanguin.',
+  Spellwarding: 'Spellward.'
 };
 export function shortEnchant(name: string): string {
   return name
-    .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of /, '')
+    .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of (the )?/, '')
+    .replace(/^(?:Fallen|Stoneskin|Unending) /, '')
     .replace(/^Mark of (the )?/, '')
     .replace(/^(\S+?)(?:'s)? .*(?:Spellthread|Armor Kit)$/, '$1')
     .replace(/^(?:Thalassian|Worldsoul) (\w+)$/, '$1')
@@ -660,7 +685,7 @@ export function shortEnchant(name: string): string {
 export function enchantCell(item: GearItem | null, refs: SeasonRefs): EnchantCell | null {
   if (!item || item.wow_item_id == null) return null;
   if (item.enchantment_id == null) return { name: 'None', rank: '', kind: 'none', short: 'None' };
-  const e = refs.enchants.get(item.enchantment_id);
+  const e = enchantFor(refs, item.enchantment_id);
   if (!e) return { name: 'Old expansion', rank: '', kind: 'old', short: 'Old' };
   return {
     name: e.name,

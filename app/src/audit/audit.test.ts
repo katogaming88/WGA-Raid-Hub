@@ -330,6 +330,27 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
     expect(shortEnchant('Amani Mastery')).toBe('Amani');
   });
 
+  it("reads a death knight's runeforge as the best enchant, by its name", () => {
+    const rune = check([piece('OFF_HAND', { enchantment_id: 3368 })], 'strict', true);
+    expect([rune.enchantable, rune.enchanted, rune.problems]).toEqual([1, 1, []]);
+    expect(enchantCell(piece('MAIN_HAND', { enchantment_id: 6245 }), REFS)).toMatchObject({
+      name: 'Rune of the Apocalypse',
+      kind: 'ok',
+      short: 'Apocalypse'
+    });
+    expect(
+      [
+        'Rune of the Fallen Crusader',
+        'Rune of Razorice',
+        'Rune of the Stoneskin Gargoyle',
+        'Rune of Sanguination',
+        'Rune of Spellwarding',
+        'Rune of Hysteria',
+        'Rune of Unending Thirst'
+      ].map(shortEnchant)
+    ).toEqual(['Crusader', 'Razorice', 'Gargoyle', 'Sanguin.', 'Spellward.', 'Hysteria', 'Thirst']);
+  });
+
   // Midnight Season 2's enchants (#1977): no two for one slot read the same.
   it.each(
     Object.entries({

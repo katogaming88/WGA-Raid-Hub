@@ -18,17 +18,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 89 h 12 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 89 h 32 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **264 h 51 m** |             |
+| **All revamp work**                | **265 h 11 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 10 h 39 m | ~2 h |
+| Tester fixes | Phase 2 | 10 h 59 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
@@ -1046,7 +1046,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:21-10:40 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed), and every name at most 11 letters so none cuts off (Kat, from the page); a shield or held off hand shows a dash, not None, and dashes centered (Kat); the short-name rules and a test that each of Midnight Season 2's slots reads differently and fits; these rows, stamp 3.342.2 | Phase 2: Before the new site goes live / Tester fixes (#1977) | 19 m | build, ~1 m Kat deciding | 110,000 | PR, screenshots, review and merge not yet counted. |
+| 10:21-11:00 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed), and every name at most 11 letters so none cuts off (Kat, from the page); a shield or held off hand shows a dash, not None (held items were read as weapons), and dashes centered (Kat); death knight runeforges count as the best enchant, ids checked on the guild's death knights (Kat); the short-name rules and a test that each of Midnight Season 2's slots reads differently and fits; these rows, stamp 3.342.2 | Phase 2: Before the new site goes live / Tester fixes (#1977) | 39 m | build, ~5 m Kat (decision, notes from the page) | 110,000 | PR, screenshots, review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 
