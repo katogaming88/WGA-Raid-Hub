@@ -54,6 +54,9 @@ export function navGroups(
     recruiter?: boolean;
     // Their people waiting on officers, the count beside it.
     myRecruitsWaiting?: number;
+    // A team that keeps no attendance or loot (#2001, We Go Forever): its loot
+    // and attendance pages are left out. Boss groups stays: it is lineups.
+    noLootOrAttendance?: boolean;
   }
 ): NavGroup[] {
   const groups: NavGroup[] = [
@@ -138,7 +141,25 @@ export function navGroups(
       );
   }
   // The Officer group is only for people who can open one of those pages.
-  return groups.filter((g) => g.heading !== 'Officer' || g.items.length > 0);
+  return (show.noLootOrAttendance ? withoutLootOrAttendance(groups) : groups).filter(
+    (g) => g.heading !== 'Officer' || g.items.length > 0
+  );
+}
+
+const NO_LOOT_OR_ATTENDANCE = new Set(['Loot history', 'Loot', 'Manage', 'Scores']);
+
+function withoutLootOrAttendance(groups: NavGroup[]): NavGroup[] {
+  return groups.map((g) => ({
+    ...g,
+    items: g.items
+      .filter((i) => !NO_LOOT_OR_ATTENDANCE.has(i.label))
+      .map((i) => {
+        if (!i.pages) return i;
+        const pages = i.pages.filter((p) => !NO_LOOT_OR_ATTENDANCE.has(p.label));
+        return { ...i, pages, to: pages[0]?.to ?? i.to, ...(i.label === 'Attendance' ? { count: 0 } : {}) };
+      })
+      .filter((i) => !i.pages || i.pages.length > 0)
+  }));
 }
 
 const REPORT_TABS = {

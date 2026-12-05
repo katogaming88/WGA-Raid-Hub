@@ -15,6 +15,7 @@ import { calendarDay } from '../lib/dates';
 import { useCalendarMonth, useRaidProgression, useSeasonLoot } from './useHome';
 import './home.css';
 import { SignupButton } from '../signup/SignupButton';
+import { OpenRosterJoin } from '../join/OpenRosterJoin';
 
 // The team's Home page (#1102): the stats row, raid progression, this month's
 // calendar and the recent loot feed, checked against the current site's
@@ -34,6 +35,7 @@ export function HomePage() {
         {season.isSuccess && season.data.name && <p className="text-muted page-subtitle">{season.data.name}</p>}
         <SignupButton />
       </div>
+      <OpenRosterJoin />
 
       <DataState query={page} label="the team’s season">
         {([[seasonWindow, roster], awards]) => (
@@ -44,18 +46,21 @@ export function HomePage() {
   );
 }
 
+// A team that keeps no loot (#2001) shows no loot count or feed, and a WoW:
+// Forever team no raid progression, which reads retail's raids.
 function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRow[]; feed: FeedRow[] }) {
+  const team = useTeam();
   return (
     <>
       <dl className="home-stats">
         <Stat label="Raiders" value={raiderCount(roster)} />
-        <Stat label="Items this season" value={mainSpecCount(feed)} />
+        {team.attendanceAndLoot && <Stat label="Items this season" value={mainSpecCount(feed)} />}
       </dl>
       <div className="home-grid">
-        <Progression />
+        {team.game === 'retail' && <Progression />}
         <Calendar roster={roster} />
       </div>
-      <RecentLoot season={season} feed={feed} />
+      {team.attendanceAndLoot && <RecentLoot season={season} feed={feed} />}
     </>
   );
 }

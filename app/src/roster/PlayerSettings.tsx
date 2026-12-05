@@ -3,6 +3,7 @@ import { Icon } from '../components/Icon';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useClassSpecs } from '../characters/useMainSwaps';
+import { useTeam } from '../data/address';
 import { classColor } from './roster';
 import { FLAGS, usePlayerSettings, useSavePlayerSetting, type Flag, type SettingsChange } from './usePlayerSettings';
 import './player-settings.css';
@@ -157,6 +158,7 @@ function SettingsPanel({
 }
 
 function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarget }) {
+  const { game } = useTeam();
   const id = useId();
   const query = usePlayerSettings(teamId, target.playerId);
   const specs = useClassSpecs();
@@ -222,7 +224,7 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
     });
   };
 
-  const classes = specs.isSuccess ? groupByClass(specs.data) : [];
+  const classes = specs.isSuccess ? groupByClass(specs.data, game) : [];
   const current = specs.isSuccess ? specs.data.find((s) => s.id === player.class_spec_id) : undefined;
   const specLabel = (specId: number) => {
     const s = specs.data?.find((x) => x.id === specId);
@@ -357,9 +359,26 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
 // Classes alphabetically, each with its specs, for the one Spec list: picking
 // a spec picks its class too, so there is never a class with a spec from
 // another one.
-export function groupByClass<T extends { class: string; spec: string }>(specs: T[]): [string, T[]][] {
+// WoW: Forever has the nine original classes only (#2001).
+export const FOREVER_CLASSES = new Set([
+  'Druid',
+  'Hunter',
+  'Mage',
+  'Paladin',
+  'Priest',
+  'Rogue',
+  'Shaman',
+  'Warlock',
+  'Warrior'
+]);
+
+export function groupByClass<T extends { class: string; spec: string }>(
+  specs: T[],
+  game: 'retail' | 'forever' = 'retail'
+): [string, T[]][] {
   const out = new Map<string, T[]>();
-  for (const s of [...specs].sort((a, b) => a.class.localeCompare(b.class) || a.spec.localeCompare(b.spec))) {
+  const ofGame = game === 'forever' ? specs.filter((s) => FOREVER_CLASSES.has(s.class)) : specs;
+  for (const s of [...ofGame].sort((a, b) => a.class.localeCompare(b.class) || a.spec.localeCompare(b.spec))) {
     out.set(s.class, [...(out.get(s.class) ?? []), s]);
   }
   return [...out];
