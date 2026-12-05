@@ -3,7 +3,7 @@
 // transaction; a refused write is the last statement or goes through
 // asUser/asAnon, which roll back to a savepoint.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn, OFFICER_T1, RAIDER_T1 } from './helpers.js';
+import { pool, withTxn, OFFICER_T1, OFFICER_T2, RAIDER_T1 } from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -52,7 +52,7 @@ describe('Forever raids (#2002)', () => {
   });
 
   it("lets the team's officer name the raid on a weekly night, at its own size or fewer", async () => {
-    await withTxn(async ({ q, asUser }) => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const t = await foreverId(q);
       expect((await addWeekly(asUser, FOREVER_OFFICER, t, ONYXIA)).rows).toEqual([
         { forever_raid_id: ONYXIA, raid_size: null }
@@ -62,8 +62,46 @@ describe('Forever raids (#2002)', () => {
       await expect(addWeekly(asUser, FOREVER_OFFICER, t, ZUL_GURUB, 25, 5)).rejects.toThrow(
         /Zul'Gurub takes at most 20 players/
       );
-      // A raider writes no schedule.
+      // A raider, another team's officer and a signed-out caller write no schedule.
       await expect(addWeekly(asUser, FOREVER_RAIDER, t, ONYXIA, null, 6)).rejects.toThrow();
+      await expect(addWeekly(asUser, OFFICER_T2, t, ONYXIA, null, 6)).rejects.toThrow();
+      await expect(
+        asAnon(
+          "insert into public.raid_schedule (team_id, weekday, start_time, forever_raid_id) values ($1, 6, '20:00', 249)",
+          [t]
+        )
+      ).rejects.toThrow();
+    });
+  });
+
+  it('says so plainly when the raid is not on the list', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await foreverId(q);
+      await expect(addWeekly(asUser, FOREVER_OFFICER, t, 424242)).rejects.toThrow(
+        /That raid isn't in the WoW: Forever raid list/
+      );
+    });
+  });
+
+  it("lets a night saved before the sync lowered its raid's size still be edited, but not grown", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await foreverId(q);
+      const { rows } = await addWeekly(asUser, FOREVER_OFFICER, t, ONYXIA, 30);
+      await q('update public.forever_raids set max_players = 20 where id = 249');
+      const moved = await asUser(
+        FOREVER_OFFICER,
+        "update public.raid_schedule set start_time = '21:00' where team_id = $1 and raid_size = 30 returning raid_size",
+        [t]
+      );
+      expect(moved.rows).toEqual([{ raid_size: 30 }]);
+      await expect(
+        asUser(
+          FOREVER_OFFICER,
+          'update public.raid_schedule set raid_size = 25 where team_id = $1 and raid_size = 30',
+          [t]
+        )
+      ).rejects.toThrow(/takes at most 20/);
+      expect(rows).toHaveLength(1);
     });
   });
 
@@ -80,6 +118,17 @@ describe('Forever raids (#2002)', () => {
       expect((await add(ZUL_GURUB, 15, '2026-12-12')).rows[0].raid_size).toBe(15);
       await expect(add(ZUL_GURUB, 21, '2026-12-13')).rejects.toThrow(/takes at most 20/);
       await expect(add(null, 10, '2026-12-14')).rejects.toThrow(/size comes with its raid/);
+    });
+  });
+
+  it('refuses an extra night from a raider, another team, or signed out', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const t = await foreverId(q);
+      const sql = `insert into public.raid_schedule_exceptions (team_id, raid_date, exception_type, start_time, forever_raid_id)
+                   values ($1, '2026-12-12', 'added', '20:00', 309)`;
+      await expect(asUser(FOREVER_RAIDER, sql, [t])).rejects.toThrow();
+      await expect(asUser(OFFICER_T2, sql, [t])).rejects.toThrow();
+      await expect(asAnon(sql, [t])).rejects.toThrow();
     });
   });
 

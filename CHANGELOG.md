@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- A WoW: Forever night can name its raid (#2002). New `forever_raids` table: each Forever raid and its player count, filled with the ten raids in the current game files (Onyxia's Lair 40, Zul'Gurub 20, Molten Core 40, ...). Weekly nights (`raid_schedule`) and extra nights (`raid_schedule_exceptions`) get `forever_raid_id` and `raid_size`, which is the raid's own size unless an officer brings fewer. The database refuses a Forever raid on a retail night, a size with no raid, and a size above the raid's. Signups aren't capped: a 41st Present is allowed, and the app will flag it.
+- A WoW: Forever night can name its raid (#2002). New `forever_raids` table: each Forever raid and its player count, filled with the ten raids in the current game files (Onyxia's Lair 40, Zul'Gurub 20, Molten Core 40, ...). Weekly nights (`raid_schedule`) and extra nights (`raid_schedule_exceptions`) get `forever_raid_id` and `raid_size`, which is the raid's own size unless an officer brings fewer. The database refuses a Forever raid on a retail night, a size with no raid, and a size above the raid's. A raid not on the list gets a plain message. If the daily sync lowers a raid's size, nights already saved bigger keep their size and can still be edited. Signups aren't capped: a 41st Present is allowed, and the app will flag it.
 - A daily cron job calls the new `forever-raids-sync` function, so new Forever raids appear without a migration.
 
 ### Functions
@@ -25,7 +25,7 @@ answers to.
 
 ### Project
 
-- Tests for #2002: `tests/rls/forever-raids.test.js` (the raid list, who writes it, sizes on weekly and extra nights, Forever raids kept off retail nights) and `tests/edge/forever-raids-sync/` (reading the game file, the cron secret, failures save nothing). `cron-quiet.test.js` lists the new job.
+- Tests for #2002: `tests/rls/forever-raids.test.js` (the raid list, who writes it, sizes on weekly and extra nights, Forever raids kept off retail nights, refusals for a raider, another team and signed out on both tables, an unknown raid, a night edited after its raid shrank) and `tests/edge/forever-raids-sync/` (reading the game file, the cron secret, failures save nothing). `cron-quiet.test.js` lists the new job.
 - Docs for `forever_raids`: the schema reference, `docs/RLS.md`, the backup coverage map and table count, and the decision log.
 - Time log rows: this afternoon's merges of #2019 and #2020, and #2002's database half.
 

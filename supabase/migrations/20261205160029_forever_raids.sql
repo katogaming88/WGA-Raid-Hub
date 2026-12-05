@@ -93,6 +93,16 @@ begin
   end if;
 
   select r.max_players, r.name into v_max, v_name from public.forever_raids r where r.id = new.forever_raid_id;
+  if not found then
+    raise exception 'That raid isn''t in the WoW: Forever raid list';
+  end if;
+  -- An edit that leaves the raid and its size alone is not held to the size:
+  -- the daily sync may have lowered the raid's size since the night was saved,
+  -- and moving the night's start time shouldn't fail over it.
+  if tg_op = 'UPDATE' and new.forever_raid_id = old.forever_raid_id
+     and new.raid_size is not distinct from old.raid_size then
+    return new;
+  end if;
   if new.raid_size is not null and new.raid_size > v_max then
     raise exception '% takes at most % players', v_name, v_max;
   end if;
