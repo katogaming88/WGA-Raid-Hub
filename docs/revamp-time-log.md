@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 92 h 43 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 93 h 2 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **268 h 22 m** |             |
+| **All revamp work**                | **268 h 41 m** |             |
 
 ### By area
 
@@ -34,7 +34,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 7 h 31 m | ~11 h 40 m |
-| WoW: Forever | Phase 2 | 3 h 51 m | ~7 h 10 m |
+| WoW: Forever | Phase 2 | 4 h 10 m | ~7 h 10 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1054,6 +1054,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:05-12:40 PM | #2001: CodeRabbit's six findings on #2019 fixed (a leftover Member rank no longer counts as in the guild, an unclaimed trial row comes off trial, attendance edits blocked too, invite links refused for the team, two test additions), full RLS suite, replies in each thread; the fresh-agent migration review (OK to merge, three notes; the join now asks `in_guild()`, the main-swap note in the decision log); the app half rebased, General settings hides the invite link, trial and attendance cards for the team, the Join card's list and padding fixed, PR #2020 opened, screenshots on the seed with a real join | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 35 m | build, review (fresh agent) | 348,169 | 209,245 in this session plus 138,924 for the fresh-agent review. |
 | 12:40-12:50 PM, 1:45-1:55 PM, 3:31-3:42 PM | #2001, the rest: the handoff note and status comment; #2020's changelog check (version.json carried the database's version though the PR has no migration) fixed; #2019 merged on Kat's word, #2020 retargeted to main first; the screenshots uploaded into #2020; #2020 merged, #2001 closed; cleanup and #1487; #2021 filed (team feature switches; Immolation has 7 off) and #2022 (a guild Admin running the team saves its officer bios and sees its boss setups, Kat's yes) | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 31 m | build, Kat (merges, two calls) | 120,872 | Monitor-only stretches between are not counted. |
 | 3:43-4:15 PM | #2002 started (the database half): Kat's calls (the raid list read live from the game files, a 41st Present allowed and flagged, no lineup yet); Blizzard's API found to have no Forever raid data, wago.tools' `wowf` Map table read instead; `forever_raids` with the ten raids it lists, `forever_raid_id` and `raid_size` on weekly and extra nights with a check, the daily `forever-raids-sync` function and its cron; RLS and edge tests; docs, stamp 3.345.0 | Phase 2: Before the new site goes live / WoW: Forever (#2002) | 32 m | build, Kat (three calls) | 113,788 | Tokens to this row. |
+| 4:16-4:35 PM | #2002's app half: a Forever night headed by its raid and counted against its size ("38 of 40"), signups over it flagged; Edit schedule's raid and size pickers in place of the difficulty and team default; the extra-night form needs a raid; tests; stamp 3.346.0, preflight; stacked PR | Phase 2: Before the new site goes live / WoW: Forever (#2002) | 19 m | build | 165,615 | Tokens to this row; screenshots and Kat's review not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
