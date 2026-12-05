@@ -18,17 +18,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 88 h 22 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 89 h 12 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **264 h 1 m** |             |
+| **All revamp work**                | **264 h 51 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 9 h 49 m | ~2 h |
+| Tester fixes | Phase 2 | 10 h 39 m | ~2 h |
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
@@ -1039,6 +1039,14 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 3:25-3:40 PM | #1934: a trigger on the gear table marks an equipped BiS wishlist item received (tier tokens through this season's map), no officer review (Kat); profile wording; 7 RLS tests, 1 app test; decision log; these rows, stamp 3.342.0 | Phase 2: Before the new site goes live / Tester fixes (#1934) | 15 m | build, ~1 m Kat deciding | 292,400 | Preflight, PR, fresh review and merge not yet counted. |
 | 3:40-5:08 PM, with waits | #1934, the rest: preflight, PR #2014, screenshot, CodeRabbit's three findings fixed (player lock, audit rows, refused cases), fresh-agent migration review, Kat's three calls built (this season only, Automatic audit rows, a rejected mark comes back), a two-connection race check, merge, cleanup, its row taken off #1487 | Phase 2: Before the new site goes live / Tester fixes (#1934) | 40 m | build, fresh review, ~5 m Kat deciding | 342,200 | |
 | 5:08-5:20 PM | #1969: picture options drawn with the real renderer (today, A, B, C) on a comparison page; Kat picked C, columns by role; built, counts line dropped from the picture, "Raid Night" in the bot and Settings › Discord; edge and app tests; these rows, stamp 3.342.1 | Phase 2: Before the new site goes live / Tester fixes (#1969) | 12 m | build, ~1 m Kat deciding | 158,600 | Preflight, PR, review and merge not yet counted. |
+| 5:20-5:48 PM | #1969, the rest: preflight (two files formatted, a stale app build rebuilt, the write checks run on the seed and the backup put back), PR #2015, screenshots uploaded at Kat's ask, merge, cleanup, its row taken off #1487 | Phase 2: Before the new site goes live / Tester fixes (#1969) | 28 m | build, Kat review | 33,500 | |
+| 5:49-5:52 PM | #1977 started: each enchant's stat looked for (wago.tools refused, Wowhead's search has none, Blizzard's API names only but the leg enchants); stopped to ask Kat | Phase 2: Before the new site goes live / Tester fixes (#1977) | 3 m | build | 30,200 | |
+
+### 2026-12-05
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:21-10:40 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed); the short-name rules and a test that each of Midnight Season 2's slots reads differently; these rows, stamp 3.342.2 | Phase 2: Before the new site goes live / Tester fixes (#1977) | 19 m | build, ~1 m Kat deciding | 110,000 | PR, screenshots, review and merge not yet counted. |
 
 ## Not counted (same sessions, not revamp)
 

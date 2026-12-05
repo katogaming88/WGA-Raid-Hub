@@ -314,9 +314,68 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
   });
 
   it('shortens an enchant name for a narrow cell', () => {
-    expect(shortEnchant('Empowered Hex of Leeching')).toBe('Emp. Hex');
+    expect(shortEnchant('Empowered Hex of Leeching')).toBe('Leeching');
+    expect(shortEnchant('Rune of Avoidance')).toBe('Avoidance');
     expect(shortEnchant("Akil'zon's Swiftness")).toBe('Swiftness');
-    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Armor Kit');
+    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Blood Knight');
+    expect(shortEnchant('Thalassian Scout Armor Kit')).toBe('Thal. Scout');
+    expect(shortEnchant('Mark of the Worldsoul')).toBe('Worldsoul');
+    expect(shortEnchant('Sunfire Silk Spellthread')).toBe('Sunfire Silk');
+    expect(shortEnchant("Nature's Grace")).toBe('Nat. Grace');
+    expect(shortEnchant('Thalassian Versatility')).toBe('Thal. Vers');
+  });
+
+  // Midnight Season 2's enchants (#1977): no two for one slot read the same.
+  it.each(
+    Object.entries({
+      CHEST: ['Mark of Nalorakk', 'Mark of the Magister', 'Mark of the Rootwarden', 'Mark of the Worldsoul'],
+      FEET: ["Farstrider's Hunt", "Lynx's Dexterity", "Shaladrassil's Roots"],
+      FINGER: [
+        'Amani Mastery',
+        'Eyes of the Eagle',
+        "Nature's Fury",
+        "Nature's Wrath",
+        "Silvermoon's Alacrity",
+        "Silvermoon's Tenacity",
+        'Thalassian Haste',
+        'Thalassian Versatility',
+        "Zul'jin's Mastery"
+      ],
+      HEAD: ['Blessing of Speed', 'Hex of Leeching', 'Rune of Avoidance'],
+      LEGS: [
+        'Arcanoweave Spellthread',
+        'Bright Linen Spellthread',
+        'Sunfire Silk Spellthread',
+        "Blood Knight's Armor Kit",
+        "Forest Hunter's Armor Kit",
+        'Thalassian Scout Armor Kit'
+      ],
+      SHOULDER: [
+        "Akil'zon's Swiftness",
+        "Amirdrassil's Grace",
+        'Flight of the Eagle',
+        "Nature's Grace",
+        "Silvermoon's Mending",
+        'Thalassian Recovery'
+      ],
+      WEAPON: [
+        "Acuity of the Ren'dorei",
+        'Arcane Mastery',
+        "Berserker's Rage",
+        "Farstrider's Hawkeye",
+        "Flames of the Sin'dorei",
+        "Jan'alai's Precision",
+        "Rite of the Hash'ey",
+        "Smuggler's Lynxeye",
+        'Strength of Halazzi',
+        'Worldsoul Aegis',
+        'Worldsoul Cradle',
+        'Worldsoul Tenacity'
+      ]
+    })
+  )('%s enchants each read differently', (_slot, names) => {
+    const short = names.map(shortEnchant);
+    expect(new Set(short).size).toBe(names.length);
   });
 
   it('an enchant cell names the enchant and its rank, None, or an old one; nothing for an empty slot', () => {
@@ -325,7 +384,7 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
       rank: 'Highest rank',
       kind: 'ok',
       low: false,
-      short: 'Hex'
+      short: 'Leeching'
     });
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.rank).toBe('Lower rank');
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.low).toBe(true);

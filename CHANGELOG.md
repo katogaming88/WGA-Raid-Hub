@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.342.2] - 2026-12-05
+
+### Project
+
+- New app: the audit page's Enchants & gems tab shortens each enchant's name so no two for one slot read the same (#1977). Head enchants show what they give (Leeching, Avoidance, Speed) instead of "Emp. Hex". The four chest enchants read Nalorakk, Magister, Rootwarden and Worldsoul instead of "Mark", the leg kits Blood Knight, Forest Hunter and Thal. Scout instead of "Armor Kit", and the two Grace shoulders Amir. Grace and Nat. Grace. The full name stays on hover.
+- Time log rows for #1969's PR and merge, and #1977.
+
 ## [3.342.1] - 2026-12-04
 
 ### Functions

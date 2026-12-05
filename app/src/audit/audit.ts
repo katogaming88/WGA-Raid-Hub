@@ -623,15 +623,27 @@ export function gemChips(item: GearItem | null, refs: SeasonRefs): GemChip[] {
 
 export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old'; low?: boolean; short: string };
 
-// The enchant's name for a narrow cell: "Empowered Hex of Leeching" -> "Emp. Hex",
-// "Akil'zon's Swiftness" -> "Swiftness". The slot already says what it is for;
-// the full name stays in the hover title.
+// The enchant's name for a narrow cell, one that still tells it apart from the
+// other enchants for the same slot (#1977). A head enchant shows what it gives:
+// "Empowered Hex of Leeching" -> "Leeching" (the rank dot tells Empowered apart).
+// "Mark of Nalorakk" -> "Nalorakk", "Blood Knight's Armor Kit" -> "Blood Knight",
+// "Nature's Grace" -> "Nat. Grace". The full name stays in the hover.
+const SHORT_WORDS: Record<string, string> = {
+  Thalassian: 'Thal.',
+  Versatility: 'Vers',
+  Amirdrassil: 'Amir.',
+  Nature: 'Nat.'
+};
 export function shortEnchant(name: string): string {
   return name
+    .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of /, '')
+    .replace(/^Mark of (the )?/, '')
+    .replace(/ Spellthread$/, '')
+    .replace(/(?:'s)? Armor Kit$/, '')
+    .replace(/^(.*)'s Grace$/, '$1 Grace')
     .replace(/ of .*$/, '')
     .replace(/^.*?'s /, '')
-    .replace(/^Empowered /, 'Emp. ')
-    .replace(/ Spellthread$/, ' thread');
+    .replace(/\w+/g, (w) => SHORT_WORDS[w] ?? w);
 }
 
 // What the Enchants cell shows for a slot: the enchant's name and rank, None,
