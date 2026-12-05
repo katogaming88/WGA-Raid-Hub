@@ -500,6 +500,11 @@
   color: var(--bad);
   font-weight: 600;
 }
+/* A dash (nothing to show) sits in the middle of its cell (#1977). */
+.audit-enchants .audit-dash {
+  display: block;
+  text-align: center;
+}
 .audit-enchants .audit-sub {
   display: block;
 }

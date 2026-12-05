@@ -94,6 +94,9 @@ export type GearCheck = {
   // from before it carry empty defaults, which would read as every enchant
   // missing. Nothing is flagged then.
   read: boolean;
+  // Whether the off hand takes an enchant: only a weapon does (#1977 shows
+  // a shield or held item as nothing to enchant, not None).
+  weaponOffHand: boolean;
   enchantable: number;
   enchanted: number;
   sockets: number;
@@ -155,6 +158,7 @@ export function gearCheck(
   if (!read) {
     return {
       read,
+      weaponOffHand,
       enchantable: 0,
       enchanted: 0,
       sockets: 0,
@@ -230,6 +234,7 @@ export function gearCheck(
   problems.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
   return {
     read,
+    weaponOffHand,
     enchantable,
     enchanted,
     sockets,
@@ -628,7 +633,8 @@ export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'o
 // "Empowered Hex of Leeching" -> "Leeching" (the rank dot tells Empowered apart).
 // "Mark of Nalorakk" -> "Nalorakk", a leg enchant by its first word ("Blood
 // Knight's Armor Kit" -> "Blood", "Sunfire Silk Spellthread" -> "Sunfire"),
-// "Nature's Grace" -> "Nat. Grace". The full name stays in the hover.
+// "Worldsoul Aegis" -> "Aegis", "Arcane Mastery" -> "Arcane", "Nature's Grace" ->
+// "Nat. Grace". At most 11 letters, what the cell shows; the full name is in the hover.
 const SHORT_WORDS: Record<string, string> = {
   Thalassian: 'Thal.',
   Versatility: 'Vers',
@@ -641,6 +647,8 @@ export function shortEnchant(name: string): string {
     .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of /, '')
     .replace(/^Mark of (the )?/, '')
     .replace(/^(\S+?)(?:'s)? .*(?:Spellthread|Armor Kit)$/, '$1')
+    .replace(/^(?:Thalassian|Worldsoul) (\w+)$/, '$1')
+    .replace(/^(\w+) Mastery$/, '$1')
     .replace(/^(.*)'s Grace$/, '$1 Grace')
     .replace(/ of .*$/, '')
     .replace(/^.*?'s /, '')

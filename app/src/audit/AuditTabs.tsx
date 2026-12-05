@@ -322,7 +322,8 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
                   <tr key={r.id}>
                     <Name r={r} />
                     {enchantSlots.map((slot, i) => {
-                      const cell = c.read ? enchantCell(itemIn(r, slot), refs) : null;
+                      const cell =
+                        c.read && (slot !== 'OFF_HAND' || c.weaponOffHand) ? enchantCell(itemIn(r, slot), refs) : null;
                       return (
                         <td
                           key={slot}
@@ -340,7 +341,7 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
                               </span>
                             </>
                           ) : (
-                            <span className="text-muted">–</span>
+                            <span className="text-muted audit-dash">–</span>
                           )}
                         </td>
                       );
@@ -358,19 +359,19 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
                               ))}
                             </span>
                           ) : (
-                            <span className="text-muted">–</span>
+                            <span className="text-muted audit-dash">–</span>
                           )}
                         </td>
                       );
                     })}
                     <td className={`sep ${!c.read ? 'text-muted' : empty ? 'audit-bad' : 'audit-ok'}`}>
-                      {!c.read ? '–' : empty || 'None'}
+                      {!c.read ? <span className="audit-dash">–</span> : empty || 'None'}
                     </td>
                     <td className={!c.read ? 'text-muted' : low ? 'audit-warn' : 'audit-ok'}>
-                      {!c.read ? '–' : low || 'None'}
+                      {!c.read ? <span className="audit-dash">–</span> : low || 'None'}
                     </td>
                     <td className={c.noEpicGem === null ? 'text-muted' : c.noEpicGem ? 'audit-bad' : 'audit-ok'}>
-                      {c.noEpicGem === null ? '–' : c.noEpicGem ? 'Missing' : 'Yes'}
+                      {c.noEpicGem === null ? <span className="audit-dash">–</span> : c.noEpicGem ? 'Missing' : 'Yes'}
                     </td>
                   </tr>
                 );

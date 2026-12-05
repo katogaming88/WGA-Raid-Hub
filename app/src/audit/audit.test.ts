@@ -93,6 +93,8 @@ describe('gearCheck: enchants', () => {
     const gear = [piece('FEET'), piece('OFF_HAND')];
     expect(check(gear).enchantable).toBe(0);
     expect(check(gear, 'lenient', true).enchantable).toBe(1);
+    // The Enchants tab shows a dash for an off hand that takes none (#1977).
+    expect([check(gear).weaponOffHand, check(gear, 'lenient', true).weaponOffHand]).toEqual([false, true]);
   });
 
   it('ignores an empty slot (no item to enchant)', () => {
@@ -323,7 +325,9 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
     expect(shortEnchant('Sunfire Silk Spellthread')).toBe('Sunfire');
     expect(shortEnchant('Arcanoweave Spellthread')).toBe('Arcano.');
     expect(shortEnchant("Nature's Grace")).toBe('Nat. Grace');
-    expect(shortEnchant('Thalassian Versatility')).toBe('Thal. Vers');
+    expect(shortEnchant('Thalassian Versatility')).toBe('Vers');
+    expect(shortEnchant('Worldsoul Aegis')).toBe('Aegis');
+    expect(shortEnchant('Amani Mastery')).toBe('Amani');
   });
 
   // Midnight Season 2's enchants (#1977): no two for one slot read the same.
@@ -374,9 +378,11 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
         'Worldsoul Tenacity'
       ]
     })
-  )('%s enchants each read differently', (_slot, names) => {
+  )('%s enchants each read differently and fit the cell', (_slot, names) => {
     const short = names.map(shortEnchant);
     expect(new Set(short).size).toBe(names.length);
+    // The cell fits about 11 letters before it cuts off.
+    for (const name of short) expect(name.length).toBeLessThanOrEqual(11);
   });
 
   it('an enchant cell names the enchant and its rank, None, or an old one; nothing for an empty slot', () => {

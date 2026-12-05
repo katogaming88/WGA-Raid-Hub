@@ -16,7 +16,8 @@ answers to.
 
 ### Project
 
-- New app: the audit page's Enchants & gems tab shortens each enchant's name so no two for one slot read the same (#1977). Head enchants show what they give (Leeching, Avoidance, Speed) instead of "Emp. Hex". The four chest enchants read Nalorakk, Magister, Rootwarden and Worldsoul instead of "Mark", the leg enchants by their first word (Arcano., Bright, Sunfire, Blood, Forest, Thal.) instead of "Armor Kit" and long thread names, and the two Grace shoulders Amir. Grace and Nat. Grace. The full name stays on hover.
+- New app: the audit page's Enchants & gems tab shortens each enchant's name so no two for one slot read the same (#1977). Head enchants show what they give (Leeching, Avoidance, Speed) instead of "Emp. Hex". The four chest enchants read Nalorakk, Magister, Rootwarden and Worldsoul instead of "Mark", the leg enchants by their first word (Arcano., Bright, Sunfire, Blood, Forest, Thal.) instead of "Armor Kit" and long thread names, and the two Grace shoulders Amir. Grace and Nat. Grace. Every short name fits the cell (at most 11 letters), so none cuts off: the Worldsoul weapon enchants read Aegis, Cradle and Tenacity, Arcane Mastery reads Arcane. The full name stays on hover.
+- New app: an off hand that cannot take an enchant (a shield or held item) shows a dash on that tab, not a red None, and every dash on the tab sits in the middle of its cell.
 - Time log rows for #1969's PR and merge, and #1977.
 
 ## [3.342.1] - 2026-12-04
