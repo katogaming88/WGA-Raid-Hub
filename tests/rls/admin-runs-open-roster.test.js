@@ -45,11 +45,20 @@ describe('a guild Admin running We Go Forever (#2022)', () => {
     });
   });
 
-  it("keeps the team's own officer able to save them, and its raider not", async () => {
-    await withTxn(async ({ q, asUser }) => {
+  it("keeps the team's own officer able to save them, and its raider and a signed-out caller not", async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const { teamId } = await guildAdmin(q);
-      expect((await bios(FOREVER_OFFICER, teamId)(asUser)).rows).toHaveLength(1);
+      const saved = async () =>
+        (await q("select config -> 'teamOfficerBios' as b from public.team_settings where team_id = $1", [teamId]))
+          .rows[0].b;
+      expect((await bios(FOREVER_OFFICER, teamId)(asUser)).rows[0].r.teamOfficerBios).toEqual([{ name: 'Kat' }]);
+      expect(await saved()).toEqual([{ name: 'Kat' }]);
+      await q("update public.team_settings set config = config - 'teamOfficerBios' where team_id = $1", [teamId]);
       await expect(bios(FOREVER_RAIDER, teamId)(asUser)).rejects.toThrow(/Not authorized/);
+      await expect(
+        asAnon('select public.set_team_officer_bios($1, \'[{"name":"Kat"}]\'::jsonb)', [teamId])
+      ).rejects.toThrow(/permission denied/);
+      expect(await saved()).toBeNull();
     });
   });
 
