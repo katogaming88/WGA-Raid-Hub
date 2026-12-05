@@ -19,6 +19,11 @@ AS $function$
       from teams t
      where p_permission in ('see_rsvps', 'view_reports', 'view_loot', 'view_team_audit_log')
        and has_guild_permission(t.guild_id, 'view_every_team')
+    union all
+    select t.id, 'officer'
+      from teams t
+     where t.open_roster and t.archived_at is null
+       and has_guild_permission(t.guild_id, 'rename_archive_teams')
   )
   select coalesce(array_agg(distinct r.team_id), '{}')
     from ranks r

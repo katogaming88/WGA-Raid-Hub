@@ -52,6 +52,11 @@ erDiagram
   integer guild_id FK
   boolean unlisted
   boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
+  boolean attendance_and_loot
 }
 "public.raid_encounters" {
   integer id

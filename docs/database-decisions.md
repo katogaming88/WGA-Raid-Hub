@@ -4480,3 +4480,22 @@ The import now lists and saves WoW: Forever characters, so a person's saved char
 **A save that did not read the Forever list keeps the saved Forever characters.** `save_battlenet_characters()` still replaces a person's characters in both games. The signup, application and join pages save without asking for Forever characters, and Blizzard's Forever list can fail (forum posts report 404s that come and go), so the `battlenet-characters` Edge Function sends the saved Forever characters back unchanged whenever it has no Forever list in hand. The cost: someone who deletes every Forever character in the game and whose Forever list then answers 404 keeps the old ones until a later read succeeds. A wrongly kept character is visible and harmless; a wrongly wiped one is lost. The app sends Forever picks only when it showed a Forever list, so a list that failed to load never reads as "keep none"; and picks sent when the list cannot be read on the save are refused, so a change is never dropped quietly (fresh-agent review of #2010).
 
 [Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).
+
+## #2001 -- We Go Forever: a Forever team with an open roster
+
+Shipped: `20261205112655_we_go_forever_team.sql`.
+
+**A team knows its game.** `teams` gets `game` (`retail` or `forever`, default `retail`), `ruleset` (Forever only; players group only within a ruleset, so only characters on it join; null means any) and `ingame_guild_name` (We Go Forever is a separate in-game guild from WGA's). No team region and no team clock: the guild already holds the region and both games' teams are US, and raid nights already carry their own time zone, Eastern by default, which is what Forever US runs on.
+
+**Open roster.** `open_roster` lets anyone with a current membership in the team's guild, or a guild rank in it, add themselves through `team_open_roster_join(team, blizzard_id)`: the invite link's join with the guild in place of a code. The character is read by Battle.net id from the caller's own saved characters, of the team's game and ruleset. They join as a raider, never on trial, since an open roster has no trial to pass; officers remove a mistake with the roster's tools. The two-name key clash #2000 noted ("Katorri Lothian" and "Katorril Othian") is guarded as any taken name is: a second person gets "already claimed", and the same person's second such character lands on their first row. Rare enough to leave there.
+
+**Run by the guild's Admins.** On an open-roster team, `my_permission_team_ids()` counts anyone holding the guild permission "Rename, archive and unlist teams" (Admins by default, and the Owner) at the team's Officer rank, asked live as "See every team, read-only" is, so a new Admin needs nothing done. In-game guild rank decides nothing (Kat, 2026-12-05). No team leader is made: a migration cannot sign in as anyone, and an Admin can name an owner later with Change team owner.
+
+**Attendance and loot off.** `attendance_and_loot` false keeps the team out of attendance: a trigger on `attendance` drops any new row for it, whichever path writes it (the RSVP and leave fills, Warcraft Logs, an officer). One guard in place of a check in each writer. Loot pages are hidden for the team in the app (#2001's second pull request); nothing writes loot for a team without Warcraft Logs or an upload.
+
+**Lineup picks keep to the team's game.** `check_lineup_picks()` takes a character of the team's own game only (the open note from #2010's fresh-agent review).
+
+**The team.** Made in WGA as `create_team()` makes one, listed at `/t/forever` (Kat), Normal ruleset (Kat), and off the recruiting page, since people join it directly. Its id comes from the sequence. Signups on its nights work as on retail; the raid on a night is picked in #2002 (Kat, 2026-12-05).
+
+[Full discussion -> #2001](https://github.com/katogaming88/WGA-Raid-Hub/issues/2001).
+
