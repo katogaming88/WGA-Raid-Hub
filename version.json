@@ -1,8 +1,8 @@
 {
-  "version": "3.344.0",
+  "version": "3.345.0",
   "pieces": {
     "frontend": "3.288.0",
-    "db": "3.343.0",
+    "db": "3.345.0",
     "bot": "3.225.0",
     "functions": {
       "battlenet-characters": "3.340.0",
@@ -16,6 +16,7 @@
       "discord-interactions": "3.342.1",
       "discord-join": "3.262.1",
       "discord-settings": "3.342.1",
+      "forever-raids-sync": "3.345.0",
       "optional-rsvp-reminders": "3.240.0",
       "recruit-reminders": "3.263.0",
       "recruit-ticket": "3.263.0",

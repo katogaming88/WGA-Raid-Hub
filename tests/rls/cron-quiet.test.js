@@ -25,6 +25,7 @@ const SCHEDULED = [
   'discord-post-queue',
   'discord-signup-sheets',
   'fill-raid-night-lineups',
+  'forever-raids-sync',
   'optional-rsvp-reminders',
   'recruit-reminders',
   'twitch-live-check',

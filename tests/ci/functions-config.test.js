@@ -43,7 +43,7 @@ function readFunctionTables(toml) {
 
 const tables = readFunctionTables(readFileSync(join(ROOT, 'supabase', 'config.toml'), 'utf8'));
 
-// The functions deployed with the gate off: six called by pg_cron (wcl-sync's
+// The functions deployed with the gate off: seven called by pg_cron (forever-raids-sync's daily raid list since #2002) (wcl-sync's
 // hourly attendance run since #1845; its officer calls carry a JWT PostgREST checks),
 // recruit-ticket (the recruiting sweep calls it with the cron secret, #1544,
 // and it checks a signed-in caller's token itself), the relay the public forms
@@ -53,6 +53,7 @@ const GATE_OFF = [
   'blizzard-gear-sync',
   'discord-bot-webhook',
   'discord-interactions',
+  'forever-raids-sync',
   'optional-rsvp-reminders',
   'recruit-reminders',
   'recruit-ticket',
