@@ -86,7 +86,11 @@ export function AppShell() {
       id: t.id,
       key: t.slug,
       name: t.name,
-      archived: t.archived_at !== null
+      archived: t.archived_at !== null,
+      game: t.game === 'forever' ? ('forever' as const) : ('retail' as const),
+      ruleset: t.ruleset ?? null,
+      openRoster: t.open_roster ?? false,
+      attendanceAndLoot: t.attendance_and_loot ?? true
     }));
   const currentTeam = resolved?.teamId ? teams.find((t) => t.id === resolved.teamId) : undefined;
   const currentTeamKey = currentTeam?.key;
@@ -155,7 +159,8 @@ export function AppShell() {
     council,
     recruitsWaiting: recruits.data ? waitingOnOfficers(recruits.data.recruits) : 0,
     attendanceWaiting: attendanceWaiting.data ?? 0,
-    swapsWaiting: swaps.data?.length ?? 0
+    swapsWaiting: swaps.data?.length ?? 0,
+    noLootOrAttendance: currentTeam ? !currentTeam.attendanceAndLoot : false
   });
 
   // Officer menu: one group open at a time. On a page change the group holding
@@ -312,7 +317,17 @@ export function AppShell() {
   } else {
     const address: Address = {
       guild: { id: guildQuery.data.id, key: guildQuery.data.url_key, name: guildQuery.data.name },
-      team: currentTeam ? { id: currentTeam.id, key: currentTeam.key, name: currentTeam.name } : null,
+      team: currentTeam
+        ? {
+            id: currentTeam.id,
+            key: currentTeam.key,
+            name: currentTeam.name,
+            game: currentTeam.game,
+            ruleset: currentTeam.ruleset,
+            openRoster: currentTeam.openRoster,
+            attendanceAndLoot: currentTeam.attendanceAndLoot
+          }
+        : null,
       teams
     };
     content = (

@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.344.0] - 2026-12-05
+
+### Project
+
+- New app: We Go Forever's Home has a **Join** card for anyone in the guild who isn't on it yet (#2001). It lists their WoW: Forever characters on the team's ruleset (Normal), each with a "Join as" button. Someone with none is pointed to Import your characters.
+- New app: a team that keeps no attendance or loot shows no loot or attendance pages in the sidebar (Loot history, the officer Loot pages, Attendance Manage and Scores; Boss groups stays). Its Home shows no loot count or Recent loot. A WoW: Forever team's Home shows no raid progression, which reads retail raids.
+- New app: on a WoW: Forever team, the officers' spec list in Player settings and a raider's own spec pick list only the nine original classes.
+- New app: General settings on an open-roster team leaves out the Invite link (the team is joined from its Home) and Trial Promotion Thresholds (no trials); on a team without attendance, the two attendance cards too.
+- Time log rows for #2001's app half.
+
 ## [3.343.0] - 2026-12-05
 
 ### Backend

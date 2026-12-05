@@ -956,7 +956,8 @@ function OwnSpecPicker({ teamId, playerId, name }: { teamId: number; playerId: n
   const specs = useClassSpecs();
   const save = useSetOwnSpec(teamId);
   const { announce } = useStatus();
-  const classes = specs.isSuccess ? groupByClass(specs.data) : [];
+  const { game } = useTeam();
+  const classes = specs.isSuccess ? groupByClass(specs.data, game) : [];
   return (
     <div className="field own-spec-picker">
       <label className="field-label" htmlFor={`${id}-spec`}>

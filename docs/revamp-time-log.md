@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 90 h 5 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 91 h 40 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **265 h 44 m** |             |
+| **All revamp work**                | **267 h 19 m** |             |
 
 ### By area
 
@@ -34,7 +34,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 7 h 31 m | ~11 h 40 m |
-| WoW: Forever | Phase 2 | 1 h 13 m | ~7 h 10 m |
+| WoW: Forever | Phase 2 | 2 h 48 m | ~7 h 10 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1025,6 +1025,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 5:48-6:05 PM | #2000 started (the database half): `characters` gets `game`, `surname` and `ruleset`; `blizzard_id` unique per game; "Name Surname" as a Forever character's `name_realm`; `save_battlenet_characters()` and `team_invite_link_join()` updated; the app's and two Edge Functions' reads kept retail-only; seven new RLS tests; docs, these rows, stamp 3.339.0 | Phase 2: Before the new site goes live / WoW: Forever (#2000) | 15 m | build | 70,800 | PR, review and merge not yet counted. The Edge Function and the app come in #2000's second PR. |
 | 6:05-6:10 PM, 7:05 PM, 8:45-8:47 PM | PR #2009 (#2000, the database half), the rest: CodeRabbit at its review limit, so the fresh-agent migration review ran at once (approve with notes); its two doc notes fixed; its four must-dos for the second PR posted on #2000 as a checklist; merge, cleanup | Phase 2: Before the new site goes live / WoW: Forever (#2000) | 10 m | build, Kat review | 103,600 | The fresh agent's own run is not counted. |
 | 8:47-9:05 PM | #2000, the second PR: `battlenet-characters` reads the Forever list (profile-forever-us) when asked and saves the picked Forever characters, keeping the saved ones whenever it did not read the list; the four functions that take a character id refuse a Forever one and `guild_members()` marks it (a migration); Import your characters gets a WoW: Forever section and the profile card a marked Forever alt; 7 handler, 1 reader, 2 database and 3 app tests; screenshots; docs, these rows, stamp 3.340.0 | Phase 2: Before the new site goes live / WoW: Forever (#2000) | 20 m | build | 151,300 | Tokens to the PR opening. Review and merge not yet counted. |
+| 9:05-9:40 PM | PR #2010 (#2000, the second PR), the rest: CodeRabbit (one note, by design); the fresh-agent review (changes needed: an empty Forever pick after a failed list load would clear saved Forever characters) and its fix; Kat's call that a Forever alt shows its level on the Characters card; the screenshot retake; merge, cleanup, #1487 | Phase 2: Before the new site goes live / WoW: Forever (#2000) | 35 m | build, review (fresh agent), Kat (level call) | 170,281 | Added late with #2001's app half. 56,192 in that session plus 114,089 for the fresh-agent review. |
 
 ### 2026-12-04
 
@@ -1049,6 +1050,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:21-10:50 AM | #1977: Kat dropped the stat column for abbreviations; Kat picked fixing today's clashes (four chest "Mark", three leg "Armor Kit", two shoulder "Grace") and head enchants by what they give (Leeching, Avoidance, Speed), and every name at most 11 letters so none cuts off (Kat, from the page); a shield or held off hand shows a dash, not None (held items were read as weapons), and dashes centered (Kat); death knight runeforges count as the best enchant, ids checked on the guild's death knights (Kat); the audit pages full width, no cap (Kat); the short-name rules and a test that each of Midnight Season 2's slots reads differently and fits; these rows, stamp 3.342.2, preflight, PR #2016, screenshots desktop, light and phone | Phase 2: Before the new site goes live / Tester fixes (#1977) | 29 m | build, ~5 m Kat (decision, notes from the page) | 206,200 | PR #2016 and its screenshots included; the CI fix and merge are in the next row. |
 | 10:56-11:11 AM | #1977, the rest: the one failing check, the address lookup test racing the front-page redirect for a signed-out visitor (#1264), now signed in; merge, cleanup, its row taken off #1487 and the empty Fixes from Sandbox testers area dropped | Phase 2: Before the new site goes live / Tester fixes (#1977) | 15 m | build, Kat review | 31,300 | |
 | 11:12-11:40 AM | #2001 started (the database half): Kat's calls (in-game rank decides nothing, signups as on retail, Normal ruleset, listed at /t/forever, the raid pick moved to #2002); `teams` gets game, ruleset, in-game guild, open roster and attendance-and-loot; `team_open_roster_join()`; the guild's Admins as officers on an open-roster team; no attendance written for a team with it off; lineup picks held to the team's game; the team made by migration and kept off the recruiting page; seeded test people; 7 RLS tests; docs, decision log, RLS.md, these rows, stamp 3.343.0 | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 28 m | build, ~3 m Kat deciding | 150,000 | Tokens to these rows. PR, review and merge not yet counted; the app comes in #2001's second PR. |
+| 11:40 AM-12:05 PM | #2001: preflight and PR #2019 (the database half), CodeRabbit triggered by Kat and watched; the app half on a stacked branch: the team's game, ruleset, open roster and attendance-and-loot read with the team, a Join card on an open-roster team's Home listing the person's Forever characters on its ruleset, loot and attendance left out of the sidebar and Home for a team without them, no raid progression on a Forever Home, Forever's nine classes in the spec lists; 7 app tests; these rows, stamp 3.344.0 | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 25 m | build, Kat (CodeRabbit trigger) | 80,000 | Tokens to this row. PRs, reviews and merges not yet counted. |
+| 12:05-12:40 PM | #2001: CodeRabbit's six findings on #2019 fixed (a leftover Member rank no longer counts as in the guild, an unclaimed trial row comes off trial, attendance edits blocked too, invite links refused for the team, two test additions), full RLS suite, replies in each thread; the fresh-agent migration review (OK to merge, three notes; the join now asks `in_guild()`, the main-swap note in the decision log); the app half rebased, General settings hides the invite link, trial and attendance cards for the team, the Join card's list and padding fixed, PR #2020 opened, screenshots on the seed with a real join | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 35 m | build, review (fresh agent) | 348,169 | 209,245 in this session plus 138,924 for the fresh-agent review. |
 
 ## Not counted (same sessions, not revamp)
 

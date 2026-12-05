@@ -66,7 +66,9 @@ export function GeneralSettingsPage() {
       ) : (
         <>
           {can('manageTeam') && <TeamBasics teamId={team.id} />}
-          {can('editRoster') && <InviteLinkSection />}
+          {/* An open-roster or Forever team is joined from its Home, and the
+              database refuses its invite links (#2001). */}
+          {can('editRoster') && !team.openRoster && team.game === 'retail' && <InviteLinkSection />}
         </>
       )}
     </section>
@@ -74,6 +76,7 @@ export function GeneralSettingsPage() {
 }
 
 function TeamBasics({ teamId }: { teamId: number }) {
+  const team = useTeam();
   const query = useGeneralSettings(teamId);
   return (
     <DataState query={query} label="settings">
@@ -81,11 +84,16 @@ function TeamBasics({ teamId }: { teamId: number }) {
         <div className="settings-cards">
           <WclUrlCard teamId={teamId} settings={settings} />
           <RosterTargetsCard teamId={teamId} settings={settings} />
-          <TrialThresholdsCard teamId={teamId} settings={settings} />
+          {/* An open roster has no trials (#2001). */}
+          {!team.openRoster && <TrialThresholdsCard teamId={teamId} settings={settings} />}
           <AuditRulesCard teamId={teamId} settings={settings} />
           <RsvpAnswersCard teamId={teamId} settings={settings} />
-          <AttendanceCard teamId={teamId} settings={settings} />
-          <AttendanceSharesCard teamId={teamId} />
+          {team.attendanceAndLoot && (
+            <>
+              <AttendanceCard teamId={teamId} settings={settings} />
+              <AttendanceSharesCard teamId={teamId} />
+            </>
+          )}
         </div>
       )}
     </DataState>
