@@ -29,6 +29,7 @@ import {
   monthCounts,
   monthParam,
   nightHeading,
+  comingOf,
   neighbours,
   nightsBetween,
   nightTitle,
@@ -325,7 +326,7 @@ function Month({
       startTime(night),
       word,
       level?.label,
-      counts ? `${counts.in} in${counts.out ? `, ${counts.out} out` : ''}` : null,
+      counts ? `${comingOf(counts.in, night).text} in${counts.out ? `, ${counts.out} out` : ''}` : null,
       // In brackets, so the visible words stay a run the label contains.
       status ? `${status.label} (your answer)` : null
     ]
@@ -348,7 +349,11 @@ function Month({
         {level && <span className={`night-difficulty ${level.className}`}>{level.label}</span>}{' '}
         {counts && (
           <span className="night-count num">
-            <b>{counts.in}</b> in{counts.out ? ` · ${counts.out} out` : ''}
+            <b className={comingOf(counts.in, night).over ? 'over-cap' : undefined}>
+              {comingOf(counts.in, night).text}
+            </b>{' '}
+            in
+            {counts.out ? ` · ${counts.out} out` : ''}
           </span>
         )}{' '}
         {status && (
@@ -398,8 +403,8 @@ function Month({
           <Pill kind={nextStatus.kind}>{nextStatus.label}</Pill>
           {nextCounts && (
             <span className="text-muted num">
-              {nextCounts.in} in{nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out}{' '}
-              out
+              {comingOf(nextCounts.in, nextUp).text} in
+              {nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out} out
             </span>
           )}
           <span className="grow" />
@@ -670,8 +675,10 @@ function Night({
 
   // The boss lineup (#1216): officers change it on any device, the one
   // exception to edits needing a computer (#1681), and the team's raiders see
-  // it read-only.
-  if (viewer.officer || viewer.me) {
+  // it read-only. A WoW: Forever night has no lineup yet (Kat, 2026-12-05):
+  // its bosses aren't the retail ones the lineup lists.
+  const forever = useTeam().game === 'forever';
+  if ((viewer.officer || viewer.me) && !forever) {
     return (
       <>
         <nav className="night-tabs" aria-label="Night views">
@@ -750,7 +757,12 @@ function Coming({
               <h2 id="tonight-title" className="eyebrow">
                 Tonight
               </h2>
-              <span className="tonight-total num">{view.counts.in} coming</span>
+              <span className="tonight-total num">
+                {comingOf(view.counts.in, night).text} coming
+                {comingOf(view.counts.in, night).over > 0 && (
+                  <span className="over-cap"> · {comingOf(view.counts.in, night).over} over the raid's size</span>
+                )}
+              </span>
             </div>
             <dl className="night-counts">
               <Count kind="in" label="On time" value={view.counts.in - view.counts.flagged} />

@@ -3,7 +3,7 @@ import { cleanup, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
-import { nightHeading, nightsBetween, shortDay, type ScheduleChange } from './calendar';
+import { comingOf, nightHeading, nightsBetween, shortDay, type ScheduleChange } from './calendar';
 import {
   draftProblem,
   extraNightProblem,
@@ -67,10 +67,16 @@ const PLAYER = {
   classes_specs: { class: 'Mage', spec: 'Frost', role: 'Ranged' }
 };
 
+const FOREVER_RAIDS = [
+  { id: 249, name: "Onyxia's Lair", max_players: 40 },
+  { id: 309, name: "Zul'Gurub", max_players: 20 }
+];
+
 function handlers(
   role: string,
   changes: ScheduleChange[] = [],
-  titles: { raid_date: string; title: string }[] = []
+  titles: { raid_date: string; title: string }[] = [],
+  forever = false
 ): FakeHandlers {
   const base = seededHandlers();
   return seededHandlers({
@@ -95,6 +101,11 @@ function handlers(
       if (read.table === 'team_schedule_settings') return { data: { default_difficulty: 'mythic' } };
       if (read.table === 'players') return { data: [PLAYER] };
       if (read.table === 'raid_rsvps') return { data: [] };
+      if (read.table === 'forever_raids') return { data: FOREVER_RAIDS };
+      if (read.table === 'teams' && forever) {
+        const teams = (base.from!(read) as { data: Record<string, unknown>[] }).data;
+        return { data: teams.map((t) => (t['id'] === 1 ? { ...t, game: 'forever' } : t)) };
+      }
       return base.from!(read);
     }
   });
@@ -171,7 +182,9 @@ describe('the Edit schedule panel', () => {
           is_optional: false,
           active: true,
           difficulty: 'heroic',
-          title: null
+          title: null,
+          forever_raid_id: null,
+          raid_size: null
         },
         filters: [['eq', 'id', 7]]
       })
@@ -187,6 +200,32 @@ describe('the Edit schedule panel', () => {
           p_detail: `${DAY} 20:00 (Heroic)`
         }
       ])
+    );
+  });
+
+  it('on a WoW: Forever team, names the raid and its size instead of a difficulty (#2002)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp(MONTH, handlers('officer', [], [], true));
+    await user.click(await screen.findByRole('button', { name: 'Edit schedule' }));
+    const editor = within(await screen.findByRole('region', { name: 'Raid schedule' }));
+    const raid = await editor.findByRole('combobox', { name: `${DAY} raid` });
+    expect(editor.queryByRole('combobox', { name: 'Team default difficulty' })).not.toBeInTheDocument();
+    expect(editor.queryByRole('combobox', { name: `${DAY} difficulty` })).not.toBeInTheDocument();
+    const size = editor.getByRole('spinbutton', { name: `${DAY} raid size` });
+    expect(size).toBeDisabled();
+    await editor.findByRole('option', { name: "Zul'Gurub (20)" });
+    await user.selectOptions(raid, "Zul'Gurub (20)");
+    expect(size).toHaveAttribute('placeholder', '20');
+    await user.type(size, '15');
+    await user.click(editor.getByRole('button', { name: 'Save' }));
+    await vi.waitFor(() =>
+      expect(client.writes).toContainEqual(
+        expect.objectContaining({
+          table: 'raid_schedule',
+          method: 'update',
+          values: expect.objectContaining({ difficulty: null, forever_raid_id: 309, raid_size: 15 })
+        })
+      )
     );
   });
 
@@ -319,12 +358,39 @@ describe('changes to one date', () => {
           duration_minutes: 180,
           is_optional: false,
           difficulty: 'heroic',
+          forever_raid_id: null,
+          raid_size: null,
           note: null,
           created_by: 1
         },
         filters: []
       })
     );
+  });
+
+  it('adds a WoW: Forever extra night once its raid is chosen (#2002)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp(`/g/wga/t/phoenix/calendar?date=${EMPTY_DAY}`, handlers('officer', [], [], true));
+    const add = await screen.findByRole('button', { name: 'Add the night' });
+    expect(add).toBeDisabled();
+    await screen.findByRole('option', { name: "Onyxia's Lair (40)" });
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Raid (required)' }), "Onyxia's Lair (40)");
+    await user.click(add);
+    await vi.waitFor(() =>
+      expect(client.writes).toContainEqual(
+        expect.objectContaining({
+          table: 'raid_schedule_exceptions',
+          method: 'insert',
+          values: expect.objectContaining({ difficulty: null, forever_raid_id: 249, raid_size: null })
+        })
+      )
+    );
+  });
+
+  it('shows a WoW: Forever night no Boss lineup tab, even from its address (#2002)', async () => {
+    renderApp(`/g/wga/t/phoenix/calendar?date=${FUTURE_NIGHT}&view=lineup`, handlers('officer', [], [], true));
+    expect(await screen.findByRole('button', { name: 'Cancel this night' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Boss lineup' })).not.toBeInTheDocument();
   });
 
   it('needs Edit schedule, not only seeing RSVPs, to change the schedule', async () => {
@@ -411,6 +477,45 @@ describe('the schedule’s rules', () => {
   it('makes an extra night name its difficulty', () => {
     expect(extraNightProblem(NEW_EXTRA_NIGHT)).toMatch(/^Choose what this night is for/);
     expect(extraNightProblem({ ...NEW_EXTRA_NIGHT, difficulty: 'mythic' })).toBeNull();
+  });
+
+  it('makes a WoW: Forever extra night name its raid, and a size a whole number (#2002)', () => {
+    expect(extraNightProblem(NEW_EXTRA_NIGHT, true)).toBe('Choose the raid this night is for.');
+    expect(extraNightProblem({ ...NEW_EXTRA_NIGHT, raidId: 309 }, true)).toBeNull();
+    expect(extraNightProblem({ ...NEW_EXTRA_NIGHT, raidId: 309, raidSize: '12.5' }, true)).toBe(
+      'A size is a whole number of players.'
+    );
+    expect(draftProblem({ ...NEW_NIGHT, raidSize: '20' })).toBe('Choose the raid before its size.');
+  });
+
+  it('heads a Forever night by its raid, and counts against its size, flagging any over (#2002)', () => {
+    const rules = [
+      {
+        weekday: 2,
+        start_time: '20:00:00',
+        duration_minutes: 180,
+        is_optional: false,
+        forever_raids: { name: "Onyxia's Lair", max_players: 40 },
+        raid_size: null
+      },
+      {
+        weekday: 4,
+        start_time: '20:00:00',
+        duration_minutes: 180,
+        is_optional: false,
+        forever_raids: { name: "Zul'Gurub", max_players: 20 },
+        raid_size: 15
+      }
+    ];
+    const { nights } = nightsBetween(rules, [], '2030-05-14', '2030-05-16');
+    expect(nights.map((n) => n.raid)).toEqual([
+      { name: "Onyxia's Lair", size: 40 },
+      { name: "Zul'Gurub", size: 15 }
+    ]);
+    expect(nightHeading(nights[0]!)).toMatchObject({ title: "Onyxia's Lair" });
+    expect(comingOf(41, nights[0]!)).toEqual({ text: '41 of 40', over: 1 });
+    expect(comingOf(12, nights[1]!)).toEqual({ text: '12 of 15', over: 0 });
+    expect(comingOf(12, { raid: null })).toEqual({ text: '12', over: 0 });
   });
 
   it('writes a weekly night’s audit line as the current site does', () => {

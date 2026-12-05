@@ -38,7 +38,9 @@ export function useSchedule(teamId: number) {
       // team-read-guard: one row per raid night of the week
       client
         .from('raid_schedule')
-        .select('weekday, start_time, duration_minutes, is_optional, difficulty, title')
+        .select(
+          'weekday, start_time, duration_minutes, is_optional, difficulty, title, raid_size, forever_raids(name, max_players)'
+        )
         .eq('team_id', teamId)
         .eq('active', true)
         .order('weekday'),
@@ -67,7 +69,9 @@ export function useScheduleChanges(teamId: number, from: string, to: string) {
       // team-read-guard: one-off changes inside a date window, a few a month
       client
         .from('raid_schedule_exceptions')
-        .select('id, raid_date, exception_type, start_time, duration_minutes, is_optional, note, difficulty')
+        .select(
+          'id, raid_date, exception_type, start_time, duration_minutes, is_optional, note, difficulty, raid_size, forever_raids(name, max_players)'
+        )
         .eq('team_id', teamId)
         .gte('raid_date', from)
         .lte('raid_date', to)

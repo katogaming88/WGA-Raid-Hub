@@ -17,7 +17,19 @@ export type ScheduleRule = {
   difficulty?: string | null | undefined;
   // Its own title (#1478).
   title?: string | null | undefined;
+} & ForeverRaidColumns;
+
+// A WoW: Forever night's raid, read with the night through its key (#2002),
+// and the size an officer brings when fewer than the raid takes.
+export type ForeverRaidColumns = {
+  forever_raids?: { name: string; max_players: number } | null | undefined;
+  raid_size?: number | null | undefined;
 };
+
+export type NightRaid = { name: string; size: number };
+
+export const raidOf = (row: ForeverRaidColumns): NightRaid | null =>
+  row.forever_raids ? { name: row.forever_raids.name, size: row.raid_size ?? row.forever_raids.max_players } : null;
 
 export type ScheduleChange = {
   // The row's id, for an officer undoing the change (#1361).
@@ -29,7 +41,7 @@ export type ScheduleChange = {
   is_optional: boolean;
   note: string | null;
   difficulty?: string | null | undefined;
-};
+} & ForeverRaidColumns;
 
 // A raider's answer for a night. Officers read the note; raiders read it only
 // on their own answers (team_rsvp_answers() leaves it out).
@@ -55,6 +67,8 @@ export type RaidNight = {
   difficulty?: Difficulty | null | undefined;
   // Its title (#1478): this date's own, else the weekly night's.
   title?: string | null | undefined;
+  // A WoW: Forever night's raid and size (#2002), in place of a difficulty.
+  raid?: NightRaid | null | undefined;
   // The two it comes from: this date's own, which "Rename this night" edits,
   // and the weekly night's, which the next week goes back to.
   dateTitle?: string | null | undefined;
@@ -106,6 +120,7 @@ export function nightsBetween(
           extra: false,
           note: '',
           difficulty: asDifficulty(rule.difficulty) ?? teamDefault,
+          raid: raidOf(rule),
           title: dateTitle ?? rule.title ?? null,
           dateTitle,
           weeklyTitle: rule.title ?? null
@@ -122,6 +137,7 @@ export function nightsBetween(
         note: extra.note ?? '',
         changeId: extra.id,
         difficulty: asDifficulty(extra.difficulty) ?? teamDefault,
+        raid: raidOf(extra),
         title: dateTitle,
         dateTitle,
         weeklyTitle: null
@@ -177,7 +193,9 @@ export function timeRange(night: { start: string | null; durationMinutes: number
 
 // A night's difficulty in words, and the colour class loot uses for it.
 // Heroic into Mythic reads as Mythic, the difficulty its kills count at.
-export function difficultyOf(night: Pick<RaidNight, 'difficulty'>) {
+// A WoW: Forever night reads as its raid (#2002).
+export function difficultyOf(night: Pick<RaidNight, 'difficulty' | 'raid'>) {
+  if (night.raid) return { label: night.raid.name, className: 'difficulty' };
   if (!night.difficulty) return null;
   return {
     label: DIFFICULTY_LABELS[night.difficulty],
@@ -193,13 +211,21 @@ export const nightTitle = (night: Pick<RaidNight, 'optional' | 'extra'>) =>
 // difficulty beside it. Without one, a normal night with a difficulty is
 // headed by it, since "Raid night" on every tile says nothing; an optional or
 // extra night keeps its word, with the difficulty beside it.
-export function nightHeading(night: Pick<RaidNight, 'optional' | 'extra' | 'difficulty' | 'title'>) {
+export function nightHeading(night: Pick<RaidNight, 'optional' | 'extra' | 'difficulty' | 'title' | 'raid'>) {
   const level = difficultyOf(night);
   const word = night.optional || night.extra ? nightTitle(night) : null;
   if (night.title) return { title: night.title, titleClass: '', word, level };
   if (level && !word) return { title: level.label, titleClass: level.className, word: null, level: null };
   return { title: nightTitle(night), titleClass: '', word: null, level };
 }
+
+// How many are coming, against a WoW: Forever night's size (#2002): "38 of
+// 40". More than the size is allowed, and flagged for the officers to choose
+// who goes (Kat, 2026-12-05).
+export const comingOf = (coming: number, night: Pick<RaidNight, 'raid'>) =>
+  night.raid
+    ? { text: `${coming} of ${night.raid.size}`, over: Math.max(0, coming - night.raid.size) }
+    : { text: String(coming), over: 0 };
 
 // Statuses
 
