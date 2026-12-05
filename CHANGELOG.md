@@ -21,7 +21,7 @@ answers to.
 
 ### Functions
 
-- New `forever-raids-sync` (#2002): once a day, reads the newest WoW: Forever build's Map table from wago.tools and adds or renames raids in `forever_raids`. It never deletes, and a file that reads no raids saves nothing.
+- New `forever-raids-sync` (#2002): once a day, reads the newest WoW: Forever build's Map table from wago.tools and adds or renames raids in `forever_raids`. It never deletes, a file that reads no raids saves nothing, and a raid name too long to save is skipped rather than stopping the save.
 
 ### Project
 

@@ -35,6 +35,8 @@ create trigger trg_forever_raids_updated_at
 
 -- Game facts, read by anyone, as the calendar is.
 create policy "Anyone reads forever_raids" on public.forever_raids for select using (true);
+create policy "Claude readers read forever_raids" on public.forever_raids
+  for select to claude_readers using (true);
 
 -- Read only for the site's roles, and no delete for anyone: every other
 -- privilege is revoked, so a direct write fails loudly. The sync inserts and

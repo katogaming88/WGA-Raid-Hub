@@ -10,16 +10,20 @@ const CSV = [
   "309,Zul'gurub,Zul'Gurub,2,20",
   '2804,CrystalVale,The Crystal Vale,2,0',
   '36,DeadminesInstance,Deadmines,1,10',
-  '9999,Test,"Raid, With Comma",2,10'
+  '9999,Test,"Raid, With Comma",2,10',
+  `8888,Long,${'x'.repeat(81)},2,10`
 ].join('\n');
 
-Deno.test('reads raids and their sizes, leaving out dungeons and raids with no size yet', () => {
-  assertEquals(parseRaids(CSV), [
-    { id: 249, name: "Onyxia's Lair", max_players: 40 },
-    { id: 309, name: "Zul'Gurub", max_players: 20 },
-    { id: 9999, name: 'Raid, With Comma', max_players: 10 }
-  ]);
-});
+Deno.test(
+  'reads raids and their sizes, leaving out dungeons, raids with no size yet and names too long to save',
+  () => {
+    assertEquals(parseRaids(CSV), [
+      { id: 249, name: "Onyxia's Lair", max_players: 40 },
+      { id: 309, name: "Zul'Gurub", max_players: 20 },
+      { id: 9999, name: 'Raid, With Comma', max_players: 10 }
+    ]);
+  }
+);
 
 Deno.test('takes the newest WoW: Forever build, and none when wago.tools lists none', () => {
   assertEquals(

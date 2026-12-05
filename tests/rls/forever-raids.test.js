@@ -9,6 +9,8 @@ afterAll(() => pool.end());
 
 const FOREVER_OFFICER = '00000000-0000-0000-0000-000000000017';
 const FOREVER_RAIDER = '00000000-0000-0000-0000-000000000019';
+// A refused write: no permission on the table, or no row-level rule letting it.
+const DENIED = /row-level security|permission denied/;
 const ONYXIA = 249;
 const ZUL_GURUB = 309;
 
@@ -63,14 +65,14 @@ describe('Forever raids (#2002)', () => {
         /Zul'Gurub takes at most 20 players/
       );
       // A raider, another team's officer and a signed-out caller write no schedule.
-      await expect(addWeekly(asUser, FOREVER_RAIDER, t, ONYXIA, null, 6)).rejects.toThrow();
-      await expect(addWeekly(asUser, OFFICER_T2, t, ONYXIA, null, 6)).rejects.toThrow();
+      await expect(addWeekly(asUser, FOREVER_RAIDER, t, ONYXIA, null, 6)).rejects.toThrow(DENIED);
+      await expect(addWeekly(asUser, OFFICER_T2, t, ONYXIA, null, 6)).rejects.toThrow(DENIED);
       await expect(
         asAnon(
           "insert into public.raid_schedule (team_id, weekday, start_time, forever_raid_id) values ($1, 6, '20:00', 249)",
           [t]
         )
-      ).rejects.toThrow();
+      ).rejects.toThrow(DENIED);
     });
   });
 
@@ -126,9 +128,9 @@ describe('Forever raids (#2002)', () => {
       const t = await foreverId(q);
       const sql = `insert into public.raid_schedule_exceptions (team_id, raid_date, exception_type, start_time, forever_raid_id)
                    values ($1, '2026-12-12', 'added', '20:00', 309)`;
-      await expect(asUser(FOREVER_RAIDER, sql, [t])).rejects.toThrow();
-      await expect(asUser(OFFICER_T2, sql, [t])).rejects.toThrow();
-      await expect(asAnon(sql, [t])).rejects.toThrow();
+      await expect(asUser(FOREVER_RAIDER, sql, [t])).rejects.toThrow(DENIED);
+      await expect(asUser(OFFICER_T2, sql, [t])).rejects.toThrow(DENIED);
+      await expect(asAnon(sql, [t])).rejects.toThrow(DENIED);
     });
   });
 
@@ -155,7 +157,7 @@ describe('Forever raids (#2002)', () => {
   it('refuses a retail raider any write, whatever the raid', async () => {
     await withTxn(async ({ q, asUser }) => {
       const t = await foreverId(q);
-      await expect(addWeekly(asUser, RAIDER_T1, t, ONYXIA)).rejects.toThrow();
+      await expect(addWeekly(asUser, RAIDER_T1, t, ONYXIA)).rejects.toThrow(DENIED);
     });
   });
 });

@@ -19,13 +19,16 @@ const BUILDS_URL = 'https://wago.tools/api/builds';
 const mapUrl = (build: string) => `https://wago.tools/db2/Map/csv?build=${encodeURIComponent(build)}`;
 
 // The Map table's raids: InstanceType 2. A raid with MaxPlayers 0 has no size
-// in the game files yet and is left out until it has one.
+// in the game files yet and is left out until it has one, as is a name longer
+// than the table takes, so one odd row can't stop the whole save.
 export function parseRaids(csv: string): Raid[] {
   const rows = parse(csv, { skipFirstRow: true }) as Record<string, string>[];
   return rows
     .filter((r) => r.InstanceType === '2')
     .map((r) => ({ id: Number(r.ID), name: (r.MapName_lang ?? '').trim(), max_players: Number(r.MaxPlayers) }))
-    .filter((r) => Number.isInteger(r.id) && r.name && r.max_players >= 1 && r.max_players <= 40);
+    .filter(
+      (r) => Number.isInteger(r.id) && r.name && r.name.length <= 80 && r.max_players >= 1 && r.max_players <= 40
+    );
 }
 
 // The newest Forever build, which wago.tools lists first.
