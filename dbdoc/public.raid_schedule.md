@@ -19,17 +19,21 @@ The raid calendar's officer-owned recurring weekly rule (#892, part of #640): on
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | difficulty | text |  | true |  |  | Heroic, Mythic or Heroic into Mythic for this weekly night (#1246); null follows the team default in team_schedule_settings. raid_night_info() counts heroic_into_mythic as mythic. |
 | title | text |  | true |  |  | This weekly night's own title (#1478), such as "Mythic Prog"; null is headed by the night's difficulty where it is shown. A date in raid_night_titles takes its place for that date only. |
+| forever_raid_id | integer |  | true |  | [public.forever_raids](public.forever_raids.md) | A WoW: Forever team's raid on this night (#2002). Null on retail. |
+| raid_size | integer |  | true |  |  | Players on the night when an officer brings fewer than the raid takes; null is the raid's own size (#2002). |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | raid_schedule_difficulty_check | CHECK | CHECK ((difficulty = ANY (ARRAY['heroic'::text, 'mythic'::text, 'heroic_into_mythic'::text]))) |
+| raid_schedule_raid_size_check | CHECK | CHECK (((raid_size >= 1) AND (raid_size <= 40))) |
 | raid_schedule_title_check | CHECK | CHECK ((((char_length(title) >= 1) AND (char_length(title) <= 40)) AND (title = btrim(title)))) |
 | raid_schedule_weekday_check | CHECK | CHECK (((weekday >= 0) AND (weekday <= 6))) |
 | raid_schedule_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | raid_schedule_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 | raid_schedule_team_id_weekday_start_time_key | UNIQUE | UNIQUE (team_id, weekday, start_time) |
+| raid_schedule_forever_raid_id_fkey | FOREIGN KEY | FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id) |
 
 ## Indexes
 
@@ -38,12 +42,19 @@ The raid calendar's officer-owned recurring weekly rule (#892, part of #640): on
 | raid_schedule_pkey | CREATE UNIQUE INDEX raid_schedule_pkey ON public.raid_schedule USING btree (id) |
 | raid_schedule_team_id_weekday_start_time_key | CREATE UNIQUE INDEX raid_schedule_team_id_weekday_start_time_key ON public.raid_schedule USING btree (team_id, weekday, start_time) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| forever_raid_night_check | CREATE TRIGGER forever_raid_night_check BEFORE INSERT OR UPDATE ON public.raid_schedule FOR EACH ROW EXECUTE FUNCTION check_forever_raid_night() |
+
 ## Relations
 
 ```mermaid
 erDiagram
 
 "public.raid_schedule" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.raid_schedule" }o--o| "public.forever_raids" : "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
 
 "public.raid_schedule" {
   integer id
@@ -57,6 +68,8 @@ erDiagram
   timestamp_with_time_zone created_at
   text difficulty
   text title
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.teams" {
   integer id
@@ -72,6 +85,12 @@ erDiagram
   text ingame_guild_name
   boolean open_roster
   boolean attendance_and_loot
+}
+"public.forever_raids" {
+  integer id
+  text name
+  integer max_players
+  timestamp_with_time_zone updated_at
 }
 ```
 

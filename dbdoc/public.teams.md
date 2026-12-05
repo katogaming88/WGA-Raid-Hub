@@ -438,6 +438,8 @@ erDiagram
   timestamp_with_time_zone created_at
   text difficulty
   text title
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.raid_schedule_exceptions" {
   integer id
@@ -451,6 +453,8 @@ erDiagram
   integer created_by FK
   timestamp_with_time_zone created_at
   text difficulty
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.raid_rsvps" {
   integer id

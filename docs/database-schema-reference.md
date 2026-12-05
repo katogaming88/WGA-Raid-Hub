@@ -37,6 +37,7 @@ Includes notes on redundancies and why they exist.
 - [player_equipped_gear](#player_equipped_gear)
 - [track_bonus_ids](#track_bonus_ids)
 - [classes_specs](#classes_specs)
+- [forever_raids](#forever_raids)
 - [self_received_requests](#self_received_requests)
 - [bis_requests](#bis_requests)
 - [mplus_exclusion_requests](#mplus_exclusion_requests)
@@ -598,6 +599,19 @@ Lookup table of every valid WoW class/spec combination.
 | `class` | text | Class name (e.g. "Paladin")                               |
 | `spec`  | text | Spec name (e.g. "Holy")                                   |
 | `role`  | text | Tank/Heal/Melee/Ranged -- drives buff coverage and comp analysis |
+
+---
+
+## `forever_raids`
+
+WoW: Forever's raids and their player counts (#2002), from the game's own Map table on wago.tools. The daily `forever-raids-sync` Edge Function adds new raids and renames known ones; nothing deletes a row, since nights point at them. A Forever team's night names one in `raid_schedule.forever_raid_id` or `raid_schedule_exceptions.forever_raid_id`, with `raid_size` set when an officer brings fewer than the raid takes (null is the raid's own size, never above it).
+
+| Column        | Type        | Purpose                                         |
+| ------------- | ----------- | ----------------------------------------------- |
+| `id`          | int4        | PK, the game's map id (a sync matches on it)    |
+| `name`        | text        | The raid's name in the game                     |
+| `max_players` | int4        | The raid's player count, 1 to 40                |
+| `updated_at`  | timestamptz | Last changed by the sync                        |
 
 ---
 

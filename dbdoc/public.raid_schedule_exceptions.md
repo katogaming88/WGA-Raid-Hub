@@ -19,17 +19,21 @@ One-off cancellation or addition on top of raid_schedule's recurring rule (#892)
 | created_by | integer |  | true |  | [public.team_members](public.team_members.md) |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | difficulty | text |  | true |  |  | Heroic, Mythic or Heroic into Mythic for an added night (#1246); null follows the team default in team_schedule_settings. Only applies to an 'added' row, as is_optional does. raid_night_info() counts heroic_into_mythic as mythic. |
+| forever_raid_id | integer |  | true |  | [public.forever_raids](public.forever_raids.md) | A WoW: Forever team's raid on this added night (#2002). Null on retail and on a cancellation. |
+| raid_size | integer |  | true |  |  | Players on the added night when fewer than the raid takes; null is the raid's own size (#2002). |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | raid_schedule_exceptions_difficulty_check | CHECK | CHECK ((difficulty = ANY (ARRAY['heroic'::text, 'mythic'::text, 'heroic_into_mythic'::text]))) |
+| raid_schedule_exceptions_raid_size_check | CHECK | CHECK (((raid_size >= 1) AND (raid_size <= 40))) |
 | raid_schedule_exceptions_type_check | CHECK | CHECK ((exception_type = ANY (ARRAY['cancelled'::text, 'added'::text]))) |
 | raid_schedule_exceptions_created_by_fkey | FOREIGN KEY | FOREIGN KEY (created_by) REFERENCES team_members(id) ON DELETE SET NULL |
 | raid_schedule_exceptions_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | raid_schedule_exceptions_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 | raid_schedule_exceptions_team_id_raid_date_exception_type_key | UNIQUE | UNIQUE (team_id, raid_date, exception_type) |
+| raid_schedule_exceptions_forever_raid_id_fkey | FOREIGN KEY | FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id) |
 
 ## Indexes
 
@@ -38,6 +42,12 @@ One-off cancellation or addition on top of raid_schedule's recurring rule (#892)
 | raid_schedule_exceptions_pkey | CREATE UNIQUE INDEX raid_schedule_exceptions_pkey ON public.raid_schedule_exceptions USING btree (id) |
 | raid_schedule_exceptions_team_id_raid_date_exception_type_key | CREATE UNIQUE INDEX raid_schedule_exceptions_team_id_raid_date_exception_type_key ON public.raid_schedule_exceptions USING btree (team_id, raid_date, exception_type) |
 
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| forever_raid_night_check | CREATE TRIGGER forever_raid_night_check BEFORE INSERT OR UPDATE ON public.raid_schedule_exceptions FOR EACH ROW EXECUTE FUNCTION check_forever_raid_night() |
+
 ## Relations
 
 ```mermaid
@@ -45,6 +55,7 @@ erDiagram
 
 "public.raid_schedule_exceptions" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.raid_schedule_exceptions" }o--o| "public.team_members" : "FOREIGN KEY (created_by) REFERENCES team_members(id) ON DELETE SET NULL"
+"public.raid_schedule_exceptions" }o--o| "public.forever_raids" : "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
 
 "public.raid_schedule_exceptions" {
   integer id
@@ -58,6 +69,8 @@ erDiagram
   integer created_by FK
   timestamp_with_time_zone created_at
   text difficulty
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.teams" {
   integer id
@@ -85,6 +98,12 @@ erDiagram
   integer person_id FK
   timestamp_with_time_zone archived_at
   text rank
+}
+"public.forever_raids" {
+  integer id
+  text name
+  integer max_players
+  timestamp_with_time_zone updated_at
 }
 ```
 

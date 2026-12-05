@@ -443,6 +443,10 @@ verify_jwt = false
 [functions.sync]
 verify_jwt = false
 
+# #2002: the daily Forever raid list sync, from pg_cron with the cron secret.
+[functions.forever-raids-sync]
+verify_jwt = false
+
 [analytics]
 # Disabled: the log-shipping vector container restart-loops on Docker Desktop for
 # Windows and the local Logs page is not needed for this project's workflow.

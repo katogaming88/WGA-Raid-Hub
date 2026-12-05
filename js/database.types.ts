@@ -1035,6 +1035,27 @@ export type Database = {
           },
         ]
       }
+      forever_raids: {
+        Row: {
+          id: number
+          max_players: number
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          id: number
+          max_players: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          max_players?: number
+          name?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       guild_grants: {
         Row: {
           created_at: string
@@ -2922,8 +2943,10 @@ export type Database = {
           created_at: string
           difficulty: string | null
           duration_minutes: number
+          forever_raid_id: number | null
           id: number
           is_optional: boolean
+          raid_size: number | null
           start_time: string
           team_id: number
           timezone: string
@@ -2935,8 +2958,10 @@ export type Database = {
           created_at?: string
           difficulty?: string | null
           duration_minutes?: number
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
+          raid_size?: number | null
           start_time: string
           team_id: number
           timezone?: string
@@ -2948,8 +2973,10 @@ export type Database = {
           created_at?: string
           difficulty?: string | null
           duration_minutes?: number
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
+          raid_size?: number | null
           start_time?: string
           team_id?: number
           timezone?: string
@@ -2957,6 +2984,13 @@ export type Database = {
           weekday?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "raid_schedule_forever_raid_id_fkey"
+            columns: ["forever_raid_id"]
+            isOneToOne: false
+            referencedRelation: "forever_raids"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "raid_schedule_team_id_fkey"
             columns: ["team_id"]
@@ -2973,10 +3007,12 @@ export type Database = {
           difficulty: string | null
           duration_minutes: number | null
           exception_type: string
+          forever_raid_id: number | null
           id: number
           is_optional: boolean
           note: string | null
           raid_date: string
+          raid_size: number | null
           start_time: string | null
           team_id: number
         }
@@ -2986,10 +3022,12 @@ export type Database = {
           difficulty?: string | null
           duration_minutes?: number | null
           exception_type: string
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
           note?: string | null
           raid_date: string
+          raid_size?: number | null
           start_time?: string | null
           team_id: number
         }
@@ -2999,10 +3037,12 @@ export type Database = {
           difficulty?: string | null
           duration_minutes?: number | null
           exception_type?: string
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
           note?: string | null
           raid_date?: string
+          raid_size?: number | null
           start_time?: string | null
           team_id?: number
         }
@@ -3012,6 +3052,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raid_schedule_exceptions_forever_raid_id_fkey"
+            columns: ["forever_raid_id"]
+            isOneToOne: false
+            referencedRelation: "forever_raids"
             referencedColumns: ["id"]
           },
           {

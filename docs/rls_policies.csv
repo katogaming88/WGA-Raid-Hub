@@ -61,6 +61,8 @@ discord_find_ticket,Claude readers read discord_find_ticket,claude_readers,SELEC
 discord_nudges_sent,Claude readers read discord_nudges_sent,claude_readers,SELECT,PERMISSIVE,true,
 discord_post_queue,Claude readers read discord_post_queue,claude_readers,SELECT,PERMISSIVE,true,
 discord_server_access,Claude readers read discord_server_access,claude_readers,SELECT,PERMISSIVE,true,
+forever_raids,Anyone reads forever_raids,public,SELECT,PERMISSIVE,true,
+forever_raids,Claude readers read forever_raids,claude_readers,SELECT,PERMISSIVE,true,
 guild_grants,Claude readers read guild_grants,claude_readers,SELECT,PERMISSIVE,true,
 guild_grants,Officers read BoE manager grants,public,SELECT,PERMISSIVE,((grant_type = 'boe_manager'::text) AND ( SELECT is_any_team_officer() AS is_any_team_officer)),
 guild_grants,Site Admins read guild_grants,public,SELECT,PERMISSIVE,( SELECT is_site_admin() AS is_site_admin),

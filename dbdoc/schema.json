@@ -5539,6 +5539,18 @@
           "type": "text",
           "nullable": true,
           "comment": "This weekly night's own title (#1478), such as \"Mythic Prog\"; null is headed by the night's difficulty where it is shown. A date in raid_night_titles takes its place for that date only."
+        },
+        {
+          "name": "forever_raid_id",
+          "type": "integer",
+          "nullable": true,
+          "comment": "A WoW: Forever team's raid on this night (#2002). Null on retail."
+        },
+        {
+          "name": "raid_size",
+          "type": "integer",
+          "nullable": true,
+          "comment": "Players on the night when an officer brings fewer than the raid takes; null is the raid's own size (#2002)."
         }
       ],
       "indexes": [
@@ -5570,6 +5582,16 @@
           "referenced_table": "",
           "columns": [
             "difficulty"
+          ]
+        },
+        {
+          "name": "raid_schedule_raid_size_check",
+          "type": "CHECK",
+          "def": "CHECK (((raid_size \u003e= 1) AND (raid_size \u003c= 40)))",
+          "table": "public.raid_schedule",
+          "referenced_table": "",
+          "columns": [
+            "raid_size"
           ]
         },
         {
@@ -5626,6 +5648,25 @@
             "weekday",
             "start_time"
           ]
+        },
+        {
+          "name": "raid_schedule_forever_raid_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)",
+          "table": "public.raid_schedule",
+          "referenced_table": "public.forever_raids",
+          "columns": [
+            "forever_raid_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "forever_raid_night_check",
+          "def": "CREATE TRIGGER forever_raid_night_check BEFORE INSERT OR UPDATE ON public.raid_schedule FOR EACH ROW EXECUTE FUNCTION check_forever_raid_night()"
         }
       ]
     },
@@ -5692,6 +5733,18 @@
           "type": "text",
           "nullable": true,
           "comment": "Heroic, Mythic or Heroic into Mythic for an added night (#1246); null follows the team default in team_schedule_settings. Only applies to an 'added' row, as is_optional does. raid_night_info() counts heroic_into_mythic as mythic."
+        },
+        {
+          "name": "forever_raid_id",
+          "type": "integer",
+          "nullable": true,
+          "comment": "A WoW: Forever team's raid on this added night (#2002). Null on retail and on a cancellation."
+        },
+        {
+          "name": "raid_size",
+          "type": "integer",
+          "nullable": true,
+          "comment": "Players on the added night when fewer than the raid takes; null is the raid's own size (#2002)."
         }
       ],
       "indexes": [
@@ -5723,6 +5776,16 @@
           "referenced_table": "",
           "columns": [
             "difficulty"
+          ]
+        },
+        {
+          "name": "raid_schedule_exceptions_raid_size_check",
+          "type": "CHECK",
+          "def": "CHECK (((raid_size \u003e= 1) AND (raid_size \u003c= 40)))",
+          "table": "public.raid_schedule_exceptions",
+          "referenced_table": "",
+          "columns": [
+            "raid_size"
           ]
         },
         {
@@ -5782,6 +5845,25 @@
             "raid_date",
             "exception_type"
           ]
+        },
+        {
+          "name": "raid_schedule_exceptions_forever_raid_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)",
+          "table": "public.raid_schedule_exceptions",
+          "referenced_table": "public.forever_raids",
+          "columns": [
+            "forever_raid_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "forever_raid_night_check",
+          "def": "CREATE TRIGGER forever_raid_night_check BEFORE INSERT OR UPDATE ON public.raid_schedule_exceptions FOR EACH ROW EXECUTE FUNCTION check_forever_raid_night()"
         }
       ]
     },
@@ -17458,6 +17540,84 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.forever_raids",
+      "type": "BASE TABLE",
+      "comment": "WoW: Forever raids and their player counts, from the game's Map table on wago.tools (#2002). Written by the forever-raids-sync Edge Function; never deleted, since nights point at them.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "comment": "The game's map id."
+        },
+        {
+          "name": "name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "max_players",
+          "type": "integer",
+          "nullable": false,
+          "comment": "The raid's player count in the game (10, 20 or 40)."
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "forever_raids_pkey",
+          "def": "CREATE UNIQUE INDEX forever_raids_pkey ON public.forever_raids USING btree (id)",
+          "table": "public.forever_raids",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "forever_raids_max_players_check",
+          "type": "CHECK",
+          "def": "CHECK (((max_players \u003e= 1) AND (max_players \u003c= 40)))",
+          "table": "public.forever_raids",
+          "referenced_table": "",
+          "columns": [
+            "max_players"
+          ]
+        },
+        {
+          "name": "forever_raids_name_check",
+          "type": "CHECK",
+          "def": "CHECK (((char_length(name) \u003e= 1) AND (char_length(name) \u003c= 80)))",
+          "table": "public.forever_raids",
+          "referenced_table": "",
+          "columns": [
+            "name"
+          ]
+        },
+        {
+          "name": "forever_raids_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.forever_raids",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_forever_raids_updated_at",
+          "def": "CREATE TRIGGER trg_forever_raids_updated_at BEFORE UPDATE ON public.forever_raids FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        }
+      ]
     }
   ],
   "relations": [
@@ -18437,6 +18597,19 @@
       "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
     },
     {
+      "table": "public.raid_schedule",
+      "columns": [
+        "forever_raid_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.forever_raids",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
+    },
+    {
       "table": "public.raid_schedule_exceptions",
       "columns": [
         "created_by"
@@ -18461,6 +18634,19 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.raid_schedule_exceptions",
+      "columns": [
+        "forever_raid_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.forever_raids",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
     },
     {
       "table": "public.raid_rsvps",
@@ -22312,6 +22498,12 @@
     },
     {
       "name": "public.skip_attendance_when_off",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.check_forever_raid_night",
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"

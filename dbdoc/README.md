@@ -46,8 +46,8 @@
 | [public.player_equipped_gear](public.player_equipped_gear.md) | 15 | One row per player per physical gear slot (Blizzard API slot keys: HEAD, FINGER_1, FINGER_2, ...), synced from the Blizzard Character Equipment Summary endpoint. Feeds generate_priority_order()'s equipped-item-level fairness factor. | BASE TABLE |
 | [public.priority_order_confirmed_empty](public.priority_order_confirmed_empty.md) | 5 | Marks a team/season/item/track priority list as deliberately saved empty (no one wants the item) -- keeps it out of the Unmanaged Items list without a placeholder priority_order row. Cleared automatically the next time that item/track is saved with a non-empty roster. | BASE TABLE |
 | [public.priority_stale_dismissals](public.priority_stale_dismissals.md) | 7 | Officer-acknowledged "stale-after-Heroic" Priority List conflicts (a Mythic #1 who already has the Heroic version of the same item), so buildPriorityConflictsBannerHtml() (js/tabs/tab-priority.js) stops re-flagging a reviewed one. Sibling to priority_conflict_dismissals, kept separate since this is keyed by player+item rather than player+boss+track. | BASE TABLE |
-| [public.raid_schedule](public.raid_schedule.md) | 11 | The raid calendar's officer-owned recurring weekly rule (#892, part of #640): one row per weekday/time this team normally raids. is_optional flags a night with no automatic default-Present (#895) -- every non-bench roster player must explicitly RSVP. Raid nights are computed on the fly from this table plus raid_schedule_exceptions (js/calendar.js, computeRaidNights()), not materialized as rows. | BASE TABLE |
-| [public.raid_schedule_exceptions](public.raid_schedule_exceptions.md) | 11 | One-off cancellation or addition on top of raid_schedule's recurring rule (#892) -- exception_type distinguishes skipping a normally-scheduled night from adding an extra one. is_optional only applies to an 'added' row. | BASE TABLE |
+| [public.raid_schedule](public.raid_schedule.md) | 13 | The raid calendar's officer-owned recurring weekly rule (#892, part of #640): one row per weekday/time this team normally raids. is_optional flags a night with no automatic default-Present (#895) -- every non-bench roster player must explicitly RSVP. Raid nights are computed on the fly from this table plus raid_schedule_exceptions (js/calendar.js, computeRaidNights()), not materialized as rows. | BASE TABLE |
+| [public.raid_schedule_exceptions](public.raid_schedule_exceptions.md) | 13 | One-off cancellation or addition on top of raid_schedule's recurring rule (#892) -- exception_type distinguishes skipping a normally-scheduled night from adding an extra one. is_optional only applies to an 'added' row. | BASE TABLE |
 | [public.raid_rsvps](public.raid_rsvps.md) | 8 | A raider's self-declared override for one raid night (#893, part of #640) -- absence of a row means the computed default (Present, or Bench via players.is_bench) applies. Forward-looking intent only, never synced into public.attendance. Written only through set_own_rsvp() or officer_set_rsvp() (SECURITY DEFINER); no direct INSERT/UPDATE/DELETE grant for anyone. | BASE TABLE |
 | [public.raid_rsvp_reminders_sent](public.raid_rsvp_reminders_sent.md) | 6 | Dedup log for the optional-night DM reminder sweep (#895, part of #640) -- records that a 24h/2h reminder was already sent for a player/raid_date/checkpoint so the cron sweep does not re-DM on every tick. Insert-only, written solely by the optional-rsvp-reminders Edge Function via the service role. Not the source of truth for whether a player has responded -- that is raid_rsvps. | BASE TABLE |
 | [public.raid_signup_sheets](public.raid_signup_sheets.md) | 7 | Which Discord message holds each team's signup sheet for a raid night (#900): one edited-in-place embed per team and raid_date. Written and read only by the service role, through claim_raid_signup_sheet(), by discord-bot-webhook and discord-interactions since #960 (the bot process before). No read use case for an officer or end user. Mirrors raid_rsvp_reminders_sent's locked-down shape (#895). | BASE TABLE |
@@ -133,6 +133,7 @@
 | [public.team_leave](public.team_leave.md) | 8 | A raider's current or coming leave on a team (#1860): Extended Leave from starts_on to ends_on (null: until it is ended), with the reason they gave. One row per membership. Raid nights in range fill in as Extended Leave. Written only by set_team_leave() and end_team_leave(). | BASE TABLE |
 | [public.sync_link_codes](public.sync_link_codes.md) | 8 | One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it. | BASE TABLE |
 | [public.sync_devices](public.sync_devices.md) | 8 | Linked Sync apps (#1452): whose account each acts for, a hash of its device key, when it was linked and last used, and when it was unlinked. An unlinked device's key is refused. Read through my_sync_devices(); only the database's own functions write it. | BASE TABLE |
+| [public.forever_raids](public.forever_raids.md) | 4 | WoW: Forever raids and their player counts, from the game's Map table on wago.tools (#2002). Written by the forever-raids-sync Edge Function; never deleted, since nights point at them. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -481,6 +482,7 @@
 | public.mark_equipped_bis_received | trigger |  | FUNCTION |
 | public.team_open_roster_join | text | p_team_id integer, p_blizzard_id bigint | FUNCTION |
 | public.skip_attendance_when_off | trigger |  | FUNCTION |
+| public.check_forever_raid_night | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -580,8 +582,10 @@ erDiagram
 "public.priority_stale_dismissals" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.priority_stale_dismissals" }o--|| "public.seasons" : "FOREIGN KEY (season) REFERENCES seasons(code)"
 "public.raid_schedule" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.raid_schedule" }o--o| "public.forever_raids" : "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
 "public.raid_schedule_exceptions" }o--o| "public.team_members" : "FOREIGN KEY (created_by) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.raid_schedule_exceptions" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.raid_schedule_exceptions" }o--o| "public.forever_raids" : "FOREIGN KEY (forever_raid_id) REFERENCES forever_raids(id)"
 "public.raid_rsvps" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.raid_rsvps" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.raid_rsvp_reminders_sent" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
@@ -1216,6 +1220,8 @@ erDiagram
   timestamp_with_time_zone created_at
   text difficulty
   text title
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.raid_schedule_exceptions" {
   integer id
@@ -1229,6 +1235,8 @@ erDiagram
   integer created_by FK
   timestamp_with_time_zone created_at
   text difficulty
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.raid_rsvps" {
   integer id
@@ -2070,6 +2078,12 @@ erDiagram
   timestamp_with_time_zone linked_at
   timestamp_with_time_zone last_used_at
   timestamp_with_time_zone unlinked_at
+}
+"public.forever_raids" {
+  integer id
+  text name
+  integer max_players
+  timestamp_with_time_zone updated_at
 }
 ```
 

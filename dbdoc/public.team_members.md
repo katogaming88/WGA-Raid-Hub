@@ -140,6 +140,8 @@ erDiagram
   integer created_by FK
   timestamp_with_time_zone created_at
   text difficulty
+  integer forever_raid_id FK
+  integer raid_size
 }
 "public.removal_reasons" {
   bigint id
