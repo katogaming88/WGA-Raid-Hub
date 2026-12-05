@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 90 h 30 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 91 h 5 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **266 h 9 m** |             |
+| **All revamp work**                | **266 h 44 m** |             |
 
 ### By area
 
@@ -34,7 +34,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 7 h 31 m | ~11 h 40 m |
-| WoW: Forever | Phase 2 | 1 h 38 m | ~7 h 10 m |
+| WoW: Forever | Phase 2 | 2 h 13 m | ~7 h 10 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1050,6 +1050,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:56-11:11 AM | #1977, the rest: the one failing check, the address lookup test racing the front-page redirect for a signed-out visitor (#1264), now signed in; merge, cleanup, its row taken off #1487 and the empty Fixes from Sandbox testers area dropped | Phase 2: Before the new site goes live / Tester fixes (#1977) | 15 m | build, Kat review | 31,300 | |
 | 11:12-11:40 AM | #2001 started (the database half): Kat's calls (in-game rank decides nothing, signups as on retail, Normal ruleset, listed at /t/forever, the raid pick moved to #2002); `teams` gets game, ruleset, in-game guild, open roster and attendance-and-loot; `team_open_roster_join()`; the guild's Admins as officers on an open-roster team; no attendance written for a team with it off; lineup picks held to the team's game; the team made by migration and kept off the recruiting page; seeded test people; 7 RLS tests; docs, decision log, RLS.md, these rows, stamp 3.343.0 | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 28 m | build, ~3 m Kat deciding | 150,000 | Tokens to these rows. PR, review and merge not yet counted; the app comes in #2001's second PR. |
 | 11:40 AM-12:05 PM | #2001: preflight and PR #2019 (the database half), CodeRabbit triggered by Kat and watched; the app half on a stacked branch: the team's game, ruleset, open roster and attendance-and-loot read with the team, a Join card on an open-roster team's Home listing the person's Forever characters on its ruleset, loot and attendance left out of the sidebar and Home for a team without them, no raid progression on a Forever Home, Forever's nine classes in the spec lists; 7 app tests; these rows, stamp 3.344.0 | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 25 m | build, Kat (CodeRabbit trigger) | 80,000 | Tokens to this row. PRs, reviews and merges not yet counted. |
+| 12:05-12:40 PM | #2001: CodeRabbit's six findings on #2019 fixed (a leftover Member rank no longer counts as in the guild, an unclaimed trial row comes off trial, attendance edits blocked too, invite links refused for the team, two test additions), full RLS suite, replies in each thread; the fresh-agent migration review (OK to merge, three notes; the join now asks `in_guild()`, the main-swap note in the decision log); the app half rebased, General settings hides the invite link, trial and attendance cards for the team, the Join card's list and padding fixed, PR #2020 opened, screenshots on the seed with a real join | Phase 2: Before the new site goes live / WoW: Forever (#2001) | 35 m | build, review (fresh agent) | 348,169 | 209,245 in this session plus 138,924 for the fresh-agent review. |
 
 ## Not counted (same sessions, not revamp)
 

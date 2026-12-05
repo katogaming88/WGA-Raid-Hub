@@ -27,7 +27,7 @@ const CHARACTERS = [
   { blizzard_id: 12, name: 'Ganker', surname: 'Stabs', ruleset: 'PvP' }
 ];
 
-function handlers(characters = CHARACTERS): FakeHandlers {
+function handlers(characters = CHARACTERS, officer = false): FakeHandlers {
   const base = seededHandlers();
   return asMember(
     seededHandlers({
@@ -49,6 +49,9 @@ function handlers(characters = CHARACTERS): FakeHandlers {
         }
         if (name === 'my_person_id') return { data: 77 };
         if (name === 'team_open_roster_join') return { data: 'joined' };
+        if (name === 'my_permissions' && officer) {
+          return { data: { team: ['promote_assistants', 'edit_roster'], guild: [] } };
+        }
         return base.rpc!(name, args);
       },
       from(read: Read) {
@@ -102,6 +105,20 @@ describe('joining an open roster', () => {
 });
 
 describe('a team with no attendance or loot (#2001)', () => {
+  it('leaves the invite link, trial and attendance settings out of General settings', async () => {
+    renderApp('/g/wga/t/forever/officer/settings', handlers(CHARACTERS, true));
+    await screen.findByRole('heading', { name: 'Target Roster Sizes' });
+    expect(screen.getByRole('heading', { name: 'RSVP answers' })).toBeInTheDocument();
+    for (const name of [
+      'Invite link',
+      'Trial Promotion Thresholds',
+      'Attendance',
+      'How much each attendance mark counts'
+    ]) {
+      expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
+    }
+  });
+
   it('leaves loot and attendance out of the sidebar, keeping Boss groups', () => {
     const groups = navGroups({ team: '/t', guild: '/g' }, { can: () => true, noLootOrAttendance: true });
     const labels = groups.flatMap((g) => g.items.flatMap((i) => [i.label, ...(i.pages ?? []).map((p) => p.label)]));

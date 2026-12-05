@@ -5,6 +5,7 @@ import { useOpenAltsPicker } from '../characters/AltsPicker';
 import { useTeam } from '../data/address';
 import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { DataState } from '../components/DataState';
+import './join.css';
 
 // A WoW: Forever character the signed-in person saved, with the Battle.net id
 // the join names it by (#2001).
@@ -55,7 +56,7 @@ export function OpenRosterJoin() {
   const servers = team.ruleset ? `on a ${team.ruleset} server` : '';
 
   return (
-    <section className="card open-roster-join" aria-labelledby={titleId}>
+    <section className="card home-card open-roster-join" aria-labelledby={titleId}>
       <h2 id={titleId} className="section-title">
         Join {team.name}
       </h2>
