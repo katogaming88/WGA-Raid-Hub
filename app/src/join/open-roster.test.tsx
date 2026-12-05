@@ -53,7 +53,7 @@ function handlers(characters = CHARACTERS): FakeHandlers {
       },
       from(read: Read) {
         if (read.table === 'teams') {
-          const teams = base.from!(read).data as Record<string, unknown>[];
+          const teams = (base.from!(read) as { data: Record<string, unknown>[] }).data;
           return { data: [...teams, FOREVER] };
         }
         if (read.table === 'characters') return { data: characters };
