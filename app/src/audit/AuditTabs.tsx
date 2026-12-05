@@ -382,9 +382,10 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
       </TipArea>
       <p className="text-muted audit-note">
         Each cell is the enchant on that slot, shortened (hover for the full name), with a dot for its rank; the slots
-        are this season&rsquo;s. None: no enchant, fix before raid. Sockets are read from each item as Blizzard reports
-        it, so a blank Head, Wrist or Waist means that piece has no socket (not counted against them). Gems: one dot per
-        socket, green the best rank, amber a lower rank (information only, never an issue), a red ring no gem.
+        are this season&rsquo;s. None: no enchant, fix before raid. A dash under Off hand: a shield or held item, which
+        takes no enchant. Sockets are read from each item as Blizzard reports it, so a blank Head, Wrist or Waist means
+        that piece has no socket (not counted against them). Gems: one dot per socket, green the best rank, amber a
+        lower rank (information only, never an issue), a red ring no gem.
       </p>
       <NotRead />
     </>
