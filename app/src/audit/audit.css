@@ -10,6 +10,13 @@
   --track-Adventurer: #9da8b8;
 }
 
+/* The audit's tables take the whole width, with no page cap, so they fit
+   without scrolling sideways (#1977). They still scroll on a screen too
+   narrow for them. */
+.page.audit-page {
+  max-width: none;
+}
+
 :root[data-theme='light'] .audit-page,
 :root[data-theme='light'] .audit-own {
   --track-Myth: #a34a00;
@@ -499,6 +506,11 @@
 .enchant-none .enchant-name {
   color: var(--bad);
   font-weight: 600;
+}
+/* A dash (nothing to show) sits in the middle of its cell (#1977). */
+.audit-enchants .audit-dash {
+  display: block;
+  text-align: center;
 }
 .audit-enchants .audit-sub {
   display: block;

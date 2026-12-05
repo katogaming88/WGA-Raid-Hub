@@ -94,6 +94,9 @@ export type GearCheck = {
   // from before it carry empty defaults, which would read as every enchant
   // missing. Nothing is flagged then.
   read: boolean;
+  // Whether the off hand takes an enchant: only a weapon does (#1977 shows
+  // a shield or held item as nothing to enchant, not None).
+  weaponOffHand: boolean;
   enchantable: number;
   enchanted: number;
   sockets: number;
@@ -129,6 +132,28 @@ const SLOT_ORDER = Object.keys(SLOT_LABELS);
 
 // An enchant or gem passes a rule when it is the season's and, for Strict, the
 // top rank; for Lenient, the top rank unless it only gives a tertiary stat.
+// Death knights put a runeforge on their weapons instead of an expansion
+// enchant (#1977). Runeforges stay the same from season to season, so they are
+// listed here, not in season_enchants, and always count as the best there is.
+const RUNEFORGES: Record<number, string> = {
+  3368: 'Rune of the Fallen Crusader',
+  3370: 'Rune of Razorice',
+  3847: 'Rune of the Stoneskin Gargoyle',
+  6241: 'Rune of Sanguination',
+  6242: 'Rune of Spellwarding',
+  6243: 'Rune of Hysteria',
+  6244: 'Rune of Unending Thirst',
+  6245: 'Rune of the Apocalypse'
+};
+
+// The season's enchant for an id, or a death knight's runeforge.
+function enchantFor(refs: SeasonRefs, id: number) {
+  const e = refs.enchants.get(id);
+  if (e) return e;
+  const rune = RUNEFORGES[id];
+  return rune ? { name: rune, top_rank: true, tertiary: false } : undefined;
+}
+
 function enchantPasses(rule: EnchantCheck, e: { top_rank: boolean; tertiary: boolean }) {
   return rule === 'casual' || e.top_rank || (rule === 'lenient' && e.tertiary);
 }
@@ -155,6 +180,7 @@ export function gearCheck(
   if (!read) {
     return {
       read,
+      weaponOffHand,
       enchantable: 0,
       enchanted: 0,
       sockets: 0,
@@ -177,7 +203,7 @@ export function gearCheck(
     const slot = item.equipment_slot;
     if (slots.has(slot) && !(slot === 'OFF_HAND' && !weaponOffHand) && item.wow_item_id != null) {
       enchantable++;
-      const e = item.enchantment_id == null ? undefined : refs.enchants.get(item.enchantment_id);
+      const e = item.enchantment_id == null ? undefined : enchantFor(refs, item.enchantment_id);
       if (item.enchantment_id == null) {
         problems.push({ kind: 'enchant', slot, item: item.wow_item_id, problem: 'No enchant', issue: true });
       } else if (!e) {
@@ -230,6 +256,7 @@ export function gearCheck(
   problems.sort((a, b) => SLOT_ORDER.indexOf(a.slot) - SLOT_ORDER.indexOf(b.slot));
   return {
     read,
+    weaponOffHand,
     enchantable,
     enchanted,
     sockets,
@@ -623,15 +650,34 @@ export function gemChips(item: GearItem | null, refs: SeasonRefs): GemChip[] {
 
 export type EnchantCell = { name: string; rank: string; kind: 'ok' | 'none' | 'old'; low?: boolean; short: string };
 
-// The enchant's name for a narrow cell: "Empowered Hex of Leeching" -> "Emp. Hex",
-// "Akil'zon's Swiftness" -> "Swiftness". The slot already says what it is for;
-// the full name stays in the hover title.
+// The enchant's name for a narrow cell, one that still tells it apart from the
+// other enchants for the same slot (#1977). A head enchant shows what it gives:
+// "Empowered Hex of Leeching" -> "Leeching" (the rank dot tells Empowered apart).
+// "Mark of Nalorakk" -> "Nalorakk", a leg enchant by its first word ("Blood
+// Knight's Armor Kit" -> "Blood", "Sunfire Silk Spellthread" -> "Sunfire"),
+// "Worldsoul Aegis" -> "Aegis", "Arcane Mastery" -> "Arcane", "Nature's Grace" ->
+// "Nat. Grace". At most 11 letters, what the cell shows; the full name is in the hover.
+const SHORT_WORDS: Record<string, string> = {
+  Thalassian: 'Thal.',
+  Versatility: 'Vers',
+  Amirdrassil: 'Amir.',
+  Nature: 'Nat.',
+  Arcanoweave: 'Arcano.',
+  Sanguination: 'Sanguin.',
+  Spellwarding: 'Spellward.'
+};
 export function shortEnchant(name: string): string {
   return name
+    .replace(/^(?:Empowered )?(?:Hex|Rune|Blessing) of (the )?/, '')
+    .replace(/^(?:Fallen|Stoneskin|Unending) /, '')
+    .replace(/^Mark of (the )?/, '')
+    .replace(/^(\S+?)(?:'s)? .*(?:Spellthread|Armor Kit)$/, '$1')
+    .replace(/^(?:Thalassian|Worldsoul) (\w+)$/, '$1')
+    .replace(/^(\w+) Mastery$/, '$1')
+    .replace(/^(.*)'s Grace$/, '$1 Grace')
     .replace(/ of .*$/, '')
     .replace(/^.*?'s /, '')
-    .replace(/^Empowered /, 'Emp. ')
-    .replace(/ Spellthread$/, ' thread');
+    .replace(/\w+/g, (w) => SHORT_WORDS[w] ?? w);
 }
 
 // What the Enchants cell shows for a slot: the enchant's name and rank, None,
@@ -639,7 +685,7 @@ export function shortEnchant(name: string): string {
 export function enchantCell(item: GearItem | null, refs: SeasonRefs): EnchantCell | null {
   if (!item || item.wow_item_id == null) return null;
   if (item.enchantment_id == null) return { name: 'None', rank: '', kind: 'none', short: 'None' };
-  const e = refs.enchants.get(item.enchantment_id);
+  const e = enchantFor(refs, item.enchantment_id);
   if (!e) return { name: 'Old expansion', rank: '', kind: 'old', short: 'Old' };
   return {
     name: e.name,

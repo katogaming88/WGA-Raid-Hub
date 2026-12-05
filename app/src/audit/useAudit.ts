@@ -92,7 +92,9 @@ export function useAuditData(teamId: number, seasonCode: string | null, playerId
       for (const r of [gear, weeks, slots, enchants, gems, settings, tokens]) if (r.error) return fail(r.error);
 
       const rows = (gear.data ?? []).filter((g) => ids.has(g.player_id));
-      // Items: the tier pieces' wow ids, and which off-hand items are weapons.
+      // Items: the tier pieces' wow ids, and which off-hand items are weapons
+      // (One-Hand or Two-Hand; a shield is "Off Hand" and a held item "Held In
+      // Off-hand", and neither takes an enchant, #1977).
       const tierIds = [...new Set((tokens.data ?? []).map((t) => t.resolved_item_id))];
       const offHands = [
         ...new Set(rows.filter((g) => g.equipment_slot === 'OFF_HAND').map((g) => g.wow_item_id))
@@ -104,7 +106,7 @@ export function useAuditData(teamId: number, seasonCode: string | null, playerId
           : Promise.resolve({ data: [] as { id: number; wow_item_id: number | null }[], error: null }),
         offHands.length
           ? // team-read-guard: only the off-hand items worn on this team, a few dozen
-            client.from('items').select('wow_item_id').in('wow_item_id', offHands).neq('slot', 'Off Hand')
+            client.from('items').select('wow_item_id').in('wow_item_id', offHands).in('slot', ['One-Hand', 'Two-Hand'])
           : Promise.resolve({ data: [] as { wow_item_id: number | null }[], error: null })
       ]);
       if (tierItems.error) return fail(tierItems.error);

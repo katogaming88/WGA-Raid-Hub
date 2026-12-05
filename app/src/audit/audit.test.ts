@@ -93,6 +93,8 @@ describe('gearCheck: enchants', () => {
     const gear = [piece('FEET'), piece('OFF_HAND')];
     expect(check(gear).enchantable).toBe(0);
     expect(check(gear, 'lenient', true).enchantable).toBe(1);
+    // The Enchants tab shows a dash for an off hand that takes none (#1977).
+    expect([check(gear).weaponOffHand, check(gear, 'lenient', true).weaponOffHand]).toEqual([false, true]);
   });
 
   it('ignores an empty slot (no item to enchant)', () => {
@@ -314,9 +316,94 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
   });
 
   it('shortens an enchant name for a narrow cell', () => {
-    expect(shortEnchant('Empowered Hex of Leeching')).toBe('Emp. Hex');
+    expect(shortEnchant('Empowered Hex of Leeching')).toBe('Leeching');
+    expect(shortEnchant('Rune of Avoidance')).toBe('Avoidance');
     expect(shortEnchant("Akil'zon's Swiftness")).toBe('Swiftness');
-    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Armor Kit');
+    expect(shortEnchant("Blood Knight's Armor Kit")).toBe('Blood');
+    expect(shortEnchant('Thalassian Scout Armor Kit')).toBe('Thal.');
+    expect(shortEnchant('Mark of the Worldsoul')).toBe('Worldsoul');
+    expect(shortEnchant('Sunfire Silk Spellthread')).toBe('Sunfire');
+    expect(shortEnchant('Arcanoweave Spellthread')).toBe('Arcano.');
+    expect(shortEnchant("Nature's Grace")).toBe('Nat. Grace');
+    expect(shortEnchant('Thalassian Versatility')).toBe('Vers');
+    expect(shortEnchant('Worldsoul Aegis')).toBe('Aegis');
+    expect(shortEnchant('Amani Mastery')).toBe('Amani');
+  });
+
+  it("reads a death knight's runeforge as the best enchant, by its name", () => {
+    const rune = check([piece('OFF_HAND', { enchantment_id: 3368 })], 'strict', true);
+    expect([rune.enchantable, rune.enchanted, rune.problems]).toEqual([1, 1, []]);
+    expect(enchantCell(piece('MAIN_HAND', { enchantment_id: 6245 }), REFS)).toMatchObject({
+      name: 'Rune of the Apocalypse',
+      kind: 'ok',
+      short: 'Apocalypse'
+    });
+    expect(
+      [
+        'Rune of the Fallen Crusader',
+        'Rune of Razorice',
+        'Rune of the Stoneskin Gargoyle',
+        'Rune of Sanguination',
+        'Rune of Spellwarding',
+        'Rune of Hysteria',
+        'Rune of Unending Thirst'
+      ].map(shortEnchant)
+    ).toEqual(['Crusader', 'Razorice', 'Gargoyle', 'Sanguin.', 'Spellward.', 'Hysteria', 'Thirst']);
+  });
+
+  // Midnight Season 2's enchants (#1977): no two for one slot read the same.
+  it.each(
+    Object.entries({
+      CHEST: ['Mark of Nalorakk', 'Mark of the Magister', 'Mark of the Rootwarden', 'Mark of the Worldsoul'],
+      FEET: ["Farstrider's Hunt", "Lynx's Dexterity", "Shaladrassil's Roots"],
+      FINGER: [
+        'Amani Mastery',
+        'Eyes of the Eagle',
+        "Nature's Fury",
+        "Nature's Wrath",
+        "Silvermoon's Alacrity",
+        "Silvermoon's Tenacity",
+        'Thalassian Haste',
+        'Thalassian Versatility',
+        "Zul'jin's Mastery"
+      ],
+      HEAD: ['Blessing of Speed', 'Hex of Leeching', 'Rune of Avoidance'],
+      LEGS: [
+        'Arcanoweave Spellthread',
+        'Bright Linen Spellthread',
+        'Sunfire Silk Spellthread',
+        "Blood Knight's Armor Kit",
+        "Forest Hunter's Armor Kit",
+        'Thalassian Scout Armor Kit'
+      ],
+      SHOULDER: [
+        "Akil'zon's Swiftness",
+        "Amirdrassil's Grace",
+        'Flight of the Eagle',
+        "Nature's Grace",
+        "Silvermoon's Mending",
+        'Thalassian Recovery'
+      ],
+      WEAPON: [
+        "Acuity of the Ren'dorei",
+        'Arcane Mastery',
+        "Berserker's Rage",
+        "Farstrider's Hawkeye",
+        "Flames of the Sin'dorei",
+        "Jan'alai's Precision",
+        "Rite of the Hash'ey",
+        "Smuggler's Lynxeye",
+        'Strength of Halazzi',
+        'Worldsoul Aegis',
+        'Worldsoul Cradle',
+        'Worldsoul Tenacity'
+      ]
+    })
+  )('%s enchants each read differently and fit the cell', (_slot, names) => {
+    const short = names.map(shortEnchant);
+    expect(new Set(short).size).toBe(names.length);
+    // The cell fits about 11 letters before it cuts off.
+    for (const name of short) expect(name.length).toBeLessThanOrEqual(11);
   });
 
   it('an enchant cell names the enchant and its rank, None, or an old one; nothing for an empty slot', () => {
@@ -325,7 +412,7 @@ describe('the Gear, Upgrades and Enchants & gems tabs', () => {
       rank: 'Highest rank',
       kind: 'ok',
       low: false,
-      short: 'Hex'
+      short: 'Leeching'
     });
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.rank).toBe('Lower rank');
     expect(enchantCell(piece('HEAD', { enchantment_id: 7958 }), REFS)?.low).toBe(true);
