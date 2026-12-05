@@ -35,7 +35,10 @@ begin
         where t.guild_id = v_team.guild_id and m.person_id = v_person_id and m.archived_at is null)
      and not exists (
        select 1 from public.guild_ranks g
-        where g.guild_id = v_team.guild_id and g.person_id = v_person_id) then
+        where g.guild_id = v_team.guild_id and g.person_id = v_person_id
+          -- A Member row is what is left of a revoked rank; a current Member
+          -- is on a team and passes above (CodeRabbit on PR #2019).
+          and g.rank <> 'member') then
     raise exception 'Only members of this guild can join this team';
   end if;
 
@@ -85,6 +88,8 @@ begin
   on conflict (team_id, name_realm_key) do update
      set team_member_id = excluded.team_member_id,
          class_spec_id = coalesce(excluded.class_spec_id, players.class_spec_id),
+         -- Never on trial here, an unclaimed or archived trial row included.
+         is_trial = false,
          join_date = case when players.archived_at is not null then excluded.join_date else players.join_date end,
          is_backup_tank = case when players.archived_at is not null then false else players.is_backup_tank end,
          is_backup_healer = case when players.archived_at is not null then false else players.is_backup_healer end,

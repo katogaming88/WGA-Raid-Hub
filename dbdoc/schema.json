@@ -156,7 +156,7 @@
         },
         {
           "name": "attendance_skip_when_off",
-          "def": "CREATE TRIGGER attendance_skip_when_off BEFORE INSERT ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off()"
+          "def": "CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off()"
         }
       ]
     },

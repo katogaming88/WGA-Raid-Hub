@@ -38,7 +38,7 @@
 | ---- | ---------- |
 | trg_attendance_team_id_check | CREATE TRIGGER trg_attendance_team_id_check BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION check_team_id_matches_player() |
 | trg_keep_officer_attendance | CREATE TRIGGER trg_keep_officer_attendance BEFORE UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION keep_officer_attendance() |
-| attendance_skip_when_off | CREATE TRIGGER attendance_skip_when_off BEFORE INSERT ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off() |
+| attendance_skip_when_off | CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off() |
 
 ## Relations
 

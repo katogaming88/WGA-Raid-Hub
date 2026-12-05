@@ -31,6 +31,13 @@ begin
     raise exception 'This invite link does not work';
   end if;
 
+  -- An open-roster team takes people through team_open_roster_join(), which
+  -- holds a character to the team's game and ruleset; this join reads retail
+  -- characters only. So a link to one is refused (CodeRabbit on PR #2019).
+  if exists (select 1 from public.teams t where t.id = v_team_id and (t.open_roster or t.game <> 'retail')) then
+    raise exception 'This team is joined from its own page, not by invite link';
+  end if;
+
   -- team_members is keyed on the Discord id, as claim_character() is.
   v_discord_id := public.current_discord_id();
   if v_discord_id is null then

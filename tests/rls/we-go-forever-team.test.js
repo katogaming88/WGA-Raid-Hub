@@ -104,7 +104,7 @@ describe('We Go Forever (#2001)', () => {
   });
 
   it("gives the guild's Admins the team's Officer permissions there, and nowhere they are not a member", async () => {
-    await withTxn(async ({ q, asUser }) => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const t = await foreverTeam(q);
       // A person with a guild Admin rank and no team at all.
       const admin = randomUUID();
@@ -133,10 +133,12 @@ describe('We Go Forever (#2001)', () => {
       expect(
         (await asUser(RAIDER_T1, 'select public.has_team_permission($1, $2) as ok', [t.id, perm])).rows[0].ok
       ).toBe(false);
+      // Signed out, the check itself is refused.
+      await expect(asAnon('select public.has_team_permission($1, $2)', [t.id, perm])).rejects.toThrow();
     });
   });
 
-  it('writes no attendance for a team with attendance off, and still does for the rest', async () => {
+  it('writes or changes no attendance for a team with attendance off, and still does for the rest', async () => {
     await withTxn(async ({ q }) => {
       const t = await foreverTeam(q);
       const forever = await seedPlayer(q, { teamId: t.id });
@@ -148,6 +150,16 @@ describe('We Go Forever (#2001)', () => {
       );
       const { rows } = await q('select team_id from public.attendance where player_id in ($1, $2)', [forever, retail]);
       expect(rows).toEqual([{ team_id: 1 }]);
+      // A row from before it was turned off stays as it was.
+      await q('update public.teams set attendance_and_loot = true where id = $1', [t.id]);
+      await q(
+        "insert into public.attendance (team_id, player_id, raid_date, status) values ($1, $2, '2026-11-24', 'Present')",
+        [t.id, forever]
+      );
+      await q('update public.teams set attendance_and_loot = false where id = $1', [t.id]);
+      await q("update public.attendance set status = 'Absent' where player_id = $1", [forever]);
+      const kept = await q('select status from public.attendance where player_id = $1', [forever]);
+      expect(kept.rows).toEqual([{ status: 'Present' }]);
     });
   });
 
@@ -155,6 +167,12 @@ describe('We Go Forever (#2001)', () => {
     await withTxn(async ({ q }) => {
       const member = await seedMember(q, { teamId: 1 });
       const playerId = await seedPlayer(q, { teamId: 1, memberId: member.memberId });
+      // A retail character of theirs is still taken.
+      const retail = await foreverChar(q, member.uid, { name: 'Main', game: 'retail' });
+      await q('select public.check_lineup_picks(1, $1, $2)', [
+        [playerId],
+        JSON.stringify([{ player_id: playerId, character_id: retail.characterId }])
+      ]);
       const { characterId } = await foreverChar(q, member.uid, { name: 'Alt' });
       await expect(
         q('select public.check_lineup_picks(1, $1, $2)', [
@@ -162,6 +180,52 @@ describe('We Go Forever (#2001)', () => {
           JSON.stringify([{ player_id: playerId, character_id: characterId }])
         ])
       ).rejects.toThrow(/isn't one of/);
+    });
+  });
+
+  it('refuses someone whose only tie to the guild is a leftover Member rank', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await foreverTeam(q);
+      const former = randomUUID();
+      await insertDiscordUser(q, former, `former-${former}`);
+      await q("insert into public.guild_ranks (guild_id, person_id, rank) values ($1, $2, 'member')", [
+        t.guild_id,
+        await personOf(q, former)
+      ]);
+      const { blizzardId } = await foreverChar(q, former);
+      await expect(join(asUser, former, t.id, blizzardId)).rejects.toThrow(/Only members of this guild/);
+    });
+  });
+
+  it('takes an unclaimed trial row of the same character off trial', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await foreverTeam(q);
+      await q("insert into public.players (team_id, name_realm, is_trial) values ($1, 'Katorri Lothian', true)", [
+        t.id
+      ]);
+      const { blizzardId } = await foreverChar(q, RAIDER_T1);
+      await join(asUser, RAIDER_T1, t.id, blizzardId);
+      const { rows } = await q(
+        "select is_trial from public.players where team_id = $1 and name_realm = 'Katorri Lothian'",
+        [t.id]
+      );
+      expect(rows).toEqual([{ is_trial: false }]);
+    });
+  });
+
+  it('refuses an invite link to the team, and still takes one to a retail team', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await foreverTeam(q);
+      await q("insert into public.team_invite_links (team_id, code) values ($1, 'forever-link'), (1, 'phoenix-link')", [
+        t.id
+      ]);
+      const stranger = randomUUID();
+      await insertDiscordUser(q, stranger, `linked-${stranger}`);
+      await expect(asUser(stranger, "select public.team_invite_link_join('forever-link', null)")).rejects.toThrow(
+        /joined from its own page/
+      );
+      const ok = await asUser(stranger, "select public.team_invite_link_join('phoenix-link', null) as outcome");
+      expect(ok.rows[0].outcome).toBe('joined');
     });
   });
 });
