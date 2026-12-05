@@ -3,6 +3,7 @@ import type { Client } from '../lib/supabase';
 import {
   asDifficulty,
   DIFFICULTY_LABELS,
+  extraNightRaidColumns,
   nightAuditDetail,
   nightRow,
   type Difficulty,
@@ -15,6 +16,21 @@ import {
 // current site's Schedule tab (js/tabs/tab-schedule.js). Writes go straight to
 // the tables under their officer write rule, as that tab's do, and each one
 // logs the same audit entry it does.
+
+// WoW: Forever's raids and their sizes (#2002), for a Forever night's pick.
+// Game facts, a few dozen rows, read by anyone.
+export type ForeverRaid = { id: number; name: string; max_players: number };
+
+export function useForeverRaids(enabled: boolean) {
+  return useSupabaseQuery<ForeverRaid[]>(
+    ['forever-raids'],
+    async (client) => {
+      const { data, error } = await client.from('forever_raids').select('id, name, max_players').order('name');
+      return { data: (data ?? []) as ForeverRaid[], error };
+    },
+    { enabled }
+  );
+}
 
 async function audit(
   client: Client,
@@ -64,7 +80,9 @@ export function useScheduleEditor(teamId: number, enabled: boolean) {
         // team-read-guard: one row per weekday and start time a team raids
         client
           .from('raid_schedule')
-          .select('id, weekday, start_time, timezone, duration_minutes, active, is_optional, difficulty, title')
+          .select(
+            'id, weekday, start_time, timezone, duration_minutes, active, is_optional, difficulty, title, forever_raid_id, raid_size'
+          )
           .eq('team_id', teamId)
           .order('weekday')
           .order('start_time')
@@ -159,6 +177,7 @@ export function useAddDateChange(teamId: number) {
           duration_minutes: added ? Number(c.duration) : null,
           is_optional: added ? c.optional : false,
           difficulty: added ? c.difficulty : null,
+          ...(added ? extraNightRaidColumns(c) : {}),
           note: c.note.trim() || null,
           created_by: c.teamMemberId
         })
