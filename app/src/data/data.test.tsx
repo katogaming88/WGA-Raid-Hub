@@ -47,11 +47,12 @@ afterEach(() => setErrorReporter(null));
 
 describe('address lookup (#1114)', () => {
   it('shows the guild and team by name once the address resolves', async () => {
-    const { client } = renderApp('/g/wga/t/phoenix');
+    // Signed in: a signed-out visitor is sent to the front page (#1264).
+    const { client } = renderApp('/g/wga/t/phoenix', asMember());
     expect(await screen.findByText('We Go Again')).toBeInTheDocument();
     const crumbs = screen.getByRole('navigation', { name: 'Breadcrumb' });
     expect(within(crumbs).getByText('Phoenix')).toBeInTheDocument();
-    expect(client.rpcs[0]).toEqual(['resolve_address', { p_guild_key: 'wga', p_team_key: 'phoenix' }]);
+    expect(client.rpcs).toContainEqual(['resolve_address', { p_guild_key: 'wga', p_team_key: 'phoenix' }]);
   });
 
   it('shows page not found for a team that does not exist', async () => {

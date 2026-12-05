@@ -20,6 +20,7 @@ answers to.
 - New app: an off hand that cannot take an enchant (a shield or held item) shows a dash on that tab, not a red None, and is never counted as a missing enchant. A held item such as a lantern was read as a weapon before. The note under the table says what that dash means. Every dash on the tab sits in the middle of its cell.
 - New app: a death knight's runeforge (Fallen Crusader, Razorice, Apocalypse and the rest) counts as the best enchant and shows its name (Crusader, Razorice, Apocalypse), instead of "Old" and an old-expansion issue.
 - New app: the audit pages use the whole width of the screen, with no cap, so their tables fit without scrolling sideways (they still scroll on a phone).
+- The new app's address lookup test signs in first: a signed-out visitor is sent to the front page (#1264), so it failed whenever the redirect beat it.
 - Time log rows for #1969's PR and merge, and #1977.
 
 ## [3.342.1] - 2026-12-04
