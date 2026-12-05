@@ -27,6 +27,9 @@
 --   ...0014  BoE manager, no team row   boe-manager
 --   ...0015  team leader on team 2      hellfire-leader
 --   ...0016  raider on team 2           hellfire-raider
+--   ...0017  officer on We Go Forever   forever-officer
+--   ...0018  team leader on it          forever-leader
+--   ...0019  raider on it               forever-raider
 --
 -- The persona names follow the scheme a restored snapshot mints from the
 -- teams table (scripts/dev/snapshot-personas.js, #1065): <slug>-officer,
@@ -88,7 +91,10 @@ from (values
   ('00000000-0000-0000-0000-000000000013', 'wrathless-raider@wga.local',   'discord-raider-4',      'Wrathless Raider'),
   ('00000000-0000-0000-0000-000000000014', 'boe-manager@wga.local',        'discord-boe-manager',   'BoE Manager'),
   ('00000000-0000-0000-0000-000000000015', 'hellfire-leader@wga.local',    'discord-leader-2',      'Hellfire Leader'),
-  ('00000000-0000-0000-0000-000000000016', 'hellfire-raider@wga.local',    'discord-raider-2',      'Hellfire Raider')
+  ('00000000-0000-0000-0000-000000000016', 'hellfire-raider@wga.local',    'discord-raider-2',      'Hellfire Raider'),
+  ('00000000-0000-0000-0000-000000000017', 'forever-officer@wga.local',    'discord-officer-forever', 'Forever Officer'),
+  ('00000000-0000-0000-0000-000000000018', 'forever-leader@wga.local',     'discord-leader-forever',  'Forever Leader'),
+  ('00000000-0000-0000-0000-000000000019', 'forever-raider@wga.local',     'discord-raider-forever',  'Forever Raider')
 ) as p(id, email, provider_id, full_name);
 
 -- One identity row each, and it is a Discord one, because since #1135 this is
@@ -146,6 +152,16 @@ insert into public.team_members (id, team_id, discord_id, auth_user_id, role, na
   (11, 4, 'discord-raider-4', '00000000-0000-0000-0000-000000000013', 'raider',  'Seedwrathlessraider-Illidan'),
   (12, 2, 'discord-leader-2',  '00000000-0000-0000-0000-000000000015', 'team_leader', 'Seedhellfireleader-Illidan'),
   (13, 2, 'discord-raider-2',  '00000000-0000-0000-0000-000000000016', 'raider',  'Seedhellfireraider-Illidan');
+
+-- We Go Forever's three (#2001). A migration makes the team, so its id comes
+-- from the sequence; looked up by its key.
+insert into public.team_members (id, team_id, discord_id, auth_user_id, role, name_realm)
+select m.id, (select id from public.teams where slug = 'forever'), m.discord_id, m.auth_user_id::uuid, m.role, m.name_realm
+from (values
+  (14, 'discord-officer-forever', '00000000-0000-0000-0000-000000000017', 'officer', 'Seedforeverofficer Lothian'),
+  (15, 'discord-leader-forever',  '00000000-0000-0000-0000-000000000018', 'team_leader', 'Seedforeverleader Lothian'),
+  (16, 'discord-raider-forever',  '00000000-0000-0000-0000-000000000019', 'raider', 'Seedforeverraider Lothian')
+) as m(id, discord_id, auth_user_id, role, name_realm);
 
 -- Guild-wide grants (#942): one guild_grants row per person per grant. The
 -- identity rows above already made each person, so the lookup finds them.

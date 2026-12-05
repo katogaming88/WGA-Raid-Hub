@@ -153,6 +153,10 @@
         {
           "name": "trg_keep_officer_attendance",
           "def": "CREATE TRIGGER trg_keep_officer_attendance BEFORE UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION keep_officer_attendance()"
+        },
+        {
+          "name": "attendance_skip_when_off",
+          "def": "CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off()"
         }
       ]
     },
@@ -2607,6 +2611,39 @@
           "nullable": false,
           "default": "false",
           "comment": "Whether the team is on the monthly team plan (#1259, #1935). Set only by a site admin through admin_set_team_plan() until billing exists."
+        },
+        {
+          "name": "game",
+          "type": "text",
+          "nullable": false,
+          "default": "'retail'::text",
+          "comment": "Which game the team plays: retail or forever (WoW: Forever, #2001). Only characters of the same game join it."
+        },
+        {
+          "name": "ruleset",
+          "type": "text",
+          "nullable": true,
+          "comment": "WoW: Forever only: the server ruleset its characters must be on (Normal, PvP, ...), since players group only within one. Null means any (#2001)."
+        },
+        {
+          "name": "ingame_guild_name",
+          "type": "text",
+          "nullable": true,
+          "comment": "The in-game guild the team raids as, when it is not the guild's own, such as We Go Forever (#2001)."
+        },
+        {
+          "name": "open_roster",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001)."
+        },
+        {
+          "name": "attendance_and_loot",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "comment": "False keeps the team out of attendance (no row is written for it) and hides its loot pages (#2001). Default true."
         }
       ],
       "indexes": [
@@ -2638,6 +2675,27 @@
         }
       ],
       "constraints": [
+        {
+          "name": "teams_game_check",
+          "type": "CHECK",
+          "def": "CHECK ((game = ANY (ARRAY['retail'::text, 'forever'::text])))",
+          "table": "public.teams",
+          "referenced_table": "",
+          "columns": [
+            "game"
+          ]
+        },
+        {
+          "name": "teams_ruleset_check",
+          "type": "CHECK",
+          "def": "CHECK (((ruleset IS NULL) OR (game = 'forever'::text)))",
+          "table": "public.teams",
+          "referenced_table": "",
+          "columns": [
+            "ruleset",
+            "game"
+          ]
+        },
         {
           "name": "teams_slug_format",
           "type": "CHECK",
@@ -22242,6 +22300,18 @@
     },
     {
       "name": "public.mark_equipped_bis_received",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_open_roster_join",
+      "return_type": "text",
+      "arguments": "p_team_id integer, p_blizzard_id bigint",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.skip_attendance_when_off",
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"

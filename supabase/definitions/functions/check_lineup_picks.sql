@@ -37,7 +37,9 @@ begin
       from players p2
       join team_members tm on tm.id = p2.team_member_id
       join characters c on c.person_id = tm.person_id
+      join teams t on t.id = p2.team_id
       where p2.id = x.player_id and p2.team_id = p_team_id and c.id = x.character_id
+        and c.game = t.game
     )
   limit 1;
   if found then

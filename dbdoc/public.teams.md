@@ -12,11 +12,18 @@
 | guild_id | integer |  | false |  | [public.guilds](public.guilds.md) |  |
 | unlisted | boolean | false | false |  |  | Kept off the team switcher, the cold-landing picker and the guild's pages for anyone not on the team, and out of also_on_teams(); still opened by its address. Set by a guild officer of the team's guild through set_team_unlisted() (#1643). |
 | team_plan | boolean | false | false |  |  | Whether the team is on the monthly team plan (#1259, #1935). Set only by a site admin through admin_set_team_plan() until billing exists. |
+| game | text | 'retail'::text | false |  |  | Which game the team plays: retail or forever (WoW: Forever, #2001). Only characters of the same game join it. |
+| ruleset | text |  | true |  |  | WoW: Forever only: the server ruleset its characters must be on (Normal, PvP, ...), since players group only within one. Null means any (#2001). |
+| ingame_guild_name | text |  | true |  |  | The in-game guild the team raids as, when it is not the guild's own, such as We Go Forever (#2001). |
+| open_roster | boolean | false | false |  |  | Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001). |
+| attendance_and_loot | boolean | true | false |  |  | False keeps the team out of attendance (no row is written for it) and hides its loot pages (#2001). Default true. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| teams_game_check | CHECK | CHECK ((game = ANY (ARRAY['retail'::text, 'forever'::text]))) |
+| teams_ruleset_check | CHECK | CHECK (((ruleset IS NULL) OR (game = 'forever'::text))) |
 | teams_slug_format | CHECK | CHECK (((slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'::text) AND ((length(slug) >= 2) AND (length(slug) <= 32)))) |
 | teams_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 | teams_guild_id_fkey | FOREIGN KEY | FOREIGN KEY (guild_id) REFERENCES guilds(id) |
@@ -112,6 +119,11 @@ erDiagram
   integer guild_id FK
   boolean unlisted
   boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
+  boolean attendance_and_loot
 }
 "public.attendance" {
   integer id

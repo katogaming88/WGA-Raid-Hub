@@ -20,7 +20,7 @@
 | [public.self_received_requests](public.self_received_requests.md) | 12 |  | BASE TABLE |
 | [public.team_members](public.team_members.md) | 10 |  | BASE TABLE |
 | [public.team_settings](public.team_settings.md) | 4 |  | BASE TABLE |
-| [public.teams](public.teams.md) | 8 |  | BASE TABLE |
+| [public.teams](public.teams.md) | 13 |  | BASE TABLE |
 | [public.pending_roster](public.pending_roster.md) | 15 |  | VIEW |
 | [public.rnlsi](public.rnlsi.md) | 6 |  | VIEW |
 | [public.bis_demand_vs_awards](public.bis_demand_vs_awards.md) | 7 |  | VIEW |
@@ -479,6 +479,8 @@
 | public.sync_export | jsonb | p_person_id integer, p_team_id integer | FUNCTION |
 | public.sync_upload_loot | jsonb | p_person_id integer, p_team_id integer, p_rows jsonb | FUNCTION |
 | public.mark_equipped_bis_received | trigger |  | FUNCTION |
+| public.team_open_roster_join | text | p_team_id integer, p_blizzard_id bigint | FUNCTION |
+| public.skip_attendance_when_off | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -924,6 +926,11 @@ erDiagram
   integer guild_id FK
   boolean unlisted
   boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
+  boolean attendance_and_loot
 }
 "public.pending_roster" {
   integer signup_id

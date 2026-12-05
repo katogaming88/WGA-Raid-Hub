@@ -5816,9 +5816,14 @@ export type Database = {
       teams: {
         Row: {
           archived_at: string | null
+          attendance_and_loot: boolean
+          game: string
           guild_id: number
           id: number
+          ingame_guild_name: string | null
           name: string
+          open_roster: boolean
+          ruleset: string | null
           slug: string
           team_plan: boolean
           unlisted: boolean
@@ -5826,9 +5831,14 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
+          attendance_and_loot?: boolean
+          game?: string
           guild_id: number
           id?: number
+          ingame_guild_name?: string | null
           name: string
+          open_roster?: boolean
+          ruleset?: string | null
           slug?: string
           team_plan?: boolean
           unlisted?: boolean
@@ -5836,9 +5846,14 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
+          attendance_and_loot?: boolean
+          game?: string
           guild_id?: number
           id?: number
+          ingame_guild_name?: string | null
           name?: string
+          open_roster?: boolean
+          ruleset?: string | null
           slug?: string
           team_plan?: boolean
           unlisted?: boolean
@@ -8139,6 +8154,10 @@ export type Database = {
           signed_in: boolean
           team_member_id: number
         }[]
+      }
+      team_open_roster_join: {
+        Args: { p_blizzard_id: number; p_team_id: number }
+        Returns: string
       }
       team_raid_pulls: {
         Args: { p_encounter_id: number; p_team_id: number }

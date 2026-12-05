@@ -12,6 +12,19 @@ answers to.
 
 ---
 
+## [3.343.0] - 2026-12-05
+
+### Backend
+
+- WGA gets a WoW: Forever team, **We Go Forever**, at `/t/forever` (#2001). Anyone in the guild can add themselves with one of their Forever characters on a Normal server, no officer needed, as a raider and never on trial. The guild's Admins run it as officers without being on it. It keeps no attendance (nothing writes attendance for it), and its loot pages will be hidden. It stays off the recruiting page, since people join it directly.
+- A team now knows its game (retail or WoW: Forever), its ruleset and its in-game guild, and has two switches: an open roster and attendance and loot.
+- A raid night's lineup can only pick a character of the team's own game.
+
+### Project
+
+- Seeded test people for We Go Forever (forever-officer, forever-leader, forever-raider) and database tests for the team, its join, its officers and its attendance.
+- Time log rows for #1977's PR and merge, and #2001.
+
 ## [3.342.2] - 2026-12-05
 
 ### Project
