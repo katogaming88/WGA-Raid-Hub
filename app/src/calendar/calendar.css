@@ -2570,6 +2570,7 @@ tr[data-drop='after'] > td::after {
 
 /* More coming than a WoW: Forever night's raid takes (#2002): allowed, and
    flagged for the officers to choose who goes. */
-.over-cap {
+.over-cap,
+.night-count b.over-cap {
   color: var(--warn);
 }
