@@ -446,6 +446,38 @@ function GroupsGrid({
   return (
     <div className="lineup-layout">
       <div className="lineup-grid-col">
+        <section className="blg-look" aria-labelledby="needs-look-title">
+          <h2 id="needs-look-title" data-clear={gaps.length === 0 && roster.length === 0}>
+            Needs a look
+          </h2>
+          <ul>
+            {bossLook && (
+              <li>
+                <strong>{bossLook.head}</strong> <span className="text-muted">{bossLook.text}</span>
+              </li>
+            )}
+            {roster.length > 0 && (
+              <li>
+                <strong>Roster changes</strong>{' '}
+                {roster.map((text) => (
+                  <span key={text} className="text-muted">
+                    {text}{' '}
+                  </span>
+                ))}
+              </li>
+            )}
+            {view.bench.length > 0 && (
+              <li>
+                <strong>Bench</strong>{' '}
+                <span className="text-muted">
+                  {joinNames(view.bench)} {view.bench.length === 1 ? 'is' : 'are'} on the bench: they start out on raid
+                  nights even when they’re in a group.
+                </span>
+              </li>
+            )}
+          </ul>
+          {!gaps.length && <p className="lineup-all-clear">Every group is full and every buff is covered.</p>}
+        </section>
         <div className="blg-tools">
           <CellStyleChoice value={cellStyle} onPick={pickStyle} />
         </div>
@@ -479,44 +511,6 @@ function GroupsGrid({
       </div>
 
       <aside className="lineup-side" aria-label="Group checks">
-        <section className="card lineup-panel" aria-labelledby="needs-look-title">
-          <div className="lineup-panel-head">
-            <h2 id="needs-look-title">Needs a look</h2>
-            <span className="lineup-gap-summary" data-clear={gaps.length === 0}>
-              {gaps.length ? `${gaps.length} of ${plural(raid.bosses.length, 'boss', 'bosses')}` : 'All clear'}
-            </span>
-          </div>
-          {(roster.length > 0 || gaps.length > 0 || view.bench.length > 0) && (
-            <ul className="lineup-gaps">
-              {roster.length > 0 && (
-                <li>
-                  <span className="lineup-gap-boss">Roster changes</span>
-                  {roster.map((text) => (
-                    <span key={text} className="lineup-gap-text" data-tone="warn">
-                      {text}
-                    </span>
-                  ))}
-                </li>
-              )}
-              {bossLook && (
-                <li>
-                  <span className="lineup-gap-boss">{bossLook.head}</span>
-                  <span className="lineup-gap-text">{bossLook.text}</span>
-                </li>
-              )}
-              {view.bench.length > 0 && (
-                <li>
-                  <span className="lineup-gap-boss">Bench</span>
-                  <span className="text-muted lineup-gap-note">
-                    {joinNames(view.bench)} {view.bench.length === 1 ? 'is' : 'are'} on the bench: they start out on
-                    raid nights even when they’re in a group.
-                  </span>
-                </li>
-              )}
-            </ul>
-          )}
-          {!gaps.length && <p className="lineup-all-clear">Every group is full and every buff is covered.</p>}
-        </section>
         <section className="card lineup-panel" aria-labelledby="coming-title">
           <h2 id="coming-title">Coming nights</h2>
           {nights.length ? (

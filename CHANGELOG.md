@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- Boss groups' "Needs a look" gives one line for the bosses that are short ("Every boss is short", or "4 of 10 bosses are short" naming them in pull order) instead of a line per boss, as Boss lineup does (#2017). Roster changes, Bench and the all-clear line are unchanged.
+- Boss groups' "Needs a look" gives one line for the bosses that are short ("Every boss is short", or "4 of 10 bosses are short" naming them in pull order) instead of a line per boss, as Boss lineup does (#2017). The box moves above the grid, the same strip as a night's, so "hover a boss below" is true there too (Kat, 2026-12-05). Roster changes, Bench and the all-clear line say what they did.
 - Tests for #2017 in `lineup.test.tsx`: every boss short and some bosses short on Boss groups.
 - Time log rows: the end of #2022, and #2017.
 
