@@ -9,8 +9,8 @@
 --
 -- Each is an unclaimed character, as Immolation's unclaimed ones are, with a
 -- spec: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm 'Sandbox' is made
--- up, so no name can match a real character and nobody's real gear is
--- pulled in; Blizzard answers 404 for each, which the gear read skips. They
+-- up, so no name can match a real character, and the morning gear read
+-- leaves that realm out (blizzard-gear-sync, same pull request). They
 -- joined on Season MID2's first day, so the Roster's "joined recently"
 -- checks don't list all 20. Nothing is added where there is no Sandbox team
 -- (the local seed, CI), and a second run adds nothing: on conflict with no
@@ -43,4 +43,56 @@ select t.id, v.name_realm, cs.id, date '2026-08-11'
  ) as v(name_realm, class, spec)
   join public.classes_specs cs on cs.class = v.class and cs.spec = v.spec
  where t.slug = 'sandbox'
+on conflict do nothing;
+
+-- Their wishlists (Kat, 2026-12-05): loot priority lists only raiders with
+-- wishlist rows, so each gets five BiS picks from the current season's raid,
+-- in five different slots: armor of their own type, or a neck, ring, cloak
+-- or trinket. Picked by a hash of name and item, so the spread is the same
+-- on every run. A raider who already has a wishlist row this season is left
+-- alone, so a second run adds nothing.
+with raiders as (
+  select p.id as player_id, p.team_id, p.name_realm,
+         case
+           when cs.class in ('Warrior', 'Paladin', 'Death Knight') then 'Plate'
+           when cs.class in ('Hunter', 'Shaman', 'Evoker') then 'Mail'
+           when cs.class in ('Rogue', 'Monk', 'Druid', 'Demon Hunter') then 'Leather'
+           else 'Cloth'
+         end as armor
+    from public.players p
+    join public.teams t on t.id = p.team_id and t.slug = 'sandbox'
+    join public.classes_specs cs on cs.id = p.class_spec_id
+   where p.name_realm like '%-Sandbox'
+     and p.archived_at is null
+     and not exists (
+       select 1 from public.item_preferences ip
+        where ip.player_id = p.id and ip.season = public.current_season()
+     )
+),
+choices as (
+  select r.player_id, r.team_id, r.name_realm, i.id as item_id, i.slot,
+         row_number() over (
+           partition by r.player_id, i.slot order by md5(r.name_realm || ':' || i.id)
+         ) as pick_in_slot
+    from raiders r
+    join public.items i
+      on (i.armor_type = r.armor or i.slot in ('Neck', 'Finger', 'Back', 'Trinket'))
+    join public.raid_zones z on z.wcl_zone_id = i.wcl_zone_id
+   where z.season = public.current_season()
+     and i.source = 'raid'
+     and not i.is_placeholder
+     and not i.is_ptr
+),
+slots as (
+  select c.*,
+         row_number() over (partition by c.player_id order by md5(c.name_realm || ':' || c.slot)) as slot_pick
+    from choices c
+   where c.pick_in_slot = 1
+)
+insert into public.item_preferences (team_id, player_id, item_id, status, slot, season)
+select s.team_id, s.player_id, s.item_id, 'bis',
+       case s.slot when 'Finger' then 'Finger 1' when 'Trinket' then 'Trinket 1' end,
+       public.current_season()
+  from slots s
+ where s.slot_pick <= 5
 on conflict do nothing;

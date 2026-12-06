@@ -12,14 +12,19 @@ answers to.
 
 ---
 
-## [3.350.1] - 2026-12-05
+## [3.351.0] - 2026-12-05
 
 ### Backend
 
-- The Sandbox team gets 20 fake raiders, so its roster and lineup grid aren't empty for the guild test and the video tour; they show in loot priority once they have wishlists (#2029, `20261205213859_sandbox_fake_raiders.sql`). Each is an unclaimed character with a spec (2 tanks, 4 healers, 7 melee, 7 ranged) on the made-up realm Sandbox, so none can match a real character. Nothing is added where there is no Sandbox team, and a second run adds nothing.
+- The Sandbox team gets 20 fake raiders, so its roster, lineup grid and loot priority aren't empty for the guild test and the video tour (#2029, `20261205213859_sandbox_fake_raiders.sql`). Each is an unclaimed character with a spec (2 tanks, 4 healers, 7 melee, 7 ranged) on the made-up realm Sandbox, so none can match a real character. Each gets five BiS wishlist picks from the current raid in their own armor type, so loot priority lists them (Kat). Nothing is added where there is no Sandbox team, and a second run adds nothing.
+
+### Functions
+
+- The morning gear read leaves out characters on the made-up realm Sandbox, so the Sandbox's fake raiders don't make every team's Priority page say "21 raiders could not be read" (#2029, `blizzard-gear-sync`).
 
 ### Project
 
+- A test for the gear read's Sandbox filter in `tests/edge/blizzard-gear-sync/rows.test.ts`.
 - Time log rows: #2008's build row split off the #2018 row it was stuck to, the end of #2008, and #2029.
 
 ## [3.350.0] - 2026-12-05

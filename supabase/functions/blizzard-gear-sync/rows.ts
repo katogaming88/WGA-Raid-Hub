@@ -130,3 +130,11 @@ export function buildRows(
   }
   return rows;
 }
+
+// The Sandbox team's fake raiders (#2029) are on a realm Blizzard doesn't
+// have, so the sync leaves them out instead of asking for each one and
+// counting it as "could not be read" on every team's Priority page.
+export const FAKE_REALM = 'Sandbox';
+export function realCharacters<T extends { name_realm: string | null }>(players: T[]): T[] {
+  return players.filter((p) => !String(p.name_realm || '').endsWith(`-${FAKE_REALM}`));
+}

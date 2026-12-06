@@ -6,6 +6,7 @@ import {
   bonusStepsFromRows,
   buildRows,
   deriveTrack,
+  realCharacters,
   type BonusStep
 } from '../../../supabase/functions/blizzard-gear-sync/rows.ts';
 import { floorsFromRows } from '../../../supabase/functions/blizzard-gear-sync/floors.ts';
@@ -208,4 +209,18 @@ Deno.test('a track seeded without a step 1 tops out at its highest step, never 0
     { bonus_id: 2, track: 'Hero', rank: 3, season: 'NEXT' }
   ]);
   assertEquals(steps.get(1), { track: 'Hero', rank: 2, max: 3 });
+});
+
+// #2029: the Sandbox team's fake raiders sit on a realm Blizzard doesn't have.
+Deno.test('realCharacters leaves out the Sandbox realm only', () => {
+  const players = [
+    { id: 1, name_realm: 'Ironvow-Sandbox' },
+    { id: 2, name_realm: 'Katorri-Stormrage' },
+    { id: 3, name_realm: 'Sandboxer-Argent Dawn' },
+    { id: 4, name_realm: 'Aeglos-Argent Dawn' }
+  ];
+  assertEquals(
+    realCharacters(players).map((p) => p.id),
+    [2, 3, 4]
+  );
 });
