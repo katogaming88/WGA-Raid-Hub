@@ -4536,7 +4536,7 @@ Shipped: `20261205203254_skip_unreadable_rclc_entry.sql`.
 
 **Checked before any cast, by `case`.** SQL doesn't promise to read the two sides of an `and` in order, so each check is a `case` that only casts after the text has passed.
 
-**Digits are `[0-9]`, and a number is length-capped before its cast** (fresh-agent review). Under an ICU locale `d` also matches other scripts' digits, such as a full-width `１`, which then fail the cast; and `numeric` refuses a string past 131072 digits. A full-width item id is now no id at all, so the item is found by its name, as any non-number id already was.
+**Digits are `[0-9]`, and a number is length-capped before its cast** (fresh-agent review). Under an ICU locale `\d` also matches other scripts' digits, such as a full-width `１`, which then fail the cast; and `numeric` refuses a string past 131072 digits. A full-width item id is now no id at all, so the item is found by its name, as any non-number id already was.
 
 **A bonus count of `-1`, or with a space in it, is now `unreadable` too.** Before, it went in with its track taken from the instance. A real link's count is a plain number, so this only catches damaged links.
 

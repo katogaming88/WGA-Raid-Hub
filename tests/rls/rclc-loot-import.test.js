@@ -481,10 +481,12 @@ describe('import_rclc_loot unreadable entries (#2008)', () => {
         // A count far past the parts that follow, and a bonus id too big for
         // an integer: read, the track from the instance or the other bonus id.
         row({ id: 'long-count', itemString: itemString(2147483647, 12841) }),
-        row({ id: 'huge-bonus', itemString: itemString(2, '99999999999', 12849) })
+        row({ id: 'huge-bonus', itemString: itemString(2, '99999999999', 12849) }),
+        // A full-width bonus id is no track id either: ignored.
+        row({ id: 'wide-bonus', itemString: itemString(2, '１', 12849) })
       ]);
       const result = res.rows[0].result;
-      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 4 });
+      expect(result).toMatchObject({ inserted: 3, skipped_unreadable: 4 });
       expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
         ['Word count', 'unreadable'],
         ['Huge count', 'unreadable'],
@@ -492,11 +494,12 @@ describe('import_rclc_loot unreadable entries (#2008)', () => {
         ['Endless count', 'unreadable']
       ]);
       const kept = await q(
-        `select rclc_id, track from public.rclc_loot where rclc_id in ('long-count', 'huge-bonus') order by rclc_id`
+        `select rclc_id, track from public.rclc_loot where rclc_id in ('long-count', 'huge-bonus', 'wide-bonus') order by rclc_id`
       );
       expect(kept.rows).toEqual([
         { rclc_id: 'huge-bonus', track: 'Myth' },
-        { rclc_id: 'long-count', track: 'Hero' }
+        { rclc_id: 'long-count', track: 'Hero' },
+        { rclc_id: 'wide-bonus', track: 'Myth' }
       ]);
     });
   });
