@@ -9,12 +9,15 @@
 --
 -- Each is an unclaimed character, as Immolation's unclaimed ones are, with a
 -- spec: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm 'Sandbox' is made
--- up, so no name can match a real character and nobody's real gear or logs
--- are pulled in. Nothing is added where there is no Sandbox team (the local
--- seed, CI), and a second run adds nothing.
+-- up, so no name can match a real character and nobody's real gear is
+-- pulled in; Blizzard answers 404 for each, which the gear read skips. They
+-- joined on Season MID2's first day, so the Roster's "joined recently"
+-- checks don't list all 20. Nothing is added where there is no Sandbox team
+-- (the local seed, CI), and a second run adds nothing: on conflict with no
+-- target covers both unique keys, name_realm and name_realm_key.
 
 insert into public.players (team_id, name_realm, class_spec_id, join_date)
-select t.id, v.name_realm, cs.id, current_date
+select t.id, v.name_realm, cs.id, date '2026-08-11'
   from public.teams t
  cross join (values
    ('Ironvow-Sandbox', 'Warrior', 'Protection'),
@@ -40,4 +43,4 @@ select t.id, v.name_realm, cs.id, current_date
  ) as v(name_realm, class, spec)
   join public.classes_specs cs on cs.class = v.class and cs.spec = v.spec
  where t.slug = 'sandbox'
-on conflict (team_id, name_realm) do nothing;
+on conflict do nothing;

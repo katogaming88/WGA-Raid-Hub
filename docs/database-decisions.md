@@ -4550,8 +4550,8 @@ Shipped: `20261205213859_sandbox_fake_raiders.sql`.
 
 **By migration, the one exception to #1347** (Kat, 2026-12-05). #1347 decided the Sandbox is made and filled through the site. A Member added by hand there is a name with no character, so loot priority, the lineup grid and wishlists would stay empty; the guild test and the video tour (#1697) need those pages full.
 
-**Unclaimed characters on a made-up realm.** Each of the 20 is a `players` row with a spec and no `team_member_id`, as Immolation's unclaimed characters are: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm `Sandbox` does not exist, so no name can match a real character and the gear sync and Warcraft Logs never pull a real person's data into them.
+**Unclaimed characters on a made-up realm.** Each of the 20 is a `players` row with a spec and no `team_member_id`, as Immolation's unclaimed characters are: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm `Sandbox` does not exist, so no name can match a real character and the gear sync never pulls a real person's gear into them: Blizzard answers 404, which the gear read skips. Warcraft Logs is kept out only because the Sandbox has no Warcraft Logs guild linked: `wcl-sync` matches report names to the roster by first name, so linking one would let a real Starfall match the fake one. They joined on Season MID2's first day (2026-08-11), so the Roster's joined-recently checks don't list all 20. They show in loot priority only once they have wishlist rows.
 
-**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict (team_id, name_realm) do nothing` makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict do nothing` (no target, so both unique keys, `name_realm` and `name_realm_key`, are covered) makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
 
 [Full discussion -> #2029](https://github.com/katogaming88/WGA-Raid-Hub/issues/2029).
