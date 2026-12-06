@@ -13,8 +13,11 @@
 --      and crafted pieces. Their tier piece count is copied too. A piece on
 --      the fake raider's own wishlist is left out, so the "equipped BiS is
 --      received" trigger doesn't mark it received.
---   2. Every enchant and gem is reset to the season's best: the top-rank
---      enchant for the slot, top-rank gems, and one epic gem.
+--   2. Every enchant and gem is brought up to the season's best. One that
+--      already is stays (a death knight's runeforge counts, as the audit
+--      counts it); any other becomes the top-rank enchant real raiders of
+--      the class wear most on that slot, and a gem below the top rank becomes
+--      the most worn top-rank one. A raider with no epic gem gets one.
 --   3. A fixed list of problems goes on named raiders (below); the other
 --      six (Ironvow, Verdantwing, Stormfist, Thornclaw, Farshot, Starfall)
 --      stay clean.
@@ -82,14 +85,34 @@ update public.players p
 -- takes none), then top-rank gems with the first socket of each raider's
 -- first socketed piece an epic one.
 update public.player_equipped_gear g
-   set enchantment_id = (
-         select min(e.enchantment_id) from public.season_enchants e
-          where e.season = public.current_season() and e.top_rank
-            and e.slot = case
+   set enchantment_id = coalesce(
+         (
+           select e.enchantment_id
+             from public.season_enchants e
+             join public.player_equipped_gear rg on rg.enchantment_id = e.enchantment_id
+             join public.players rp on rp.id = rg.player_id and rp.team_id <> plan.team_id
+             join public.classes_specs rcs on rcs.id = rp.class_spec_id
+             join public.classes_specs fcs on fcs.id = (select fp.class_spec_id from public.players fp where fp.id = plan.fake_id)
+            where e.season = public.current_season() and e.top_rank
+              and e.slot = case
                            when g.equipment_slot in ('MAIN_HAND', 'OFF_HAND') then 'WEAPON'
                            when g.equipment_slot like 'FINGER_%' then 'FINGER'
                            else g.equipment_slot
                          end
+              and rcs.class = fcs.class
+            group by e.enchantment_id
+            order by count(*) desc, e.enchantment_id
+            limit 1
+         ),
+         (
+           select min(e.enchantment_id) from public.season_enchants e
+            where e.season = public.current_season() and e.top_rank
+              and e.slot = case
+                           when g.equipment_slot in ('MAIN_HAND', 'OFF_HAND') then 'WEAPON'
+                           when g.equipment_slot like 'FINGER_%' then 'FINGER'
+                           else g.equipment_slot
+                         end
+         )
        )
   from sandbox_gear_plan plan
  where g.player_id = plan.fake_id
@@ -97,18 +120,44 @@ update public.player_equipped_gear g
    and g.equipment_slot in (
      select s.slot from public.season_enchant_slots s where s.season = public.current_season()
    )
-   and (g.equipment_slot <> 'OFF_HAND' or g.enchantment_id is not null);
+   and (g.equipment_slot <> 'OFF_HAND' or g.enchantment_id is not null)
+   and coalesce(g.enchantment_id, 0) <> all (
+     select e.enchantment_id from public.season_enchants e
+      where e.season = public.current_season() and e.top_rank
+   )
+   -- Death knight runeforges, which the audit counts as the best there is.
+   and coalesce(g.enchantment_id, 0) <> all (array[3368, 3370, 3847, 6241, 6242, 6243, 6244, 6245]);
 
 update public.player_equipped_gear g
-   set gem_wow_item_ids = array_fill(
-         (select min(sg.wow_item_id) from public.season_gems sg
-           where sg.season = public.current_season() and sg.top_rank and not sg.epic),
-         array[cardinality(g.gem_wow_item_ids)]
+   set gem_wow_item_ids = array(
+         select case
+                  when exists (
+                    select 1 from public.season_gems sg
+                     where sg.season = public.current_season() and sg.top_rank and sg.wow_item_id = x.gem
+                  ) then x.gem
+                  else coalesce(
+                    (
+                      select sg.wow_item_id
+                        from public.season_gems sg
+                        join public.player_equipped_gear rg on sg.wow_item_id = any (rg.gem_wow_item_ids)
+                       where sg.season = public.current_season() and sg.top_rank and not sg.epic
+                       group by sg.wow_item_id
+                       order by count(*) desc, sg.wow_item_id
+                       limit 1
+                    ),
+                    (select min(sg.wow_item_id) from public.season_gems sg
+                      where sg.season = public.current_season() and sg.top_rank and not sg.epic)
+                  )
+                end
+           from unnest(g.gem_wow_item_ids) with ordinality as x(gem, ord)
+          order by x.ord
        )
   from sandbox_gear_plan plan
  where g.player_id = plan.fake_id
    and cardinality(g.gem_wow_item_ids) > 0;
 
+-- A raider with no epic gem gets one in the first socket of the first
+-- socketed piece.
 update public.player_equipped_gear g
    set gem_wow_item_ids[1] = (
          select min(sg.wow_item_id) from public.season_gems sg
@@ -119,6 +168,12 @@ update public.player_equipped_gear g
       from public.player_equipped_gear g2
       join sandbox_gear_plan plan on plan.fake_id = g2.player_id
      where cardinality(g2.gem_wow_item_ids) > 0
+       and not exists (
+         select 1 from public.player_equipped_gear g3
+           join public.season_gems sg
+             on sg.wow_item_id = any (g3.gem_wow_item_ids) and sg.season = public.current_season() and sg.epic
+          where g3.player_id = g2.player_id
+       )
      order by g2.player_id, g2.equipment_slot
   ) first_socket
  where g.id = first_socket.id;
@@ -164,15 +219,25 @@ update public.player_equipped_gear g
    and (pr.slot = '*' or g.equipment_slot = pr.slot);
 
 update public.player_equipped_gear g
-   set enchantment_id = coalesce((
-         select min(e.enchantment_id) from public.season_enchants e
-          where e.season = public.current_season() and not e.top_rank
-            and e.slot = case
+   set enchantment_id = coalesce(
+         (
+           select min(low.enchantment_id)
+             from public.season_enchants top
+             join public.season_enchants low
+               on low.season = top.season and low.name = top.name and not low.top_rank
+            where top.season = public.current_season() and top.enchantment_id = g.enchantment_id
+         ),
+         (
+           select min(e.enchantment_id) from public.season_enchants e
+            where e.season = public.current_season() and not e.top_rank
+              and e.slot = case
                            when g.equipment_slot in ('MAIN_HAND', 'OFF_HAND') then 'WEAPON'
                            when g.equipment_slot like 'FINGER_%' then 'FINGER'
                            else g.equipment_slot
                          end
-       ), g.enchantment_id)
+         ),
+         g.enchantment_id
+       )
   from sandbox_gear_problems pr
  where pr.kind = 'low_enchant' and g.player_id = pr.player_id
    and g.equipment_slot = pr.slot and g.enchantment_id is not null;
@@ -197,10 +262,18 @@ update public.player_equipped_gear g
    and cardinality(g.gem_wow_item_ids) > 0;
 
 update public.player_equipped_gear g
-   set gem_wow_item_ids = array_fill(
-         (select min(sg.wow_item_id) from public.season_gems sg
-           where sg.season = public.current_season() and sg.top_rank and not sg.epic),
-         array[cardinality(g.gem_wow_item_ids)]
+   set gem_wow_item_ids = array(
+         select case
+                  when exists (
+                    select 1 from public.season_gems sg
+                     where sg.season = public.current_season() and sg.epic and sg.wow_item_id = x.gem
+                  )
+                  then (select min(sg.wow_item_id) from public.season_gems sg
+                         where sg.season = public.current_season() and sg.top_rank and not sg.epic)
+                  else x.gem
+                end
+           from unnest(g.gem_wow_item_ids) with ordinality as x(gem, ord)
+          order by x.ord
        )
   from sandbox_gear_problems pr
  where pr.kind = 'no_epic' and g.player_id = pr.player_id
