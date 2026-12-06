@@ -166,22 +166,23 @@ describe('function invariants (#1010)', () => {
   // raises: a gate that compares the role without coalesce lets a stranger
   // through. Every gate wraps the comparison in coalesce(..., false) except
   // the three this case was written red against, and nothing else would
-  // notice the next one. The coalesced count is asserted beside the empty
-  // list so a regex that matched nothing could not pass on its own. #1646
-  // moved the team checks to the grid, leaving set_team_officer_bios (bio
-  // cards, the guild-level issue) as the last comparison.
+  // notice the next one. #1646 moved the team checks to the grid, and #2022
+  // moved set_team_officer_bios, the last comparison, so no function calls it
+  // today: the case guards the next one. The pattern is run on a sample of
+  // each kind, so a regex that matched nothing could not pass on its own.
   it('T6: every my_team_role() comparison in a function body is wrapped in coalesce', async () => {
+    const ROLE_CALL = /(coalesce\s*\(\s*)?(public\.)?my_team_role\s*\(/gi;
+    const kinds = (src) => [...src.matchAll(ROLE_CALL)].map((m) => (m[1] ? 'coalesced' : 'bare'));
+    expect(kinds("if coalesce(public.my_team_role(1) = 'officer', false) or my_team_role(2) = 'x'")).toEqual([
+      'coalesced',
+      'bare'
+    ]);
     const fns = await publicFunctions();
     const bare = new Set();
-    let coalesced = 0;
     for (const f of fns) {
       if (BARE_ROLE_COMPARE_OK.includes(f.proname)) continue;
-      for (const m of stripComments(f.prosrc).matchAll(/(coalesce\s*\(\s*)?(public\.)?my_team_role\s*\(/gi)) {
-        if (m[1]) coalesced += 1;
-        else bare.add(f.proname);
-      }
+      if (kinds(stripComments(f.prosrc)).includes('bare')) bare.add(f.proname);
     }
-    expect(coalesced).toBeGreaterThanOrEqual(1);
     expect([...bare].sort()).toEqual([]);
   });
 });

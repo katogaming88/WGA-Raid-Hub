@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.347.0] - 2026-12-05
+
+### Backend
+
+- A guild Admin running We Go Forever, without being on the team, can now save its officer bios and see the calendar's boss setups (#2022). `set_team_officer_bios()` asks the team's `promote_assistants` permission (the one behind the Edit button) and `team_boss_setups()` its `edit_schedule`, instead of an officer spot on the team. The team's officers and raiders keep the access they had.
+
+### Project
+
+- Tests for #2022: `tests/rls/admin-runs-open-roster.test.js` (the Admin saves bios, the audit log names them, and reads setups; nothing on a team they don't run; the team's officer still saves and its raider doesn't). The T6 invariant in `function-invariants.test.js` checks its pattern on a sample, since no function calls `my_team_role()` any more.
+- Docs: `docs/RLS.md` and the decision log for #2022.
+- Time log rows: the rest of #2002 and #2022.
+
 ## [3.346.0] - 2026-12-05
 
 ### Project

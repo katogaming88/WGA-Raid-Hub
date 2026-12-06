@@ -15,7 +15,7 @@ begin
     raise exception 'Not signed in';
   end if;
   if not (
-    p_team_id = any (public.my_officer_team_ids())
+    public.has_team_permission(p_team_id, 'edit_schedule')
     or exists (
       select 1 from players p
       where p.id = any (public.my_active_player_ids()) and p.team_id = p_team_id
