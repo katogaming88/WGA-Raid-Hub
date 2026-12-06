@@ -4543,3 +4543,15 @@ Shipped: `20261205203254_skip_unreadable_rclc_entry.sql`.
 Found by the fresh-agent review of #2007. Real game links don't produce these; a hand-edited or damaged saved file can.
 
 [Full discussion -> #2008](https://github.com/katogaming88/WGA-Raid-Hub/issues/2008).
+
+## #2029 -- The Sandbox team gets 20 fake raiders
+
+Shipped: `20261205213859_sandbox_fake_raiders.sql`.
+
+**By migration, the one exception to #1347** (Kat, 2026-12-05). #1347 decided the Sandbox is made and filled through the site. A Member added by hand there is a name with no character, so loot priority, the lineup grid and wishlists would stay empty; the guild test and the video tour (#1697) need those pages full.
+
+**Unclaimed characters on a made-up realm.** Each of the 20 is a `players` row with a spec and no `team_member_id`, as Immolation's unclaimed characters are: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm `Sandbox` does not exist, so no name can match a real character. The morning gear read leaves the realm out altogether (`realCharacters()` in `blizzard-gear-sync`, Kat): the read's record is one for the whole site, so 20 Blizzard 404s would have made every team's Priority page say about "21 raiders could not be read". Warcraft Logs is kept out only because the Sandbox has no Warcraft Logs guild linked: `wcl-sync` matches report names to the roster by first name, so linking one would let a real Starfall match the fake one. They joined on Season MID2's first day (2026-08-11), so the Roster's joined-recently checks don't list all 20. **Wishlists too** (Kat, 2026-12-05). Loot priority lists only raiders with wishlist rows, so each gets five BiS picks from the current season's raid in five different slots: armor of their own type, or a neck, ring, cloak or trinket, chosen by a hash of name and item so every run picks the same. A raider who already has a wishlist row this season is left alone.
+
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict do nothing` (no target, so both unique keys, `name_realm` and `name_realm_key`, are covered) makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
+
+[Full discussion -> #2029](https://github.com/katogaming88/WGA-Raid-Hub/issues/2029).

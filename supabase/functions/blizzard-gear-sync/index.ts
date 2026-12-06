@@ -60,7 +60,7 @@ import {
   type Tally,
   type Trigger
 } from './outcome.ts';
-import { bonusStepsFromRows, buildRows, type BonusStep } from './rows.ts';
+import { bonusStepsFromRows, buildRows, realCharacters, type BonusStep } from './rows.ts';
 import { saveGear } from './save.ts';
 import { loadTierFloors } from './floors.ts';
 import { loadCrestStats, syncWeek, type ProfileAnswer } from './weekly.ts';
@@ -185,9 +185,11 @@ async function syncRoster(
   week: WeekContext,
   tally: Tally
 ): Promise<void> {
-  tally.players += players.length;
+  // The Sandbox fake raiders are left out and not counted (#2029).
+  const real = realCharacters(players);
+  tally.players += real.length;
 
-  for (const player of players) {
+  for (const player of real) {
     const parts = String(player.name_realm || '').split('-');
     const firstName = (parts[0] || '').trim();
     const realm = parts.slice(1).join('-').trim();
