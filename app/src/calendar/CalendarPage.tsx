@@ -78,7 +78,7 @@ export function CalendarPage() {
 }
 
 // A raid night's tabs (#2018): who's coming, tonight's lineup, and the
-// usual groups every night starts from.
+// default lineup every night starts from.
 type NightTab = 'coming' | 'lineup' | 'groups';
 const viewOf = (v: string | null): NightTab => (v === 'lineup' || v === 'groups' ? v : 'coming');
 const viewParam = (view: NightTab) => (view === 'coming' ? '' : `&view=${view}`);
@@ -685,7 +685,7 @@ function Night({
   // it read-only. A WoW: Forever night has no lineup yet (Kat, 2026-12-05):
   // its bosses aren't the retail ones the lineup lists.
   const forever = useTeam().game === 'forever';
-  // Usual groups (#2018): for whoever may see Boss groups; anyone else opening
+  // Default lineup (#2018): for whoever may see Boss groups; anyone else opening
   // its address gets Who's coming.
   const seesGroups = usePageCan().can('viewGroups');
   const tab = view === 'groups' && !seesGroups ? 'coming' : view;
@@ -701,7 +701,7 @@ function Night({
           </Link>
           {seesGroups && (
             <Link to={`${base}?date=${night.date}&view=groups`} aria-current={tab === 'groups' ? 'page' : undefined}>
-              Usual groups
+              Default lineup
             </Link>
           )}
         </nav>

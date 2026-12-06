@@ -840,7 +840,7 @@ export function RaidGrid({
                   <path fill="currentColor" d="M10.5 1.2A7 7 0 1 0 14.8 11 6 6 0 0 1 10.5 1.2z" />
                 </svg>
               </span>{' '}
-              Tonight only, not the usual group
+              Tonight only, not the default lineup
             </span>
             <span>
               <span className="blg-mark" data-kind="conflict" aria-hidden="true">

@@ -354,7 +354,7 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reassign': 'Reassign loot',
   'officer/attendance': 'Manage attendance',
   'officer/attendance/scores': 'Attendance scores',
-  'officer/groups': 'Usual groups',
+  'officer/groups': 'Default lineup',
   'officer/reports/loot-fairness': 'Loot fairness',
   'officer/reports/bench-fairness': 'Bench fairness',
   'officer/reports/boss-lineups': 'Boss lineups',

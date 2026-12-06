@@ -1273,7 +1273,7 @@ describe('the boss lineup tab', () => {
     expect(dialog.getByText(/The pull order goes on every coming night/)).toBeInTheDocument();
     await user.click(dialog.getByRole('radio', { name: /^Thursday and every night after/ }));
     await user.click(dialog.getByRole('button', { name: 'Save' }));
-    await screen.findAllByText(/Saved to the usual groups/);
+    await screen.findAllByText(/Saved to the default lineup/);
     const order = client.rpcs.map(([n]) => n).filter((n) => n.startsWith('set_'));
     expect(order).toEqual(['set_raid_night_boss_order', 'set_raid_night_lineup', 'set_boss_group']);
     expect(rpcs(client, 'set_raid_night_boss_order')[0]).toMatchObject({
@@ -1353,7 +1353,7 @@ describe('the boss lineup tab', () => {
     const g = await grid();
     expect(screen.queryByRole('button', { name: 'Fill from the groups' })).not.toBeInTheDocument();
     expect(
-      screen.getByText(/0 of 3 bosses saved for Thu, May 14; the rest follow their usual groups\./)
+      screen.getByText(/0 of 3 bosses saved for Thu, May 14; the rest follow the default lineup\./)
     ).toBeInTheDocument();
     // Opening the night wrote nothing.
     expect(rpcs(client, 'plan_raid_night')).toEqual([]);
@@ -1371,7 +1371,7 @@ describe('the boss lineup tab', () => {
   it('starts the very first night with everyone in but the bench', async () => {
     const user = userEvent.setup();
     const { client } = renderApp(LINEUP, handlers(who('officer'), {}));
-    expect(await screen.findByRole('heading', { name: 'No boss has a usual Mythic group yet.' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'No boss has a default Mythic group yet.' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start with everyone in' }));
     const g = await grid();
     expect(
@@ -1481,20 +1481,20 @@ describe('the boss groups page', () => {
     expect(screen.queryByRole('link', { name: 'Boss groups' })).not.toBeInTheDocument();
   });
 
-  it('is a raid night’s Usual groups tab, for officers only (#2018)', async () => {
+  it('is a raid night’s Default lineup tab, for officers only (#2018)', async () => {
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer'), GROUPED));
-    const tab = await screen.findByRole('link', { name: 'Usual groups' });
+    const tab = await screen.findByRole('link', { name: 'Default lineup' });
     expect(tab).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-14&view=groups');
     cleanup();
     // A raider gets no tab, and its address shows Who's coming.
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14&view=groups', handlers(who('raider'), GROUPED));
     expect(await screen.findByRole('link', { name: 'Who’s coming' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.queryByRole('link', { name: 'Usual groups' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Default lineup' })).not.toBeInTheDocument();
   });
 
-  it('shows the usual groups by themselves when no raid night is scheduled (#2018)', async () => {
+  it('shows the default lineup by itself when no raid night is scheduled (#2018)', async () => {
     renderApp(GROUPS, handlers(who('officer'), { ...GROUPED, weekdays: [] }));
-    expect(await screen.findByRole('heading', { level: 1, name: 'Usual groups' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Default lineup' })).toBeInTheDocument();
     expect(screen.getByText(/No raid night is scheduled in the next two months/)).toBeInTheDocument();
     expect(await groupsGrid()).toBeTruthy();
   });
@@ -1560,11 +1560,11 @@ describe('the boss groups page', () => {
     expect(g.queryByRole('button', { name: /on every boss$/ })).not.toBeInTheDocument();
   });
 
-  it('shows the usual groups with the checks and what saving changes', async () => {
+  it('shows the default lineup with the checks and what saving changes', async () => {
     renderApp(GROUPS, handlers(who('officer'), GROUPED));
     const g = await groupsGrid();
-    // The old address lands on the next raid night's Usual groups tab (#2018).
-    expect(screen.getByRole('link', { name: 'Usual groups' })).toHaveAttribute('aria-current', 'page');
+    // The old address lands on the next raid night's Default lineup tab (#2018).
+    expect(screen.getByRole('link', { name: 'Default lineup' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: 'Tonight’s lineup' })).toBeInTheDocument();
     expect(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in the group" })).toBeInTheDocument();
     expect(g.getByRole('button', { name: 'Cy, Sszorak: not in the group' })).toBeInTheDocument();
@@ -1731,7 +1731,7 @@ describe('the boss groups page, before any group is set', () => {
     const user = userEvent.setup();
     const { client } = renderApp(GROUPS, handlers(who('officer'), {}));
     expect(
-      await screen.findByRole('heading', { name: 'No boss in The Venomous Abyss has a usual Mythic group yet.' })
+      await screen.findByRole('heading', { name: 'No boss in The Venomous Abyss has a default Mythic group yet.' })
     ).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Start with everyone in' }));
     const g = await groupsGrid();
@@ -1815,17 +1815,17 @@ describe('your bosses tonight', () => {
       [102, [1]]
     ]);
     expect(yourBosses(raids([nightBoss(101, 1), nightBoss(102, 2)]), placesOf(all), ROSTER[0]!)!.notFinal).toBe(
-      'From the usual groups; your officers haven’t finalized it yet.'
+      'From the default lineup; your officers haven’t finalized it yet.'
     );
     const card = yourBosses(raids([nightBoss(101, 1, saved), nightBoss(102, 2)]), placesOf(all), ROSTER[0]!)!;
     expect(card.summary).toBe('In for all 2 bosses.');
-    expect(card.notFinal).toBe('Sszorak is from the usual groups and not final yet.');
+    expect(card.notFinal).toBe('Sszorak is from the default lineup and not final yet.');
     const mostlyUnsaved = yourBosses(
       raids([nightBoss(101, 1, saved), nightBoss(102, 2), nightBoss(103, 3)]),
       placesOf(all),
       ROSTER[0]!
     )!;
-    expect(mostlyUnsaved.notFinal).toBe("Nek'zali is final; the rest are from the usual groups and not final yet.");
+    expect(mostlyUnsaved.notFinal).toBe("Nek'zali is final; the rest are from the default lineup and not final yet.");
   });
 
   it('leaves skipped bosses off, tells the bench, and shows nothing on a night with no lineup', () => {
@@ -1856,7 +1856,7 @@ describe('the night page for a raider', () => {
     const card = within(cards[0]!);
     expect(card.getByText('In for 2 of 3 bosses. You sit out Sszorak.')).toBeInTheDocument();
     expect(card.getByText('Not final yet')).toBeInTheDocument();
-    expect(card.getByText('From the usual groups; your officers haven’t finalized it yet.')).toBeInTheDocument();
+    expect(card.getByText('From the default lineup; your officers haven’t finalized it yet.')).toBeInTheDocument();
     const headsUp = within(screen.getByRole('region', { name: 'Heads up' }));
     expect(headsUp.queryByText('Ana')).not.toBeInTheDocument();
   });
