@@ -91,8 +91,8 @@ export function BossGroupsPage() {
             <div className="page-header">
               <h1 id="page-title">Default lineup</h1>
               <p className="text-muted page-subtitle">
-                No raid night is scheduled in the next two months, so here is the default lineup by itself. Once a
-                night is on the calendar, it lives on its page.
+                No raid night is scheduled in the next two months, so here is the default lineup by itself. Once a night
+                is on the calendar, it lives on its page.
               </p>
             </div>
             <UsualGroups />
