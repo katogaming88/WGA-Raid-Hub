@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- The Sandbox's 20 fake raiders wear gear, so the Audit page and gear checks have examples to show testers (#2031, `20261205223645_sandbox_fake_gear.sql`). Each copies a real raider of the same class, brought up to the season's best enchants and gems (the ones the class wears most), and 14 then carry set problems: missing enchants, enchants below the top rank, an old-expansion enchant, gems below the top rank, an empty socket, no epic gem. Six stay clean. Nothing is marked received, and a second run changes nothing.
+- The Sandbox's 20 fake raiders wear gear, so the Audit page and gear checks have examples to show testers (#2031, `20261205223645_sandbox_fake_gear.sql`). Each copies real raiders of the same class, with no slot left empty, brought up to the season's best enchants and gems (the ones the class wears most), and 14 then carry set problems: missing enchants, enchants below the top rank, an old-expansion enchant, gems below the top rank, an empty socket, no epic gem. Six stay clean. Nothing is marked received, and a second run changes nothing.
 
 ### Project
 
