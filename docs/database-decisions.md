@@ -4555,3 +4555,15 @@ Shipped: `20261205213859_sandbox_fake_raiders.sql`.
 **Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict do nothing` (no target, so both unique keys, `name_realm` and `name_realm_key`, are covered) makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
 
 [Full discussion -> #2029](https://github.com/katogaming88/WGA-Raid-Hub/issues/2029).
+
+## #2031 -- The Sandbox's fake raiders wear gear, some with missing or low enchants and gems
+
+Shipped: `20261205223645_sandbox_fake_gear.sql`.
+
+**Copied from real raiders, then set on purpose** (Kat, 2026-12-05: examples of missing enchants and low enchants and gems). Each fake raider #2029 added takes the equipped gear of real raiders of the same class on other teams, the same spec first and then the one with the most enchanted pieces, so items, item levels, tracks, bonus ids and crafted pieces are real ones. Three specs have no real match (Brewmaster, Fury, Affliction) and take another spec of the class. Every enchant and gem is then brought up to the season's best: one that already is stays (a death knight runeforge counts, as the audit counts it), any other becomes the top-rank enchant real raiders of the class wear most on that slot (so a mage doesn't wear the strength weapon enchant), a gem below the top rank becomes the most worn top-rank one, and a raider with no epic gem gets one. Then a fixed list puts the problems on named raiders: missing enchants (one slot, two, or all of Brightoath's), enchants below the top rank, an old-expansion enchant (7364 on a chest, 6643 on a weapon, neither a death knight runeforge), plain gems below the top rank (the epic one stays, so only Quietstep has none), an empty socket (the last socket, so the epic gem stays), and no epic gem. A low enchant is the lower rank of the same enchant. Six stay clean.
+
+**Nothing marked received, no slot empty.** A piece on the fake raider's own wishlist, or a tier piece of a wishlisted token, is never copied, since `mark_equipped_bis_received()` would otherwise file it as received from the gear sync. That slot comes from the next raider of the class instead, or, where every one of them wears the wishlisted piece (a tier piece, mostly), from a raider of the same armor type. Slots go in groups (both weapons, both rings, both trinkets) so a pair never comes from two people. The tier piece count is then counted from what they wear, as the priority page counts it, not copied, since a copied count would include pieces left out.
+
+**It stays.** The gear read leaves the realm Sandbox out since #2029, so nothing overwrites or removes it. Only a fake raider with no gear is given any, so a second run changes nothing, and nothing happens without a Sandbox team.
+
+[Full discussion -> #2031](https://github.com/katogaming88/WGA-Raid-Hub/issues/2031).

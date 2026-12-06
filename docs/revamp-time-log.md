@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 96 h 0 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 96 h 39 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **271 h 39 m** |             |
+| **All revamp work**                | **272 h 18 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 6 m | ~12 h 40 m |
+| The guild test | Phase 2 | 45 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1066,6 +1066,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 8:32-8:37 PM | #2008: `import_rclc_loot()` leaves out an entry it can't read (an itemID too big, a bonus count that isn't a number) as `unreadable`, counted in `skipped_unreadable`; a huge bonus id ignored and a huge bonus count no longer overflows; RLS tests; Loot Import's summary and skipped list name it; decision log, stamp 3.350.0, changelog, these rows | Phase 2: Before the new site goes live / Addon and Sync for cutover (#2008) | 5 m | build | 55,806 | Tokens to this row; PR, reviews and merge not yet counted |
 | 8:37-9:09 PM, 9:30-9:34 PM | #2008 finished: PR #2028 and its screenshot, uploaded on Kat's ask; CodeRabbit's refusal test (another team's officer, a signed-out caller); the fresh-agent migration review (changes needed: `\d` matching full-width digits, numbers past `numeric`'s limit), fixed with `[0-9]` and a length cap; its second pass (approve with notes) and both notes fixed; the prod backup put back; Kat's merge, cleanup, #1487 (the Addon and Sync app: before go-live area dropped) | Phase 2: Before the new site goes live / Addon and Sync for cutover (#2008) | 36 m | build, Kat review | 83,139 | |
 | 9:35-9:41 PM | #2029: Kat's ask for 20 fake players on the Sandbox and her pick of a migration over hand-added Members; the Sandbox read on prod (read only); #2029 filed; a migration adding 20 unclaimed characters (2 tanks, 4 healers, 7 melee, 7 ranged) on the made-up realm Sandbox, tried twice in a rolled-back transaction on the local prod copy (20, then 0); decision log, stamp, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2029) | 6 m | build, Kat decision | 28,632 | Tokens to this row; PR, review and merge not yet counted |
+| 9:41-10:08 PM, 10:29-10:34 PM | #2029 finished: PR #2030; CodeRabbit's review limit reached, so the fresh-agent migration review ran straight away (approve with notes) and its fixes (join date on the season's first day, on conflict covering both keys, the docs, the time-log row stuck to another); Kat's two picks: the gear read leaves the realm Sandbox out (`realCharacters()`, a Deno test) and five BiS wishlist picks each; the second review (approve with notes, priority lists them); stamp 3.351.0; Kat's merge, cleanup | Phase 2: Before the new site goes live / The guild test (#2029) | 32 m | build, Kat decisions and review | 84,106 | |
+| 10:35-10:42 PM | #2031: Kat's ask for gear with example problems; #2031 filed; a migration copying each fake raider's gear from a real raider of the class, reset to the season's best, then 14 set problems (missing, low and old enchants, low gems, an empty socket, no epic gem) and six clean; two rolled-back runs on the local prod copy found the old-enchant fallback empty, an empty socket taking the epic gem and four tier pieces filed as received, all fixed; decision log, stamp 3.352.0, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2031) | 7 m | build | 49,014 | Tokens to this row; PR, review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
