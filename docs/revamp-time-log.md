@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 94 h 3 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 94 h 40 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **269 h 42 m** |             |
+| **All revamp work**                | **270 h 19 m** |             |
 
 ### By area
 
@@ -35,7 +35,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 7 h 31 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
-| Calendar | Phase 2 | 10 m | ~2 h 20 m |
+| Calendar | Phase 2 | 47 m | ~2 h 20 m |
 | The guild test | Phase 2 | 0 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
@@ -1060,6 +1060,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 5:59-6:10 PM | #2022: `set_team_officer_bios()` and `team_boss_setups()` ask the team's permissions (`promote_assistants`, `edit_schedule`), so a guild Admin running We Go Forever saves its bios and reads its setups; RLS tests; the T6 invariant's sample check; docs, stamp 3.347.0; PR | Phase 2: Before the new site goes live / WoW: Forever (#2022) | 11 m | build | 29,359 | Tokens to this row; CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
 | 6:40-6:45 PM, 7:05-7:06 PM | #2022 finished: CodeRabbit's two test fixes on #2025, the fresh-agent review (OK) and its Assistants note, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / WoW: Forever (#2022) | 6 m | build, Kat (one merge) | 28,748 | |
 | 7:07-7:17 PM | #2017: Boss groups' Needs a look says in one line which bosses are short, or that every boss is, reusing Boss lineup's line; tests; stamp 3.348.0; PR | Phase 2: Before the new site goes live / Calendar (#2017) | 10 m | build | 253,339 | Tokens to this row; Kat's review not yet counted |
+| 7:17-7:35 PM | #2017 finished: Kat's pick to move Boss groups' Needs a look above the grid, built and tested; the screenshot with names replaced locally, uploaded on Kat's ask; Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / Calendar (#2017) | 18 m | build, Kat (one pick, one merge) | 47,222 | |
+| 7:36-7:55 PM | #2018: Kat's two picks (three tabs on a raid night: Who's coming, This night's lineup, Usual groups; the old Boss groups address opens the next raid night's Usual groups, or Usual groups by itself when none is scheduled); Boss groups out of the Attendance menu, Help and its pictures moved, tests; stamp 3.349.0; PR | Phase 2: Before the new site goes live / Calendar (#2018) | 19 m | build, Kat (two picks) | 348,534 | Tokens to this row; Kat's review not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

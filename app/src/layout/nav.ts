@@ -55,7 +55,7 @@ export function navGroups(
     // Their people waiting on officers, the count beside it.
     myRecruitsWaiting?: number;
     // A team that keeps no attendance or loot (#2001, We Go Forever): its loot
-    // and attendance pages are left out. Boss groups stays: it is lineups.
+    // and attendance pages are left out.
     noLootOrAttendance?: boolean;
   }
 ): NavGroup[] {
@@ -274,8 +274,7 @@ function allMenu(
       count: attendanceWaiting,
       pages: [
         { label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting },
-        { label: 'Scores', to: `${o}/attendance/scores` },
-        { label: 'Boss groups', to: `${o}/groups` }
+        { label: 'Scores', to: `${o}/attendance/scores` }
       ]
     },
     {
@@ -355,7 +354,7 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reassign': 'Reassign loot',
   'officer/attendance': 'Manage attendance',
   'officer/attendance/scores': 'Attendance scores',
-  'officer/groups': 'Boss groups',
+  'officer/groups': 'Usual groups',
   'officer/reports/loot-fairness': 'Loot fairness',
   'officer/reports/bench-fairness': 'Bench fairness',
   'officer/reports/boss-lineups': 'Boss lineups',

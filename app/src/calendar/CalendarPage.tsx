@@ -49,6 +49,7 @@ import {
   type ScheduleRule
 } from './calendar';
 import { BossLineup } from './BossLineup';
+import { UsualGroups } from './BossGroupsPage';
 import { AddNightForm, CancelledNightCard, NightOfficerBar } from './NightOfficer';
 import { ScheduleEditor } from './ScheduleEditor';
 import { YourBosses } from './YourBosses';
@@ -70,11 +71,17 @@ export function CalendarPage() {
   const [params] = useSearchParams();
   const date = params.get('date');
   return isDateParam(date) ? (
-    <NightPage key={date} date={date} lineup={params.get('view') === 'lineup'} />
+    <NightPage key={date} date={date} view={viewOf(params.get('view'))} />
   ) : (
     <MonthPage month={params.get('month')} />
   );
 }
+
+// A raid night's tabs (#2018): who's coming, this night's lineup, and the
+// usual groups every night starts from.
+type NightTab = 'coming' | 'lineup' | 'groups';
+const viewOf = (v: string | null): NightTab => (v === 'lineup' || v === 'groups' ? v : 'coming');
+const viewParam = (view: NightTab) => (view === 'coming' ? '' : `&view=${view}`);
 
 // Who is reading, and what they may see and do.
 type Viewer = {
@@ -518,7 +525,7 @@ function Month({
 
 // A raid night
 
-function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
+function NightPage({ date, view }: { date: string; view: NightTab }) {
   const team = useTeam();
   const base = useCalendarBase();
   const day = new Date(`${date}T00:00:00`);
@@ -578,8 +585,8 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
           </p>
         </div>
         <nav className="night-nav" aria-label="Raid nights">
-          <NightStep base={base} date={previous} direction="previous" lineup={lineup} />
-          <NightStep base={base} date={next} direction="next" lineup={lineup} />
+          <NightStep base={base} date={previous} direction="previous" view={view} />
+          <NightStep base={base} date={next} direction="next" view={view} />
         </nav>
       </div>
 
@@ -607,7 +614,7 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
           return (
             <>
               {changesSchedule && <NightOfficerBar night={night} teamMemberId={viewer.teamMemberId} />}
-              <Night night={night} viewer={viewer} players={players} answers={rows} lineup={lineup} />
+              <Night night={night} viewer={viewer} players={players} answers={rows} view={view} />
             </>
           );
         }}
@@ -616,18 +623,18 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
   );
 }
 
-// Stepping to another night keeps the view: from the boss lineup, the next
-// night's boss lineup.
+// Stepping to another night keeps the tab: from the lineup, the next night's
+// lineup.
 function NightStep({
   base,
   date,
   direction,
-  lineup
+  view
 }: {
   base: string;
   date: string | null;
   direction: 'previous' | 'next';
-  lineup: boolean;
+  view: NightTab;
 }) {
   const icon = <Icon name={direction === 'previous' ? 'chevronLeft' : 'chevronRight'} />;
   const word = direction === 'previous' ? 'Previous' : 'Next';
@@ -645,7 +652,7 @@ function NightStep({
       {direction === 'previous' && <span className="night-step-date">{shortDay(date)}</span>}
       <Link
         className="button icon-only"
-        to={`${base}?date=${date}${lineup ? '&view=lineup' : ''}`}
+        to={`${base}?date=${date}${viewParam(view)}`}
         aria-label={`${word} raid night: ${shortDay(date)}`}
       >
         {icon}
@@ -660,13 +667,13 @@ function Night({
   viewer,
   players,
   answers,
-  lineup
+  view
 }: {
   night: RaidNight;
   viewer: Viewer;
   players: PlayerRow[];
   answers: Answer[];
-  lineup: boolean;
+  view: NightTab;
 }) {
   const touch = useTouchScreen();
   const base = useCalendarBase();
@@ -678,19 +685,30 @@ function Night({
   // it read-only. A WoW: Forever night has no lineup yet (Kat, 2026-12-05):
   // its bosses aren't the retail ones the lineup lists.
   const forever = useTeam().game === 'forever';
+  // Usual groups (#2018): for whoever may see Boss groups; anyone else opening
+  // its address gets Who's coming.
+  const seesGroups = usePageCan().can('viewGroups');
+  const tab = view === 'groups' && !seesGroups ? 'coming' : view;
   if ((viewer.officer || viewer.me) && !forever) {
     return (
       <>
         <nav className="night-tabs" aria-label="Night views">
-          <Link to={`${base}?date=${night.date}`} aria-current={lineup ? undefined : 'page'}>
+          <Link to={`${base}?date=${night.date}`} aria-current={tab === 'coming' ? 'page' : undefined}>
             Who’s coming
           </Link>
-          <Link to={`${base}?date=${night.date}&view=lineup`} aria-current={lineup ? 'page' : undefined}>
-            Boss lineup
+          <Link to={`${base}?date=${night.date}&view=lineup`} aria-current={tab === 'lineup' ? 'page' : undefined}>
+            This night’s lineup
           </Link>
+          {seesGroups && (
+            <Link to={`${base}?date=${night.date}&view=groups`} aria-current={tab === 'groups' ? 'page' : undefined}>
+              Usual groups
+            </Link>
+          )}
         </nav>
-        {lineup ? (
+        {tab === 'lineup' ? (
           <BossLineup night={night} players={players} answers={answers} canEdit={viewer.officer} />
+        ) : tab === 'groups' ? (
+          <UsualGroups />
         ) : (
           <Coming night={night} viewer={viewer} players={players} answers={answers} officerTools={officerTools} />
         )}

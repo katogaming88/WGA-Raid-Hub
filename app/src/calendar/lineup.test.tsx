@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
@@ -599,6 +599,8 @@ type Setup = {
   }[];
   raiderOrder?: { player_id: number; role: string; position: number }[];
   players?: PlayerRow[];
+  // The weekly nights' weekdays; none set is Tuesday and Thursday.
+  weekdays?: number[];
   // The weekly nights' difficulty (#1688); none reads as Mythic.
   difficulty?: string;
   rpc?: (name: string, args: Record<string, unknown>) => { data?: unknown; error?: { message: string } } | undefined;
@@ -629,7 +631,7 @@ function handlers(person: ReturnType<typeof who>, setup: Setup = PLANNED): FakeH
   const base = seededHandlers();
   const tables: Record<string, (read: Read) => unknown> = {
     raid_schedule: () =>
-      [2, 4].map((weekday) => ({
+      (setup.weekdays ?? [2, 4]).map((weekday) => ({
         weekday,
         start_time: '21:00:00',
         duration_minutes: 180,
@@ -699,7 +701,7 @@ describe('the boss lineup tab', () => {
   it('shows a raider the same grid, read-only (#1681)', async () => {
     renderApp(LINEUP, handlers(who('raider')));
     const g = await grid();
-    expect(screen.getByRole('link', { name: 'Boss lineup' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'This night’s lineup' })).toHaveAttribute('aria-current', 'page');
     expect(g.getByText("Ana, Nek'zali the Soulcoiler: in")).toBeInTheDocument();
     expect(g.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save…' })).not.toBeInTheDocument();
@@ -724,7 +726,7 @@ describe('the boss lineup tab', () => {
 
   it('opens from the night page for an officer, and stepping nights keeps it open', async () => {
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer')));
-    const tab = await screen.findByRole('link', { name: 'Boss lineup' });
+    const tab = await screen.findByRole('link', { name: 'This night’s lineup' });
     expect(tab).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-14&view=lineup');
     expect(screen.getByRole('link', { name: 'Who’s coming' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /^Next raid night/ })).toHaveAttribute(
@@ -1479,6 +1481,24 @@ describe('the boss groups page', () => {
     expect(screen.queryByRole('link', { name: 'Boss groups' })).not.toBeInTheDocument();
   });
 
+  it('is a raid night’s Usual groups tab, for officers only (#2018)', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer'), GROUPED));
+    const tab = await screen.findByRole('link', { name: 'Usual groups' });
+    expect(tab).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-14&view=groups');
+    cleanup();
+    // A raider gets no tab, and its address shows Who's coming.
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14&view=groups', handlers(who('raider'), GROUPED));
+    expect(await screen.findByRole('link', { name: 'Who’s coming' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.queryByRole('link', { name: 'Usual groups' })).not.toBeInTheDocument();
+  });
+
+  it('shows the usual groups by themselves when no raid night is scheduled (#2018)', async () => {
+    renderApp(GROUPS, handlers(who('officer'), { ...GROUPED, weekdays: [] }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Usual groups' })).toBeInTheDocument();
+    expect(screen.getByText(/No raid night is scheduled in the next two months/)).toBeInTheDocument();
+    expect(await groupsGrid()).toBeTruthy();
+  });
+
   it('shows a guild Admin on another team the groups with no way to change them (#1703)', async () => {
     const readOnly: Setup = {
       ...GROUPED,
@@ -1543,7 +1563,9 @@ describe('the boss groups page', () => {
   it('shows the usual groups with the checks and what saving changes', async () => {
     renderApp(GROUPS, handlers(who('officer'), GROUPED));
     const g = await groupsGrid();
-    expect(screen.getByRole('link', { name: 'Boss groups' })).toHaveAttribute('aria-current', 'page');
+    // The old address lands on the next raid night's Usual groups tab (#2018).
+    expect(screen.getByRole('link', { name: 'Usual groups' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'This night’s lineup' })).toBeInTheDocument();
     expect(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in the group" })).toBeInTheDocument();
     expect(g.getByRole('button', { name: 'Cy, Sszorak: not in the group' })).toBeInTheDocument();
     expect(g.getByText('In no group')).toBeInTheDocument();

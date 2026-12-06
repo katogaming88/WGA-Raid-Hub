@@ -762,11 +762,11 @@ const CAL_OWN_BOSSES = {
   sentinel: 'main:has(.your-boss)'
 };
 
-// The Boss groups page (#1216): the same raids and groups, with one cell
-// changed and not saved yet in the clicked state.
+// Usual groups (#1216; a night's tab since #2018): the same raids and groups,
+// with one cell changed and not saved yet in the clicked state.
 const BOSS_GROUPS = {
   ...CAL_LINEUP,
-  path: '/g/wga/t/phoenix/officer/groups',
+  path: `/g/wga/t/phoenix/calendar?date=${CAL_NIGHT}&view=groups`,
   sentinel: 'main:has(.blg-cell)'
 };
 
@@ -3257,7 +3257,7 @@ const HELP_SHOT_STATES = {
   },
   lineup: {
     state: CAL_LINEUP,
-    markers: [null, 'role=link[name="Boss lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save…"]'],
+    markers: [null, 'role=link[name="This night’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save…"]'],
     frame: 'main .night-tabs',
     viewport: { width: 700, height: 900 }
   },
@@ -3333,7 +3333,6 @@ const HELP_MENU_SHOTS = {
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
   calendar: { state: CAL_MONTH, item: '.sidebar >> role=link[name="Calendar"]' },
-  'officer-boss-groups': { state: BOSS_GROUPS, item: '.sidebar >> role=link[name="Boss groups"]' },
   'officer-manage': { state: ATTENDANCE_MANAGE, item: '.sidebar >> role=link[name="Manage"]' },
   // The team picker open, as a guild officer sees it (#1644).
   'new-team': {
