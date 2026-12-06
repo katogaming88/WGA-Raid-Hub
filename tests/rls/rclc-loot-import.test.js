@@ -11,7 +11,15 @@
 // tests/rls/promotion.test.js uses, since writes never commit across
 // separate pool connections here.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn as withSharedTxn, seedPlayer, OFFICER_T1, TEAM_LEADER_T1, RAIDER_T1 } from './helpers.js';
+import {
+  pool,
+  withTxn as withSharedTxn,
+  seedPlayer,
+  OFFICER_T1,
+  OFFICER_T2,
+  TEAM_LEADER_T1,
+  RAIDER_T1
+} from './helpers.js';
 
 // Seeded rows this file leans on (supabase/seed.sql): item 1 is
 // 'Seed Test Staff' (wow_item_id 100001). The player the rows name is the
@@ -38,9 +46,9 @@ function row(overrides) {
 // (authenticated), then restores postgres. The character the rows name is
 // minted first, as postgres, so the import resolves it by name.
 async function withTxn(fn) {
-  return withSharedTxn(async ({ q, asUser }) => {
+  return withSharedTxn(async ({ q, asUser, asAnon }) => {
     await seedPlayer(q, { teamId: 1, nameRealm: IMPORT_PLAYER_NAME });
-    return fn(q, asUser);
+    return fn(q, asUser, asAnon);
   });
 }
 
@@ -410,6 +418,20 @@ describe('import_rclc_loot general behavior', () => {
   it('rejects a raider (not officer/team leader)', async () => {
     await withTxn(async (q, asRole) => {
       await expect(importAs(asRole, RAIDER_T1, [row({ id: 'raider-blocked' })])).rejects.toThrow(/not authorized/i);
+    });
+  });
+
+  it('refuses another team’s officer and a signed-out caller, and saves neither', async () => {
+    await withTxn(async (q, asRole, asAnon) => {
+      await expect(importAs(asRole, OFFICER_T2, [row({ id: 'other-team' })])).rejects.toThrow(/not authorized/i);
+      await expect(
+        asAnon('select public.import_rclc_loot(1, $1, $2::jsonb) as result', [
+          'MID1',
+          JSON.stringify([row({ id: 'signed-out' })])
+        ])
+      ).rejects.toThrow(/permission denied/i);
+      const saved = await q(`select rclc_id from public.rclc_loot where rclc_id in ('other-team', 'signed-out')`);
+      expect(saved.rows).toEqual([]);
     });
   });
 
