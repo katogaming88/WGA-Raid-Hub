@@ -422,3 +422,51 @@ describe('import_rclc_loot general behavior', () => {
 });
 
 afterAll(() => pool.end());
+
+// #2008: an entry that can't be read is left out on its own, and the rest of
+// the upload still goes in.
+describe('import_rclc_loot unreadable entries (#2008)', () => {
+  // An itemString with the given bonus count (its 14th part) and bonus ids.
+  const itemString = (count, ...bonus) =>
+    ['item', SEED_ITEM_WOW_ID, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 3, count, ...bonus].join(':');
+
+  it('leaves out an itemID too big for an integer, and adds the rest', async () => {
+    await withTxn(async (q, asRole) => {
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'huge-id', itemID: '99999999999', itemName: 'Broken' }),
+        row({ id: 'fine-1' })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 1, skipped_unreadable: 1, skipped_duplicate: 0 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([['Broken', 'unreadable']]);
+      const kept = await q(`select rclc_id from public.rclc_loot where rclc_id in ('huge-id', 'fine-1')`);
+      expect(kept.rows).toEqual([{ rclc_id: 'fine-1' }]);
+    });
+  });
+
+  it('leaves out a bonus count that is not a whole number or too big, and reads the odd but readable ones', async () => {
+    await withTxn(async (q, asRole) => {
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'word-count', itemName: 'Word count', itemString: itemString('x', 12841) }),
+        row({ id: 'huge-count', itemName: 'Huge count', itemString: itemString('99999999999', 12841) }),
+        // A count far past the parts that follow, and a bonus id too big for
+        // an integer: read, the track from the instance or the other bonus id.
+        row({ id: 'long-count', itemString: itemString(2147483647, 12841) }),
+        row({ id: 'huge-bonus', itemString: itemString(2, '99999999999', 12849) })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 2 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
+        ['Word count', 'unreadable'],
+        ['Huge count', 'unreadable']
+      ]);
+      const kept = await q(
+        `select rclc_id, track from public.rclc_loot where rclc_id in ('long-count', 'huge-bonus') order by rclc_id`
+      );
+      expect(kept.rows).toEqual([
+        { rclc_id: 'huge-bonus', track: 'Myth' },
+        { rclc_id: 'long-count', track: 'Hero' }
+      ]);
+    });
+  });
+});

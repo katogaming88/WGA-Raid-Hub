@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.350.0] - 2026-12-05
+
+### Backend
+
+- One RCLootCouncil entry that can't be read no longer fails the whole upload (#2008, `20261205203254_skip_unreadable_rclc_entry.sql`). An itemID too big for a number, or an item link whose bonus count isn't a number, is left out as `unreadable` and counted in the new `skipped_unreadable`, and the rest of the night still goes in. This covers the Loot Import paste, the officer upload and the Sync app, which all run `import_rclc_loot()`. A bonus id too big for a number is ignored, and a huge bonus count no longer overflows.
+
+### Project
+
+- Loot Import says how many entries it left out because they couldn't be read, and lists them under "Couldn't be read (a broken item link)" (#2008).
+- RLS tests for #2008 in `rclc-loot-import.test.js` (an itemID too big, a bonus count that is a word or too big, and odd links that still read), and the app's import summary and skipped-list tests.
+- Time log rows: the end of #2018, and #2008.
+
 ## [3.349.0] - 2026-12-05
 
 ### Project
