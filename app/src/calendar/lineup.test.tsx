@@ -701,7 +701,7 @@ describe('the boss lineup tab', () => {
   it('shows a raider the same grid, read-only (#1681)', async () => {
     renderApp(LINEUP, handlers(who('raider')));
     const g = await grid();
-    expect(screen.getByRole('link', { name: 'This night’s lineup' })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByRole('link', { name: 'Tonight’s lineup' })).toHaveAttribute('aria-current', 'page');
     expect(g.getByText("Ana, Nek'zali the Soulcoiler: in")).toBeInTheDocument();
     expect(g.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Save…' })).not.toBeInTheDocument();
@@ -726,7 +726,7 @@ describe('the boss lineup tab', () => {
 
   it('opens from the night page for an officer, and stepping nights keeps it open', async () => {
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer')));
-    const tab = await screen.findByRole('link', { name: 'This night’s lineup' });
+    const tab = await screen.findByRole('link', { name: 'Tonight’s lineup' });
     expect(tab).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-14&view=lineup');
     expect(screen.getByRole('link', { name: 'Who’s coming' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByRole('link', { name: /^Next raid night/ })).toHaveAttribute(
@@ -1565,7 +1565,7 @@ describe('the boss groups page', () => {
     const g = await groupsGrid();
     // The old address lands on the next raid night's Usual groups tab (#2018).
     expect(screen.getByRole('link', { name: 'Usual groups' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'This night’s lineup' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Tonight’s lineup' })).toBeInTheDocument();
     expect(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in the group" })).toBeInTheDocument();
     expect(g.getByRole('button', { name: 'Cy, Sszorak: not in the group' })).toBeInTheDocument();
     expect(g.getByText('In no group')).toBeInTheDocument();

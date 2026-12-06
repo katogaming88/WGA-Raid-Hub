@@ -77,7 +77,7 @@ export function CalendarPage() {
   );
 }
 
-// A raid night's tabs (#2018): who's coming, this night's lineup, and the
+// A raid night's tabs (#2018): who's coming, tonight's lineup, and the
 // usual groups every night starts from.
 type NightTab = 'coming' | 'lineup' | 'groups';
 const viewOf = (v: string | null): NightTab => (v === 'lineup' || v === 'groups' ? v : 'coming');
@@ -697,7 +697,7 @@ function Night({
             Who’s coming
           </Link>
           <Link to={`${base}?date=${night.date}&view=lineup`} aria-current={tab === 'lineup' ? 'page' : undefined}>
-            This night’s lineup
+            Tonight’s lineup
           </Link>
           {seesGroups && (
             <Link to={`${base}?date=${night.date}&view=groups`} aria-current={tab === 'groups' ? 'page' : undefined}>

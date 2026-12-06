@@ -3257,7 +3257,7 @@ const HELP_SHOT_STATES = {
   },
   lineup: {
     state: CAL_LINEUP,
-    markers: [null, 'role=link[name="This night’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save…"]'],
+    markers: [null, 'role=link[name="Tonight’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save…"]'],
     frame: 'main .night-tabs',
     viewport: { width: 700, height: 900 }
   },

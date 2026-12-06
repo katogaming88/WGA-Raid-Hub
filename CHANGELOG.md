@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- Boss groups and Boss lineup are one page (#2018). A raid night has three tabs: Who's coming, This night's lineup (was Boss lineup) and Usual groups (was Boss groups), the last for whoever could open Boss groups. Boss groups leaves the Attendance menu; its old address opens the next raid night's Usual groups, or Usual groups by itself when no night is scheduled in the next two months. The Help guide and its pictures point to the new tabs.
+- Boss groups and Boss lineup are one page (#2018). A raid night has three tabs: Who's coming, Tonight's lineup (was Boss lineup) and Usual groups (was Boss groups), the last for whoever could open Boss groups. Boss groups leaves the Attendance menu; its old address opens the next raid night's Usual groups, or Usual groups by itself when no night is scheduled in the next two months. The Help guide and its pictures point to the new tabs.
 - Tests for #2018 in `lineup.test.tsx` (the tab and who sees it, the old address, no night scheduled) and the browser tests' new names. The Help picture tests for attendance and officer-settings time out on `main` as well; not touched here.
 - Time log rows: the end of #2017, and #2018.
 
