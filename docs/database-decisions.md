@@ -4525,3 +4525,21 @@ Shipped: `20261205180017_admin_runs_open_roster_team.sql`.
 **`my_team_role()` is now called by no function**, only the `incoming_roster` view. The T6 invariant (no bare comparison of it) stays as a guard for the next one; its "at least one coalesced call" check became a check on a sample string, so the pattern still can't pass by matching nothing.
 
 [Full discussion -> #2022](https://github.com/katogaming88/WGA-Raid-Hub/issues/2022).
+
+## #2008 -- One unreadable RCLootCouncil entry no longer blocks the rest of an upload
+
+Shipped: `20261205203254_skip_unreadable_rclc_entry.sql`.
+
+**Left out on its own, reason `unreadable`.** `import_rclc_loot()` cast parts of an entry to integer, so one bad value failed the whole call: nothing from the night went in, nothing said which entry it was, and the Sync app would resend the same file every 15 minutes and fail every time. Now an itemID too big for an integer, or an itemString whose bonus count isn't a whole number that fits one, is left out with the other skipped entries and counted in a new `skipped_unreadable`. The Loot Import paste, `upload_rclc_loot()` and `sync_upload_loot()` all get it, since they run this function.
+
+**Two more casts made safe rather than refused.** A bonus id too big for an integer can't be a track id, so it is ignored, as a non-number one already was. A bonus count larger than the parts after it was compared as `14 + count`, which overflowed for a huge count; it is now compared as the parts left over.
+
+**Checked before any cast, by `case`.** SQL doesn't promise to read the two sides of an `and` in order, so each check is a `case` that only casts after the text has passed.
+
+**Digits are `[0-9]`, and a number is length-capped before its cast** (fresh-agent review). Under an ICU locale `\d` also matches other scripts' digits, such as a full-width `１`, which then fail the cast; and `numeric` refuses a string past 131072 digits. A full-width item id is now no id at all, so the item is found by its name, as any non-number id already was.
+
+**A bonus count of `-1`, or with a space in it, is now `unreadable` too.** Before, it went in with its track taken from the instance. A real link's count is a plain number, so this only catches damaged links.
+
+Found by the fresh-agent review of #2007. Real game links don't produce these; a hand-edited or damaged saved file can.
+
+[Full discussion -> #2008](https://github.com/katogaming88/WGA-Raid-Hub/issues/2008).

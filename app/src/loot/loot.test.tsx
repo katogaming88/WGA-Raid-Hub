@@ -46,6 +46,10 @@ describe('importSummary', () => {
     expect(importSummary({ inserted: 3, skipped_duplicate: 2, unresolved_item: 1 })).toBe(
       "Imported 3 new awards, skipped 2 already on file, 1 with an item the hub doesn't know."
     );
+    // #2008: an entry that can't be read is left out on its own.
+    expect(importSummary({ inserted: 4, skipped_unreadable: 1 })).toBe(
+      "Imported 4 new awards, left out 1 that couldn't be read."
+    );
   });
 });
 
@@ -151,6 +155,7 @@ describe('Import loot page', () => {
           skipped_duplicate: 1,
           skipped_not_raid_gear: 2,
           skipped_before_seasons: 0,
+          skipped_unreadable: 1,
           skipped: [
             {
               item: 'Cosmic Ritual Stone',
@@ -172,6 +177,13 @@ describe('Import loot page', () => {
               player: 'Aur-Illidan',
               date: '2026-09-02',
               reason: 'already_on_file'
+            },
+            {
+              item: 'Hand-edited Link',
+              boss: 'Ula’tek',
+              player: 'Aur-Illidan',
+              date: '2026-09-02',
+              reason: 'unreadable'
             }
           ]
         }
@@ -182,14 +194,20 @@ describe('Import loot page', () => {
     await userEvent.paste(JSON.stringify([{ id: '1', player: 'Katorri-Stormrage', instance: 'Raid-Heroic' }]));
     await userEvent.click(screen.getByRole('button', { name: 'Import' }));
     expect(
-      await screen.findAllByText("Imported 1 new award, skipped 1 already on file, left out 2 that aren't raid gear.", {
-        exact: false
-      })
+      await screen.findAllByText(
+        "Imported 1 new award, skipped 1 already on file, left out 2 that aren't raid gear, left out 1 that couldn't be read.",
+        {
+          exact: false
+        }
+      )
     ).not.toHaveLength(0);
     const notGear = screen.getByText('Not raid gear (toys, decor, recipes, dungeon drops)').closest('details')!;
     expect(notGear).toHaveTextContent('(2)');
     expect(notGear).toHaveTextContent('Cosmic Ritual Stone – Scourgelord Tyrannus, Katorri, Sep 1');
     expect(screen.getByText('Already on file').closest('details')).toHaveTextContent('Seed Staff');
+    expect(screen.getByText("Couldn't be read (a broken item link)").closest('details')).toHaveTextContent(
+      'Hand-edited Link'
+    );
     expect(screen.queryByText('From before the first season')).not.toBeInTheDocument();
   });
 

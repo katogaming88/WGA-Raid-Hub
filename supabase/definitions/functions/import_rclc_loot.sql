@@ -38,6 +38,7 @@ declare
   v_before_seasons integer := 0;
   v_not_raid_gear integer := 0;
   v_unresolved_item integer := 0;
+  v_unreadable integer := 0;
   v_skipped_rows jsonb := '[]'::jsonb;
   v_detail text;
   -- Season MID2 raid gear track bonus IDs -- see 20260829200033's header comment.
@@ -87,6 +88,22 @@ begin
       v_reason := 'before_seasons';
     end if;
 
+    -- An entry that can't be read is left out on its own (#2008), before
+    -- anything below casts it: an itemID too big for an integer, or a bonus
+    -- count that isn't a whole number that fits one.
+    v_item_string := coalesce(v_row->>'itemString', '');
+    v_string_parts := string_to_array(v_item_string, ':');
+    if v_reason is null and (
+      case when (v_row->>'itemID') !~ '^[0-9]+$' then false
+           when (v_row->>'itemID') !~ '^0*[0-9]{1,10}$' then true
+           else (v_row->>'itemID')::bigint > 2147483647 end
+      or case when coalesce(array_length(v_string_parts, 1), 0) < 14 or v_string_parts[14] = '' then false
+              when v_string_parts[14] !~ '^0*[0-9]{1,10}$' then true
+              else v_string_parts[14]::bigint > 2147483647 end
+    ) then
+      v_reason := 'unreadable';
+    end if;
+
     -- Item: wow_item_id first (RCLC provides itemID directly and it's
     -- unambiguous), item name as fallback. Left null, not auto-created, when
     -- neither resolves -- a genuinely unresolved item means the season's Item
@@ -94,7 +111,7 @@ begin
     -- row (see docs/database-decisions.md).
     v_item_id := null;
     if v_reason is null then
-      if (v_row->>'itemID') is not null and (v_row->>'itemID') ~ '^\d+$' then
+      if (v_row->>'itemID') is not null and (v_row->>'itemID') ~ '^[0-9]+$' then
         select id into v_item_id from public.items
          where wow_item_id = (v_row->>'itemID')::integer
          order by id limit 1;
@@ -171,16 +188,17 @@ begin
       -- inherit the previous row's.
       v_track_from_bonus := null;
       v_bonus_ids := null;
-      v_item_string := coalesce(v_row->>'itemString', '');
+      -- v_item_string and v_string_parts were set and checked above (#2008).
       if v_item_string <> '' then
-        v_string_parts := string_to_array(v_item_string, ':');
         if array_length(v_string_parts, 1) >= 14 then
           v_num_bonus := nullif(v_string_parts[14], '')::integer;
+          -- Compared as parts left over, so a huge count can't overflow.
           if v_num_bonus is not null and v_num_bonus > 0
-             and array_length(v_string_parts, 1) >= 14 + v_num_bonus then
+             and array_length(v_string_parts, 1) - 14 >= v_num_bonus then
+            -- A bonus id too big for an integer is no track id: ignored.
             select array_agg(x::integer) into v_bonus_ids
               from unnest(v_string_parts[15 : 14 + v_num_bonus]) x
-             where x ~ '^\d+$';
+             where x ~ '^[0-9]{1,9}$';
           end if;
         end if;
       end if;
@@ -233,6 +251,8 @@ begin
         v_before_seasons := v_before_seasons + 1;
       elsif v_reason = 'not_raid_gear' then
         v_not_raid_gear := v_not_raid_gear + 1;
+      elsif v_reason = 'unreadable' then
+        v_unreadable := v_unreadable + 1;
       else
         v_skipped := v_skipped + 1;
       end if;
@@ -252,6 +272,7 @@ begin
     'skipped_before_seasons', v_before_seasons,
     'skipped_not_raid_gear', v_not_raid_gear,
     'unresolved_item', v_unresolved_item,
+    'skipped_unreadable', v_unreadable,
     'skipped', v_skipped_rows
   );
 end;
