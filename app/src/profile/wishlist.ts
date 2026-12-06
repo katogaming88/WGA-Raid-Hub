@@ -180,14 +180,13 @@ export const mainStatFor = (className: string | null, spec: string | null) =>
   (spec && SPEC_MAIN_STAT[spec]) || (className && CLASS_MAIN_STAT[className]) || null;
 
 // Whether a raid item drops in the season, by its raid: raid_zones.season
-// holds the season code (#933). With no raids set up for the season yet,
-// every raid item counts.
+// holds the season code (#933). A season with no raids set up yet has no raid
+// items, so an opened next season does not list the last season's.
 export function inSeasonZone(item: CatalogItem, seasonCode: string | null, zones: ZoneRow[]): boolean {
   // A dungeon or crafted item is in season where item_seasons lists it (#1166).
   if (offRaid(item)) return !!seasonCode && !!item.seasons?.includes(seasonCode);
   if (item.wcl_zone_id == null) return true;
-  const seasonZones = zones.filter((z) => z.season === seasonCode).map((z) => z.wcl_zone_id);
-  return seasonZones.length === 0 || seasonZones.includes(item.wcl_zone_id);
+  return zones.some((z) => z.season === seasonCode && z.wcl_zone_id === item.wcl_zone_id);
 }
 
 // The season the editor shows someone reading another raider's wishlist: the

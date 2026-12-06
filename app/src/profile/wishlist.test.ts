@@ -4,6 +4,7 @@ import type { SeasonWindow } from './profile';
 import {
   editorSeason,
   editorSlots,
+  inSeasonZone,
   ownWishlistSeason,
   picksInSeason,
   planMark,
@@ -75,6 +76,20 @@ const names = (slots: ReturnType<typeof editorSlots>, slot: string) =>
 // The season an officer pinned (Season View, a code since #933) or the team's
 // own. One value does both jobs since #936: it scopes the raid items by zone
 // and it stamps the row.
+describe('inSeasonZone', () => {
+  const zones = [
+    { wcl_zone_id: 46, season: 'MID1' },
+    { wcl_zone_id: 53, season: 'MID2' }
+  ];
+  it("counts a raid item only in its raid's season", () => {
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID2', zones)).toBe(true);
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID1', zones)).toBe(false);
+  });
+  it('lists no raid items for a season with no raids yet', () => {
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID3', zones)).toBe(false);
+  });
+});
+
 describe('editorSeason', () => {
   const team = { name: 'Midnight Season 1', code: 'MID1', start: null, end: null };
 
