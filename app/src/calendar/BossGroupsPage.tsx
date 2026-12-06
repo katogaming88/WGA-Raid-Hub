@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { Link, Navigate } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { Dialog } from '../components/Dialog';
 import { DataState } from '../components/DataState';
@@ -13,7 +13,7 @@ import { useClassSpecs } from '../characters/useMainSwaps';
 import { useRosterPlayers } from '../roster/useRoster';
 import { CellStyleChoice, RaidGrid, useCellStyleChoice } from './RaidGrid';
 import { useLeaveGuard } from './leaveGuard';
-import { shortDay, type RaidNight } from './calendar';
+import { firstOfMonth, lastOfMonth, nightsBetween, shortDay, type RaidNight } from './calendar';
 import {
   capLabel,
   changes,
@@ -58,6 +58,7 @@ import {
   useRaiderOrder,
   useSaveBossGroups,
   useSchedule,
+  useScheduleChanges,
   useSeasons,
   useSetEncounterCap,
   useSetLineupRoleTargets,
@@ -65,10 +66,47 @@ import {
   type SaveResult
 } from './useCalendar';
 
-// The officer's Boss groups page (#1216, board I of the boss lineup mockups):
-// the usual group for each boss of the season. Every raid night starts as a
-// copy of these, and a single night is changed on its Boss lineup tab.
+// Boss groups' old address (#2018): Default lineup is now a tab on a raid
+// night's page, so this sends officers to the next raid night's tab, which
+// keeps links and the Help guide working. With no raid night ahead it shows
+// Default lineup by itself and says why.
 export function BossGroupsPage() {
+  const team = useTeam();
+  const { guild } = useAddress();
+  const [today] = useState(() => new Date());
+  const from = isoDate(today);
+  const to = lastOfMonth(today.getFullYear(), today.getMonth() + 2);
+  const schedule = useSchedule(team.id);
+  const changes = useScheduleChanges(team.id, firstOfMonth(today.getFullYear(), today.getMonth()), to);
+  const found = bothQueries(schedule, changes);
+
+  return (
+    <DataState query={found} label="the raid schedule">
+      {([s, c]) => {
+        const next = nightsBetween(s.rules, c.changes, from, to, s.teamDefault, c.titles).nights[0]?.date;
+        return next ? (
+          <Navigate replace to={`/g/${guild.key}/t/${team.key}/calendar?date=${next}&view=groups`} />
+        ) : (
+          <section className="page boss-groups-page" aria-labelledby="page-title">
+            <div className="page-header">
+              <h1 id="page-title">Default lineup</h1>
+              <p className="text-muted page-subtitle">
+                No raid night is scheduled in the next two months, so here is the default lineup by itself. Once a night
+                is on the calendar, it lives on its page.
+              </p>
+            </div>
+            <UsualGroups />
+          </section>
+        );
+      }}
+    </DataState>
+  );
+}
+
+// Default lineup (#1216, a night's tab since #2018): the usual group for each
+// boss. Every raid night starts as a copy of these, and a single night is
+// changed on its own lineup tab.
+export function UsualGroups() {
   const team = useTeam();
   const touch = useTouchScreen();
   const [today] = useState(() => isoDate(new Date()));
@@ -84,20 +122,17 @@ export function BossGroupsPage() {
   );
 
   return (
-    <section className="page boss-groups-page" aria-labelledby="page-title">
-      <div className="page-header">
-        <h1 id="page-title">Boss groups</h1>
-        <p className="text-muted page-subtitle">
-          The usual group for each boss, one plan for Heroic (Normal uses it too) and one for Mythic. Every raid night
-          starts as a copy of the plan for its difficulty, and you change a single night on its Boss lineup tab. Bench
-          raiders start out on raid nights even if they’re in a group.
-        </p>
-      </div>
+    <>
+      <p className="text-muted usual-groups-intro">
+        The default lineup for each boss, one plan for Heroic (Normal uses it too) and one for Mythic. Every raid night
+        starts as a copy of the plan for its difficulty; change a single night on its lineup tab. Bench raiders start
+        out on raid nights even if they’re in a group.
+      </p>
       {touch ? (
         // Officer changes need a computer (Kat, 2026-09-16), like the boss lineup.
-        <p className="card calendar-note">The boss groups can be changed on a computer.</p>
+        <p className="card calendar-note">The default lineup can be changed on a computer.</p>
       ) : (
-        <DataState query={page} label="the boss groups">
+        <DataState query={page} label="the default lineup">
           {([[[[seasons, encounters], players], [groups, coming]], targets]) => (
             <Groups
               key={plan}
@@ -115,7 +150,7 @@ export function BossGroupsPage() {
           )}
         </DataState>
       )}
-    </section>
+    </>
   );
 }
 
@@ -227,7 +262,7 @@ function Groups({
       ? 'Someone else changed that group while you were editing, and saving yours would have undone theirs. Your other groups saved.'
       : barState === 'error'
         ? save.error!.message
-        : 'Saving changes the usual groups. Coming nights follow, except bosses an officer already saved for that night.';
+        : 'Saving changes the default lineup. Coming nights follow, except bosses an officer already saved for that night.';
 
   return (
     <div className="lineup">
@@ -323,12 +358,12 @@ function Groups({
 
       {unset && readOnly ? (
         <p className="card calendar-note">
-          No boss in {raid.name} has a usual {PLAN_LABELS[plan]} group yet.
+          No boss in {raid.name} has a default {PLAN_LABELS[plan]} group yet.
         </p>
       ) : unset ? (
         <section className="card lineup-empty" aria-labelledby="groups-empty-title">
           <h2 id="groups-empty-title">
-            No boss in {raid.name} has a usual {PLAN_LABELS[plan]} group yet.
+            No boss in {raid.name} has a default {PLAN_LABELS[plan]} group yet.
           </h2>
           <p className="text-muted">
             Start with everyone on the roster in (bench raiders out), take people out boss by boss, then press{' '}
@@ -526,14 +561,14 @@ function GroupsGrid({
                 <li>
                   <span className="lineup-gap-boss">Later nights</span>
                   <span className="text-muted lineup-gap-note">
-                    Not filled yet. They start from the groups as you save them here.
+                    Not filled yet. They start from the default lineup as you save it here.
                   </span>
                 </li>
               </ul>
             </>
           ) : (
             <p className="text-muted lineup-gap-note">
-              No coming night is filled yet. Each one starts from the groups about a week ahead.
+              No coming night is filled yet. Each one starts from the default lineup about a week ahead.
             </p>
           )}
         </section>

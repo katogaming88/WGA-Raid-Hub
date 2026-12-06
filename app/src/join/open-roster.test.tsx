@@ -119,14 +119,13 @@ describe('a team with no attendance or loot (#2001)', () => {
     }
   });
 
-  it('leaves loot and attendance out of the sidebar, keeping Boss groups', () => {
+  it('leaves loot and attendance out of the sidebar', () => {
     const groups = navGroups({ team: '/t', guild: '/g' }, { can: () => true, noLootOrAttendance: true });
     const labels = groups.flatMap((g) => g.items.flatMap((i) => [i.label, ...(i.pages ?? []).map((p) => p.label)]));
     expect(labels).not.toContain('Loot history');
     expect(labels).not.toContain('Loot');
     expect(labels).not.toContain('Manage');
     expect(labels).not.toContain('Scores');
-    expect(labels).toContain('Boss groups');
     expect(labels).toContain('Roster');
   });
 

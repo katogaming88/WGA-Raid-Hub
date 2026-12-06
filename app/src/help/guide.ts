@@ -42,7 +42,6 @@ export const MENUS = {
   calendar: 'Calendar in the sidebar',
   roster: 'Roster in the sidebar',
   'officer-settings': 'Settings in the sidebar’s Officer menu',
-  'officer-boss-groups': 'Boss groups under Attendance in the sidebar’s Officer menu',
   'officer-manage': 'Manage under Attendance in the sidebar’s Officer menu',
   'new-team': 'New team at the bottom of the team picker, open at the top of the sidebar'
 };
@@ -361,13 +360,14 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Plan who’s in for each boss',
     officers: true,
-    quick: 'Boss groups holds the usual group for each boss. Every raid night starts as a copy of it.',
-    place: { label: 'Boss groups', to: (b) => `${b.team}/officer/groups` },
-    picture: 'The Boss groups page: a cell in the grid and the Save groups button marked.',
+    quick:
+      'A raid night’s Default lineup tab holds the default lineup for each boss. Every raid night starts as a copy of it.',
+    place: { label: 'Default lineup', to: (b) => `${b.team}/officer/groups` },
+    picture: 'A raid night’s Default lineup tab: a cell in the grid and the Save groups button marked.',
     marked: [1, 2, 3],
-    menu: 'officer-boss-groups',
+    menu: 'calendar',
     steps: [
-      'In the Officer menu, open Attendance, then Boss groups. It needs a computer.',
+      'Open the Calendar, pick any raid night and choose the Default lineup tab. It needs a computer.',
       'Pick the plan at the top: Heroic (Normal nights use it too) or Mythic. Click a cell to put someone in a boss’s group or take them out, or click a name to do it for every boss at once. Needs a look lists anything short, such as a missing tank.',
       'Choose Save groups. Coming nights nobody has saved for those bosses follow the new groups.'
     ]
@@ -377,16 +377,16 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Swap people in and out for one night',
     officers: true,
-    quick: 'A raid night’s Boss lineup tab changes who’s in for each boss on that night only.',
+    quick: 'The Tonight’s lineup tab on a raid night changes who’s in for each boss on that night only.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
-    picture: 'A raid night’s Boss lineup tab: the tab, a cell in the grid and Save… marked.',
+    picture: 'The Tonight’s lineup tab on a raid night: the tab, a cell in the grid and Save… marked.',
     marked: [1, 2, 3, 4],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Choose the Boss lineup tab. It works on a phone too. Every night starts from the usual boss groups, however far out it is. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
+      'Choose the Tonight’s lineup tab. It works on a phone too. Every night starts from the default lineup, however far out it is. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
       'Click a cell to put someone in or sit them out for that boss. Click a name to do it for every boss. The ⇄ on a cell picks another of their characters or another spec for that boss. On a computer, drag a boss’s heading, or use its ‹ › arrows, to change the order you pull them in. Drag a raider’s name, or use its ▲ ▼ arrows, to move them up or down within their role; it saves at once for the whole team, and Sort A–Z in the role’s heading puts it back. The sliders button under a boss sets what it needs (tanks, healers, melee, ranged), saved at once for every night.',
-      'Choose Save…, then Just that night, or that night and every night after, which also makes it the usual group.'
+      'Choose Save…, then Just that night, or that night and every night after, which also makes it the default lineup.'
     ]
   },
   {

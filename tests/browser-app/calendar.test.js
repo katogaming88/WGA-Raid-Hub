@@ -472,7 +472,7 @@ describe('Calendar (new app): on a phone', () => {
       expect(await night.page.locator('.edit-button').count()).toBe(0);
       expect(await night.page.getByRole('button', { name: 'In for the week' }).count()).toBe(0);
       // The boss lineup is the exception (#1681): it opens on a phone too.
-      expect(await night.page.getByRole('link', { name: 'Boss lineup' }).count()).toBe(1);
+      expect(await night.page.getByRole('link', { name: 'Tonight’s lineup' }).count()).toBe(1);
     } finally {
       await night.context.close();
     }

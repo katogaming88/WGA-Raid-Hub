@@ -885,7 +885,7 @@ export function comingNights(rows: ComingBossRow[], bosses: LineupBoss[], change
         date,
         text: parts.length
           ? `${parts.join('; ')}. The rest follows the groups.`
-          : 'Filled from the groups; nobody has changed it yet.'
+          : 'Filled from the default lineup; nobody has changed it yet.'
       };
     }
     const touched = night.filter((r) => changed.includes(r.encounter_id));
@@ -954,10 +954,10 @@ export function yourBosses(
   const notFinal = !unsaved.length
     ? null
     : !done.length
-      ? 'From the usual groups; your officers haven’t finalized it yet.'
+      ? 'From the default lineup; your officers haven’t finalized it yet.'
       : unsaved.length <= done.length
-        ? `${joinNames(unsaved.map((b) => b.short))} ${unsaved.length === 1 ? 'is' : 'are'} from the usual groups and not final yet.`
-        : `${joinNames(done.map((b) => b.short))} ${done.length === 1 ? 'is' : 'are'} final; the rest are from the usual groups and not final yet.`;
+        ? `${joinNames(unsaved.map((b) => b.short))} ${unsaved.length === 1 ? 'is' : 'are'} from the default lineup and not final yet.`
+        : `${joinNames(done.map((b) => b.short))} ${done.length === 1 ? 'is' : 'are'} final; the rest are from the default lineup and not final yet.`;
   return { tiles, summary, notFinal };
 }
 

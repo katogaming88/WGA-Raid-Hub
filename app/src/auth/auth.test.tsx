@@ -99,7 +99,7 @@ describe('signed in', () => {
     expect(screen.getByRole('button', { name: 'Loot' })).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('gives a guild Admin on another team Attendance and Boss groups, read-only (#1703)', async () => {
+  it('gives a guild Admin on another team Attendance, read-only (#1703)', async () => {
     const base = signedIn(OFFICER, person('raider'));
     const admin: FakeHandlers = {
       ...base,
@@ -108,7 +108,7 @@ describe('signed in', () => {
     };
     renderApp('/g/wga/t/phoenix/officer/attendance', admin);
     await screen.findByRole('heading', { level: 1, name: 'Manage attendance' });
-    expect(screen.getByRole('link', { name: 'Boss groups' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Scores' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Refresh from WCL' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Commit Attendance Scores' })).not.toBeInTheDocument();
   });

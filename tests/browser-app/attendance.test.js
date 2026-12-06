@@ -231,7 +231,7 @@ describe('Attendance Manage (new app): a guild Admin on another team (#1703)', (
   it('reads the grid but cannot change it', async () => {
     const opened = await openApp(browser, server.port, { ...state(BASE, '.attend-grid-rows'), person: ADMIN });
     try {
-      await expect(opened.page.getByRole('link', { name: 'Boss groups' }).count()).resolves.toBe(1);
+      await expect(opened.page.getByRole('link', { name: 'Scores' }).count()).resolves.toBe(1);
       await expect(opened.page.getByRole('button', { name: 'Refresh now' }).count()).resolves.toBe(0);
       await expect(opened.page.getByRole('button', { name: /^Commit/ }).count()).resolves.toBe(0);
       // Nor the Needs a look list, which is for those who can set a status (#1846).

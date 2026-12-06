@@ -292,7 +292,7 @@ function Lineup({
     }
     return (
       <section className="card lineup-empty" aria-labelledby="lineup-empty-title">
-        <h2 id="lineup-empty-title">No boss has a usual {PLAN_LABELS[half]} group yet.</h2>
+        <h2 id="lineup-empty-title">No boss has a default {PLAN_LABELS[half]} group yet.</h2>
         <p className="text-muted">
           Start this night with everyone on the roster in (bench raiders out), set each boss the way you want, then save
           it for {day} and every night after. Every night after this one starts from those groups.
@@ -383,7 +383,7 @@ function Lineup({
         onSuccess: (r) =>
           settle(
             r,
-            `Saved to the usual groups, and ${shortDay(night.date)} too. Coming nights nobody has saved yet start this way now.`
+            `Saved to the default lineup, and ${shortDay(night.date)} too. Coming nights nobody has saved yet start this way now.`
           )
       }
     );
@@ -409,7 +409,7 @@ function Lineup({
     ? 'Not saved yet: every boss starts with everyone in.'
     : confirmed === live.length
       ? `Every boss is saved for ${shortDay(night.date)}.`
-      : `${confirmed} of ${plural(live.length, 'boss', 'bosses')} saved for ${shortDay(night.date)}; the rest follow their usual groups.`;
+      : `${confirmed} of ${plural(live.length, 'boss', 'bosses')} saved for ${shortDay(night.date)}; the rest follow the default lineup.`;
 
   const error = saveOrder.error ?? saveNight.error ?? saveGroups.error ?? skip.error;
   const barState = stale.length ? 'stale' : error ? 'error' : dirty ? 'dirty' : 'clean';
@@ -628,7 +628,7 @@ function Lineup({
               <input type="radio" name="lineup-scope" checked={scope === 'usual'} onChange={() => setScope('usual')} />
               <strong>{day} and every night after</strong>
               <span className="text-muted">
-                Also becomes the usual group. Nights an officer already saved keep their own lineup.
+                Also becomes the default lineup. Nights an officer already saved keep their own lineup.
                 {orderDirty && ' The pull order goes on every coming night, including ones already saved.'}
               </span>
             </label>
