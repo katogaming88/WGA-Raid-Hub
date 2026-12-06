@@ -12,10 +12,18 @@
 --   - an itemID too big for an integer
 --   - an itemString whose bonus count (its 14th part) isn't a whole number
 --     that fits an integer
+-- A bonus count of -1 or with a space in it, which went in before with the
+-- track taken from the instance, is now 'unreadable' too: a real link's count
+-- is a plain number.
 -- A bonus id too big for an integer can't be a track id, so it is ignored
 -- rather than failing, and a bonus count larger than the parts that follow it
--- no longer overflows. Each check is read before any cast, by case, since SQL
--- does not promise to read the two sides of an and in order.
+-- no longer overflows.
+--
+-- Digits are matched as [0-9], not \d: under an ICU locale \d also matches
+-- other scripts' digits (a full-width one), which then fail the cast. A
+-- number is length-capped before its cast, since numeric refuses past 131072
+-- digits. Each check is read before any cast, by case, since SQL does not
+-- promise to read the two sides of an and in order.
 --
 -- Everything else is unchanged. create or replace keeps the execute grants.
 
@@ -111,11 +119,12 @@ begin
     v_item_string := coalesce(v_row->>'itemString', '');
     v_string_parts := string_to_array(v_item_string, ':');
     if v_reason is null and (
-      case when (v_row->>'itemID') ~ '^\d+$'
-           then (v_row->>'itemID')::numeric > 2147483647 else false end
+      case when (v_row->>'itemID') !~ '^[0-9]+$' then false
+           when (v_row->>'itemID') !~ '^0*[0-9]{1,10}$' then true
+           else (v_row->>'itemID')::bigint > 2147483647 end
       or case when coalesce(array_length(v_string_parts, 1), 0) < 14 or v_string_parts[14] = '' then false
-              when v_string_parts[14] !~ '^\d+$' then true
-              else v_string_parts[14]::numeric > 2147483647 end
+              when v_string_parts[14] !~ '^0*[0-9]{1,10}$' then true
+              else v_string_parts[14]::bigint > 2147483647 end
     ) then
       v_reason := 'unreadable';
     end if;
@@ -127,7 +136,7 @@ begin
     -- row (see docs/database-decisions.md).
     v_item_id := null;
     if v_reason is null then
-      if (v_row->>'itemID') is not null and (v_row->>'itemID') ~ '^\d+$' then
+      if (v_row->>'itemID') is not null and (v_row->>'itemID') ~ '^[0-9]+$' then
         select id into v_item_id from public.items
          where wow_item_id = (v_row->>'itemID')::integer
          order by id limit 1;
@@ -214,7 +223,7 @@ begin
             -- A bonus id too big for an integer is no track id: ignored.
             select array_agg(x::integer) into v_bonus_ids
               from unnest(v_string_parts[15 : 14 + v_num_bonus]) x
-             where x ~ '^\d{1,9}$';
+             where x ~ '^[0-9]{1,9}$';
           end if;
         end if;
       end if;

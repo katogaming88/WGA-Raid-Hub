@@ -443,8 +443,6 @@ describe('import_rclc_loot general behavior', () => {
   });
 });
 
-afterAll(() => pool.end());
-
 // #2008: an entry that can't be read is left out on its own, and the rest of
 // the upload still goes in.
 describe('import_rclc_loot unreadable entries (#2008)', () => {
@@ -456,11 +454,17 @@ describe('import_rclc_loot unreadable entries (#2008)', () => {
     await withTxn(async (q, asRole) => {
       const res = await importAs(asRole, OFFICER_T1, [
         row({ id: 'huge-id', itemID: '99999999999', itemName: 'Broken' }),
+        row({ id: 'endless-id', itemID: '9'.repeat(140000), itemName: 'Endless' }),
+        // A full-width digit is no item id: found by its name, as any other.
+        row({ id: 'wide-id', itemID: '１00001', time: '23:00:00' }),
         row({ id: 'fine-1' })
       ]);
       const result = res.rows[0].result;
-      expect(result).toMatchObject({ inserted: 1, skipped_unreadable: 1, skipped_duplicate: 0 });
-      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([['Broken', 'unreadable']]);
+      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 2, skipped_duplicate: 0 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
+        ['Broken', 'unreadable'],
+        ['Endless', 'unreadable']
+      ]);
       const kept = await q(`select rclc_id from public.rclc_loot where rclc_id in ('huge-id', 'fine-1')`);
       expect(kept.rows).toEqual([{ rclc_id: 'fine-1' }]);
     });
@@ -471,16 +475,21 @@ describe('import_rclc_loot unreadable entries (#2008)', () => {
       const res = await importAs(asRole, OFFICER_T1, [
         row({ id: 'word-count', itemName: 'Word count', itemString: itemString('x', 12841) }),
         row({ id: 'huge-count', itemName: 'Huge count', itemString: itemString('99999999999', 12841) }),
+        // A full-width digit, and more digits than numeric takes (fresh-agent review).
+        row({ id: 'wide-count', itemName: 'Wide count', itemString: itemString('１', 12841) }),
+        row({ id: 'endless-count', itemName: 'Endless count', itemString: itemString('9'.repeat(140000), 12841) }),
         // A count far past the parts that follow, and a bonus id too big for
         // an integer: read, the track from the instance or the other bonus id.
         row({ id: 'long-count', itemString: itemString(2147483647, 12841) }),
         row({ id: 'huge-bonus', itemString: itemString(2, '99999999999', 12849) })
       ]);
       const result = res.rows[0].result;
-      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 2 });
+      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 4 });
       expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
         ['Word count', 'unreadable'],
-        ['Huge count', 'unreadable']
+        ['Huge count', 'unreadable'],
+        ['Wide count', 'unreadable'],
+        ['Endless count', 'unreadable']
       ]);
       const kept = await q(
         `select rclc_id, track from public.rclc_loot where rclc_id in ('long-count', 'huge-bonus') order by rclc_id`
@@ -492,3 +501,5 @@ describe('import_rclc_loot unreadable entries (#2008)', () => {
     });
   });
 });
+
+afterAll(() => pool.end());
