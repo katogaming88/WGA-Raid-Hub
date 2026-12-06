@@ -561,14 +561,14 @@ function GroupsGrid({
                 <li>
                   <span className="lineup-gap-boss">Later nights</span>
                   <span className="text-muted lineup-gap-note">
-                    Not filled yet. They start from the groups as you save them here.
+                    Not filled yet. They start from the default lineup as you save it here.
                   </span>
                 </li>
               </ul>
             </>
           ) : (
             <p className="text-muted lineup-gap-note">
-              No coming night is filled yet. Each one starts from the groups about a week ahead.
+              No coming night is filled yet. Each one starts from the default lineup about a week ahead.
             </p>
           )}
         </section>

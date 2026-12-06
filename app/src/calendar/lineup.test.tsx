@@ -1447,7 +1447,7 @@ describe('the boss groups rules', () => {
       { raid_date: '2026-05-21', encounter_id: 103, skipped: false, confirmed_at: null }
     ];
     expect(comingNights(coming, bosses, [])).toEqual([
-      { date: '2026-05-19', text: 'Filled from the groups; nobody has changed it yet.' },
+      { date: '2026-05-19', text: 'Filled from the default lineup; nobody has changed it yet.' },
       { date: '2026-05-21', text: "Nek'zali saved for that night; Sszorak skipped. The rest follows the groups." }
     ]);
     expect(comingNights(coming, bosses, [101, 102])).toEqual([

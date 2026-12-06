@@ -885,7 +885,7 @@ export function comingNights(rows: ComingBossRow[], bosses: LineupBoss[], change
         date,
         text: parts.length
           ? `${parts.join('; ')}. The rest follows the groups.`
-          : 'Filled from the groups; nobody has changed it yet.'
+          : 'Filled from the default lineup; nobody has changed it yet.'
       };
     }
     const touched = night.filter((r) => changed.includes(r.encounter_id));
