@@ -598,6 +598,7 @@ type Setup = {
     ranged: number | null;
   }[];
   raiderOrder?: { player_id: number; role: string; position: number }[];
+  players?: PlayerRow[];
   // The weekly nights' difficulty (#1688); none reads as Mythic.
   difficulty?: string;
   rpc?: (name: string, args: Record<string, unknown>) => { data?: unknown; error?: { message: string } } | undefined;
@@ -636,7 +637,7 @@ function handlers(person: ReturnType<typeof who>, setup: Setup = PLANNED): FakeH
         difficulty: setup.difficulty ?? null
       })),
     raid_schedule_exceptions: () => [],
-    players: () => ROSTER,
+    players: () => setup.players ?? ROSTER,
     raid_rsvps: () => setup.answers ?? [],
     seasons: () => SEASONS,
     raid_encounters: () => ENCOUNTERS,
@@ -1557,6 +1558,15 @@ describe('the boss groups page', () => {
     );
   });
 
+  it('says in one line which bosses are short on Boss groups, or that every boss is (#2017)', async () => {
+    renderApp(GROUPS, handlers(who('officer'), GROUPED));
+    await groupsGrid();
+    const look = within(screen.getByRole('region', { name: 'Needs a look' }));
+    expect(look.getByText('Every boss is short')).toBeInTheDocument();
+    expect(look.getByText('hover a boss below to see what it needs')).toBeInTheDocument();
+    expect(look.queryByText(/open spot/)).not.toBeInTheDocument();
+  });
+
   it('saves the changed groups, leaving out anyone who left the roster', async () => {
     const user = userEvent.setup();
     const { client } = renderApp(GROUPS, handlers(who('officer'), GROUPED));
@@ -1860,6 +1870,21 @@ describe('a Heroic plan and a Mythic plan (#1688)', () => {
     expect(rpcs(client, 'set_boss_group')).toEqual([
       expect.objectContaining({ p_encounter_id: 102, p_player_ids: [1], p_plan: 'heroic' })
     ]);
+  });
+
+  it('names the short bosses on Boss groups when only some are (#2017)', async () => {
+    const user = userEvent.setup();
+    // Ten raiders fill Nek'zali on Heroic: two tanks, four healers, four ranged.
+    const ten = Array.from({ length: 10 }, (_, i) =>
+      player(100 + i, `R${i}`, 'Priest', i < 2 ? 'Tank' : i < 6 ? 'Heal' : 'Ranged')
+    );
+    const full = heroic(places([[101, ten.map((p) => p.id)]]));
+    renderApp(GROUPS, handlers(who('officer'), { ...GROUPED, players: ten, groups: full }));
+    await user.click(await screen.findByRole('radio', { name: 'Heroic (Normal too)' }));
+    const look = within(screen.getByRole('region', { name: 'Needs a look' }));
+    expect(await look.findByText(/^\d+ of \d+ bosses are short$/)).toBeInTheDocument();
+    expect(look.getByText(/^2\. Sszorak/)).toHaveTextContent('hover');
+    expect(look.queryByText(/1\. Nek/)).not.toBeInTheDocument();
   });
 
   it('shows a Heroic into Mythic night one half at a time, Heroic first, and saves each to its own half', async () => {

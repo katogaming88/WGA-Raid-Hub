@@ -45,7 +45,8 @@ import {
   type Places,
   type Plan,
   type RoleTargets,
-  type SeasonRow
+  type SeasonRow,
+  shortBossesLook
 } from './lineup';
 import { isoDate } from './nights';
 import { PlanSwitch } from './PlanSwitch';
@@ -429,6 +430,11 @@ function GroupsGrid({
   };
   const view = groupsView(players, raid, places, saved, groups, targets, picks, look);
   const gaps = view.totals.filter((t) => t.problems.length);
+  // One line for the short bosses, as Boss lineup says it (#1886, #2017).
+  const bossLook = shortBossesLook(
+    gaps.map((t) => `${raid.bosses.indexOf(t.boss) + 1}. ${t.boss.short}`),
+    view.totals.length
+  );
   const nights = comingNights(coming, raid.bosses, changedBosses);
   const roster = [
     ...view.leavers.map(
@@ -492,14 +498,12 @@ function GroupsGrid({
                   ))}
                 </li>
               )}
-              {gaps.map((t) => (
-                <li key={t.boss.id}>
-                  <span className="lineup-gap-boss">
-                    {raid.bosses.indexOf(t.boss) + 1}. {t.boss.name}
-                  </span>
-                  <span className="lineup-gap-text">{t.problems.join(' · ')}</span>
+              {bossLook && (
+                <li>
+                  <span className="lineup-gap-boss">{bossLook.head}</span>
+                  <span className="lineup-gap-text">{bossLook.text}</span>
                 </li>
-              ))}
+              )}
               {view.bench.length > 0 && (
                 <li>
                   <span className="lineup-gap-boss">Bench</span>
