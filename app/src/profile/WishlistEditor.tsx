@@ -42,32 +42,16 @@ import {
   editorSeason,
   editorSlots,
   MARKS,
-  ownWishlistSeason,
   planMark,
-  wishlistCandidates,
   type EditorInput,
   type EditorRow,
   type EditorSlot,
   type Mark
 } from './wishlist';
 
-// The season a raider picked for their own wishlist, kept in this browser so
-// leaving the tab or reloading does not move them back to the default.
-const seasonKey = (playerId: number) => `wga-wishlist-season-${playerId}`;
-
-function savedSeason(playerId: number): string | null {
-  try {
-    return localStorage.getItem(seasonKey(playerId));
-  } catch {
-    // Storage can be blocked; the default applies.
-    return null;
-  }
-}
-
 // The Wishlist tab: the summary and the editor read one season, and the page
-// names it. A raider's own is the season they pick from the ones the team
-// opened (#936, decision 13 on #1189), starting on the live tier; anyone else
-// reads the season on the officer's screen, as every officer view does (#1351).
+// names it. It is always the season on the officer's screen (Season View, else
+// the current season), as every officer view is (#1351), whoever is reading.
 export function WishlistTab({
   player,
   teamId,
@@ -79,61 +63,19 @@ export function WishlistTab({
   season: UseQueryResult<SeasonWindow>;
   own: boolean;
 }) {
-  // What decides the season: the team's switches and the officer's pin, and
-  // the shared season list, which orders and names the seasons (#1368).
+  // The team's Season View pin, and the shared season list that names seasons.
   const tiers = bothQueries(useWishlistSettings(teamId), useSeasons());
-  // This visit's picks win over the saved one, which covers blocked storage.
-  const [chosen, setChosen] = useState<Record<number, string>>({});
-  const picked = own ? (chosen[player.id] ?? savedSeason(player.id)) : null;
-  const pick = (code: string) => {
-    setChosen({ ...chosen, [player.id]: code });
-    try {
-      localStorage.setItem(seasonKey(player.id), code);
-    } catch {
-      // Not saved; the pick still applies for this visit.
-    }
-  };
-  const live = season.isSuccess ? season.data.code : null;
-  // The shared list comes in start order.
-  const newestFirst = tiers.isSuccess ? [...tiers.data[1]].reverse() : [];
-  const nameOf = (code: string) => newestFirst.find((t) => t.code === code)?.display_name ?? code;
-  const candidates =
-    own && tiers.isSuccess
-      ? wishlistCandidates(
-          tiers.data[0].openSeasons,
-          live,
-          player.wishlist_allowed,
-          newestFirst.map((t) => t.code)
-        )
-      : [];
-  const planned =
-    season.isSuccess && tiers.isSuccess
-      ? own
-        ? ownWishlistSeason(picked, candidates, live)
-        : editorSeason(tiers.data[0].view, season.data)
-      : null;
+  const planned = season.isSuccess && tiers.isSuccess ? editorSeason(tiers.data[0].view, season.data) : null;
+  const nameOf = (code: string) =>
+    (tiers.isSuccess ? tiers.data[1].find((t) => t.code === code)?.display_name : null) ?? code;
 
   return (
     <div className="profile-wishlist">
-      {planned &&
-        (candidates.length > 1 ? (
-          <div className="field wishlist-season-picker">
-            <label className="field-label" htmlFor="wishlist-season">
-              Wishlist for
-            </label>
-            <select id="wishlist-season" className="select" value={planned} onChange={(e) => pick(e.target.value)}>
-              {candidates.map((code) => (
-                <option key={code} value={code}>
-                  {nameOf(code)}
-                </option>
-              ))}
-            </select>
-          </div>
-        ) : (
-          <p className="wishlist-season-name">
-            Wishlist for <strong>{nameOf(planned)}</strong>
-          </p>
-        ))}
+      {planned && (
+        <p className="wishlist-season-name">
+          Wishlist for <strong>{nameOf(planned)}</strong>
+        </p>
+      )}
       <WishlistSummaryCard
         player={player}
         season={season}
@@ -241,14 +183,16 @@ export function SignupWishlistTab({
 }) {
   const tiers = bothQueries(useWishlistSettings(teamId), useSeasons());
   const owner = { signupId: signup.id, season: signup.season };
-  const name = tiers.isSuccess
-    ? (tiers.data[1].find((t) => t.code === signup.season)?.display_name ?? signup.season)
-    : null;
-  const open = tiers.isSuccess && tiers.data[0].openSeasons.includes(signup.season);
+  // The page follows the officer's season; the signup's picks are only editable
+  // while that is the season it was made for.
+  const planned = season.isSuccess && tiers.isSuccess ? editorSeason(tiers.data[0].view, season.data) : null;
+  const name =
+    tiers.isSuccess && planned ? (tiers.data[1].find((t) => t.code === planned)?.display_name ?? planned) : null;
+  const open = tiers.isSuccess && planned === signup.season && tiers.data[0].openSeasons.includes(signup.season);
   const picks = useWishlistOf(owner);
   const catalog = useCatalog();
   const zones = useRaidZones();
-  const tokens = useSeasonTierTokens(signup.season);
+  const tokens = useSeasonTierTokens(planned);
   const touch = useTouchScreen();
 
   return (
@@ -262,7 +206,7 @@ export function SignupWishlistTab({
         player={player}
         season={season}
         owner={owner}
-        seasonOf={{ reads: tiers, code: signup.season, name }}
+        seasonOf={{ reads: tiers, code: planned, name }}
       />
       <section className="card profile-card" aria-labelledby="wishlist-editor-title">
         <h2 id="wishlist-editor-title" className="card-title">
@@ -278,7 +222,7 @@ export function SignupWishlistTab({
                 picks: p,
                 catalog: c,
                 zones: z,
-                seasonCode: signup.season,
+                seasonCode: planned,
                 tokens: t,
                 wearer: {
                   className: player.classes_specs?.class ?? null,

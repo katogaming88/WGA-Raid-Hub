@@ -408,26 +408,18 @@ describe('Wishlist (new app), Sidegrade and notes', () => {
   });
 });
 
-// PINNED_ELSEWHERE in tests/behavior/wishlist.js, checked against the current
-// site. The earlier tier's switch is on too, and the raider is not offered it.
-describe('Wishlist (new app), with an officer’s Season View on another season, checked against the current site', () => {
-  it('is the live tier’s editor, and saves a new BiS pick there', async () => {
-    const opened = await open({ view: PINNED_ELSEWHERE.seasonView, openSeasons: PINNED_ELSEWHERE.open });
+// The raider's own wishlist follows the officer's Season View, with no picker.
+describe('Wishlist (new app), with an officer’s Season View on another season', () => {
+  it('shows the pinned season, read-only while its switch is off', async () => {
+    const opened = await open({ view: PINNED_ELSEWHERE.seasonView, openSeasons: [SEASON.code] });
     try {
       await showEditor(opened.page);
-      expect(await readEditor(opened.page)).toEqual(EXPECTED_EDITOR);
       expect(await opened.page.locator('main select#wishlist-season').count()).toBe(0);
       await expect(opened.page.locator('main .wishlist-season-name').textContent()).resolves.toBe(
-        `Wishlist for ${SEASON.name}`
+        `Wishlist for ${EARLIER_SEASON.name}`
       );
-      const writes = recordWrites(opened.page);
-      await (
-        await itemRow(opened.page, 'Finger 1', 'Signet of Coiled Ash')
-      )
-        .getByRole('button', { name: 'BiS' })
-        .click();
-      await expect.poll(() => writes.filter((w) => w.method === 'POST').length).toBe(1);
-      expect(writes.find((w) => w.method === 'POST').body).toMatchObject(NEW_BIS_ROW);
+      await opened.page.waitForSelector('main .wishlist-closed');
+      expect(await enabledMarks(opened.page)).toBe(0);
       expect(opened.pageErrors).toEqual([]);
     } finally {
       await opened.context.close();
@@ -435,9 +427,8 @@ describe('Wishlist (new app), with an officer’s Season View on another season,
   });
 });
 
-// A raider picks the season their own wishlist is on, from the seasons the
-// team opened (#936, decision 13 on #1189).
-describe('Wishlist (new app), the season picker', () => {
+// A raider's wishlist is on the officer's season, whatever else is open.
+describe('Wishlist (new app), the season', () => {
   const picker = (page) => page.locator('main select#wishlist-season');
   const bisCount = (page) => page.locator('main .wishlist-summary .wishlist-bis').textContent();
 
@@ -481,7 +472,7 @@ describe('Wishlist (new app), the season picker', () => {
 
   // The name on file, whatever the code looks like (#1368).
   it('names a season by its stored name, not one worked out from its code', async () => {
-    const opened = await open({ openSeasons: [ODD_SEASON.code], seasons: ODD_NEXT });
+    const opened = await open({ openSeasons: [ODD_SEASON.code], seasons: ODD_NEXT, view: ODD_SEASON.code });
     try {
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${ODD_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
@@ -495,28 +486,8 @@ describe('Wishlist (new app), the season picker', () => {
     }
   });
 
-  it('lists a season by its stored name, and the count follows the pick', async () => {
-    const opened = await open({ openSeasons: [SEASON.code, ODD_SEASON.code], seasons: ODD_NEXT });
-    try {
-      await showEditor(opened.page);
-      const options = await picker(opened.page)
-        .locator('option')
-        .evaluateAll((els) => els.map((o) => [o.value, o.textContent]));
-      expect(options).toEqual([
-        [ODD_SEASON.code, ODD_SEASON.name],
-        [SEASON.code, SEASON.name]
-      ]);
-      await picker(opened.page).selectOption(ODD_SEASON.code);
-      await expect
-        .poll(() => opened.page.locator('main .wishlist-summary').textContent())
-        .toMatch(new RegExp(`^${ODD_SEASON.name}: 0 of \\d+ slots`));
-    } finally {
-      await opened.context.close();
-    }
-  });
-
-  it('names the next season when it is the only one open', async () => {
-    const opened = await open({ openSeasons: [NEXT_SEASON.code] });
+  it('names the next season when the officer pinned it', async () => {
+    const opened = await open({ openSeasons: [NEXT_SEASON.code], view: NEXT_SEASON.code });
     try {
       await showEditor(opened.page);
       expect(await picker(opened.page).count()).toBe(0);
@@ -524,73 +495,6 @@ describe('Wishlist (new app), the season picker', () => {
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
         new RegExp(`^${NEXT_SEASON.name}: 0 of 16 slots`)
       );
-    } finally {
-      await opened.context.close();
-    }
-  });
-
-  it('lists the open seasons newest first, starting on the live tier', async () => {
-    const opened = await open({ openSeasons: [SEASON.code, NEXT_SEASON.code] });
-    try {
-      await showEditor(opened.page);
-      const options = await picker(opened.page)
-        .locator('option')
-        .evaluateAll((els) => els.map((o) => [o.value, o.textContent]));
-      expect(options).toEqual([
-        [NEXT_SEASON.code, NEXT_SEASON.name],
-        [SEASON.code, SEASON.name]
-      ]);
-      await expect(picker(opened.page).inputValue()).resolves.toBe(SEASON.code);
-      await expect(opened.page.getByRole('combobox', { name: 'Wishlist for' }).evaluate((el) => el.id)).resolves.toBe(
-        'wishlist-season'
-      );
-    } finally {
-      await opened.context.close();
-    }
-  });
-
-  it('moves the editor and the count to the season picked, and saves picks there', async () => {
-    const opened = await open({ openSeasons: [SEASON.code, NEXT_SEASON.code] });
-    try {
-      await showEditor(opened.page);
-      expect(Number(await bisCount(opened.page))).toBeGreaterThan(0);
-
-      await picker(opened.page).selectOption(NEXT_SEASON.code);
-      // Next season's raid, and none of this season's picks.
-      await expect.poll(() => bisCount(opened.page)).toBe('0');
-      const helm = await itemRow(opened.page, 'Head', NEXT_SEASON_HELM.name);
-      await expect(helm.count()).resolves.toBe(1);
-      expect(await (await itemRow(opened.page, 'Head', 'Venom-Etched Greathelm')).count()).toBe(0);
-
-      const writes = recordWrites(opened.page);
-      await helm.getByRole('button', { name: 'BiS' }).click();
-      await expect.poll(() => writes.filter((w) => w.method === 'POST').length).toBe(1);
-      expect(writes.find((w) => w.method === 'POST').body).toMatchObject({
-        item_id: NEXT_SEASON_HELM.id,
-        slot: null,
-        status: 'bis',
-        season: NEXT_SEASON.code
-      });
-    } finally {
-      await opened.context.close();
-    }
-  });
-
-  it('keeps the season picked across the profile’s tabs and a reload', async () => {
-    const opened = await open({ openSeasons: [SEASON.code, NEXT_SEASON.code] });
-    try {
-      await showEditor(opened.page);
-      await picker(opened.page).selectOption(NEXT_SEASON.code);
-
-      await opened.page.click('#profile-tab-overview');
-      await opened.page.waitForSelector('main .wishlist-summary');
-      await opened.page.click('#profile-tab-wishlist');
-      await showEditor(opened.page);
-      await expect(picker(opened.page).inputValue()).resolves.toBe(NEXT_SEASON.code);
-
-      await opened.page.reload();
-      await showEditor(opened.page);
-      await expect(picker(opened.page).inputValue()).resolves.toBe(NEXT_SEASON.code);
     } finally {
       await opened.context.close();
     }

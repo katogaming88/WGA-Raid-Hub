@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.353.0] - 2026-12-05
+
+### Project
+
+- The profile wishlist follows the officer's season (Season View, else the current season) for everyone: the season picker is gone, and a signup's wishlist shows that season and is editable only when it is the season the signup was made for and its Wishlist editing switch is on. A season with no raids set up yet lists no raid items, where it listed every earlier season's.
+
 ## [3.352.0] - 2026-12-05
 
 ### Backend

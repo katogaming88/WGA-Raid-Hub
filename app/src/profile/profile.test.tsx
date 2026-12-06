@@ -1119,6 +1119,8 @@ const SIGNUP = {
 
 function withSignup(who: ReturnType<typeof person>, wishlistOpen = true) {
   const base = profileHandlers(who, {
+    // The page follows the officer's Season View, so next season is pinned.
+    team_settings: () => ({ data: { view: 'MID3' } }),
     team_seasons: () => ({ data: [{ season_code: 'MID3', wishlist_open: wishlistOpen }] }),
     signup_item_preferences: () => ({ data: [] }),
     items: () => ({
