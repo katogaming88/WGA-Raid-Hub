@@ -1,0 +1,218 @@
+-- #2031: the Sandbox's fake raiders wear gear, some with missing or low
+-- enchants and gems.
+--
+-- The 20 fake raiders #2029 added had no gear, so the Audit page and the gear
+-- checks had nothing to show testers. Kat asked for examples of the problems
+-- officers look for (2026-12-05). The gear read leaves the realm Sandbox out
+-- since #2029, so this gear stays put.
+--
+-- How it is made:
+--   1. Each fake raider's gear is copied from a real raider of the same class
+--      on another team, the same spec first, then the one with the most
+--      enchanted pieces. That gives real items, item levels, tracks, bonus ids
+--      and crafted pieces. Their tier piece count is copied too. A piece on
+--      the fake raider's own wishlist is left out, so the "equipped BiS is
+--      received" trigger doesn't mark it received.
+--   2. Every enchant and gem is reset to the season's best: the top-rank
+--      enchant for the slot, top-rank gems, and one epic gem.
+--   3. A fixed list of problems goes on named raiders (below); the other
+--      six (Ironvow, Verdantwing, Stormfist, Thornclaw, Farshot, Starfall)
+--      stay clean.
+--
+-- Only a fake raider with no gear yet is given any, so a second run changes
+-- nothing, and nothing happens where there is no Sandbox team (the local
+-- seed, CI). The temporary table goes at the end of the transaction.
+
+create temporary table sandbox_gear_plan on commit drop as
+select fake.id as fake_id, fake.team_id, src.id as source_id, src.tier_pieces_equipped
+  from public.players fake
+  join public.teams t on t.id = fake.team_id and t.slug = 'sandbox'
+  join public.classes_specs fcs on fcs.id = fake.class_spec_id
+  cross join lateral (
+    select p.id, p.tier_pieces_equipped
+      from public.players p
+      join public.classes_specs cs on cs.id = p.class_spec_id
+     where cs.class = fcs.class
+       and p.team_id <> fake.team_id
+       and p.archived_at is null
+       and exists (select 1 from public.player_equipped_gear g where g.player_id = p.id)
+     order by (cs.spec = fcs.spec) desc,
+              (select count(*) from public.player_equipped_gear g
+                where g.player_id = p.id and g.enchantment_id is not null) desc,
+              p.id
+     limit 1
+  ) src
+ where fake.name_realm like '%-Sandbox'
+   and fake.archived_at is null
+   and not exists (select 1 from public.player_equipped_gear g where g.player_id = fake.id);
+
+-- 1. The copy.
+insert into public.player_equipped_gear
+  (player_id, team_id, equipment_slot, wow_item_id, item_level, track, bonus_list,
+   enchantment_id, gem_wow_item_ids, embellished, crafted, upgrade_rank, upgrade_max)
+select plan.fake_id, plan.team_id, g.equipment_slot, g.wow_item_id, g.item_level, g.track, g.bonus_list,
+       g.enchantment_id, g.gem_wow_item_ids, g.embellished, g.crafted, g.upgrade_rank, g.upgrade_max
+  from sandbox_gear_plan plan
+  join public.player_equipped_gear g on g.player_id = plan.source_id
+ where not exists (
+   select 1 from public.item_preferences ip
+     join public.items i on i.id = ip.item_id
+    where ip.player_id = plan.fake_id
+      and (
+        i.wow_item_id = g.wow_item_id
+        -- A wishlisted tier token counts its tier pieces too, as the trigger does.
+        or exists (
+          select 1 from public.tier_token_map ttm
+            join public.items piece on piece.id = ttm.resolved_item_id
+           where ttm.token_item_id = i.id
+             and ttm.season = public.current_season()
+             and piece.wow_item_id = g.wow_item_id
+        )
+      )
+ )
+on conflict do nothing;
+
+update public.players p
+   set tier_pieces_equipped = plan.tier_pieces_equipped
+  from sandbox_gear_plan plan
+ where p.id = plan.fake_id;
+
+-- 2. The season's best everywhere: every slot the season expects enchanted
+-- (an off hand only when it already had one, since a shield or held item
+-- takes none), then top-rank gems with the first socket of each raider's
+-- first socketed piece an epic one.
+update public.player_equipped_gear g
+   set enchantment_id = (
+         select min(e.enchantment_id) from public.season_enchants e
+          where e.season = public.current_season() and e.top_rank
+            and e.slot = case
+                           when g.equipment_slot in ('MAIN_HAND', 'OFF_HAND') then 'WEAPON'
+                           when g.equipment_slot like 'FINGER_%' then 'FINGER'
+                           else g.equipment_slot
+                         end
+       )
+  from sandbox_gear_plan plan
+ where g.player_id = plan.fake_id
+   and g.wow_item_id is not null
+   and g.equipment_slot in (
+     select s.slot from public.season_enchant_slots s where s.season = public.current_season()
+   )
+   and (g.equipment_slot <> 'OFF_HAND' or g.enchantment_id is not null);
+
+update public.player_equipped_gear g
+   set gem_wow_item_ids = array_fill(
+         (select min(sg.wow_item_id) from public.season_gems sg
+           where sg.season = public.current_season() and sg.top_rank and not sg.epic),
+         array[cardinality(g.gem_wow_item_ids)]
+       )
+  from sandbox_gear_plan plan
+ where g.player_id = plan.fake_id
+   and cardinality(g.gem_wow_item_ids) > 0;
+
+update public.player_equipped_gear g
+   set gem_wow_item_ids[1] = (
+         select min(sg.wow_item_id) from public.season_gems sg
+          where sg.season = public.current_season() and sg.top_rank and sg.epic
+       )
+  from (
+    select distinct on (g2.player_id) g2.id
+      from public.player_equipped_gear g2
+      join sandbox_gear_plan plan on plan.fake_id = g2.player_id
+     where cardinality(g2.gem_wow_item_ids) > 0
+     order by g2.player_id, g2.equipment_slot
+  ) first_socket
+ where g.id = first_socket.id;
+
+-- 3. The problems. kind: no_enchant, low_enchant (below the top rank),
+-- old_enchant (an enchant the season doesn't list), low_gem (every gem below
+-- the top rank), empty_socket (the last socket of the last socketed piece, so
+-- the epic gem in the first stays),
+-- no_epic (the epic gem swapped for a plain top one). slot '*' is every
+-- enchanted slot.
+create temporary table sandbox_gear_problems on commit drop as
+select p.id as player_id, v.kind, v.slot
+  from (values
+    ('Mossbrew-Sandbox', 'no_enchant', 'LEGS'),
+    ('Mossbrew-Sandbox', 'no_enchant', 'FEET'),
+    ('Dawnmend-Sandbox', 'low_enchant', 'CHEST'),
+    ('Dawnmend-Sandbox', 'low_enchant', 'FINGER_1'),
+    ('Tidewhisper-Sandbox', 'empty_socket', null),
+    ('Glimmerleaf-Sandbox', 'low_gem', null),
+    ('Ashblade-Sandbox', 'old_enchant', 'MAIN_HAND'),
+    ('Rimefang-Sandbox', 'no_enchant', 'MAIN_HAND'),
+    ('Rimefang-Sandbox', 'empty_socket', null),
+    ('Quietstep-Sandbox', 'no_epic', null),
+    ('Brightoath-Sandbox', 'no_enchant', '*'),
+    ('Felscar-Sandbox', 'low_enchant', 'LEGS'),
+    ('Felscar-Sandbox', 'low_gem', null),
+    ('Emberwick-Sandbox', 'no_enchant', 'HEAD'),
+    ('Hollowsong-Sandbox', 'low_enchant', 'MAIN_HAND'),
+    ('Duskveil-Sandbox', 'no_enchant', 'FINGER_1'),
+    ('Duskveil-Sandbox', 'no_enchant', 'FINGER_2'),
+    ('Skyrend-Sandbox', 'empty_socket', null),
+    ('Skyrend-Sandbox', 'low_gem', null),
+    ('Cinderscale-Sandbox', 'old_enchant', 'CHEST')
+  ) as v(name_realm, kind, slot)
+  join public.players p on p.name_realm = v.name_realm
+  join sandbox_gear_plan plan on plan.fake_id = p.id;
+
+update public.player_equipped_gear g
+   set enchantment_id = null
+  from sandbox_gear_problems pr
+ where pr.kind = 'no_enchant' and g.player_id = pr.player_id
+   and g.enchantment_id is not null
+   and (pr.slot = '*' or g.equipment_slot = pr.slot);
+
+update public.player_equipped_gear g
+   set enchantment_id = coalesce((
+         select min(e.enchantment_id) from public.season_enchants e
+          where e.season = public.current_season() and not e.top_rank
+            and e.slot = case
+                           when g.equipment_slot in ('MAIN_HAND', 'OFF_HAND') then 'WEAPON'
+                           when g.equipment_slot like 'FINGER_%' then 'FINGER'
+                           else g.equipment_slot
+                         end
+       ), g.enchantment_id)
+  from sandbox_gear_problems pr
+ where pr.kind = 'low_enchant' and g.player_id = pr.player_id
+   and g.equipment_slot = pr.slot and g.enchantment_id is not null;
+
+-- An enchant from an old expansion: 7364 on a chest and 6643 on a weapon,
+-- real older enchants no season lists (6643 is not a death knight runeforge,
+-- which the audit counts as current).
+update public.player_equipped_gear g
+   set enchantment_id = case when g.equipment_slot = 'CHEST' then 7364 else 6643 end
+  from sandbox_gear_problems pr
+ where pr.kind = 'old_enchant' and g.player_id = pr.player_id
+   and g.equipment_slot = pr.slot and g.enchantment_id is not null;
+
+update public.player_equipped_gear g
+   set gem_wow_item_ids = array_fill(
+         (select min(sg.wow_item_id) from public.season_gems sg
+           where sg.season = public.current_season() and not sg.top_rank and not sg.epic),
+         array[cardinality(g.gem_wow_item_ids)]
+       )
+  from sandbox_gear_problems pr
+ where pr.kind = 'low_gem' and g.player_id = pr.player_id
+   and cardinality(g.gem_wow_item_ids) > 0;
+
+update public.player_equipped_gear g
+   set gem_wow_item_ids = array_fill(
+         (select min(sg.wow_item_id) from public.season_gems sg
+           where sg.season = public.current_season() and sg.top_rank and not sg.epic),
+         array[cardinality(g.gem_wow_item_ids)]
+       )
+  from sandbox_gear_problems pr
+ where pr.kind = 'no_epic' and g.player_id = pr.player_id
+   and cardinality(g.gem_wow_item_ids) > 0;
+
+update public.player_equipped_gear g
+   set gem_wow_item_ids[cardinality(g.gem_wow_item_ids)] = null
+  from (
+    select distinct on (g2.player_id) g2.id
+      from public.player_equipped_gear g2
+      join sandbox_gear_problems pr on pr.player_id = g2.player_id and pr.kind = 'empty_socket'
+     where cardinality(g2.gem_wow_item_ids) > 0
+     order by g2.player_id, g2.equipment_slot desc
+  ) last_socket
+ where g.id = last_socket.id;
