@@ -4543,3 +4543,15 @@ Shipped: `20261205203254_skip_unreadable_rclc_entry.sql`.
 Found by the fresh-agent review of #2007. Real game links don't produce these; a hand-edited or damaged saved file can.
 
 [Full discussion -> #2008](https://github.com/katogaming88/WGA-Raid-Hub/issues/2008).
+
+## #2029 -- The Sandbox team gets 20 fake raiders
+
+Shipped: `20261205213859_sandbox_fake_raiders.sql`.
+
+**By migration, the one exception to #1347** (Kat, 2026-12-05). #1347 decided the Sandbox is made and filled through the site. A Member added by hand there is a name with no character, so loot priority, the lineup grid and wishlists would stay empty; the guild test and the video tour (#1697) need those pages full.
+
+**Unclaimed characters on a made-up realm.** Each of the 20 is a `players` row with a spec and no `team_member_id`, as Immolation's unclaimed characters are: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm `Sandbox` does not exist, so no name can match a real character and the gear sync and Warcraft Logs never pull a real person's data into them.
+
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict (team_id, name_realm) do nothing` makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
+
+[Full discussion -> #2029](https://github.com/katogaming88/WGA-Raid-Hub/issues/2029).

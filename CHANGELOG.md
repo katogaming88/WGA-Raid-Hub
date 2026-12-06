@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.350.1] - 2026-12-05
+
+### Backend
+
+- The Sandbox team gets 20 fake raiders, so its priority, lineup and roster pages aren't empty for the guild test and the video tour (#2029, `20261205213859_sandbox_fake_raiders.sql`). Each is an unclaimed character with a spec (2 tanks, 4 healers, 7 melee, 7 ranged) on the made-up realm Sandbox, so none can match a real character. Nothing is added where there is no Sandbox team, and a second run adds nothing.
+
+### Project
+
+- Time log rows: #2008's build row (left out of PR #2028), the end of #2008, and #2029.
+
 ## [3.350.0] - 2026-12-05
 
 ### Backend
