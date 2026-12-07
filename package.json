@@ -35,13 +35,13 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
-    "@supabase/supabase-js": "^2.119.2",
+    "@supabase/supabase-js": "^2.120.0",
     "acorn": "^8.19.0",
     "csv-parse": "^7.0.3",
     "eslint": "^8.57.0",
     "pg": "^8.23.1",
-    "playwright": "^1.65.1",
-    "prettier": "^3.10.1",
+    "playwright": "^1.65.2",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
   }
