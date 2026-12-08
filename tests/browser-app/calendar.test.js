@@ -372,10 +372,7 @@ describe('Calendar (new app): the boss lineup', () => {
 
   it('saves one boss for tonight, with the lineup it replaces', async () => {
     await opened.page.getByRole('button', { name: 'Aur, Sszorak: out, changed for tonight only, usually in' }).click();
-    await opened.page.getByRole('button', { name: 'Save…' }).click();
-    const dialog = opened.page.getByRole('dialog', { name: 'Save the boss lineup' });
-    expect(await dialog.getByRole('radio', { name: /^Just / }).isChecked()).toBe(true);
-    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await opened.page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toEqual({
       p_team_id: TEAM_ID,
@@ -411,11 +408,9 @@ describe('Calendar (new app): on a phone', () => {
       await head("Nek'zali the Soulcoiler").dragTo(head('Sszorak'));
       expect(await head('Sszorak').textContent()).toContain('1');
       expect(await moved.page.getByRole('columnheader', { name: /^Sszorak, pull 1/ }).count()).toBe(1);
-      await moved.page.getByRole('button', { name: 'Save…' }).click();
-      const dialog = moved.page.getByRole('dialog', { name: 'Save the boss lineup' });
-      await dialog.getByRole('button', { name: 'Save' }).click();
+      await moved.page.getByRole('button', { name: 'Save', exact: true }).click();
       await expect.poll(() => sent.length).toBe(1);
-      expect(sent[0]).toMatchObject({ p_encounter_ids: [102, 101], p_expected_ids: [101, 102], p_every_night: false });
+      expect(sent[0]).toMatchObject({ p_encounter_ids: [102, 101], p_expected_ids: [101, 102] });
       expect(moved.unexpected).toEqual([]);
       expect(moved.pageErrors).toEqual([]);
     } finally {

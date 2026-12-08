@@ -8124,6 +8124,12 @@
           "nullable": false,
           "default": "'mythic'::text",
           "comment": "Which half of the night this boss is on (#1688): heroic or mythic. A Heroic into Mythic night lists each boss once per half."
+        },
+        {
+          "name": "order_saved_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When an officer last saved this night's own pull order (#2058). A night with it set keeps its order when the team's order changes."
         }
       ],
       "indexes": [
@@ -15409,7 +15415,7 @@
     {
       "name": "public.team_boss_order",
       "type": "BASE TABLE",
-      "comment": "The order a team pulls its bosses in (#1679), saved from Boss Lineup with \"every night after\". New raid nights fill in this order; a boss with no row fills after, in the game's order. Written and read only by the lineup functions.",
+      "comment": "The order a team pulls its bosses in (#1679), saved from the Default lineup tab (#2058). New raid nights fill in this order; a boss with no row fills after, in the game's order. Written and read only by the lineup functions.",
       "columns": [
         {
           "name": "team_id",
@@ -22167,12 +22173,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.set_raid_night_boss_order",
-      "return_type": "void",
-      "arguments": "p_team_id integer, p_raid_date date, p_encounter_ids integer[], p_expected_ids integer[], p_every_night boolean DEFAULT false, p_plan text DEFAULT 'mythic'::text",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.loot_history_open",
       "return_type": "bool",
       "arguments": "p_team_id integer",
@@ -22506,6 +22506,24 @@
       "name": "public.check_forever_raid_night",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_raid_night_boss_order",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_raid_date date, p_encounter_ids integer[], p_expected_ids integer[], p_plan text DEFAULT 'mythic'::text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_pull_order",
+      "return_type": "_int4",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_team_boss_order",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_encounter_ids integer[], p_expected_ids integer[]",
       "type": "FUNCTION"
     }
   ],

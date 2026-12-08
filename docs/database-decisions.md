@@ -4567,3 +4567,13 @@ Shipped: `20261205223645_sandbox_fake_gear.sql`.
 **It stays.** The gear read leaves the realm Sandbox out since #2029, so nothing overwrites or removes it. Only a fake raider with no gear is given any, so a second run changes nothing, and nothing happens without a Sandbox team.
 
 [Full discussion -> #2031](https://github.com/katogaming88/WGA-Raid-Hub/issues/2031).
+
+## #2058 -- A night's save is that night's only; the team's pull order is saved on its own
+
+Shipped: `20261208003227_default_pull_order.sql`.
+
+**One place for the default** (Kat, 2026-12-06). Tonight's lineup lost its "every night after" choice, which was the only thing that wrote `team_boss_order`. `set_team_boss_order()` writes it from the Default lineup tab, and `team_pull_order()` reads it there; the table stays closed to the site. `set_raid_night_boss_order()` dropped `p_every_night`.
+
+**A saved night keeps its order** (Kat, 2026-12-08), reversing #1679's "every night means every one". A new team order moves coming nights already filled unless an officer saved something there. A saved lineup shows as `confirmed_at`; a saved pull order showed nowhere, so `raid_night_bosses.order_saved_at` records it. Nights filled before this migration have it empty, so one whose order alone was set by hand follows the next team order.
+
+[Full discussion -> #2058](https://github.com/katogaming88/WGA-Raid-Hub/issues/2058).

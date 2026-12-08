@@ -10,7 +10,7 @@ import { useClassSpecs } from '../characters/useMainSwaps';
 import { useTouchScreen } from '../lib/device';
 import { classColor, type PlayerRow, type Role } from '../roster/roster';
 import { specIcon } from '../roster/specIcons';
-import { displayName, shortDay, weekdayOf, type Answer, type RaidNight } from './calendar';
+import { displayName, shortDay, type Answer, type RaidNight } from './calendar';
 import { CellStyleChoice, RaidGrid, useCellStyleChoice } from './RaidGrid';
 import { PlanSwitch } from './PlanSwitch';
 import { useLeaveGuard } from './leaveGuard';
@@ -72,7 +72,6 @@ import {
   lineupKey,
   useLineupRoleTargets,
   useNightPlan,
-  useSaveGroups,
   useSaveNight,
   useRaiderOrder,
   useSaveOrder,
@@ -88,8 +87,8 @@ import {
 // The boss lineup for a raid night (#1216, redrawn by #1681 from board D of
 // the #1680 mockups): bosses across the top, the roster down the side in
 // Tanks / Healers / Melee / Ranged, a class-colored cell per raider per boss.
-// The night starts as a copy of each boss's usual group; one Save asks
-// whether a change is for this night only or every night after.
+// The night starts as a copy of each boss's usual group, and Save changes
+// this night only (#2058).
 //
 // Officers edit on any device: this page is the exception to "officer edits
 // on a computer only" (Kat, #1681), though skipping a boss, which saves at
@@ -199,17 +198,14 @@ function Lineup({
   const [shown, setShown] = useState<number | null>(null);
   const [stale, setStale] = useState<number[]>([]);
   const [message, setMessage] = useState('');
-  const [asking, setAsking] = useState(false);
-  const [scope, setScope] = useState<'night' | 'usual'>('night');
   const [cellStyle, pickStyle] = useCellStyleChoice();
   const saveNight = useSaveNight(team.id, night.date, half);
-  const saveGroups = useSaveGroups(team.id, night.date, half);
   const saveOrder = useSaveOrder(team.id, night.date, half);
   const saveRaiders = useSaveRaiderOrder(team.id);
   const queryClient = useQueryClient();
   const skip = useSkipBoss(team.id, night.date, half);
   const busy =
-    saveNight.isPending || saveGroups.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
+    saveNight.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
 
   const season = seasonOn(seasons, night.date);
   const planned = plan.bosses.length > 0;
@@ -276,7 +272,6 @@ function Lineup({
     ),
     ...pickChanges(savedPicks, picks, places, bosses, players, look)
   ];
-  const day = weekdayOf(night.date);
 
   const leaveDialog = useLeaveGuard(dirty, Math.max(changed.cells, list.length), 'this night’s boss lineup');
   // The page's Heroic / Mythic switch stays off while this half has unsaved changes.
@@ -300,8 +295,8 @@ function Lineup({
       <section className="card lineup-empty" aria-labelledby="lineup-empty-title">
         <h2 id="lineup-empty-title">No boss has a default {PLAN_LABELS[half]} group yet.</h2>
         <p className="text-muted">
-          Start this night with everyone on the roster in (bench raiders out), set each boss the way you want, then save
-          it for {day} and every night after. Every night after this one starts from those groups.
+          Start this night with everyone on the roster in (bench raiders out), set each boss the way you want, then
+          save. That is this night only: set groups on the Default lineup tab to have every night start from them.
         </p>
         <button
           type="button"
@@ -388,27 +383,6 @@ function Lineup({
   const onSaveTonight = () =>
     saveNight.mutate(nightSaves, { onSuccess: (r) => settle(r, `Saved the lineup for ${shortDay(night.date)}.`) });
 
-  const onSaveGroups = () =>
-    saveGroups.mutate(
-      {
-        night: nightSaves,
-        groups: offGroup.map((b) => ({
-          encounterId: b.id,
-          players: toList(placesFor(toSave, b.id)),
-          expected: toList(placesFor(usual, b.id)),
-          picks: pickRows(picksFor(picks, b.id), placesFor(toSave, b.id)),
-          expectedPicks: pickRows(picksFor(usualPicks, b.id), placesFor(usual, b.id))
-        }))
-      },
-      {
-        onSuccess: (r) =>
-          settle(
-            r,
-            `Saved to the default lineup, and ${shortDay(night.date)} too. Coming nights nobody has saved yet start this way now.`
-          )
-      }
-    );
-
   const onSkip = (boss: LineupBoss) =>
     skip.mutate(
       { encounterId: boss.id, skipped: !boss.skipped },
@@ -432,7 +406,7 @@ function Lineup({
       ? `Every boss is saved for ${shortDay(night.date)}.`
       : `${confirmed} of ${plural(live.length, 'boss', 'bosses')} saved for ${shortDay(night.date)}; the rest follow the default lineup.`;
 
-  const error = saveOrder.error ?? saveNight.error ?? saveGroups.error ?? skip.error;
+  const error = saveOrder.error ?? saveNight.error ?? skip.error;
   const barState = stale.length ? 'stale' : error ? 'error' : dirty ? 'dirty' : 'clean';
   const barTitle =
     barState === 'stale'
@@ -440,7 +414,7 @@ function Lineup({
       : barState === 'error'
         ? 'That did not save.'
         : dirty
-          ? `${plural(list.length, 'unsaved change')}:`
+          ? `${plural(list.length, 'unsaved change')} for ${shortDay(night.date)} only:`
           : message || 'No unsaved changes.';
   const barHelp =
     barState === 'stale'
@@ -451,27 +425,20 @@ function Lineup({
           ? list.slice(0, 3).join(' · ') + (list.length > 3 ? ` · and ${list.length - 3} more` : '')
           : finalLine;
 
-  const openSave = () => {
-    setScope(dirty ? 'night' : 'usual');
-    setAsking(true);
-  };
+  // Saves this night only; the default lineup and its pull order change on
+  // the Default lineup tab (#2058).
   const onSave = () => {
-    setAsking(false);
     const rest = () => {
-      if (scope === 'night' && lineupDirty) onSaveTonight();
-      else if (scope === 'usual' && (lineupDirty || offGroup.length)) onSaveGroups();
+      if (lineupDirty) onSaveTonight();
     };
     if (!orderDirty) return rest();
     // The order first, then the bosses' lineups (#1679).
-    const everyNight = scope === 'usual';
     saveOrder.mutate(
-      { order: order!, expected: savedOrder, everyNight },
+      { order: order!, expected: savedOrder },
       {
         onSuccess: () => {
           setOrderEdit(null);
-          const done = everyNight
-            ? `Saved the pull order for ${shortDay(night.date)} and every night after.`
-            : `Saved the pull order for ${shortDay(night.date)}.`;
+          const done = `Saved the pull order for ${shortDay(night.date)}.`;
           setMessage(done);
           announce('success', done);
           rest();
@@ -620,40 +587,6 @@ function Lineup({
         />
       )}
 
-      {asking && (
-        <Dialog title="Save the boss lineup" onClose={() => setAsking(false)}>
-          <fieldset className="blg-scope">
-            <legend className="visually-hidden">How far this save reaches</legend>
-            <label data-chosen={scope === 'night'}>
-              <input
-                type="radio"
-                name="lineup-scope"
-                checked={scope === 'night'}
-                disabled={!dirty}
-                onChange={() => setScope('night')}
-              />
-              <strong>Just {day}</strong>
-              <span className="text-muted">Other nights stay as they are.</span>
-            </label>
-            <label data-chosen={scope === 'usual'}>
-              <input type="radio" name="lineup-scope" checked={scope === 'usual'} onChange={() => setScope('usual')} />
-              <strong>{day} and every night after</strong>
-              <span className="text-muted">
-                Also becomes the default lineup. Nights an officer already saved keep their own lineup.
-                {orderDirty && ' The pull order goes on every coming night, including ones already saved.'}
-              </span>
-            </label>
-          </fieldset>
-          <div className="dialog-actions">
-            <button type="button" className="button button-quiet" onClick={() => setAsking(false)}>
-              Cancel
-            </button>
-            <button type="button" className="button button-primary" onClick={onSave}>
-              Save
-            </button>
-          </div>
-        </Dialog>
-      )}
       {leaveDialog}
       {canEdit && (
         <div className="lineup-savebar" data-state={barState} role="status">
@@ -692,10 +625,10 @@ function Lineup({
             <button
               type="button"
               className="button button-primary"
-              disabled={busy || (!dirty && !offGroup.length)}
-              onClick={openSave}
+              disabled={busy || !dirty}
+              onClick={onSave}
             >
-              {saveNight.isPending || saveGroups.isPending || saveOrder.isPending ? 'Saving…' : 'Save…'}
+              {saveNight.isPending || saveOrder.isPending ? 'Saving…' : 'Save'}
             </button>
           </div>
         </div>

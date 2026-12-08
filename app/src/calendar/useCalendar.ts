@@ -360,7 +360,7 @@ async function saveEach(
   return { data: result, error: null };
 }
 
-// Save, "Just this night": each changed boss's lineup for the night, one boss at a time,
+// A night's Save: each changed boss's lineup for the night, one boss at a time,
 // so two officers on different bosses never get in each other's way.
 export function useSaveNight(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<SaveResult, BossSave[]>(
@@ -381,59 +381,6 @@ export function useSaveNight(teamId: number, date: string, plan: Plan) {
       );
     },
     { key: ['save-night', teamId], refreshes: [lineupKey(teamId)] }
-  );
-}
-
-// Save, "this night and every night after": tonight first, for each boss changed tonight, then the
-// usual groups. That order matters: a group save also rewrites coming nights
-// nobody has saved for that boss, and tonight is saved by then, so it keeps
-// what the officer set.
-export type GroupSave = { night: BossSave[]; groups: BossSave[] };
-
-export function useSaveGroups(teamId: number, date: string, plan: Plan) {
-  return useSupabaseMutation<SaveResult, GroupSave>(
-    async (client, s) => {
-      const error = await fillFirst(client, teamId, date);
-      if (error) return { data: null, error };
-      const night = await saveEach(s.night, (b) =>
-        client.rpc('set_raid_night_lineup', {
-          p_team_id: teamId,
-          p_raid_date: date,
-          p_encounter_id: b.encounterId,
-          p_player_ids: b.players,
-          p_expected_player_ids: b.expected,
-          p_picks: b.picks,
-          p_expected_picks: b.expectedPicks,
-          p_plan: plan
-        })
-      );
-      if (night.error) return night;
-      const refused = new Set(night.data!.stale);
-      const groups = await saveEach(
-        s.groups.filter((g) => !refused.has(g.encounterId)),
-        (b) =>
-          client.rpc('set_boss_group', {
-            p_team_id: teamId,
-            p_encounter_id: b.encounterId,
-            p_player_ids: b.players,
-            p_expected_player_ids: b.expected,
-            p_picks: b.picks,
-            p_expected_picks: b.expectedPicks,
-            p_plan: plan
-          })
-      );
-      if (groups.error) return groups;
-      return {
-        data: {
-          saved: [...new Set([...night.data!.saved, ...groups.data!.saved])].filter(
-            (id) => !groups.data!.stale.includes(id) && !refused.has(id)
-          ),
-          stale: [...refused, ...groups.data!.stale]
-        },
-        error: null
-      };
-    },
-    { key: ['save-groups', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
@@ -494,7 +441,7 @@ export function useSaveBossGroups(teamId: number, plan: Plan) {
 
 // A night's pull order (#1679): every boss on it, first pull first; with
 // everyNight, also the team's order, and every coming night follows it.
-export type OrderSave = { order: number[]; expected: number[]; everyNight: boolean };
+export type OrderSave = { order: number[]; expected: number[] };
 
 export function useSaveOrder(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<null, OrderSave>(
@@ -506,7 +453,6 @@ export function useSaveOrder(teamId: number, date: string, plan: Plan) {
         p_raid_date: date,
         p_encounter_ids: s.order,
         p_expected_ids: s.expected,
-        p_every_night: s.everyNight,
         p_plan: plan
       });
       return { data: null, error };
@@ -659,5 +605,27 @@ export function useSaveCellStyle() {
       return { data: null, error };
     },
     { key: ['save-cell-style'], refreshes: [cellStyleKey(user?.id ?? null)] }
+  );
+}
+
+// The team's own pull order (#2058), boss ids first pull first; empty when
+// the team has none and nights fill in the game's order.
+export function useTeamPullOrder(teamId: number) {
+  return useSupabaseQuery<number[]>([...lineupKey(teamId), 'pull-order'], (client) =>
+    client.rpc('team_pull_order', { p_team_id: teamId })
+  );
+}
+
+export function useSaveTeamOrder(teamId: number) {
+  return useSupabaseMutation<null, { order: number[]; expected: number[] }>(
+    async (client, s) => {
+      const { error } = await client.rpc('set_team_boss_order', {
+        p_team_id: teamId,
+        p_encounter_ids: s.order,
+        p_expected_ids: s.expected
+      });
+      return { data: null, error };
+    },
+    { key: ['save-team-order', teamId], refreshes: [lineupKey(teamId)] }
   );
 }

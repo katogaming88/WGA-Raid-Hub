@@ -2171,7 +2171,6 @@ const STATES = [
     colorScheme: 'light',
     click: 'role=radio[name="Solid bars"]'
   },
-  { label: 'calendar boss lineup, officer, asking how far to save', ...CAL_LINEUP, click: 'role=button[name="Save…"]' },
   // #1679: a boss moved by its arrows, which stay shown while focused.
   {
     label: 'calendar boss lineup, officer, moving a boss',
@@ -3264,7 +3263,7 @@ const HELP_SHOT_STATES = {
   },
   lineup: {
     state: CAL_LINEUP,
-    markers: [null, 'role=link[name="Tonight’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save…"]'],
+    markers: [null, 'role=link[name="Tonight’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save"]'],
     frame: 'main .night-tabs',
     viewport: { width: 700, height: 900 }
   },

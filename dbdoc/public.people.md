@@ -164,6 +164,7 @@ erDiagram
   timestamp_with_time_zone created_at
   integer skipped_for_kill_id FK
   text plan
+  timestamp_with_time_zone order_saved_at
 }
 "public.removal_reasons" {
   bigint id

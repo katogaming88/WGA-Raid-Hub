@@ -451,6 +451,8 @@ export async function openApp(browser, port, state) {
         return route.fulfill(json({ bosses: [], places: [] }));
       }
       if (rest === 'rpc/plan_raid_night' && !state.rpc?.plan_raid_night) return route.fulfill(json(0));
+      // A team with no pull order of its own (#2058).
+      if (rest === 'rpc/team_pull_order' && !state.rpc?.team_pull_order) return route.fulfill(json([]));
       // Other RPCs a state expects, like a form's submit.
       if (rest?.startsWith('rpc/') && state.rpc && rest.slice(4) in state.rpc) {
         return route.fulfill(json(state.rpc[rest.slice(4)]));
