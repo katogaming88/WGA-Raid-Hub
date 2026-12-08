@@ -3338,7 +3338,15 @@ const HELP_MENU_SHOTS = {
   'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> text="Settings"' },
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
-  calendar: { state: CAL_MONTH, item: '.sidebar >> role=link[name="Calendar"]' },
+  // A raider's, whose Calendar is a plain link; officers' opens (#2052).
+  calendar: {
+    state: katOnPage('/g/wga/t/phoenix/calendar', '.sidebar'),
+    item: '.sidebar >> role=link[name="Calendar"]'
+  },
+  'default-lineup': {
+    state: { ...BOSS_GROUPS, path: '/g/wga/t/phoenix/officer/groups' },
+    item: '.sidebar >> role=link[name="Default lineup"]'
+  },
   'officer-manage': { state: ATTENDANCE_MANAGE, item: '.sidebar >> role=link[name="Manage"]' },
   // The team picker open, as a guild officer sees it (#1644).
   'new-team': {

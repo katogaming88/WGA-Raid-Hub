@@ -57,8 +57,19 @@ export function navGroups(
     // A team that keeps no attendance or loot (#2001, We Go Forever): its loot
     // and attendance pages are left out.
     noLootOrAttendance?: boolean;
+    // A WoW: Forever team plans no boss lineup (#2052).
+    forever?: boolean;
   }
 ): NavGroup[] {
+  const calendar = `${base.team}/calendar`;
+  // Calendar opens to show Default lineup (#2052) for whoever may see it.
+  const calendarPages =
+    show.can('viewGroups') && !show.forever
+      ? [
+          { label: 'Calendar', to: calendar, tabs: [{ label: 'M+ groups', to: `${calendar}/mplus` }] },
+          { label: 'Default lineup', to: `${base.team}/officer/groups` }
+        ]
+      : undefined;
   const groups: NavGroup[] = [
     {
       heading: 'Guild',
@@ -100,7 +111,7 @@ export function navGroups(
         { label: 'Home', icon: 'home', to: base.team, end: true },
         { label: 'Roster', icon: 'roster', to: `${base.team}/roster`, count: show.swapsWaiting ?? 0 },
         { label: 'Audit', icon: 'chart', to: `${base.team}/audit` },
-        { label: 'Calendar', icon: 'calendar', to: `${base.team}/calendar` },
+        { label: 'Calendar', icon: 'calendar', to: calendar, ...(calendarPages && { pages: calendarPages }) },
         { label: 'Loot history', icon: 'loot', to: `${base.team}/loot` },
         { label: 'History', icon: 'clock', to: `${base.team}/history` },
         { label: 'Team officers', icon: 'shield', to: `${base.team}/officers` }
