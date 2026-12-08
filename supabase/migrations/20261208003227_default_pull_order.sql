@@ -1,6 +1,3 @@
--- #NNN: <what this migration does>.
---
--- <Why it is needed, and what breaks without it.>
 -- #2058: saving Tonight's lineup saves that night only. The team's own pull
 -- order, which only the old "every night after" choice wrote, is now read and
 -- saved from the Default lineup tab.
@@ -165,6 +162,10 @@ begin
     or public.is_site_admin()
   ) then
     raise exception 'Not authorized';
+  end if;
+
+  if not exists (select 1 from teams where id = p_team_id) then
+    raise exception 'That team does not exist';
   end if;
 
   perform pg_advisory_xact_lock(hashtext('boss_lineup'), p_team_id);

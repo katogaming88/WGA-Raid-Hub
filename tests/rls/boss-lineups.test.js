@@ -525,6 +525,9 @@ describe('set_team_boss_order() and team_pull_order()', () => {
       await expect(save(asUser, OFFICER_T1, [SECOND, SECOND], [])).rejects.toThrow(/each boss once/);
       await expect(save(asUser, OFFICER_T1, [999999], [])).rejects.toThrow(/each boss once/);
       await expect(save(asUser, OFFICER_T1, [], [])).rejects.toThrow(/each boss once/);
+      await expect(
+        asUser(SITE_ADMIN, 'select public.set_team_boss_order(999999, $1::int[], $2::int[])', [[FIRST], []])
+      ).rejects.toThrow(/That team does not exist/);
       for (const uid of [RAIDER_T1, OFFICER_T2, GUILD_OFFICER]) {
         await expect(save(asUser, uid, [SECOND, FIRST], [])).rejects.toThrow(/Not authorized/);
       }

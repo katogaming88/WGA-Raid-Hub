@@ -22,6 +22,10 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  if not exists (select 1 from teams where id = p_team_id) then
+    raise exception 'That team does not exist';
+  end if;
+
   perform pg_advisory_xact_lock(hashtext('boss_lineup'), p_team_id);
 
   select coalesce(array_agg(encounter_id order by position, encounter_id), '{}') into v_current
