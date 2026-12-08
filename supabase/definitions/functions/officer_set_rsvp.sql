@@ -10,6 +10,9 @@ CREATE OR REPLACE FUNCTION public.officer_set_rsvp(p_team_id integer, p_player_i
 AS $function$
 declare
   v_uid uuid := auth.uid();
+  v_name_realm text;
+  v_cleared text;
+  v_set_by text;
 begin
   if v_uid is null then
     raise exception 'Not signed in';
@@ -39,7 +42,8 @@ begin
   end if;
 
   if p_status is null then
-    delete from raid_rsvps where team_id = p_team_id and player_id = p_player_id and raid_date = p_raid_date;
+    delete from raid_rsvps where team_id = p_team_id and player_id = p_player_id and raid_date = p_raid_date
+    returning status into v_cleared;
   else
     insert into raid_rsvps (team_id, player_id, raid_date, status, note)
     values (p_team_id, p_player_id, p_raid_date, p_status, p_note)
@@ -54,5 +58,25 @@ begin
     p_player_id,
     jsonb_build_object('raid_date', p_raid_date, 'status', p_status, 'note', p_note)
   );
+
+  if p_status is null and v_cleared is null then
+    return;
+  end if;
+
+  select name_realm into v_name_realm from players where id = p_player_id and team_id = p_team_id;
+  v_set_by := coalesce(
+    public.guild_person_public_name((select guild_id from teams where id = p_team_id), public.my_person_id()),
+    'An officer');
+
+  if p_status is null then
+    perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
+      'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', v_cleared, 'note', p_note,
+      'setBy', v_set_by, 'cleared', true,
+      'optional', public.is_optional_raid_night(p_team_id, p_raid_date)));
+  else
+    perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
+      'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', p_status, 'note', p_note,
+      'setBy', v_set_by));
+  end if;
 end;
 $function$;

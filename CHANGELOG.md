@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.355.0] - 2026-12-08
+
+### Backend
+
+- An officer changing or clearing someone's RSVP now posts to the team's RSVP changes channel, naming the officer, with the note (#2056). Clearing posts only when there was an answer to clear. It follows the team's channel, ping and timing settings. A raider's own posts are unchanged.
+
+### Functions
+
+- `discord-bot-webhook` words an officer's RSVP change: "Katorri set Dknixy-Area52 to Absent for 2026-12-10", or for a clear "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Present)" ("back to no answer" on an optional night). In a batched post the line ends ", by Katorri" (#2056).
+
 ## [3.354.4] - 2026-12-08
 
 ### Project

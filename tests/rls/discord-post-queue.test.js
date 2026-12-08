@@ -58,6 +58,33 @@ describe('discord_post_queue', () => {
     });
   });
 
+  it("an officer setting or clearing someone's RSVP queues a notice naming them (#2056)", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      const player = await ownCharacter(q, team);
+      await q('insert into public.names (team_id, label, team_member_id) values ($1, $2, $3)', [
+        team.teamId,
+        'Katorri',
+        team.officer.memberId
+      ]);
+      const set = (status, note) =>
+        asUser(team.officer.uid, "select public.officer_set_rsvp($1, $2, '2026-11-04', $3, $4)", [
+          team.teamId,
+          player,
+          status,
+          note
+        ]);
+      await set('Absent', 'family emergency');
+      await set(null, null);
+      await set(null, null); // nothing left to clear: no notice
+      const base = { charName: 'Katorri-Stormrage', raidDate: '2026-11-04', setBy: 'Katorri' };
+      expect((await queue(q, team.teamId)).map((r) => r.payload)).toEqual([
+        { ...base, status: 'Absent', note: 'family emergency' },
+        { ...base, status: 'Absent', note: null, cleared: true, optional: false }
+      ]);
+    });
+  });
+
   it('a kind of post with no channel queues nothing', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await teamWithChannels(q, ['officer_requests']);
