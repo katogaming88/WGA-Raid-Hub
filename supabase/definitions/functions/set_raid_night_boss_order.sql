@@ -11,7 +11,6 @@ AS $function$
 declare
   v_current integer[];
   v_places integer[];
-  v_night integer[];
 begin
   if auth.uid() is null then
     raise exception 'Not signed in';

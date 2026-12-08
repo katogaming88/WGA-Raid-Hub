@@ -471,12 +471,7 @@ function Groups({
             >
               Discard
             </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={busy || !dirty}
-              onClick={onSave}
-            >
+            <button type="button" className="button button-primary" disabled={busy || !dirty} onClick={onSave}>
               {busy ? 'Saving…' : 'Save groups'}
             </button>
           </div>

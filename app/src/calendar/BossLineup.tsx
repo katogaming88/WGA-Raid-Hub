@@ -204,8 +204,7 @@ function Lineup({
   const saveRaiders = useSaveRaiderOrder(team.id);
   const queryClient = useQueryClient();
   const skip = useSkipBoss(team.id, night.date, half);
-  const busy =
-    saveNight.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
+  const busy = saveNight.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
 
   const season = seasonOn(seasons, night.date);
   const planned = plan.bosses.length > 0;
@@ -622,12 +621,7 @@ function Lineup({
             >
               Discard
             </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={busy || !dirty}
-              onClick={onSave}
-            >
+            <button type="button" className="button button-primary" disabled={busy || !dirty} onClick={onSave}>
               {saveNight.isPending || saveOrder.isPending ? 'Saving…' : 'Save'}
             </button>
           </div>
