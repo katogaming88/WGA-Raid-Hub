@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.353.2] - 2026-12-08
+
+### Project
+
+- On a raid night's lineup tabs, the boss columns grow to fill a wide screen, up to 200px each, and the side panel stays in view beside the grid as the page scrolls (#2057). Tonight's lineup gets its own panel, Tonight: each boss that differs from the default lineup, with who is in and who is out, then the coming nights already filled.
+
 ## [3.353.1] - 2026-12-07
 
 ### Project

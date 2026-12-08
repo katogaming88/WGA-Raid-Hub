@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
@@ -17,6 +17,8 @@ import { useLeaveGuard } from './leaveGuard';
 import {
   capLabel,
   changeList,
+  comingNights,
+  joinNames,
   changes,
   current,
   currentPicks,
@@ -65,6 +67,7 @@ import {
 } from './lineup';
 import {
   useBossGroups,
+  useComingNights,
   useEncounters,
   lineupKey,
   useLineupRoleTargets,
@@ -258,6 +261,9 @@ function Lineup({
       )
     ])
   };
+  // The Tonight panel (#2057): each boss that differs from the default
+  // lineup, then the coming nights already filled.
+  const coming = useComingNights(team.id, night.date, half);
   const names = (ids: number[]) => ids.map((id) => bosses.find((b) => b.id === id)?.name ?? 'A boss').join(', ');
   const byId = new Map(players.map((p) => [p.id, p]));
   const nameOf = (id: number) => (byId.has(id) ? displayName(byId.get(id)!) : 'A raider');
@@ -313,6 +319,21 @@ function Lineup({
   }
 
   const raid = raids.find((r) => r.zoneId === shown) ?? raids[0]!;
+  const tonight = raid.bosses.flatMap((b) => {
+    if (b.skipped) return [{ boss: b, text: 'Skipped tonight.' }];
+    if (!offGroup.some((o) => o.id === b.id)) return [];
+    const now = placesFor(places, b.id);
+    const usualHere = placesFor(usual, b.id);
+    const ins = [...now].filter((id) => !usualHere.has(id)).map(nameOf);
+    const outs = [...usualHere].filter((id) => !now.has(id)).map(nameOf);
+    const parts = [...(ins.length ? [`${joinNames(ins)} in`] : []), ...(outs.length ? [`${joinNames(outs)} out`] : [])];
+    return [{ boss: b, text: parts.length ? `${parts.join('; ')}.` : 'A spec or character changed.' }];
+  });
+  const laterNights = comingNights(
+    (coming.data ?? []).filter((r) => r.raid_date > night.date),
+    raid.bosses,
+    []
+  );
   // The other half's bosses in this raid that need a look, as saved.
   const otherLooks = (() => {
     if (!otherHalf) return [];
@@ -496,58 +517,94 @@ function Lineup({
     <div className="lineup">
       {!canEdit && <p className="text-muted blg-final">{finalLine}</p>}
 
-      <div className="blg-tools">
-        {raids.length > 1 && (
-          <div className="lineup-raids" role="group" aria-label="Raid">
-            {raids.map((r) => (
-              <button
-                key={r.zoneId}
-                type="button"
-                className={`button${r.zoneId === raid.zoneId ? ' is-chosen' : ''}`}
-                aria-pressed={r.zoneId === raid.zoneId}
-                onClick={() => setShown(r.zoneId)}
-              >
-                {r.name} · {capLabel(r.bosses)}
-              </button>
-            ))}
+      <div className="lineup-layout" style={{ '--blg-bosses': raid.bosses.length } as CSSProperties}>
+        <div className="lineup-grid-col">
+          <div className="blg-tools">
+            {raids.length > 1 && (
+              <div className="lineup-raids" role="group" aria-label="Raid">
+                {raids.map((r) => (
+                  <button
+                    key={r.zoneId}
+                    type="button"
+                    className={`button${r.zoneId === raid.zoneId ? ' is-chosen' : ''}`}
+                    aria-pressed={r.zoneId === raid.zoneId}
+                    onClick={() => setShown(r.zoneId)}
+                  >
+                    {r.name} · {capLabel(r.bosses)}
+                  </button>
+                ))}
+              </div>
+            )}
+            <CellStyleChoice value={cellStyle} onPick={pickStyle} />
           </div>
-        )}
-        <CellStyleChoice value={cellStyle} onPick={pickStyle} />
+          <RaidGrid
+            halfLabel={otherHalf ? PLAN_LABELS[half] : null}
+            otherLooks={otherLooks}
+            raid={raid}
+            night={night}
+            players={players}
+            answers={answers}
+            places={places}
+            usual={usual}
+            picks={picks}
+            usualPicks={usualPicks}
+            look={look}
+            onPicking={(boss, player) => setPicking({ boss, player })}
+            targets={targets}
+            cellStyle={cellStyle}
+            canEdit={canEdit}
+            busy={busy}
+            onToggle={(boss, id) => {
+              setEdits((e) => toggle(saved, e, boss, id));
+              setMessage('');
+              setStale([]);
+            }}
+            onWholeNight={(id, putIn) => {
+              setEdits((e) => wholeNight(saved, e, raid.bosses, id, putIn));
+              setMessage('');
+            }}
+            onSkip={canEdit && planned && !touch ? onSkip : null}
+            onMove={canEdit && planned && !touch && !busy ? onMove : null}
+            raiderOrder={raiderOrder}
+            onRaiders={canEdit && !touch && !busy ? onRaiders : null}
+            // On any device, though it saves at once (Kat, #1682).
+            onNeeds={canEdit ? setNeedsFor : null}
+          />
+        </div>
+        <aside className="lineup-side" aria-label="Tonight and coming nights">
+          <section className="card lineup-panel" aria-labelledby="tonight-title">
+            <h2 id="tonight-title">Tonight</h2>
+            {tonight.length ? (
+              <>
+                <p className="text-dim lineup-buff-key">How tonight differs from the default lineup.</p>
+                <ul className="lineup-gaps">
+                  {tonight.map((t) => (
+                    <li key={t.boss.id}>
+                      <span className="lineup-gap-boss">{t.boss.short}</span>
+                      <span className="text-muted lineup-gap-note">{t.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : (
+              <p className="text-muted lineup-gap-note">Every boss follows the default lineup.</p>
+            )}
+            {laterNights.length > 0 && (
+              <>
+                <h3 className="lineup-panel-sub">Coming nights</h3>
+                <ul className="lineup-gaps">
+                  {laterNights.map((n) => (
+                    <li key={n.date}>
+                      <span className="lineup-gap-boss">{shortDay(n.date)}</span>
+                      <span className="text-muted lineup-gap-note">{n.text}</span>
+                    </li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </section>
+        </aside>
       </div>
-
-      <RaidGrid
-        halfLabel={otherHalf ? PLAN_LABELS[half] : null}
-        otherLooks={otherLooks}
-        raid={raid}
-        night={night}
-        players={players}
-        answers={answers}
-        places={places}
-        usual={usual}
-        picks={picks}
-        usualPicks={usualPicks}
-        look={look}
-        onPicking={(boss, player) => setPicking({ boss, player })}
-        targets={targets}
-        cellStyle={cellStyle}
-        canEdit={canEdit}
-        busy={busy}
-        onToggle={(boss, id) => {
-          setEdits((e) => toggle(saved, e, boss, id));
-          setMessage('');
-          setStale([]);
-        }}
-        onWholeNight={(id, putIn) => {
-          setEdits((e) => wholeNight(saved, e, raid.bosses, id, putIn));
-          setMessage('');
-        }}
-        onSkip={canEdit && planned && !touch ? onSkip : null}
-        onMove={canEdit && planned && !touch && !busy ? onMove : null}
-        raiderOrder={raiderOrder}
-        onRaiders={canEdit && !touch && !busy ? onRaiders : null}
-        // On any device, though it saves at once (Kat, #1682).
-        onNeeds={canEdit ? setNeedsFor : null}
-      />
 
       {needsFor && <BossNeeds boss={needsFor} targets={targets} onClose={() => setNeedsFor(null)} />}
 

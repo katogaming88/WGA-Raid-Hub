@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useState, type CSSProperties, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { Dialog } from '../components/Dialog';
@@ -483,7 +483,7 @@ function GroupsGrid({
         : '';
 
   return (
-    <div className="lineup-layout">
+    <div className="lineup-layout" style={{ '--blg-bosses': raid.bosses.length } as CSSProperties}>
       <div className="lineup-grid-col">
         <TipArea>
           {/* It scrolls past three lines, so the keyboard has to reach it. */}
