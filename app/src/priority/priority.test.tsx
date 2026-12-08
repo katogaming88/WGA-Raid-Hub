@@ -63,7 +63,7 @@ const item = (id: number, name: string, slot: string, zone = 100, extra: Partial
 });
 
 const CATALOG = [
-  item(1, 'Silken Voodoo Drape', 'Back'),
+  item(1, 'Silken Voodoo Drape', 'Back', 100, { wow_item_id: 5001 }),
   item(2, 'Drape of the Dreadful Rite', 'Back'),
   item(3, 'Amulet of the Twin Fangs', 'Neck'),
   item(4, "Vile Alchemist's Band", 'Finger'),
@@ -360,7 +360,7 @@ describe('priority list', () => {
   });
 
   it("flags a ring, trinket or weapon only with the raider's other BiS one they already won", () => {
-    const ring = { itemId: 4, name: "Vile Alchemist's Band", slot: 'Finger', boss: null, ranked: [10] };
+    const ring = { itemId: 4, name: "Vile Alchemist's Band", slot: 'Finger', boss: null, link: null, ranked: [10] };
     const ringCatalog = [...CATALOG, item(20, 'Band A', 'Finger'), item(21, 'Band B', 'Finger')];
     // Katorri won both bands; only Band A is one she marked BiS.
     const data = {
@@ -791,6 +791,21 @@ describe('Loot priority page', () => {
     expect(screen.getByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })).toHaveTextContent(
       'Also #1 on Silken Voodoo Drape, same boss'
     );
+  });
+
+  it('links item names to Wowhead, and the row beside the link still picks the item', async () => {
+    renderApp(`${PAGE}?item=1`, handlers(TABLES));
+    const name = 'Silken Voodoo Drape, opens Wowhead in a new tab';
+    const links = await screen.findAllByRole('link', { name });
+    // The list row and the editor's title.
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', 'https://www.wowhead.com/item=5001');
+    expect(links[0]!.closest('button')).toBeNull();
+    // No Wowhead id: the name alone.
+    const list = screen.getByRole('navigation', { name: 'Items' });
+    await userEvent.click(within(list).getByRole('tab', { name: 'Neck' }));
+    expect(within(list).getByText('Amulet of the Twin Fangs', { selector: '.item-link' })).toBeInTheDocument();
+    expect(within(list).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('lists notes on the Notes tab, and an officer clears one after confirming', async () => {

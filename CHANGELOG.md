@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.355.1] - 2026-12-08
+
+### Project
+
+- New app: item names on Loot priority (the list, the order editor, Unmanaged and Notes) show the item's icon, link to Wowhead and show its tooltip (#2062). Item links across the new app now show the tooltip on keyboard focus too, not only on hover.
+
 ## [3.355.0] - 2026-12-08
 
 ### Backend

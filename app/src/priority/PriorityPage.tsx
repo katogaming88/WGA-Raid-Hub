@@ -4,6 +4,7 @@ import { usePageCan } from '../auth/access';
 import { useSeasons } from '../calendar/useCalendar';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
+import { ItemLink } from '../components/ItemLink';
 import { useStatus } from '../components/Status';
 import { useAddress, useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -400,7 +401,7 @@ function NotesList({
         {shown.map((i) => (
           <section key={i.itemId} className="card priority-notes-item" aria-labelledby={`notes-${i.itemId}`}>
             <h2 id={`notes-${i.itemId}`} className="priority-notes-title">
-              <span className="priority-item-name">{i.name}</span> <span className="text-muted">{i.slot}</span>
+              <ItemLink link={i.link}>{i.name}</ItemLink> <span className="text-muted">{i.slot}</span>
             </h2>
             <ul className="priority-notes-list">
               {i.notes.map((n) => (
@@ -616,7 +617,7 @@ function UnmanagedSlots({
                 const tracks = missing.get(i.itemId)!;
                 return (
                   <li key={i.itemId} className="priority-unmanaged-row">
-                    <span className="priority-item-name">{i.name}</span>
+                    <ItemLink link={i.link}>{i.name}</ItemLink>
                     <span className="text-muted priority-unmanaged-what">
                       {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
                     </span>
@@ -868,15 +869,17 @@ function ItemList({
               {(searching || tab === ALL) && <h2 className="priority-section-title">{s.label}</h2>}
               <ul>
                 {s.items.map((i) => (
-                  <li key={i.itemId}>
+                  // A link can't sit inside a button, so the name and the button
+                  // are neighbours; the button is stretched over the whole row.
+                  <li key={i.itemId} className="priority-pick">
+                    <ItemLink link={i.link}>{i.name}</ItemLink>
                     <button
                       type="button"
-                      className="priority-pick"
+                      className="priority-pick-open"
                       aria-current={i.itemId === picked ? 'true' : undefined}
                       onClick={() => onPick(i.itemId)}
                     >
-                      <span className="priority-item-name">{i.name}</span>
-                      <span className="visually-hidden">,</span>{' '}
+                      <span className="visually-hidden">{i.name},</span>{' '}
                       {unsaved.has(i.itemId) && <span className="priority-unsaved">Not saved</span>}
                       {flagged.has(i.itemId) && (
                         <>
@@ -1030,7 +1033,7 @@ function ItemPanel({
       <div className="priority-panel-head">
         <div>
           <h2 id="priority-item-title" className="priority-panel-title">
-            {item.name}
+            <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
           <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
         </div>
