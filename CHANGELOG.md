@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.355.3] - 2026-12-08
+
+### Project
+
+- The settings icon is a set of sliders instead of a circle with rays that read as the sun (#1839): in the sidebar and on each Roster row. The help picture of Settings in the sidebar is retaken, and takes again.
+
 ## [3.355.2] - 2026-12-08
 
 ### Project
