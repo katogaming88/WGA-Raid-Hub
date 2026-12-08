@@ -2132,40 +2132,6 @@ button.blg-cell[data-in='false']:hover:not(:disabled) {
   font-size: var(--text-xs);
 }
 
-.blg-scope {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-}
-
-.blg-scope label {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: 2px 10px;
-  padding: 9px 11px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.blg-scope label[data-chosen='true'] {
-  border-color: var(--brand);
-  background: var(--brand-soft);
-}
-
-.blg-scope label:has(input:disabled) {
-  cursor: default;
-  opacity: 0.55;
-}
-
-.blg-scope input {
-  grid-row: span 2;
-  margin-top: 3px;
-}
-
 /* The Boss groups page (#1216, board I): the lineup grid for the usual
    groups. A cell changed but not saved yet has an ember ring. */
 .boss-groups-settings,

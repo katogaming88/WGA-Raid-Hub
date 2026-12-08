@@ -2,7 +2,7 @@
 
 ## Description
 
-The order a team pulls its bosses in (#1679), saved from Boss Lineup with "every night after". New raid nights fill in this order; a boss with no row fills after, in the game's order. Written and read only by the lineup functions.
+The order a team pulls its bosses in (#1679), saved from the Default lineup tab (#2058). New raid nights fill in this order; a boss with no row fills after, in the game's order. Written and read only by the lineup functions.
 
 ## Columns
 

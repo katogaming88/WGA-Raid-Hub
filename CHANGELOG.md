@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.354.0] - 2026-12-08
+
+### Backend
+
+- The team's pull order can be read (`team_pull_order()`) and saved (`set_team_boss_order()`) on its own; a new one moves coming nights no officer has saved (#2058). `set_raid_night_boss_order()` changes one night only, loses its "every night after" argument, and marks the night in the new `raid_night_bosses.order_saved_at`.
+
+### Project
+
+- Save on Tonight's lineup saves that night only, with no popup (#2058). The default lineup changes only on the Default lineup tab, where bosses can now be dragged or moved with arrows to set the default pull order.
+
 ## [3.353.2] - 2026-12-08
 
 ### Project

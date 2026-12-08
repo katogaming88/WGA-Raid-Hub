@@ -23,6 +23,7 @@ import {
   comingNights,
   current,
   everyoneIn,
+  inOrder,
   lineupRaids,
   lineupView,
   groupsView,
@@ -257,6 +258,11 @@ describe('the lineup rules', () => {
     const raid = lineupRaids(ENCOUNTERS, [], { fresh: true, season: 'S1' })[0]!;
     const edits = everyoneIn(ROSTER, raid.bosses);
     expect([...edits.get(101)!].sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('lists a first night in the team’s pull order, a boss with no place last', () => {
+    const raids = inOrder(lineupRaids(ENCOUNTERS, [], { fresh: true, season: 'S1' }), [103, 102]);
+    expect(raids.map((r) => r.bosses.map((b) => b.id))).toEqual([[102, 101], [103]]);
   });
 
   it('says how full a boss is', () => {
@@ -663,10 +669,12 @@ function handlers(person: ReturnType<typeof who>, setup: Setup = PLANNED): FakeH
       if (name === 'team_rsvp_answers') return { data: [] };
       if (name === 'set_raid_night_lineup' || name === 'set_boss_group') return { data: 1 };
       if (name === 'plan_raid_night') return { data: 3 };
+      if (name === 'team_pull_order') return { data: [] };
       if (name === 'raid_night_from_groups') return { data: { bosses: [], places: [] } };
       if (
         name === 'set_raid_night_boss_skipped' ||
         name === 'set_raid_night_boss_order' ||
+        name === 'set_team_boss_order' ||
         name === 'set_lineup_raider_order' ||
         name === 'set_boss_role_targets'
       )
@@ -686,16 +694,7 @@ const grid = async () =>
 const rpcs = (client: { rpcs: [string, unknown][] }, name: string) =>
   client.rpcs.filter(([n]) => n === name).map(([, args]) => args);
 
-// One Save button that asks how far the change reaches (#1681).
-async function save(
-  user: ReturnType<typeof userEvent.setup>,
-  reach: 'Just Thursday' | 'Thursday and every night after'
-) {
-  await user.click(screen.getByRole('button', { name: 'Save…' }));
-  const dialog = within(await screen.findByRole('dialog', { name: 'Save the boss lineup' }));
-  await user.click(dialog.getByRole('radio', { name: new RegExp(`^${reach}`) }));
-  await user.click(dialog.getByRole('button', { name: 'Save' }));
-}
+const save = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Save' }));
 
 describe('the boss lineup tab', () => {
   it('shows a raider the same grid, read-only (#1681)', async () => {
@@ -704,7 +703,7 @@ describe('the boss lineup tab', () => {
     expect(screen.getByRole('link', { name: 'Tonight’s lineup' })).toHaveAttribute('aria-current', 'page');
     expect(g.getByText("Ana, Nek'zali the Soulcoiler: in")).toBeInTheDocument();
     expect(g.queryByRole('button')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Save…' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Needs a look' })).not.toBeInTheDocument();
   });
 
@@ -785,7 +784,7 @@ describe('the boss lineup tab', () => {
     const user = userEvent.setup();
     const { client } = renderApp(LINEUP, handlers(who('officer')));
     const g = await grid();
-    const saveWas = (screen.getByRole('button', { name: 'Save…' }) as HTMLButtonElement).disabled;
+    const saveWas = (screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled;
     await user.click(g.getByRole('button', { name: 'What Sszorak needs' }));
     const panel = within(await screen.findByRole('dialog', { name: 'What Sszorak needs' }));
     expect(panel.getByText(/^Team targets: 2 tanks, 4 healers\./)).toBeInTheDocument();
@@ -802,7 +801,7 @@ describe('the boss lineup tab', () => {
     await waitFor(() => expect(rpcs(client, 'set_boss_role_targets')).toHaveLength(2));
     expect(rpcs(client, 'set_boss_role_targets')[1]).toEqual({ p_team_id: 1, p_encounter_id: 102, p_melee: 1 });
     // A standing setting: the lineup's Save has nothing to save.
-    expect((screen.getByRole('button', { name: 'Save…' }) as HTMLButtonElement).disabled).toBe(saveWas);
+    expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(saveWas);
   });
 
   it('checks a boss with its own targets against them, and shows what it wants (#1682)', async () => {
@@ -938,28 +937,20 @@ describe('the boss lineup tab', () => {
     });
   });
 
-  it('saves a change for tonight only', async () => {
+  it('saves a change for tonight only, with no popup (#2058)', async () => {
     const user = userEvent.setup();
     const { client } = renderApp(LINEUP, handlers(who('officer')));
     const g = await grid();
-    const saveButton = screen.getByRole('button', { name: 'Save…' });
+    const saveButton = screen.getByRole('button', { name: 'Save' });
     expect(screen.getByText('No unsaved changes.')).toBeInTheDocument();
-    // Nothing changed yet, but Sszorak differs from its group: Save can still
-    // make tonight the usual group, and only that.
-    await user.click(saveButton);
-    const ask = within(await screen.findByRole('dialog', { name: 'Save the boss lineup' }));
-    expect(ask.getByRole('radio', { name: /^Just Thursday/ })).toBeDisabled();
-    expect(ask.getByRole('radio', { name: /^Thursday and every night after/ })).toBeChecked();
-    await user.click(ask.getByRole('button', { name: 'Cancel' }));
+    // Sszorak already differs from its group: that is not something to save.
+    expect(saveButton).toBeDisabled();
 
     await user.click(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" }));
-    expect(screen.getByText('1 unsaved change:')).toBeInTheDocument();
+    expect(screen.getByText('1 unsaved change for Thu, May 14 only:')).toBeInTheDocument();
     expect(screen.getByText("Bo out on Nek'zali")).toBeInTheDocument();
     await user.click(saveButton);
-    // Just this night is the default.
-    const dialog = within(await screen.findByRole('dialog', { name: 'Save the boss lineup' }));
-    expect(dialog.getByRole('radio', { name: /^Just Thursday/ })).toBeChecked();
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
 
     expect(rpcs(client, 'set_raid_night_lineup')).toEqual([
       {
@@ -977,29 +968,6 @@ describe('the boss lineup tab', () => {
     expect((await screen.findAllByText('Saved the lineup for Thu, May 14.')).length).toBeGreaterThan(0);
     // The editor stays put, so keyboard focus is not thrown to the top.
     expect(saveButton).toBeInTheDocument();
-  });
-
-  it('saves to the group: tonight first, then the usual group', async () => {
-    const user = userEvent.setup();
-    const { client } = renderApp(LINEUP, handlers(who('officer')));
-    const g = await grid();
-    await user.click(g.getByRole('button', { name: 'Ana, Sszorak: in' }));
-    await save(user, 'Thursday and every night after');
-
-    const order = client.rpcs.map(([n]) => n).filter((n) => n.startsWith('set_'));
-    expect(order).toEqual(['set_raid_night_lineup', 'set_boss_group']);
-    // Sszorak's group had Cy too; what is on screen becomes the group.
-    expect(rpcs(client, 'set_boss_group')).toEqual([
-      {
-        p_team_id: 1,
-        p_encounter_id: 102,
-        p_player_ids: [2],
-        p_expected_player_ids: [1, 2, 3],
-        p_picks: [],
-        p_expected_picks: [],
-        p_plan: 'mythic'
-      }
-    ]);
   });
 
   it('says which boss was held back when someone else saved it first', async () => {
@@ -1020,7 +988,7 @@ describe('the boss lineup tab', () => {
     );
     const g = await grid();
     await user.click(g.getByRole('button', { name: 'Ana, Sszorak: in' }));
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(await screen.findByText('Sszorak wasn’t saved.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Show their version' }));
     expect(g.getByRole('button', { name: 'Ana, Sszorak: in' })).toBeInTheDocument();
@@ -1053,7 +1021,7 @@ describe('the boss lineup tab', () => {
       'Bosham'
     );
 
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(rpcs(client, 'set_raid_night_lineup')).toEqual([
       expect.objectContaining({
         p_encounter_id: 101,
@@ -1097,7 +1065,7 @@ describe('the boss lineup tab', () => {
     expect(
       g.getByRole('button', { name: 'Ed, Sszorak: in, changed for tonight only, usually out' })
     ).toBeInTheDocument();
-    expect(screen.getByText('1 unsaved change:')).toBeInTheDocument();
+    expect(screen.getByText('1 unsaved change for Thu, May 14 only:')).toBeInTheDocument();
     expect(screen.getByText('Ed in for all of The Venomous Abyss')).toBeInTheDocument();
     await user.click(g.getByRole('button', { name: 'Sit Ana out on every boss' }));
     expect(
@@ -1115,16 +1083,15 @@ describe('the boss lineup tab', () => {
     expect(g.getByRole('button', { name: "Move Nek'zali the Soulcoiler earlier" })).toBeDisabled();
     await user.click(g.getByRole('button', { name: 'Move Sszorak earlier' }));
     expect(g.getByRole('columnheader', { name: /^Sszorak, pull 1/ })).toBeInTheDocument();
-    expect(screen.getByText('2 unsaved changes:')).toBeInTheDocument();
+    expect(screen.getByText('2 unsaved changes for Thu, May 14 only:')).toBeInTheDocument();
     expect(screen.getByText("Sszorak to pull 1 · Nek'zali to pull 2")).toBeInTheDocument();
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(rpcs(client, 'set_raid_night_boss_order')).toEqual([
       {
         p_team_id: 1,
         p_raid_date: '2026-05-14',
         p_encounter_ids: [102, 101, 103],
         p_expected_ids: [101, 102, 103],
-        p_every_night: false,
         p_plan: 'mythic'
       }
     ]);
@@ -1244,7 +1211,7 @@ describe('the boss lineup tab', () => {
     );
     const g = await grid();
     await user.click(g.getByRole('button', { name: 'Move Sszorak earlier' }));
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(
       (await screen.findAllByText('Someone else changed the pull order while you were editing. Theirs is showing now.'))
         .length
@@ -1253,7 +1220,7 @@ describe('the boss lineup tab', () => {
     expect(screen.queryByText('That did not save.')).not.toBeInTheDocument();
   });
 
-  it('drags a boss onto another, and saves the order for every night after first (#1679)', async () => {
+  it('drags a boss onto another, and saves the order before the lineups (#1679)', async () => {
     const user = userEvent.setup();
     const { client } = renderApp(LINEUP, handlers(who('officer')));
     const g = await grid();
@@ -1268,19 +1235,10 @@ describe('the boss lineup tab', () => {
     expect(g.getByRole('columnheader', { name: /^Sszorak, pull 1/ })).toBeInTheDocument();
 
     await user.click(g.getByRole('button', { name: 'Ana, Sszorak: in' }));
-    await user.click(screen.getByRole('button', { name: 'Save…' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Save the boss lineup' }));
-    expect(dialog.getByText(/The pull order goes on every coming night/)).toBeInTheDocument();
-    await user.click(dialog.getByRole('radio', { name: /^Thursday and every night after/ }));
-    await user.click(dialog.getByRole('button', { name: 'Save' }));
-    await screen.findAllByText(/Saved to the default lineup/);
+    await save(user);
+    await screen.findAllByText('Saved the lineup for Thu, May 14.');
     const order = client.rpcs.map(([n]) => n).filter((n) => n.startsWith('set_'));
-    expect(order).toEqual(['set_raid_night_boss_order', 'set_raid_night_lineup', 'set_boss_group']);
-    expect(rpcs(client, 'set_raid_night_boss_order')[0]).toMatchObject({
-      p_encounter_ids: [102, 101, 103],
-      p_every_night: true,
-      p_plan: 'mythic'
-    });
+    expect(order).toEqual(['set_raid_night_boss_order', 'set_raid_night_lineup']);
   });
 
   it('skips a boss for the night', async () => {
@@ -1326,7 +1284,7 @@ describe('the boss lineup tab', () => {
     expect(dialog.getByText(/You have 1 unsaved change to this night’s boss lineup/)).toBeInTheDocument();
     await user.click(dialog.getByRole('button', { name: 'Keep editing' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByText('1 unsaved change:')).toBeInTheDocument();
+    expect(screen.getByText('1 unsaved change for Thu, May 14 only:')).toBeInTheDocument();
 
     await user.click(screen.getByRole('link', { name: 'Who’s coming' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave and discard' }));
@@ -1359,7 +1317,7 @@ describe('the boss lineup tab', () => {
     expect(rpcs(client, 'plan_raid_night')).toEqual([]);
 
     await user.click(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" }));
-    await save(user, 'Just Thursday');
+    await save(user);
     const names = client.rpcs.map(([n]) => n);
     expect(names.indexOf('plan_raid_night')).toBeGreaterThan(-1);
     expect(names.indexOf('plan_raid_night')).toBeLessThan(names.indexOf('set_raid_night_lineup'));
@@ -1379,18 +1337,9 @@ describe('the boss lineup tab', () => {
     ).toBeInTheDocument();
     expect(g.getByRole('button', { name: "Ed, Nek'zali the Soulcoiler: out" })).toBeInTheDocument();
 
-    await save(user, 'Thursday and every night after');
+    await save(user);
     expect(rpcs(client, 'set_raid_night_lineup')).toHaveLength(3);
-    expect(rpcs(client, 'set_boss_group')).toHaveLength(3);
-    expect(rpcs(client, 'set_boss_group')[0]).toEqual({
-      p_team_id: 1,
-      p_encounter_id: 101,
-      p_player_ids: [1, 2, 3, 4],
-      p_expected_player_ids: [],
-      p_picks: [],
-      p_expected_picks: [],
-      p_plan: 'mythic'
-    });
+    expect(rpcs(client, 'set_boss_group')).toEqual([]);
   });
 });
 
@@ -1626,6 +1575,27 @@ describe('the boss groups page', () => {
     expect((await screen.findAllByText(/^Saved the boss groups\./)).length).toBeGreaterThan(0);
   });
 
+  it('sets the default pull order, saved with Save groups (#2058)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp(
+      GROUPS,
+      handlers(who('officer'), {
+        ...GROUPED,
+        rpc: (name) => (name === 'team_pull_order' ? { data: [102, 101] } : undefined)
+      })
+    );
+    const g = await groupsGrid();
+    expect(g.getByRole('columnheader', { name: /^Sszorak, pull 1/ })).toBeInTheDocument();
+    await user.click(g.getByRole('button', { name: 'Move Sszorak later' }));
+    expect(screen.getByText('2 unsaved changes.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Save groups' }));
+    expect(rpcs(client, 'set_team_boss_order')).toEqual([
+      { p_team_id: 1, p_encounter_ids: [101, 102, 103], p_expected_ids: [102, 101] }
+    ]);
+    expect(rpcs(client, 'set_boss_group')).toEqual([]);
+    expect((await screen.findAllByText(/^Saved the pull order\./)).length).toBeGreaterThan(0);
+  });
+
   it('says which group was held back when someone else saved it first', async () => {
     const user = userEvent.setup();
     renderApp(
@@ -1710,7 +1680,7 @@ describe('the boss lineup, after someone leaves the roster', () => {
     );
     const g = await grid();
     await user.click(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" }));
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(rpcs(client, 'set_raid_night_lineup')).toEqual([
       {
         p_team_id: 1,
@@ -1931,7 +1901,7 @@ describe('a Heroic plan and a Mythic plan (#1688)', () => {
     expect(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in" })).toBeInTheDocument();
     await user.click(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in" }));
     expect(screen.getByRole('radio', { name: 'Heroic' })).toBeDisabled();
-    await save(user, 'Just Thursday');
+    await save(user);
     expect(rpcs(client, 'set_raid_night_lineup')).toEqual([
       expect.objectContaining({ p_encounter_id: 101, p_player_ids: [2, 3], p_plan: 'mythic' })
     ]);

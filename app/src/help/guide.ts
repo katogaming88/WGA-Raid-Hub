@@ -368,8 +368,8 @@ export const GUIDES: Guide[] = [
     menu: 'calendar',
     steps: [
       'Open the Calendar, pick any raid night and choose the Default lineup tab. It needs a computer.',
-      'Pick the plan at the top: Heroic (Normal nights use it too) or Mythic. Click a cell to put someone in a boss’s group or take them out, or click a name to do it for every boss at once. Needs a look lists anything short, such as a missing tank.',
-      'Choose Save groups. Coming nights nobody has saved for those bosses follow the new groups.'
+      'Pick the plan at the top: Heroic (Normal nights use it too) or Mythic. Click a cell to put someone in a boss’s group or take them out, or click a name to do it for every boss at once. Needs a look lists anything short, such as a missing tank. Drag a boss’s heading, or use its ‹ › arrows, to set the order you pull them in; it is the same for Heroic and Mythic.',
+      'Choose Save groups. Coming nights nobody has saved follow the new groups and order.'
     ]
   },
   {
@@ -379,14 +379,14 @@ export const GUIDES: Guide[] = [
     officers: true,
     quick: 'The Tonight’s lineup tab on a raid night changes who’s in for each boss on that night only.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
-    picture: 'The Tonight’s lineup tab on a raid night: the tab, a cell in the grid and Save… marked.',
+    picture: 'The Tonight’s lineup tab on a raid night: the tab, a cell in the grid and Save marked.',
     marked: [1, 2, 3, 4],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
       'Choose the Tonight’s lineup tab. It works on a phone too. Every night starts from the default lineup, however far out it is. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
       'Click a cell to put someone in or sit them out for that boss. Click a name to do it for every boss. The ⇄ on a cell picks another of their characters or another spec for that boss. On a computer, drag a boss’s heading, or use its ‹ › arrows, to change the order you pull them in. Drag a raider’s name, or use its ▲ ▼ arrows, to move them up or down within their role; it saves at once for the whole team, and Sort A–Z in the role’s heading puts it back. The sliders button under a boss sets what it needs (tanks, healers, melee, ranged), saved at once for every night.',
-      'Choose Save…, then Just that night, or that night and every night after, which also makes it the default lineup.'
+      'Choose Save. It changes that night only; the default lineup is changed on the Default lineup tab.'
     ]
   },
   {

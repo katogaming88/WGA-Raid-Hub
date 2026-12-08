@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Link, Navigate } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { Dialog } from '../components/Dialog';
@@ -22,15 +23,20 @@ import {
   current,
   everyoneIn,
   groupsView,
+  isStaleSave,
   joinNames,
+  inOrder,
   lineupRaids,
+  moveBoss,
   onRoster,
+  orderChanges,
   PLAN_LABELS,
   placesFor,
   pickRows,
   picksFor,
   picksOf,
   placesOf,
+  sameOrder,
   seasonOn,
   toggle,
   wholeNight,
@@ -55,14 +61,17 @@ import {
   useBossGroups,
   useComingNights,
   useEncounters,
+  lineupKey,
   useLineupRoleTargets,
   useRaiderOrder,
   useSaveBossGroups,
+  useSaveTeamOrder,
   useSchedule,
   useScheduleChanges,
   useSeasons,
   useSetEncounterCap,
   useSetLineupRoleTargets,
+  useTeamPullOrder,
   type BossSave,
   type SaveResult
 } from './useCalendar';
@@ -119,7 +128,7 @@ export function UsualGroups() {
   const saved = bothQueries(useBossGroups(team.id, plan), useComingNights(team.id, today, plan));
   const page = bothQueries(
     bothQueries(bothQueries(lookups, useRosterPlayers(team.id)), saved),
-    useLineupRoleTargets(team.id)
+    bothQueries(useLineupRoleTargets(team.id), useTeamPullOrder(team.id))
   );
 
   return (
@@ -129,7 +138,7 @@ export function UsualGroups() {
         <p className="card calendar-note">The default lineup can be changed on a computer.</p>
       ) : (
         <DataState query={page} label="the default lineup">
-          {([[[[seasons, encounters], players], [groups, coming]], targets]) => (
+          {([[[[seasons, encounters], players], [groups, coming]], [targets, pullOrder]]) => (
             <Groups
               key={plan}
               plan={plan}
@@ -142,6 +151,7 @@ export function UsualGroups() {
               groups={groups}
               coming={coming}
               targets={targets}
+              pullOrder={pullOrder}
             />
           )}
         </DataState>
@@ -164,7 +174,8 @@ function Groups({
   players,
   groups,
   coming,
-  targets
+  targets,
+  pullOrder
 }: {
   plan: Plan;
   teamDefault: Plan;
@@ -176,11 +187,14 @@ function Groups({
   groups: LeaverRow[];
   coming: ComingBossRow[];
   targets: RoleTargets;
+  // The team's saved pull order (#2058), empty when it has none.
+  pullOrder: number[];
 }) {
   const team = useTeam();
   const { guild } = useAddress();
   const { can } = usePageCan();
   const { announce } = useStatus();
+  const queryClient = useQueryClient();
   const [edits, setEdits] = useState<ReadonlyMap<number, ReadonlySet<number>>>(new Map());
   const [editingTargets, setEditingTargets] = useState(false);
   const [capBoss, setCapBoss] = useState<LineupBoss | null>(null);
@@ -188,6 +202,9 @@ function Groups({
   const [stale, setStale] = useState<number[]>([]);
   const [message, setMessage] = useState('');
   const save = useSaveBossGroups(team.id, plan);
+  const saveOrder = useSaveTeamOrder(team.id);
+  const [orderEdit, setOrderEdit] = useState<number[] | null>(null);
+  const busy = save.isPending || saveOrder.isPending;
   // A guild Admin on another team reads the groups; edit_schedule changes them (#1703).
   const readOnly = !can('editSchedule');
 
@@ -201,11 +218,18 @@ function Groups({
   const saved = onRoster(stored, players);
   const places = current(saved, edits);
   const changed = changes(saved, edits);
-  const dirty = changed.cells > 0;
-  const raids = lineupRaids(encounters, [], { fresh: true, season: seasonOn(seasons, today), plan });
+  const savedRaids = inOrder(
+    lineupRaids(encounters, [], { fresh: true, season: seasonOn(seasons, today), plan }),
+    pullOrder
+  );
+  const savedOrder = savedRaids.flatMap((r) => r.bosses.map((b) => b.id));
+  const orderDirty = orderEdit !== null && !sameOrder(orderEdit, savedOrder);
+  const raids = orderDirty ? inOrder(savedRaids, orderEdit) : savedRaids;
   const bosses = raids.flatMap((r) => r.bosses);
+  const unsaved = changed.cells + (orderDirty ? orderChanges(savedRaids, raids).length : 0);
+  const dirty = unsaved > 0;
   const names = (ids: number[]) => ids.map((id) => bosses.find((b) => b.id === id)?.name ?? 'A boss').join(', ');
-  const leaveDialog = useLeaveGuard(dirty, changed.cells, 'the boss groups');
+  const leaveDialog = useLeaveGuard(dirty, unsaved, 'the boss groups');
 
   if (!raids.length) {
     return (
@@ -221,7 +245,7 @@ function Groups({
   const unset = raid.bosses.every((b) => !placesFor(saved, b.id).size && !edits.has(b.id));
   const next = coming[0]?.raid_date;
 
-  const onSave = () =>
+  const saveGroups = () =>
     save.mutate(
       changed.bosses.map((id): BossSave => ({
         encounterId: id,
@@ -241,14 +265,45 @@ function Groups({
       }
     );
 
-  const barState = stale.length ? 'stale' : save.isError ? 'error' : dirty ? 'dirty' : 'clean';
+  const onSave = () => {
+    const rest = () => {
+      if (changed.bosses.length) saveGroups();
+    };
+    if (!orderDirty) return rest();
+    // The order first, then the groups.
+    saveOrder.mutate(
+      { order: orderEdit, expected: pullOrder },
+      {
+        onSuccess: () => {
+          setOrderEdit(null);
+          const done = 'Saved the pull order. Coming nights nobody has saved follow it now.';
+          setMessage(done);
+          announce('success', done);
+          rest();
+        },
+        // Someone else saved an order first: theirs shows.
+        onError: (e) => {
+          if (!isStaleSave(e.message)) return;
+          saveOrder.reset();
+          setOrderEdit(null);
+          void queryClient.invalidateQueries({ queryKey: lineupKey(team.id) });
+          const done = 'Someone else changed the pull order while you were editing. Theirs is showing now.';
+          setMessage(done);
+          announce('error', done);
+        }
+      }
+    );
+  };
+
+  const error = saveOrder.error ?? save.error;
+  const barState = stale.length ? 'stale' : error ? 'error' : dirty ? 'dirty' : 'clean';
   const barTitle =
     barState === 'stale'
       ? `${names(stale)} ${stale.length === 1 ? 'wasn’t' : 'weren’t'} saved.`
       : barState === 'error'
         ? 'That did not save.'
         : dirty
-          ? `${plural(changed.cells, 'unsaved change')}.`
+          ? `${plural(unsaved, 'unsaved change')}.`
           : message ||
             (unset
               ? 'Nothing to save yet.'
@@ -257,8 +312,10 @@ function Groups({
     barState === 'stale'
       ? 'Someone else changed that group while you were editing, and saving yours would have undone theirs. Your other groups saved.'
       : barState === 'error'
-        ? save.error!.message
-        : 'Saving changes the default lineup. Coming nights follow, except bosses an officer already saved for that night.';
+        ? error!.message
+        : orderDirty
+          ? 'The pull order is shared by Heroic and Mythic. Coming nights follow, except nights an officer already saved.'
+          : 'Saving changes the default lineup. Coming nights follow, except bosses an officer already saved for that night.';
 
   return (
     <div className="lineup">
@@ -268,7 +325,7 @@ function Groups({
           plans={['heroic', 'mythic']}
           value={plan}
           onChange={onPlan}
-          disabled={dirty || save.isPending}
+          disabled={dirty || busy}
           note={{
             heroic: teamDefault === 'heroic' ? '(Normal too, team default)' : '(Normal too)',
             mythic: teamDefault === 'mythic' ? '(team default)' : ''
@@ -351,7 +408,16 @@ function Groups({
           targets={targets}
           // A boss's own cap is a Mythic one; Heroic is 10 to 30 on every boss.
           canEditCap={can('manageRaidReference') && plan === 'mythic'}
-          busy={save.isPending || readOnly}
+          busy={busy || readOnly}
+          onMove={
+            readOnly || busy
+              ? null
+              : (id, onto) => {
+                  setOrderEdit(moveBoss(orderEdit ?? savedOrder, id, onto));
+                  setMessage('');
+                  setStale([]);
+                }
+          }
           onToggle={(boss, id) => {
             setEdits((e) => toggle(saved, e, boss, id));
             setMessage('');
@@ -390,21 +456,18 @@ function Groups({
             <button
               type="button"
               className="button button-quiet"
-              disabled={save.isPending || !dirty}
+              disabled={busy || !dirty}
               onClick={() => {
+                setOrderEdit(null);
+                saveOrder.reset();
                 setEdits(new Map());
                 setStale([]);
               }}
             >
               Discard
             </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={save.isPending || !dirty}
-              onClick={onSave}
-            >
-              {save.isPending ? 'Saving…' : 'Save groups'}
+            <button type="button" className="button button-primary" disabled={busy || !dirty} onClick={onSave}>
+              {busy ? 'Saving…' : 'Save groups'}
             </button>
           </div>
         </div>
@@ -429,6 +492,7 @@ function GroupsGrid({
   busy,
   onToggle,
   onWholeNight,
+  onMove,
   onEditCap
 }: {
   today: string;
@@ -445,6 +509,7 @@ function GroupsGrid({
   busy: boolean;
   onToggle: (boss: number, player: number) => void;
   onWholeNight: ((player: number, putIn: boolean) => void) | null;
+  onMove: ((id: number, onto: number) => void) | null;
   onEditCap: (boss: LineupBoss) => void;
 }) {
   const team = useTeam();
@@ -550,7 +615,7 @@ function GroupsGrid({
           onToggle={onToggle}
           onWholeNight={onWholeNight}
           onSkip={null}
-          onMove={null}
+          onMove={onMove}
           raiderOrder={raiderOrder}
           onRaiders={null}
           onNeeds={null}

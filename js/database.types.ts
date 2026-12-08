@@ -2588,6 +2588,7 @@ export type Database = {
           created_at: string
           encounter_id: number
           id: number
+          order_saved_at: string | null
           plan: string
           position: number
           raid_date: string
@@ -2601,6 +2602,7 @@ export type Database = {
           created_at?: string
           encounter_id: number
           id?: never
+          order_saved_at?: string | null
           plan?: string
           position: number
           raid_date: string
@@ -2614,6 +2616,7 @@ export type Database = {
           created_at?: string
           encounter_id?: number
           id?: never
+          order_saved_at?: string | null
           plan?: string
           position?: number
           raid_date?: string
@@ -7813,7 +7816,6 @@ export type Database = {
       set_raid_night_boss_order: {
         Args: {
           p_encounter_ids: number[]
-          p_every_night?: boolean
           p_expected_ids: number[]
           p_plan?: string
           p_raid_date: string
@@ -7863,6 +7865,14 @@ export type Database = {
       set_team_audit_rules: {
         Args: { p_enchant_check: string; p_team_id: number; p_vault_rule: Json }
         Returns: Json
+      }
+      set_team_boss_order: {
+        Args: {
+          p_encounter_ids: number[]
+          p_expected_ids: number[]
+          p_team_id: number
+        }
+        Returns: undefined
       }
       set_team_discord_after_raid: {
         Args: { p_after_raid: string; p_team_id: number }
@@ -8206,6 +8216,7 @@ export type Database = {
         Args: { p_blizzard_id: number; p_team_id: number }
         Returns: string
       }
+      team_pull_order: { Args: { p_team_id: number }; Returns: number[] }
       team_raid_pulls: {
         Args: { p_encounter_id: number; p_team_id: number }
         Returns: {

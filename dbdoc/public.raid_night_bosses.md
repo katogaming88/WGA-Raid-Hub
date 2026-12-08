@@ -19,6 +19,7 @@ The bosses on one raid night's list for a team (#1216), in pull order. skipped k
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | skipped_for_kill_id | integer |  | true |  | [public.team_raid_kills](public.team_raid_kills.md) | The kill that took this boss off the night (#1246): the team killed it earlier in the lockout at the night's difficulty. Null when an officer skipped it, and when it is not skipped. |
 | plan | text | 'mythic'::text | false | [public.raid_night_lineups](public.raid_night_lineups.md) [public.raid_night_participation](public.raid_night_participation.md) |  | Which half of the night this boss is on (#1688): heroic or mythic. A Heroic into Mythic night lists each boss once per half. |
+| order_saved_at | timestamp with time zone |  | true |  |  | When an officer last saved this night's own pull order (#2058). A night with it set keeps its order when the team's order changes. |
 
 ## Constraints
 
@@ -67,6 +68,7 @@ erDiagram
   timestamp_with_time_zone created_at
   integer skipped_for_kill_id FK
   text plan
+  timestamp_with_time_zone order_saved_at
 }
 "public.teams" {
   integer id

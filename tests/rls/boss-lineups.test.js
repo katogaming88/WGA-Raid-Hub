@@ -397,14 +397,8 @@ const participation = async (q, date, encounter, team = 1) =>
 
 // #1679: officers set the order the team pulls its bosses in.
 describe('set_raid_night_boss_order()', () => {
-  const order = (asUser, uid, date, ids, expected, everyNight = false, team = 1) =>
-    asUser(uid, 'select public.set_raid_night_boss_order($1, $2, $3::int[], $4::int[], $5)', [
-      team,
-      date,
-      ids,
-      expected,
-      everyNight
-    ]);
+  const order = (asUser, uid, date, ids, expected, team = 1) =>
+    asUser(uid, 'select public.set_raid_night_boss_order($1, $2, $3::int[], $4::int[])', [team, date, ids, expected]);
   const ids = async (q, date) => (await night(q, date)).map((b) => b.encounter_id);
 
   // Two nights filled in the game's order (FIRST, then SECOND).
@@ -433,49 +427,6 @@ describe('set_raid_night_boss_order()', () => {
     });
   });
 
-  it('with every night after, reorders every coming night, one set by hand too, and later fills follow', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      const { tue, thu } = await twoNights(q, asUser);
-      // Thursday's order set by hand for Thursday alone, then changed back by
-      // Tuesday's "every night after" (Kat, 2026-11-18).
-      await order(asUser, OFFICER_T1, thu, [SECOND, FIRST], [FIRST, SECOND]);
-      await order(asUser, OFFICER_T1, thu, [FIRST, SECOND], [SECOND, FIRST]);
-      await order(asUser, OFFICER_T1, tue, [SECOND, FIRST], [FIRST, SECOND], true);
-      expect(await ids(q, tue)).toEqual([SECOND, FIRST]);
-      expect(await ids(q, thu)).toEqual([SECOND, FIRST]);
-      const later = await today(q, 5);
-      await plan(asUser, OFFICER_T1, later);
-      expect(await ids(q, later)).toEqual([SECOND, FIRST]);
-      // A night already past keeps its order.
-      await plan(asUser, OFFICER_T1, PAST);
-      await order(asUser, OFFICER_T1, tue, [FIRST, SECOND], [SECOND, FIRST], true);
-      expect(await ids(q, PAST)).toEqual([SECOND, FIRST]);
-    });
-  });
-
-  it('puts a boss saved before but missing from a later save after the ones it lists (CodeRabbit on PR #1880)', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      const { tue, thu } = await twoNights(q, asUser);
-      await order(asUser, OFFICER_T1, tue, [FIRST, SECOND], [FIRST, SECOND], true);
-      // Thursday loses FIRST, then saves SECOND alone for every night after.
-      await q('delete from public.raid_night_bosses where team_id = 1 and raid_date = $1 and encounter_id = $2', [
-        thu,
-        FIRST
-      ]);
-      await order(asUser, OFFICER_T1, thu, [SECOND], [SECOND], true);
-      const { rows } = await q(
-        'select encounter_id, position from public.team_boss_order where team_id = 1 order by position'
-      );
-      expect(rows).toEqual([
-        { encounter_id: SECOND, position: 1 },
-        { encounter_id: FIRST, position: 2 }
-      ]);
-      const later = await today(q, 5);
-      await plan(asUser, OFFICER_T1, later);
-      expect(await ids(q, later)).toEqual([SECOND, FIRST]);
-    });
-  });
-
   it('refuses a stale order and one that leaves out or repeats a boss', async () => {
     await withTxn(async ({ q, asUser }) => {
       const { tue } = await twoNights(q, asUser);
@@ -497,7 +448,7 @@ describe('set_raid_night_boss_order()', () => {
       await expect(order(asUser, OFFICER_T1, tue, [SECOND, FIRST], null)).rejects.toThrow(/Someone else changed/);
       // A raid night nothing has planned yet.
       const empty = await today(q, 2);
-      await expect(order(asUser, OFFICER_T1, empty, [], [], true)).rejects.toThrow(/no bosses planned/);
+      await expect(order(asUser, OFFICER_T1, empty, [], [])).rejects.toThrow(/no bosses planned/);
       expect((await q('select count(*)::int as n from public.team_boss_order where team_id = 1')).rows[0].n).toBe(0);
     });
   });
@@ -506,10 +457,10 @@ describe('set_raid_night_boss_order()', () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
       const { tue } = await twoNights(q, asUser);
       for (const uid of [RAIDER_T1, OFFICER_T2, GUILD_OFFICER]) {
-        await expect(order(asUser, uid, tue, [SECOND, FIRST], [FIRST, SECOND], true)).rejects.toThrow(/Not authorized/);
+        await expect(order(asUser, uid, tue, [SECOND, FIRST], [FIRST, SECOND])).rejects.toThrow(/Not authorized/);
       }
       await expect(
-        asAnon('select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[], true)', [
+        asAnon('select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[])', [
           tue,
           [SECOND, FIRST],
           [FIRST, SECOND]
@@ -518,6 +469,74 @@ describe('set_raid_night_boss_order()', () => {
       expect(await ids(q, tue)).toEqual([FIRST, SECOND]);
       // Nobody on the site reads the team order directly.
       await expect(asUser(OFFICER_T1, 'select * from public.team_boss_order')).rejects.toThrow(/permission denied/);
+    });
+  });
+});
+
+// #2058: the team's own pull order, set on the Default lineup tab.
+describe('set_team_boss_order() and team_pull_order()', () => {
+  const save = (asUser, uid, ids, expected) =>
+    asUser(uid, 'select public.set_team_boss_order(1, $1::int[], $2::int[])', [ids, expected]);
+  const read = async (asUser, uid) => (await asUser(uid, 'select public.team_pull_order(1) as o')).rows[0].o;
+  const ids = async (q, date) => (await night(q, date)).map((b) => b.encounter_id);
+
+  async function groups(q, asUser) {
+    const { p1 } = await seed(q);
+    await setGroup(asUser, OFFICER_T1, FIRST, [p1]);
+    await setGroup(asUser, OFFICER_T1, SECOND, [p1]);
+    return { p1 };
+  }
+
+  it('moves untouched coming nights and later fills, not a saved night or a past one', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { p1 } = await groups(q, asUser);
+      const [untouched, ownOrder, ownLineup] = [await today(q, 1), await today(q, 3), await today(q, 5)];
+      for (const date of [PAST, untouched, ownOrder, ownLineup]) await plan(asUser, OFFICER_T1, date);
+      // Saved that night: its order (even back to what it was), or a lineup.
+      const nightOrder = 'select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[])';
+      await asUser(OFFICER_T1, nightOrder, [ownOrder, [FIRST, SECOND], [FIRST, SECOND]]);
+      await q(
+        'update public.raid_night_bosses set confirmed_at = now() where team_id = 1 and raid_date = $1 and encounter_id = $2',
+        [ownLineup, FIRST]
+      );
+      expect(await read(asUser, OFFICER_T1)).toEqual([]);
+      await save(asUser, OFFICER_T1, [SECOND, FIRST], []);
+
+      expect(await read(asUser, RAIDER_T1)).toEqual([SECOND, FIRST]);
+      expect(await ids(q, untouched)).toEqual([SECOND, FIRST]);
+      expect(await ids(q, ownOrder)).toEqual([FIRST, SECOND]);
+      expect(await ids(q, ownLineup)).toEqual([FIRST, SECOND]);
+      expect(await ids(q, PAST)).toEqual([FIRST, SECOND]);
+      expect(p1).toBeTruthy();
+      const later = await today(q, 8);
+      await plan(asUser, OFFICER_T1, later);
+      expect(await ids(q, later)).toEqual([SECOND, FIRST]);
+
+      // A boss left out of a later save goes after the ones it lists.
+      await save(asUser, OFFICER_T1, [FIRST], [SECOND, FIRST]);
+      expect(await read(asUser, OFFICER_T1)).toEqual([FIRST, SECOND]);
+    });
+  });
+
+  it('refuses a stale order, a repeated or unknown boss, and anyone without edit_schedule', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await groups(q, asUser);
+      await expect(save(asUser, OFFICER_T1, [SECOND, FIRST], [FIRST])).rejects.toThrow(/Someone else changed/);
+      await expect(save(asUser, OFFICER_T1, [SECOND, SECOND], [])).rejects.toThrow(/each boss once/);
+      await expect(save(asUser, OFFICER_T1, [999999], [])).rejects.toThrow(/each boss once/);
+      await expect(save(asUser, OFFICER_T1, [], [])).rejects.toThrow(/each boss once/);
+      await expect(
+        asUser(SITE_ADMIN, 'select public.set_team_boss_order(999999, $1::int[], $2::int[])', [[FIRST], []])
+      ).rejects.toThrow(/That team does not exist/);
+      for (const uid of [RAIDER_T1, OFFICER_T2, GUILD_OFFICER]) {
+        await expect(save(asUser, uid, [SECOND, FIRST], [])).rejects.toThrow(/Not authorized/);
+      }
+      await expect(read(asUser, OFFICER_T2)).rejects.toThrow(/Not authorized/);
+      await expect(asAnon('select public.team_pull_order(1)')).rejects.toThrow(/permission denied/);
+      await expect(asAnon('select public.set_team_boss_order(1, $1::int[], $2::int[])', [[FIRST], []])).rejects.toThrow(
+        /permission denied/
+      );
+      expect((await q('select count(*)::int as n from public.team_boss_order where team_id = 1')).rows[0].n).toBe(0);
     });
   });
 });
@@ -2070,7 +2089,7 @@ describe('a Heroic plan and a Mythic plan (#1688)', () => {
       await setPlanGroup(asUser, OFFICER_T1, SECOND, [p1], 'heroic');
       const date = await today(q, 1);
       await plan(asUser, OFFICER_T1, date);
-      const sql = 'select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[], false, $4)';
+      const sql = 'select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[], $4)';
       // The Mythic half lists only its own boss.
       await asUser(OFFICER_T1, sql, [date, [FIRST], [FIRST], 'mythic']);
       await asUser(OFFICER_T1, sql, [date, [SECOND, FIRST], [FIRST, SECOND], 'heroic']);
@@ -2083,39 +2102,6 @@ describe('a Heroic plan and a Mythic plan (#1688)', () => {
       await expect(asUser(OFFICER_T1, sql, [date, [FIRST, SECOND], [SECOND, FIRST], 'mythic'])).rejects.toThrow(
         /changed this night/
       );
-    });
-  });
-
-  it('keeps a boss only on the other half in place on later nights when the order is for every night', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      const { p1 } = await seed(q);
-      await setTeamDifficulty(q, 'heroic_into_mythic');
-      // FIRST is on the Heroic half only; SECOND on both.
-      await setPlanGroup(asUser, OFFICER_T1, FIRST, [p1], 'heroic');
-      await setPlanGroup(asUser, OFFICER_T1, SECOND, [p1], 'heroic');
-      await setGroup(asUser, OFFICER_T1, SECOND, [p1]);
-      const date = await today(q, 1);
-      const later = await today(q, 8);
-      await plan(asUser, OFFICER_T1, date);
-      await plan(asUser, OFFICER_T1, later);
-      // A Mythic save of its one boss, for every night, leaves FIRST first.
-      await asUser(OFFICER_T1, 'select public.set_raid_night_boss_order(1, $1, $2::int[], $3::int[], true, $4)', [
-        date,
-        [SECOND],
-        [SECOND],
-        'mythic'
-      ]);
-      const order = async (d) =>
-        (
-          await q(
-            `select array_agg(encounter_id order by position, encounter_id) as ids
-               from (select encounter_id, min(position) as position from public.raid_night_bosses
-                      where team_id = 1 and raid_date = $1 group by encounter_id) b`,
-            [d]
-          )
-        ).rows[0].ids;
-      expect(await order(date)).toEqual([FIRST, SECOND]);
-      expect(await order(later)).toEqual([FIRST, SECOND]);
     });
   });
 
