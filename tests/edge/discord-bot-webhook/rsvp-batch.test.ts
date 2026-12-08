@@ -98,3 +98,34 @@ Deno.test('two long names sharing their start are two raiders', () => {
   );
   assertEquals(message.embeds[0].fields![0].value.split('\n').length, 2);
 });
+
+Deno.test('a batched officer change names them, and a clear says so (#2056)', () => {
+  const rows = [
+    { charName: 'Mira', raidDate: DATE, status: 'Late', note: 'traffic' },
+    { charName: 'Dknixy-Area52', raidDate: DATE, status: 'Absent', note: 'family emergency', setBy: 'Katorri' },
+    { charName: 'Glizzygary-Dalaran', raidDate: DATE, status: 'Absent', setBy: 'Katorri', cleared: true },
+    { charName: 'Benchy', raidDate: DATE, status: 'Late', setBy: 'Katorri', cleared: true, bench: true }
+  ];
+  assertEquals(
+    buildRsvpDigest(rows, null).embeds[0].fields![0].value,
+    [
+      'Mira: Late (traffic)',
+      'Dknixy-Area52: Absent, by Katorri (family emergency)',
+      'Glizzygary-Dalaran: cleared Absent, back to Present, by Katorri',
+      'Benchy: cleared Late, back to Bench, by Katorri'
+    ].join('\n')
+  );
+});
+
+Deno.test("the fullest claim of officer clears with long names stays inside Discord's limits", () => {
+  const rows = Array.from({ length: 25 }, (_, i) => ({
+    charName: 'k'.repeat(80) + i,
+    raidDate: `2026-12-${String(i + 1).padStart(2, '0')}`,
+    status: 'Leaving Early',
+    note: 'x'.repeat(2000),
+    setBy: 'o'.repeat(80),
+    cleared: true,
+    optional: true
+  }));
+  assertEquals(size(buildRsvpDigest(rows, null).embeds[0]) <= 6000, true);
+});

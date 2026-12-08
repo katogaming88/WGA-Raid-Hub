@@ -8,7 +8,7 @@
 // held comes up due once its time arrives.
 import { EMBED_FIELD_VALUE_MAX, truncate } from '../_shared/discord-text.ts';
 import { isoDate, zonedTimeToUtc } from '../_shared/time.ts';
-import { type Field, type Message, type Payload, mentions } from './posts.ts';
+import { type Field, type Message, type Payload, backTo, mentions } from './posts.ts';
 
 export type RsvpTiming = { when: 'daily'; time: string; timezone: string } | { when: 'before_raid'; hours: number };
 
@@ -52,6 +52,9 @@ const text = (v: unknown) => (typeof v === 'string' ? v.trim() : '');
 // The longest note and name a line shows; the full note is on the site.
 const NOTE_MAX = 100;
 const NAME_MAX = 64;
+// A whole line: a raider's own (name, answer, note) is always shorter; an
+// officer's, with their name and a clear's wording, is cut at the note.
+const LINE_MAX = 200;
 
 // One post for a team's due changes: a field per raid night, a line per
 // raider. A raider who changed twice shows their last answer. A night too long
@@ -67,7 +70,13 @@ export function buildRsvpDigest(rows: Payload[], roleId: string | null): Message
     const name = text(p.charName);
     if (!raidDate || !name) continue;
     const note = truncate(text(p.note), NOTE_MAX);
-    const line = `${truncate(name, NAME_MAX)}: ${text(p.status)}${note ? ` (${note})` : ''}`;
+    // #2056: an officer's change names them; a clear says what it took away.
+    const setBy = text(p.setBy);
+    const answer = p.cleared === true ? `cleared ${text(p.status)}, ${backTo(p)}` : text(p.status);
+    const line = truncate(
+      `${truncate(name, NAME_MAX)}: ${answer}${setBy ? `, by ${truncate(setBy, NAME_MAX)}` : ''}${note ? ` (${note})` : ''}`,
+      LINE_MAX
+    );
     const night = nights.get(raidDate) ?? new Map<string, string>();
     night.delete(name); // a later answer goes last
     night.set(name, line);

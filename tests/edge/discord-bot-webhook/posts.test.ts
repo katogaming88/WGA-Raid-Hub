@@ -159,3 +159,28 @@ Deno.test('a post missing what it needs is refused', () => {
   assertThrows(() => buildPost('mainswap', { fromNameRealm: 'Katorrí-Stormrage' }, null, AT), MissingFields);
   assertThrows(() => buildReminder({ checkpoint: '2h' }), MissingFields);
 });
+
+Deno.test("an officer's RSVP change names them; a raider's own looks as before (#2056)", () => {
+  const own = buildPost('rsvp', { charName: 'Dknixy-Area52', raidDate: '2026-12-10', status: 'Absent' }, null, AT);
+  assertEquals(own.embeds[0].description, undefined);
+  assertEquals(own.embeds[0].fields?.[2], { name: 'Status', value: 'Absent' });
+  const base = { charName: 'Dknixy-Area52', raidDate: '2026-12-10', status: 'Absent', setBy: 'Katorri' };
+  const set = buildPost('rsvp', { ...base, note: 'family emergency' }, ROLE, AT);
+  assertEquals(set.content, `<@&${ROLE}> Katorri set Dknixy-Area52 to Absent for 2026-12-10`);
+  assertEquals(set.embeds[0].description, 'Katorri set Dknixy-Area52 to Absent for 2026-12-10');
+  assertEquals(set.embeds[0].fields?.[3], { name: 'Note', value: 'family emergency' });
+  const cleared = buildPost('rsvp', { ...base, cleared: true, optional: false }, null, AT);
+  assertEquals(cleared.content, undefined);
+  assertEquals(
+    cleared.embeds[0].description,
+    "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Present)"
+  );
+  assertEquals(cleared.embeds[0].fields?.[2], { name: 'Status', value: 'Cleared (was Absent)' });
+  const optional = buildPost('rsvp', { ...base, status: 'Attending', cleared: true, optional: true }, null, AT);
+  assertEquals(
+    optional.embeds[0].description,
+    "Katorri cleared Dknixy-Area52's Attending for 2026-12-10 (back to no answer)"
+  );
+  const bench = buildPost('rsvp', { ...base, cleared: true, optional: false, bench: true }, null, AT);
+  assertEquals(bench.embeds[0].description, "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Bench)");
+});

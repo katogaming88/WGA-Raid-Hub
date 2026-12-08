@@ -76,6 +76,11 @@ function withPing(roleId: string | null, line: string, embed: Embed): Message {
   };
 }
 
+// Where a cleared RSVP leaves the raider (#1922), as the Calendar shows it: an
+// optional night has no default answer, and the bench sits apart on a normal night.
+export const backTo = (p: Payload): string =>
+  p.optional === true ? 'back to no answer' : p.bench === true ? 'back to Bench' : 'back to Present';
+
 export class MissingFields extends Error {}
 const need = (...values: string[]) => {
   if (values.some((v) => !v)) throw new MissingFields();
@@ -237,13 +242,23 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
       const raidDate = text(p.raidDate);
       const status = text(p.status);
       need(charName, raidDate, status);
-      return withPing(roleId, `${charName} marked themselves ${status} for ${raidDate}`, {
+      // #2056: an officer's change names them; a clear says what it took away.
+      const setBy = text(p.setBy);
+      const cleared = p.cleared === true;
+      const line = !setBy
+        ? `${charName} marked themselves ${status} for ${raidDate}`
+        : cleared
+          ? `${setBy} cleared ${charName}'s ${status} for ${raidDate} (${backTo(p)})`
+          : `${setBy} set ${charName} to ${status} for ${raidDate}`;
+      return withPing(roleId, line, {
         color: 0xe0c23d,
         title: 'Raid RSVP Update',
+        // The ping line only shows with a ping role; this names the officer either way.
+        ...(setBy ? { description: line } : {}),
         fields: [
           field('Player', charName, ''),
           field('Raid Date', raidDate, ''),
-          field('Status', status, ''),
+          field('Status', cleared ? `Cleared (was ${status})` : status, ''),
           field('Note', p.note, '*(none)*')
         ],
         footer: { text: 'Raid Calendar' }

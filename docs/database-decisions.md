@@ -4577,3 +4577,15 @@ Shipped: `20261208003227_default_pull_order.sql`.
 **A saved night keeps its order** (Kat, 2026-12-08), reversing #1679's "every night means every one". A new team order moves coming nights already filled unless an officer saved something there. A saved lineup shows as `confirmed_at`; a saved pull order showed nowhere, so `raid_night_bosses.order_saved_at` records it. The migration fills it for coming nights from the audit log's one-night order saves, so a night ordered by hand before it is kept too (fresh review on PR #2085). Skipping and un-skipping a night's only saved boss clears `confirmed_at`, and the night follows the team order again: that lineup was already reset.
 
 [Full discussion -> #2058](https://github.com/katogaming88/WGA-Raid-Hub/issues/2058).
+
+## #2056 -- An officer's RSVP change posts to the RSVP changes channel
+
+Shipped: `20261208132110_officer_rsvp_posts.sql`.
+
+**Officers' changes post too** (Kat, 2026-12-06: any update to why someone is absent should post). `officer_set_rsvp()` now queues an `rsvp` post on `rsvp_changes`, the same post a raider's own change queues, so it follows the team's channel, ping and timing. Its payload adds `setBy`: the officer's name on the guild (`guild_person_public_name()`), else their Discord name, else "An officer" (a site admin with neither). A raider's own payload is unchanged, so their posts look as before.
+
+**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed, `optional` (whether the night is optional) and `bench` (whether the raider is on the bench), so the post says where the Calendar now shows them: "back to Present", "back to no answer" on an optional night (as #1922 words a raider's own clear), or "back to Bench" for a bench raider on a normal night (fresh review on PR #2091). A clear with no answer set posts nothing. A raider clearing their own answer still posts nothing; that is #1922.
+
+**Calendar RSVPs only.** An attendance mark (Excused, Absent after a raid) does not post; the issue's open question stands as written.
+
+[Full discussion -> #2056](https://github.com/katogaming88/WGA-Raid-Hub/issues/2056).
