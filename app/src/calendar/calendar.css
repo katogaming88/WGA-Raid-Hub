@@ -882,9 +882,12 @@ a.night-chip:hover {
   line-height: 1.55;
 }
 
-/* Always on the page at one height, so nothing above the grid moves while an
-   officer is clicking cells (Kat, 2026-09-18). */
+/* Pinned to the bottom of the window at one height, so nothing moves while an
+   officer is clicking cells (Kat, 2026-09-18; the bottom, 2026-12-07). */
 .lineup-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -892,8 +895,7 @@ a.night-chip:hover {
   box-sizing: border-box;
   height: 64px;
   padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
+  border-top: 1px solid var(--border-strong);
   background: var(--sidebar);
   font-size: var(--text-sm);
   line-height: 1.45;
@@ -909,18 +911,23 @@ a.night-chip:hover {
 
 .lineup-savebar[data-state='dirty'] {
   border-color: color-mix(in srgb, var(--button) 45%, transparent);
-  background: color-mix(in srgb, var(--button) 8%, transparent);
+  background: color-mix(in srgb, var(--button) 8%, var(--sidebar));
 }
 
 .lineup-savebar[data-state='stale'],
 .lineup-savebar[data-state='error'] {
   border-color: color-mix(in srgb, var(--bad) 60%, transparent);
-  background: color-mix(in srgb, var(--bad) 8%, transparent);
+  background: color-mix(in srgb, var(--bad) 8%, var(--sidebar));
 }
 
 .lineup-savebar[data-state='stale'] strong,
 .lineup-savebar[data-state='error'] strong {
   color: var(--bad);
+}
+
+/* The Streams button sits above the bar, not on Save. */
+body:has(.lineup-savebar) .stream-widget {
+  bottom: calc(64px + var(--space-3));
 }
 
 .lineup-actions {
@@ -1188,6 +1195,9 @@ a.night-chip:hover {
 /* Always on the page at one height, so the grid under it never moves while
    an officer clicks (Kat, 2026-09-18); a long list scrolls inside. */
 .blg-look {
+  /* Takes the grid's width and never sets it: a long line wraps (#2047). */
+  width: 0;
+  min-width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: baseline;
@@ -2146,11 +2156,23 @@ button.blg-cell[data-in='false']:hover:not(:disabled) {
 
 /* The Boss groups page (#1216, board I): the lineup grid for the usual
    groups. A cell changed but not saved yet has an ember ring. */
+.boss-groups-settings,
+.night-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-5);
+}
+
+/* Left with the rest of the row, not pushed right as over a grid. */
+.boss-groups-settings .blg-style {
+  margin: 0;
+}
+
 .boss-groups-top {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2) var(--space-4);
 }
 

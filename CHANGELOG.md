@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.353.1] - 2026-12-07
+
+### Project
+
+- On the Default lineup page, a long Needs a look line wraps inside the grid's width, where it widened the page and pushed the Coming nights panel to the right (#2047).
+- The lineup tabs are less boxed in (#2047): the save bar is pinned to the bottom of the window, Rename and Cancel this night are links under the date, Default lineup's Plan, raid and role targets share one row with the intro paragraph gone, and a long list of raiders in no group is cut to four names and a count, with the rest on hover.
+
 ## [3.353.0] - 2026-12-05
 
 ### Project

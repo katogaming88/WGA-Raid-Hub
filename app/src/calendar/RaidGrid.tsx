@@ -334,7 +334,9 @@ export function RaidGrid({
   return (
     <>
       {canEdit && kind === 'night' && (
-        <section className="blg-look" aria-labelledby="needs-look-title">
+        // It scrolls past three lines, so the keyboard has to reach it.
+        // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
+        <section className="blg-look" tabIndex={0} aria-labelledby="needs-look-title">
           <h2 id="needs-look-title" data-clear={looks.length === 0}>
             Needs a look
           </h2>

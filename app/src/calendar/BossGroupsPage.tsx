@@ -2,6 +2,7 @@ import { useId, useState, type FormEvent } from 'react';
 import { Link, Navigate } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { Dialog } from '../components/Dialog';
+import { TipArea } from '../components/Tooltip';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useAddress, useTeam } from '../data/address';
@@ -123,11 +124,6 @@ export function UsualGroups() {
 
   return (
     <>
-      <p className="text-muted usual-groups-intro">
-        The default lineup for each boss, one plan for Heroic (Normal uses it too) and one for Mythic. Every raid night
-        starts as a copy of the plan for its difficulty; change a single night on its lineup tab. Bench raiders start
-        out on raid nights even if they’re in a group.
-      </p>
       {touch ? (
         // Officer changes need a computer (Kat, 2026-09-16), like the boss lineup.
         <p className="card calendar-note">The default lineup can be changed on a computer.</p>
@@ -266,95 +262,56 @@ function Groups({
 
   return (
     <div className="lineup">
-      <PlanSwitch
-        legend="Plan"
-        plans={['heroic', 'mythic']}
-        value={plan}
-        onChange={onPlan}
-        disabled={dirty || save.isPending}
-        note={{
-          heroic: teamDefault === 'heroic' ? '(Normal too, team default)' : '(Normal too)',
-          mythic: teamDefault === 'mythic' ? '(team default)' : ''
-        }}
-      />
-      <div className="boss-groups-top">
-        {raids.length > 1 ? (
-          <div className="lineup-raids" role="group" aria-label="Raid">
-            {raids.map((r) => (
-              <button
-                key={r.zoneId}
-                type="button"
-                className={`button${r.zoneId === raid.zoneId ? ' is-chosen' : ''}`}
-                aria-pressed={r.zoneId === raid.zoneId}
-                onClick={() => setShown(r.zoneId)}
-              >
-                {r.name} · {capLabel(r.bosses)}
-              </button>
-            ))}
-          </div>
-        ) : (
-          <p className="text-muted boss-groups-raid">
-            {raid.name} · {capLabel(raid.bosses)}
-          </p>
-        )}
+      <div className="boss-groups-settings">
+        <PlanSwitch
+          legend="Plan"
+          plans={['heroic', 'mythic']}
+          value={plan}
+          onChange={onPlan}
+          disabled={dirty || save.isPending}
+          note={{
+            heroic: teamDefault === 'heroic' ? '(Normal too, team default)' : '(Normal too)',
+            mythic: teamDefault === 'mythic' ? '(team default)' : ''
+          }}
+        />
+        <div className="boss-groups-top">
+          {raids.length > 1 ? (
+            <div className="lineup-raids" role="group" aria-label="Raid">
+              {raids.map((r) => (
+                <button
+                  key={r.zoneId}
+                  type="button"
+                  className={`button${r.zoneId === raid.zoneId ? ' is-chosen' : ''}`}
+                  aria-pressed={r.zoneId === raid.zoneId}
+                  onClick={() => setShown(r.zoneId)}
+                >
+                  {r.name} · {capLabel(r.bosses)}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="text-muted boss-groups-raid">
+              {raid.name} · {capLabel(raid.bosses)}
+            </p>
+          )}
+        </div>
+
+        <p className="boss-groups-targets text-muted">
+          Role targets: {plural(targets.tanks, 'tank')} · {plural(targets.healers, 'healer')}{' '}
+          {!readOnly && (
+            <button type="button" className="link-button" onClick={() => setEditingTargets(true)}>
+              Edit
+            </button>
+          )}
+        </p>
         {next && (
           <Link className="boss-groups-next" to={`/g/${guild.key}/t/${team.key}/calendar?date=${next}&view=lineup`}>
             {calendarDay(new Date(`${next}T00:00:00`), 'weekday')}’s lineup ›
           </Link>
         )}
       </div>
-
-      <p className="boss-groups-targets text-muted">
-        Role targets: {plural(targets.tanks, 'tank')} · {plural(targets.healers, 'healer')}{' '}
-        {!readOnly && (
-          <button type="button" className="link-button" onClick={() => setEditingTargets(true)}>
-            Edit
-          </button>
-        )}
-      </p>
       {editingTargets && <RoleTargetsDialog targets={targets} onClose={() => setEditingTargets(false)} />}
       {capBoss && <CapDialog boss={capBoss} raidCap={raid.cap} onClose={() => setCapBoss(null)} />}
-
-      {!readOnly && (
-        <div className="lineup-savebar" data-state={barState} role="status">
-          <p>
-            <strong>{barTitle}</strong> <span className="text-muted">{barHelp}</span>
-          </p>
-          <div className="lineup-actions">
-            {barState === 'stale' && (
-              <button
-                type="button"
-                className="button"
-                onClick={() => {
-                  setEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
-                  setStale([]);
-                }}
-              >
-                Show their version
-              </button>
-            )}
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={save.isPending || !dirty}
-              onClick={() => {
-                setEdits(new Map());
-                setStale([]);
-              }}
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={save.isPending || !dirty}
-              onClick={onSave}
-            >
-              {save.isPending ? 'Saving…' : 'Save groups'}
-            </button>
-          </div>
-        </div>
-      )}
 
       {unset && readOnly ? (
         <p className="card calendar-note">
@@ -411,6 +368,46 @@ function Groups({
           }
           onEditCap={setCapBoss}
         />
+      )}
+      {!readOnly && (
+        <div className="lineup-savebar" data-state={barState} role="status">
+          <p>
+            <strong>{barTitle}</strong> <span className="text-muted">{barHelp}</span>
+          </p>
+          <div className="lineup-actions">
+            {barState === 'stale' && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
+                  setStale([]);
+                }}
+              >
+                Show their version
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={save.isPending || !dirty}
+              onClick={() => {
+                setEdits(new Map());
+                setStale([]);
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={save.isPending || !dirty}
+              onClick={onSave}
+            >
+              {save.isPending ? 'Saving…' : 'Save groups'}
+            </button>
+          </div>
+        </div>
       )}
       {leaveDialog}
     </div>
@@ -474,45 +471,61 @@ function GroupsGrid({
   const roster = [
     ...view.leavers.map(
       (l) => `${l.name} left the roster, so ${plural(l.bosses, 'group is', 'groups are')} one short until you fill it.`
-    ),
-    ...view.unplaced.map((name) => `${name} is in no group yet.`)
+    )
   ];
+  // A few names, then a count; the hover lists everyone (#2047).
+  const unplaced = view.unplaced;
+  const unplacedText =
+    unplaced.length > 4
+      ? `${unplaced.length} raiders are in no group yet: ${unplaced.slice(0, 4).join(', ')} and ${unplaced.length - 4} more.`
+      : unplaced.length
+        ? `${joinNames(unplaced)} ${unplaced.length === 1 ? 'is' : 'are'} in no group yet.`
+        : '';
 
   return (
     <div className="lineup-layout">
       <div className="lineup-grid-col">
-        <section className="blg-look" aria-labelledby="needs-look-title">
-          <h2 id="needs-look-title" data-clear={gaps.length === 0 && roster.length === 0}>
-            Needs a look
-          </h2>
-          <ul>
-            {bossLook && (
-              <li>
-                <strong>{bossLook.head}</strong> <span className="text-muted">{bossLook.text}</span>
-              </li>
-            )}
-            {roster.length > 0 && (
-              <li>
-                <strong>Roster changes</strong>{' '}
-                {roster.map((text) => (
-                  <span key={text} className="text-muted">
-                    {text}{' '}
+        <TipArea>
+          {/* It scrolls past three lines, so the keyboard has to reach it. */}
+          {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+          <section className="blg-look" tabIndex={0} aria-labelledby="needs-look-title">
+            <h2 id="needs-look-title" data-clear={gaps.length === 0 && roster.length === 0 && !unplacedText}>
+              Needs a look
+            </h2>
+            <ul>
+              {bossLook && (
+                <li>
+                  <strong>{bossLook.head}</strong> <span className="text-muted">{bossLook.text}</span>
+                </li>
+              )}
+              {(roster.length > 0 || unplacedText) && (
+                <li>
+                  <strong>Roster changes</strong>{' '}
+                  {roster.map((text) => (
+                    <span key={text} className="text-muted">
+                      {text}{' '}
+                    </span>
+                  ))}
+                  {unplacedText && (
+                    <span className="text-muted" data-tip={unplaced.length > 4 ? unplaced.join(', ') : undefined}>
+                      {unplacedText}
+                    </span>
+                  )}
+                </li>
+              )}
+              {view.bench.length > 0 && (
+                <li>
+                  <strong>Bench</strong>{' '}
+                  <span className="text-muted">
+                    {joinNames(view.bench)} {view.bench.length === 1 ? 'is' : 'are'} on the bench: they start out on
+                    raid nights even when they’re in a group.
                   </span>
-                ))}
-              </li>
-            )}
-            {view.bench.length > 0 && (
-              <li>
-                <strong>Bench</strong>{' '}
-                <span className="text-muted">
-                  {joinNames(view.bench)} {view.bench.length === 1 ? 'is' : 'are'} on the bench: they start out on raid
-                  nights even when they’re in a group.
-                </span>
-              </li>
-            )}
-          </ul>
-          {!gaps.length && <p className="lineup-all-clear">Every group is full and every buff is covered.</p>}
-        </section>
+                </li>
+              )}
+            </ul>
+            {!gaps.length && <p className="lineup-all-clear">Every group is full and every buff is covered.</p>}
+          </section>
+        </TipArea>
         <div className="blg-tools">
           <CellStyleChoice value={cellStyle} onPick={pickStyle} />
         </div>
