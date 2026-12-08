@@ -1,6 +1,6 @@
 import { useId, useState, type CSSProperties, type FormEvent } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Link, Navigate } from 'react-router';
+import { Link } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { Dialog } from '../components/Dialog';
 import { TipArea } from '../components/Tooltip';
@@ -15,7 +15,7 @@ import { useClassSpecs } from '../characters/useMainSwaps';
 import { useRosterPlayers } from '../roster/useRoster';
 import { CellStyleChoice, RaidGrid, useCellStyleChoice } from './RaidGrid';
 import { useLeaveGuard } from './leaveGuard';
-import { firstOfMonth, lastOfMonth, nightsBetween, shortDay, type RaidNight } from './calendar';
+import { shortDay, type RaidNight } from './calendar';
 import {
   capLabel,
   changes,
@@ -67,7 +67,6 @@ import {
   useSaveBossGroups,
   useSaveTeamOrder,
   useSchedule,
-  useScheduleChanges,
   useSeasons,
   useSetEncounterCap,
   useSetLineupRoleTargets,
@@ -76,40 +75,17 @@ import {
   type SaveResult
 } from './useCalendar';
 
-// Boss groups' old address (#2018): Default lineup is now a tab on a raid
-// night's page, so this sends officers to the next raid night's tab, which
-// keeps links and the Help guide working. With no raid night ahead it shows
-// Default lineup by itself and says why.
+// Default lineup by itself (#2052), opened from the sidebar under Calendar, so
+// officers can plan without picking a raid night.
 export function BossGroupsPage() {
-  const team = useTeam();
-  const { guild } = useAddress();
-  const [today] = useState(() => new Date());
-  const from = isoDate(today);
-  const to = lastOfMonth(today.getFullYear(), today.getMonth() + 2);
-  const schedule = useSchedule(team.id);
-  const changes = useScheduleChanges(team.id, firstOfMonth(today.getFullYear(), today.getMonth()), to);
-  const found = bothQueries(schedule, changes);
-
   return (
-    <DataState query={found} label="the raid schedule">
-      {([s, c]) => {
-        const next = nightsBetween(s.rules, c.changes, from, to, s.teamDefault, c.titles).nights[0]?.date;
-        return next ? (
-          <Navigate replace to={`/g/${guild.key}/t/${team.key}/calendar?date=${next}&view=groups`} />
-        ) : (
-          <section className="page boss-groups-page" aria-labelledby="page-title">
-            <div className="page-header">
-              <h1 id="page-title">Default lineup</h1>
-              <p className="text-muted page-subtitle">
-                No raid night is scheduled in the next two months, so here is the default lineup by itself. Once a night
-                is on the calendar, it lives on its page.
-              </p>
-            </div>
-            <UsualGroups />
-          </section>
-        );
-      }}
-    </DataState>
+    <section className="page boss-groups-page" aria-labelledby="page-title">
+      <div className="page-header">
+        <h1 id="page-title">Default lineup</h1>
+        <p className="text-muted page-subtitle">Every raid night starts as a copy of this lineup.</p>
+      </div>
+      <UsualGroups />
+    </section>
   );
 }
 

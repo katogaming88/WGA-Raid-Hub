@@ -1435,7 +1435,8 @@ describe('the boss groups page', () => {
 
   it('is a raid night’s Default lineup tab, for officers only (#2018)', async () => {
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer'), GROUPED));
-    const tab = await screen.findByRole('link', { name: 'Default lineup' });
+    const tabs = await screen.findByRole('navigation', { name: 'Night views' });
+    const tab = within(tabs).getByRole('link', { name: 'Default lineup' });
     expect(tab).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-14&view=groups');
     cleanup();
     // A raider gets no tab, and its address shows Who's coming.
@@ -1444,11 +1445,29 @@ describe('the boss groups page', () => {
     expect(screen.queryByRole('link', { name: 'Default lineup' })).not.toBeInTheDocument();
   });
 
-  it('shows the default lineup by itself when no raid night is scheduled (#2018)', async () => {
-    renderApp(GROUPS, handlers(who('officer'), { ...GROUPED, weekdays: [] }));
+  it('is its own page under Calendar in the sidebar, with a night scheduled (#2052)', async () => {
+    const user = userEvent.setup();
+    renderApp(GROUPS, handlers(who('officer'), GROUPED));
     expect(await screen.findByRole('heading', { level: 1, name: 'Default lineup' })).toBeInTheDocument();
-    expect(screen.getByText(/No raid night is scheduled in the next two months/)).toBeInTheDocument();
     expect(await groupsGrid()).toBeTruthy();
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    const calendar = nav.getByRole('button', { name: 'Calendar' });
+    expect(calendar).toHaveAttribute('aria-expanded', 'true');
+    expect(nav.getByRole('link', { name: 'Default lineup' })).toHaveAttribute('aria-current', 'page');
+    expect(nav.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/g/wga/t/phoenix/calendar');
+    // A button, so Enter and Space shut and open it.
+    calendar.focus();
+    await user.keyboard('{Enter}');
+    expect(calendar).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('leaves Calendar a plain link for a raider (#2052)', async () => {
+    renderApp('/g/wga/t/phoenix/calendar', handlers(who('raider'), GROUPED));
+    await screen.findByRole('heading', { level: 1, name: 'Calendar' });
+    const nav = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(nav.getByRole('link', { name: 'Calendar' })).toBeInTheDocument();
+    expect(nav.queryByRole('button', { name: 'Calendar' })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: 'Default lineup' })).not.toBeInTheDocument();
   });
 
   it('shows a guild Admin on another team the groups with no way to change them (#1703)', async () => {
@@ -1515,9 +1534,6 @@ describe('the boss groups page', () => {
   it('shows the default lineup with the checks and what saving changes', async () => {
     renderApp(GROUPS, handlers(who('officer'), GROUPED));
     const g = await groupsGrid();
-    // The old address lands on the next raid night's Default lineup tab (#2018).
-    expect(screen.getByRole('link', { name: 'Default lineup' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Tonight’s lineup' })).toBeInTheDocument();
     expect(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in the group" })).toBeInTheDocument();
     expect(g.getByRole('button', { name: 'Cy, Sszorak: not in the group' })).toBeInTheDocument();
     expect(g.getByText('In no group')).toBeInTheDocument();

@@ -160,7 +160,8 @@ export function AppShell() {
     recruitsWaiting: recruits.data ? waitingOnOfficers(recruits.data.recruits) : 0,
     attendanceWaiting: attendanceWaiting.data ?? 0,
     swapsWaiting: swaps.data?.length ?? 0,
-    noLootOrAttendance: currentTeam ? !currentTeam.attendanceAndLoot : false
+    noLootOrAttendance: currentTeam ? !currentTeam.attendanceAndLoot : false,
+    forever: navTeam?.game === 'forever'
   });
 
   // Officer menu: one group open at a time. On a page change the group holding

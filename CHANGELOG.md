@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.354.4] - 2026-12-08
+
+### Project
+
+- Calendar in the sidebar now opens to Calendar and Default lineup for officers who can see boss groups (#2052). Default lineup opens its own page, so the lineup can be planned without picking a raid day; before, that address jumped to the next raid night. Raiders see Calendar as before.
+
 ## [3.354.3] - 2026-12-08
 
 ### Project
