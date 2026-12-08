@@ -25,6 +25,7 @@ import {
   groupsView,
   isStaleSave,
   joinNames,
+  inOrder,
   lineupRaids,
   moveBoss,
   onRoster,
@@ -217,12 +218,6 @@ function Groups({
   const saved = onRoster(stored, players);
   const places = current(saved, edits);
   const changed = changes(saved, edits);
-  // The season's raids in the team's pull order, a boss with no place after,
-  // in the game's order, as a night fills.
-  const inOrder = (list: LineupRaid[], order: number[]) => {
-    const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
-    return list.map((r) => ({ ...r, bosses: [...r.bosses].sort((a, b) => at(a.id) - at(b.id)) }));
-  };
   const savedRaids = inOrder(
     lineupRaids(encounters, [], { fresh: true, season: seasonOn(seasons, today), plan }),
     pullOrder

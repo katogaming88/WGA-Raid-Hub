@@ -3,14 +3,20 @@
 -- saved from the Default lineup tab.
 --
 -- A new team order moves coming nights already filled, except one an officer
--- saved: a lineup (confirmed_at) or that night's own pull order, which
--- nothing recorded until order_saved_at (Kat, 2026-12-08). Nights filled
--- before this column have it empty.
+-- saved: a lineup (confirmed_at) or that night's own pull order (Kat,
+-- 2026-12-08), recorded from here on in order_saved_at. Coming nights ordered
+-- before it are filled in from the audit log.
 
 alter table public.raid_night_bosses add column order_saved_at timestamp with time zone;
 
 comment on column public.raid_night_bosses.order_saved_at is
   'When an officer last saved this night''s own pull order (#2058). A night with it set keeps its order when the team''s order changes.';
+
+update public.raid_night_bosses b set order_saved_at = a.created_at
+from public.audit_log a
+where a.action = 'Set Raid Night Boss Order' and a.detail->>'every_night' = 'false'
+  and a.team_id = b.team_id and (a.detail->>'raid_date')::date = b.raid_date
+  and b.raid_date >= public.raid_today();
 
 drop function public.set_raid_night_boss_order(integer, date, integer[], integer[], boolean, text);
 

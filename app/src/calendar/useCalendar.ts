@@ -439,8 +439,8 @@ export function useSaveBossGroups(teamId: number, plan: Plan) {
   );
 }
 
-// A night's pull order (#1679): every boss on it, first pull first; with
-// everyNight, also the team's order, and every coming night follows it.
+// A night's pull order (#1679): every boss on it, first pull first. That night
+// only (#2058).
 export type OrderSave = { order: number[]; expected: number[] };
 
 export function useSaveOrder(teamId: number, date: string, plan: Plan) {

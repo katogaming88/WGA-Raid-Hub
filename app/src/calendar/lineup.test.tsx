@@ -23,6 +23,7 @@ import {
   comingNights,
   current,
   everyoneIn,
+  inOrder,
   lineupRaids,
   lineupView,
   groupsView,
@@ -257,6 +258,11 @@ describe('the lineup rules', () => {
     const raid = lineupRaids(ENCOUNTERS, [], { fresh: true, season: 'S1' })[0]!;
     const edits = everyoneIn(ROSTER, raid.bosses);
     expect([...edits.get(101)!].sort()).toEqual([1, 2, 3, 4]);
+  });
+
+  it('lists a first night in the team’s pull order, a boss with no place last', () => {
+    const raids = inOrder(lineupRaids(ENCOUNTERS, [], { fresh: true, season: 'S1' }), [103, 102]);
+    expect(raids.map((r) => r.bosses.map((b) => b.id))).toEqual([[102, 101], [103]]);
   });
 
   it('says how full a boss is', () => {

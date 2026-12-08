@@ -4574,6 +4574,6 @@ Shipped: `20261208003227_default_pull_order.sql`.
 
 **One place for the default** (Kat, 2026-12-06). Tonight's lineup lost its "every night after" choice, which was the only thing that wrote `team_boss_order`. `set_team_boss_order()` writes it from the Default lineup tab, and `team_pull_order()` reads it there; the table stays closed to the site. `set_raid_night_boss_order()` dropped `p_every_night`.
 
-**A saved night keeps its order** (Kat, 2026-12-08), reversing #1679's "every night means every one". A new team order moves coming nights already filled unless an officer saved something there. A saved lineup shows as `confirmed_at`; a saved pull order showed nowhere, so `raid_night_bosses.order_saved_at` records it. Nights filled before this migration have it empty, so one whose order alone was set by hand follows the next team order.
+**A saved night keeps its order** (Kat, 2026-12-08), reversing #1679's "every night means every one". A new team order moves coming nights already filled unless an officer saved something there. A saved lineup shows as `confirmed_at`; a saved pull order showed nowhere, so `raid_night_bosses.order_saved_at` records it. The migration fills it for coming nights from the audit log's one-night order saves, so a night ordered by hand before it is kept too (fresh review on PR #2085). Skipping and un-skipping a night's only saved boss clears `confirmed_at`, and the night follows the team order again: that lineup was already reset.
 
 [Full discussion -> #2058](https://github.com/katogaming88/WGA-Raid-Hub/issues/2058).

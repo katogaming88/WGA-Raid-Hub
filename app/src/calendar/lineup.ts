@@ -298,6 +298,13 @@ export function orderChanges(before: LineupRaid[], after: LineupRaid[]): string[
   );
 }
 
+// The season's raids in the team's pull order, a boss with no place after,
+// in the game's order, as a night fills.
+export function inOrder(raids: LineupRaid[], order: number[]): LineupRaid[] {
+  const at = (id: number) => (order.includes(id) ? order.indexOf(id) : order.length);
+  return raids.map((r) => ({ ...r, bosses: [...r.bosses].sort((a, b) => at(a.id) - at(b.id)) }));
+}
+
 // The night's bosses as raids, in pull order. With no plan for the night yet,
 // `fresh` lists every boss of the night's season instead, for the very first
 // night a team plans before any group exists.

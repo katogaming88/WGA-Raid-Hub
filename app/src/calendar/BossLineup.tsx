@@ -24,6 +24,7 @@ import {
   currentPicks,
   everyoneIn,
   isStaleSave,
+  inOrder,
   lineupRaids,
   lineupView,
   shortBossesLook,
@@ -79,6 +80,7 @@ import {
   useSeasons,
   useSetBossTargets,
   useSkipBoss,
+  useTeamPullOrder,
   type BossSave,
   type NightPlan,
   type SaveResult
@@ -118,14 +120,18 @@ export function BossLineup({
   const lookups = bothQueries(useSeasons(), useEncounters());
   const plan = bothQueries(useNightPlan(team.id, night.date, half), useBossGroups(team.id, half));
   const targets = bothQueries(useLineupRoleTargets(team.id), useRaiderOrder(team.id));
+  const teamOrder = useTeamPullOrder(team.id);
 
   return (
     <>
       {halves.length > 1 && (
         <PlanSwitch legend="Lineup" plans={halves} value={half} onChange={setPicked} disabled={dirty} />
       )}
-      <DataState query={bothQueries(bothQueries(lookups, plan), targets)} label="the boss lineup">
-        {([[[seasons, encounters], [nightPlan, groups]], [roleTargets, raiderOrder]]) => (
+      <DataState
+        query={bothQueries(bothQueries(lookups, plan), bothQueries(targets, teamOrder))}
+        label="the boss lineup"
+      >
+        {([[[seasons, encounters], [nightPlan, groups]], [[roleTargets, raiderOrder], pullOrder]]) => (
           <Lineup
             key={half}
             half={half}
@@ -140,6 +146,7 @@ export function BossLineup({
             groups={groups}
             targets={roleTargets}
             raiderOrder={raiderOrder}
+            pullOrder={pullOrder}
             canEdit={canEdit}
           />
         )}
@@ -164,6 +171,7 @@ function Lineup({
   groups,
   targets,
   raiderOrder,
+  pullOrder,
   canEdit
 }: {
   half: Plan;
@@ -178,6 +186,7 @@ function Lineup({
   groups: PlaceRow[];
   targets: RoleTargets;
   raiderOrder: RaiderOrder;
+  pullOrder: number[];
   canEdit: boolean;
 }) {
   const team = useTeam();
@@ -221,11 +230,13 @@ function Lineup({
       ? orderEdit
       : null;
   const orderDirty = order !== null && !sameOrder(order, savedOrder);
-  const raids = lineupRaids(encounters, withOrder(plan.bosses, order), {
+  const listed = lineupRaids(encounters, withOrder(plan.bosses, order), {
     fresh: fresh && !planned,
     season,
     plan: half
   });
+  // A first night saves its bosses in the order shown, so show the team's.
+  const raids = planned ? listed : inOrder(listed, pullOrder);
   const bosses = raids.flatMap((r) => r.bosses);
   const places = current(saved, edits);
   const changed = changes(saved, edits);
