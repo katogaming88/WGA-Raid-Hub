@@ -3050,6 +3050,23 @@ describe('roster Assign dialog (#1355)', () => {
   });
 });
 
+describe('Default lineup Needs a look (#2047)', () => {
+  it('wraps a long line and leaves the side panel where it was', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      ...BOSS_GROUPS,
+      viewport: { width: 1920, height: 900 }
+    });
+    const side = page.locator('.lineup-side');
+    await side.waitFor();
+    const before = await side.boundingBox();
+    await page.locator('.blg-look ul').evaluate((ul) => {
+      ul.insertAdjacentHTML('beforeend', `<li>${'is one short until you fill it. '.repeat(20)}</li>`);
+    });
+    expect(await side.boundingBox()).toEqual(before);
+    await context.close();
+  });
+});
+
 describe('roster row menu', () => {
   it('has no violations while open, and focus returns to its button when a dialog it opened closes', async () => {
     const { context, page } = await openApp(browser, server.port, {

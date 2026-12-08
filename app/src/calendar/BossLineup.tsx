@@ -494,53 +494,7 @@ function Lineup({
 
   return (
     <div className="lineup">
-      {canEdit ? (
-        <div className="lineup-savebar" data-state={barState} role="status">
-          <p>
-            <strong>{barTitle}</strong> <span className="text-muted">{barHelp}</span>
-          </p>
-          <div className="lineup-actions">
-            {barState === 'stale' && (
-              <button
-                type="button"
-                className="button"
-                onClick={() => {
-                  setEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
-                  setPickEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
-                  setStale([]);
-                }}
-              >
-                Show their version
-              </button>
-            )}
-            <button
-              type="button"
-              className="button button-quiet"
-              disabled={busy || !dirty}
-              onClick={() => {
-                setEdits(new Map());
-                setPickEdits(new Map());
-                setOrderEdit(null);
-                saveOrder.reset();
-                setStale([]);
-                setFresh(false);
-              }}
-            >
-              Discard
-            </button>
-            <button
-              type="button"
-              className="button button-primary"
-              disabled={busy || (!dirty && !offGroup.length)}
-              onClick={openSave}
-            >
-              {saveNight.isPending || saveGroups.isPending || saveOrder.isPending ? 'Saving…' : 'Save…'}
-            </button>
-          </div>
-        </div>
-      ) : (
-        <p className="text-muted blg-final">{finalLine}</p>
-      )}
+      {!canEdit && <p className="text-muted blg-final">{finalLine}</p>}
 
       <div className="blg-tools">
         {raids.length > 1 && (
@@ -644,6 +598,51 @@ function Lineup({
         </Dialog>
       )}
       {leaveDialog}
+      {canEdit && (
+        <div className="lineup-savebar" data-state={barState} role="status">
+          <p>
+            <strong>{barTitle}</strong> <span className="text-muted">{barHelp}</span>
+          </p>
+          <div className="lineup-actions">
+            {barState === 'stale' && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => {
+                  setEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
+                  setPickEdits((e) => new Map([...e].filter(([id]) => !stale.includes(id))));
+                  setStale([]);
+                }}
+              >
+                Show their version
+              </button>
+            )}
+            <button
+              type="button"
+              className="button button-quiet"
+              disabled={busy || !dirty}
+              onClick={() => {
+                setEdits(new Map());
+                setPickEdits(new Map());
+                setOrderEdit(null);
+                saveOrder.reset();
+                setStale([]);
+                setFresh(false);
+              }}
+            >
+              Discard
+            </button>
+            <button
+              type="button"
+              className="button button-primary"
+              disabled={busy || (!dirty && !offGroup.length)}
+              onClick={openSave}
+            >
+              {saveNight.isPending || saveGroups.isPending || saveOrder.isPending ? 'Saving…' : 'Save…'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
