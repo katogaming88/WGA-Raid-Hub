@@ -3067,6 +3067,21 @@ describe('Default lineup Needs a look (#2047)', () => {
   });
 });
 
+describe('Lineup tabs on a wide screen (#2057)', () => {
+  it('Tonight lists the boss that differs from the default lineup, beside a grid that fills the width', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      ...CAL_LINEUP,
+      viewport: { width: 2400, height: 1000 }
+    });
+    const panel = page.locator('.lineup-side');
+    expect(await panel.locator('li', { hasText: 'Sszorak' }).textContent()).toMatch(/ out.$/);
+    const grid = await page.locator('.blg-grid').boundingBox();
+    const side = await panel.boundingBox();
+    expect(side.x - (grid.x + grid.width)).toBeLessThan(40);
+    await context.close();
+  });
+});
+
 describe('roster row menu', () => {
   it('has no violations while open, and focus returns to its button when a dialog it opened closes', async () => {
     const { context, page } = await openApp(browser, server.port, {

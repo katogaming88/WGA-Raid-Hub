@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 96 h 59 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 97 h 24 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **272 h 38 m** |             |
+| **All revamp work**                | **273 h 3 m** |             |
 
 ### By area
 
@@ -1074,6 +1074,12 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 11:14-11:36 PM | #2047: the long Needs a look line wraps inside the grid's width; then Kat's ask on the page's clunky look: two mock-ups, Kat picked the save bar pinned to the bottom, with Rename and Cancel as links, one settings row and a shorter roster line; stamp 3.353.1, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2047) | 20 m | build | 128,800 | review and merge not yet counted |
+
+### 2026-12-08
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 11:45 PM-12:10 AM | #2057: mock-ups at wide, laptop and phone width in dark and light; Kat's picks (the layout as mocked, and a Tonight panel on Tonight's lineup listing how tonight differs from the default lineup); built: boss columns fill the width up to 200px each, the panel sticks beside the grid on both tabs; a browser test; stamp 3.353.2, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2057) | 25 m | build | 202,900 | Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -967,14 +967,19 @@ body:has(.lineup-savebar) .stream-widget {
 
 /* Boss groups' grid (#1884, the same one as a night's), beside its panels. */
 .lineup-grid-col {
-  flex: 0 1 auto;
+  /* Fills the free width up to 200px a boss (#2057), so the side panel
+     stays beside the grid, not across a gap. */
+  flex: 1 1 auto;
   min-width: 0;
-  max-width: 100%;
+  max-width: min(100%, 214px + var(--blg-bosses, 10) * 204px);
 }
 
 .lineup-side {
-  flex: 1 1 300px;
+  flex: 0 1 360px;
   max-width: 420px;
+  /* In view beside the long grid as the page scrolls (#2057). */
+  position: sticky;
+  top: var(--space-4);
 }
 
 .lineup-grid {
@@ -1068,6 +1073,11 @@ body:has(.lineup-savebar) .stream-widget {
 
 .lineup-gap-summary[data-clear='true'] {
   color: var(--good);
+}
+
+.lineup-panel-sub {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-sm);
 }
 
 .lineup-gaps {
@@ -1267,6 +1277,8 @@ body:has(.lineup-savebar) .stream-widget {
 }
 
 .blg-grid {
+  /* Boss columns grow into the free width (#2057). */
+  width: 100%;
   /* The not-coming stripes: dark on a bar; lighter where a name sits on
      them, lightest on light mode's pale cells, so the name still reads. */
   --blg-stripe: rgb(11 14 19 / 0.55);
