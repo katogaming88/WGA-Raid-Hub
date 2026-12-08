@@ -3,7 +3,7 @@
 // the current site's (js/tabs/tab-priority.js), recorded per function.
 
 import type { CountedLoot } from '../settings/lootResponses';
-import type { CatalogItem, ZoneRow } from '../profile/lootPriority';
+import { itemLinkData, type CatalogItem, type ItemLinkData, type ZoneRow } from '../profile/lootPriority';
 import { inSeasonZone } from '../profile/wishlist';
 import { timeAgoLabel } from '../profile/profile';
 import { firstName, type PlayerRow } from '../roster/roster';
@@ -88,6 +88,8 @@ export function slotTab(slot: string): string {
 export type PriorityItem = {
   itemId: number;
   name: string;
+  // The Wowhead link and icon; null without a Wowhead id.
+  link: ItemLinkData | null;
   slot: string;
   boss: string | null;
   // Player ids, rank 1 first. Empty for an item saved with nobody on it.
@@ -121,6 +123,7 @@ export function priorityItems(
     items.push({
       itemId: id,
       name: item.name,
+      link: itemLinkData(item),
       slot: item.slot,
       boss: bossOf.get(id) ?? null,
       ranked: (ranked.get(id) ?? []).sort((a, b) => a.rank - b.rank).map((r) => r.player_id)
@@ -340,6 +343,7 @@ export function contestedItems(
       item: {
         itemId: item.id,
         name: item.name,
+        link: itemLinkData(item),
         slot: item.slot,
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
@@ -459,6 +463,7 @@ export function itemFor(
   return {
     itemId,
     name: item.name,
+    link: itemLinkData(item),
     slot: item.slot,
     boss: data.bosses.find((b) => b.item_id === itemId)?.boss ?? null,
     ranked: []
@@ -496,6 +501,7 @@ export function unmanagedItems(
       item: {
         itemId: item.id,
         name: item.name,
+        link: itemLinkData(item),
         slot: item.slot,
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
@@ -657,7 +663,13 @@ export type WishlistNote = {
   mark: string;
   note: string;
 };
-export type NotesForItem = { itemId: number; name: string; slot: string; notes: WishlistNote[] };
+export type NotesForItem = {
+  itemId: number;
+  name: string;
+  link: ItemLinkData | null;
+  slot: string;
+  notes: WishlistNote[];
+};
 
 // Raiders' notes on the items they marked (the current site's Notes tab), by
 // item A to Z. Raiders who left the roster and M+ or crafted stand-ins are
@@ -671,7 +683,13 @@ export function wishlistNotes(data: PriorityData, catalog: CatalogItem[], player
     const player = roster.get(pref.player_id);
     const item = byId.get(pref.item_id);
     if (!text || pref.id === undefined || !player || !item || item.is_placeholder) continue;
-    const entry = byItem.get(item.id) ?? { itemId: item.id, name: item.name, slot: item.slot, notes: [] };
+    const entry = byItem.get(item.id) ?? {
+      itemId: item.id,
+      name: item.name,
+      link: itemLinkData(item),
+      slot: item.slot,
+      notes: []
+    };
     byItem.set(item.id, entry);
     const same = entry.notes.find((n) => n.playerId === player.id && n.note === text);
     if (same) {

@@ -977,7 +977,10 @@ const priorityItem = (id, name, slot) => ({
   wcl_zone_id: 100,
   is_placeholder: false,
   source: 'raid',
-  item_seasons: []
+  item_seasons: [],
+  // The last one has none: its name is plain text (#2062).
+  wow_item_id: id === 3 ? null : 5000 + id,
+  icon: id === 3 ? null : 'inv_misc_cape_18'
 });
 const PRIORITY = {
   session: OFFICER,

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { ItemLink } from '../components/ItemLink';
 import { sortGain } from '../sims/sims';
 import type { GainOf } from './PriorityPage';
 import { TrackGainText } from './TrackGain';
@@ -213,7 +214,7 @@ export function ItemEditor({
       <div className="priority-panel-head">
         <div>
           <h2 id={titleId} className="priority-panel-title">
-            {item.name}
+            <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
           <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
         </div>
