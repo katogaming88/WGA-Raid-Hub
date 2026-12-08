@@ -221,7 +221,7 @@ describe('the Calendar page', () => {
     const links = await grid.findAllByRole('link');
     expect(links).toHaveLength(8);
     expect(links[0]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-05');
-    expect(links[0]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM, 3 in');
+    expect(links[0]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM, 3 available');
     expect(screen.getByText('Raids Tuesday and Thursday, 9:00 PM to midnight Eastern.')).toBeInTheDocument();
   });
 

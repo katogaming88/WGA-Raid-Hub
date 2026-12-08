@@ -333,7 +333,7 @@ function Month({
       startTime(night),
       word,
       level?.label,
-      counts ? `${comingOf(counts.in, night).text} in${counts.out ? `, ${counts.out} out` : ''}` : null,
+      counts ? `${comingOf(counts.in, night).text} available${counts.out ? `, ${counts.out} out` : ''}` : null,
       // In brackets, so the visible words stay a run the label contains.
       status ? `${status.label} (your answer)` : null
     ]
@@ -359,7 +359,7 @@ function Month({
             <b className={comingOf(counts.in, night).over ? 'over-cap' : undefined}>
               {comingOf(counts.in, night).text}
             </b>{' '}
-            in
+            available
             {counts.out ? ` · ${counts.out} out` : ''}
           </span>
         )}{' '}
@@ -410,7 +410,7 @@ function Month({
           <Pill kind={nextStatus.kind}>{nextStatus.label}</Pill>
           {nextCounts && (
             <span className="text-muted num">
-              {comingOf(nextCounts.in, nextUp).text} in
+              {comingOf(nextCounts.in, nextUp).text} available
               {nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out} out
             </span>
           )}
@@ -776,7 +776,7 @@ function Coming({
                 Tonight
               </h2>
               <span className="tonight-total num">
-                {comingOf(view.counts.in, night).text} coming
+                {comingOf(view.counts.in, night).text} available
                 {comingOf(view.counts.in, night).over > 0 && (
                   <span className="over-cap"> · {comingOf(view.counts.in, night).over} over the raid's size</span>
                 )}
@@ -843,7 +843,7 @@ function Coming({
               <section key={g.role} className="card role-column" aria-labelledby={`role-${g.role}`}>
                 <h2 id={`role-${g.role}`} className="role-title">
                   {g.label}
-                  <span className="text-muted num" aria-label={`${g.coming} of ${g.total} coming`}>
+                  <span className="text-muted num" aria-label={`${g.coming} of ${g.total} available`}>
                     {g.coming}/{g.total}
                   </span>
                 </h2>

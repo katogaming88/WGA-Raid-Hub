@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.354.3] - 2026-12-08
+
+### Project
+
+- The calendar counts who is "available", not "in" or "coming" (#2078). The boss lineup and Your bosses tonight keep "In", which there means in the raid.
+
 ## [3.354.2] - 2026-12-08
 
 ### Project
