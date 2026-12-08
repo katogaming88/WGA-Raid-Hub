@@ -76,8 +76,10 @@ function withPing(roleId: string | null, line: string, embed: Embed): Message {
   };
 }
 
-// Where a cleared RSVP leaves the raider (#1922): an optional night has no default answer.
-export const backTo = (p: Payload): string => (p.optional === true ? 'back to no answer' : 'back to Present');
+// Where a cleared RSVP leaves the raider (#1922), as the Calendar shows it: an
+// optional night has no default answer, and the bench sits apart on a normal night.
+export const backTo = (p: Payload): string =>
+  p.optional === true ? 'back to no answer' : p.bench === true ? 'back to Bench' : 'back to Present';
 
 export class MissingFields extends Error {}
 const need = (...values: string[]) => {

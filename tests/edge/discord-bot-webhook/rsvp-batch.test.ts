@@ -103,14 +103,16 @@ Deno.test('a batched officer change names them, and a clear says so (#2056)', ()
   const rows = [
     { charName: 'Mira', raidDate: DATE, status: 'Late', note: 'traffic' },
     { charName: 'Dknixy-Area52', raidDate: DATE, status: 'Absent', note: 'family emergency', setBy: 'Katorri' },
-    { charName: 'Glizzygary-Dalaran', raidDate: DATE, status: 'Absent', setBy: 'Katorri', cleared: true }
+    { charName: 'Glizzygary-Dalaran', raidDate: DATE, status: 'Absent', setBy: 'Katorri', cleared: true },
+    { charName: 'Benchy', raidDate: DATE, status: 'Late', setBy: 'Katorri', cleared: true, bench: true }
   ];
   assertEquals(
     buildRsvpDigest(rows, null).embeds[0].fields![0].value,
     [
       'Mira: Late (traffic)',
       'Dknixy-Area52: Absent, by Katorri (family emergency)',
-      'Glizzygary-Dalaran: cleared Absent, back to Present, by Katorri'
+      'Glizzygary-Dalaran: cleared Absent, back to Present, by Katorri',
+      'Benchy: cleared Late, back to Bench, by Katorri'
     ].join('\n')
   );
 });

@@ -181,4 +181,6 @@ Deno.test("an officer's RSVP change names them; a raider's own looks as before (
     optional.embeds[0].description,
     "Katorri cleared Dknixy-Area52's Attending for 2026-12-10 (back to no answer)"
   );
+  const bench = buildPost('rsvp', { ...base, cleared: true, optional: false, bench: true }, null, AT);
+  assertEquals(bench.embeds[0].description, "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Bench)");
 });

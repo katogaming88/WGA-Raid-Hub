@@ -11,6 +11,7 @@ AS $function$
 declare
   v_uid uuid := auth.uid();
   v_name_realm text;
+  v_is_bench boolean;
   v_cleared text;
   v_set_by text;
 begin
@@ -63,7 +64,7 @@ begin
     return;
   end if;
 
-  select name_realm into v_name_realm from players where id = p_player_id and team_id = p_team_id;
+  select name_realm, is_bench into v_name_realm, v_is_bench from players where id = p_player_id and team_id = p_team_id;
   v_set_by := coalesce(
     public.guild_person_public_name((select guild_id from teams where id = p_team_id), public.my_person_id()),
     'An officer');
@@ -72,7 +73,7 @@ begin
     perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
       'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', v_cleared, 'note', p_note,
       'setBy', v_set_by, 'cleared', true,
-      'optional', public.is_optional_raid_night(p_team_id, p_raid_date)));
+      'optional', public.is_optional_raid_night(p_team_id, p_raid_date), 'bench', coalesce(v_is_bench, false)));
   else
     perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
       'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', p_status, 'note', p_note,

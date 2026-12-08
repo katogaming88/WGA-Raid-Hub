@@ -4584,7 +4584,7 @@ Shipped: `20261208132110_officer_rsvp_posts.sql`.
 
 **Officers' changes post too** (Kat, 2026-12-06: any update to why someone is absent should post). `officer_set_rsvp()` now queues an `rsvp` post on `rsvp_changes`, the same post a raider's own change queues, so it follows the team's channel, ping and timing. Its payload adds `setBy`: the officer's name on the guild (`guild_person_public_name()`), else their Discord name, else "An officer" (a site admin with neither). A raider's own payload is unchanged, so their posts look as before.
 
-**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed and `optional` (whether the night is optional), so the post can say "back to Present" or "back to no answer", as #1922 words a raider's own clear. A clear with no answer set posts nothing. A raider clearing their own answer still posts nothing; that is #1922.
+**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed, `optional` (whether the night is optional) and `bench` (whether the raider is on the bench), so the post says where the Calendar now shows them: "back to Present", "back to no answer" on an optional night (as #1922 words a raider's own clear), or "back to Bench" for a bench raider on a normal night (fresh review on PR #2091). A clear with no answer set posts nothing. A raider clearing their own answer still posts nothing; that is #1922.
 
 **Calendar RSVPs only.** An attendance mark (Excused, Absent after a raid) does not post; the issue's open question stands as written.
 

@@ -80,8 +80,27 @@ describe('discord_post_queue', () => {
       const base = { charName: 'Katorri-Stormrage', raidDate: '2026-11-04', setBy: 'Katorri' };
       expect((await queue(q, team.teamId)).map((r) => r.payload)).toEqual([
         { ...base, status: 'Absent', note: 'family emergency' },
-        { ...base, status: 'Absent', note: null, cleared: true, optional: false }
+        { ...base, status: 'Absent', note: null, cleared: true, optional: false, bench: false }
       ]);
+    });
+  });
+
+  it("an officer clearing a bench raider's RSVP says so (#2056)", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      const player = await ownCharacter(q, team);
+      await q('update public.players set is_bench = true where id = $1', [player]);
+      const set = (status, note) =>
+        asUser(team.officer.uid, "select public.officer_set_rsvp($1, $2, '2026-11-04', $3, $4)", [
+          team.teamId,
+          player,
+          status,
+          note
+        ]);
+      await set('Late', 'traffic');
+      await set(null, null);
+      const rows = await queue(q, team.teamId);
+      expect(rows[1].payload).toMatchObject({ cleared: true, status: 'Late', bench: true });
     });
   });
 

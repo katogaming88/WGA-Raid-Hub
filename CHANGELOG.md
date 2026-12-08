@@ -20,7 +20,7 @@ answers to.
 
 ### Functions
 
-- `discord-bot-webhook` words an officer's RSVP change: "Katorri set Dknixy-Area52 to Absent for 2026-12-10", or for a clear "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Present)" ("back to no answer" on an optional night). In a batched post the line ends ", by Katorri" (#2056).
+- `discord-bot-webhook` words an officer's RSVP change: "Katorri set Dknixy-Area52 to Absent for 2026-12-10", or for a clear "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Present)" ("back to no answer" on an optional night, "back to Bench" for a bench raider). In a batched post the line ends ", by Katorri" (#2056).
 
 ## [3.354.4] - 2026-12-08
 

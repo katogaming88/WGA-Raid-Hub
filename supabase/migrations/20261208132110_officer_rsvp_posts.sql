@@ -1,9 +1,10 @@
 -- #2056: an officer changing or clearing someone's RSVP posts to the team's
 -- RSVP changes channel, like a raider's own change does, naming the officer.
 -- The post carries setBy (the officer's name on the guild, else their Discord
--- name, else "An officer"). A clear carries cleared, the answer it took away
--- and whether the night is optional, and posts only when there was an answer
--- to clear. A raider's own posts are unchanged.
+-- name, else "An officer"). A clear carries cleared, the answer it took away,
+-- whether the night is optional and whether the raider is on the bench (the
+-- Calendar shows them as Bench on a normal night), and posts only when there
+-- was an answer to clear. A raider's own posts are unchanged.
 
 CREATE OR REPLACE FUNCTION public.officer_set_rsvp(p_team_id integer, p_player_id integer, p_raid_date date, p_status text, p_note text)
  RETURNS void
@@ -14,6 +15,7 @@ AS $function$
 declare
   v_uid uuid := auth.uid();
   v_name_realm text;
+  v_is_bench boolean;
   v_cleared text;
   v_set_by text;
 begin
@@ -66,7 +68,7 @@ begin
     return;
   end if;
 
-  select name_realm into v_name_realm from players where id = p_player_id and team_id = p_team_id;
+  select name_realm, is_bench into v_name_realm, v_is_bench from players where id = p_player_id and team_id = p_team_id;
   v_set_by := coalesce(
     public.guild_person_public_name((select guild_id from teams where id = p_team_id), public.my_person_id()),
     'An officer');
@@ -75,7 +77,7 @@ begin
     perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
       'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', v_cleared, 'note', p_note,
       'setBy', v_set_by, 'cleared', true,
-      'optional', public.is_optional_raid_night(p_team_id, p_raid_date)));
+      'optional', public.is_optional_raid_night(p_team_id, p_raid_date), 'bench', coalesce(v_is_bench, false)));
   else
     perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
       'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', p_status, 'note', p_note,
