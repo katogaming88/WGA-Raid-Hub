@@ -2905,8 +2905,8 @@ describe('sidebar folding', () => {
   it('folds only the top section when that is enough', async () => {
     // 1080, not 1000: the Officer menu gained its Recruiting item (#1548) and
     // the Team menu its Audit item (#1639), a row each to fit before a second
-    // section has to fold.
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(1080));
+    // section has to fold. 1115 since Default lineup under Calendar (#2093).
+    const { context, page, pageErrors } = await openApp(browser, server.port, at(1115));
     try {
       await expect
         .poll(() => sidebarState(page))
@@ -2918,8 +2918,8 @@ describe('sidebar folding', () => {
   });
 
   it('folds more sections from the top as needed, and clicks through without looping', async () => {
-    // 980, not 940: the Team menu's Audit item (#1639) is a row more.
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(980));
+    // 1015, not 980: Default lineup under Calendar (#2093) is a row more.
+    const { context, page, pageErrors } = await openApp(browser, server.port, at(1015));
     try {
       const nav = page.locator('#sidebar nav');
       await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 3, open: ['Officer', 'Site'] });
@@ -3341,11 +3341,7 @@ const HELP_MENU_SHOTS = {
   'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> text="Settings"' },
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
-  // A raider's, whose Calendar is a plain link; officers' opens (#2052).
-  calendar: {
-    state: katOnPage('/g/wga/t/phoenix/calendar', '.sidebar'),
-    item: '.sidebar >> role=link[name="Calendar"]'
-  },
+  calendar: { state: CAL_MONTH, item: '.sidebar >> role=link[name="Calendar"]' },
   'default-lineup': {
     state: { ...BOSS_GROUPS, path: '/g/wga/t/phoenix/officer/groups' },
     item: '.sidebar >> role=link[name="Default lineup"]'

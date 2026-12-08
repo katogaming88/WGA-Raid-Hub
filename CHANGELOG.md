@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.355.2] - 2026-12-08
+
+### Project
+
+- The sidebar lists Calendar once (#2093): it is a plain link to the month again, and officers see Default lineup under it, marked with a >.
+
 ## [3.355.1] - 2026-12-08
 
 ### Project

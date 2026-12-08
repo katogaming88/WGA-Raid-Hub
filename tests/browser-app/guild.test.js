@@ -287,8 +287,6 @@ describe('Guild home (new app), other states', () => {
       const nav = page.locator('#sidebar nav');
       const team = nav.getByRole('button', { name: 'Team', exact: true });
       if (await team.isVisible()) await team.click();
-      // An officer's Calendar opens to its pages (#2052).
-      await nav.getByRole('button', { name: 'Calendar' }).click();
       await nav.getByRole('link', { name: 'Calendar' }).click();
       await page.getByRole('heading', { name: 'Calendar', level: 1 }).waitFor();
       expect(await page.locator('.nav-heading').allTextContents()).toEqual(headings);

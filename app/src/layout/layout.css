@@ -276,6 +276,11 @@ button.team-option {
   padding-left: 36px;
 }
 
+/* The > marks a link as part of the item above it. */
+.nav-under .nav-item {
+  padding-left: 28px;
+}
+
 .nav-sub .nav-danger {
   color: var(--bad);
   margin-top: 6px;

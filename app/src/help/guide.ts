@@ -367,7 +367,7 @@ export const GUIDES: Guide[] = [
     marked: [1, 2, 3],
     menu: 'default-lineup',
     steps: [
-      'In the sidebar, open Calendar and choose Default lineup. It needs a computer.',
+      'In the sidebar, choose Default lineup, under Calendar. It needs a computer.',
       'Pick the plan at the top: Heroic (Normal nights use it too) or Mythic. Click a cell to put someone in a boss’s group or take them out, or click a name to do it for every boss at once. Needs a look lists anything short, such as a missing tank. Drag a boss’s heading, or use its ‹ › arrows, to set the order you pull them in; it is the same for Heroic and Mythic.',
       'Choose Save groups. Coming nights nobody has saved follow the new groups and order.'
     ]
