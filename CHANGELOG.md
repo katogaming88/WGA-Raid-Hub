@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.354.1] - 2026-12-08
+
+### Project
+
+- Your bosses tonight no longer says "Not final yet" (#2059). Its label says where the lineup comes from: From the default lineup, Some set by your officers, or Set by your officers.
+
 ## [3.354.0] - 2026-12-08
 
 ### Backend

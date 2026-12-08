@@ -1755,7 +1755,7 @@ describe('your bosses tonight', () => {
       [2, false],
       [3, true]
     ]);
-    expect(card.notFinal).toBeNull();
+    expect(card.from).toBe('Set by your officers');
   });
 
   it('says what to bring where it is not their main in its usual spec (#1580)', () => {
@@ -1779,23 +1779,11 @@ describe('your bosses tonight', () => {
     expect(card.tiles.map((t) => t.play)).toEqual([null, 'Shadow', 'Your Restoration Shaman (Bosham)']);
   });
 
-  it('marks a night filled from the groups as not final, boss by boss', () => {
-    const all = places([
-      [101, [1]],
-      [102, [1]]
-    ]);
-    expect(yourBosses(raids([nightBoss(101, 1), nightBoss(102, 2)]), placesOf(all), ROSTER[0]!)!.notFinal).toBe(
-      'From the default lineup; your officers haven’t finalized it yet.'
-    );
-    const card = yourBosses(raids([nightBoss(101, 1, saved), nightBoss(102, 2)]), placesOf(all), ROSTER[0]!)!;
-    expect(card.summary).toBe('In for all 2 bosses.');
-    expect(card.notFinal).toBe('Sszorak is from the default lineup and not final yet.');
-    const mostlyUnsaved = yourBosses(
-      raids([nightBoss(101, 1, saved), nightBoss(102, 2), nightBoss(103, 3)]),
-      placesOf(all),
-      ROSTER[0]!
-    )!;
-    expect(mostlyUnsaved.notFinal).toBe("Nek'zali is final; the rest are from the default lineup and not final yet.");
+  it('says whether the night is the default lineup, the officers’, or both', () => {
+    const from = (bosses: NightBossRow[]) => yourBosses(raids(bosses), new Map(), ROSTER[0]!)!.from;
+    expect(from([nightBoss(101, 1), nightBoss(102, 2)])).toBe('From the default lineup');
+    expect(from([nightBoss(101, 1, saved), nightBoss(102, 2)])).toBe('Some set by your officers');
+    expect(from([nightBoss(101, 1, saved), nightBoss(102, 2, saved)])).toBe('Set by your officers');
   });
 
   it('leaves skipped bosses off, tells the bench, and shows nothing on a night with no lineup', () => {
@@ -1825,8 +1813,7 @@ describe('the night page for a raider', () => {
     const cards = await screen.findAllByRole('region', { name: 'Your bosses tonight' });
     const card = within(cards[0]!);
     expect(card.getByText('In for 2 of 3 bosses. You sit out Sszorak.')).toBeInTheDocument();
-    expect(card.getByText('Not final yet')).toBeInTheDocument();
-    expect(card.getByText('From the default lineup; your officers haven’t finalized it yet.')).toBeInTheDocument();
+    expect(card.getByText('From the default lineup')).toBeInTheDocument();
     const headsUp = within(screen.getByRole('region', { name: 'Heads up' }));
     expect(headsUp.queryByText('Ana')).not.toBeInTheDocument();
   });

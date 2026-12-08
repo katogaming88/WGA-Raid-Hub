@@ -70,12 +70,9 @@ function YourHalf({
     <section className={`card your-bosses ${className}`} aria-labelledby={id}>
       <div className="your-bosses-head">
         <h2 id={id}>Your bosses tonight{named ? `, ${PLAN_LABELS[half]}` : ''}</h2>
-        <span className="text-dim your-bosses-by" data-final={!card.notFinal}>
-          {card.notFinal ? 'Not final yet' : 'Set by your officers'}
-        </span>
+        <span className="text-dim your-bosses-by">{card.from}</span>
       </div>
       <p>{card.summary}</p>
-      {card.notFinal && <p className="text-muted your-bosses-note">{card.notFinal}</p>}
       <ol className="your-bosses-tiles">
         {card.tiles.map((t) => (
           <li key={t.n} className={`your-boss${t.in ? ' is-in' : ''}`}>

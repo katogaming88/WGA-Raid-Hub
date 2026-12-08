@@ -913,13 +913,14 @@ export function comingNights(rows: ComingBossRow[], bosses: LineupBoss[], change
 // A raider's own bosses for a night (#1216, boards C and D): what the "Your
 // bosses tonight" card says. Kat, 2026-09-18: sitting out a boss is not
 // missing the night, a night filled from the groups but not saved by an
-// officer still shows (marked not final), and raiders see only their own.
+// officer still shows (labelled as the default, #2059), and raiders see only
+// their own.
 export type YourBossTile = { n: number; name: string; in: boolean; play: string | null };
 export type YourBosses = {
   tiles: YourBossTile[];
   summary: string;
-  // Null once an officer has saved every boss on the night.
-  notFinal: string | null;
+  // Where the night's lineup comes from.
+  from: string;
 };
 
 export function yourBosses(
@@ -955,17 +956,13 @@ export function yourBosses(
           ? 'You’re on the bench, so you’re out for every boss unless your officers put you in.'
           : 'You sit out every boss tonight.'
         : `In for ${count} of ${live.length} bosses. You sit out ${joinNames(out)}.`;
-  const unsaved = live.filter((b) => !b.confirmed);
-  const done = live.filter((b) => b.confirmed);
-  // Whichever list is shorter is the one named.
-  const notFinal = !unsaved.length
-    ? null
-    : !done.length
-      ? 'From the default lineup; your officers haven’t finalized it yet.'
-      : unsaved.length <= done.length
-        ? `${joinNames(unsaved.map((b) => b.short))} ${unsaved.length === 1 ? 'is' : 'are'} from the default lineup and not final yet.`
-        : `${joinNames(done.map((b) => b.short))} ${done.length === 1 ? 'is' : 'are'} final; the rest are from the default lineup and not final yet.`;
-  return { tiles, summary, notFinal };
+  const saved = live.filter((b) => b.confirmed).length;
+  const from = !saved
+    ? 'From the default lineup'
+    : saved === live.length
+      ? 'Set by your officers'
+      : 'Some set by your officers';
+  return { tiles, summary, from };
 }
 
 // Needs a look's one line for the bosses that are short (#1886): the box says

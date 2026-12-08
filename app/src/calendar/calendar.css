@@ -2230,15 +2230,6 @@ button.blg-cell[data-in='false']:hover:not(:disabled) {
   font-size: var(--text-xs);
 }
 
-.your-bosses-by[data-final='false'] {
-  color: var(--warn);
-  font-weight: 600;
-}
-
-.your-bosses-note {
-  font-size: var(--text-sm);
-}
-
 .your-bosses-tiles {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
