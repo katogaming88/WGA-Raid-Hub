@@ -440,6 +440,18 @@ export function AppShell() {
                           </>
                         )}
                       </NavLink>
+                      {item.under && (
+                        <ul className="nav-sub nav-under">
+                          {item.under.map((page) => (
+                            <li key={page.to}>
+                              <NavLink to={page.to} className="nav-item">
+                                <Icon name="chevronRight" size={14} />
+                                <span>{page.label}</span>
+                              </NavLink>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   )
                 )}
@@ -542,7 +554,9 @@ function sectionOf(groups: NavGroup[], pathname: string): string | null {
   const holds = (i: NavItem) =>
     i.pages
       ? i.pages.some((p) => pageHolds(p, pathname))
-      : pathname === i.to || (!i.end && pathname.startsWith(`${i.to}/`));
+      : pathname === i.to ||
+        (!i.end && pathname.startsWith(`${i.to}/`)) ||
+        !!i.under?.some((p) => pageHolds(p, pathname));
   return groups.find((g) => g.items.some(holds))?.heading ?? null;
 }
 

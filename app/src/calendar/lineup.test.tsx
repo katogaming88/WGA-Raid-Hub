@@ -1446,19 +1446,14 @@ describe('the boss groups page', () => {
   });
 
   it('is its own page under Calendar in the sidebar, with a night scheduled (#2052)', async () => {
-    const user = userEvent.setup();
     renderApp(GROUPS, handlers(who('officer'), GROUPED));
     expect(await screen.findByRole('heading', { level: 1, name: 'Default lineup' })).toBeInTheDocument();
     expect(await groupsGrid()).toBeTruthy();
     const nav = within(screen.getByRole('navigation', { name: 'Main' }));
-    const calendar = nav.getByRole('button', { name: 'Calendar' });
-    expect(calendar).toHaveAttribute('aria-expanded', 'true');
     expect(nav.getByRole('link', { name: 'Default lineup' })).toHaveAttribute('aria-current', 'page');
+    // Calendar is listed once, a link to the month with nothing to open.
     expect(nav.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '/g/wga/t/phoenix/calendar');
-    // A button, so Enter and Space shut and open it.
-    calendar.focus();
-    await user.keyboard('{Enter}');
-    expect(calendar).toHaveAttribute('aria-expanded', 'false');
+    expect(nav.queryByRole('button', { name: 'Calendar' })).not.toBeInTheDocument();
   });
 
   it('leaves Calendar a plain link for a raider (#2052)', async () => {

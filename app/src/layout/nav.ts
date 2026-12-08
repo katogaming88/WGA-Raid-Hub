@@ -19,6 +19,8 @@ export type NavItem = {
   // A count behind a group, shown while it is shut (Recruiting's waiting).
   count?: number;
   pages?: NavPage[];
+  // Links always shown indented under the item, which stays a link itself.
+  under?: NavPage[];
 };
 export type NavGroup = { heading: string; items: NavItem[] };
 
@@ -61,14 +63,10 @@ export function navGroups(
     forever?: boolean;
   }
 ): NavGroup[] {
-  const calendar = `${base.team}/calendar`;
-  // Calendar opens to show Default lineup (#2052) for whoever may see it.
-  const calendarPages =
+  // Default lineup sits under Calendar (#2052, #2093) for whoever may see it.
+  const underCalendar =
     show.can('viewGroups') && !show.forever
-      ? [
-          { label: 'Calendar', to: calendar, tabs: [{ label: 'M+ groups', to: `${calendar}/mplus` }] },
-          { label: 'Default lineup', to: `${base.team}/officer/groups` }
-        ]
+      ? [{ label: 'Default lineup', to: `${base.team}/officer/groups` }]
       : undefined;
   const groups: NavGroup[] = [
     {
@@ -111,7 +109,12 @@ export function navGroups(
         { label: 'Home', icon: 'home', to: base.team, end: true },
         { label: 'Roster', icon: 'roster', to: `${base.team}/roster`, count: show.swapsWaiting ?? 0 },
         { label: 'Audit', icon: 'chart', to: `${base.team}/audit` },
-        { label: 'Calendar', icon: 'calendar', to: calendar, ...(calendarPages && { pages: calendarPages }) },
+        {
+          label: 'Calendar',
+          icon: 'calendar',
+          to: `${base.team}/calendar`,
+          ...(underCalendar && { under: underCalendar })
+        },
         { label: 'Loot history', icon: 'loot', to: `${base.team}/loot` },
         { label: 'History', icon: 'clock', to: `${base.team}/history` },
         { label: 'Team officers', icon: 'shield', to: `${base.team}/officers` }
