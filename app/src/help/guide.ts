@@ -361,7 +361,7 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Plan who’s in for each boss',
     officers: true,
-    quick: 'The Default lineup page holds the usual group for each boss. Every raid night starts as a copy of it.',
+    quick: 'The Default lineup page holds the default group for each boss. Every raid night starts as a copy of it.',
     place: { label: 'Default lineup', to: (b) => `${b.team}/officer/groups` },
     picture: 'The Default lineup grid: a cell and the Save groups button marked.',
     marked: [1, 2, 3],
