@@ -351,7 +351,7 @@ export const GUIDES: Guide[] = [
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Your bosses tonight lists each boss with In or Sitting out. Not final yet means your officers may still change it.',
+      'Your bosses tonight lists each boss with In or Sitting out. The label at the top says whether it comes from the default lineup or your officers set it.',
       'If there’s no card, your team doesn’t plan that night boss by boss.'
     ]
   },
