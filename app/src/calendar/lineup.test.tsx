@@ -165,7 +165,7 @@ describe('the lineup rules', () => {
     expect(seasonOn(SEASONS, '2025-12-31')).toBeNull();
   });
 
-  it('lists the night’s bosses as raids in pull order, 25 a boss for a mini raid and 20 otherwise', () => {
+  it('lists the night’s bosses as raids in pull order, 15 to 25 for a mini raid and 20 otherwise', () => {
     const bosses = [nightBoss(103, 3), nightBoss(102, 2, { confirmed_at: '2026-05-13T00:00:00Z' }), nightBoss(101, 1)];
     expect(lineupRaids(ENCOUNTERS, bosses, { fresh: false, season: 'S1' })).toEqual([
       {
@@ -207,7 +207,7 @@ describe('the lineup rules', () => {
             skipped: false,
             confirmed: false,
             cap: 25,
-            base: 25,
+            base: 15,
             art: 'https://assets.rpglogs.com/img/warcraft/bosses/3103-icon.jpg'
           }
         ]
@@ -228,9 +228,12 @@ describe('the lineup rules', () => {
       ['Sszorak', 20],
       ["Kith'ix", 25]
     ]);
-    expect(capLabel(abyss.bosses)).toBe('20-25 per boss');
+    // The lair boss flexes from 15 (#2077); the others stay at 20.
+    expect(abyss.bosses.map((b) => b.base)).toEqual([20, 20, 15]);
+    expect(capLabel(abyss.bosses)).toBe('15-25 per boss');
     const grotto = raids.find((r) => r.zoneId === 11)!;
-    expect(capLabel(grotto.bosses)).toBe('25 per boss');
+    expect(capLabel(grotto.bosses)).toBe('15-25 per boss');
+    expect(capStatus(15, 25, grotto.bosses[0]!.base)).toEqual({ text: 'room for 10 more', tone: 'room' });
   });
 
   it('keeps edits only where they differ from what is saved', () => {
@@ -451,10 +454,10 @@ describe('the lineup rules', () => {
     expect(total.problems).toEqual(['no healers, wants 4', expect.stringMatching(/^no Mark of the Wild/)]);
   });
 
-  it('counts a flex boss with room past the raid’s cap as fine (#1681)', () => {
+  it('counts a lair boss with room past its minimum as fine (#1681, #2077)', () => {
     const flex = lineupRaids(FLEX_ENCOUNTERS, [nightBoss(104, 1)], { fresh: false, season: 'S1' })[0]!;
     const kithix = flex.bosses[0]!;
-    expect([kithix.cap, kithix.base]).toEqual([25, 20]);
+    expect([kithix.cap, kithix.base]).toEqual([25, 15]);
     expect(kithix.art).toBe('https://assets.rpglogs.com/img/warcraft/bosses/3104-icon.jpg');
     const many = Array.from({ length: 22 }, (_, i) =>
       player(100 + i, `R${i}`, 'Priest', i < 2 ? 'Tank' : i < 6 ? 'Heal' : 'Ranged')
@@ -1917,7 +1920,7 @@ describe('a Heroic plan and a Mythic plan (#1688)', () => {
     const raids = lineupRaids(FLEX_ENCOUNTERS, [], { fresh: true, season: 'S1', plan: 'heroic' });
     expect(raids.map((r) => capLabel(r.bosses))).toEqual(['10-30 per boss', '10-30 per boss']);
     const mythic = lineupRaids(FLEX_ENCOUNTERS, [], { fresh: true, season: 'S1' });
-    expect(mythic.map((r) => capLabel(r.bosses))).toEqual(['20-25 per boss', '25 per boss']);
+    expect(mythic.map((r) => capLabel(r.bosses))).toEqual(['15-25 per boss', '15-25 per boss']);
     expect(capStatus(8, 30, 10)).toEqual({ text: '2 open spots', tone: 'warn' });
     expect(capStatus(26, 30, 10).tone).toBe('room');
     expect(capStatus(31, 30, 10)).toEqual({ text: '1 over', tone: 'bad' });

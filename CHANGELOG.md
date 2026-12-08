@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.354.2] - 2026-12-08
+
+### Project
+
+- On the Mythic plan a lair boss is full enough from 15 raiders (#2077): it shows room for more up to 25, not open spots up to 20 or 25, and its raid heading reads "15-25 per boss". Other bosses are unchanged.
+
 ## [3.354.1] - 2026-12-08
 
 ### Project

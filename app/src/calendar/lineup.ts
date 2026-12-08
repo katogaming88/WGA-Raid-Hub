@@ -179,9 +179,11 @@ export function playOf(player: PlayerRow, pick: Pick | undefined, look: PlayLook
 export const playWords = (play: Play) =>
   play.character ? `on ${play.character} as ${play.spec} ${play.class}` : `as ${play.spec}`;
 
-// Mythic allows 20 raiders per boss; a lair or mini raid allows 25 (Kat).
+// Mythic is 20 raiders per boss. A lair boss (one in a mini raid, or with its
+// own cap above 20) flexes on Mythic from 15 (#2077), up to 25 (Kat).
 export const MYTHIC_CAP = 20;
 export const MINI_RAID_CAP = 25;
+export const LAIR_MIN = 15;
 // Heroic (and Normal) flex from 10 to 30 raiders on every boss (#1688).
 export const FLEX_MIN = 10;
 export const FLEX_CAP = 30;
@@ -242,8 +244,8 @@ export const bossArt = (wclEncounterId: number) =>
   `https://assets.rpglogs.com/img/warcraft/bosses/${wclEncounterId}-icon.jpg`;
 export type LineupRaid = { zoneId: number; name: string; cap: number; bosses: LineupBoss[] };
 
-// "20 per boss", or "20-25 per boss" when a flex fight inside the raid (a
-// Nymrissa Wavecaller, a Kith'ix) allows more than the rest (#1244).
+// "20 per boss", or a range like "15-25 per boss" when the raid has a lair
+// boss, which flexes (#1244, #2077).
 export function capLabel(bosses: LineupBoss[]): string {
   const caps = [...new Set(bosses.flatMap((b) => [b.base, b.cap]))].sort((a, b) => a - b);
   return caps.length === 1 ? `${caps[0]} per boss` : `${caps[0]}-${caps.at(-1)} per boss`;
@@ -336,6 +338,9 @@ export function lineupRaids(
       };
       raids.push(raid);
     }
+    // A boss's own cap is a Mythic one; Heroic is 10 to 30 on every boss.
+    const cap = e.cap ?? raid.cap;
+    const lair = e.zone.is_mini_raid || cap > MYTHIC_CAP;
     raid.bosses.push({
       id: e.id,
       name: e.name,
@@ -343,9 +348,8 @@ export function lineupRaids(
       skipped: boss?.skipped ?? false,
       ...(boss?.skipped && boss.skipped_for_kill_id != null ? { killed: true } : {}),
       confirmed: !!boss?.confirmed_at,
-      // A boss's own cap is a Mythic one; Heroic is 10 to 30 on every boss.
-      cap: flex ? FLEX_CAP : (e.cap ?? raid.cap),
-      base: flex ? FLEX_MIN : raid.cap,
+      cap: flex ? FLEX_CAP : cap,
+      base: flex ? FLEX_MIN : lair ? LAIR_MIN : raid.cap,
       ...(flex ? { flex } : {}),
       art: bossArt(e.wcl_encounter_id)
     });
@@ -424,7 +428,7 @@ export function everyoneIn(players: PlayerRow[], bosses: LineupBoss[]): Map<numb
   return new Map(bosses.map((b) => [b.id, ids]));
 }
 
-// `room`: a flex boss at or past the raid's own cap with space left (#1681),
+// `room`: a flex boss at or past its minimum with space left (#1681),
 // which is not a problem to fix.
 export type CapStatus = { text: string; tone: 'good' | 'warn' | 'bad' | 'room' };
 
