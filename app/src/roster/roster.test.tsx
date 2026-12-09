@@ -671,6 +671,33 @@ describe('Roster page, alts', () => {
     expect(names[grihz + 2]).toContain('Guardian · Area 52');
   });
 
+  it('opens one raider’s alts from "2 alts", and the switch resets it (#2079)', async () => {
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer'));
+    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const count = await within(table).findByRole('button', { name: /2 alts/ });
+    expect(count).toHaveTextContent('2 alts of Grihz');
+    expect(count).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(count);
+    expect(count).toHaveAttribute('aria-expanded', 'true');
+    expect(within(table).getByRole('rowheader', { name: /Grihzy, alt of Grihz/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide alts' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(count);
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+
+    // Open again, then the switch: Show alts shows everyone, Hide alts hides
+    // everyone, the one opened alone included.
+    await userEvent.click(count);
+    await userEvent.click(screen.getByRole('button', { name: 'Show alts' }));
+    expect(within(table).getByRole('rowheader', { name: /Grihzy/ })).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole('button', { name: /2 alts/ }));
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide alts' }));
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: /2 alts/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('shows a raider no alts, no switch, and does not read them', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('raider'));
     const table = await screen.findByRole('table', { name: 'Current roster' });
