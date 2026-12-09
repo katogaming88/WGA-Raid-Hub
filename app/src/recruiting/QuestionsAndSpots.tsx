@@ -409,7 +409,7 @@ function PriorityRow({
     </span>
   );
   return (
-    <div className={'rec-spec' + (value === 'none' ? ' rec-spec-off' : '')}>
+    <div className="rec-spec">
       <label htmlFor={`prio-${id}`}>{title}</label>
       <select
         id={`prio-${id}`}

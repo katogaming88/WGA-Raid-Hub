@@ -311,10 +311,6 @@
   border-radius: 3px;
 }
 
-.rec-spec-off .rec-spec-name {
-  opacity: 0.6;
-}
-
 .rec-spec .select {
   flex: 0 0 120px;
   width: auto;
