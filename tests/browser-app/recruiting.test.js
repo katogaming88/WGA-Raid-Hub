@@ -227,7 +227,7 @@ describe('Recruiting settings, in use', () => {
     }
   });
 
-  it('saves what changed: a spot added and ranked, and a question switched off', async () => {
+  it('saves what changed: a spec given a priority, and a question switched off', async () => {
     const { context, page } = await openApp(browser, server.port, STATE);
     const sent = [];
     page.on('request', (r) => {
@@ -238,8 +238,6 @@ describe('Recruiting settings, in use', () => {
     try {
       const form = page.locator('.rec-form');
       await form.getByRole('button', { name: /^Who you're looking for/ }).click();
-      await page.getByLabel('Add a tanks spot').selectOption({ label: 'Protection Warrior' });
-      await page.getByRole('button', { name: 'Add to Tanks' }).click();
       await page.getByLabel('Priority for Protection Warrior').selectOption('high');
       await form.getByRole('button', { name: /^Application questions/ }).click();
       await page.getByRole('checkbox', { name: /A line about themselves/ }).uncheck();

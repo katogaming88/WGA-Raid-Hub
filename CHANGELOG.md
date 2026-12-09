@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.361.0] - 2026-12-09
+
+### Project
+
+- Recruiting settings, Who you're looking for (#2067): every spec is listed under its class, with its icon and a priority (None, Low, Medium or High), and Any Tank, Healer, Melee and Ranged sit on top. "Set a whole role" gives every spec of a role the same priority. None saves no spot; nothing about what is saved changes.
+
 ## [3.360.0] - 2026-12-09
 
 ### Backend

@@ -588,13 +588,12 @@ describe('the Recruiting settings page', () => {
     });
   });
 
-  it('adds a healer spot and ranks it High', async () => {
+  it('sets a spec to High and saves one spot; None saves none', async () => {
     const user = userEvent.setup();
     const w = world();
     renderApp(PATH, handlers(w));
     await open(/^Who you're looking for/);
-    await user.selectOptions(screen.getByLabelText('Add a healers spot'), 'Restoration Shaman');
-    await user.click(screen.getByRole('button', { name: 'Add to Healers' }));
+    expect(screen.getByLabelText('Priority for Restoration Shaman')).toHaveValue('none');
     await user.selectOptions(screen.getByLabelText('Priority for Restoration Shaman'), 'High');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await expect.poll(() => w.rpcs.length).toBe(1);
@@ -604,26 +603,39 @@ describe('the Recruiting settings page', () => {
     ]);
   });
 
-  it('puts both melee and ranged under DPS, and offers an Any spot per role', async () => {
-    renderApp(PATH, handlers(world()));
-    await open(/^Who you're looking for/);
-    const dps = screen.getByLabelText('Add a dps spot');
-    expect(
-      within(dps)
-        .getAllByRole('option')
-        .map((o) => o.textContent)
-    ).toEqual(['Add a spec, or "Any"', 'Any melee', 'Any ranged', 'Balance Druid', 'Assassination Rogue']);
-  });
-
-  it('removes a spot and says Full, not listed for an empty group', async () => {
+  it('shows a saved spot with its priority, and None takes it off', async () => {
     const user = userEvent.setup();
     const w = world();
-    renderApp(PATH, handlers(w, { spots: [{ role: 'tank', class_spec_id: 3, priority: 'high' }] }));
+    renderApp(PATH, handlers(w, { spots: [{ role: 'tank', class_spec_id: 3, priority: 'low' }] }));
     await open(/^Who you're looking for/);
-    await user.click(screen.getByRole('button', { name: 'Remove Protection Warrior' }));
+    expect(screen.getByLabelText('Priority for Protection Warrior')).toHaveValue('low');
+    await user.selectOptions(screen.getByLabelText('Priority for Protection Warrior'), 'None');
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await expect.poll(() => w.rpcs.length).toBe(1);
     expect(w.rpcs[0]).toEqual(['set_team_recruiting_spots', { p_team_id: 1, p_spots: [] }]);
+  });
+
+  it('lists the role-wide asks first and sets a whole role at once', async () => {
+    const user = userEvent.setup();
+    const w = world();
+    renderApp(PATH, handlers(w));
+    await open(/^Who you're looking for/);
+    await user.selectOptions(screen.getByLabelText('Priority for Any Ranged'), 'Medium');
+    await user.selectOptions(screen.getByLabelText('Role'), 'Melee');
+    await user.selectOptions(screen.getByLabelText('Priority'), 'High');
+    await user.click(screen.getByRole('button', { name: 'Update' }));
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    await expect.poll(() => w.rpcs.length).toBe(1);
+    expect(w.rpcs[0]).toEqual([
+      'set_team_recruiting_spots',
+      {
+        p_team_id: 1,
+        p_spots: [
+          { role: 'ranged', class_spec_id: null, priority: 'medium' },
+          { role: 'melee', class_spec_id: 4, priority: 'high' }
+        ]
+      }
+    ]);
   });
 
   it('marks a ticket category the bot cannot use and says what to add', async () => {
