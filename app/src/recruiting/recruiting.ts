@@ -92,16 +92,32 @@ export type SpotRow = Omit<Spot, 'key'>;
 
 export type SpecRow = { id: number; class: string; spec: string; role: string | null };
 
-// The three groups of the "Who you're looking for" section: DPS is melee and
-// ranged together.
-export const SPOT_GROUPS: { id: string; label: string; roles: Role[] }[] = [
-  { id: 'tank', label: 'Tanks', roles: ['tank'] },
-  { id: 'healer', label: 'Healers', roles: ['healer'] },
-  { id: 'dps', label: 'DPS', roles: ['melee', 'ranged'] }
-];
-
 const ROLE_OF: Record<string, Role> = { Tank: 'tank', Heal: 'healer', Melee: 'melee', Ranged: 'ranged' };
 export const roleOfSpec = (spec: SpecRow): Role | null => ROLE_OF[spec.role ?? ''] ?? null;
+
+// The four role-wide asks, "Any Tank" and so on, shown above the specs (#2067).
+export const ROLES: { id: Role; label: string; plural: string }[] = [
+  { id: 'tank', label: 'Tank', plural: 'Tanks' },
+  { id: 'healer', label: 'Healer', plural: 'Healers' },
+  { id: 'melee', label: 'Melee', plural: 'Melee' },
+  { id: 'ranged', label: 'Ranged', plural: 'Ranged' }
+];
+
+// One spot's priority, or null for None (no spot). A spot that is already on the
+// list keeps its place, so an untouched list still matches what was saved.
+export function withPriority(spots: Spot[], role: Role, specId: number | null, p: Priority | null): Spot[] {
+  const hit = (s: Spot) => s.role === role && s.class_spec_id === specId;
+  if (p === null) return spots.filter((s) => !hit(s));
+  if (spots.some(hit)) return spots.map((s) => (hit(s) ? { ...s, priority: p } : s));
+  return [...spots, { key: newKey(), role, class_spec_id: specId, priority: p }];
+}
+
+// Specs grouped under their class, classes A to Z, as the page lists them.
+export function specsByClass(specs: SpecRow[]): [string, SpecRow[]][] {
+  const by = new Map<string, SpecRow[]>();
+  for (const sp of specs) by.set(sp.class, [...(by.get(sp.class) ?? []), sp]);
+  return [...by.entries()].sort(([a], [b]) => a.localeCompare(b));
+}
 
 // prompt is the team's wording; the starter wording itself means none (#1826).
 export type StarterAnswer = { on: boolean; required: boolean; prompt: string };
