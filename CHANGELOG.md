@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.362.0] - 2026-12-09
+
+### Backend
+
+- My recruits gives a recruiter a link for every team taking applications, unlisted ones included (#2109), through a new `my_recruiter_teams()` that answers only the guild's active recruiters. The guild apply page still hides unlisted teams.
+
 ## [3.361.0] - 2026-12-09
 
 ### Project

@@ -195,4 +195,45 @@ describe('guild recruiters', () => {
       await expect(asUser(null, `select public.my_recruiter_code(${WGA})`)).rejects.toThrow('Not signed in');
     });
   });
+  // #2109: a recruiter's links cover every team taking applications, unlisted ones included.
+  it('my_recruiter_teams lists unlisted teams taking applications to a recruiter, and nothing to anyone else', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const raider = await personOf(q, RAIDER_T1);
+      const teams = async (uid, guild = WGA) =>
+        (await asUser(uid, `select public.my_recruiter_teams(${guild}) as t`)).rows[0].t.map((t) => t.slug);
+      await q('update public.team_recruiting set taking_applications = false');
+      await q('update public.team_recruiting set taking_applications = true where team_id in (1, 2)');
+      await q('update public.teams set unlisted = true where id = 2');
+      const [one, two] = (await q('select slug from public.teams where id in (1, 2) order by id')).rows.map(
+        (r) => r.slug
+      );
+
+      expect(await teams(RAIDER_T1)).toEqual([]);
+      await setRecruiter(asUser, GUILD_OFFICER, raider, true);
+      expect((await teams(RAIDER_T1)).sort()).toEqual([one, two].sort());
+      // The guild apply page still leaves the unlisted team out.
+      const page = (await asUser(RAIDER_T1, "select public.team_recruiting_page('wga') as p")).rows[0].p.map(
+        (t) => t.slug
+      );
+      expect(page).not.toContain(two);
+      // An archived team drops off, even while taking applications.
+      await q('update public.teams set archived_at = now() where id = 2');
+      expect(await teams(RAIDER_T1)).toEqual([one]);
+      // Someone who is not a recruiter never sees it.
+      expect(await teams(OFFICER_T1)).toEqual([]);
+      // A WGA recruiter gets nothing from another guild, even a team taking applications there.
+      const other = (
+        await q("insert into public.guilds (name, url_key) values ('Second Guild', 'second-guild') returning id")
+      ).rows[0].id;
+      const theirs = (
+        await q("insert into public.teams (name, guild_id, slug) values ('Theirs', $1, 'theirs') returning id", [other])
+      ).rows[0].id;
+      await q('update public.team_recruiting set taking_applications = true where team_id = $1', [theirs]);
+      expect(
+        (await q('select taking_applications as t from public.team_recruiting where team_id = $1', [theirs])).rows[0].t
+      ).toBe(true);
+      expect(await teams(RAIDER_T1, other)).toEqual([]);
+      await expect(asUser(null, `select public.my_recruiter_teams(${WGA})`)).rejects.toThrow('Not signed in');
+    });
+  });
 });

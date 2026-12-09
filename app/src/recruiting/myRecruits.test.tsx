@@ -79,6 +79,14 @@ function signedIn(opts: { code: string | null }): FakeHandlers & { writes: [stri
           return { data: PEOPLE };
         case 'team_recruiting_page':
           return { data: [TEAM] };
+        // #2109: an unlisted team taking applications comes from here, not the guild page's list.
+        case 'my_recruiter_teams':
+          return {
+            data: [
+              { name: 'Phoenix', slug: 'phoenix' },
+              { name: 'Sandbox', slug: 'sandbox' }
+            ]
+          };
         case 'add_recruit_note':
           writes.push([name, args]);
           return { data: 1 };
@@ -119,6 +127,9 @@ describe('My recruits', () => {
     renderApp('/g/wga/me/recruits', signedIn({ code: 'r8t2r8t2' }));
     const phoenix = await screen.findByLabelText('Phoenix link');
     expect(phoenix).toHaveValue(`${window.location.origin}/g/wga/apply/phoenix?from=r8t2r8t2`);
+    expect(screen.getByLabelText('Sandbox link')).toHaveValue(
+      `${window.location.origin}/g/wga/apply/sandbox?from=r8t2r8t2`
+    );
     expect(screen.getByLabelText('Not sure yet link')).toHaveValue(
       `${window.location.origin}/g/wga/apply?from=r8t2r8t2`
     );

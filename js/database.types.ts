@@ -7340,6 +7340,7 @@ export type Database = {
       my_person_id: { Args: never; Returns: number }
       my_player_ids: { Args: never; Returns: number[] }
       my_recruiter_code: { Args: { p_guild_id: number }; Returns: string }
+      my_recruiter_teams: { Args: { p_guild_id: number }; Returns: Json }
       my_recruits: { Args: never; Returns: Json }
       my_sync_devices: {
         Args: never

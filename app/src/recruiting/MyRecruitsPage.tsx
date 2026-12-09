@@ -5,11 +5,10 @@ import { useAddress } from '../data/address';
 import { bothQueries } from '../data/query';
 import { errorMessage } from '../lib/errors';
 import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
-import { useRecruitingTeams } from '../apply/useApply';
 import { classColor } from '../roster/roster';
 import { NotFoundPage } from '../pages/NotFoundPage';
 import { heading, links, needsOfficers, statusWord, subline, summary, type MyRecruit } from './myRecruits';
-import { useAddMyNote, useMyRecruiterCode, useMyRecruits } from './useMyRecruits';
+import { useAddMyNote, useMyRecruiterCode, useMyRecruiterTeams, useMyRecruits } from './useMyRecruits';
 import './recruits.css';
 
 // My recruits (#1550), under "You" for the guild's recruiters: their links and
@@ -20,7 +19,7 @@ export function MyRecruitsPage() {
   const { guild } = useAddress();
   const code = useMyRecruiterCode(guild.id);
   const sent = useMyRecruits();
-  const teams = useRecruitingTeams(guild.key);
+  const teams = useMyRecruiterTeams(guild.id);
   const loaded = bothQueries(bothQueries(code, sent), teams);
   return (
     <DataState query={loaded} label="your recruits">
@@ -36,11 +35,7 @@ export function MyRecruitsPage() {
                 officers know who to ask.
               </p>
             </div>
-            <Links
-              guildKey={guild.key}
-              code={mine}
-              teams={open.filter((t) => t.taking_applications).map((t) => ({ name: t.name, slug: t.slug }))}
-            />
+            <Links guildKey={guild.key} code={mine} teams={open} />
             <People list={list.filter((r) => r.guild_id === guild.id)} />
           </section>
         )

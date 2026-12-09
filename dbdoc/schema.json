@@ -22556,6 +22556,12 @@
       "return_type": "bool",
       "arguments": "l rclc_loot",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.my_recruiter_teams",
+      "return_type": "jsonb",
+      "arguments": "p_guild_id integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

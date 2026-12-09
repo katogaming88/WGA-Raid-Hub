@@ -75,6 +75,7 @@ const state = (extra = {}) => ({
     my_recruiter_code: 'r8t2r8t2',
     my_recruits: PEOPLE,
     team_recruiting_page: TEAMS,
+    my_recruiter_teams: TEAMS.map(({ name, slug }) => ({ name, slug })),
     add_recruit_note: 1
   },
   ...extra
@@ -171,7 +172,7 @@ describe('My recruits, in use', () => {
       await yes.context.close();
     }
     const no = await openApp(browser, server.port, {
-      ...state({ rpc: { my_recruiter_code: null, team_recruiting_page: TEAMS } }),
+      ...state({ rpc: { my_recruiter_code: null, team_recruiting_page: TEAMS, my_recruiter_teams: [] } }),
       path: '/g/wga/t/phoenix/roster',
       sentinel: 'h1'
     });
@@ -187,7 +188,7 @@ describe('My recruits, in use', () => {
     const { context, page } = await openApp(
       browser,
       server.port,
-      state({ rpc: { my_recruiter_code: null, team_recruiting_page: TEAMS } })
+      state({ rpc: { my_recruiter_code: null, team_recruiting_page: TEAMS, my_recruiter_teams: [] } })
     );
     try {
       await page.getByRole('heading', { name: 'Page not found' }).waitFor();
