@@ -3338,7 +3338,8 @@ const HELP_MENU_SHOTS = {
   // Signed out: the button at the bottom of the sidebar, on the front page,
   // since a team's pages send anyone signed out there (#1264).
   'sign-in': { state: FRONT, item: '.sidebar >> role=button[name="Sign in with Battle.net"]' },
-  'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> text="Settings"' },
+  // The Officer menu's: a folded section holds a hidden "Settings" too.
+  'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> role=button[name="Settings"] >> text="Settings"' },
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
   calendar: { state: CAL_MONTH, item: '.sidebar >> role=link[name="Calendar"]' },
