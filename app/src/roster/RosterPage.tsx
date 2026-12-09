@@ -546,6 +546,8 @@ function CreateNameForm({ teamId }: { teamId: number }) {
   );
 }
 
+const NO_IDS = new Set<number>();
+
 function RosterTable({
   groups,
   caption,
@@ -591,6 +593,16 @@ function RosterTable({
   ownMember?: number | undefined;
 }) {
   const columns = details ? (stats ? 6 : 4) : 1;
+  // Raiders whose "2 alts" an officer pressed (#2079): their alts show while
+  // Hide alts is on, or hide while Show alts is on. Flipping the switch
+  // clears them, by remembering which switch setting they were picked under.
+  const [picked, setPicked] = useState({ under: showAlts, ids: new Set<number>() });
+  const pickedIds = picked.under === showAlts ? picked.ids : NO_IDS;
+  const toggleAlts = (playerId: number) => {
+    const ids = new Set(pickedIds);
+    if (!ids.delete(playerId)) ids.add(playerId);
+    setPicked({ under: showAlts, ids });
+  };
   return (
     // Focusable, so the table can be scrolled from the keyboard when it is wider
     // than the screen (axe: scrollable-region-focusable).
@@ -634,6 +646,7 @@ function RosterTable({
             </tr>
             {group.raiders.map((raider) => {
               const raiderAlts = raider.playerId !== null ? (alts?.get(raider.playerId) ?? []) : [];
+              const altsOpen = raider.playerId !== null && showAlts !== pickedIds.has(raider.playerId);
               return (
                 <Fragment key={raider.key}>
                   <RosterRow
@@ -642,6 +655,8 @@ function RosterTable({
                     href={profileLink(raider)}
                     stats={stats ? (raider.playerId !== null ? (stats.get(raider.playerId) ?? null) : null) : undefined}
                     altCount={raiderAlts.length}
+                    altsOpen={altsOpen}
+                    onToggleAlts={raider.playerId !== null ? () => toggleAlts(raider.playerId!) : undefined}
                     teamId={teamId}
                     officer={officer}
                     links={raider.teamMemberId != null ? (accounts?.get(raider.teamMemberId) ?? null) : null}
@@ -651,7 +666,7 @@ function RosterTable({
                     quickClaim={quickClaim}
                     leave={raider.teamMemberId != null ? (leaves?.get(raider.teamMemberId) ?? null) : null}
                   />
-                  {showAlts &&
+                  {altsOpen &&
                     raiderAlts.map((alt) => (
                       <AltRow key={`alt-${alt.id}`} alt={alt} of={raider.name} withStats={stats !== null} />
                     ))}
@@ -700,6 +715,8 @@ function RosterRow({
   href,
   stats,
   altCount = 0,
+  altsOpen = false,
+  onToggleAlts,
   teamId,
   officer = false,
   links = null,
@@ -712,6 +729,9 @@ function RosterRow({
   href: string | null;
   // Officers only: how many alts the raider listed.
   altCount?: number;
+  // Whether those alts' rows show, and the "2 alts" button that flips it (#2079).
+  altsOpen?: boolean;
+  onToggleAlts?: (() => void) | undefined;
   // Undefined when the columns are not shown; null for a row with no numbers.
   stats?: OfficerStats | null | undefined;
   // For this row's claimed-Name actions (#1355); undefined on the
@@ -745,7 +765,15 @@ function RosterRow({
           </span>
         )}
         {raider.character && <span className="raider-character">{raider.character}</span>}
-        {altCount > 0 && <span className="alt-count">{altCountLabel(altCount)}</span>}
+        {altCount > 0 &&
+          (onToggleAlts ? (
+            <button type="button" className="alt-count" aria-expanded={altsOpen} onClick={onToggleAlts}>
+              {altCountLabel(altCount)}
+              <span className="visually-hidden"> of {raider.name}</span>
+            </button>
+          ) : (
+            <span className="alt-count">{altCountLabel(altCount)}</span>
+          ))}
         {/* A bare Name with only a role guess has no class/spec yet (#1355). */}
         {(raider.spec || raider.className) && (
           <span className="raider-spec">
