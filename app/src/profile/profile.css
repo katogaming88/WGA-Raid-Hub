@@ -577,6 +577,7 @@
 }
 
 .wishlist-slot {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -603,7 +604,11 @@
   color: var(--text-muted);
 }
 
+/* One grid for the slot's rows, so the Crafted and M+ tags (#2045) start in
+   one column after the longest name, centered on the name's line. */
 .wishlist-items {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto 1fr;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--border);
@@ -611,20 +616,82 @@
 }
 
 .wishlist-item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: 6px 0;
+}
+
+.wishlist-item-name > .item-link {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.wishlist-item .source-tag {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  margin-left: 0;
+}
+
+.wishlist-item .item-stats {
+  grid-column: 1 / 3;
+  grid-row: 2;
+}
+
+.wishlist-item-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-1) var(--space-3);
-  padding: 6px 0;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.wishlist-item > :not(.wishlist-item-name, .wishlist-item-end) {
+  grid-column: 1 / -1;
+}
+
+/* Too narrow for a tag column (a phone; .wishlist-slot is the container):
+   the row flows as before, the tag right after the name and centered on its
+   line. */
+@container (max-width: 560px) {
+  .wishlist-items {
+    display: block;
+  }
+
+  .wishlist-item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .wishlist-item .wishlist-item-name {
+    display: block;
+    min-width: 0;
+  }
+
+  .wishlist-item .source-tag {
+    display: inline-block;
+    margin-left: var(--space-2);
+    vertical-align: middle;
+  }
+
+  .wishlist-item-end {
+    margin-left: auto;
+  }
 }
 
 .wishlist-item + .wishlist-item {
   border-top: 1px solid var(--border);
 }
 
+/* The name, its tag and its stats are the row's own grid items. */
 .wishlist-item-name {
-  min-width: 0;
+  display: contents;
   color: var(--epic);
   font-weight: 500;
   overflow-wrap: anywhere;

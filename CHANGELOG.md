@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.356.1] - 2026-12-08
+
+### Project
+
+- Wishlist editor (#2045): the Crafted and M+ tags after an item name start in one column, after the slot's longest name, and sit centered on the name's line. On a phone, where there is no room for that column, the tag follows the name as before, now centered on its line.
+
 ## [3.356.0] - 2026-12-08
 
 ### Backend
