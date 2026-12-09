@@ -18,11 +18,11 @@
 
 with recruits (name_realm, class_name, spec_name, status, item_level, mplus, logs, bosses, applied, trial, closed) as (
   values
-    ('Testrecruit-Sandbox', 'Mage', 'Frost', 'waiting_on_officers', 272, 2450.0, 78.5, 8,
+    ('Testrecruit-Sandbox', 'Mage', 'Frost', 'waiting_on_officers', 332, 2450.0, 78.5, 8,
        now() - interval '2 days', null::int, null::int),
-    ('Trialtest-Sandbox', 'Priest', 'Holy', 'on_trial', 274, 2610.5, 84.0, 9,
+    ('Trialtest-Sandbox', 'Priest', 'Holy', 'on_trial', 335, 2610.5, 84.0, 9,
        now() - interval '4 days', 14, null),
-    ('Joinedtest-Sandbox', 'Rogue', 'Assassination', 'joined', 276, 2750.0, 91.2, 9,
+    ('Joinedtest-Sandbox', 'Rogue', 'Assassination', 'joined', 338, 2750.0, 91.2, 9,
        now() - interval '30 days', 14, 12)
 ),
 made as (
