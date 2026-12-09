@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.356.3] - 2026-12-08
+
+### Project
+
+- Roster (#2051): with alts shown, each alt is indented under its raider with a line joining it, and its class icon has a gap before the name, level with it, as on a raider's row.
+
 ## [3.356.2] - 2026-12-08
 
 ### Project
