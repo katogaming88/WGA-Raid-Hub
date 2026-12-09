@@ -41,6 +41,18 @@ describe('the Sandbox test recruits', () => {
     });
   });
 
+  it("adds nothing to another guild's team keyed sandbox", async () => {
+    await withTxn(async ({ q }) => {
+      const g = (await q("insert into public.guilds (name, url_key) values ('Other', 'other-guild') returning id"))
+        .rows[0].id;
+      const { id } = (
+        await q("insert into public.teams (name, guild_id, slug) values ('Sandbox', $1, 'sandbox') returning id", [g])
+      ).rows[0];
+      await q(MIGRATION);
+      expect(await names(q, id)).toEqual([]);
+    });
+  });
+
   it('adds nothing to any other team', async () => {
     await withTxn(async ({ q }) => {
       const before = (await q('select count(*)::int as n from public.recruit_applications')).rows[0].n;

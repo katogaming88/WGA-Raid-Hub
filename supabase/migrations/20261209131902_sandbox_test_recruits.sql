@@ -11,7 +11,7 @@
 -- is public, so Kat links her id to the first recruit by hand afterwards (the
 -- statement is in docs/database-decisions.md, with a placeholder).
 --
--- Nothing is added where there is no Sandbox team with a recruiting row (the
+-- Only We Go Again's Sandbox (team keys repeat across guilds). Nothing is added where there is no Sandbox team with a recruiting row (the
 -- local seed, CI), and a second run adds nothing: a recruit is skipped when a
 -- record with its name is already on the team. Taking them off later is
 -- another migration (or Declined, then removed).
@@ -45,6 +45,7 @@ made as (
          case when v.trial is not null then (v.applied + interval '1 day')::date + v.trial end,
          case when v.status = 'joined' then now() - make_interval(days => v.closed) end
     from public.teams t
+    join public.guilds g on g.id = t.guild_id and g.url_key = 'wga'
     join public.team_recruiting r on r.team_id = t.id
    cross join recruits v
    where t.slug = 'sandbox'
