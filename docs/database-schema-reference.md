@@ -101,6 +101,8 @@ Raw loot history imported from the RCLootCouncil addon export.
 | `dedupe_key` | text        | Composite hash (player + item + date) -- fallback deduplication when rclc_id is absent |
 | `boss`       | text        | Boss the item dropped from at time of award (event-level record, not a lookup)         |
 
+`from_mythic_kill(rclc_loot)` (#2098) is a computed column, read through the API as `rclc_loot.from_mythic_kill`: true when the award came on a raid night (its Eastern date, six hours back) the team killed the item's boss on Mythic and not on Heroic. On an item with `items.drops_myth_top`, it tells a 9/6 bonus roll from a regular one.
+
 ---
 
 ## `priority_order`

@@ -485,6 +485,7 @@
 | public.team_pull_order | _int4 | p_team_id integer | FUNCTION |
 | public.set_team_boss_order | void | p_team_id integer, p_encounter_ids integer[], p_expected_ids integer[] | FUNCTION |
 | public.submit_self_received | record | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false | FUNCTION |
+| public.from_mythic_kill | bool | l rclc_loot | FUNCTION |
 
 ## Enums
 

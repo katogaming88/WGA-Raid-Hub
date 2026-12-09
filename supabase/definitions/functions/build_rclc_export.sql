@@ -96,18 +96,23 @@ begin
         l.track,
         l.response,
         -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll
-        -- is the regular version: it takes the raider off the Heroic list
-        -- only, whatever the button list.
-        coalesce(i.drops_myth_top and l.track = 'Myth' and lower(btrim(l.response)) = 'bonus loot', false) as regular
+        -- counts whatever the button list: from a Mythic kill that night it
+        -- is the 9/6 copy (#2098); otherwise the regular version, which takes
+        -- the raider off the Heroic list only.
+        b.bonus_roll,
+        case when b.bonus_roll then not public.from_mythic_kill(l) else false end as regular
       from public.rclc_loot l
       join public.items i on i.id = l.item_id
+      cross join lateral (
+        select coalesce(i.drops_myth_top and l.track = 'Myth' and lower(btrim(l.response)) = 'bonus loot', false) as bonus_roll
+      ) b
       where l.team_id = p_team_id
         and l.season = p_season
         and l.player_id is not null
     ) awards
     -- Main spec awards only once the team saved a button list (#1561);
     -- with none, every award, as today.
-    where regular or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
+    where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
     group by player_id, item_id
   ),
   -- A rank's own player+item wishlist tier, when one actually exists --

@@ -22550,6 +22550,12 @@
       "return_type": "record",
       "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.from_mythic_kill",
+      "return_type": "bool",
+      "arguments": "l rclc_loot",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

@@ -7127,6 +7127,10 @@ export type Database = {
         Returns: number
       }
       format_boe_gold: { Args: { n: number }; Returns: string }
+      from_mythic_kill: {
+        Args: { l: Database["public"]["Tables"]["rclc_loot"]["Row"] }
+        Returns: boolean
+      }
       game_part_newer: { Args: { p_new: Json; p_old: Json }; Returns: Json }
       generate_priority_order: {
         Args: {
