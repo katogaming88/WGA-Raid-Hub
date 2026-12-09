@@ -2871,6 +2871,29 @@ describe.each(STATES.map(asMember))('$label', (state) => {
   });
 });
 
+describe('roster alt rows', () => {
+  it('indents an alt under its raider and spaces its icon from its name (#2051)', async () => {
+    const state = STATES.find((x) => x.label === 'roster, officer, alts showing');
+    const { context, page } = await openApp(browser, server.port, asMember(state));
+    try {
+      const alt = page.locator('table.roster-table tr.alt-row').first();
+      await alt.waitFor();
+      const gap = await alt.evaluate((tr) => {
+        const box = (sel) => tr.querySelector(sel).getBoundingClientRect();
+        const raider = tr.previousElementSibling.querySelector('.raider-name').getBoundingClientRect();
+        return {
+          indent: Math.round(box('.raider-name').left - raider.left),
+          iconToName: Math.round(box('.raider-name').left - box('.character-icon').right)
+        };
+      });
+      expect(gap.indent).toBeGreaterThan(10);
+      expect(gap.iconToName).toBeGreaterThanOrEqual(6);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('narrow-screen drawer', () => {
   it('opens as a dialog-like panel with no violations and returns focus on Escape', async () => {
     const { context, page } = await openApp(
