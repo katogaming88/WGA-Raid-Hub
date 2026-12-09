@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.358.1] - 2026-12-09
+
+### Project
+
+- Recruiting settings (#2066): the "How you raid" heading says what is left, like "Add a note and alts", and reads "Done" once the note, languages and alts are in. It no longer counts extra night, split runs and PTR testing as unfinished when they are set to "none", which is a real answer.
+
 ## [3.358.0] - 2026-12-09
 
 ### Backend

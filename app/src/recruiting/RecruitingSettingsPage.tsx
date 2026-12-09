@@ -118,7 +118,7 @@ function Editor({
     !sameStarters(initial.starters, draft.starters) || !sameQuestions(initial.questions, draft.questions);
   const dirty = Object.keys(diff).length > 0 || spotsChanged || questionsChanged;
   const why = dirty ? problems(draft) : [];
-  const heads = headings(draft, nights.length);
+  const heads = headings(draft);
 
   const onSave = () => {
     if (!dirty || why.length) return;

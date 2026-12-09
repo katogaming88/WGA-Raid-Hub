@@ -9,7 +9,8 @@ import {
   draftAbout,
   headings,
   problems,
-  raidFilled,
+  raidLeft,
+  raidStatus,
   withCurrent,
   type Draft,
   type QuestionList,
@@ -181,21 +182,16 @@ describe('the recruiting rules', () => {
     ]);
   });
 
-  it('counts the seven raid facts, and writes each heading', () => {
-    expect(raidFilled(SETTINGS, 2)).toBe(2);
-    expect(
-      raidFilled(
-        {
-          ...SETTINGS,
-          schedule_note: 'x',
-          extra_night: 'sometimes',
-          split_runs: 'weekly',
-          alts_expected: 1,
-          ptr_testing: 'optional'
-        },
-        1
-      )
-    ).toBe(7);
+  it('says what "How you raid" still needs, and is done once it is answered', () => {
+    expect(raidLeft(SETTINGS)).toEqual(['a note', 'alts']);
+    expect(raidStatus(SETTINGS)).toEqual({ status: 'Add a note and alts', done: false });
+    expect(raidStatus({ ...SETTINGS, raid_languages: [] })).toEqual({
+      status: 'Add a note, languages and alts',
+      done: false
+    });
+    expect(raidStatus({ ...SETTINGS, schedule_note: 'x' })).toEqual({ status: 'Add alts', done: false });
+    // "none" for extra night, split runs and PTR testing is an answer, not a gap.
+    expect(raidStatus({ ...SETTINGS, schedule_note: 'x', alts_expected: 1 })).toEqual({ status: 'Done', done: true });
     const h = headings(
       draftOf(
         { ...SETTINGS, about: 'Hello' },
@@ -205,15 +201,14 @@ describe('the recruiting rules', () => {
             { key: 2, role: 'healer', class_spec_id: null, priority: 'low' }
           ]
         }
-      ),
-      2
+      )
     );
     expect(h.about).toEqual({ status: '5 / 2,000', done: true });
-    expect(h.raid).toEqual({ status: '2 of 7 filled in', done: false });
+    expect(h.raid).toEqual({ status: 'Add a note and alts', done: false });
     expect(h.looking).toEqual({ status: '2 spots, 1 high', done: true });
     expect(h.ask.status).toBe('265 item level, 90% attendance, 14-day trial, logs');
-    expect(headings(draftOf(SETTINGS), 0).about).toEqual({ status: 'Not written yet', done: false });
-    expect(headings(draftOf(SETTINGS), 0).looking.status).toBe('Full, not listed');
+    expect(headings(draftOf(SETTINGS)).about).toEqual({ status: 'Not written yet', done: false });
+    expect(headings(draftOf(SETTINGS)).looking.status).toBe('Full, not listed');
   });
 
   it('drafts an About text from the raid nights and the high spots', () => {
@@ -409,7 +404,7 @@ describe('the Recruiting settings page', () => {
         screen.getByRole('button', { name: new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
       ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^About the team.*Not written yet/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^How you raid.*2 of 7 filled in/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^How you raid.*Add a note and alts/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Application questions.*4 questions/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Who you're looking for.*1 spot, 1 high/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Discord.*Private ticket/ })).toBeInTheDocument();
