@@ -320,13 +320,29 @@ a.raider-name:hover {
   display: contents;
 }
 
-.status-line .menu {
+/* The "..." menu and, for officers, the cog at the row's right end, each in
+   its own column on every row (#2046). The cog is always the rightmost
+   button; each slot keeps its width on a row without that button, so nothing
+   moves. The two buttons touch; each has room around its own icon. */
+.row-actions {
+  display: grid;
+  grid-template-columns: minmax(var(--row-button-width), auto);
+  align-items: center;
   margin-left: auto;
+  --row-button-width: 32px;
 }
 
-/* The two buttons touch: each has room around its own icon. */
-.status-line .settings-row-button ~ .name-actions .menu {
-  margin-left: calc(-1 * var(--space-2));
+.row-actions[data-officer] {
+  grid-template-columns: minmax(var(--row-button-width), auto) minmax(var(--row-button-width), auto);
+}
+
+.row-actions .name-actions {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.row-actions .settings-row-button {
+  grid-column: 2;
 }
 
 .status-line:has(.form-error) {
@@ -399,10 +415,6 @@ a.raider-name:hover {
   align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
-}
-
-.settings-row-button {
-  margin-left: auto;
 }
 
 /* Archived rows run several lines (reason, detail, not welcome back), so

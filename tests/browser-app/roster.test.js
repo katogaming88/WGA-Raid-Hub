@@ -192,6 +192,52 @@ describe('Roster page (new app), spec icons', () => {
   });
 });
 
+// #2046: only the first raider has a membership, so only their row has the
+// "..." menu; the cog still lines up down the table.
+export const MIXED_ACTIONS = {
+  ...ROSTER_TABLES,
+  team_settings: [{}],
+  players: SCENARIO.players.map((p, i) => (i === 0 ? { ...p, team_member_id: 900 } : p)),
+  team_members: [{ id: 900, person_id: 1900, archived_at: null }]
+};
+
+describe('Roster page (new app), row actions', () => {
+  it('puts the cog in one column, rightmost, whether or not a row has the "..." menu', async () => {
+    const opened = await openApp(browser, server.port, {
+      ...STATE,
+      tables: MIXED_ACTIONS,
+      session: storedSession({ battlenet: 'Kato#1499', discord: 'Phoenix Officer' }),
+      who: 'officer',
+      sentinel: 'table.roster-table .settings-row-button'
+    });
+    try {
+      const page = opened.page;
+      await expect(page.locator('table.roster-table .name-actions').count()).resolves.toBeGreaterThan(0);
+      const rights = await page
+        .locator('table.roster-table .settings-row-button')
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+      expect(rights.length).toBeGreaterThan(1);
+      expect(new Set(rights).size).toBe(1);
+      // The cog is always the rightmost button.
+      const order = await page
+        .locator('table.roster-table .row-actions')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => el.querySelector('.name-actions') && el.querySelector('.settings-row-button'))
+            .map(
+              (el) =>
+                el.querySelector('.name-actions').getBoundingClientRect().right <=
+                el.querySelector('.settings-row-button').getBoundingClientRect().left
+            )
+        );
+      expect(order.length).toBeGreaterThan(0);
+      expect(order.every(Boolean)).toBe(true);
+    } finally {
+      await opened.context.close();
+    }
+  });
+});
+
 describe('Roster page (new app), attendance and items awarded', () => {
   const OFFICER_TABLES = {
     ...ROSTER_TABLES,
