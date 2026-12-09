@@ -12,6 +12,7 @@ import {
   OFFICER_T1,
   OFFICER_T2,
   RAIDER_T1,
+  seedKill,
   seedPlayer,
   seedSeason
 } from './helpers.js';
@@ -264,6 +265,77 @@ describe('the gear sync marks a worn 9/6 copy as 9/6', () => {
         { track: 'Myth', myth_top: false },
         { track: 'Myth', myth_top: true }
       ]);
+    });
+  });
+});
+
+// #2098: a bonus roll on a Mythic kill of these bosses is the 9/6 copy. The
+// awards above land at 2026-09-01 02:00 UTC, the raid night of 2026-08-31.
+describe('a Mythic bonus roll from a Mythic kill is the 9/6 copy', () => {
+  const NIGHT = '2026-08-31';
+  // The cowl's boss, and a kill of it that night at each difficulty given.
+  const killed = async (q, difficulties) => {
+    await q("insert into public.item_bosses (item_id, boss) values ($1, 'The Coiled Altar')", [TOP]);
+    await q(
+      "insert into public.raid_zones (id, wcl_zone_id, name, season, sort_index) values (9801, 99801, 'T', $1, 0)",
+      [SEASON]
+    );
+    await q(
+      "insert into public.raid_encounters (id, zone_id, wcl_encounter_id, name, sort_index) values (9802, 9801, 99802, 'The Coiled Altar', 1)"
+    );
+    for (const [n, difficulty] of difficulties.entries()) {
+      await seedKill(q, { encounter: 9802, difficulty, report: `myth-top-${n}`, date: NIGHT });
+    }
+  };
+  const fromMythicKill = async (q, awardedAt) =>
+    (
+      await q(
+        `select public.from_mythic_kill(l) as m from public.rclc_loot l
+          where l.team_id = 1 and l.item_id = $1 and l.awarded_at = $2`,
+        [TOP, awardedAt]
+      )
+    ).rows[0].m;
+
+  it('takes the raider off the Mythic list in Suggest order and the export, whatever the button list', async () => {
+    await withTxn(async ({ q, asUser, a, b }) => {
+      await killed(q, ['mythic']);
+      await award(q, a, TOP, 'Bonus Loot');
+      expect(await suggested(asUser, TOP, 'Myth')).toEqual([b]);
+      expect(await suggested(asUser, TOP, 'Hero')).toEqual([b]);
+      await saveList(q);
+      expect(await suggested(asUser, TOP, 'Myth')).toEqual([b]);
+      await q(
+        `insert into public.priority_order (team_id, season, item_id, track, rank, player_id)
+         values (1, $1, $2, 'Myth', 1, $3), (1, $1, $2, 'Myth', 2, $4)`,
+        [SEASON, TOP, a, b]
+      );
+      const res = await asUser(OFFICER_T1, 'select public.build_rclc_export(1, $1, $2) as payload', [SEASON, 'Myth']);
+      expect(res.rows[0].payload.priority[String(TOP_WOW)].M).toEqual(['Seedtopb-Illidan']);
+    });
+  });
+
+  it('stays the regular copy on a night with both a Heroic and a Mythic kill', async () => {
+    await withTxn(async ({ q, asUser, a, b }) => {
+      await killed(q, ['heroic', 'mythic']);
+      await award(q, a, TOP, 'Bonus Loot');
+      expect((await suggested(asUser, TOP, 'Myth')).sort()).toEqual([a, b].sort());
+      expect(await suggested(asUser, TOP, 'Hero')).toEqual([b]);
+    });
+  });
+
+  it('counts an award just after midnight toward the night before', async () => {
+    await withTxn(async ({ q, a }) => {
+      await killed(q, ['mythic']);
+      // 00:30 Eastern on Sept 1, and 07:00 Eastern the same day.
+      for (const at of ['2026-09-01T04:30:00Z', '2026-09-01T11:00:00Z']) {
+        await q(
+          `insert into public.rclc_loot (team_id, player_id, item_id, track, season, response, awarded_at)
+           values (1, $1, $2, 'Myth', $3, 'Bonus Loot', $4)`,
+          [a, TOP, SEASON, at]
+        );
+      }
+      expect(await fromMythicKill(q, '2026-09-01T04:30:00Z')).toBe(true);
+      expect(await fromMythicKill(q, '2026-09-01T11:00:00Z')).toBe(false);
     });
   });
 });

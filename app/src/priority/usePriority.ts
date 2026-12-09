@@ -58,14 +58,17 @@ export function usePriorityData(teamId: number, season: string) {
           .order('id')
           .range(from, to)
       ),
-      readAll<LootRead>((from, to) =>
-        client
-          .from('rclc_loot')
-          .select('player_id, item_id, team_id, track, response, items(drops_myth_top)')
-          .eq('team_id', teamId)
-          .eq('season', season)
-          .order('id')
-          .range(from, to)
+      readAll<LootRead>(
+        (from, to) =>
+          client
+            .from('rclc_loot')
+            // from_mythic_kill is a computed column (a database function on the
+            // row, #2098), which the generated types do not list.
+            .select('player_id, item_id, team_id, track, response, from_mythic_kill, items(drops_myth_top)')
+            .eq('team_id', teamId)
+            .eq('season', season)
+            .order('id')
+            .range(from, to) as unknown as PromiseLike<{ data: LootRead[] | null; error: { message: string } | null }>
       ),
       readAll<BossRow>((from, to) =>
         client.from('item_bosses').select('item_id, boss').order('item_id').order('boss').range(from, to)

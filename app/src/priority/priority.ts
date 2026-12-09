@@ -47,13 +47,18 @@ export const receivedAs = (rows: ReceiptRow[]): ReceivedRow[] =>
     r.track === 'Myth' && items?.drops_myth_top && !myth_top ? { ...r, track: 'Hero' } : r
   );
 
-// A Mythic bonus roll on such an item is the regular copy too: it counts as a
-// Heroic receipt whatever the team's button list (#2086).
-export type LootRead = TeamLootRow & { items: { drops_myth_top: boolean } | null };
+// A Mythic bonus roll on such an item counts whatever the team's button list:
+// from a Mythic kill that night it is the 9/6 copy (#2098), otherwise the
+// regular copy, a Heroic receipt (#2086). `from_mythic_kill` is the database's
+// from_mythic_kill(), read as a column.
+export type LootRead = TeamLootRow & {
+  items: { drops_myth_top: boolean } | null;
+  from_mythic_kill?: boolean | null;
+};
 export const bonusRollsAs = (rows: LootRead[]): ReceivedRow[] =>
   rows
     .filter((r) => r.track === 'Myth' && r.items?.drops_myth_top && r.response?.trim().toLowerCase() === 'bonus loot')
-    .map((r) => ({ player_id: r.player_id, self_item_id: r.item_id, track: 'Hero' }));
+    .map((r) => ({ player_id: r.player_id, self_item_id: r.item_id, track: r.from_mythic_kill ? 'Myth' : 'Hero' }));
 export type TierPieceRow = {
   class: string;
   // The token that becomes this piece for the class (#1443: a token's sim gain is its piece's).

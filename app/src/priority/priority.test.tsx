@@ -494,6 +494,10 @@ describe('editing an order', () => {
     expect(bonusRollsAs([roll(' Bonus Loot', true), roll('Upgrade', true), roll('Bonus Loot', false)])).toEqual([
       { player_id: 12, self_item_id: 3, track: 'Hero' }
     ]);
+    // From a Mythic kill that night, the 9/6 copy (#2098).
+    expect(bonusRollsAs([{ ...roll('Bonus Loot', true), from_mythic_kill: true }])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Myth' }
+    ]);
   });
 
   it('offers who marked the item and is not ranked, or the whole roster', () => {

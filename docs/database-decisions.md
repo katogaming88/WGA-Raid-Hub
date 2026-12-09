@@ -4599,10 +4599,24 @@ Shipped: `20261208203017_items_drops_myth_top.sql`.
 **Which items:** `items.drops_myth_top`, set by the migration for the two bosses' Midnight Season 2 items, and by a later season's catalog migration where it applies. A column on the item, not the boss, since `season_vault_rewards` names bosses by Blizzard journal id and `raid_encounters` by Warcraft Logs id, and nothing joins the two.
 
 **How a 9/6 copy is known**, since `rclc_loot` and Mark Received hold only the track:
-- A Mythic loot award that is not a bonus roll. A bonus roll (response "Bonus Loot") is the regular copy: on these items it counts as Heroic in both Suggest order and the export, whatever the team's button list says. The importer keeps no copy rank, so the response is the only sign; an off-spec award still counts as it did before. A bonus roll on a Mythic kill can be the 9/6 copy (Kat, 2026-12-08); telling those apart by the night's kill difficulty is #2098.
+- A Mythic loot award that is not a bonus roll. A bonus roll (response "Bonus Loot") is the regular copy: on these items it counts as Heroic in both Suggest order and the export, whatever the team's button list says. The importer keeps no copy rank, so the response is the only sign; an off-spec award still counts as it did before. A bonus roll on a Mythic kill can be the 9/6 copy (Kat, 2026-12-08); #2098, below, tells those apart.
 - Mark Received gets a "Mythic 9/6" choice on these items (Kat, 2026-12-08, over counting every Mythic Mark Received as the regular copy): `self_received_requests.myth_top`, through a new `p_myth_top` argument on `submit_self_received()`. `direct_mark_received()` is the frozen current site's and is unchanged.
 - Gear worn at or above the season's Myth 9 step (`season_track_steps`): Suggest order reads it directly, and the gear sync's trigger files it as a 9/6 receipt, which a regular one no longer blocks.
 
 **Not here:** the officer reports `priority_order_live_first_prios` and `priority_order_stale_after_heroic` still match on the track alone.
 
 [Full discussion -> #2086](https://github.com/katogaming88/WGA-Raid-Hub/issues/2086).
+
+## #2098 -- A bonus roll on a Mythic Coiled Altar or Ula'tek kill is the 9/6 copy
+
+Shipped: `20261209001150_rclc_loot_from_mythic_kill.sql`.
+
+**The rule** (Kat, 2026-12-08: a bonus roll on a Mythic kill can give the 9/6 copy). On an item with `items.drops_myth_top`, a Mythic bonus roll is the 9/6 copy when the team killed that item's boss on Mythic on the award's raid night and not on Heroic; otherwise it stays the regular copy (#2086). The 9/6 one takes the raider off the Mythic list in Suggest order, the RCLootCouncil export and the new app's Loot priority, whatever the team's button list says, as the regular one already counted as Heroic whatever the list.
+
+**How:** `from_mythic_kill(rclc_loot)`, a SQL function on the award row, so PostgREST also serves it as a computed column the app selects. The award keeps only its track and response, so the kill is the only sign. The raid night is the award's Eastern date six hours back, so an award just after midnight belongs to the night before; the boss is the item's own (`item_bosses`), since `rclc_loot.boss` can read "Unknown". It runs with the caller's rights: the team's raiders and officers read `team_raid_kills`, and anyone else sees no kill and gets the regular copy.
+
+**A night with both kills stays regular.** A team that runs the boss on Heroic and then Mythic the same night has bonus rolls of both kinds, and nothing on the award says which kill it came from. The gear sync still files a worn 9/6 copy.
+
+**Not here:** the importer still keeps no copy rank (`rclc_loot` has no column for it); this reads the kills at the time of each query, so a kill the progression sync brings in later counts at once.
+
+[Full discussion -> #2098](https://github.com/katogaming88/WGA-Raid-Hub/issues/2098).
