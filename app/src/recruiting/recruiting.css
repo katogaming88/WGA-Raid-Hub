@@ -329,3 +329,14 @@
 .rec-bulk .select {
   flex: 0 0 140px;
 }
+
+@media (max-width: 600px) {
+  .rec-bulk .rec-sub {
+    flex-basis: 100%;
+  }
+
+  .rec-bulk .select {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+}
