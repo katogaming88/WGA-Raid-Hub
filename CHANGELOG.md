@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.357.0] - 2026-12-08
+
+### Project
+
+- Roster (#2079): an officer can press a raider's "2 alts" to show just that raider's alts, even with Hide alts on, and press it again to hide them. Several raiders can be open at once, and the Show alts / Hide alts switch still shows or hides everyone, clearing any opened one at a time.
+
 ## [3.356.3] - 2026-12-08
 
 ### Project
