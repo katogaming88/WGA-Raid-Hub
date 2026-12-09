@@ -359,18 +359,23 @@ export type Heading = { status: string; done: boolean };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// How many of the seven "How you raid" facts are filled in: the raid nights,
-// the note, an extra night, the languages, split runs, alts and PTR testing.
-export function raidFilled(s: Settings, nights: number): number {
+// What "How you raid" still needs: the note, the languages and the alts. The
+// raid nights come from the schedule, and extra night, split runs and PTR
+// testing start at "none", which is also a real answer, so none of those is
+// ever something left to add (#2066).
+export function raidLeft(s: Settings): string[] {
   return [
-    nights > 0,
-    !!s.schedule_note?.trim(),
-    s.extra_night !== 'none',
-    s.raid_languages.length > 0,
-    s.split_runs !== 'none',
-    s.alts_expected !== null,
-    s.ptr_testing !== 'none'
-  ].filter(Boolean).length;
+    !s.schedule_note?.trim() && 'a note',
+    s.raid_languages.length === 0 && 'languages',
+    s.alts_expected === null && 'alts'
+  ].filter((x): x is string => !!x);
+}
+
+export function raidStatus(s: Settings): Heading {
+  const left = raidLeft(s);
+  if (left.length === 0) return { status: 'Done', done: true };
+  const list = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0];
+  return { status: `Add ${list}`, done: false };
 }
 
 export function askSummary(s: Settings): string {
@@ -403,9 +408,8 @@ export function discordSummary(s: Settings): string {
   return mode[s.discord_mode];
 }
 
-export function headings(d: Draft, nights: number): Record<SectionId, Heading> {
+export function headings(d: Draft): Record<SectionId, Heading> {
   const s = d.settings;
-  const filled = raidFilled(s, nights);
   const about = (s.about ?? '').trim();
   return {
     recruiting: { status: s.taking_applications ? 'Taking applications' : 'Not taking applications', done: true },
@@ -413,7 +417,7 @@ export function headings(d: Draft, nights: number): Record<SectionId, Heading> {
       status: about ? `${about.length.toLocaleString('en-US')} / 2,000` : 'Not written yet',
       done: about.length > 0
     },
-    raid: { status: `${filled} of 7 filled in`, done: filled === 7 },
+    raid: raidStatus(s),
     ask: { status: askSummary(s), done: true },
     questions: { status: plural(questionCount(d.starters, d.questions), 'question'), done: true },
     looking: { status: spotsSummary(d.spots), done: d.spots.length > 0 },
