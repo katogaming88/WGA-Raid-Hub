@@ -4622,3 +4622,31 @@ Shipped: `20261209001150_rclc_loot_from_mythic_kill.sql`.
 **Not here:** the importer still keeps no copy rank (`rclc_loot` has no column for it); this reads the kills at the time of each query, so a kill the progression sync brings in later counts at once.
 
 [Full discussion -> #2098](https://github.com/katogaming88/WGA-Raid-Hub/issues/2098).
+
+
+## #2065 -- The Sandbox gets three test recruits
+
+Shipped: `20261209131902_sandbox_test_recruits.sql`.
+
+**By migration, like the fake raiders (#2029)** (Kat, 2026-12-09). Recruiting on the Sandbox was empty until someone applied on the public page, so testers and the video tours (#1697, #2055) had no Recruits list, recruit page, trial or note to try.
+
+**Three, one at each stage** (Kat): waiting on the officers, on trial, and joined. Each is a `recruit_applications` record with no person, as an officer-added record with no Discord id is, on the made-up realm `Sandbox` (`Testrecruit-Sandbox`, `Trialtest-Sandbox`, `Joinedtest-Sandbox`), with form answers, an `applied` event, a trial or `joined` event where it has one, and a note saying it is a test. The `team_recruiting` row the Sandbox already has is what each record hangs on.
+
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and a second run adds nothing, since a recruit is skipped when a record with its name is already on the team. Taking them off later is another migration.
+
+**The Discord account is not here.** The repo is public, so the spare account's id is never in a migration. After the migration is on the Sandbox, Kat links it to the first recruit by hand in the SQL editor, with the real id in place of the placeholder:
+
+```sql
+with p as (
+  insert into public.people (discord_id) values ('<spare discord id>')
+  on conflict (discord_id) do update set discord_id = excluded.discord_id
+  returning id
+)
+update public.recruit_applications a set person_id = p.id
+  from p
+ where a.name_realm = 'Testrecruit-Sandbox' and a.team_id = (select id from public.teams where slug = 'sandbox');
+```
+
+Check first that the id is not already on Kat's own `people` row (`select id, auth_user_id from public.people where discord_id = '<spare discord id>'`): if it is, her website sign-in is tied to it, and unlinking is her call.
+
+[Full discussion -> #2065](https://github.com/katogaming88/WGA-Raid-Hub/issues/2065).

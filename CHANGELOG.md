@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.360.0] - 2026-12-09
+
+### Backend
+
+- The Sandbox gets three made-up recruits (#2065), so Recruiting there is not empty: one waiting on officers, one on trial and one joined, each named "...test" on the made-up realm Sandbox with a note saying it is a test. Nothing is added to any other team.
+
 ## [3.359.0] - 2026-12-09
 
 ### Project
