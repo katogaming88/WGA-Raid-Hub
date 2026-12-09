@@ -3,7 +3,13 @@
 // the current site's (js/tabs/tab-priority.js), recorded per function.
 
 import type { CountedLoot } from '../settings/lootResponses';
-import { itemLinkData, type CatalogItem, type ItemLinkData, type ZoneRow } from '../profile/lootPriority';
+import {
+  itemLinkData,
+  secondaryLabel,
+  type CatalogItem,
+  type ItemLinkData,
+  type ZoneRow
+} from '../profile/lootPriority';
 import { inSeasonZone } from '../profile/wishlist';
 import { timeAgoLabel } from '../profile/profile';
 import { firstName, type PlayerRow } from '../roster/roster';
@@ -91,6 +97,8 @@ export type PriorityItem = {
   // The Wowhead link and icon; null without a Wowhead id.
   link: ItemLinkData | null;
   slot: string;
+  // "Crit, Haste"; '' for an item that rolls none.
+  stats: string;
   boss: string | null;
   // Player ids, rank 1 first. Empty for an item saved with nobody on it.
   ranked: number[];
@@ -125,6 +133,7 @@ export function priorityItems(
       name: item.name,
       link: itemLinkData(item),
       slot: item.slot,
+      stats: secondaryLabel(item.secondary_stats),
       boss: bossOf.get(id) ?? null,
       ranked: (ranked.get(id) ?? []).sort((a, b) => a.rank - b.rank).map((r) => r.player_id)
     });
@@ -345,6 +354,7 @@ export function contestedItems(
         name: item.name,
         link: itemLinkData(item),
         slot: item.slot,
+        stats: secondaryLabel(item.secondary_stats),
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
       },
@@ -465,6 +475,7 @@ export function itemFor(
     name: item.name,
     link: itemLinkData(item),
     slot: item.slot,
+    stats: secondaryLabel(item.secondary_stats),
     boss: data.bosses.find((b) => b.item_id === itemId)?.boss ?? null,
     ranked: []
   };
@@ -503,6 +514,7 @@ export function unmanagedItems(
         name: item.name,
         link: itemLinkData(item),
         slot: item.slot,
+        stats: secondaryLabel(item.secondary_stats),
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
       },

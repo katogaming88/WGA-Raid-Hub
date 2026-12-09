@@ -26,6 +26,8 @@ export type CatalogItem = {
   // jsonb: a list of STRENGTH, AGILITY and INTELLECT.
   main_stats?: unknown;
   weapon_subtype?: string | null;
+  // jsonb: a list of Blizzard's secondary stat names; empty on most trinkets.
+  secondary_stats?: unknown;
   // Where it comes from: raid, dungeon or crafted. A dungeon or crafted item is
   // offered only in the seasons listed in item_seasons (#1166).
   source?: string | null;
@@ -36,6 +38,22 @@ export type CatalogItem = {
   is_ptr?: boolean | null;
   icon?: string | null;
 };
+
+const SECONDARY_LABEL: Record<string, string> = {
+  CRIT_RATING: 'Crit',
+  HASTE_RATING: 'Haste',
+  MASTERY_RATING: 'Mastery',
+  VERSATILITY: 'Vers'
+};
+
+// "Crit, Haste", or '' for an item that rolls none (#2063).
+export const secondaryLabel = (stats: unknown): string =>
+  Array.isArray(stats)
+    ? stats
+        .map((s) => SECONDARY_LABEL[s as string])
+        .filter(Boolean)
+        .join(', ')
+    : '';
 
 // Where an item's name links to on Wowhead. A still-PTR item needs the ptr/
 // address, or Wowhead shows it with no stats (#561).

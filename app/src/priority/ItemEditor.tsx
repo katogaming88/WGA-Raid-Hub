@@ -216,7 +216,9 @@ export function ItemEditor({
           <h2 id={titleId} className="priority-panel-title">
             <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
-          <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
+          <p className="text-muted priority-panel-sub">
+            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
         <button type="button" className="button" disabled={suggest.isPending} onClick={runSuggest}>

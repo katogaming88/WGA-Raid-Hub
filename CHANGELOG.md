@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.355.4] - 2026-12-08
+
+### Project
+
+- Loot priority and the Wishlist editor show each item's secondary stats under its name (#2063), such as "Crit, Haste". The open item and the order editor read "Back · Crit, Haste · boss". An item that rolls none, as most trinkets do, shows nothing extra.
+
 ## [3.355.3] - 2026-12-08
 
 ### Project

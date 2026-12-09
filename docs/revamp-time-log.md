@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 101 h 19 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 101 h 45 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **276 h 58 m** |             |
+| **All revamp work**                | **277 h 24 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 4 h 40 m | ~12 h 40 m |
+| The guild test | Phase 2 | 5 h 6 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1091,6 +1091,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:55-4:10 PM | #2078, #2052, #2056, #2062: checking the helpers' work, PRs, screenshots, the migration review, merges, cleanup, #1487 (while Kat was at work) | Phase 2: Before the new site goes live / The guild test (#2062) | 45 m | review | 600,000 | Waiting on helpers and CI not counted |
 | 4:20-5:00 PM | #2093: Calendar listed once in the sidebar, Default lineup under it with a >; Kat's two picks; tests, pictures; stamp 3.355.2, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2093) | 40 m | build | 200,000 | Review and merge not yet counted |
 | 4:58-5:18 PM | #1839: pictures of a cog and sliders beside the old settings icon; Kat picked sliders; the stuck help picture fixed and retaken; stamp 3.355.3, changelog, this row | Phase 2: Before the new site goes live / The guild test (#1839) | 20 m | build | 200,000 | Review and merge not yet counted |
+| 5:18-5:20 PM, 7:12-7:18 PM | #2093 and #1839 finished: PRs, Kat's merges, cleanup | Phase 2: Before the new site goes live / The guild test (#1839) | 8 m | review | 80,000 | |
+| 7:18-7:36 PM | #2063: secondary stats under item names on Loot priority and the Wishlist editor; tests, two help pictures, screenshots; stamp 3.355.4, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2063) | 18 m | build | 200,000 | Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
