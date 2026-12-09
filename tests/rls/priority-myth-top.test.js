@@ -287,9 +287,11 @@ describe('a Mythic bonus roll from a Mythic kill is the 9/6 copy', () => {
       await seedKill(q, { encounter: 9802, difficulty, report: `myth-top-${n}`, date: NIGHT });
     }
   };
-  const fromMythicKill = async (q, awardedAt) =>
+  // As Phoenix's officer: the classifier answers only callers who see the loot.
+  const fromMythicKill = async (asUser, awardedAt) =>
     (
-      await q(
+      await asUser(
+        OFFICER_T1,
         `select public.from_mythic_kill(l) as m from public.rclc_loot l
           where l.team_id = 1 and l.item_id = $1 and l.awarded_at = $2`,
         [TOP, awardedAt]
@@ -324,7 +326,7 @@ describe('a Mythic bonus roll from a Mythic kill is the 9/6 copy', () => {
   });
 
   it('counts an award just after midnight toward the night before', async () => {
-    await withTxn(async ({ q, a }) => {
+    await withTxn(async ({ q, asUser, a }) => {
       await killed(q, ['mythic']);
       // 00:30 Eastern on Sept 1, and 07:00 Eastern the same day.
       for (const at of ['2026-09-01T04:30:00Z', '2026-09-01T11:00:00Z']) {
@@ -334,8 +336,60 @@ describe('a Mythic bonus roll from a Mythic kill is the 9/6 copy', () => {
           [a, TOP, SEASON, at]
         );
       }
-      expect(await fromMythicKill(q, '2026-09-01T04:30:00Z')).toBe(true);
-      expect(await fromMythicKill(q, '2026-09-01T11:00:00Z')).toBe(false);
+      expect(await fromMythicKill(asUser, '2026-09-01T04:30:00Z')).toBe(true);
+      expect(await fromMythicKill(asUser, '2026-09-01T11:00:00Z')).toBe(false);
+    });
+  });
+
+  it("ignores an alt group's kill", async () => {
+    await withTxn(async ({ q, asUser, a }) => {
+      await killed(q, []);
+      await seedKill(q, { encounter: 9802, difficulty: 'mythic', report: 'myth-top-alt', date: NIGHT, kind: 'alt' });
+      await award(q, a, TOP, 'Bonus Loot');
+      expect(await fromMythicKill(asUser, '2026-09-01T02:00:00Z')).toBe(false);
+    });
+  });
+
+  // The classifier as the app calls it: the same award and kill for each caller.
+  const classifyAs = (call) =>
+    call(`select public.from_mythic_kill(l) as m from public.rclc_loot l where l.team_id = 1 and l.item_id = $1`, [
+      TOP
+    ]).then((res) => res.rows[0]?.m);
+
+  it('gives everyone who sees the loot the same answer, even without report access', async () => {
+    await withTxn(async ({ q, asUser, a }) => {
+      await killed(q, ['mythic']);
+      await award(q, a, TOP, 'Bonus Loot');
+      await q("insert into public.team_rank_permissions (team_id, rank, permission) values (1, 'raider', 'view_loot')");
+      const asRaider = (text, params) => asUser(RAIDER_T1, text, params);
+      expect(
+        (await asRaider('select count(*)::int as n from public.team_raid_kills where team_id = 1')).rows[0].n
+      ).toBe(0);
+      expect(await classifyAs(asRaider)).toBe(true);
+      expect(await classifyAs((text, params) => asUser(OFFICER_T1, text, params))).toBe(true);
+    });
+  });
+
+  it('gives a caller from another team no positive answer and refuses a signed-out caller', async () => {
+    await withTxn(async ({ q, asUser, asAnon, a }) => {
+      await killed(q, ['mythic']);
+      await award(q, a, TOP, 'Bonus Loot');
+      // Team 2 cannot read the award, so it passes the row in by hand.
+      const [row] = (await q('select l from public.rclc_loot l where l.team_id = 1 and l.item_id = $1', [TOP])).rows;
+      expect(
+        (await asUser(OFFICER_T2, 'select public.from_mythic_kill($1::public.rclc_loot) as m', [row.l])).rows[0].m
+      ).toBe(false);
+      await expect(asAnon('select public.from_mythic_kill($1::public.rclc_loot) as m', [row.l])).rejects.toThrow(
+        /permission denied/
+      );
+    });
+  });
+
+  it('refuses Suggest order to a team member without loot access', async () => {
+    await withTxn(async ({ asUser }) => {
+      await expect(
+        asUser(RAIDER_T1, 'select * from public.generate_priority_order(1, $1, $2, $3)', [SEASON, TOP, 'Myth'])
+      ).rejects.toThrow(/Not authorized/);
     });
   });
 });

@@ -8,22 +8,29 @@
 
 -- The award's raid night: its Eastern date, six hours back, so an award just
 -- after midnight belongs to the night before. The boss is the item's own
--- (item_bosses), not the award's text, which can read "Unknown". Read with the
--- caller's rights: the team's raiders and officers read team_raid_kills.
+-- (item_bosses), not the award's text, which can read "Unknown". Only the
+-- team's main reports count (#1471): an alt group's kill says nothing about
+-- the team's award. Runs with the owner's rights so everyone who can see the
+-- team's loot gets the same answer, including a member who cannot read its
+-- reports (CodeRabbit on PR #2103); anyone else gets false.
 -- Also a computed column the app selects as rclc_loot.from_mythic_kill.
 create or replace function public.from_mythic_kill(l public.rclc_loot)
  returns boolean
  language sql
  stable
+ security definer
  set search_path to 'public'
 as $function$
   with night as (
     select k.difficulty
       from public.team_raid_kills k
+      join public.team_raid_reports r on r.team_id = k.team_id and r.report_code = k.report_code
       join public.raid_encounters e on e.id = k.encounter_id
       join public.item_bosses b on b.boss = e.name and b.item_id = l.item_id
      where k.team_id = l.team_id
+       and r.effective_kind = 'main'
        and k.raid_date = ((l.awarded_at at time zone 'America/New_York') - interval '6 hours')::date
+       and (public.has_team_permission(l.team_id, 'view_loot') or public.is_site_admin())
   )
   select exists (select 1 from night where difficulty = 'mythic')
      and not exists (select 1 from night where difficulty = 'heroic');
