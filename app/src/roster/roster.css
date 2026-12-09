@@ -150,6 +150,51 @@
 
 /* A name that opens a profile keeps its class color and gets an underline, so
    it reads as a link without relying on color. */
+/* "2 alts" after a raider's name, officers only. */
+.alt-count {
+  margin-left: var(--space-2);
+  color: var(--brand);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+/* An alt under its raider (#942 step 5b): indented, with an elbow from the
+   raider above, and its icon spaced and level with the name as on a raider's
+   row (#2051). The row rules above set every cell's padding, so these name
+   the table too. */
+.roster-table tbody tr.alt-row > * {
+  padding-block: 4px;
+  background: color-mix(in srgb, var(--raised) 45%, var(--panel));
+}
+
+.roster-table tbody tr.alt-row > .raider-cell {
+  position: relative;
+  padding-left: 30px;
+}
+
+.roster-table tbody tr.alt-row > .raider-cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 9px;
+  height: 50%;
+  border-bottom: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  border-bottom-left-radius: 4px;
+}
+
+.alt-row .character-icon {
+  margin-right: var(--space-2);
+  vertical-align: -5px;
+}
+
+.alt-row .raider-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
 a.raider-name {
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
