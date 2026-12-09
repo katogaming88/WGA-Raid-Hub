@@ -16,10 +16,11 @@ import {
   type PrefRow,
   type PriorityData,
   receivedAs,
+  bonusRollsAs,
+  type LootRead,
   type ReceiptRow,
   type ScoringRow,
   type Suggested,
-  type TeamLootRow,
   type TierPieceRow,
   type Track
 } from './priority';
@@ -57,10 +58,10 @@ export function usePriorityData(teamId: number, season: string) {
           .order('id')
           .range(from, to)
       ),
-      readAll<TeamLootRow>((from, to) =>
+      readAll<LootRead>((from, to) =>
         client
           .from('rclc_loot')
-          .select('player_id, item_id, team_id, track, response')
+          .select('player_id, item_id, team_id, track, response, items(drops_myth_top)')
           .eq('team_id', teamId)
           .eq('season', season)
           .order('id')
@@ -100,7 +101,7 @@ export function usePriorityData(teamId: number, season: string) {
         loot: wins.data,
         bosses: bosses.data!,
         tierPieces: (tierPieces.data ?? []) as unknown as TierPieceRow[],
-        received: receivedAs(received.data!)
+        received: [...receivedAs(received.data!), ...bonusRollsAs(loot.data!)]
       },
       error: null
     };
