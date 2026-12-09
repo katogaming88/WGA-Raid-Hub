@@ -11,6 +11,11 @@ AS $function$
 declare
   v_track text := case when new.track in ('Champion', 'Hero', 'Myth') then new.track end;
   v_rank integer := coalesce(array_position(array['Champion', 'Hero', 'Myth'], new.track), 0);
+  -- Worn at or above the season's 9/6 step (#2086).
+  v_top boolean := new.track = 'Myth' and coalesce(new.item_level >= (
+    select s.item_level from public.season_track_steps s
+     where s.season = public.current_season() and s.track = 'Myth' and s.rank = 9
+  ), false);
 begin
   if new.wow_item_id is null then
     return new;
@@ -19,8 +24,8 @@ begin
   perform 1 from public.players p where p.id = new.player_id for no key update;
 
   with added as (
-  insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, slot, status)
-  select distinct new.team_id, new.player_id, i.id, v_track, 'Gear sync', i.slot, 'approved'
+  insert into public.self_received_requests (team_id, player_id, self_item_id, track, myth_top, source, slot, status)
+  select distinct new.team_id, new.player_id, i.id, v_track, v_top and i.drops_myth_top, 'Gear sync', i.slot, 'approved'
     from public.item_preferences ip
     join public.items i on i.id = ip.item_id
    where ip.player_id = new.player_id
@@ -43,7 +48,9 @@ begin
         where r.player_id = new.player_id
           and r.self_item_id = i.id
           and r.status in ('pending', 'approved')
-          and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) >= v_rank
+          -- A 9/6 copy ranks above a regular Mythic one.
+          and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) + r.myth_top::integer
+              >= v_rank + (v_top and i.drops_myth_top)::integer
      )
   returning self_item_id, track
   )

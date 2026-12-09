@@ -36,6 +36,7 @@ describe('review rules', () => {
 
   it('names the source with its difficulty', () => {
     expect(sourceLabel({ track: 'Myth', source: 'Great Vault' })).toBe('Mythic: Great Vault');
+    expect(sourceLabel({ track: 'Myth', myth_top: true, source: 'Bonus Roll' })).toBe('Mythic 9/6: Bonus Roll');
     expect(sourceLabel({ track: null, source: 'Crafted' })).toBe('Crafted');
   });
 

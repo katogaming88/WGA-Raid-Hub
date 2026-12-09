@@ -21,7 +21,7 @@ export function useReviews(teamId: number) {
       client
         .from('self_received_requests')
         .select(
-          'id, status, track, source, note, officer_notes, slot, submitted_at, player_id, players(name_realm, team_id, archived_at, classes_specs(class)), items(name, slot, wow_item_id, is_ptr, icon)'
+          'id, status, track, myth_top, source, note, officer_notes, slot, submitted_at, player_id, players(name_realm, team_id, archived_at, classes_specs(class)), items(name, slot, wow_item_id, is_ptr, icon)'
         )
         .eq('team_id', teamId)
         .order('id')

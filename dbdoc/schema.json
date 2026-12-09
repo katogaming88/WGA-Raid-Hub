@@ -612,6 +612,13 @@
           "nullable": false,
           "default": "'raid'::text",
           "comment": "Where the item comes from: raid, dungeon (an M+ pool) or crafted. Only raid items are ranked or exported to RCLootCouncil (#1166)."
+        },
+        {
+          "name": "drops_myth_top",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog."
         }
       ],
       "indexes": [
@@ -2158,6 +2165,13 @@
           "name": "officer_notes",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "myth_top",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "The Mythic copy received is the 9/6 one (#2086), on an item with items.drops_myth_top. False is the regular Mythic version."
         }
       ],
       "indexes": [
@@ -2183,6 +2197,17 @@
         }
       ],
       "constraints": [
+        {
+          "name": "self_received_requests_myth_top_check",
+          "type": "CHECK",
+          "def": "CHECK (((NOT myth_top) OR (track = 'Myth'::text)))",
+          "table": "public.self_received_requests",
+          "referenced_table": "",
+          "columns": [
+            "myth_top",
+            "track"
+          ]
+        },
         {
           "name": "self_received_requests_status_check",
           "type": "CHECK",
@@ -20595,12 +20620,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.submit_self_received",
-      "return_type": "record",
-      "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.direct_mark_received",
       "return_type": "int4",
       "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text",
@@ -22524,6 +22543,12 @@
       "name": "public.set_team_boss_order",
       "return_type": "void",
       "arguments": "p_team_id integer, p_encounter_ids integer[], p_expected_ids integer[]",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.submit_self_received",
+      "return_type": "record",
+      "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false",
       "type": "FUNCTION"
     }
   ],

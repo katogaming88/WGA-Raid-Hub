@@ -2,7 +2,7 @@
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
 -- execute (site roles): anon, authenticated
 
-CREATE OR REPLACE FUNCTION public.submit_self_received(p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.submit_self_received(p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false)
  RETURNS TABLE(id integer, auto_approved boolean)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -13,7 +13,7 @@ declare
   v_item_id integer;
   v_existing_status text;
   v_track_label text := case p_track
-    when 'Myth' then ' at Mythic' when 'Hero' then ' at Heroic' when 'Champion' then ' on the Champion track'
+    when 'Myth' then case when p_myth_top then ' at Mythic 9/6' else ' at Mythic' end when 'Hero' then ' at Heroic' when 'Champion' then ' on the Champion track'
     else '' end;
   v_auto_approved boolean := false;
   v_request_id integer;
@@ -35,12 +35,19 @@ begin
     raise exception 'Unknown item: %', p_item_name;
   end if;
 
+  -- 9/6 is a Mythic copy of an item a Mythic kill drops at 9/6 (#2086).
+  if coalesce(p_myth_top, false)
+    and (p_track is distinct from 'Myth' or not (select i.drops_myth_top from public.items i where i.id = v_item_id)) then
+    raise exception 'Only a Mythic item from a boss that drops 9/6 can be marked 9/6.';
+  end if;
+
   select r.status into v_existing_status
   from public.self_received_requests r
   where r.player_id = v_player_id
     and r.self_item_id = v_item_id
     and r.slot is not distinct from nullif(p_slot, '')
     and r.track is not distinct from p_track
+    and r.myth_top = coalesce(p_myth_top, false)
     and r.status in ('pending', 'approved')
   order by r.status
   limit 1;
@@ -60,9 +67,9 @@ begin
   end if;
 
   insert into public.self_received_requests
-    (team_id, player_id, self_item_id, track, source, note, slot, status)
+    (team_id, player_id, self_item_id, track, myth_top, source, note, slot, status)
   values
-    (p_team_id, v_player_id, v_item_id, p_track, nullif(p_source, ''), nullif(p_note, ''),
+    (p_team_id, v_player_id, v_item_id, p_track, coalesce(p_myth_top, false), nullif(p_source, ''), nullif(p_note, ''),
      nullif(p_slot, ''),
      case when coalesce(v_auto_approved, false) then 'approved' else 'pending' end)
   returning self_received_requests.id into v_request_id;
@@ -75,7 +82,7 @@ begin
       'Self-Received Auto-Approved',
       'players',
       v_player_id,
-      jsonb_build_object('item', p_item_name, 'track', p_track, 'source', p_source)
+      jsonb_build_object('item', p_item_name, 'track', p_track, 'myth_top', coalesce(p_myth_top, false), 'source', p_source)
     );
   else
     -- Only a report an officer has to review goes to Discord.

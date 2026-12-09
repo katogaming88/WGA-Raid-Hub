@@ -19,6 +19,7 @@
 | weapon_subtype | text |  | true |  |  |  |
 | is_boe | boolean | false | false |  |  |  |
 | source | text | 'raid'::text | false |  |  | Where the item comes from: raid, dungeon (an M+ pool) or crafted. Only raid items are ranked or exported to RCLootCouncil (#1166). |
+| drops_myth_top | boolean | false | false |  |  | True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog. |
 
 ## Constraints
 
@@ -70,6 +71,7 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
 }
 "public.item_bosses" {
   integer item_id FK
@@ -111,6 +113,7 @@ erDiagram
   text slot
   timestamp_with_time_zone updated_at
   text officer_notes
+  boolean myth_top
 }
 "public.item_preferences" {
   integer id

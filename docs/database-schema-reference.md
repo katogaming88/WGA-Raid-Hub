@@ -69,6 +69,7 @@ Master item catalog. Every loot piece the system knows about.
 | `wcl_zone_id`    | int4 | The raid the item drops in, matching `raid_zones.wcl_zone_id`; scopes the item to a season (#535) |
 | `is_ptr`         | bool | Fetched from a PTR zone page and not yet live (#561)                      |
 | `is_boe`         | bool | A season BoE (#875): offered by the found form's picker and linked by `submit_boe_found`; kept out of every other view |
+| `drops_myth_top` | bool | A Mythic kill drops it at the special Myth 9/6 step, above a regular Mythic version (#2086: The Coiled Altar and Ula'tek in Midnight Season 2). Only the 9/6 copy takes a raider off its Mythic priority list |
 
 ---
 
@@ -617,7 +618,7 @@ WoW: Forever's raids and their player counts (#2002), from the game's own Map ta
 
 ## `self_received_requests`
 
-Player-submitted claims that they received a drop (self-reported loot tracking, pending officer approval). Inserts arrive only through `submit_self_received()`/`direct_mark_received()` and the gear sync's trigger on `player_equipped_gear` (#1934: an equipped BiS wishlist item, approved, source `Gear sync`), and single-row deletes only through `delete_self_received_request()` (#756) -- the table has no INSERT or DELETE policy for any role. The two functions refuse a row while a `pending` or `approved` one exists for the same `player_id`, `self_item_id`, `slot` and `track` (#757); a `rejected` row does not block. The gear sync's trigger skips an item with a `pending` or `approved` row at the same or a higher track, whatever its slot.
+Player-submitted claims that they received a drop (self-reported loot tracking, pending officer approval). Inserts arrive only through `submit_self_received()`/`direct_mark_received()` and the gear sync's trigger on `player_equipped_gear` (#1934: an equipped BiS wishlist item, approved, source `Gear sync`), and single-row deletes only through `delete_self_received_request()` (#756) -- the table has no INSERT or DELETE policy for any role. The two functions refuse a row while a `pending` or `approved` one exists for the same `player_id`, `self_item_id`, `slot` and `track` (#757; `submit_self_received()` also matches `myth_top`, #2086); a `rejected` row does not block. The gear sync's trigger skips an item with a `pending` or `approved` row at the same or a higher track, whatever its slot.
 
 | Column         | Type        | Purpose                                              |
 | -------------- | ----------- | ---------------------------------------------------- |
@@ -631,6 +632,7 @@ Player-submitted claims that they received a drop (self-reported loot tracking, 
 | `source`       | text        | Where the item came from (Bonus Roll, Great Vault, Crafted, ...) -- the other half of the Source split |
 | `note`         | text        | Player note from the request form                    |
 | `slot`         | text        | The slot row the raider reported the item for (#386); null on rows predating it |
+| `myth_top`     | bool        | The Mythic copy is the 9/6 one (#2086), on an item with `items.drops_myth_top`; CHECK only with track Myth. Set by Mark Received's "Mythic 9/6" or by the gear sync for a copy worn at the season's Myth 9 item level |
 
 ---
 

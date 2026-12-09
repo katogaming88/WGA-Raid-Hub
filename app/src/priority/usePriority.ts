@@ -15,7 +15,8 @@ import {
   type PerfScore,
   type PrefRow,
   type PriorityData,
-  type ReceivedRow,
+  receivedAs,
+  type ReceiptRow,
   type ScoringRow,
   type Suggested,
   type TeamLootRow,
@@ -74,10 +75,10 @@ export function usePriorityData(teamId: number, season: string) {
           'class, token_item_id, resolved_item_id, resolved:items!tier_token_map_resolved_item_id_fkey(wow_item_id, slot)'
         )
         .eq('season', season),
-      readAll<ReceivedRow>((from, to) =>
+      readAll<ReceiptRow>((from, to) =>
         client
           .from('self_received_requests')
-          .select('player_id, self_item_id, track')
+          .select('player_id, self_item_id, track, myth_top, items(drops_myth_top)')
           .eq('team_id', teamId)
           .eq('status', 'approved')
           .order('id')
@@ -99,7 +100,7 @@ export function usePriorityData(teamId: number, season: string) {
         loot: wins.data,
         bosses: bosses.data!,
         tierPieces: (tierPieces.data ?? []) as unknown as TierPieceRow[],
-        received: received.data!
+        received: receivedAs(received.data!)
       },
       error: null
     };

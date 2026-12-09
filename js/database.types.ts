@@ -1386,6 +1386,7 @@ export type Database = {
       items: {
         Row: {
           armor_type: string | null
+          drops_myth_top: boolean
           icon: string | null
           id: number
           is_boe: boolean
@@ -1403,6 +1404,7 @@ export type Database = {
         }
         Insert: {
           armor_type?: string | null
+          drops_myth_top?: boolean
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -1420,6 +1422,7 @@ export type Database = {
         }
         Update: {
           armor_type?: string | null
+          drops_myth_top?: boolean
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -4318,6 +4321,7 @@ export type Database = {
       self_received_requests: {
         Row: {
           id: number
+          myth_top: boolean
           note: string | null
           officer_notes: string | null
           player_id: number | null
@@ -4332,6 +4336,7 @@ export type Database = {
         }
         Insert: {
           id?: number
+          myth_top?: boolean
           note?: string | null
           officer_notes?: string | null
           player_id?: number | null
@@ -4346,6 +4351,7 @@ export type Database = {
         }
         Update: {
           id?: number
+          myth_top?: boolean
           note?: string | null
           officer_notes?: string | null
           player_id?: number | null
@@ -8071,6 +8077,7 @@ export type Database = {
       submit_self_received: {
         Args: {
           p_item_name: string
+          p_myth_top?: boolean
           p_name_realm: string
           p_note?: string
           p_slot?: string

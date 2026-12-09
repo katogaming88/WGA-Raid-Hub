@@ -277,6 +277,7 @@ erDiagram
   text slot
   timestamp_with_time_zone updated_at
   text officer_notes
+  boolean myth_top
 }
 "public.team_members" {
   integer id
