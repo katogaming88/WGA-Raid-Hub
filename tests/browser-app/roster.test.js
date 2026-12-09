@@ -202,7 +202,7 @@ export const MIXED_ACTIONS = {
 };
 
 describe('Roster page (new app), row actions', () => {
-  it('puts the cog in one column whether or not a row has the "..." menu', async () => {
+  it('puts the cog in one column, rightmost, whether or not a row has the "..." menu', async () => {
     const opened = await openApp(browser, server.port, {
       ...STATE,
       tables: MIXED_ACTIONS,
@@ -218,6 +218,20 @@ describe('Roster page (new app), row actions', () => {
         .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
       expect(rights.length).toBeGreaterThan(1);
       expect(new Set(rights).size).toBe(1);
+      // The cog is always the rightmost button.
+      const order = await page
+        .locator('table.roster-table .row-actions')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => el.querySelector('.name-actions') && el.querySelector('.settings-row-button'))
+            .map(
+              (el) =>
+                el.querySelector('.name-actions').getBoundingClientRect().right <=
+                el.querySelector('.settings-row-button').getBoundingClientRect().left
+            )
+        );
+      expect(order.length).toBeGreaterThan(0);
+      expect(order.every(Boolean)).toBe(true);
     } finally {
       await opened.context.close();
     }

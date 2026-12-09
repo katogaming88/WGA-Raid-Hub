@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- Roster (#2046): the settings cog and the "..." menu at the end of each row sit in their own columns on every row. A row without the menu keeps its space, so the cog no longer moves left on rows that have one, or for a Trial or Bench tag.
+- Roster (#2046): the settings cog and the "..." menu at the end of each row sit in their own columns on every row, the cog always the rightmost button. A row without one of them keeps its space, so neither moves on rows that have the other, or for a Trial or Bench tag.
 
 ## [3.356.1] - 2026-12-08
 

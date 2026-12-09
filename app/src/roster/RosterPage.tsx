@@ -785,12 +785,7 @@ function RosterRow({
                 </span>
               ))}
               {leave && <LeaveTag leave={leave} />}
-              <span className="row-actions">
-                {/* Officers: one click to this player's settings, never buried in
-                    the menu, at the row's right end (Kat, 2026-10-07). */}
-                {officer && raider.playerId !== null && (
-                  <SettingsRowButton playerId={raider.playerId} name={raider.name} />
-                )}
+              <span className="row-actions" data-officer={officer || undefined}>
                 {/* The menu is on any row with a Name, and for officers on any
                     row with a membership, so Archive Member never needs a Name. */}
                 {teamId !== undefined && (raider.nameId != null || (officer && raider.teamMemberId != null)) && (
@@ -802,6 +797,12 @@ function RosterRow({
                     role={raider.role}
                     teamMemberId={raider.teamMemberId ?? null}
                   />
+                )}
+                {/* Officers: one click to this player's settings, never buried in
+                    the menu, always the row's rightmost button (Kat, 2026-10-07
+                    and #2046). */}
+                {officer && raider.playerId !== null && (
+                  <SettingsRowButton playerId={raider.playerId} name={raider.name} />
                 )}
               </span>
             </div>
@@ -864,7 +865,7 @@ function NameOnlyRow({
           <td className="status-cell">
             <div className="status-line">
               {claimed && <span className="status-tag">No characters yet</span>}
-              <span className="row-actions">
+              <span className="row-actions" data-officer={officer || undefined}>
                 <NameRowActions
                   teamId={teamId}
                   officer={officer}
@@ -931,8 +932,7 @@ function NoSpecRowView({
           <td className="status-cell">
             <div className="status-line">
               <span className="status-tag">No spec yet</span>
-              <span className="row-actions">
-                {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}
+              <span className="row-actions" data-officer={officer || undefined}>
                 {(row.nameId != null || (officer && row.teamMemberId != null)) && (
                   <NameRowActions
                     teamId={teamId}
@@ -943,6 +943,7 @@ function NoSpecRowView({
                     teamMemberId={row.teamMemberId}
                   />
                 )}
+                {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}
               </span>
             </div>
           </td>
