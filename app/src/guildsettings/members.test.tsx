@@ -3,7 +3,7 @@ import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
-import type { GuildMember } from './useMembers';
+import { memberDetail, memberName, type GuildMember } from './useMembers';
 
 // The guild's Members tab (#1650). The database functions it calls come in a
 // migration of their own, so they are answered here.
@@ -143,6 +143,13 @@ describe('the Members tab', () => {
       expect(screen.getByText('Kato#1499', { selector: '.guildsettings-name' })).toBeInTheDocument();
       expect(screen.queryByText('Rex', { selector: '.guildsettings-name' })).not.toBeInTheDocument();
     }
+  });
+
+  it('names someone with no BattleTag, Discord name or Name by their main, and never "Unnamed" when there is one', () => {
+    const bare = { battletag: null, discord_name: null, display_name: 'Unnamed', main: 'Seedraider-Illidan' };
+    expect(memberName(bare)).toBe('Seedraider-Illidan');
+    expect(memberDetail(bare)).toBe('');
+    expect(memberName({ ...bare, main: null })).toBe('Unnamed');
   });
 
   it('shows an Admin the list but no way to change it', async () => {

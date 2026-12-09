@@ -100,7 +100,7 @@ export function MembersPanel() {
                     id={searchId}
                     type="search"
                     className="input"
-                    placeholder="BattleTag, Discord name or character"
+                    placeholder="Name or character"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                   />

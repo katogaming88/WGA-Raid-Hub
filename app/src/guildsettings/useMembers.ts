@@ -31,15 +31,18 @@ export type GuildMember = {
   main: string | null;
 };
 
-// The BattleTag, else the Discord name, else their Name (#2082): Discord names
-// change and some are only emoji.
-export const memberName = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'display_name'>) =>
-  m.battletag ?? m.discord_name ?? m.display_name;
+// The BattleTag, else the Discord name, else their Name, else their main
+// (#2082): Discord names change and some are only emoji. guild_members() says
+// 'Unnamed' when it has no Name or Discord name, so that counts as none.
+const named = (m: Pick<GuildMember, 'display_name'>) => (m.display_name === 'Unnamed' ? null : m.display_name);
+
+export const memberName = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'display_name' | 'main'>) =>
+  m.battletag ?? m.discord_name ?? named(m) ?? m.main ?? m.display_name;
 
 // The smaller line under the name: the Discord name (when the BattleTag is the
-// name) and the main.
-export const memberDetail = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'main'>) =>
-  [m.battletag ? m.discord_name : null, m.main].filter(Boolean).join(' · ');
+// name) and the main, unless the main is already the name.
+export const memberDetail = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'display_name' | 'main'>) =>
+  [m.battletag ? m.discord_name : null, memberName(m) === m.main ? null : m.main].filter(Boolean).join(' · ');
 
 export const RANK_LABELS: Record<GuildRank, string> = {
   owner: 'Owner',
