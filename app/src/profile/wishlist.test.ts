@@ -161,6 +161,17 @@ describe('ownWishlistSeason', () => {
 });
 
 describe('editorSlots', () => {
+  it('carries the secondary stats an item rolls, and nothing for one with none', () => {
+    const base = input([]);
+    const catalog = base.catalog.map((i) =>
+      i.name === 'Int Trinket' ? i : { ...i, secondary_stats: ['MASTERY_RATING', 'VERSATILITY'] }
+    );
+    const slots = editorSlots({ ...base, catalog, wearer: { className: null, spec: null, role: null } });
+    const stats = (name: string) => slots.flatMap((s) => s.items).find((i) => i.name === name)?.stats;
+    expect(stats('Axe')).toBe('Mastery, Vers');
+    expect(stats('Int Trinket')).toBe('');
+  });
+
   it('offers this season’s raid items the wearer can use', () => {
     const slots = editorSlots(input([]));
     expect(names(slots, 'Head')).toEqual(['Plate Helm']);

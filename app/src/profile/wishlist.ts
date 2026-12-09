@@ -11,7 +11,7 @@
 
 import type { CatalogItem, WishlistRow, ZoneRow } from './lootPriority';
 import type { SeasonWindow } from './profile';
-import { WISHLIST_SLOTS, itemLinkData, offRaid, type ItemLinkData } from './lootPriority';
+import { WISHLIST_SLOTS, itemLinkData, offRaid, secondaryLabel, type ItemLinkData } from './lootPriority';
 
 export type Mark = 'bis' | 'ok' | 'pass';
 export const MARKS: { mark: Mark; label: string }[] = [
@@ -29,6 +29,7 @@ export type EditorRow = {
   source: string;
   // Its Wowhead page: for a tier token, the piece it becomes for the wearer.
   link: ItemLinkData | null;
+  stats: string;
   mark: Mark | null;
   takenBy: string | null;
   // The raider's note on the mark, and the saved rows that carry the mark,
@@ -373,9 +374,10 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
     tokens.filter((t) => t.class === wearer.className).map((t) => [t.token_item_id, byId.get(t.resolved_item_id)])
   );
 
-  const offered = new Map<string, { itemId: number; name: string; source: string; link: ItemLinkData | null }[]>(
-    WISHLIST_SLOTS.map((s) => [s, []])
-  );
+  const offered = new Map<
+    string,
+    { itemId: number; name: string; source: string; link: ItemLinkData | null; stats: string }[]
+  >(WISHLIST_SLOTS.map((s) => [s, []]));
   for (const item of catalog) {
     if (item.is_placeholder || resolvedIds.has(item.id) || !inSeasonZone(item, seasonCode, zones)) continue;
     for (const row of rowsFor(item, wearer.className)) {
@@ -384,7 +386,8 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
         itemId: item.id,
         name: tokenPiece.get(item.id)?.name ?? item.name,
         source: item.source ?? 'raid',
-        link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item)
+        link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item),
+        stats: secondaryLabel((tokenPiece.get(item.id) ?? item).secondary_stats)
       });
     }
   }

@@ -417,6 +417,7 @@ function SlotTabs({
               <span className="wishlist-item-name">
                 <ItemLink link={item.link}>{item.name}</ItemLink>
                 {sourceTag(item.source) && <span className="source-tag">{sourceTag(item.source)}</span>}
+                {item.stats && <span className="item-stats text-muted">{item.stats}</span>}
               </span>
               {gains && (
                 <SimGains

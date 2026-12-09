@@ -872,7 +872,10 @@ function ItemList({
                   // A link can't sit inside a button, so the name and the button
                   // are neighbours; the button is stretched over the whole row.
                   <li key={i.itemId} className="priority-pick">
-                    <ItemLink link={i.link}>{i.name}</ItemLink>
+                    <span className="priority-pick-name">
+                      <ItemLink link={i.link}>{i.name}</ItemLink>
+                      {i.stats && <span className="item-stats text-muted">{i.stats}</span>}
+                    </span>
                     <button
                       type="button"
                       className="priority-pick-open"
@@ -1035,7 +1038,9 @@ function ItemPanel({
           <h2 id="priority-item-title" className="priority-panel-title">
             <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
-          <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
+          <p className="text-muted priority-panel-sub">
+            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
       </div>

@@ -132,7 +132,10 @@ const wishlistEditorState = (label, extra = {}) =>
         { code: SEASON.code, display_name: SEASON.name, starts_at: SEASON.start || '2026-01-01', ends_at: null }
       ],
       team_settings: [{ open: 'true', view: null }],
-      items: WISHLIST_EDITOR.ITEMS,
+      // With stats on the line under each name; a trinket has none (#2063).
+      items: WISHLIST_EDITOR.ITEMS.map((i) =>
+        i.slot === 'Trinket' ? i : { ...i, secondary_stats: ['CRIT_RATING', 'HASTE_RATING'] }
+      ),
       raid_zones: WISHLIST_EDITOR.RAID_ZONES,
       item_preferences: WISHLIST_EDITOR.WISHLIST,
       tier_token_map: WISHLIST_EDITOR.TIER_TOKEN_MAP,
@@ -980,7 +983,8 @@ const priorityItem = (id, name, slot) => ({
   item_seasons: [],
   // The last one has none: its name is plain text (#2062).
   wow_item_id: id === 3 ? null : 5000 + id,
-  icon: id === 3 ? null : 'inv_misc_cape_18'
+  icon: id === 3 ? null : 'inv_misc_cape_18',
+  secondary_stats: id === 3 ? [] : ['CRIT_RATING', 'HASTE_RATING']
 });
 const PRIORITY = {
   session: OFFICER,

@@ -63,7 +63,10 @@ const item = (id: number, name: string, slot: string, zone = 100, extra: Partial
 });
 
 const CATALOG = [
-  item(1, 'Silken Voodoo Drape', 'Back', 100, { wow_item_id: 5001 }),
+  item(1, 'Silken Voodoo Drape', 'Back', 100, {
+    wow_item_id: 5001,
+    secondary_stats: ['CRIT_RATING', 'HASTE_RATING']
+  }),
   item(2, 'Drape of the Dreadful Rite', 'Back'),
   item(3, 'Amulet of the Twin Fangs', 'Neck'),
   item(4, "Vile Alchemist's Band", 'Finger'),
@@ -360,7 +363,15 @@ describe('priority list', () => {
   });
 
   it("flags a ring, trinket or weapon only with the raider's other BiS one they already won", () => {
-    const ring = { itemId: 4, name: "Vile Alchemist's Band", slot: 'Finger', boss: null, link: null, ranked: [10] };
+    const ring = {
+      itemId: 4,
+      name: "Vile Alchemist's Band",
+      slot: 'Finger',
+      stats: '',
+      boss: null,
+      link: null,
+      ranked: [10]
+    };
     const ringCatalog = [...CATALOG, item(20, 'Band A', 'Finger'), item(21, 'Band B', 'Finger')];
     // Katorri won both bands; only Band A is one she marked BiS.
     const data = {
@@ -618,6 +629,13 @@ describe('Loot priority page', () => {
     await userEvent.keyboard('{ArrowLeft}');
     expect(within(list).getByRole('tab', { name: 'Back' })).toHaveFocus();
     await userEvent.click(within(list).getByRole('button', { name: 'Silken Voodoo Drape, #1 Katorrí · 3' }));
+
+    // Its stats show under the name in the list and in the panel (#2063).
+    expect(list.querySelector('.item-stats')).toHaveTextContent('Crit, Haste');
+    expect(document.querySelector('.priority-panel-sub')).toHaveTextContent(/^Back · Crit, Haste( · |$)/);
+    // The ring rolls none, so its row gets no extra line.
+    await userEvent.click(within(list).getByRole('tab', { name: 'Finger' }));
+    expect(list.querySelector('.item-stats')).toBeNull();
 
     const ranks = screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' });
     const rows = within(ranks).getAllByRole('listitem');
