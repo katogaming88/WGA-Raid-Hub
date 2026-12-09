@@ -785,23 +785,25 @@ function RosterRow({
                 </span>
               ))}
               {leave && <LeaveTag leave={leave} />}
-              {/* Officers: one click to this player's settings, never buried in
-                  the menu, at the row's right end (Kat, 2026-10-07). */}
-              {officer && raider.playerId !== null && (
-                <SettingsRowButton playerId={raider.playerId} name={raider.name} />
-              )}
-              {/* The menu is on any row with a Name, and for officers on any
-                row with a membership, so Archive Member never needs a Name. */}
-              {teamId !== undefined && (raider.nameId != null || (officer && raider.teamMemberId != null)) && (
-                <NameRowActions
-                  teamId={teamId}
-                  officer={officer}
-                  nameId={raider.nameId ?? null}
-                  label={raider.name}
-                  role={raider.role}
-                  teamMemberId={raider.teamMemberId ?? null}
-                />
-              )}
+              <span className="row-actions">
+                {/* Officers: one click to this player's settings, never buried in
+                    the menu, at the row's right end (Kat, 2026-10-07). */}
+                {officer && raider.playerId !== null && (
+                  <SettingsRowButton playerId={raider.playerId} name={raider.name} />
+                )}
+                {/* The menu is on any row with a Name, and for officers on any
+                    row with a membership, so Archive Member never needs a Name. */}
+                {teamId !== undefined && (raider.nameId != null || (officer && raider.teamMemberId != null)) && (
+                  <NameRowActions
+                    teamId={teamId}
+                    officer={officer}
+                    nameId={raider.nameId ?? null}
+                    label={raider.name}
+                    role={raider.role}
+                    teamMemberId={raider.teamMemberId ?? null}
+                  />
+                )}
+              </span>
             </div>
           </td>
         </>
@@ -862,15 +864,17 @@ function NameOnlyRow({
           <td className="status-cell">
             <div className="status-line">
               {claimed && <span className="status-tag">No characters yet</span>}
-              <NameRowActions
-                teamId={teamId}
-                officer={officer}
-                nameId={name.id}
-                label={name.label}
-                role={name.role}
-                teamMemberId={name.team_member_id}
-                canAdd={claimed && name.team_member_id === ownMember}
-              />
+              <span className="row-actions">
+                <NameRowActions
+                  teamId={teamId}
+                  officer={officer}
+                  nameId={name.id}
+                  label={name.label}
+                  role={name.role}
+                  teamMemberId={name.team_member_id}
+                  canAdd={claimed && name.team_member_id === ownMember}
+                />
+              </span>
             </div>
           </td>
         </>
@@ -927,17 +931,19 @@ function NoSpecRowView({
           <td className="status-cell">
             <div className="status-line">
               <span className="status-tag">No spec yet</span>
-              {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}
-              {(row.nameId != null || (officer && row.teamMemberId != null)) && (
-                <NameRowActions
-                  teamId={teamId}
-                  officer={officer}
-                  nameId={row.nameId}
-                  label={row.name}
-                  role={NO_ROLE_GUESS}
-                  teamMemberId={row.teamMemberId}
-                />
-              )}
+              <span className="row-actions">
+                {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}
+                {(row.nameId != null || (officer && row.teamMemberId != null)) && (
+                  <NameRowActions
+                    teamId={teamId}
+                    officer={officer}
+                    nameId={row.nameId}
+                    label={row.name}
+                    role={NO_ROLE_GUESS}
+                    teamMemberId={row.teamMemberId}
+                  />
+                )}
+              </span>
             </div>
           </td>
         </>

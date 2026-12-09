@@ -320,13 +320,25 @@ a.raider-name:hover {
   display: contents;
 }
 
-.status-line .menu {
+/* The cog and the "..." menu at the row's right end, each in its own
+   column on every row (#2046): the menu's slot keeps its width on a row
+   without one, so the cog never moves. The two buttons touch; each has room
+   around its own icon. */
+.row-actions {
+  display: grid;
+  grid-template-columns: auto minmax(var(--row-menu-width), auto);
+  align-items: center;
   margin-left: auto;
+  --row-menu-width: 32px;
 }
 
-/* The two buttons touch: each has room around its own icon. */
-.status-line .settings-row-button ~ .name-actions .menu {
-  margin-left: calc(-1 * var(--space-2));
+.row-actions .settings-row-button {
+  grid-column: 1;
+}
+
+.row-actions .name-actions {
+  grid-column: 2;
+  justify-self: end;
 }
 
 .status-line:has(.form-error) {
@@ -399,10 +411,6 @@ a.raider-name:hover {
   align-items: center;
   gap: var(--space-2);
   white-space: nowrap;
-}
-
-.settings-row-button {
-  margin-left: auto;
 }
 
 /* Archived rows run several lines (reason, detail, not welcome back), so

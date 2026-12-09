@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 102 h 57 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 103 h 17 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **278 h 36 m** |             |
+| **All revamp work**                | **278 h 56 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 6 h 18 m | ~12 h 40 m |
+| The guild test | Phase 2 | 6 h 38 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1098,6 +1098,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:05-9:25 PM | #2086: CodeRabbit's points (bonus rolls count as Heroic in Suggest order and whatever the button list; off-spec unchanged; null-safe check), the fresh-agent review and its two findings (the new app's Loot priority, docs/RLS.md), Kat's bonus-roll answer and follow-up #2098 | Phase 2: Before the new site goes live / The guild test (#2086) | 20 m | review, Kat decision | 300,000 | |
 | 9:40-9:42 PM | #2086 finished: Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / The guild test (#2086) | 2 m | review | 30,000 | |
 | 9:42-10:10 PM | #2045: the Wishlist's Crafted and M+ tags in one column after the longest name, centered on its line; on a phone the row flows as before; two accessibility states, screenshots; stamp 3.356.1, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2045) | 28 m | build | 250,000 | Review and merge not yet counted |
+| 10:20-10:25 PM | #2045 finished: screenshot folder renamed to the PR number, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / The guild test (#2045) | 5 m | review | 40,000 | |
+| 10:25-10:40 PM | #2046: the Roster's cog and "..." menu each in their own column on every row; screenshots before and after; stamp 3.356.2, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2046) | 15 m | build | 200,000 | Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
