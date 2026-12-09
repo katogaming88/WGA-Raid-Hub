@@ -97,16 +97,22 @@ begin
       bool_or(track = 'Hero') as has_hero,
       bool_or(track = 'Champion') as has_champ
     from (
-      select player_id, track
-      from public.rclc_loot
-      where team_id = p_team_id
-        and item_id = p_item_id
-        and season = p_season
-        and player_id is not null
-        -- A Main spec award under the team's button list (#1561), or with no
-        -- list saved under today's rule, which also leaves out Disenchant,
-        -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
-        and public.loot_award_counts_as(p_team_id, response) = 'main'
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll is
+      -- the regular version: it counts as Heroic whatever the button list.
+      select player_id, case when bonus_roll then 'Hero' else track end
+      from (
+        select player_id, track, response,
+               coalesce(v_myth_top and track = 'Myth' and lower(btrim(response)) = 'bonus loot', false) as bonus_roll
+        from public.rclc_loot
+        where team_id = p_team_id
+          and item_id = p_item_id
+          and season = p_season
+          and player_id is not null
+      ) l
+      -- A Main spec award under the team's button list (#1561), or with no
+      -- list saved under today's rule, which also leaves out Disenchant,
+      -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
+      where bonus_roll or public.loot_award_counts_as(p_team_id, response) = 'main'
       union all
       -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic receipt not
       -- marked 9/6 is the regular version: it counts as Heroic, so the raider

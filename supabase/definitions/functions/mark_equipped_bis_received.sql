@@ -12,7 +12,7 @@ declare
   v_track text := case when new.track in ('Champion', 'Hero', 'Myth') then new.track end;
   v_rank integer := coalesce(array_position(array['Champion', 'Hero', 'Myth'], new.track), 0);
   -- Worn at or above the season's 9/6 step (#2086).
-  v_top boolean := new.track = 'Myth' and coalesce(new.item_level >= (
+  v_top boolean := coalesce(new.track = 'Myth', false) and coalesce(new.item_level >= (
     select s.item_level from public.season_track_steps s
      where s.season = public.current_season() and s.track = 'Myth' and s.rank = 9
   ), false);
@@ -52,11 +52,11 @@ begin
           and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) + r.myth_top::integer
               >= v_rank + (v_top and i.drops_myth_top)::integer
      )
-  returning self_item_id, track
+  returning self_item_id, track, myth_top
   )
   insert into public.audit_log (team_id, actor_id, automatic, action, target_type, target_id, detail)
   select new.team_id, auth.uid(), auth.uid() is null, 'Self-Received Gear Sync', 'players', new.player_id,
-         jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
+         jsonb_build_object('item', i.name, 'track', a.track, 'myth_top', a.myth_top, 'source', 'Gear sync')
     from added a
     join public.items i on i.id = a.self_item_id;
 

@@ -22,7 +22,7 @@
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| self_received_requests_myth_top_check | CHECK | CHECK (((NOT myth_top) OR (track = 'Myth'::text))) |
+| self_received_requests_myth_top_check | CHECK | CHECK (((NOT myth_top) OR (NOT (track IS DISTINCT FROM 'Myth'::text)))) |
 | self_received_requests_status_check | CHECK | CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text]))) |
 | self_received_requests_track_check | CHECK | CHECK ((track = ANY (ARRAY['Champion'::text, 'Hero'::text, 'Myth'::text]))) |
 | self_received_requests_self_item_id_fkey | FOREIGN KEY | FOREIGN KEY (self_item_id) REFERENCES items(id) ON DELETE SET NULL |

@@ -2200,7 +2200,7 @@
         {
           "name": "self_received_requests_myth_top_check",
           "type": "CHECK",
-          "def": "CHECK (((NOT myth_top) OR (track = 'Myth'::text)))",
+          "def": "CHECK (((NOT myth_top) OR (NOT (track IS DISTINCT FROM 'Myth'::text))))",
           "table": "public.self_received_requests",
           "referenced_table": "",
           "columns": [

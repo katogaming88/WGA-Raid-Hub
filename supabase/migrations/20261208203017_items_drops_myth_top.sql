@@ -4,7 +4,7 @@
 -- of the RCLootCouncil export. Now only the 9/6 copy does; the regular one
 -- counts as Heroic (off the Heroic list only). Every other boss is unchanged.
 --
--- How a 9/6 copy is known: a Mythic loot award that is a main-spec win, a
+-- How a 9/6 copy is known: a Mythic loot award that is not a bonus roll, a
 -- Mark Received marked 9/6 (new myth_top column), or gear worn at or above
 -- the season's Myth 9 step (season_track_steps).
 
@@ -23,7 +23,7 @@ update public.items i
 
 alter table public.self_received_requests add column myth_top boolean not null default false;
 alter table public.self_received_requests
-  add constraint self_received_requests_myth_top_check check (not myth_top or track = 'Myth');
+  add constraint self_received_requests_myth_top_check check (not myth_top or track is not distinct from 'Myth');
 
 comment on column public.self_received_requests.myth_top is
   'The Mythic copy received is the 9/6 one (#2086), on an item with items.drops_myth_top. False is the regular Mythic version.';
@@ -123,16 +123,22 @@ begin
       bool_or(track = 'Hero') as has_hero,
       bool_or(track = 'Champion') as has_champ
     from (
-      select player_id, track
-      from public.rclc_loot
-      where team_id = p_team_id
-        and item_id = p_item_id
-        and season = p_season
-        and player_id is not null
-        -- A Main spec award under the team's button list (#1561), or with no
-        -- list saved under today's rule, which also leaves out Disenchant,
-        -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
-        and public.loot_award_counts_as(p_team_id, response) = 'main'
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll is
+      -- the regular version: it counts as Heroic whatever the button list.
+      select player_id, case when bonus_roll then 'Hero' else track end
+      from (
+        select player_id, track, response,
+               coalesce(v_myth_top and track = 'Myth' and lower(btrim(response)) = 'bonus loot', false) as bonus_roll
+        from public.rclc_loot
+        where team_id = p_team_id
+          and item_id = p_item_id
+          and season = p_season
+          and player_id is not null
+      ) l
+      -- A Main spec award under the team's button list (#1561), or with no
+      -- list saved under today's rule, which also leaves out Disenchant,
+      -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
+      where bonus_roll or public.loot_award_counts_as(p_team_id, response) = 'main'
       union all
       -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic receipt not
       -- marked 9/6 is the regular version: it counts as Heroic, so the raider
@@ -464,20 +470,20 @@ begin
         l.player_id,
         l.item_id,
         l.track,
-        -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic award that
-        -- is not a main-spec win (a bonus roll) is the regular version: it
-        -- takes the raider off the Heroic list only.
-        case when i.drops_myth_top then public.loot_award_counts_as(p_team_id, l.response) <> 'main' else false end
-          as regular
+        l.response,
+        -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll
+        -- is the regular version: it takes the raider off the Heroic list
+        -- only, whatever the button list.
+        coalesce(i.drops_myth_top and l.track = 'Myth' and lower(btrim(l.response)) = 'bonus loot', false) as regular
       from public.rclc_loot l
       join public.items i on i.id = l.item_id
       where l.team_id = p_team_id
         and l.season = p_season
         and l.player_id is not null
-        -- Main spec awards only once the team saved a button list (#1561);
-        -- with none, every award, as today.
-        and coalesce(public.loot_response_counts_as(p_team_id, l.response) = 'main', true)
     ) awards
+    -- Main spec awards only once the team saved a button list (#1561);
+    -- with none, every award, as today.
+    where regular or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
     group by player_id, item_id
   ),
   -- A rank's own player+item wishlist tier, when one actually exists --
@@ -572,7 +578,7 @@ declare
   v_track text := case when new.track in ('Champion', 'Hero', 'Myth') then new.track end;
   v_rank integer := coalesce(array_position(array['Champion', 'Hero', 'Myth'], new.track), 0);
   -- Worn at or above the season's 9/6 step (#2086).
-  v_top boolean := new.track = 'Myth' and coalesce(new.item_level >= (
+  v_top boolean := coalesce(new.track = 'Myth', false) and coalesce(new.item_level >= (
     select s.item_level from public.season_track_steps s
      where s.season = public.current_season() and s.track = 'Myth' and s.rank = 9
   ), false);
@@ -612,11 +618,11 @@ begin
           and coalesce(array_position(array['Champion', 'Hero', 'Myth'], r.track), 0) + r.myth_top::integer
               >= v_rank + (v_top and i.drops_myth_top)::integer
      )
-  returning self_item_id, track
+  returning self_item_id, track, myth_top
   )
   insert into public.audit_log (team_id, actor_id, automatic, action, target_type, target_id, detail)
   select new.team_id, auth.uid(), auth.uid() is null, 'Self-Received Gear Sync', 'players', new.player_id,
-         jsonb_build_object('item', i.name, 'track', a.track, 'source', 'Gear sync')
+         jsonb_build_object('item', i.name, 'track', a.track, 'myth_top', a.myth_top, 'source', 'Gear sync')
     from added a
     join public.items i on i.id = a.self_item_id;
 

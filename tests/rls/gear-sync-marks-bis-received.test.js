@@ -162,11 +162,15 @@ describe('the gear sync marks an equipped BiS wishlist item as received (#1934)'
         [playerId]
       );
       expect(rows).toEqual([
-        { actor_id: null, automatic: true, detail: { item: 'Seed Synced Ring', track: 'Hero', source: 'Gear sync' } },
+        {
+          actor_id: null,
+          automatic: true,
+          detail: { item: 'Seed Synced Ring', track: 'Hero', myth_top: false, source: 'Gear sync' }
+        },
         {
           actor_id: OFFICER_T1,
           automatic: false,
-          detail: { item: 'Seed Synced Ring', track: 'Myth', source: 'Gear sync' }
+          detail: { item: 'Seed Synced Ring', track: 'Myth', myth_top: false, source: 'Gear sync' }
         }
       ]);
     });
