@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.358.0] - 2026-12-09
+
+### Backend
+
+- Items from The Coiled Altar and Ula'tek (#2098): a Mythic bonus roll counts as the 9/6 copy when the team killed that boss on Mythic that night and not on Heroic, so it takes the raider off the item's Mythic priority list in Suggest order and the RCLootCouncil export, whatever the team's button list. A bonus roll from a Heroic night, or a night with both kills, stays the regular copy (#2086). New function `from_mythic_kill(rclc_loot)`.
+
+### Project
+
+- Loot priority reads the same rule for a Mythic bonus roll on those items (#2098).
+
 ## [3.357.0] - 2026-12-08
 
 ### Project
