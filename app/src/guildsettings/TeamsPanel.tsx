@@ -222,7 +222,7 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
       { teamMemberId: person.team_member_id },
       {
         onSuccess: () => {
-          announce('success', `${person.display_name} is now ${team.name}'s Team Owner.`);
+          announce('success', `${person.battletag ?? person.display_name} is now ${team.name}'s Team Owner.`);
           onClose();
         }
       }
@@ -239,7 +239,7 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
             <form onSubmit={onSubmit} noValidate>
               <p>
                 {owner
-                  ? `${owner.display_name} is the Team Owner now, and becomes an Officer.`
+                  ? `${owner.battletag ?? owner.display_name} is the Team Owner now, and becomes an Officer.`
                   : 'This team has no Team Owner.'}
               </p>
               {others.length === 0 ? (
@@ -258,7 +258,7 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
                     <option value="">Pick someone</option>
                     {others.map((m) => (
                       <option key={m.team_member_id} value={m.team_member_id} disabled={!m.signed_in}>
-                        {m.display_name}
+                        {m.battletag ?? m.display_name}
                         {m.signed_in ? '' : ' (hasn’t signed in yet)'}
                       </option>
                     ))}
@@ -267,7 +267,10 @@ function OwnerDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => voi
               )}
               {picked !== '' && (
                 <OfficerRecordWarning
-                  name={others.find((m) => m.team_member_id === Number(picked))?.display_name ?? 'They'}
+                  name={(() => {
+                    const p = others.find((m) => m.team_member_id === Number(picked));
+                    return p ? (p.battletag ?? p.display_name) : 'They';
+                  })()}
                   mark={marks.data?.get(Number(picked))}
                 />
               )}

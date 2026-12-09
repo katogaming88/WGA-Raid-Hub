@@ -25,7 +25,21 @@ export type GuildMember = {
   last_sign_in: string | null;
   // Their characters' names, for the search box.
   characters: string[];
+  // #2082: what the list names them by. Null when that login isn't linked.
+  battletag: string | null;
+  discord_name: string | null;
+  main: string | null;
 };
+
+// The BattleTag, else the Discord name, else their Name (#2082): Discord names
+// change and some are only emoji.
+export const memberName = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'display_name'>) =>
+  m.battletag ?? m.discord_name ?? m.display_name;
+
+// The smaller line under the name: the Discord name (when the BattleTag is the
+// name) and the main.
+export const memberDetail = (m: Pick<GuildMember, 'battletag' | 'discord_name' | 'main'>) =>
+  [m.battletag ? m.discord_name : null, m.main].filter(Boolean).join(' · ');
 
 export const RANK_LABELS: Record<GuildRank, string> = {
   owner: 'Owner',

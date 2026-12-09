@@ -8,6 +8,8 @@ export type TeamMemberRank = {
   rank: TeamRank;
   signed_in: boolean;
   is_you: boolean;
+  // #2082: the Team Owner picker names people by BattleTag first.
+  battletag: string | null;
 };
 
 const ranksKey = (teamId: number) => ['team-member-ranks', teamId];

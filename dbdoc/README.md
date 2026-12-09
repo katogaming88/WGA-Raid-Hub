@@ -329,10 +329,8 @@
 | public.set_team_weekly_lineup_post | void | p_team_id integer, p_channel_id text, p_ping_role_id text, p_weekday integer, p_time time without time zone, p_timezone text | FUNCTION |
 | public.set_team_rsvp_post | void | p_team_id integer, p_channel_id text, p_ping_role_id text, p_when text, p_time time without time zone, p_timezone text, p_hours integer | FUNCTION |
 | public.team_discord_activity | jsonb | p_team_id integer, p_limit integer DEFAULT 50 | FUNCTION |
-| public.guild_members | record | p_guild_id integer | FUNCTION |
 | public.team_member_name | text | p_team_id integer, p_team_member_id integer | FUNCTION |
 | public.set_team_rank | void | p_team_id integer, p_team_member_id integer, p_rank text | FUNCTION |
-| public.team_member_ranks | record | p_team_id integer | FUNCTION |
 | public.change_team_owner | void | p_team_id integer, p_team_member_id integer | FUNCTION |
 | public.set_guild_rank_permissions | void | p_guild_id integer, p_changes jsonb | FUNCTION |
 | public.set_team_rank_permissions | void | p_team_id integer, p_changes jsonb | FUNCTION |
@@ -487,6 +485,8 @@
 | public.submit_self_received | record | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false | FUNCTION |
 | public.from_mythic_kill | bool | l rclc_loot | FUNCTION |
 | public.my_recruiter_teams | jsonb | p_guild_id integer | FUNCTION |
+| public.guild_members | record | p_guild_id integer | FUNCTION |
+| public.team_member_ranks | record | p_team_id integer | FUNCTION |
 
 ## Enums
 

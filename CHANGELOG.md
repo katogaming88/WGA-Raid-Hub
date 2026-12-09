@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.363.0] - 2026-12-09
+
+### Backend
+
+- Guild settings > Members names people by BattleTag, with the Discord name and main character underneath (#2082); someone with no Battle.net shows their Discord name. Search finds a person by any of the three, and the Team Owner picker uses the BattleTag too. `guild_members()` and `team_member_ranks()` return the new fields to the same people as before.
+
 ## [3.362.0] - 2026-12-09
 
 ### Backend
