@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.359.0] - 2026-12-09
+
+### Project
+
+- Recruiting settings (#2104): extra night early in a season, split runs and PTR testing are each a checkbox now. Off means none; turning one on shows its two choices, and turning it off and on again brings back the one picked. What is saved does not change.
+
 ## [3.358.1] - 2026-12-09
 
 ### Project

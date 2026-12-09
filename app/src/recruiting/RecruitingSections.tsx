@@ -258,6 +258,47 @@ const radio = (name: string, current: string, options: [string, string][], pick:
   </div>
 );
 
+// A yes/no with the two ways of "yes" below it (#2104). Off saves "none", which is a real
+// answer; on shows the choices with the last one picked, or the first.
+function RaidToggle<T extends string>({
+  legend,
+  label,
+  value,
+  options,
+  onChange
+}: {
+  legend: string;
+  label: string;
+  value: 'none' | T;
+  options: [T, string][];
+  onChange: (v: 'none' | T) => void;
+}) {
+  const [last, setLast] = useState<T | null>(null);
+  const name = useId();
+  const first = options[0]?.[0];
+  const turnOn = (v: T) => {
+    setLast(v);
+    onChange(v);
+  };
+  return (
+    <fieldset className="rec-radios">
+      <legend className="field-label">{legend}</legend>
+      <label>
+        <input
+          type="checkbox"
+          checked={value !== 'none'}
+          onChange={(e) => {
+            if (!e.target.checked) onChange('none');
+            else if (last ?? first) turnOn((last ?? first) as T);
+          }}
+        />{' '}
+        {label}
+      </label>
+      {value !== 'none' && radio(name, value, options, (v) => turnOn(v as T))}
+    </fieldset>
+  );
+}
+
 export function RaidSection({
   s,
   set,
@@ -323,19 +364,16 @@ export function RaidSection({
         />
         <span className="field-hint">One line for anything unusual.</span>
       </div>
-      <fieldset className="rec-radios">
-        <legend className="field-label">Extra night early in a season</legend>
-        {radio(
-          'extra',
-          s.extra_night,
-          [
-            ['none', "Don't show"],
-            ['first_two_weeks', 'Yes, first 2 weeks'],
-            ['sometimes', 'Sometimes']
-          ],
-          (v) => set('extra_night', v as Settings['extra_night'])
-        )}
-      </fieldset>
+      <RaidToggle
+        legend="Extra night early in a season"
+        label="Show an extra night early in a season"
+        value={s.extra_night}
+        options={[
+          ['first_two_weeks', 'Yes, first 2 weeks'],
+          ['sometimes', 'Sometimes']
+        ]}
+        onChange={(v) => set('extra_night', v)}
+      />
 
       <h3 className="rec-sub">What raiding with you is like</h3>
       <fieldset className="rec-radios">
@@ -380,19 +418,16 @@ export function RaidSection({
           </button>
         </div>
       </fieldset>
-      <fieldset className="rec-radios">
-        <legend className="field-label">Split runs</legend>
-        {radio(
-          'split',
-          s.split_runs,
-          [
-            ['none', 'No splits'],
-            ['early_season', 'Early in a season'],
-            ['weekly', 'Every week']
-          ],
-          (v) => set('split_runs', v as Settings['split_runs'])
-        )}
-      </fieldset>
+      <RaidToggle
+        legend="Split runs"
+        label="Raids are split into groups"
+        value={s.split_runs}
+        options={[
+          ['early_season', 'Early in a season'],
+          ['weekly', 'Every week']
+        ]}
+        onChange={(v) => set('split_runs', v)}
+      />
       <div className="field">
         <label className="field-label" htmlFor="rec-alts">
           Alts expected
@@ -408,19 +443,16 @@ export function RaidSection({
         />
         <span className="field-hint">How many geared alts you want raiders to keep. Leave empty to hide.</span>
       </div>
-      <fieldset className="rec-radios">
-        <legend className="field-label">PTR testing</legend>
-        {radio(
-          'ptr',
-          s.ptr_testing,
-          [
-            ['none', 'No PTR testing'],
-            ['optional', 'Optional'],
-            ['expected', 'Expected']
-          ],
-          (v) => set('ptr_testing', v as Settings['ptr_testing'])
-        )}
-      </fieldset>
+      <RaidToggle
+        legend="PTR testing"
+        label="Raiders help test on the PTR"
+        value={s.ptr_testing}
+        options={[
+          ['optional', 'Optional'],
+          ['expected', 'Expected']
+        ]}
+        onChange={(v) => set('ptr_testing', v)}
+      />
     </>
   );
 }
