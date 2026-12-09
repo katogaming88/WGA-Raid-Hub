@@ -6,7 +6,15 @@
 // or gear worn at or above the season's Myth 9 step. Other items are
 // unchanged. Each test runs in one rolled-back transaction.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn as withSharedTxn, OFFICER_T1, OFFICER_T2, seedPlayer, seedSeason } from './helpers.js';
+import {
+  pool,
+  withTxn as withSharedTxn,
+  OFFICER_T1,
+  OFFICER_T2,
+  RAIDER_T1,
+  seedPlayer,
+  seedSeason
+} from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -203,6 +211,24 @@ describe('Mark Received 9/6', () => {
         { track: 'Myth', myth_top: false, status: 'pending' },
         { track: 'Myth', myth_top: true, status: 'pending' }
       ]);
+    });
+  });
+
+  it("approves the caller's own 9/6 report", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      // team_members id 3 is RAIDER_T1's row.
+      const own = await seedPlayer(q, { memberId: 3, nameRealm: 'Seedtopown-Illidan' });
+      await asUser(RAIDER_T1, 'select * from public.submit_self_received(1, $1, $2, $3, $4, null, null, $5)', [
+        'Seedtopown-Illidan',
+        'Seed Top Cowl',
+        'Myth',
+        'Bonus Roll',
+        true
+      ]);
+      const { rows } = await q('select myth_top, status from public.self_received_requests where player_id = $1', [
+        own
+      ]);
+      expect(rows).toEqual([{ myth_top: true, status: 'approved' }]);
     });
   });
 
