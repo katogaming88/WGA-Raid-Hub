@@ -445,6 +445,35 @@ describe('the Recruiting settings page', () => {
     expect(w.rpcs[0]).toEqual(['save_team_recruiting', { p_team_id: 1, p_changes: { listed_on_guild_page: false } }]);
   });
 
+  it('turns extra night, split runs and PTR testing on and off, remembering the choice', async () => {
+    const user = userEvent.setup();
+    const w = world();
+    renderApp(PATH, handlers(w));
+    await open(/^How you raid/);
+    const extra = await screen.findByRole('checkbox', { name: /Show an extra night early in a season/ });
+    const split = screen.getByRole('checkbox', { name: /Raids are split into groups/ });
+    const ptr = screen.getByRole('checkbox', { name: /Raiders help test on the PTR/ });
+    // Off for a team set to none: no choices shown.
+    for (const t of [extra, split, ptr]) expect(t).not.toBeChecked();
+    expect(screen.queryByRole('radio', { name: 'Sometimes' })).not.toBeInTheDocument();
+    // On picks the first choice; pick the other, turn off, turn on again: it comes back.
+    await user.click(extra);
+    expect(screen.getByRole('radio', { name: 'Yes, first 2 weeks' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Sometimes' }));
+    await user.click(extra);
+    expect(screen.queryByRole('radio', { name: 'Sometimes' })).not.toBeInTheDocument();
+    await user.click(extra);
+    expect(screen.getByRole('radio', { name: 'Sometimes' })).toBeChecked();
+    await user.click(split);
+    await user.click(ptr);
+    await user.click(screen.getByRole('button', { name: 'Save settings' }));
+    await expect.poll(() => w.rpcs.length).toBe(1);
+    expect(w.rpcs[0]![1]).toEqual({
+      p_team_id: 1,
+      p_changes: { extra_night: 'sometimes', split_runs: 'early_season', ptr_testing: 'optional' }
+    });
+  });
+
   it('holds back a ticket-only team with no link, then saves once it has one', async () => {
     const user = userEvent.setup();
     const w = world();

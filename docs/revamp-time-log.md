@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 105 h 38 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 105 h 55 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **281 h 17 m** |             |
+| **All revamp work**                | **281 h 34 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 8 h 59 m | ~12 h 40 m |
+| The guild test | Phase 2 | 9 h 16 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1116,6 +1116,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:10-12:25 AM | #2098: a Mythic bonus roll on a Coiled Altar or Ula'tek item counts as the 9/6 copy when the team killed the boss on Mythic that night and not on Heroic; prod data checked; a migration (from_mythic_kill(), Suggest order and the export), the new app's Loot priority, rls and app tests, docs, decision log; stamp 3.358.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2098) | 15 m | build | 350,000 | Review and merge counted in the next row |
 | 11:40 AM-12:20 PM | #2098 finished: CodeRabbit's four points (main reports only, the same answer for everyone who sees the loot, tests as the app's roles; the import-date point declined and written up), its two later points (reads the stored award, a made-up row), the two fresh-agent reviews (a slow permission check on every award, fixed), Kat's OK, merge, cleanup, #1487 (PR #2103) | Phase 2: Before the new site goes live / The guild test (#2098) | 40 m | review | 900,000 | Tokens estimated |
 | 12:20-12:45 PM | #2066: the "How you raid" heading says what is left ("Add a note and alts") and reads Done once the note, languages and alts are in; Kat picked the wording and asked for toggles, filed as #2104; app tests, stamp 3.358.1, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2066) | 25 m | build, Kat decision | 250,000 | Tokens estimated |
+| 12:48 PM-1:05 PM | #2104: extra night, split runs and PTR testing are checkboxes that show their two choices when on and remember the pick; a page test, stamp 3.359.0, changelog, this row (Kat: "do the issue we just opened") | Phase 2: Before the new site goes live / The guild test (#2104) | 17 m | build | 200,000 | Tokens estimated; #2066's merge and cleanup not counted |
 
 ## Not counted (same sessions, not revamp)
 
