@@ -4589,3 +4589,20 @@ Shipped: `20261208132110_officer_rsvp_posts.sql`.
 **Calendar RSVPs only.** An attendance mark (Excused, Absent after a raid) does not post; the issue's open question stands as written.
 
 [Full discussion -> #2056](https://github.com/katogaming88/WGA-Raid-Hub/issues/2056).
+
+## #2086 -- On The Coiled Altar and Ula'tek items, only the 9/6 copy takes a raider off the Mythic list
+
+Shipped: `20261208203017_items_drops_myth_top.sql`.
+
+**The rule** (Kat, 2026-12-08). A Mythic kill of The Coiled Altar or Ula'tek drops its items at Myth 9/6 (344); a bonus roll gives a lower, regular Mythic copy. Having the regular copy no longer takes a raider off that item's Mythic priority list, in Suggest order or in the RCLootCouncil export. It counts as Heroic: off the Heroic list, and "Has Heroic" on the Mythic one. Only the 9/6 copy takes them off the Mythic list. Every other item works as before.
+
+**Which items:** `items.drops_myth_top`, set by the migration for the two bosses' Midnight Season 2 items, and by a later season's catalog migration where it applies. A column on the item, not the boss, since `season_vault_rewards` names bosses by Blizzard journal id and `raid_encounters` by Warcraft Logs id, and nothing joins the two.
+
+**How a 9/6 copy is known**, since `rclc_loot` and Mark Received hold only the track:
+- A Mythic loot award that is not a bonus roll. A bonus roll (response "Bonus Loot") is the regular copy: on these items it counts as Heroic in both Suggest order and the export, whatever the team's button list says. The importer keeps no copy rank, so the response is the only sign; an off-spec award still counts as it did before. A bonus roll on a Mythic kill can be the 9/6 copy (Kat, 2026-12-08); telling those apart by the night's kill difficulty is #2098.
+- Mark Received gets a "Mythic 9/6" choice on these items (Kat, 2026-12-08, over counting every Mythic Mark Received as the regular copy): `self_received_requests.myth_top`, through a new `p_myth_top` argument on `submit_self_received()`. `direct_mark_received()` is the frozen current site's and is unchanged.
+- Gear worn at or above the season's Myth 9 step (`season_track_steps`): Suggest order reads it directly, and the gear sync's trigger files it as a 9/6 receipt, which a regular one no longer blocks.
+
+**Not here:** the officer reports `priority_order_live_first_prios` and `priority_order_stale_after_heroic` still match on the track alone.
+
+[Full discussion -> #2086](https://github.com/katogaming88/WGA-Raid-Hub/issues/2086).

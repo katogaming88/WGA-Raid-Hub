@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.356.0] - 2026-12-08
+
+### Backend
+
+- Items from The Coiled Altar and Ula'tek (#2086): having the regular Mythic copy no longer takes a raider off that item's Mythic priority list, in Suggest order or in the RCLootCouncil export, so the item shows in game again. It counts as Heroic. Only the 9/6 copy takes them off: a Mythic loot win (not a bonus roll), a Mark Received marked 9/6, or wearing it at the 9/6 item level. New columns `items.drops_myth_top` and `self_received_requests.myth_top`; `submit_self_received()` takes `p_myth_top`. Every other item works as before.
+
+### Project
+
+- Mark Received offers "Mythic 9/6" on those items, Loot priority reads a regular Mythic copy as Heroic, and Reviews shows "Mythic 9/6" (#2086).
+
 ## [3.355.4] - 2026-12-08
 
 ### Project

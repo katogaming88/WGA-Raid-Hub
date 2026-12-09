@@ -9,6 +9,7 @@ export type ReviewRow = {
   id: number;
   status: string;
   track: string | null;
+  myth_top?: boolean;
   source: string | null;
   note: string | null;
   officer_notes: string | null;
@@ -33,8 +34,8 @@ export type ReviewRow = {
 const TRACKS: Record<string, string> = { Myth: 'Mythic', Hero: 'Heroic' };
 
 // "Heroic: Great Vault", as the raider picked it.
-export function sourceLabel(row: Pick<ReviewRow, 'track' | 'source'>): string {
-  const track = row.track ? (TRACKS[row.track] ?? row.track) : '';
+export function sourceLabel(row: Pick<ReviewRow, 'track' | 'myth_top' | 'source'>): string {
+  const track = row.track ? (TRACKS[row.track] ?? row.track) + (row.myth_top ? ' 9/6' : '') : '';
   return [track, row.source ?? ''].filter(Boolean).join(': ');
 }
 

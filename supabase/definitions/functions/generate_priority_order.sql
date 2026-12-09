@@ -12,6 +12,8 @@ AS $function$
 declare
   v_item_slot text;
   v_equipment_slots text[];
+  v_myth_top boolean;
+  v_myth_top_level smallint;
 begin
   if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
@@ -20,7 +22,12 @@ begin
     raise exception 'Invalid track';
   end if;
 
-  select i.slot into v_item_slot from public.items i where i.id = p_item_id;
+  select i.slot, i.drops_myth_top into v_item_slot, v_myth_top from public.items i where i.id = p_item_id;
+  -- The 9/6 step's item level (#2086): a worn copy at or above it is the 9/6
+  -- drop, anything lower the regular Mythic version.
+  select s.item_level into v_myth_top_level
+    from public.season_track_steps s
+   where s.season = p_season and s.track = 'Myth' and s.rank = 9;
 
   v_equipment_slots := case v_item_slot
     when 'Head' then array['HEAD']
@@ -90,25 +97,39 @@ begin
       bool_or(track = 'Hero') as has_hero,
       bool_or(track = 'Champion') as has_champ
     from (
-      select player_id, track
-      from public.rclc_loot
-      where team_id = p_team_id
-        and item_id = p_item_id
-        and season = p_season
-        and player_id is not null
-        -- A Main spec award under the team's button list (#1561), or with no
-        -- list saved under today's rule, which also leaves out Disenchant,
-        -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
-        and public.loot_award_counts_as(p_team_id, response) = 'main'
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll is
+      -- the regular version: it counts as Heroic whatever the button list.
+      select player_id, case when bonus_roll then 'Hero' else track end
+      from (
+        select player_id, track, response,
+               coalesce(v_myth_top and track = 'Myth' and lower(btrim(response)) = 'bonus loot', false) as bonus_roll
+        from public.rclc_loot
+        where team_id = p_team_id
+          and item_id = p_item_id
+          and season = p_season
+          and player_id is not null
+      ) l
+      -- A Main spec award under the team's button list (#1561), or with no
+      -- list saved under today's rule, which also leaves out Disenchant,
+      -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
+      where bonus_roll or public.loot_award_counts_as(p_team_id, response) = 'main'
       union all
-      select player_id, track
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic receipt not
+      -- marked 9/6 is the regular version: it counts as Heroic, so the raider
+      -- stays on the Mythic list.
+      select player_id, case when track = 'Myth' and v_myth_top and not myth_top then 'Hero' else track end
       from public.self_received_requests
       where team_id = p_team_id
         and self_item_id = p_item_id
         and status = 'approved'
         and player_id is not null
       union all
-      select peg.player_id, peg.track
+      select
+        peg.player_id,
+        case
+          when peg.track = 'Myth' and v_myth_top and not coalesce(peg.item_level >= v_myth_top_level, false) then 'Hero'
+          else peg.track
+        end
       from public.player_equipped_gear peg
       join public.players p on p.id = peg.player_id
       where p.team_id = p_team_id

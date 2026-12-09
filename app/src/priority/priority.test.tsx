@@ -21,6 +21,8 @@ import {
   itemFor,
   outOf100,
   owned,
+  receivedAs,
+  bonusRollsAs,
   parseOutOf100,
   pending,
   poolFor,
@@ -460,6 +462,38 @@ describe('editing an order', () => {
     expect([blocked(owned(10, 1, DATA), 'Hero'), blocked(owned(10, 1, DATA), 'Myth')]).toEqual([true, false]);
     // An off-spec roll is not a copy.
     expect(owned(12, 2, DATA).heroic).toBe(false);
+  });
+
+  it('reads a regular Mythic copy of an item that drops at 9/6 as Heroic (#2086)', () => {
+    const row = (myth_top: boolean, drops: boolean | null) => ({
+      player_id: 12,
+      self_item_id: 3,
+      track: 'Myth',
+      myth_top,
+      items: drops === null ? null : { drops_myth_top: drops }
+    });
+    expect(receivedAs([row(false, true), row(true, true), row(false, false), row(false, null)])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Hero' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' }
+    ]);
+    const data = { ...DATA, received: receivedAs([row(false, true)]) };
+    expect([blocked(owned(12, 3, data), 'Hero'), blocked(owned(12, 3, data), 'Myth')]).toEqual([true, false]);
+  });
+
+  it('counts a Mythic bonus roll on an item that drops at 9/6 as Heroic (#2086)', () => {
+    const roll = (response: string, drops: boolean) => ({
+      player_id: 12,
+      item_id: 3,
+      team_id: 1,
+      track: 'Myth',
+      response,
+      items: { drops_myth_top: drops }
+    });
+    expect(bonusRollsAs([roll(' Bonus Loot', true), roll('Upgrade', true), roll('Bonus Loot', false)])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Hero' }
+    ]);
   });
 
   it('offers who marked the item and is not ranked, or the whole roster', () => {

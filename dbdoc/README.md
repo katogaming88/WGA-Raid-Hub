@@ -9,7 +9,7 @@
 | [public.bis_requests](public.bis_requests.md) | 8 |  | BASE TABLE |
 | [public.classes_specs](public.classes_specs.md) | 4 |  | BASE TABLE |
 | [public.item_bosses](public.item_bosses.md) | 2 |  | BASE TABLE |
-| [public.items](public.items.md) | 15 |  | BASE TABLE |
+| [public.items](public.items.md) | 16 |  | BASE TABLE |
 | [public.rclc_loot](public.rclc_loot.md) | 11 |  | BASE TABLE |
 | [public.mplus_exclusion_requests](public.mplus_exclusion_requests.md) | 9 |  | BASE TABLE |
 | [public.player_wcl_season_perf](public.player_wcl_season_perf.md) | 7 |  | BASE TABLE |
@@ -17,7 +17,7 @@
 | [public.priority_order](public.priority_order.md) | 8 |  | BASE TABLE |
 | [public.scoring](public.scoring.md) | 11 |  | BASE TABLE |
 | [public.season_signups](public.season_signups.md) | 23 |  | BASE TABLE |
-| [public.self_received_requests](public.self_received_requests.md) | 12 |  | BASE TABLE |
+| [public.self_received_requests](public.self_received_requests.md) | 13 |  | BASE TABLE |
 | [public.team_members](public.team_members.md) | 10 |  | BASE TABLE |
 | [public.team_settings](public.team_settings.md) | 4 |  | BASE TABLE |
 | [public.teams](public.teams.md) | 13 |  | BASE TABLE |
@@ -163,7 +163,6 @@
 | public.admin_update_team | void | p_team_id integer, p_name text, p_slug text | FUNCTION |
 | public.admin_set_team_archived | void | p_team_id integer, p_archived boolean | FUNCTION |
 | public.admin_set_maintenance_mode | void | p_enabled boolean, p_message text DEFAULT NULL::text | FUNCTION |
-| public.submit_self_received | record | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text | FUNCTION |
 | public.direct_mark_received | int4 | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text | FUNCTION |
 | public.flag_bis_list_changed | int4 | p_team_id integer, p_name_realm text, p_player_note text DEFAULT NULL::text | FUNCTION |
 | public.update_own_signup | int4 | p_signup_id integer, p_name_realm text, p_class text, p_spec text, p_off_specs text DEFAULT ''::text, p_main_swap boolean DEFAULT false, p_player_note text DEFAULT NULL::text, p_swap_from_name_realm text DEFAULT NULL::text | FUNCTION |
@@ -485,6 +484,7 @@
 | public.set_raid_night_boss_order | void | p_team_id integer, p_raid_date date, p_encounter_ids integer[], p_expected_ids integer[], p_plan text DEFAULT 'mythic'::text | FUNCTION |
 | public.team_pull_order | _int4 | p_team_id integer | FUNCTION |
 | public.set_team_boss_order | void | p_team_id integer, p_encounter_ids integer[], p_expected_ids integer[] | FUNCTION |
+| public.submit_self_received | record | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_source text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false | FUNCTION |
 
 ## Enums
 
@@ -783,6 +783,7 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
 }
 "public.rclc_loot" {
   integer id
@@ -904,6 +905,7 @@ erDiagram
   text slot
   timestamp_with_time_zone updated_at
   text officer_notes
+  boolean myth_top
 }
 "public.team_members" {
   integer id

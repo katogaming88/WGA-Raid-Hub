@@ -37,6 +37,23 @@ export type TeamLootRow = {
 export type BossRow = { item_id: number; boss: string };
 // A receipt an officer approved (Mark Received): it counts as having the item.
 export type ReceivedRow = { player_id: number | null; self_item_id: number | null; track: string | null };
+// As read, with whether it is the 9/6 copy of an item that drops at 9/6.
+export type ReceiptRow = ReceivedRow & { myth_top: boolean; items: { drops_myth_top: boolean } | null };
+
+// On an item a Mythic kill drops at 9/6, a regular Mythic copy counts as
+// Heroic, as generate_priority_order() reads it (#2086).
+export const receivedAs = (rows: ReceiptRow[]): ReceivedRow[] =>
+  rows.map(({ myth_top, items, ...r }) =>
+    r.track === 'Myth' && items?.drops_myth_top && !myth_top ? { ...r, track: 'Hero' } : r
+  );
+
+// A Mythic bonus roll on such an item is the regular copy too: it counts as a
+// Heroic receipt whatever the team's button list (#2086).
+export type LootRead = TeamLootRow & { items: { drops_myth_top: boolean } | null };
+export const bonusRollsAs = (rows: LootRead[]): ReceivedRow[] =>
+  rows
+    .filter((r) => r.track === 'Myth' && r.items?.drops_myth_top && r.response?.trim().toLowerCase() === 'bonus loot')
+    .map((r) => ({ player_id: r.player_id, self_item_id: r.item_id, track: 'Hero' }));
 export type TierPieceRow = {
   class: string;
   // The token that becomes this piece for the class (#1443: a token's sim gain is its piece's).

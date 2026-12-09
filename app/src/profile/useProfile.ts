@@ -171,7 +171,7 @@ export function useCatalog() {
         client
           .from('items')
           .select(
-            'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, weapon_subtype, source, wow_item_id, is_ptr, icon, item_seasons(season)'
+            'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, item_seasons(season)'
           )
           .order('id')
           .range(from, to)
@@ -351,6 +351,8 @@ export type Report = {
   itemName: string;
   slot: string;
   track: 'Myth' | 'Hero' | 'Champion';
+  // The 9/6 copy of a Mythic item (#2086).
+  mythTop?: boolean;
   source: string;
   note: string;
 };
@@ -368,7 +370,8 @@ export function useSubmitReport(teamId: number, playerId: number) {
         p_track: report.track,
         p_source: report.source,
         p_note: report.note,
-        p_slot: report.slot
+        p_slot: report.slot,
+        ...(report.mythTop ? { p_myth_top: true } : {})
       });
       if (error) return { data: null, error };
       const autoApproved = !!(data as { auto_approved: boolean }[] | null)?.[0]?.auto_approved;

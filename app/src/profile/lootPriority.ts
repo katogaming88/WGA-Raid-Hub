@@ -28,6 +28,8 @@ export type CatalogItem = {
   weapon_subtype?: string | null;
   // jsonb: a list of Blizzard's secondary stat names; empty on most trinkets.
   secondary_stats?: unknown;
+  // A Mythic kill drops it at 9/6, above a regular Mythic version (#2086).
+  drops_myth_top?: boolean;
   // Where it comes from: raid, dungeon or crafted. A dungeon or crafted item is
   // offered only in the seasons listed in item_seasons (#1166).
   source?: string | null;
@@ -108,6 +110,8 @@ export type PriorityRow = {
   // The Wowhead link for what it shows as; none for an M+ or crafted stand-in.
   link: ItemLinkData | null;
   placeholder: boolean;
+  // Mark Received offers Mythic 9/6 (#2086).
+  mythTop: boolean;
   // raid, dungeon or crafted; the last two are never ranked (#1166).
   source: string;
   ranks: Standing[];
@@ -221,6 +225,7 @@ export function lootPriority(input: {
         // A tier token links to the piece it becomes for the raider's class.
         link: item.is_placeholder ? null : (itemLinkData(piece) ?? itemLinkData(item)),
         placeholder: item.is_placeholder,
+        mythTop: !!item.drops_myth_top,
         source: item.source ?? 'raid',
         // Crafted and M+ picks are not council loot and are never ranked.
         ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),
