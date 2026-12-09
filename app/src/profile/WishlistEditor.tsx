@@ -419,56 +419,58 @@ function SlotTabs({
                 {sourceTag(item.source) && <span className="source-tag">{sourceTag(item.source)}</span>}
                 {item.stats && <span className="item-stats text-muted">{item.stats}</span>}
               </span>
-              {gains && (
-                <SimGains
-                  gains={(item.link && gains.byItem.get(item.link.wowId)) || []}
-                  roster={gains.roster}
-                  mode={gains.mode}
-                />
-              )}
-              {item.takenBy ? (
-                <span className="wishlist-taken">Your {item.takenBy} BiS</span>
-              ) : (
-                <span className="wishlist-item-actions">
-                  <span className="mark-buttons" role="group" aria-label={`${item.name}, ${current.slot}`}>
-                    {MARKS.map(({ mark: m, label }) => (
+              <span className="wishlist-item-end">
+                {gains && (
+                  <SimGains
+                    gains={(item.link && gains.byItem.get(item.link.wowId)) || []}
+                    roster={gains.roster}
+                    mode={gains.mode}
+                  />
+                )}
+                {item.takenBy ? (
+                  <span className="wishlist-taken">Your {item.takenBy} BiS</span>
+                ) : (
+                  <span className="wishlist-item-actions">
+                    <span className="mark-buttons" role="group" aria-label={`${item.name}, ${current.slot}`}>
+                      {MARKS.map(({ mark: m, label }) => (
+                        <button
+                          key={m}
+                          type="button"
+                          className={`mark-button mark-${m}`}
+                          aria-pressed={item.mark === m}
+                          disabled={disabled}
+                          onClick={() => onMark(current.slot, item.itemId, item.mark === m ? null : m)}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </span>
+                    {editable && (
+                      // On every row, hidden until the item is marked, so the
+                      // mark buttons line up down the slot (Kat, 2026-10-18).
                       <button
-                        key={m}
+                        ref={(el) => {
+                          noteButtons.current.set(`${current.slot}|${item.itemId}`, el);
+                        }}
                         type="button"
-                        className={`mark-button mark-${m}`}
-                        aria-pressed={item.mark === m}
-                        disabled={disabled}
-                        onClick={() => onMark(current.slot, item.itemId, item.mark === m ? null : m)}
+                        className="icon-button wishlist-note-button"
+                        data-has-note={item.note ? true : undefined}
+                        hidden={!item.mark}
+                        aria-label={`${item.note ? 'Edit the note' : 'Add a note'} on ${item.name}`}
+                        aria-expanded={noteOpen === `${current.slot}|${item.itemId}`}
+                        title={item.note ? 'Edit note' : 'Add a note'}
+                        onClick={() =>
+                          setNoteOpen((open) =>
+                            open === `${current.slot}|${item.itemId}` ? null : `${current.slot}|${item.itemId}`
+                          )
+                        }
                       >
-                        {label}
+                        <Icon name="note" />
                       </button>
-                    ))}
+                    )}
                   </span>
-                  {editable && (
-                    // On every row, hidden until the item is marked, so the
-                    // mark buttons line up down the slot (Kat, 2026-10-18).
-                    <button
-                      ref={(el) => {
-                        noteButtons.current.set(`${current.slot}|${item.itemId}`, el);
-                      }}
-                      type="button"
-                      className="icon-button wishlist-note-button"
-                      data-has-note={item.note ? true : undefined}
-                      hidden={!item.mark}
-                      aria-label={`${item.note ? 'Edit the note' : 'Add a note'} on ${item.name}`}
-                      aria-expanded={noteOpen === `${current.slot}|${item.itemId}`}
-                      title={item.note ? 'Edit note' : 'Add a note'}
-                      onClick={() =>
-                        setNoteOpen((open) =>
-                          open === `${current.slot}|${item.itemId}` ? null : `${current.slot}|${item.itemId}`
-                        )
-                      }
-                    >
-                      <Icon name="note" />
-                    </button>
-                  )}
-                </span>
-              )}
+                )}
+              </span>
               {item.mark && editable && noteOpen === `${current.slot}|${item.itemId}` ? (
                 <NoteField
                   item={item}

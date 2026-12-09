@@ -143,6 +143,29 @@ const wishlistEditorState = (label, extra = {}) =>
     }
   });
 
+// #2045: rings with a Crafted and an M+ tag, the tags in one column after
+// the longest name.
+const ring = WISHLIST_EDITOR.ITEMS.find((i) => i.slot === 'Finger');
+const TAGGED_RINGS = [
+  ...WISHLIST_EDITOR.ITEMS,
+  {
+    ...ring,
+    id: 1090,
+    wow_item_id: 213090,
+    name: 'Crafted Loop',
+    source: 'crafted',
+    item_seasons: [{ season: SEASON.code }]
+  },
+  {
+    ...ring,
+    id: 1091,
+    wow_item_id: 213091,
+    name: "Overseer's Ring of the Long Watch",
+    source: 'dungeon',
+    item_seasons: [{ season: SEASON.code }]
+  }
+].map((i) => (i.slot === 'Trinket' ? i : { ...i, secondary_stats: ['CRIT_RATING', 'HASTE_RATING'] }));
+
 // #1443: a raider's Mythic sim from today and an out-of-date Heroic one, both
 // naming the two rings the wishlist editor offers (Finger 1 and 2).
 const SIMS = [
@@ -2771,6 +2794,12 @@ const STATES = [
   wishlistEditorState('my profile, wishlist editor, a slot open'),
   wishlistEditorState('my profile, wishlist editor, a slot open, light', { colorScheme: 'light' }),
   wishlistEditorState('my profile, wishlist editor, on a phone', { touch: true, viewport: NARROW }),
+  ...['', ', on a phone'].map((where) =>
+    wishlistEditorState(`my profile, wishlist editor, Crafted and M+ tags${where}`, {
+      ...(where && { viewport: NARROW }),
+      tables: { items: TAGGED_RINGS }
+    })
+  ),
   wishlistEditorState('my profile, wishlist editor, closed', {
     tables: { team_settings: [{ open: 'false', view: null }] }
   }),
