@@ -12,7 +12,11 @@
 -- team's main reports count (#1471): an alt group's kill says nothing about
 -- the team's award. Runs with the owner's rights so everyone who can see the
 -- team's loot gets the same answer, including a member who cannot read its
--- reports (CodeRabbit on PR #2103); anyone else gets false.
+-- reports (CodeRabbit on PR #2103); anyone else gets false. Reads the stored
+-- award by id, not the row handed in. Answers only a
+-- Mythic bonus roll on an item a Mythic kill drops at 9/6, false for any other
+-- row, and checks the caller last: the app selects it on every award of the
+-- season, and a permission check per row there ran past the request timeout.
 -- Also a computed column the app selects as rclc_loot.from_mythic_kill.
 create or replace function public.from_mythic_kill(l public.rclc_loot)
  returns boolean
@@ -21,23 +25,35 @@ create or replace function public.from_mythic_kill(l public.rclc_loot)
  security definer
  set search_path to 'public'
 as $function$
-  with night as (
+  -- The stored award, by id: never the fields handed in, so a made-up row
+  -- learns nothing (CodeRabbit on PR #2103).
+  with a as (
+    select s.* from public.rclc_loot s where s.id = l.id
+  ),
+  night as (
     select k.difficulty
-      from public.team_raid_kills k
+      from a
+      join public.team_raid_kills k on k.team_id = a.team_id
       join public.team_raid_reports r on r.team_id = k.team_id and r.report_code = k.report_code
       join public.raid_encounters e on e.id = k.encounter_id
-      join public.item_bosses b on b.boss = e.name and b.item_id = l.item_id
-     where k.team_id = l.team_id
-       and r.effective_kind = 'main'
-       and k.raid_date = ((l.awarded_at at time zone 'America/New_York') - interval '6 hours')::date
-       and (public.has_team_permission(l.team_id, 'view_loot') or public.is_site_admin())
+      join public.item_bosses b on b.boss = e.name and b.item_id = a.item_id
+     where r.effective_kind = 'main'
+       and k.raid_date = ((a.awarded_at at time zone 'America/New_York') - interval '6 hours')::date
   )
-  select exists (select 1 from night where difficulty = 'mythic')
-     and not exists (select 1 from night where difficulty = 'heroic');
+  select coalesce((
+    select case
+      when a.track is distinct from 'Myth' or lower(btrim(coalesce(a.response, ''))) <> 'bonus loot' then false
+      when not exists (select 1 from public.items i where i.id = a.item_id and i.drops_myth_top) then false
+      when not exists (select 1 from night where difficulty = 'mythic') then false
+      when exists (select 1 from night where difficulty = 'heroic') then false
+      else coalesce(public.has_team_permission(a.team_id, 'view_loot') or public.is_site_admin(), false)
+    end
+    from a
+  ), false);
 $function$;
 
 comment on function public.from_mythic_kill(public.rclc_loot) is
-  'True when this award came on a raid night the team killed its boss on Mythic and not on Heroic (#2098). Tells a 9/6 bonus roll from a regular one on items.drops_myth_top.';
+  'True when this award is a Mythic bonus roll on an item with items.drops_myth_top, on a raid night the team''s main reports killed its boss on Mythic and not on Heroic (#2098): the 9/6 copy. False for any other row, and for a caller without view_loot on the award''s team.';
 
 revoke all on function public.from_mythic_kill(public.rclc_loot) from public, anon;
 grant execute on function public.from_mythic_kill(public.rclc_loot) to authenticated;

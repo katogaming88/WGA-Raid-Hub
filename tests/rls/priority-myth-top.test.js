@@ -385,6 +385,31 @@ describe('a Mythic bonus roll from a Mythic kill is the 9/6 copy', () => {
     });
   });
 
+  it('answers from the stored award, not a made-up row, and only for a Mythic bonus roll', async () => {
+    await withTxn(async ({ q, asUser, a }) => {
+      await killed(q, ['mythic']);
+      // A bonus roll on the plain cowl that night: never the 9/6 copy.
+      await award(q, a, PLAIN, 'Bonus Loot');
+      const [row] = (await q('select l from public.rclc_loot l where l.team_id = 1 and l.item_id = $1', [PLAIN])).rows;
+      // The same award with the item swapped for the 9/6 one.
+      const forged = row.l.replace(`,${PLAIN},`, `,${TOP},`);
+      expect(forged).not.toBe(row.l);
+      const asOfficer = (v) => asUser(OFFICER_T1, 'select public.from_mythic_kill($1::public.rclc_loot) as m', [v]);
+      expect((await asOfficer(forged)).rows[0].m).toBe(false);
+      // A Main Spec win on the 9/6 item is not a bonus roll.
+      await award(q, a, TOP, 'Main Spec');
+      expect(
+        (
+          await asUser(
+            OFFICER_T1,
+            'select public.from_mythic_kill(l) as m from public.rclc_loot l where l.team_id = 1 and l.item_id = $1',
+            [TOP]
+          )
+        ).rows[0].m
+      ).toBe(false);
+    });
+  });
+
   it('refuses Suggest order to a team member without loot access', async () => {
     await withTxn(async ({ asUser }) => {
       await expect(
