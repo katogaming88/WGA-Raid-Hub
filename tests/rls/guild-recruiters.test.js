@@ -195,4 +195,30 @@ describe('guild recruiters', () => {
       await expect(asUser(null, `select public.my_recruiter_code(${WGA})`)).rejects.toThrow('Not signed in');
     });
   });
+  // #2109: a recruiter's links cover every team taking applications, unlisted ones included.
+  it('my_recruiter_teams lists unlisted teams taking applications to a recruiter, and nothing to anyone else', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const raider = await personOf(q, RAIDER_T1);
+      const teams = async (uid) =>
+        (await asUser(uid, `select public.my_recruiter_teams(${WGA}) as t`)).rows[0].t.map((t) => t.slug);
+      await q('update public.team_recruiting set taking_applications = false');
+      await q('update public.team_recruiting set taking_applications = true where team_id in (1, 2)');
+      await q('update public.teams set unlisted = true where id = 2');
+      const [one, two] = (await q('select slug from public.teams where id in (1, 2) order by id')).rows.map(
+        (r) => r.slug
+      );
+
+      expect(await teams(RAIDER_T1)).toEqual([]);
+      await setRecruiter(asUser, GUILD_OFFICER, raider, true);
+      expect((await teams(RAIDER_T1)).sort()).toEqual([one, two].sort());
+      // The guild apply page still leaves the unlisted team out.
+      const page = (await asUser(RAIDER_T1, "select public.team_recruiting_page('wga') as p")).rows[0].p.map(
+        (t) => t.slug
+      );
+      expect(page).not.toContain(two);
+      // Someone who is not a recruiter never sees it.
+      expect(await teams(OFFICER_T1)).toEqual([]);
+      await expect(asUser(null, `select public.my_recruiter_teams(${WGA})`)).rejects.toThrow('Not signed in');
+    });
+  });
 });

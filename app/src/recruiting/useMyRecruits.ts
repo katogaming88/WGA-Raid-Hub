@@ -17,6 +17,19 @@ export function useMyRecruiterCode(guildId: number | undefined, enabled = true) 
   );
 }
 
+// The teams a recruiter gets a link for (#2109): every team taking applications,
+// unlisted ones included. Empty for anyone who is not a recruiter.
+export function useMyRecruiterTeams(guildId: number | undefined) {
+  return useSupabaseQuery<{ name: string; slug: string }[]>(
+    ['my-recruiter-teams', guildId ?? 0],
+    async (client) => {
+      const { data, error } = await client.rpc('my_recruiter_teams', { p_guild_id: guildId! });
+      return { data: (data ?? []) as unknown as { name: string; slug: string }[], error };
+    },
+    { enabled: guildId !== undefined }
+  );
+}
+
 export function useMyRecruits(enabled = true) {
   return useSupabaseQuery<MyRecruit[]>(
     ['my-recruits'],
