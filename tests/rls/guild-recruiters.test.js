@@ -216,6 +216,9 @@ describe('guild recruiters', () => {
         (t) => t.slug
       );
       expect(page).not.toContain(two);
+      // An archived team drops off, even while taking applications.
+      await q('update public.teams set archived_at = now() where id = 2');
+      expect(await teams(RAIDER_T1)).toEqual([one]);
       // Someone who is not a recruiter never sees it.
       expect(await teams(OFFICER_T1)).toEqual([]);
       // A WGA recruiter gets nothing from another guild, even a team taking applications there.

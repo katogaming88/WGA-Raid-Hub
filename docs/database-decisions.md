@@ -4656,4 +4656,5 @@ Check first that the id is not already on Kat's own `people` row (`select id, au
 Shipped: `20261209172115_recruiter_teams_with_unlisted.sql`.
 
 - **My recruits reads its teams from `my_recruiter_teams()`, not the guild apply page's list** (Kat, 2026-12-09). The guild apply page leaves unlisted teams out so visitors don't see them, and My recruits had inherited that, so the Sandbox (unlisted, taking applications) had no link. A recruiter's link is a direct way in, which is how an unlisted team recruits. The guild apply page and "Not sure yet" still hide unlisted teams.
-- **Only an active recruiter of the guild gets the list**, by the same test as `my_recruiter_code()`; anyone else gets an empty list rather than an error, so the page needs no second branch and unlisted team names are not opened to the guild's other members.
+- **Only an active recruiter of the guild gets the list**, by the same test as `my_recruiter_code()`; anyone else gets an empty list rather than an error, so the page needs no second branch. Team names are already public (#1643), so this is about who is offered a link, not about hiding names.
+- **A team taking applications but not shown on the guild page also gets a recruiter link.** The old list needed both; its link opens all the same, so a recruiter can send people there.
