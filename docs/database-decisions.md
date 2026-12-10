@@ -4708,3 +4708,27 @@ Shipped: `20261210174724_sandbox_fake_loot.sql`.
 Raid progression still shows 0/10, since kills come from Warcraft Logs. Taking the loot off later is another migration.
 
 [Full discussion -> #2118](https://github.com/katogaming88/WGA-Raid-Hub/issues/2118).
+
+## #1514 -- A team's Viserio connection: the key, member links and roster queue (part 1 of 3)
+
+Shipped: `20261210185200_viserio_link_tables.sql`.
+
+**Sending to Viserio, one way.** Teams that plan cooldowns in Viserio enter the roster and lineups twice. #1514 sends them from the Raid Hub through Viserio's API, with the team's own key. Nothing comes back the other way. The roster goes right away on every change (Kat, 2026-12-10). Lineups go only when an officer presses Send to Viserio. It's free for every team for now (Kat, 2026-12-10). It ships in three parts:
+1. This database part.
+2. The `viserio` Edge Function and the settings page.
+3. The Send to Viserio button.
+
+**The key is the group's secret** (Viserio's API terms). `team_viserio_keys` has every privilege revoked from the site's roles and RLS on with no rule. Only the service role reads or writes it. The Edge Function checks a key against Viserio (`GET /v1/groups`) before saving it, along with the group it belongs to. The site sees only the last four characters, through `team_viserio_settings()`.
+
+**A new permission, `change_viserio_settings`,** on for Officers, like `change_discord_settings`. It covers adding or removing the key and fixing a wrong member match. Who may press Send to Viserio is part 3's call.
+
+**Member links keep only what the pairing needs.**
+- Each row holds Viserio's member id and name, and how it was matched: same character, picked by an officer, or added by us. No battletag.
+- Viserio asks that API data not be kept past 30 days unless fetched again. `fetched_at` is when Viserio last confirmed the member, and the daily `remove-stale-viserio-links` job (09:45 UTC) removes older links.
+- Removing the key removes every link and the queue (`on delete cascade`).
+- Boss lists and in/bench don't need links: Viserio takes a character's `name-realm` there. Only roster updates and removals need its member id.
+
+**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save.
+- The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
+- The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
+- It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.

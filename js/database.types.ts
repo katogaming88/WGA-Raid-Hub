@@ -5869,6 +5869,57 @@ export type Database = {
           },
         ]
       }
+      team_viserio_keys: {
+        Row: {
+          added_at: string
+          added_by: number | null
+          api_key: string
+          group_id: string
+          group_name: string
+          last_error: string | null
+          last_error_at: string | null
+          last_sent_at: string | null
+          team_id: number
+        }
+        Insert: {
+          added_at?: string
+          added_by?: number | null
+          api_key: string
+          group_id: string
+          group_name: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_sent_at?: string | null
+          team_id: number
+        }
+        Update: {
+          added_at?: string
+          added_by?: number | null
+          api_key?: string
+          group_id?: string
+          group_name?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_sent_at?: string | null
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_viserio_keys_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_viserio_keys_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           archived_at: string | null
@@ -6003,6 +6054,77 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "seasons"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      viserio_member_links: {
+        Row: {
+          fetched_at: string
+          matched_by: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string
+          viserio_name: string
+        }
+        Insert: {
+          fetched_at?: string
+          matched_by: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string
+          viserio_name: string
+        }
+        Update: {
+          fetched_at?: string
+          matched_by?: string
+          team_id?: number
+          team_member_id?: number
+          viserio_member_id?: string
+          viserio_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_member_links_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "viserio_member_links_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      viserio_roster_queue: {
+        Row: {
+          queued_at: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string | null
+        }
+        Insert: {
+          queued_at?: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id?: string | null
+        }
+        Update: {
+          queued_at?: string
+          team_id?: number
+          team_member_id?: number
+          viserio_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_roster_queue_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -8286,6 +8408,7 @@ export type Database = {
           team_member_id: number
         }[]
       }
+      team_viserio_settings: { Args: { p_team_id: number }; Returns: Json }
       team_welcome_back: {
         Args: { p_team_id: number }
         Returns: {

@@ -1,0 +1,156 @@
+// #1514 part 1 (20261210185200_viserio_link_tables.sql): a team's Viserio key,
+// its member links and its roster queue. No site role reads or writes the
+// three tables; team_viserio_settings() shows the key's last four characters
+// only, to change_viserio_settings holders; a Member's change is queued only
+// for a team with a key, and a removed Member keeps their Viserio id.
+import { describe, it, expect, afterAll } from 'vitest';
+import {
+  pool,
+  withTxn,
+  seedMember,
+  seedPlayer,
+  OFFICER_T1,
+  OFFICER_T2,
+  RAIDER_T1,
+  SITE_ADMIN,
+  RLS_DENIED
+} from './helpers.js';
+
+afterAll(() => pool.end());
+
+const KEY = 'test-viserio-key-abcd1234';
+const GROUP = '0123456789abcdef01234567';
+
+const connect = (q, team = 1) =>
+  q("insert into public.team_viserio_keys (team_id, api_key, group_id, group_name) values ($1, $2, $3, 'Test group')", [
+    team,
+    KEY,
+    GROUP
+  ]);
+const queue = async (q, team = 1) =>
+  (
+    await q('select team_member_id, viserio_member_id from public.viserio_roster_queue where team_id = $1 order by 1', [
+      team
+    ])
+  ).rows;
+const settings = (asUser, uid, team = 1) =>
+  asUser(uid, 'select public.team_viserio_settings($1) as s', [team]).then((r) => r.rows[0].s);
+
+describe('the Viserio tables', () => {
+  it('are closed to every site role, signed in or not', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await connect(q);
+      for (const table of ['team_viserio_keys', 'viserio_member_links', 'viserio_roster_queue']) {
+        await expect(asAnon(`select * from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });
+        await expect(asUser(OFFICER_T1, `select * from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });
+        await expect(asUser(SITE_ADMIN, `delete from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+      await expect(
+        asUser(
+          OFFICER_T1,
+          "insert into public.team_viserio_keys (team_id, api_key, group_id, group_name) values (2, 'k', $1, 'g')",
+          [GROUP]
+        )
+      ).rejects.toMatchObject({ code: RLS_DENIED });
+    });
+  });
+});
+
+describe('team_viserio_settings()', () => {
+  it('shows an officer the last four characters of the key, never the key', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      expect(await settings(asUser, OFFICER_T1)).toEqual({ connected: false });
+      await connect(q);
+      const s = await settings(asUser, OFFICER_T1);
+      expect(s).toMatchObject({ connected: true, key_hint: '1234', group_name: 'Test group', waiting: 0 });
+      expect(JSON.stringify(s)).not.toContain(KEY);
+      expect(s.members.length).toBeGreaterThan(0);
+      expect(s.members.every((m) => m.viserio_member_id === null)).toBe(true);
+      expect(await settings(asUser, SITE_ADMIN)).toMatchObject({ connected: true });
+    });
+  });
+
+  it("refuses a raider, another team's officer and a caller with no session", async () => {
+    await withTxn(async ({ asUser, asAnon }) => {
+      await expect(settings(asUser, RAIDER_T1)).rejects.toThrow(/Not authorized/);
+      await expect(settings(asUser, OFFICER_T2)).rejects.toThrow(/Not authorized/);
+      await expect(settings(asUser, null)).rejects.toThrow(/Not signed in/);
+      await expect(asAnon('select public.team_viserio_settings(1)')).rejects.toMatchObject({ code: RLS_DENIED });
+    });
+  });
+});
+
+describe('the roster queue', () => {
+  it('queues nothing for a team with no key', async () => {
+    await withTxn(async ({ q }) => {
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await seedPlayer(q, { memberId, nameRealm: 'Queueless-Illidan' });
+      expect(await queue(q)).toEqual([]);
+    });
+  });
+
+  it('queues a Member once when they or their character change, for a team with a key', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      const player = await seedPlayer(q, { memberId, nameRealm: 'Queued-Illidan' });
+      await q('update public.players set nickname = $1 where id = $2', ['Q', player]);
+      await q("update public.team_members set rank = 'officer' where id = $1", [memberId]);
+      expect(await queue(q)).toEqual([{ team_member_id: memberId, viserio_member_id: null }]);
+      expect(await queue(q, 2)).toEqual([]);
+    });
+  });
+
+  it('keeps the Viserio id of a Member removed outright, whose link goes with them', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await q(
+        "insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by) values (1, $1, 'vm-1', 'Viserio name', 'character')",
+        [memberId]
+      );
+      await q('delete from public.viserio_roster_queue');
+      await q('delete from public.team_members where id = $1', [memberId]);
+      expect(await queue(q)).toEqual([{ team_member_id: memberId, viserio_member_id: 'vm-1' }]);
+      const links = await q('select count(*)::int as n from public.viserio_member_links where team_member_id = $1', [
+        memberId
+      ]);
+      expect(links.rows[0].n).toBe(0);
+    });
+  });
+
+  it('removing the key removes the links and the queue', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await q(
+        "insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by) values (1, $1, 'vm-2', 'V', 'officer')",
+        [memberId]
+      );
+      await q('delete from public.team_viserio_keys where team_id = 1');
+      const left = await q(
+        'select (select count(*) from public.viserio_member_links) + (select count(*) from public.viserio_roster_queue) as n'
+      );
+      expect(left.rows[0].n).toBe('0');
+    });
+  });
+});
+
+describe('remove-stale-viserio-links', () => {
+  it('removes a link Viserio has not confirmed in 30 days and keeps a fresh one', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const a = (await seedMember(q, { teamId: 1 })).memberId;
+      const b = (await seedMember(q, { teamId: 1 })).memberId;
+      await q(
+        `insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by, fetched_at)
+         values (1, $1, 'old', 'Old', 'character', now() - interval '31 days'), (1, $2, 'new', 'New', 'character', now() - interval '29 days')`,
+        [a, b]
+      );
+      const job = await q("select command from cron.job where jobname = 'remove-stale-viserio-links'");
+      await q(job.rows[0].command);
+      const kept = await q('select viserio_member_id from public.viserio_member_links order by 1');
+      expect(kept.rows.map((r) => r.viserio_member_id)).toEqual(['new']);
+    });
+  });
+});

@@ -66,6 +66,7 @@
 | players_cancel_waiting_main_swaps_on_archive | CREATE TRIGGER players_cancel_waiting_main_swaps_on_archive AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL))) EXECUTE FUNCTION cancel_waiting_main_swaps_on_archive() |
 | players_archived_at_through_functions | CREATE TRIGGER players_archived_at_through_functions BEFORE UPDATE OF archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION players_archived_at_through_functions() |
 | players_clear_lineup_alts | CREATE TRIGGER players_clear_lineup_alts AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW EXECUTE FUNCTION clear_lineup_alts_for_player() |
+| trg_players_viserio | CREATE TRIGGER trg_players_viserio AFTER INSERT OR DELETE OR UPDATE OF name_realm, class_spec_id, team_member_id, nickname, is_trial, archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
 
 ## Relations
 
