@@ -259,10 +259,10 @@ export function bioCards(bios: OfficerBio[] | null | undefined): BioCard[] {
 // ---------------------------------------------------------------------------
 // Needs your attention
 
-export type AttentionCounts = { team_id: number; reviews: number; signups: number; boe: number }[];
+export type AttentionCounts = { team_id: number; reviews: number; signups: number; boe: number; invite: number }[];
 
 export type AttentionRow = {
-  kind: 'reviews' | 'signups' | 'boe';
+  kind: 'reviews' | 'signups' | 'boe' | 'invite';
   label: string;
   total: number;
   teams: { key: string; name: string; count: number }[];
@@ -271,7 +271,9 @@ export type AttentionRow = {
 const ATTENTION: { kind: AttentionRow['kind']; label: string }[] = [
   { kind: 'reviews', label: 'Received-item reviews' },
   { kind: 'signups', label: 'New signups' },
-  { kind: 'boe', label: 'BoE finds to price' }
+  { kind: 'boe', label: 'BoE finds to price' },
+  // #2050: removed 14 days after it expired, unless reset first.
+  { kind: 'invite', label: 'Invite link expired' }
 ];
 
 // One row per kind of waiting task that has anything waiting, with the teams

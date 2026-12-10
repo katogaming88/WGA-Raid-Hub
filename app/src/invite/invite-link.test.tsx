@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import { removalDate } from './InviteLinkPage';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
 
 // The officer Invite link panel (#1264 step 2): copy, expiry, reset. A section
@@ -56,6 +57,20 @@ describe('the Invite link page', () => {
     expect(screen.getByText('No expiry', { exact: false })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Copy' }));
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
+  });
+
+  it('says when an expired link will be removed (#2050)', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/officer/invite',
+      handlers({ code: 'phoenix-abc123', expires_at: '2026-12-01T12:00:00Z' })
+    );
+    expect(await screen.findByText(/Expired Dec 1, 2026\. Removed on .+ unless you reset it/)).toBeInTheDocument();
+  });
+
+  it('dates the removal by the first 09:30 UTC run 14 days after expiry (#2050)', () => {
+    expect(removalDate(new Date('2026-12-01T12:00:00Z')).toISOString()).toBe('2026-12-16T09:30:00.000Z');
+    expect(removalDate(new Date('2026-12-01T09:00:00Z')).toISOString()).toBe('2026-12-15T09:30:00.000Z');
+    expect(removalDate(new Date('2026-12-01T09:30:00Z')).toISOString()).toBe('2026-12-16T09:30:00.000Z');
   });
 
   it('resets the link with the chosen expiry', async () => {

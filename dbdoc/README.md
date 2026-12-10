@@ -487,6 +487,7 @@
 | public.my_recruiter_teams | jsonb | p_guild_id integer | FUNCTION |
 | public.guild_members | record | p_guild_id integer | FUNCTION |
 | public.team_member_ranks | record | p_team_id integer | FUNCTION |
+| public.remove_expired_invite_links | int4 |  | FUNCTION |
 
 ## Enums
 

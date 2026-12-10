@@ -4668,3 +4668,14 @@ Shipped: `20261209182747_guild_members_battletag.sql`.
 - **`team_member_ranks()` gains `battletag`** so the Team Owner picker names people the same way. Its readers are unchanged (`promote_assistants` on the team, or `change_team_owner` on the guild). By default those are the team's officers, who hold `edit_roster` and already see its BattleTags through `team_member_accounts()`, and the guild's Owner and Admins, who see them on the Members list. A team that hands `promote_assistants` to a rank without `edit_roster` lets that rank see its own team's BattleTags too.
 - **New: the Members list shows BattleTags and Discord names to whoever can open it**: `edit_guild_profile` (the Owner and Admins by default). Before, a guild Owner or Admin not on a team could not read that team's BattleTags (guild ranks never get `edit_roster`, which `team_member_accounts()` asks), and a member with a Name had no Discord name shown. Now they see both for everyone in the guild, and `team_member_ranks()` shows any team's BattleTags to anyone with `change_team_owner` on the guild. Accepted: these are the people who run the guild and already pick each team's owner; telling people apart is what they need the list for.
 
+
+## #2050 -- An expired invite link is removed after 14 days
+
+Shipped: `20261210140856_expired_invite_links_removed.sql`.
+
+- **A daily pg_cron job deletes invite links that expired more than 14 days ago** (Kat, 2026-12-06). Before, an expired link stayed in General settings forever. The job calls `remove_expired_invite_links()`, a plain SQL function granted to no app role, so nothing in the app can call it.
+- **No audit_log row for a removal**: nobody acted, and the link was already dead for 14 days. `team_invite_link_revoke()`, which an officer calls, still writes one.
+- **Resetting the link before day 14 keeps it**: a reset gives it a new expiry ahead, so the job's cutoff never matches.
+- **The officers' notice needs no new data.** Guild home's "Needs your attention" counts the team's link with `expires_at` in the past, a read that whoever has `edit_roster` already has. Site only, no Discord post (Kat, 2026-12-06).
+
+[Full discussion -> #2050](https://github.com/katogaming88/WGA-Raid-Hub/issues/2050).

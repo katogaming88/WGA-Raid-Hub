@@ -255,8 +255,8 @@ describe('needs your attention', () => {
   it('lists only what is waiting, with the teams it waits on', () => {
     const rows = attentionRows(
       [
-        { team_id: 1, reviews: 3, signups: 0, boe: 1 },
-        { team_id: 2, reviews: 1, signups: 0, boe: 0 }
+        { team_id: 1, reviews: 3, signups: 0, boe: 1, invite: 0 },
+        { team_id: 2, reviews: 1, signups: 0, boe: 0, invite: 0 }
       ],
       teams
     );
@@ -274,7 +274,18 @@ describe('needs your attention', () => {
     ]);
   });
 
+  it('lists an expired invite link (#2050)', () => {
+    expect(attentionRows([{ team_id: 2, reviews: 0, signups: 0, boe: 0, invite: 1 }], teams)).toEqual([
+      {
+        kind: 'invite',
+        label: 'Invite link expired',
+        total: 1,
+        teams: [{ key: 'hellfire', name: 'Hellfire Rollers', count: 1 }]
+      }
+    ]);
+  });
+
   it('is empty when nothing is waiting', () => {
-    expect(attentionRows([{ team_id: 1, reviews: 0, signups: 0, boe: 0 }], teams)).toEqual([]);
+    expect(attentionRows([{ team_id: 1, reviews: 0, signups: 0, boe: 0, invite: 0 }], teams)).toEqual([]);
   });
 });

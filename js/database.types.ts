@@ -7560,6 +7560,7 @@ export type Database = {
         Args: { p_code: string; p_verifier: string }
         Returns: Json
       }
+      remove_expired_invite_links: { Args: never; Returns: number }
       remove_mplus_member: {
         Args: { p_group_id: number; p_player_id: number }
         Returns: undefined

@@ -91,19 +91,32 @@ export function useGuildOfficers(guildId: number) {
 
 async function waiting(client: Client, teamId: number) {
   const count = { count: 'exact', head: true } as const;
-  const [reviews, signups, boe] = await Promise.all([
+  const [reviews, signups, boe, invite] = await Promise.all([
     // team-read-guard: three count-only reads (head: true through the shared count const)
     client.from('self_received_requests').select('id', count).eq('team_id', teamId).eq('status', 'pending'),
     client.from('season_signups').select('id', count).eq('team_id', teamId).eq('status', 'pending'),
-    client.from('boe_items').select('id', count).eq('team_id', teamId).eq('status', 'found')
+    client.from('boe_items').select('id', count).eq('team_id', teamId).eq('status', 'found'),
+    // #2050: an expired invite link, for whoever may edit the roster.
+    // team-read-guard: count-only (head: true), and one row per team at most
+    client
+      .from('team_invite_links')
+      .select('team_id', count)
+      .eq('team_id', teamId)
+      .lt('expires_at', new Date().toISOString())
   ]);
-  const error = reviews.error ?? signups.error ?? boe.error;
+  const error = reviews.error ?? signups.error ?? boe.error ?? invite.error;
   if (error) throw error;
-  return { team_id: teamId, reviews: reviews.count ?? 0, signups: signups.count ?? 0, boe: boe.count ?? 0 };
+  return {
+    team_id: teamId,
+    reviews: reviews.count ?? 0,
+    signups: signups.count ?? 0,
+    boe: boe.count ?? 0,
+    invite: invite.count ?? 0
+  };
 }
 
 // What is waiting on the reader's officer teams: received-item reviews,
-// season signups and BoE finds with no price yet. Officers can read these for
+// season signups, BoE finds with no price yet and an expired invite link. Officers can read these for
 // their own teams only (docs/RLS.md), so the caller passes those teams.
 export function useAttention(teamIds: number[]) {
   return useSupabaseQuery<AttentionCounts>(

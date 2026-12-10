@@ -190,4 +190,45 @@ describe('team_invite_links', () => {
   });
 });
 
+// #2050: an expired link is removed 14 days after it expired, by a daily job.
+describe('remove_expired_invite_links()', () => {
+  const ago = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const links = async (q) =>
+    (await q('select team_id from public.team_invite_links where team_id in (1, 2) order by team_id')).rows.map(
+      (r) => r.team_id
+    );
+
+  it('removes a link 14 days after it expired, and keeps one reset on day 13', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await reset(asUser, OFFICER_T1, 1);
+      await reset(asUser, OFFICER_T2, 2);
+      // Team 1 expired 13 days ago, team 2 just over 14.
+      await q('update public.team_invite_links set expires_at = $1 where team_id = 1', [ago(13)]);
+      await q('update public.team_invite_links set expires_at = $1 where team_id = 2', [ago(14.01)]);
+      expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(1);
+      expect(await links(q)).toEqual([1]);
+      // Reset on day 13 with a week to run. Then move every expiry back 15 days,
+      // as if 15 days passed: the old expiry would be 28 days gone and removed,
+      // the new one is 8 days gone and stays.
+      await reset(asUser, OFFICER_T1, 1, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+      await q("update public.team_invite_links set expires_at = expires_at - interval '15 days' where team_id = 1");
+      expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(0);
+      expect(await links(q)).toEqual([1]);
+    });
+  });
+
+  it('is not callable from the app: signed out, a raider, or any officer', async () => {
+    const call = 'select public.remove_expired_invite_links()';
+    // One transaction each: a refused call aborts the one it runs in.
+    await withTxn(async ({ asAnon }) => {
+      await expect(asAnon(call)).rejects.toThrow(/permission denied/);
+    });
+    for (const uid of [RAIDER_T1, OFFICER_T1, OFFICER_T2]) {
+      await withTxn(async ({ asUser }) => {
+        await expect(asUser(uid, call)).rejects.toThrow(/permission denied/);
+      });
+    }
+  });
+});
+
 afterAll(() => pool.end());

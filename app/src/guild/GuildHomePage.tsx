@@ -221,13 +221,18 @@ function Attention({ teams }: { teams: TeamInput[] }) {
   const access = useAccess();
   const loot = usePermissionTeams('manage_loot');
   const signups = usePermissionTeams('manage_signups');
+  const roster = usePermissionTeams('edit_roster');
   const titleId = useId();
   const staffed = useMemo(
     () =>
       teams.filter(
-        (t) => access.data?.siteAdmin === true || (loot.data?.has(t.id) ?? false) || (signups.data?.has(t.id) ?? false)
+        (t) =>
+          access.data?.siteAdmin === true ||
+          (loot.data?.has(t.id) ?? false) ||
+          (signups.data?.has(t.id) ?? false) ||
+          (roster.data?.has(t.id) ?? false)
       ),
-    [teams, access.data, loot.data, signups.data]
+    [teams, access.data, loot.data, signups.data, roster.data]
   );
   const ids = useMemo(() => staffed.map((t) => t.id), [staffed]);
   const counts = useAttention(ids);
@@ -238,7 +243,9 @@ function Attention({ teams }: { teams: TeamInput[] }) {
       ? `/g/${guild.key}/t/${key}/officer/reviews`
       : kind === 'signups'
         ? `/g/${guild.key}/t/${key}/roster`
-        : `/g/${guild.key}/boe`;
+        : kind === 'invite'
+          ? `/g/${guild.key}/t/${key}/officer/settings#invite-link`
+          : `/g/${guild.key}/boe`;
 
   return (
     <section className="card guild-side-card guild-attention" aria-labelledby={titleId}>
