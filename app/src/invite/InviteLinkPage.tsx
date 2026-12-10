@@ -29,9 +29,16 @@ function expiryLabel(expiresAt: string | null): string {
   const date = new Date(expiresAt);
   const formatted = formatInstantDate(date);
   if (date.getTime() >= Date.now()) return `Expires ${formatted}`;
-  // #2050: a daily job removes it 14 days after it expired.
-  const removed = formatInstantDate(new Date(date.getTime() + 14 * 24 * 60 * 60 * 1000));
-  return `Expired ${formatted}. Removed on ${removed} unless you reset it`;
+  return `Expired ${formatted}. Removed on ${formatInstantDate(removalDate(date))} unless you reset it`;
+}
+
+// #2050: the daily job (09:30 UTC, remove-expired-invite-links) removes a link
+// on its first run after the link is 14 days past its expiry.
+export function removalDate(expiresAt: Date): Date {
+  const due = new Date(expiresAt.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const run = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 9, 30));
+  if (run.getTime() <= due.getTime()) run.setUTCDate(run.getUTCDate() + 1);
+  return run;
 }
 
 // A section of Settings > General (#1735), for whoever can edit the roster.

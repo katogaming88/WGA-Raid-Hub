@@ -8,7 +8,8 @@
 --
 -- Same effect as team_invite_link_revoke() on each row; no audit_log row, as
 -- nobody acted. Only the scheduled job calls it: no grant to any app role.
--- The local stack never fires it: seed.sql deactivates every pg_cron job.
+-- A local `supabase db reset` never fires it: seed.sql deactivates every pg_cron
+-- job. Applied on top of a restored backup without a reset, it stays active.
 
 create function public.remove_expired_invite_links()
 returns integer

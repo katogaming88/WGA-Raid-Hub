@@ -34,7 +34,8 @@ export function useResetInviteLink(teamId: number) {
       const row = result.data as { code: string; expires_at: string | null };
       return { data: { code: row.code, expiresAt: row.expires_at }, error: null };
     },
-    { key: ['reset-invite-link', teamId], refreshes: [key(teamId)] }
+    // Guild home's "Invite link expired" notice too (#2050).
+    { key: ['reset-invite-link', teamId], refreshes: [key(teamId), ['guild-attention']] }
   );
 }
 
@@ -46,6 +47,6 @@ export function useRevokeInviteLink(teamId: number) {
       const result = await client.rpc('team_invite_link_revoke', { p_team_id: teamId });
       return { data: null, error: result.error };
     },
-    { key: ['revoke-invite-link', teamId], refreshes: [key(teamId)] }
+    { key: ['revoke-invite-link', teamId], refreshes: [key(teamId), ['guild-attention']] }
   );
 }
