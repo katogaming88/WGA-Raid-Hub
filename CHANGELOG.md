@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.367.0] - 2026-12-10
+
+### Backend
+
+- The Sandbox test team gets made-up loot this season: its fake raiders and Kat's test character receive some of their wishlist items, and Loot priority has Heroic lists, so the loot pages aren't empty for testers and the video tour (#2118).
+
 ## [3.366.1] - 2026-12-10
 
 ### Project

@@ -4679,3 +4679,28 @@ Shipped: `20261210140856_expired_invite_links_removed.sql`.
 - **The officers' notice needs no new data.** Guild home's "Needs your attention" counts the team's link with `expires_at` in the past, a read that whoever has `edit_roster` already has. Site only, no Discord post (Kat, 2026-12-06).
 
 [Full discussion -> #2050](https://github.com/katogaming88/WGA-Raid-Hub/issues/2050).
+
+## #2118 -- The Sandbox gets fake loot this season
+
+Shipped: `20261210174724_sandbox_fake_loot.sql`.
+
+**By migration, as #2029 and #2031 were** (Kat, 2026-12-10). The Sandbox had wishlists but no loot, so Team home said "Items this season 0", My profile's Loot tab "Nothing received" and Loot priority "No priority lists saved". The raiders' video tour (#1697) records those pages.
+
+**Who gets loot.** Only the 20 fake raiders (realm `Sandbox`) and Kat's own Sandbox character, `Katorrí-Stormrage`, which the tour signs in as. The real testers on the Sandbox get none and are on no list.
+
+**What they get.**
+- One to four of their own BiS picks each. The count comes from a hash of the name, so the loot fairness report has a spread.
+- Heroic (`Hero` track), response `BiS`, from the boss that drops the item (`item_bosses`).
+- Awarded at 9:45 PM Eastern on one of the Sandbox's Tuesday or Thursday nights from 2026-11-10 to 2026-12-08, picked by a hash of name and item.
+- Only items a boss drops. Tier pieces (bought with tokens) and dungeon items on wishlists are left out.
+- Heroic priority lists for every boss drop that two or more of them still want, ranked in an order a hash picks. A received item takes that raider off its list.
+
+**Safe anywhere.**
+- Only We Go Again's Sandbox, so nothing is added where there is none (the local seed, CI).
+- Loot is keyed `sandbox-fake:<character>:<item>` in `dedupe_key`.
+- `on conflict do nothing`, with no target, covers both of `priority_order`'s unique keys, so a second run adds nothing.
+- The Sandbox has no Warcraft Logs guild and no RCLootCouncil imports, so nothing overwrites it.
+
+Raid progression still shows 0/10, since kills come from Warcraft Logs. Taking the loot off later is another migration.
+
+[Full discussion -> #2118](https://github.com/katogaming88/WGA-Raid-Hub/issues/2118).
