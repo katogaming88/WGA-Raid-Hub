@@ -159,8 +159,8 @@ describe('team progress', () => {
 
 describe('team cards', () => {
   const teams = [
-    { id: 1, key: 'phoenix', name: 'Phoenix' },
-    { id: 4, key: 'wrathless', name: 'Wrathless' }
+    { id: 1, key: 'phoenix', name: 'Phoenix', game: 'retail' as const },
+    { id: 4, key: 'wrathless', name: 'Wrathless', game: 'retail' as const }
   ];
   const data: TeamData = {
     settings: [
@@ -189,6 +189,26 @@ describe('team cards', () => {
       ['Wrathless', true, false, null, 1]
     ]);
     expect(cards[1]?.schedule).toBe('No raid nights set');
+    expect(cards[1]?.progress).toBeNull();
+  });
+
+  it('shows no progress on a team that is not retail (#2049), and keeps it on a retail one', () => {
+    const wholeRaid = {
+      name: 'Hall',
+      isMiniRaid: false,
+      wclZoneId: 1,
+      bosses: [{ name: 'Warden of Ash', wclEncounterId: 101 }]
+    };
+    const withRaid: TeamData = {
+      ...data,
+      settings: [
+        { team_id: 1, logs: null, raids: [wholeRaid] },
+        { team_id: 4, logs: null, raids: [wholeRaid] }
+      ]
+    };
+    const both = [teams[0]!, { ...teams[1]!, game: 'forever' as const }];
+    const cards = teamCards(both, withRaid, new Set(), new Date(2026, 4, 13));
+    expect(cards[0]?.progress?.text).toBe('0/1 Heroic');
     expect(cards[1]?.progress).toBeNull();
   });
 });
@@ -228,8 +248,8 @@ describe('guild officers', () => {
 
 describe('needs your attention', () => {
   const teams = [
-    { id: 1, key: 'phoenix', name: 'Phoenix' },
-    { id: 2, key: 'hellfire', name: 'Hellfire Rollers' }
+    { id: 1, key: 'phoenix', name: 'Phoenix', game: 'retail' as const },
+    { id: 2, key: 'hellfire', name: 'Hellfire Rollers', game: 'retail' as const }
   ];
 
   it('lists only what is waiting, with the teams it waits on', () => {

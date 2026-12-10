@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.365.0] - 2026-12-10
+
+### Project
+
+- Guild home (#2049): a team that is not retail, such as We Go Forever, no longer shows "0/10 Heroic" and a row of boss dots on its card. The rest of the card stays, and retail teams are unchanged.
+
 ## [3.364.0] - 2026-12-09
 
 ### Project
