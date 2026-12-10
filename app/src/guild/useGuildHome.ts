@@ -92,11 +92,12 @@ export function useGuildOfficers(guildId: number) {
 async function waiting(client: Client, teamId: number) {
   const count = { count: 'exact', head: true } as const;
   const [reviews, signups, boe, invite] = await Promise.all([
-    // team-read-guard: four count-only reads (head: true through the shared count const)
+    // team-read-guard: three count-only reads (head: true through the shared count const)
     client.from('self_received_requests').select('id', count).eq('team_id', teamId).eq('status', 'pending'),
     client.from('season_signups').select('id', count).eq('team_id', teamId).eq('status', 'pending'),
     client.from('boe_items').select('id', count).eq('team_id', teamId).eq('status', 'found'),
     // #2050: an expired invite link, for whoever may edit the roster.
+    // team-read-guard: count-only (head: true), and one row per team at most
     client
       .from('team_invite_links')
       .select('team_id', count)
