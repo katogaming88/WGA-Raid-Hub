@@ -48,7 +48,7 @@ export function summary(list: MyRecruit[], today = easternToday()): string {
   return `${thisMonth} this month \u00b7 ${joined} joined`;
 }
 
-// A recruiter's links: one per team, then the guild's page ("Not sure yet").
+// A recruiter's links: one per team, then the guild's page ("Any team (guild page)").
 // The code rides in ?from=, the same one on every link.
 export type Link = { label: string; url: string };
 
@@ -56,6 +56,6 @@ export function links(origin: string, guildKey: string, code: string, teams: { n
   const from = `?from=${code}`;
   return [
     ...teams.map((t) => ({ label: t.name, url: `${origin}/g/${guildKey}/apply/${t.slug}${from}` })),
-    { label: 'Not sure yet', url: `${origin}/g/${guildKey}/apply${from}` }
+    { label: 'Any team (guild page)', url: `${origin}/g/${guildKey}/apply${from}` }
   ];
 }

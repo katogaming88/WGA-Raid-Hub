@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.366.1] - 2026-12-10
+
+### Project
+
+- New app: My recruits' "Not sure yet" link is now "Any team (guild page)", and the line under the list and the Help guide say it is for someone who hasn't picked a team (#2111).
+
 ## [3.366.0] - 2026-12-10
 
 ### Backend
