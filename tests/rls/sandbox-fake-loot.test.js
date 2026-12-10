@@ -29,7 +29,13 @@ async function sandbox(q, guildId) {
     items.push(id);
   }
   const players = {};
-  for (const name of ['Onefake-Sandbox', 'Twofake-Sandbox', 'Threefake-Sandbox', 'Katorrí-Stormrage', 'Realtester-Dalaran']) {
+  for (const name of [
+    'Onefake-Sandbox',
+    'Twofake-Sandbox',
+    'Threefake-Sandbox',
+    'Katorrí-Stormrage',
+    'Realtester-Dalaran'
+  ]) {
     players[name] = (
       await q('insert into public.players (team_id, name_realm) values ($1, $2) returning id', [team, name])
     ).rows[0].id;
@@ -47,8 +53,12 @@ const loot = async (q, team) =>
   (await q('select player_id, item_id, track, response, boss, season from public.rclc_loot where team_id = $1', [team]))
     .rows;
 const ranks = async (q, team) =>
-  (await q('select item_id, rank, player_id, track from public.priority_order where team_id = $1 order by item_id, rank', [team]))
-    .rows;
+  (
+    await q(
+      'select item_id, rank, player_id, track from public.priority_order where team_id = $1 order by item_id, rank',
+      [team]
+    )
+  ).rows;
 
 describe('the Sandbox fake loot', () => {
   it('gives the fake raiders and Kat boss drops they wished for, and ranks who still wants each', async () => {
