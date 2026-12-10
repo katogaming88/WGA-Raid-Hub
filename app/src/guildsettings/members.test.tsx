@@ -81,15 +81,26 @@ function signedIn(opts: { me: 1 | 2 | 3; refuse?: string }): FakeHandlers {
   };
 }
 
+// Opens the settings icon beside a person's name.
+async function openPerson(name: string) {
+  await userEvent.click(await screen.findByRole('button', { name: `Change ${name}` }));
+  return screen.getByRole('menu');
+}
+
+// The hover text on a person's name.
+const tipOf = (name: string) => screen.getByText(name, { selector: '.guildsettings-name' }).dataset['tip'];
+
 describe('the Members tab', () => {
-  it('lists everyone with their rank, and has its own tab', async () => {
+  it('lists everyone under their guild rank, and has its own tab', async () => {
     renderApp('/g/wga/settings/members', signedIn({ me: 1 }));
-    const rex = (await screen.findByText('Rex', { selector: '.guildsettings-name' })).closest('tr')!;
-    expect(within(rex).getByText('Admin')).toBeInTheDocument();
-    expect(within(rex).getByText('Hellfire Rollers')).toBeInTheDocument();
-    expect(within(rex).getByText('Never')).toBeInTheDocument();
+    const admins = await screen.findByRole('region', { name: 'Admin' });
+    expect(within(admins).getByText('Rex', { selector: '.guildsettings-name' })).toBeInTheDocument();
+    expect(within(admins).getByText(/Hellfire Rollers/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Members' })).toHaveAttribute('aria-current', 'page');
     expect(screen.getByText('(you)')).toBeInTheDocument();
+    // A team rank shows only above Raider.
+    expect(screen.getByText('Phoenix (Team Owner)')).toBeInTheDocument();
+    expect(tipOf('Rex')).toBe('Never signed in');
   });
 
   it('is closed to someone with no guild rank', async () => {
@@ -99,21 +110,21 @@ describe('the Members tab', () => {
 
   it('lets the Owner promote and demote', async () => {
     const { client } = renderApp('/g/wga/settings/members', signedIn({ me: 1 }));
-    await userEvent.selectOptions(await screen.findByLabelText('Guild rank for Mira'), 'Team Lead');
+    const mira = await openPerson('Mira');
+    expect(within(mira).queryByRole('menuitem', { name: 'Make Member' })).toBeNull();
+    await userEvent.click(within(mira).getByRole('menuitem', { name: 'Make Team Lead' }));
     await waitFor(() =>
       expect(client.rpcs).toContainEqual(['set_guild_rank', { p_guild_id: 1, p_person_id: 3, p_rank: 'team_lead' }])
     );
   });
 
-  it('switches a recruiter on and off, beside the rank', async () => {
+  it('switches a recruiter on and off', async () => {
     const { client } = renderApp('/g/wga/settings/members', signedIn({ me: 2 }));
-    const rex = await screen.findByLabelText('Recruiter for Rex');
-    await waitFor(() => expect(rex).toHaveValue('on'));
-    await userEvent.selectOptions(rex, 'Off');
+    await screen.findByText(/· Recruiter/);
+    await userEvent.click(within(await openPerson('Rex')).getByRole('menuitem', { name: 'Remove as recruiter' }));
     await waitFor(() =>
       expect(client.rpcs).toContainEqual(['set_guild_recruiter', { p_guild_id: 1, p_person_id: 2, p_on: false }])
     );
-    expect(screen.getByLabelText('Recruiter for Mira')).toHaveValue('off');
   });
 
   it('searches by name or character, and filters by guild rank', async () => {
@@ -128,14 +139,12 @@ describe('the Members tab', () => {
     expect(screen.queryByText('Rex', { selector: '.guildsettings-name' })).not.toBeInTheDocument();
   });
 
-  it('names people by BattleTag, with the Discord name and main underneath, and finds them by any of the three', async () => {
+  it('names people by BattleTag, with the Discord name and main on hover, and finds them by any of the three', async () => {
     renderApp('/g/wga/settings/members', signedIn({ me: 1 }));
-    const kato = await screen.findByText('Kato#1499', { selector: '.guildsettings-name' });
-    expect(within(kato.closest('td')!).getByText('Katorri · Katorri-Stormrage')).toBeInTheDocument();
-    // No Battle.net: the Discord name, nothing underneath. No login at all: their Name.
-    expect(
-      within(screen.getByText('Rex', { selector: '.guildsettings-name' }).closest('td')!).queryByText(/·/)
-    ).toBeNull();
+    await screen.findByText('Kato#1499', { selector: '.guildsettings-name' });
+    expect(tipOf('Kato#1499')).toMatch(/^Katorri · Katorri-Stormrage · /);
+    // No Battle.net: the Discord name, nothing more. No login at all: their Name.
+    expect(tipOf('Rex')).toBe('Never signed in');
     expect(screen.getByText('Mira', { selector: '.guildsettings-name' })).toBeInTheDocument();
     for (const term of ['kato#', 'katorri', 'katorri-storm']) {
       await userEvent.clear(screen.getByLabelText('Search'));
@@ -152,27 +161,34 @@ describe('the Members tab', () => {
     expect(memberName({ ...bare, main: null })).toBe('Unnamed');
   });
 
-  it('shows an Admin the list but no way to change it', async () => {
+  it('shows an Admin the list but no way to change ranks', async () => {
     renderApp('/g/wga/settings/members', signedIn({ me: 2 }));
     await screen.findByText('Mira', { selector: '.guildsettings-name' });
     expect(screen.queryByRole('button', { name: /Hand over/ })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText(/Guild rank for/)).not.toBeInTheDocument();
+    // The settings icon holds only the Recruiter switch for them.
+    const mira = await openPerson('Mira');
+    expect(
+      within(mira)
+        .getAllByRole('menuitem')
+        .map((i) => i.textContent)
+    ).toEqual(['Make recruiter']);
   });
 
   it('says why when the database refuses a change', async () => {
     renderApp('/g/wga/settings/members', signedIn({ me: 1, refuse: 'Only the guild Owner can do that.' }));
-    await userEvent.selectOptions(await screen.findByLabelText('Guild rank for Mira'), 'Admin');
+    await userEvent.click(within(await openPerson('Mira')).getByRole('menuitem', { name: 'Make Admin' }));
     expect(await screen.findAllByText(/Only the guild Owner can do that/)).not.toHaveLength(0);
   });
 });
 
 describe('handing over ownership', () => {
-  it("asks for the new Owner's name typed in before it sends anything", async () => {
+  it('picks the new Owner and asks for their name typed in before it sends anything', async () => {
     const { client } = renderApp('/g/wga/settings/members', signedIn({ me: 1 }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Hand over ownership to Rex' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Hand over ownership…' }));
     const dialog = screen.getByRole('dialog');
     const confirm = within(dialog).getByRole('button', { name: 'Hand over ownership' });
     expect(confirm).toBeDisabled();
+    await userEvent.selectOptions(within(dialog).getByLabelText('New Owner'), 'Rex');
     await userEvent.type(within(dialog).getByLabelText('Type Rex to confirm'), 'rex');
     expect(confirm).toBeEnabled();
     await userEvent.click(confirm);

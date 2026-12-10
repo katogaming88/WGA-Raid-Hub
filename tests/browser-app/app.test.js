@@ -1682,7 +1682,7 @@ const GUILD_SETTINGS = {
 const GUILD_MEMBERS = {
   ...GUILD_SETTINGS,
   path: '/g/wga/settings/members',
-  sentinel: 'main .members-table tbody tr',
+  sentinel: 'main .members-dir li',
   rpc: {
     guild_members: [
       {
@@ -2140,9 +2140,15 @@ const STATES = [
   { label: 'guild settings, members, light', ...GUILD_MEMBERS, colorScheme: 'light' },
   { label: 'guild settings, members, on a phone', ...GUILD_MEMBERS, viewport: NARROW },
   {
+    label: "guild settings, a member's settings menu",
+    ...GUILD_MEMBERS,
+    click: '.members-person:has-text("Mira") .icon-button',
+    afterClick: '[role=menu]'
+  },
+  {
     label: 'guild settings, hand over ownership dialog',
     ...GUILD_MEMBERS,
-    click: 'role=button[name="Hand over ownership to Rex"]',
+    click: 'role=button[name="Hand over ownership…"]',
     afterClick: '[role=dialog]'
   },
   { label: 'guild settings, rank permissions', ...GUILD_GRID },
@@ -3368,9 +3374,9 @@ const HELP_SHOT_STATES = {
     state: GUILD_MEMBERS,
     markers: [
       'main .report-tabs >> role=link[name="Members"]',
-      '.members-table tbody tr:has-text("Mira") td >> nth=0',
-      'role=combobox[name="Guild rank for Mira"]',
-      'role=button[name="Hand over ownership to Rex"]'
+      '.members-person:has-text("Mira") .icon-button',
+      null,
+      'role=button[name="Hand over ownership…"]'
     ]
   },
   attendance: {
@@ -3428,11 +3434,11 @@ const HELP_POPUP_SHOTS = {
   'guild-members': {
     state: {
       ...GUILD_MEMBERS,
-      click: 'role=button[name="Hand over ownership to Rex"]',
-      afterClick: '[role="dialog"]'
+      click: '.members-person:has-text("Mira") .icon-button',
+      afterClick: '[role="menu"]'
     },
-    markers: [null, null, null, '[role="dialog"] input'],
-    frame: '.dialog',
+    markers: [null, null, '[role="menu"] [role="menuitem"] >> nth=0', null],
+    frame: '[role="menu"]',
     viewport: { width: 1000, height: 900 }
   },
   received: {

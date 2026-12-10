@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.364.0] - 2026-12-09
+
+### Project
+
+- Guild settings > Members is calmer (#2083): names sit in columns under each guild rank, with their teams in small text underneath (a team rank only when it is above Raider). Each person has their own box. Pointing at a name shows their Discord name, main and last sign-in, and a settings icon at the right of the box holds the Owner's rank changes and the Recruiter switch. Hand over ownership is one button at the bottom, where the Owner picks the new Owner. Every name shows at once; there is no Show all.
+
 ## [3.363.0] - 2026-12-09
 
 ### Backend
