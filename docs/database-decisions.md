@@ -4679,3 +4679,32 @@ Shipped: `20261210140856_expired_invite_links_removed.sql`.
 - **The officers' notice needs no new data.** Guild home's "Needs your attention" counts the team's link with `expires_at` in the past, a read that whoever has `edit_roster` already has. Site only, no Discord post (Kat, 2026-12-06).
 
 [Full discussion -> #2050](https://github.com/katogaming88/WGA-Raid-Hub/issues/2050).
+
+## #2118 -- The Sandbox gets fake loot this season
+
+Shipped: `20261210174724_sandbox_fake_loot.sql`.
+
+**By migration, as #2029 and #2031 were** (Kat, 2026-12-10). The Sandbox had wishlists but no loot, so Team home said "Items this season 0", My profile's Loot tab "Nothing received" and Loot priority "No priority lists saved". The raiders' video tour (#1697) records those pages.
+
+**Who gets loot.** Only the 20 fake raiders (realm `Sandbox`) and Kat's own Sandbox character, `Katorrí-Stormrage`, which the tour signs in as. The real testers on the Sandbox get none and are on no list.
+
+**What they get** (Kat, 2026-12-10: Heroic and Mythic, and more than BiS).
+- **Nights:** awarded at 9:45 PM Eastern on the Sandbox's raid nights from 2026-11-10 to 2026-12-08. Tuesdays are Heroic (`Hero` track) and Thursdays Mythic (`Myth`), as its schedule has them.
+- **BiS:** one to four of their own BiS picks that a boss drops (`item_bosses`), response `BiS`. Tier pieces (bought with tokens) and dungeon items on wishlists are left out.
+- **Other drops:** zero to two boss drops of their armor type from this season's raid that aren't on their wishlist, response `Upgrade` or `OS/M+`. `OS/M+` is the response the off-spec rule knows; `Offspec/Greed` matches no rule.
+- **Picked by hash:** a hash of name and item picks which items, how many and which night. The counts differ from raider to raider, so the loot fairness report has a spread.
+- **Priority lists, Heroic and Mythic:** every boss drop two or more of them still want on that track gets a list, ranked in an order a hash picks.
+  - A wish is any status but pass, as the priority generator lists them (fresh review on PR #2119).
+  - A received or worn copy counts as owned, as the generator counts it. Any copy takes a raider off the item's Heroic list; only a Mythic one takes them off the Mythic list. One gap: the generator treats a worn Mythic copy below 9/6 of a `drops_myth_top` item as Heroic, and this migration doesn't.
+  - A wish in two slots (a ring or trinket) counts once (CodeRabbit on PR #2119).
+  - **The lists read as out of date on the current site.** The order is a hash, not the generator's, since `generate_priority_order()` needs a signed-in officer. `check_priority_order_drift()` therefore flags most Sandbox lists, and Sandbox officers see the warning badge until they regenerate a list.
+
+**Safe anywhere.**
+- Only We Go Again's Sandbox, so nothing is added where there is none (the local seed, CI).
+- Loot is keyed `sandbox-fake:<character>:<item>` in `dedupe_key`.
+- `on conflict do nothing`, with no target, covers both of `priority_order`'s unique keys, so a second run adds nothing.
+- The Sandbox has no Warcraft Logs guild and no RCLootCouncil imports, so nothing overwrites it.
+
+Raid progression still shows 0/10, since kills come from Warcraft Logs. Taking the loot off later is another migration.
+
+[Full discussion -> #2118](https://github.com/katogaming88/WGA-Raid-Hub/issues/2118).
