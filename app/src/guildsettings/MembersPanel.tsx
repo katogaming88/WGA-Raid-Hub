@@ -6,7 +6,7 @@ import { TipArea } from '../components/Tooltip';
 import { useStatus } from '../components/Status';
 import { useAddress } from '../data/address';
 import { usePageCan } from '../auth/access';
-import { formatInstantDate } from '../lib/dates';
+import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import {
   RANK_LABELS,
@@ -35,9 +35,12 @@ function counts(rows: GuildMember[]): string {
   }).join(', ');
 }
 
-// Hover text on a name: BattleTag's Discord name and main, and last sign-in.
+// Hover text on a name: BattleTag's Discord name and main, and last sign-in
+// with the time-zone note every date shown needs.
 function tipFor(m: GuildMember): string {
-  const seen = m.last_sign_in ? `Last signed in ${formatInstantDate(m.last_sign_in)}` : 'Never signed in';
+  const seen = m.last_sign_in
+    ? `Last signed in ${formatInstantDate(m.last_sign_in)}. ${localTimeZoneNote()}`
+    : 'Never signed in';
   return [memberDetail(m), seen].filter(Boolean).join(' · ');
 }
 
