@@ -129,7 +129,7 @@ export const GUIDES: Guide[] = [
       'If the guild made you a recruiter, My recruits under You gives you your own links to send, shows who applied through them and lets you leave a note for the officers.',
     place: { label: 'My recruits', to: (b) => `${b.guild}/me/recruits` },
     steps: [
-      'Open My recruits under You in the sidebar. It only shows for people the guild has made recruiters; an Owner or Admin switches that on in the Recruiter column of the Members tab.',
+      'Open My recruits under You in the sidebar. It only shows for people the guild has made recruiters; an Owner or Admin switches that on from their name on the Members tab.',
       'Your links has one link for each team taking applications, and Not sure yet, which opens the guild page with every team. Choose Copy beside one and send it. Whoever applies through it is credited to you, whichever team they pick.',
       'People you sent lists each person who applied through your link: their spec, team, when they applied and where it is at. Waiting on officers means the officers owe them a reply. The line above says how many applied this month and how many joined.',
       'Choose Add a note under someone to tell their team’s officers what you learned, then Save note. It shows on their application and in their ticket card. The officers see your notes; the applicant never does.'
@@ -177,15 +177,14 @@ export const GUIDES: Guide[] = [
     quick:
       'The Members tab of Guild settings lists everyone in the guild, with a search box and a rank filter. The Owner changes ranks and hands the guild over.',
     place: { label: 'Members', to: (b) => `${b.guild}/settings/members` },
-    picture:
-      'The Members tab of Guild settings, with a Member’s name, the box that sets their rank and Hand over ownership marked.',
-    popup: 'The Hand over ownership pop-up, with the box for the new Owner’s name marked.',
+    picture: 'The Members tab of Guild settings, with a Member’s name and Hand over ownership marked.',
+    popup: 'A member’s window, with the box that sets their rank marked.',
     marked: [1, 2, 3, 4],
     steps: [
       'Open Guild settings, under Guild in the sidebar, then the Members tab. The Owner and Admins can open it.',
-      'Everyone in the guild is listed with their rank (Owner, Admin, Team Lead or Member), their teams and when they last signed in. Anyone on a team is a Member until the Owner promotes them. The first 25 show; choose Show all for the rest.',
-      'To find someone, type part of their name or a character name into Search, or pick a rank under Guild rank. The Owner changes a person’s rank with the box in their row. Admins help run the guild; Team Leads can start teams of their own. Admins see the list but cannot change ranks. Owners and Admins also have a Recruiter column: set it to On to make someone a recruiter, who then gets My recruits and their own links.',
-      'To give the guild to someone else, the Owner chooses Hand over ownership beside them and types their name to confirm. They become the Owner and you become an Admin; only the new Owner can undo it.'
+      'Everyone in the guild is listed under their rank (Owner, Admin, Team Lead or Member) with their teams. Anyone on a team is a Member until the Owner promotes them. To find someone, type part of their name or a character name into Search, or pick a rank under Guild rank. Choose a name to open their window: their Discord name and main, their teams and when they last signed in.',
+      'In that window the Owner changes their rank with Guild rank. Admins help run the guild; Team Leads can start teams of their own. Admins see the window but cannot change ranks. Owners and Admins also have Recruiter: set it to On to make someone a recruiter, who then gets My recruits and their own links.',
+      'To give the guild to someone else, the Owner chooses Hand over ownership at the bottom of the list, picks the new Owner and types their name to confirm. They become the Owner and you become an Admin; only the new Owner can undo it.'
     ]
   },
   {

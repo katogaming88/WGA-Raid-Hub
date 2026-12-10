@@ -46,7 +46,8 @@
   gap: 6px;
 }
 
-/* The Members table (#1650): about 100 people, so a table with search. */
+/* The Members directory (#1650, #2083): names in columns under each guild
+   rank, one column on a phone. */
 .members-controls {
   display: flex;
   flex-wrap: wrap;
@@ -66,36 +67,39 @@
   min-width: 0;
 }
 
-.members-table-wrap {
-  position: relative; /* holds the visually hidden labels inside the scroll */
+.members-group-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.members-dir {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-1) var(--space-3);
+}
+
+.members-person {
+  all: unset;
+  box-sizing: border-box;
+  display: inline-block;
   max-width: 100%;
-  overflow-x: auto;
+  padding: var(--space-1) var(--space-2);
+  margin-left: calc(-1 * var(--space-2));
+  border-radius: 6px;
+  cursor: pointer;
 }
 
-.members-table {
-  width: 100%;
-  min-width: 720px;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
+.members-person:hover {
+  background: var(--hover);
 }
 
-.members-table th {
-  text-align: left;
-  color: var(--text-muted);
-  font-weight: 500;
-  padding: var(--space-1) var(--space-2) var(--space-1) 0;
-  border-bottom: 1px solid var(--border);
-  white-space: nowrap;
-}
-
-.members-table td {
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
-  border-bottom: 1px solid var(--border);
-  vertical-align: middle;
-}
-
-.members-rank {
-  width: auto;
+.members-person:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .members-teams {
@@ -104,9 +108,31 @@
   padding: 0;
 }
 
-.members-empty,
-.members-foot {
+.members-empty {
   margin: var(--space-2) 0 0;
+}
+
+.members-ownership {
+  margin-top: var(--space-4);
+}
+
+.members-dialog-detail {
+  margin-top: 0;
+}
+
+.members-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.members-facts dt {
+  color: var(--text-muted);
+}
+
+.members-facts dd {
+  margin: 0;
 }
 
 /* The rank permissions grid (#1652). Fits a phone without sideways scrolling:
@@ -185,7 +211,7 @@
   }
 }
 
-/* #2082: the Discord name and main under a member's BattleTag. */
+/* #2082, #2083: the line under a member's name. */
 .members-detail {
   display: block;
   font-size: var(--text-sm);
