@@ -76,15 +76,13 @@ describe('guild_members', () => {
          values ($1, $2, '{"custom_claims":{"battletag":"Kato#1234"}}'::jsonb, 'custom:battlenet', now(), now())`,
         [`bnet-${RAIDER_T1}`, RAIDER_T1]
       );
-      await q("update public.team_members set name_realm = 'Katorri-Stormrage' where team_id = 1 and person_id = $1", [
-        raider
-      ]);
-      expect(await row()).toMatchObject({ battletag: 'Kato#1234', discord_name: 'kato', main: 'Katorri-Stormrage' });
-      // A claimed character links the roster row and leaves name_realm empty; it is the main then.
       const member = (await q('select id from public.team_members where team_id = 1 and person_id = $1', [raider]))
         .rows[0].id;
-      await q('update public.team_members set name_realm = null where id = $1', [member]);
+      // No roster character linked: the legacy name_realm is the main.
       await q('update public.players set team_member_id = null where team_member_id = $1', [member]);
+      await q("update public.team_members set name_realm = 'Oldmain-Stormrage' where id = $1", [member]);
+      expect(await row()).toMatchObject({ battletag: 'Kato#1234', discord_name: 'kato', main: 'Oldmain-Stormrage' });
+      // A linked roster character wins over a stale name_realm.
       const claimed = (
         await q(
           `update public.players set team_member_id = $1
@@ -94,6 +92,7 @@ describe('guild_members', () => {
           [member]
         )
       ).rows[0].name_realm;
+      expect(claimed).not.toBe('Oldmain-Stormrage');
       expect((await row()).main).toBe(claimed);
       // A main on an archived team is not theirs here any more.
       await q('update public.teams set archived_at = now() where id = 1');

@@ -95,12 +95,14 @@ begin
       where i.user_id = pe.auth_user_id and i.provider = 'discord'
       order by i.created_at desc
       limit 1),
-    -- The main the member set, else the roster character they claimed:
-    -- claim_character() links players.team_member_id and leaves name_realm empty.
-    (select coalesce(min(m.name_realm), min(p.name_realm))
+    -- The roster character linked to the membership, the way every current
+    -- join records it, else the legacy imported team_members.name_realm,
+    -- which nothing writes any more and can name an older character.
+    (select coalesce(min(p.name_realm), min(m.name_realm))
        from team_members m
        join teams t on t.id = m.team_id
-       left join players p on p.team_member_id = m.id and p.archived_at is null
+       left join players p on p.team_member_id = m.id and p.team_id = m.team_id
+                          and p.archived_at is null
       where m.person_id = pe.id and t.guild_id = p_guild_id and m.archived_at is null
         and t.archived_at is null)
     from members s
