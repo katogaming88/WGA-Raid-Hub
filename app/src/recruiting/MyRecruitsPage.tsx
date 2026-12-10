@@ -75,8 +75,8 @@ function Links({ guildKey, code, teams }: { guildKey: string; code: string; team
         ))}
       </ul>
       <p className="text-dim rcs-small">
-        &ldquo;Not sure yet&rdquo; opens the guild&rsquo;s page with every team. You stay attached whichever team they
-        pick.
+        &ldquo;Any team&rdquo; is for someone who hasn&rsquo;t picked a team: it opens the guild&rsquo;s page with every
+        team. You stay attached whichever team they pick.
       </p>
     </section>
   );

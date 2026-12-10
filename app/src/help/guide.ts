@@ -130,7 +130,7 @@ export const GUIDES: Guide[] = [
     place: { label: 'My recruits', to: (b) => `${b.guild}/me/recruits` },
     steps: [
       'Open My recruits under You in the sidebar. It only shows for people the guild has made recruiters; an Owner or Admin switches that on with the settings icon beside their name on the Members tab.',
-      'Your links has one link for each team taking applications, and Not sure yet, which opens the guild page with every team. Choose Copy beside one and send it. Whoever applies through it is credited to you, whichever team they pick.',
+      'Your links has one link for each team taking applications, and Any team (guild page), for someone who hasn’t picked a team: it opens the guild page with every team. Choose Copy beside one and send it. Whoever applies through it is credited to you, whichever team they pick.',
       'People you sent lists each person who applied through your link: their spec, team, when they applied and where it is at. Waiting on officers means the officers owe them a reply. The line above says how many applied this month and how many joined.',
       'Choose Add a note under someone to tell their team’s officers what you learned, then Save note. It shows on their application and in their ticket card. The officers see your notes; the applicant never does.'
     ]

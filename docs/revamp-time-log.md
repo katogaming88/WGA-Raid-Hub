@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 112 h 25 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 115 h 0 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **288 h 4 m** |             |
+| **All revamp work**                | **290 h 39 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 15 h 46 m | ~12 h 40 m |
+| The guild test | Phase 2 | 18 h 21 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1133,6 +1133,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 1:05-1:30 PM | #2083 changes from Kat's review: a settings icon beside each name in place of the person window (rank and Recruiter picks in its menu, BattleTag and last sign-in on hover), a box per person with the icon at its right; tests, help guide and both pictures, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2083) | 25 m | build, Kat picks | 250,000 | Tokens estimated |
 | 1:50-2:05 PM | #2049: Guild home skips progress and boss dots for a team that is not retail; app test for both, stamp 3.365.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2049) | 15 m | build | 120,000 | Tokens estimated |
 | 2:30-3:15 PM | #2050: an expired invite link is removed after 14 days by a daily pg_cron job (remove_expired_invite_links()); Guild home's Needs your attention shows "Invite link expired" to roster editors; the Invite link section gives the removal date; rls and app tests, decision log, RLS doc, stamp 3.366.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2050) | 45 m | build | 400,000 | Tokens estimated |
+| 3:15-3:50 PM | #2050 finished: CodeRabbit's review, the fresh-agent migration review and its fixes (the notice clears at once on reset, the removal date follows the job's real run, RLS doc wording, a time-zone-proof test), CI's browser timeouts (the test harness answers the invite-link read), screenshots into the PR, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / The guild test (#2050) | 35 m | review | 300,000 | Times and tokens estimated |
+| 3:50-5:35 PM | sync #21 (Sync repo): each release attaches a download and the README opens with install steps (Sync PR #22); Kat asked for the download on our site, so the file name stays fixed for a latest-version link and #2116 was filed (Help section plus an Officer Settings link, Kat picked both); 0.3.0 shipped no download because the release job read a missing PR and failed, fixed with the app as one exe with its fonts built in (Sync #23, PR #24, Kat picked a single exe over an installer); 0.4.0 checked with its exe; Kat's three warning screenshots marked and added to the README (PR #26); Sync #27 filed for an installer later | Phase 2: Before the new site goes live / The guild test (sync #21) | 1 h 45 m | build, Kat decisions | 700,000 | Times and tokens estimated |
+| 5:35-5:50 PM | #2111: My recruits' "Not sure yet" link is "Any team (guild page)", the line under the list and the Help guide say who it is for; app tests, stamp, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2111) | 15 m | build | 80,000 | Tokens estimated; review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -101,7 +101,7 @@ describe('the rules behind the page', () => {
   it('builds one link per team, then the guild page, all with the same code', () => {
     expect(links('https://x.test', 'wga', 'r8t2r8t2', [{ name: 'Phoenix', slug: 'phoenix' }])).toEqual([
       { label: 'Phoenix', url: 'https://x.test/g/wga/apply/phoenix?from=r8t2r8t2' },
-      { label: 'Not sure yet', url: 'https://x.test/g/wga/apply?from=r8t2r8t2' }
+      { label: 'Any team (guild page)', url: 'https://x.test/g/wga/apply?from=r8t2r8t2' }
     ]);
   });
 
@@ -130,7 +130,7 @@ describe('My recruits', () => {
     expect(screen.getByLabelText('Sandbox link')).toHaveValue(
       `${window.location.origin}/g/wga/apply/sandbox?from=r8t2r8t2`
     );
-    expect(screen.getByLabelText('Not sure yet link')).toHaveValue(
+    expect(screen.getByLabelText('Any team (guild page) link')).toHaveValue(
       `${window.location.origin}/g/wga/apply?from=r8t2r8t2`
     );
     await userEvent.click(screen.getByRole('button', { name: /Copys*Phoenix link/ }));
