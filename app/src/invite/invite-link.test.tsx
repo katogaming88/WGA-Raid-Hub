@@ -58,6 +58,16 @@ describe('the Invite link page', () => {
     expect(await screen.findByRole('button', { name: 'Copied' })).toBeInTheDocument();
   });
 
+  it('says when an expired link will be removed (#2050)', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/officer/invite',
+      handlers({ code: 'phoenix-abc123', expires_at: '2026-12-01T17:00:00Z' })
+    );
+    expect(
+      await screen.findByText(/Expired Dec 1, 2026\. Removed on Dec 15, 2026 unless you reset it/)
+    ).toBeInTheDocument();
+  });
+
   it('resets the link with the chosen expiry', async () => {
     const user = userEvent.setup();
     const seen: Record<string, unknown>[] = [];

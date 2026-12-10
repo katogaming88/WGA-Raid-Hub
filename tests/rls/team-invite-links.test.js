@@ -190,4 +190,37 @@ describe('team_invite_links', () => {
   });
 });
 
+// #2050: an expired link is removed 14 days after it expired, by a daily job.
+describe('remove_expired_invite_links()', () => {
+  const ago = (days) => new Date(Date.now() - days * 24 * 60 * 60 * 1000).toISOString();
+  const links = async (q) =>
+    (await q('select team_id from public.team_invite_links where team_id in (1, 2) order by team_id')).rows.map(
+      (r) => r.team_id
+    );
+
+  it('removes a link 14 days after it expired, and keeps one reset on day 13', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await reset(asUser, OFFICER_T1, 1);
+      await reset(asUser, OFFICER_T2, 2);
+      // Team 1 expired 13 days ago, team 2 just over 14.
+      await q('update public.team_invite_links set expires_at = $1 where team_id = 1', [ago(13)]);
+      await q('update public.team_invite_links set expires_at = $1 where team_id = 2', [ago(14.01)]);
+      expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(1);
+      expect(await links(q)).toEqual([1]);
+      // Reset on day 13: a new expiry ahead, so a day later it stays.
+      await reset(asUser, OFFICER_T1, 1, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+      expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(0);
+      expect(await links(q)).toEqual([1]);
+    });
+  });
+
+  it('is not callable from the app', async () => {
+    await withTxn(async ({ asUser }) => {
+      await expect(asUser(OFFICER_T1, 'select public.remove_expired_invite_links()')).rejects.toThrow(
+        /permission denied/
+      );
+    });
+  });
+});
+
 afterAll(() => pool.end());

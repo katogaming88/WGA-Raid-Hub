@@ -28,7 +28,10 @@ function expiryLabel(expiresAt: string | null): string {
   if (!expiresAt) return 'No expiry';
   const date = new Date(expiresAt);
   const formatted = formatInstantDate(date);
-  return date.getTime() < Date.now() ? `Expired ${formatted}` : `Expires ${formatted}`;
+  if (date.getTime() >= Date.now()) return `Expires ${formatted}`;
+  // #2050: a daily job removes it 14 days after it expired.
+  const removed = formatInstantDate(new Date(date.getTime() + 14 * 24 * 60 * 60 * 1000));
+  return `Expired ${formatted}. Removed on ${removed} unless you reset it`;
 }
 
 // A section of Settings > General (#1735), for whoever can edit the roster.

@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.366.0] - 2026-12-10
+
+### Backend
+
+- An expired team invite link is removed 14 days after it expired, by a daily job (#2050). Resetting it before then keeps it.
+
+### Project
+
+- New app: Guild home's "Needs your attention" shows "Invite link expired" to whoever can edit the team's roster, with a link to the team's General settings (#2050). The Invite link section says when an expired link will be removed: "Expired Dec 1. Removed on Dec 15 unless you reset it."
+
 ## [3.365.0] - 2026-12-10
 
 ### Project
