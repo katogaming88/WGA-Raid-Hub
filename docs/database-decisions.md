@@ -4688,12 +4688,14 @@ Shipped: `20261210174724_sandbox_fake_loot.sql`.
 
 **Who gets loot.** Only the 20 fake raiders (realm `Sandbox`) and Kat's own Sandbox character, `Katorrí-Stormrage`, which the tour signs in as. The real testers on the Sandbox get none and are on no list.
 
-**What they get.**
-- One to four of their own BiS picks each. The count comes from a hash of the name, so the loot fairness report has a spread.
-- Heroic (`Hero` track), response `BiS`, from the boss that drops the item (`item_bosses`).
-- Awarded at 9:45 PM Eastern on one of the Sandbox's Tuesday or Thursday nights from 2026-11-10 to 2026-12-08, picked by a hash of name and item.
-- Only items a boss drops. Tier pieces (bought with tokens) and dungeon items on wishlists are left out.
-- Heroic priority lists for every boss drop that two or more of them still want, ranked in an order a hash picks. A received item takes that raider off its list.
+**What they get** (Kat, 2026-12-10: Heroic and Mythic, and more than BiS).
+- **Nights:** awarded at 9:45 PM Eastern on the Sandbox's raid nights from 2026-11-10 to 2026-12-08. Tuesdays are Heroic (`Hero` track) and Thursdays Mythic (`Myth`), as its schedule has them.
+- **BiS:** one to four of their own BiS picks that a boss drops (`item_bosses`), response `BiS`. Tier pieces (bought with tokens) and dungeon items on wishlists are left out.
+- **Other drops:** zero to two boss drops of their armor type from this season's raid that aren't on their wishlist, response `Upgrade` or `OS/M+`. `OS/M+` is the response the off-spec rule knows; `Offspec/Greed` matches no rule.
+- **Picked by hash:** a hash of name and item picks which items, how many and which night. The counts differ from raider to raider, so the loot fairness report has a spread.
+- **Priority lists, Heroic and Mythic:** every boss drop two or more of them still want on that track gets a list, ranked in an order a hash picks.
+  - Any copy of an item takes a raider off its Heroic list; only a Mythic copy takes them off the Mythic one.
+  - A wish in two slots (a ring or trinket) counts once (CodeRabbit on PR #2119).
 
 **Safe anywhere.**
 - Only We Go Again's Sandbox, so nothing is added where there is none (the local seed, CI).
