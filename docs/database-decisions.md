@@ -4694,8 +4694,10 @@ Shipped: `20261210174724_sandbox_fake_loot.sql`.
 - **Other drops:** zero to two boss drops of their armor type from this season's raid that aren't on their wishlist, response `Upgrade` or `OS/M+`. `OS/M+` is the response the off-spec rule knows; `Offspec/Greed` matches no rule.
 - **Picked by hash:** a hash of name and item picks which items, how many and which night. The counts differ from raider to raider, so the loot fairness report has a spread.
 - **Priority lists, Heroic and Mythic:** every boss drop two or more of them still want on that track gets a list, ranked in an order a hash picks.
-  - Any copy of an item takes a raider off its Heroic list; only a Mythic copy takes them off the Mythic one.
+  - A wish is any status but pass, as the priority generator lists them (fresh review on PR #2119).
+  - A received or worn copy counts as owned, as the generator counts it. Any copy takes a raider off the item's Heroic list; only a Mythic one takes them off the Mythic list. One gap: the generator treats a worn Mythic copy below 9/6 of a `drops_myth_top` item as Heroic, and this migration doesn't.
   - A wish in two slots (a ring or trinket) counts once (CodeRabbit on PR #2119).
+  - **The lists read as out of date on the current site.** The order is a hash, not the generator's, since `generate_priority_order()` needs a signed-in officer. `check_priority_order_drift()` therefore flags most Sandbox lists, and Sandbox officers see the warning badge until they regenerate a list.
 
 **Safe anywhere.**
 - Only We Go Again's Sandbox, so nothing is added where there is none (the local seed, CI).

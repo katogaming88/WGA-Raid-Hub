@@ -20,9 +20,12 @@
 --      every run picks the same, and the counts differ, so the loot fairness
 --      report has a spread.
 --   2. Priority lists, Heroic and Mythic: every boss drop two or more of them
---      still want on that track gets a list ranking them, in an order a hash
---      picks. Any copy of an item takes a raider off its Heroic list; only a
---      Mythic copy takes them off the Mythic one.
+--      still want on that track (any wish but a pass, as the generator
+--      lists) gets a list ranking them, in an order a hash picks. A received
+--      or worn copy counts as owned: any copy takes a raider off its Heroic
+--      list, only a Mythic one off the Mythic list. The order is not the
+--      generator's (it needs a signed-in officer), so the current site's
+--      drift check calls most of these lists out of date.
 --
 -- No one else on the Sandbox (the real testers) receives loot or a rank. Only
 -- We Go Again's Sandbox (team keys repeat across guilds); nothing is added
@@ -105,14 +108,34 @@ select a.team_id, a.player_id, a.item_id,
 on conflict do nothing;
 
 with tracks (track) as (values ('Hero'), ('Myth')),
+-- Every wish but a pass, as the priority generator lists them, once per
+-- item, on a boss drop.
+wishes as (
+  select distinct w.team_id, w.player_id, w.name_realm, ip.item_id, i.wow_item_id
+    from sandbox_loot_people w
+    join public.item_preferences ip on ip.player_id = w.player_id and ip.team_id = w.team_id
+    join public.items i on i.id = ip.item_id
+   where ip.status <> 'pass'
+     and ip.season = public.current_season()
+     and exists (select 1 from public.item_bosses ib where ib.item_id = ip.item_id)
+),
 still_wanted as (
   select w.team_id, w.item_id, w.player_id, w.name_realm, tr.track
-    from sandbox_loot_wanted w
+    from wishes w
    cross join tracks tr
    where not exists (
      select 1 from public.rclc_loot l
       where l.player_id = w.player_id and l.item_id = w.item_id and l.season = public.current_season()
         and (tr.track = 'Hero' or l.track = 'Myth')
+   )
+     -- Worn counts as owned, as the generator counts it: a Myth copy takes
+     -- them off both lists, a Hero copy off the Heroic one. (The generator
+     -- treats a worn Myth copy below 9/6 of a drops_myth_top item as Hero;
+     -- this doesn't, so such a raider is left off that Mythic list.)
+     and not exists (
+       select 1 from public.player_equipped_gear g
+        where g.player_id = w.player_id and g.wow_item_id = w.wow_item_id
+          and (g.track = 'Myth' or (tr.track = 'Hero' and g.track = 'Hero'))
    )
 ),
 listed as (
