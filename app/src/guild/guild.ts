@@ -81,7 +81,7 @@ export type TeamCard = {
   raiders: number;
 };
 
-export type TeamInput = { id: number; key: string; name: string };
+export type TeamInput = { id: number; key: string; name: string; game: 'retail' | 'forever' };
 
 export type TeamData = {
   settings: TeamSettingsRow[];
@@ -162,7 +162,12 @@ export function teamCards(teams: TeamInput[], data: TeamData, myTeamIds: Set<num
       logs: settings?.logs || null,
       schedule: scheduleLine(rules),
       next: nextRaid(rules, own(data.changes), today),
-      progress: teamProgress(Array.isArray(settings?.raids) ? settings.raids : [], own(data.progress)),
+      // Retail Heroic and Mythic progress means nothing on a WoW: Forever team,
+      // the same as Team home (#2049).
+      progress:
+        team.game === 'retail'
+          ? teamProgress(Array.isArray(settings?.raids) ? settings.raids : [], own(data.progress))
+          : null,
       // The same count as the team Home page: roster rows with a role.
       raiders: own(data.roles).filter((p) => p.classes_specs?.role).length
     };
