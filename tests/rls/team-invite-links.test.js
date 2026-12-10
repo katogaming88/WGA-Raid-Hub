@@ -207,19 +207,27 @@ describe('remove_expired_invite_links()', () => {
       await q('update public.team_invite_links set expires_at = $1 where team_id = 2', [ago(14.01)]);
       expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(1);
       expect(await links(q)).toEqual([1]);
-      // Reset on day 13: a new expiry ahead, so a day later it stays.
+      // Reset on day 13 with a week to run. Then move every expiry back 15 days,
+      // as if 15 days passed: the old expiry would be 28 days gone and removed,
+      // the new one is 8 days gone and stays.
       await reset(asUser, OFFICER_T1, 1, new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString());
+      await q("update public.team_invite_links set expires_at = expires_at - interval '15 days' where team_id = 1");
       expect((await q('select public.remove_expired_invite_links() as n')).rows[0].n).toBe(0);
       expect(await links(q)).toEqual([1]);
     });
   });
 
-  it('is not callable from the app', async () => {
-    await withTxn(async ({ asUser }) => {
-      await expect(asUser(OFFICER_T1, 'select public.remove_expired_invite_links()')).rejects.toThrow(
-        /permission denied/
-      );
+  it('is not callable from the app: signed out, a raider, or any officer', async () => {
+    const call = 'select public.remove_expired_invite_links()';
+    // One transaction each: a refused call aborts the one it runs in.
+    await withTxn(async ({ asAnon }) => {
+      await expect(asAnon(call)).rejects.toThrow(/permission denied/);
     });
+    for (const uid of [RAIDER_T1, OFFICER_T1, OFFICER_T2]) {
+      await withTxn(async ({ asUser }) => {
+        await expect(asUser(uid, call)).rejects.toThrow(/permission denied/);
+      });
+    }
   });
 });
 
