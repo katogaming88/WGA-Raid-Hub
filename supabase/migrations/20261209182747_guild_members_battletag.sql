@@ -95,11 +95,14 @@ begin
       where i.user_id = pe.auth_user_id and i.provider = 'discord'
       order by i.created_at desc
       limit 1),
-    (select min(m.name_realm)
+    -- The main the member set, else the roster character they claimed:
+    -- claim_character() links players.team_member_id and leaves name_realm empty.
+    (select coalesce(min(m.name_realm), min(p.name_realm))
        from team_members m
        join teams t on t.id = m.team_id
+       left join players p on p.team_member_id = m.id and p.archived_at is null
       where m.person_id = pe.id and t.guild_id = p_guild_id and m.archived_at is null
-        and t.archived_at is null and m.name_realm is not null)
+        and t.archived_at is null)
     from members s
     join people pe on pe.id = s.person_id
     left join guild_ranks g on g.guild_id = p_guild_id and g.person_id = pe.id
