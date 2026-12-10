@@ -59,6 +59,68 @@ describe('guild_members', () => {
     });
   });
 
+  // #2082: the list names people by BattleTag, with the Discord name and main underneath.
+  it('returns the BattleTag, the Discord name and a main on a current team', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const raider = await personOf(q, RAIDER_T1);
+      const row = async () =>
+        (await asUser(OWNER, `select * from public.guild_members(${WGA})`)).rows.find((r) => r.person_id === raider);
+      expect((await row()).battletag).toBeNull();
+      await q(
+        `update auth.identities set identity_data = identity_data || '{"full_name":"kato"}'::jsonb
+          where user_id = $1 and provider = 'discord'`,
+        [RAIDER_T1]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+         values ($1, $2, '{"custom_claims":{"battletag":"Kato#1234"}}'::jsonb, 'custom:battlenet', now(), now())`,
+        [`bnet-${RAIDER_T1}`, RAIDER_T1]
+      );
+      const member = (await q('select id from public.team_members where team_id = 1 and person_id = $1', [raider]))
+        .rows[0].id;
+      // No roster character linked: the legacy name_realm is the main.
+      await q('update public.players set team_member_id = null where team_member_id = $1', [member]);
+      await q("update public.team_members set name_realm = 'Oldmain-Stormrage' where id = $1", [member]);
+      expect(await row()).toMatchObject({ battletag: 'Kato#1234', discord_name: 'kato', main: 'Oldmain-Stormrage' });
+      // A linked roster character wins over a stale name_realm.
+      const claimed = (
+        await q(
+          `update public.players set team_member_id = $1
+            where id = (select id from public.players where team_id = 1 and archived_at is null and team_member_id is null
+                         order by id limit 1)
+            returning name_realm`,
+          [member]
+        )
+      ).rows[0].name_realm;
+      expect(claimed).not.toBe('Oldmain-Stormrage');
+      expect((await row()).main).toBe(claimed);
+      // A main on an archived team is not theirs here any more.
+      await q('update public.teams set archived_at = now() where id = 1');
+      expect((await row()).main).toBeNull();
+    });
+  });
+
+  it('team_member_ranks gives the Team Owner picker each BattleTag', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, created_at, updated_at)
+         values ($1, $2, '{"custom_claims":{"battletag":"Kato#1234"}}'::jsonb, 'custom:battlenet', now(), now())`,
+        [`bnet-${RAIDER_T1}`, RAIDER_T1]
+      );
+      const raider = await personOf(q, RAIDER_T1);
+      const memberId = (
+        await q('select id from public.team_members where team_id = 1 and person_id = $1 and archived_at is null', [
+          raider
+        ])
+      ).rows[0].id;
+      const rows = (await asUser(OWNER, 'select * from public.team_member_ranks(1)')).rows;
+      expect(rows.find((r) => r.team_member_id === memberId).battletag).toBe('Kato#1234');
+      expect(rows.filter((r) => r.team_member_id !== memberId).every((r) => r.battletag === null)).toBe(true);
+      // A raider still can't read it.
+      await expect(asUser(RAIDER_T1, 'select * from public.team_member_ranks(1)')).rejects.toThrow(/Not authorized/);
+    });
+  });
+
   it('leaves an archived team out of a persons teams', async () => {
     await withTxn(async ({ q, asUser }) => {
       const raider = await personOf(q, RAIDER_T1);

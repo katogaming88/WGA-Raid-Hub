@@ -3,7 +3,7 @@
 -- execute (site roles): authenticated
 
 CREATE OR REPLACE FUNCTION public.team_member_ranks(p_team_id integer)
- RETURNS TABLE(team_member_id integer, display_name text, rank text, signed_in boolean, is_you boolean)
+ RETURNS TABLE(team_member_id integer, display_name text, rank text, signed_in boolean, is_you boolean, battletag text)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -23,7 +23,12 @@ begin
     public.team_member_name(p_team_id, m.id),
     m.rank,
     pe.auth_user_id is not null,
-    pe.id = my_person_id()
+    pe.id = my_person_id(),
+    (select nullif(i.identity_data -> 'custom_claims' ->> 'battletag', '')
+       from auth.identities i
+      where i.user_id = pe.auth_user_id and i.provider = 'custom:battlenet'
+      order by i.created_at desc
+      limit 1)
     from team_members m
     join people pe on pe.id = m.person_id
    where m.team_id = p_team_id and m.archived_at is null

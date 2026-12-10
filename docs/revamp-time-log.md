@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 108 h 20 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 109 h 30 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **283 h 59 m** |             |
+| **All revamp work**                | **285 h 9 m** |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 12 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 11 h 41 m | ~12 h 40 m |
+| The guild test | Phase 2 | 12 h 51 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 0 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1121,6 +1121,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:50-3:35 PM | #2065 follow-up: CodeRabbit's point (only We Go Again's Sandbox, plus a test), the fresh-agent review, merge and cleanup; checked on production that the spare Discord id was not Kat's, gave the hand SQL, and opened a real ticket by marking the record for the sweep (ticket, DM and link all worked) | Phase 2: Before the new site goes live / The guild test (#2065) | 45 m | build, Kat testing | 300,000 | Tokens estimated |
 | 3:36-3:56 PM | #2067: every spec listed under its class with a priority, role-wide asks on top, a whole-role update; two layouts on the real page, Kat picked class columns with dropdowns; app tests, stamp 3.361.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2067) | 20 m | build, Kat decision | 300,000 | Tokens estimated |
 | 4:35-5:30 PM | #2067 phone screenshot retaken at a real phone's height and Set a whole role lined up on a phone; merge and cleanup. #2109: Kat asked why My recruits had no Sandbox link (unlisted teams were left out), decided recruiters get them, issue filed and built: my_recruiter_teams(), rls and app tests, decision log, RLS doc, stamp 3.362.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2109) | 55 m | build, Kat decision | 400,000 | Tokens estimated |
+| 5:50-6:20 PM | #2110 CodeRabbit point (other-guild test), fresh-agent review and its notes (doc wording, archived-team test), merge and cleanup; #2111 filed for the "Not sure yet" rename and added to #1487; #2044 checked in Kat's browser on the live dev site and localhost: local db:snapshot has no production sign-ins, so not a bug, closed and its row removed | Phase 2: Before the new site goes live / The guild test (#2109, #2044) | 30 m | build, Kat decision | 300,000 | Tokens estimated |
+| 6:20-7:00 PM | #2082: guild_members() and team_member_ranks() return BattleTag, Discord name and main; Members names people by BattleTag with Discord name and main underneath, search on all three, Team Owner picker by BattleTag; rls and app tests, decision log, RLS doc, stamp 3.363.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2082) | 40 m | build | 400,000 | Tokens estimated |
 
 ## Not counted (same sessions, not revamp)
 

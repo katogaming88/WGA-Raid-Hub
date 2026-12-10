@@ -33,9 +33,10 @@ function signedIn(opts: {
       if (name === 'team_member_ranks') {
         return {
           data: [
-            { team_member_id: 1, display_name: 'Olive', rank: 'owner', signed_in: true },
-            { team_member_id: 2, display_name: 'Raz', rank: 'officer', signed_in: true },
-            { team_member_id: 3, display_name: 'Listed', rank: 'raider', signed_in: false }
+            { team_member_id: 1, display_name: 'Olive', rank: 'owner', signed_in: true, battletag: null },
+            // #2082: the picker names people by BattleTag first.
+            { team_member_id: 2, display_name: 'Raz', rank: 'officer', signed_in: true, battletag: 'Raz#2210' },
+            { team_member_id: 3, display_name: 'Listed', rank: 'raider', signed_in: false, battletag: null }
           ]
         };
       }
@@ -138,9 +139,9 @@ describe('Change Team Owner', () => {
     expect(within(box).getByRole('option', { name: /Listed/ })).toBeDisabled();
     const save = dialog.getByRole('button', { name: 'Change Team Owner' });
     expect(save).toBeDisabled();
-    await user.selectOptions(box, 'Raz');
+    await user.selectOptions(box, 'Raz#2210');
     await user.click(save);
-    expect(await screen.findByText("Raz is now Phoenix's Team Owner.")).toBeInTheDocument();
+    expect(await screen.findByText("Raz#2210 is now Phoenix's Team Owner.")).toBeInTheDocument();
     expect(client.rpcs).toContainEqual(['change_team_owner', { p_team_id: 1, p_team_member_id: 2 }]);
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

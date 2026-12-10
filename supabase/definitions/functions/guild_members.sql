@@ -3,7 +3,7 @@
 -- execute (site roles): authenticated
 
 CREATE OR REPLACE FUNCTION public.guild_members(p_guild_id integer)
- RETURNS TABLE(person_id integer, display_name text, rank text, is_you boolean, teams jsonb, last_sign_in timestamp with time zone, characters text[])
+ RETURNS TABLE(person_id integer, display_name text, rank text, is_you boolean, teams jsonb, last_sign_in timestamp with time zone, characters text[], battletag text, discord_name text, main text)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -59,7 +59,31 @@ begin
                         order by c.game desc, c.name_realm)
          from characters c
         where c.person_id = pe.id and c.name_realm is not null),
-      '{}'::text[])
+      '{}'::text[]),
+    -- #2082: the BattleTag, the Discord name and the main, so the list names
+    -- people by something that doesn't change and isn't only emoji.
+    (select nullif(i.identity_data -> 'custom_claims' ->> 'battletag', '')
+       from auth.identities i
+      where i.user_id = pe.auth_user_id and i.provider = 'custom:battlenet'
+      order by i.created_at desc
+      limit 1),
+    (select coalesce(nullif(i.identity_data -> 'custom_claims' ->> 'global_name', ''),
+                     nullif(i.identity_data ->> 'full_name', ''),
+                     nullif(i.identity_data ->> 'name', ''))
+       from auth.identities i
+      where i.user_id = pe.auth_user_id and i.provider = 'discord'
+      order by i.created_at desc
+      limit 1),
+    -- The roster character linked to the membership, the way every current
+    -- join records it, else the legacy imported team_members.name_realm,
+    -- which nothing writes any more and can name an older character.
+    (select coalesce(min(p.name_realm), min(m.name_realm))
+       from team_members m
+       join teams t on t.id = m.team_id
+       left join players p on p.team_member_id = m.id and p.team_id = m.team_id
+                          and p.archived_at is null
+      where m.person_id = pe.id and t.guild_id = p_guild_id and m.archived_at is null
+        and t.archived_at is null)
     from members s
     join people pe on pe.id = s.person_id
     left join guild_ranks g on g.guild_id = p_guild_id and g.person_id = pe.id

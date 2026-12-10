@@ -184,3 +184,9 @@
     width: 52px;
   }
 }
+
+/* #2082: the Discord name and main under a member's BattleTag. */
+.members-detail {
+  display: block;
+  font-size: var(--text-sm);
+}

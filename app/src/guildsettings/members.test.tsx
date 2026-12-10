@@ -3,7 +3,7 @@ import { screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
-import type { GuildMember } from './useMembers';
+import { memberDetail, memberName, type GuildMember } from './useMembers';
 
 // The guild's Members tab (#1650). The database functions it calls come in a
 // migration of their own, so they are answered here.
@@ -15,7 +15,10 @@ const MEMBERS: GuildMember[] = [
     is_you: true,
     teams: [{ team_id: 1, name: 'Phoenix', rank: 'owner' }],
     last_sign_in: '2026-11-05T12:00:00Z',
-    characters: ['Katorri-Stormrage']
+    characters: ['Katorri-Stormrage'],
+    battletag: 'Kato#1499',
+    discord_name: 'Katorri',
+    main: 'Katorri-Stormrage'
   },
   {
     person_id: 2,
@@ -24,9 +27,23 @@ const MEMBERS: GuildMember[] = [
     is_you: false,
     teams: [{ team_id: 2, name: 'Hellfire Rollers', rank: 'raider' }],
     last_sign_in: null,
-    characters: ['Rexgar-Stormrage']
+    characters: ['Rexgar-Stormrage'],
+    battletag: null,
+    discord_name: 'Rex',
+    main: null
   },
-  { person_id: 3, display_name: 'Mira', rank: 'member', is_you: false, teams: [], last_sign_in: null, characters: [] }
+  {
+    person_id: 3,
+    display_name: 'Mira',
+    rank: 'member',
+    is_you: false,
+    teams: [],
+    last_sign_in: null,
+    characters: [],
+    battletag: null,
+    discord_name: null,
+    main: null
+  }
 ];
 
 // `me`: which of MEMBERS is signed in. An Admin or the Owner is a guild
@@ -109,6 +126,30 @@ describe('the Members tab', () => {
     await userEvent.selectOptions(screen.getByLabelText('Guild rank'), 'Member');
     expect(screen.getByText('Mira', { selector: '.guildsettings-name' })).toBeInTheDocument();
     expect(screen.queryByText('Rex', { selector: '.guildsettings-name' })).not.toBeInTheDocument();
+  });
+
+  it('names people by BattleTag, with the Discord name and main underneath, and finds them by any of the three', async () => {
+    renderApp('/g/wga/settings/members', signedIn({ me: 1 }));
+    const kato = await screen.findByText('Kato#1499', { selector: '.guildsettings-name' });
+    expect(within(kato.closest('td')!).getByText('Katorri · Katorri-Stormrage')).toBeInTheDocument();
+    // No Battle.net: the Discord name, nothing underneath. No login at all: their Name.
+    expect(
+      within(screen.getByText('Rex', { selector: '.guildsettings-name' }).closest('td')!).queryByText(/·/)
+    ).toBeNull();
+    expect(screen.getByText('Mira', { selector: '.guildsettings-name' })).toBeInTheDocument();
+    for (const term of ['kato#', 'katorri', 'katorri-storm']) {
+      await userEvent.clear(screen.getByLabelText('Search'));
+      await userEvent.type(screen.getByLabelText('Search'), term);
+      expect(screen.getByText('Kato#1499', { selector: '.guildsettings-name' })).toBeInTheDocument();
+      expect(screen.queryByText('Rex', { selector: '.guildsettings-name' })).not.toBeInTheDocument();
+    }
+  });
+
+  it('names someone with no BattleTag, Discord name or Name by their main, and never "Unnamed" when there is one', () => {
+    const bare = { battletag: null, discord_name: null, display_name: 'Unnamed', main: 'Seedraider-Illidan' };
+    expect(memberName(bare)).toBe('Seedraider-Illidan');
+    expect(memberDetail(bare)).toBe('');
+    expect(memberName({ ...bare, main: null })).toBe('Unnamed');
   });
 
   it('shows an Admin the list but no way to change it', async () => {

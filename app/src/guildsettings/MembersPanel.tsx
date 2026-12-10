@@ -9,6 +9,8 @@ import { errorMessage } from '../lib/errors';
 import {
   RANK_LABELS,
   TEAM_RANK_LABELS,
+  memberName,
+  memberDetail,
   useGuildMembers,
   useGuildRecruiters,
   useSetGuildRank,
@@ -68,11 +70,17 @@ export function MembersPanel() {
         {(rows) => {
           const isOwner = rows.some((m) => m.is_you && m.rank === 'owner');
           const term = search.trim().toLowerCase();
-          const matching = rows.filter(
+          // Within a rank, by the name shown (the database sorts by Name).
+          const sorted = [...rows].sort(
+            (a, b) =>
+              RANK_ORDER.indexOf(a.rank) - RANK_ORDER.indexOf(b.rank) ||
+              memberName(a).localeCompare(memberName(b), undefined, { sensitivity: 'base' })
+          );
+          const matching = sorted.filter(
             (m) =>
               (rankFilter === 'all' || m.rank === rankFilter) &&
               (!term ||
-                m.display_name.toLowerCase().includes(term) ||
+                [m.battletag, m.discord_name, memberName(m)].some((n) => n?.toLowerCase().includes(term)) ||
                 m.characters.some((c) => c.toLowerCase().includes(term)))
           );
           // Searching or filtering shows every match; only the plain list is cut.
@@ -134,14 +142,15 @@ export function MembersPanel() {
                     {shown.map((m) => (
                       <tr key={m.person_id}>
                         <td>
-                          <span className="guildsettings-name">{m.display_name}</span>
+                          <span className="guildsettings-name">{memberName(m)}</span>
                           {m.is_you && <span className="text-muted"> (you)</span>}
+                          {memberDetail(m) && <span className="members-detail text-muted">{memberDetail(m)}</span>}
                         </td>
                         <td>
                           {isOwner && m.rank !== 'owner' ? (
                             <select
                               className="select members-rank"
-                              aria-label={`Guild rank for ${m.display_name}`}
+                              aria-label={`Guild rank for ${memberName(m)}`}
                               value={m.rank}
                               disabled={setRank.isPending}
                               onChange={(e) => {
@@ -150,9 +159,9 @@ export function MembersPanel() {
                                   { personId: m.person_id, rank },
                                   {
                                     onSuccess: () =>
-                                      announce('success', `${m.display_name} is now ${RANK_LABELS[rank]}.`),
+                                      announce('success', `${memberName(m)} is now ${RANK_LABELS[rank]}.`),
                                     onError: (err) =>
-                                      announce('error', `Could not change ${m.display_name}: ${errorMessage(err)}`)
+                                      announce('error', `Could not change ${memberName(m)}: ${errorMessage(err)}`)
                                   }
                                 );
                               }}
@@ -171,7 +180,7 @@ export function MembersPanel() {
                           <td>
                             <select
                               className="select members-rank"
-                              aria-label={`Recruiter for ${m.display_name}`}
+                              aria-label={`Recruiter for ${memberName(m)}`}
                               value={isRecruiter(m.person_id) ? 'on' : 'off'}
                               disabled={!recruiters.isSuccess || setRecruiter.isPending}
                               onChange={(e) => {
@@ -182,10 +191,10 @@ export function MembersPanel() {
                                     onSuccess: () =>
                                       announce(
                                         'success',
-                                        `${m.display_name} is ${on ? 'now' : 'no longer'} a recruiter.`
+                                        `${memberName(m)} is ${on ? 'now' : 'no longer'} a recruiter.`
                                       ),
                                     onError: (err) =>
-                                      announce('error', `Could not change ${m.display_name}: ${errorMessage(err)}`)
+                                      announce('error', `Could not change ${memberName(m)}: ${errorMessage(err)}`)
                                   }
                                 );
                               }}
@@ -212,7 +221,7 @@ export function MembersPanel() {
                         <td>
                           {isOwner && m.rank !== 'owner' && (
                             <button type="button" className="button" onClick={() => setHanding(m)}>
-                              Hand over ownership <span className="visually-hidden">to {m.display_name}</span>
+                              Hand over ownership <span className="visually-hidden">to {memberName(m)}</span>
                             </button>
                           )}
                         </td>
@@ -247,7 +256,7 @@ function HandOverDialog({ member, guildId, onClose }: { member: GuildMember; gui
   const transfer = useTransferOwnership(guildId);
   const [typed, setTyped] = useState('');
   const input = useRef<HTMLInputElement>(null);
-  const matches = typed.trim().toLowerCase() === member.display_name.toLowerCase();
+  const matches = typed.trim().toLowerCase() === memberName(member).toLowerCase();
 
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -256,7 +265,7 @@ function HandOverDialog({ member, guildId, onClose }: { member: GuildMember; gui
       { personId: member.person_id },
       {
         onSuccess: () => {
-          announce('success', `${member.display_name} is now the guild's Owner. You are an Admin.`);
+          announce('success', `${memberName(member)} is now the guild's Owner. You are an Admin.`);
           onClose();
         }
       }
@@ -266,12 +275,10 @@ function HandOverDialog({ member, guildId, onClose }: { member: GuildMember; gui
   return (
     <Dialog title="Hand over ownership" onClose={onClose} busy={transfer.isPending} initialFocus={input}>
       <form onSubmit={onSubmit} noValidate>
-        <p>
-          {member.display_name} becomes the guild's Owner and you become an Admin. Only the new Owner can undo this.
-        </p>
+        <p>{memberName(member)} becomes the guild's Owner and you become an Admin. Only the new Owner can undo this.</p>
         <div className="field">
           <label className="field-label" htmlFor={`${id}-name`}>
-            Type {member.display_name} to confirm
+            Type {memberName(member)} to confirm
           </label>
           <input
             ref={input}

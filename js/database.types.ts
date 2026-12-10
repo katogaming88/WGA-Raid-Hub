@@ -7179,10 +7179,13 @@ export type Database = {
       guild_members: {
         Args: { p_guild_id: number }
         Returns: {
+          battletag: string
           characters: string[]
+          discord_name: string
           display_name: string
           is_you: boolean
           last_sign_in: string
+          main: string
           person_id: number
           rank: string
           teams: Json
@@ -8217,6 +8220,7 @@ export type Database = {
       team_member_ranks: {
         Args: { p_team_id: number }
         Returns: {
+          battletag: string
           display_name: string
           is_you: boolean
           rank: string
