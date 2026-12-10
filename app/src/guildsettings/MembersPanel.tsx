@@ -1,10 +1,12 @@
 import { useId, useRef, useState } from 'react';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
+import { Menu, type MenuAction } from '../components/Menu';
+import { TipArea } from '../components/Tooltip';
 import { useStatus } from '../components/Status';
 import { useAddress } from '../data/address';
 import { usePageCan } from '../auth/access';
-import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
+import { formatInstantDate } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import {
   RANK_LABELS,
@@ -33,6 +35,12 @@ function counts(rows: GuildMember[]): string {
   }).join(', ');
 }
 
+// Hover text on a name: BattleTag's Discord name and main, and last sign-in.
+function tipFor(m: GuildMember): string {
+  const seen = m.last_sign_in ? `Last signed in ${formatInstantDate(m.last_sign_in)}` : 'Never signed in';
+  return [memberDetail(m), seen].filter(Boolean).join(' · ');
+}
+
 // Team names, with the team rank only when it is above Raider.
 function teamLine(m: GuildMember): string {
   if (m.teams.length === 0) return 'No team';
@@ -41,8 +49,8 @@ function teamLine(m: GuildMember): string {
 
 // The Members tab of Guild settings (#1650): everyone in the guild, searchable
 // and filterable by rank. #2083 made it a directory: names in columns under
-// each guild rank, and a person's rank and Recruiter switch (#1550) in a
-// window that opens from their name, since they rarely change. Admins read it;
+// each guild rank, with a settings icon beside a name for its rank and
+// Recruiter switch (#1550), since they rarely change. Admins read it;
 // the Owner also changes ranks and hands the guild over.
 export function MembersPanel() {
   const { guild } = useAddress();
@@ -52,7 +60,6 @@ export function MembersPanel() {
   const recruiters = useGuildRecruiters(guild.id, canRecruit);
   // Off for anyone not in the list, and for a recruiter who has left the guild.
   const isRecruiter = (id: number) => !!recruiters.data?.find((r) => r.person_id === id && r.active && r.in_guild);
-  const [openId, setOpenId] = useState<number | null>(null);
   const [handing, setHanding] = useState(false);
   const [search, setSearch] = useState('');
   const [rankFilter, setRankFilter] = useState<GuildRank | 'all'>('all');
@@ -64,14 +71,13 @@ export function MembersPanel() {
       <div className="page-header">
         <h1 id="page-title">Members</h1>
         <p className="text-muted page-subtitle">
-          Everyone on a team in the guild. Choose a name to see more. Only the Owner changes ranks or hands the guild
+          Everyone on a team in the guild. Point at a name to see more. Only the Owner changes ranks or hands the guild
           over.
         </p>
       </div>
       <DataState query={members} label="the guild's members">
         {(rows) => {
           const isOwner = rows.some((m) => m.is_you && m.rank === 'owner');
-          const open = rows.find((m) => m.person_id === openId);
           const term = search.trim().toLowerCase();
           // Within a rank, by the name shown (the database sorts by Name).
           const sorted = [...rows].sort((a, b) =>
@@ -129,20 +135,34 @@ export function MembersPanel() {
                     <h2 className="members-group-title">
                       {plural(r, group.length)} <span className="text-muted">{group.length}</span>
                     </h2>
-                    <ul className="members-dir">
-                      {group.map((m) => (
-                        <li key={m.person_id}>
-                          <button type="button" className="members-person" onClick={() => setOpenId(m.person_id)}>
-                            <span className="guildsettings-name">{memberName(m)}</span>
-                            {m.is_you && <span className="text-muted"> (you)</span>}
+                    <TipArea>
+                      <ul className="members-dir">
+                        {group.map((m) => (
+                          <li key={m.person_id}>
+                            <span className="members-person">
+                              <span className="guildsettings-name" data-tip={tipFor(m)}>
+                                {memberName(m)}
+                              </span>
+                              {m.is_you && <span className="text-muted"> (you)</span>}
+                              {((isOwner && m.rank !== 'owner') || canRecruit) && (
+                                <PersonMenu
+                                  member={m}
+                                  guildId={guild.id}
+                                  canRank={isOwner && m.rank !== 'owner'}
+                                  canRecruit={canRecruit}
+                                  recruiter={isRecruiter(m.person_id)}
+                                  recruitersReady={recruiters.isSuccess}
+                                />
+                              )}
+                            </span>
                             <span className="members-detail text-muted">
                               {teamLine(m)}
                               {canRecruit && isRecruiter(m.person_id) && ' · Recruiter'}
                             </span>
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
+                          </li>
+                        ))}
+                      </ul>
+                    </TipArea>
                   </section>
                 );
               })}
@@ -156,17 +176,6 @@ export function MembersPanel() {
                     Hand over ownership…
                   </button>
                 </section>
-              )}
-              {open && (
-                <PersonDialog
-                  member={open}
-                  guildId={guild.id}
-                  isOwner={isOwner}
-                  canRecruit={canRecruit}
-                  recruiter={isRecruiter(open.person_id)}
-                  recruitersReady={recruiters.isSuccess}
-                  onClose={() => setOpenId(null)}
-                />
               )}
               {handing && (
                 <HandOverDialog
@@ -183,116 +192,59 @@ export function MembersPanel() {
   );
 }
 
-// One person: who they are, their teams and last sign-in, and for the Owner
-// and recruiter managers the switches that change them. A change saves at once.
-function PersonDialog({
+// The settings icon beside a name: the rank moves for the Owner and the
+// Recruiter switch for recruiter managers. A pick saves at once.
+function PersonMenu({
   member: m,
   guildId,
-  isOwner,
+  canRank,
   canRecruit,
   recruiter,
-  recruitersReady,
-  onClose
+  recruitersReady
 }: {
   member: GuildMember;
   guildId: number;
-  isOwner: boolean;
+  canRank: boolean;
   canRecruit: boolean;
   recruiter: boolean;
   recruitersReady: boolean;
-  onClose: () => void;
 }) {
-  const id = useId();
   const { announce } = useStatus();
   const setRank = useSetGuildRank(guildId);
   const setRecruiter = useSetRecruiter(guildId);
   const name = memberName(m);
   const failed = (err: unknown) => announce('error', `Could not change ${name}: ${errorMessage(err)}`);
-
-  return (
-    <Dialog title={name} onClose={onClose}>
-      {memberDetail(m) && <p className="text-muted members-dialog-detail">{memberDetail(m)}</p>}
-      <dl className="members-facts">
-        <dt>Teams</dt>
-        <dd>
-          {m.teams.length === 0 ? (
-            <span className="text-muted">No team</span>
-          ) : (
-            <ul className="members-teams">
-              {m.teams.map((t) => (
-                <li key={t.team_id}>
-                  {t.name} <span className="text-muted">{TEAM_RANK_LABELS[t.rank]}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </dd>
-        <dt>Last signed in</dt>
-        <dd>
-          {m.last_sign_in ? formatInstantDate(m.last_sign_in) : 'Never'}
-          {m.last_sign_in && <span className="members-detail text-muted">{localTimeZoneNote()}</span>}
-        </dd>
-        {!(isOwner && m.rank !== 'owner') && (
-          <>
-            <dt>Guild rank</dt>
-            <dd>{RANK_LABELS[m.rank]}</dd>
-          </>
-        )}
-      </dl>
-      {isOwner && m.rank !== 'owner' && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-rank`}>
-            Guild rank
-          </label>
-          <select
-            id={`${id}-rank`}
-            className="select"
-            value={m.rank}
-            disabled={setRank.isPending}
-            onChange={(e) => {
-              const rank = e.target.value as Exclude<GuildRank, 'owner'>;
-              setRank.mutate(
-                { personId: m.person_id, rank },
-                { onSuccess: () => announce('success', `${name} is now ${RANK_LABELS[rank]}.`), onError: failed }
-              );
-            }}
-          >
-            {MOVES.map((r) => (
-              <option key={r} value={r}>
-                {RANK_LABELS[r]}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-      {canRecruit && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-recruiter`}>
-            Recruiter
-          </label>
-          <select
-            id={`${id}-recruiter`}
-            className="select"
-            value={recruiter ? 'on' : 'off'}
-            disabled={!recruitersReady || setRecruiter.isPending}
-            onChange={(e) => {
-              const on = e.target.value === 'on';
+  const busy = setRank.isPending || setRecruiter.isPending;
+  const actions: MenuAction[] = [
+    ...(canRank
+      ? MOVES.filter((r) => r !== m.rank).map((rank) => ({
+          label: `Make ${RANK_LABELS[rank]}`,
+          disabled: busy,
+          onSelect: () =>
+            setRank.mutate(
+              { personId: m.person_id, rank },
+              { onSuccess: () => announce('success', `${name} is now ${RANK_LABELS[rank]}.`), onError: failed }
+            )
+        }))
+      : []),
+    ...(canRecruit
+      ? [
+          {
+            label: recruiter ? 'Remove as recruiter' : 'Make recruiter',
+            disabled: busy || !recruitersReady,
+            onSelect: () =>
               setRecruiter.mutate(
-                { personId: m.person_id, on },
+                { personId: m.person_id, on: !recruiter },
                 {
-                  onSuccess: () => announce('success', `${name} is ${on ? 'now' : 'no longer'} a recruiter.`),
+                  onSuccess: () => announce('success', `${name} is ${recruiter ? 'no longer' : 'now'} a recruiter.`),
                   onError: failed
                 }
-              );
-            }}
-          >
-            <option value="off">Off</option>
-            <option value="on">On</option>
-          </select>
-        </div>
-      )}
-    </Dialog>
-  );
+              )
+          }
+        ]
+      : [])
+  ];
+  return <Menu label={`Change ${name}`} icon="gear" actions={actions} />;
 }
 
 // Handing over ownership: pick the new Owner, then type their name, like

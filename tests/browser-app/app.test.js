@@ -2140,10 +2140,10 @@ const STATES = [
   { label: 'guild settings, members, light', ...GUILD_MEMBERS, colorScheme: 'light' },
   { label: 'guild settings, members, on a phone', ...GUILD_MEMBERS, viewport: NARROW },
   {
-    label: "guild settings, a member's window",
+    label: "guild settings, a member's settings menu",
     ...GUILD_MEMBERS,
-    click: '.members-person:has-text("Mira")',
-    afterClick: '[role=dialog]'
+    click: '.members-person:has-text("Mira") .icon-button',
+    afterClick: '[role=menu]'
   },
   {
     label: 'guild settings, hand over ownership dialog',
@@ -3374,7 +3374,7 @@ const HELP_SHOT_STATES = {
     state: GUILD_MEMBERS,
     markers: [
       'main .report-tabs >> role=link[name="Members"]',
-      '.members-person:has-text("Mira")',
+      '.members-person:has-text("Mira") .icon-button',
       null,
       'role=button[name="Hand over ownership…"]'
     ]
@@ -3434,11 +3434,11 @@ const HELP_POPUP_SHOTS = {
   'guild-members': {
     state: {
       ...GUILD_MEMBERS,
-      click: '.members-person:has-text("Mira")',
-      afterClick: '[role="dialog"]'
+      click: '.members-person:has-text("Mira") .icon-button',
+      afterClick: '[role="menu"]'
     },
-    markers: [null, null, '[role="dialog"] select >> nth=0', null],
-    frame: '.dialog',
+    markers: [null, null, '[role="menu"] [role="menuitem"] >> nth=0', null],
+    frame: '[role="menu"]',
     viewport: { width: 1000, height: 900 }
   },
   received: {

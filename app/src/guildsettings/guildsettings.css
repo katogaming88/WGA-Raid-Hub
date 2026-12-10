@@ -79,33 +79,27 @@
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-1) var(--space-3);
+  gap: var(--space-2);
+}
+
+/* A box per person (Kat 2026-12-10), in the same columns. */
+.members-dir > li {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
 }
 
 .members-person {
-  all: unset;
-  box-sizing: border-box;
-  display: inline-block;
-  max-width: 100%;
-  padding: var(--space-1) var(--space-2);
-  margin-left: calc(-1 * var(--space-2));
-  border-radius: 6px;
-  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
 }
 
-.members-person:hover {
-  background: var(--hover);
-}
-
-.members-person:focus-visible {
-  outline: 2px solid var(--brand);
-  outline-offset: 2px;
-}
-
-.members-teams {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+/* The settings icon sits at the right of the box. */
+.members-person .menu {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--space-2));
 }
 
 .members-empty {
@@ -114,25 +108,6 @@
 
 .members-ownership {
   margin-top: var(--space-4);
-}
-
-.members-dialog-detail {
-  margin-top: 0;
-}
-
-.members-facts {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  gap: var(--space-1) var(--space-3);
-  margin: 0 0 var(--space-3);
-}
-
-.members-facts dt {
-  color: var(--text-muted);
-}
-
-.members-facts dd {
-  margin: 0;
 }
 
 /* The rank permissions grid (#1652). Fits a phone without sideways scrolling:
