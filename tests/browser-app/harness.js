@@ -296,6 +296,8 @@ export async function openApp(browser, port, state) {
     self_received_requests: [],
     season_signups: [],
     boe_items: [],
+    // An expired team invite link (#2050): none.
+    team_invite_links: [],
     // Attendance Manage and Scores (#1354): per-night status rows and the
     // Scoring table Commit writes to.
     attendance: [],
