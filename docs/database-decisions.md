@@ -4720,7 +4720,7 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 
 **The key is the group's secret** (Viserio's API terms). `team_viserio_keys` has every privilege revoked from the site's roles and RLS on with no rule. Only the service role reads or writes it. The Edge Function checks a key against Viserio (`GET /v1/groups`) before saving it, along with the group it belongs to. The site sees only the last four characters, through `team_viserio_settings()`.
 - The key itself is encrypted in Supabase Vault, not in the table (CodeRabbit on PR #2121). A database dump or a stray read of the table shows the Vault secret's id and the last four characters, never the key. Vault's encryption key is kept outside the database, and the cron jobs already keep their secrets there, so prod needs no new setting.
-- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back. Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
+- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back (part 2a replaced it with `viserio_connection()`, which reads the key and its group together). Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
 - Removing the row, or the team, removes the Vault secret (`delete_team_viserio_secret()` trigger).
 - The nightly backup holds the public schema, not Vault. After a restore the row can point at a secret that no longer exists, and `vault.update_secret` would then do nothing without an error. So saving checks the secret is there, and otherwise makes a new one, first removing any stray secret under the same name (the fresh-agent review).
 - A key for a different Viserio group drops the old group's member links, clears the queued member ids and resets the last send: the old ids mean nothing in the new group (the fresh-agent review).
@@ -4774,5 +4774,15 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 
 **Officer actions read the key with the service role.** CodeRabbit asked for officer actions to read only what the caller could read. That would mean the key could never be used, since no site role may read it by design (Viserio's terms make it the group's secret). The function checks the officer first with `team_viserio_settings()` on their own token, then uses the key without ever returning it, the same as `discord-settings` keeps the bot token.
 
-**Not settled yet.** Viserio's docs say the key goes in the `Authorization` header but don't say whether it is `Bearer <key>` or the bare key. The function sends `Bearer`, to be confirmed with Phoenix's key before go-live.
+**Fresh-agent review.**
+- A queued Viserio id that an officer has since paired with another Member is never used to update or remove that entry. The Member it left is queued again and matched or added on the same send.
+- One team's failure no longer stops the other teams' sends.
+- The Viserio group's GM is never sent a lower rank.
+- "Viserio Key Added" no longer stores the Viserio group's name.
+- A key whose Vault secret is gone (after a restore) now says "Save it again" instead of failing silently every minute.
+- `team_viserio_api_key()` is dropped, since nothing calls it now.
+
+**Not settled yet, to check with Phoenix's key before go-live.**
+- Viserio's docs say the key goes in the `Authorization` header, but not whether it is `Bearer <key>` or the bare key. The function sends `Bearer`.
+- Realms go as the Raid Hub spells them (`Area 52`, `Azjol-Nerub`), while Viserio's ids use slugs. Check that it accepts a multi-word realm.
 

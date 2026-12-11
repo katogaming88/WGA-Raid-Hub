@@ -27,6 +27,10 @@
 -- All four functions are for the service role only: the Edge Function checks
 -- the caller itself, and has no auth.uid() to pass.
 
+-- viserio_connection() reads the key with its group, so part 1's
+-- team_viserio_api_key() has no caller left.
+drop function public.team_viserio_api_key(integer);
+
 alter table public.team_viserio_keys
   add column blocked_until timestamptz,
   add column sending_until timestamptz;

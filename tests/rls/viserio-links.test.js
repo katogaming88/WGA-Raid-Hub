@@ -62,12 +62,12 @@ describe('the key', () => {
       await connect(q);
       const row = await q('select to_jsonb(k) as k from public.team_viserio_keys k where team_id = 1');
       expect(JSON.stringify(row.rows[0].k)).not.toContain(KEY);
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe(KEY);
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe(KEY);
       await connect(q, 1, 'a-second-key-wxyz');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('a-second-key-wxyz');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('a-second-key-wxyz');
       expect(await secrets(q)).toBe(1);
       for (const call of [
-        'select public.team_viserio_api_key(1)',
+        'select public.viserio_connection(1)',
         "select public.save_team_viserio_key(1, 'k', 'g', 'g', null)"
       ]) {
         await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
@@ -85,13 +85,13 @@ describe('save_team_viserio_key()', () => {
       await connect(q);
       await q("delete from vault.secrets where name like 'viserio_key_team_%'");
       await connect(q, 1, 'restored-key-wxyz');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('restored-key-wxyz');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('restored-key-wxyz');
       // The row is gone but its secret stays (a truncate skips the trigger).
       await q('alter table public.team_viserio_keys disable trigger trg_team_viserio_keys_delete_secret');
       await q('delete from public.team_viserio_keys');
       await q('alter table public.team_viserio_keys enable trigger trg_team_viserio_keys_delete_secret');
       await connect(q, 1, 'third-key-mnop');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('third-key-mnop');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('third-key-mnop');
       expect(await secrets(q)).toBe(1);
     });
   });

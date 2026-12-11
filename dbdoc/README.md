@@ -492,7 +492,6 @@
 | public.team_member_ranks | record | p_team_id integer | FUNCTION |
 | public.remove_expired_invite_links | int4 |  | FUNCTION |
 | public.save_team_viserio_key | void | p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer | FUNCTION |
-| public.team_viserio_api_key | text | p_team_id integer | FUNCTION |
 | public.delete_team_viserio_secret | trigger |  | FUNCTION |
 | public.queue_viserio_roster_change | trigger |  | FUNCTION |
 | public.team_viserio_settings | jsonb | p_team_id integer | FUNCTION |

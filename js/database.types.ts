@@ -8433,7 +8433,6 @@ export type Database = {
           team_member_id: number
         }[]
       }
-      team_viserio_api_key: { Args: { p_team_id: number }; Returns: string }
       team_viserio_settings: { Args: { p_team_id: number }; Returns: Json }
       team_welcome_back: {
         Args: { p_team_id: number }

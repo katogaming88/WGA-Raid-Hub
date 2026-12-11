@@ -69,7 +69,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!deps.cronSecret || req.headers.get('x-cron-secret') !== deps.cronSecret) return refuse('Forbidden', 403);
     const teams = await deps.db.queuedTeams();
     // One team at a time: each has its own key and its own Viserio budget.
-    for (const teamId of teams) await sendTeam(deps.db, deps.fetch, teamId);
+    // One team's failure is logged and the rest still send.
+    for (const teamId of teams) {
+      try {
+        await sendTeam(deps.db, deps.fetch, teamId);
+      } catch (e) {
+        console.error(`viserio: team ${teamId} send failed`, e);
+      }
+    }
     return jsonResponse({ success: true, teams: teams.length });
   }
 
@@ -90,7 +97,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const group = (res.body?.data as Array<{ groupId: string; name: string }> | undefined)?.[0];
       if (res.status !== 200 || !group) return refuse('Viserio did not accept the key.', 400);
       await deps.db.saveKey(teamId, apiKey, group.groupId, group.name, await deps.db.personId(user.id));
-      await deps.db.audit(teamId, user.id, 'Viserio Key Added', null, { group: group.name });
+      await deps.db.audit(teamId, user.id, 'Viserio Key Added', null, {});
       await deps.db.queueTeam(teamId);
       const error = await sendTeam(deps.db, deps.fetch, teamId);
       return jsonResponse({ success: true, groupName: group.name, error });
@@ -128,7 +135,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // A Viserio member is paired with one Member: the pick moves it.
     for (const l of await deps.db.links(teamId)) {
       if (l.viserio_member_id === viserioId && l.team_member_id !== memberId) {
+        // The Member it leaves is matched again (or added) on this send.
         await deps.db.deleteLink(teamId, l.team_member_id);
+        await deps.db.queueMember(teamId, l.team_member_id);
       }
     }
     await deps.db.setLink(teamId, memberId, viserioId, picked.displayName, 'officer');

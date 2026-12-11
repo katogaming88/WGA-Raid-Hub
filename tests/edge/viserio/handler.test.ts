@@ -3,7 +3,14 @@
 // Viserio being busy, and the officer actions' gate, key check and match.
 import { assertEquals } from 'jsr:@std/assert@1';
 import { type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
-import { API, KEY_REFUSED, VISERIO_BUSY, type Pending, charKey } from '../../../supabase/functions/viserio/viserio.ts';
+import {
+  API,
+  KEY_REFUSED,
+  SAVE_AGAIN,
+  VISERIO_BUSY,
+  type Pending,
+  charKey
+} from '../../../supabase/functions/viserio/viserio.ts';
 
 const URL = 'http://edge.test/functions/v1/viserio';
 const SECRET = 'cron-secret';
@@ -379,5 +386,66 @@ Deno.test('a member Viserio dropped between the roster read and the update is ad
     f.links().map((l) => [l.viserio_member_id, l.matched_by]),
     [['vm-2', 'added']]
   );
+  assertEquals(f.queue, []);
+});
+
+Deno.test("a queued id now paired with another Member never touches that Member's Viserio entry", async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 1, name: 'Old', viserio_member_id: 'vm-1', characters: ['Old-Illidan'] })],
+    links: [{ team_member_id: 2, viserio_member_id: 'vm-1', viserio_name: 'B', matched_by: 'officer' }]
+  });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'B', ['bee-illidan'])),
+    [`POST ${M}`]: json({ memberId: 'vm-5', member: { displayName: 'Old' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `POST ${M}`]
+  );
+  assertEquals(f.links().find((l) => l.team_member_id === 2)?.viserio_member_id, 'vm-1');
+});
+
+Deno.test("the group's GM is never sent a lower rank", async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1, rank: 'owner' })] });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'], 'GM')),
+    [`PUT ${M}/vm-1`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals('rank' in v.calls[1].body, false);
+});
+
+Deno.test('a trial goes as Trial, with their role', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1, trial: true, role: 'Heal' })] });
+  const v = fakeViserio({
+    [R]: roster(),
+    [`POST ${M}`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals([v.calls[1].body.rank, v.calls[1].body.mainRole], ['Trial', 'healer']);
+});
+
+Deno.test('a key whose Vault secret is gone says to save it again, and frees the send', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const v = fakeViserio({});
+  f.db.connection = () => Promise.resolve(null);
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(f.finished(), SAVE_AGAIN);
+  assertEquals(f.held(), false);
+  assertEquals(v.calls.length, 0);
+});
+
+Deno.test("one team's failure doesn't stop the other teams' sends", async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  f.db.queuedTeams = () => Promise.resolve([9, T]);
+  const pendingOf = f.db.pending;
+  f.db.pending = (teamId) => (teamId === 9 ? Promise.reject(new Error('boom')) : pendingOf(teamId));
+  const v = fakeViserio({
+    [R]: [roster(), roster()],
+    [`POST ${M}`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } })
+  });
+  const res = await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(res.status, 200);
   assertEquals(f.queue, []);
 });

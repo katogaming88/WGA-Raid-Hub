@@ -10,6 +10,7 @@ export const KEY_REFUSED = 'Viserio did not accept the key. Check it in Viserio 
 export const SHARING_OFF = "API sharing is off for the team's Viserio group. Turn it on in Viserio.";
 export const VISERIO_BUSY = 'Viserio is busy. The roster goes as soon as it answers again.';
 export const SEND_FAILED = 'Sending to Viserio failed. It tries again in a minute.';
+export const SAVE_AGAIN = "The team's Viserio key is missing. Save it again.";
 
 export type ViserioCharacter = { playerId: string; name: string; realm: string | null };
 export type ViserioMember = {
@@ -151,7 +152,12 @@ export const blockedUntil = (stop: ViserioStop) =>
 export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number): Promise<string | null> {
   if (!(await db.claim(teamId))) return null;
   const key = await db.connection(teamId);
-  if (!key) return null;
+  if (!key) {
+    // Claimed, so the row is there, but its Vault secret is gone (a restore
+    // brings back the row, not Vault): say so, and free the claim.
+    await db.finished(teamId, SAVE_AGAIN, null);
+    return SAVE_AGAIN;
+  }
   const call = viserio(fetchFn, key.apiKey);
   const group = `/v1/groups/${key.groupId}`;
   const refused: string[] = [];
@@ -159,14 +165,20 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
     const roster = await rosterOf(call, key.groupId);
     await db.refreshLinks(teamId, roster);
     const byId = new Map(roster.map((m) => [m.memberId, m]));
-    const taken = new Set((await db.links(teamId)).map((l) => l.viserio_member_id));
+    // Which Member each Viserio member is paired with now.
+    const owner = new Map((await db.links(teamId)).map((l) => [l.viserio_member_id, l.team_member_id]));
+    const taken = new Set(owner.keys());
     const byChar = new Map<string, ViserioMember>();
     for (const m of roster) for (const c of m.characters) byChar.set(charKey(c.playerId), m);
     const findByChars = (chars: string[]) =>
       chars.map((c) => byChar.get(charKey(c))).find((m) => m && !taken.has(m.memberId)) ?? null;
 
     for (const p of await db.pending(teamId)) {
-      const linked = p.viserio_member_id && byId.has(p.viserio_member_id) ? byId.get(p.viserio_member_id)! : null;
+      // A queued id paired since with another Member is theirs now: never
+      // update or remove someone else's Viserio entry with it.
+      const id = p.viserio_member_id;
+      const ownedElsewhere = id !== null && owner.has(id) && owner.get(id) !== p.team_member_id;
+      const linked = id && !ownedElsewhere && byId.has(id) ? byId.get(id)! : null;
 
       if (!p.on_roster) {
         // Removed or archived: by their link, or by a character they had.
@@ -199,7 +211,8 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
         characters: p.characters.map((c, i) => ({ ...splitNameRealm(c), status: i === 0 ? 'main' : 'alt' }))
       };
       if (p.role && ROLE[p.role]) body.mainRole = ROLE[p.role];
-      if (!target || target.rank !== rank) body.rank = rank;
+      // The group's GM stays GM: Viserio's leader is not ours to demote.
+      if (!target || (target.rank !== rank && target.rank !== 'GM')) body.rank = rank;
 
       const add = () =>
         call('POST', `${group}/roster/members`, { ...body, rank }, `wga-${teamId}-${p.team_member_id}-${p.queued_at}`);
@@ -212,11 +225,12 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
         added = true;
       }
       if (res.status === 200 && res.body) {
-        const id = String(res.body.memberId);
+        const sentId = String(res.body.memberId);
         const name = String((res.body.member as { displayName?: string } | undefined)?.displayName ?? body.displayName);
         const matchedBy = added ? 'added' : linked ? (p.matched_by ?? 'character') : 'character';
-        await db.setLink(teamId, p.team_member_id, id, name, matchedBy);
-        taken.add(id);
+        await db.setLink(teamId, p.team_member_id, sentId, name, matchedBy);
+        taken.add(sentId);
+        owner.set(sentId, p.team_member_id);
       } else {
         refused.push(`${body.displayName}${why(res)}`);
       }

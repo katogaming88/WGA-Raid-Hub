@@ -22994,12 +22994,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.team_viserio_api_key",
-      "return_type": "text",
-      "arguments": "p_team_id integer",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.delete_team_viserio_secret",
       "return_type": "trigger",
       "arguments": "",
