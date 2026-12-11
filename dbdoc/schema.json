@@ -23029,6 +23029,24 @@
       "type": "FUNCTION"
     },
     {
+      "name": "public.viserio_finish_send",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_claim uuid, p_error text, p_blocked_until timestamp with time zone",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_block",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_until timestamp with time zone",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_replace_key",
+      "return_type": "bool",
+      "arguments": "p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer",
+      "type": "FUNCTION"
+    },
+    {
       "name": "public.viserio_pending",
       "return_type": "jsonb",
       "arguments": "p_team_id integer",

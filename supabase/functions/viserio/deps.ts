@@ -62,18 +62,18 @@ function supabaseDb(): ViserioDb {
       return (data as string | null) ?? null;
     },
     async block(teamId, until) {
-      check(await db().from('team_viserio_keys').update({ blocked_until: until }).eq('team_id', teamId));
+      check(await db().rpc('viserio_block', { p_team_id: teamId, p_until: until }));
     },
-    async saveKey(teamId, apiKey, groupId, groupName, personId) {
-      check(
-        await db().rpc('save_team_viserio_key', {
-          p_team_id: teamId,
-          p_api_key: apiKey,
-          p_group_id: groupId,
-          p_group_name: groupName,
-          p_added_by: personId
-        })
-      );
+    async replaceKey(teamId, apiKey, groupId, groupName, personId) {
+      const { data, error } = await db().rpc('viserio_replace_key', {
+        p_team_id: teamId,
+        p_api_key: apiKey,
+        p_group_id: groupId,
+        p_group_name: groupName,
+        p_added_by: personId
+      });
+      if (error) throw new Error(error.message);
+      return data === true;
     },
     async removeKey(teamId) {
       // Not while a send holds the team: the send would outlive its key.
@@ -85,9 +85,6 @@ function supabaseDb(): ViserioDb {
         .select('team_id');
       if (error) throw new Error(error.message);
       return (data as unknown[]).length > 0;
-    },
-    async queueTeam(teamId) {
-      check(await db().rpc('viserio_queue_team', { p_team_id: teamId }));
     },
     async queueMember(teamId, memberId) {
       check(
@@ -166,21 +163,12 @@ function supabaseDb(): ViserioDb {
     },
     async finished(teamId, claim, error, blockedUntil) {
       check(
-        await db()
-          .from('team_viserio_keys')
-          .update(
-            error === null
-              ? { last_sent_at: now(), last_error: null, last_error_at: null, sending_until: null, send_claim: null }
-              : {
-                  last_error: error,
-                  last_error_at: now(),
-                  sending_until: null,
-                  send_claim: null,
-                  ...(blockedUntil ? { blocked_until: blockedUntil } : {})
-                }
-          )
-          .eq('team_id', teamId)
-          .eq('send_claim', claim)
+        await db().rpc('viserio_finish_send', {
+          p_team_id: teamId,
+          p_claim: claim,
+          p_error: error,
+          p_blocked_until: blockedUntil
+        })
       );
     },
     async audit(teamId, userId, action, targetId, detail) {

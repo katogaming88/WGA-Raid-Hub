@@ -26,10 +26,17 @@ export interface ViserioDb extends SendDb {
   // Whether the caller may change the team's Viserio settings.
   mayManage(authHeader: string, teamId: number): Promise<boolean>;
   personId(userId: string): Promise<number | null>;
-  saveKey(teamId: number, apiKey: string, groupId: string, groupName: string, personId: number | null): Promise<void>;
+  // Saves the key and queues every Member, in one step with the check that
+  // no send holds the team: false while one does.
+  replaceKey(
+    teamId: number,
+    apiKey: string,
+    groupId: string,
+    groupName: string,
+    personId: number | null
+  ): Promise<boolean>;
   // False while a send holds the team: the key stays until it finishes.
   removeKey(teamId: number): Promise<boolean>;
-  queueTeam(teamId: number): Promise<void>;
   queueMember(teamId: number, memberId: number): Promise<void>;
   isMember(teamId: number, memberId: number): Promise<boolean>;
   queuedTeams(): Promise<number[]>;
@@ -105,9 +112,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       const res = await viserio(deps.fetch, apiKey)('GET', '/v1/groups');
       const group = (res.body?.data as Array<{ groupId: string; name: string }> | undefined)?.[0];
       if (res.status !== 200 || !group) return refuse('Viserio did not accept the key.', 400);
-      await deps.db.saveKey(teamId, apiKey, group.groupId, group.name, await deps.db.personId(user.id));
+      const saved = await deps.db.replaceKey(
+        teamId,
+        apiKey,
+        group.groupId,
+        group.name,
+        await deps.db.personId(user.id)
+      );
+      if (!saved) return refuse(SENDING, 409);
       await deps.db.audit(teamId, user.id, 'Viserio Key Added', null, {});
-      await deps.db.queueTeam(teamId);
       const error = await sendTeam(deps.db, deps.fetch, teamId);
       return jsonResponse({ success: true, groupName: group.name, error });
     }

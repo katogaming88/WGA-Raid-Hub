@@ -497,6 +497,9 @@
 | public.team_viserio_settings | jsonb | p_team_id integer | FUNCTION |
 | public.viserio_connection | jsonb | p_team_id integer | FUNCTION |
 | public.viserio_claim_send | uuid | p_team_id integer | FUNCTION |
+| public.viserio_finish_send | void | p_team_id integer, p_claim uuid, p_error text, p_blocked_until timestamp with time zone | FUNCTION |
+| public.viserio_block | void | p_team_id integer, p_until timestamp with time zone | FUNCTION |
+| public.viserio_replace_key | bool | p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer | FUNCTION |
 | public.viserio_pending | jsonb | p_team_id integer | FUNCTION |
 | public.viserio_queue_team | void | p_team_id integer | FUNCTION |
 

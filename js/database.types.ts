@@ -8483,10 +8483,33 @@ export type Database = {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
       }
+      viserio_block: {
+        Args: { p_team_id: number; p_until: string }
+        Returns: undefined
+      }
       viserio_claim_send: { Args: { p_team_id: number }; Returns: string }
       viserio_connection: { Args: { p_team_id: number }; Returns: Json }
+      viserio_finish_send: {
+        Args: {
+          p_blocked_until: string
+          p_claim: string
+          p_error: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       viserio_pending: { Args: { p_team_id: number }; Returns: Json }
       viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }
+      viserio_replace_key: {
+        Args: {
+          p_added_by: number
+          p_api_key: string
+          p_group_id: string
+          p_group_name: string
+          p_team_id: number
+        }
+        Returns: boolean
+      }
       wishlist_setup_status: {
         Args: { p_team_id: number }
         Returns: {

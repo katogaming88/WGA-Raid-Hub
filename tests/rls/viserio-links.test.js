@@ -366,3 +366,46 @@ describe('viserio_connection() and viserio_claim_send()', () => {
     });
   });
 });
+
+describe('viserio_finish_send(), viserio_block() and viserio_replace_key()', () => {
+  const blocked = async (q) =>
+    (await q('select blocked_until from public.team_viserio_keys where team_id = 1')).rows[0].blocked_until;
+
+  it("keep the later of two waits, and finish only the claim's own send", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const claim = (await q('select public.viserio_claim_send(1) as c')).rows[0].c;
+      await q("select public.viserio_block(1, now() + interval '1 hour')");
+      await q("select public.viserio_block(1, now() + interval '1 minute')");
+      const hour = await blocked(q);
+      expect(hour.getTime() - Date.now()).toBeGreaterThan(50 * 60 * 1000);
+      // Another claim's finish changes nothing.
+      await q("select public.viserio_finish_send(1, gen_random_uuid(), 'other', null)");
+      const row = async () =>
+        (await q('select send_claim, last_error from public.team_viserio_keys where team_id = 1')).rows[0];
+      expect(await row()).toEqual({ send_claim: claim, last_error: null });
+      await q("select public.viserio_finish_send(1, $1, 'busy', now() + interval '1 minute')", [claim]);
+      expect(await row()).toEqual({ send_claim: null, last_error: 'busy' });
+      expect((await blocked(q)).getTime()).toBe(hour.getTime());
+    });
+  });
+
+  it('saves a key and queues every Member, but not while a send holds the team', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const replace = async (key) =>
+        (await q("select public.viserio_replace_key(1, $1, $2, 'Test group', null) as ok", [key, GROUP])).rows[0].ok;
+      expect(await replace(KEY)).toBe(true);
+      expect((await queue(q)).length).toBeGreaterThan(0);
+      await q('select public.viserio_claim_send(1)');
+      expect(await replace('another-key-5678')).toBe(false);
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe(KEY);
+      for (const call of [
+        'select public.viserio_block(1, now())',
+        'select public.viserio_finish_send(1, gen_random_uuid(), null, null)',
+        "select public.viserio_replace_key(1, 'k', 'g', 'g', null)"
+      ]) {
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+});

@@ -7,6 +7,7 @@ import {
   API,
   KEY_REFUSED,
   SAVE_AGAIN,
+  SEND_WINDOW_MS,
   VISERIO_BUSY,
   type Pending,
   charKey
@@ -65,20 +66,17 @@ function fakeDb(
       blocked = until;
       return Promise.resolve();
     },
-    saveKey: (_t, key, group, name) => {
+    replaceKey: (_t, key, group, name) => {
+      if (holder !== null) return Promise.resolve(false);
       hasKey = true;
-      log.push(`save ${key} ${group} ${name}`);
-      return Promise.resolve();
+      log.push(`save ${key} ${group} ${name}`, 'queue team');
+      return Promise.resolve(true);
     },
     removeKey: () => {
       if (holder !== null) return Promise.resolve(false);
       hasKey = false;
       log.push('remove');
       return Promise.resolve(true);
-    },
-    queueTeam: () => {
-      log.push('queue team');
-      return Promise.resolve();
     },
     queueMember: (_t, m) => {
       const link = links.find((l) => l.team_member_id === m);
@@ -308,7 +306,7 @@ Deno.test('connect checks the key with Viserio before saving it, then sends ever
     { action: 'connect', apiKey: ' real-key-1234 ' }
   );
   assertEquals(await r2.json(), { success: true, groupName: 'Phoenix', error: null });
-  assertEquals(good.log, [`save real-key-1234 ${GROUP} Phoenix`, 'Viserio Key Added', 'queue team']);
+  assertEquals(good.log, [`save real-key-1234 ${GROUP} Phoenix`, 'queue team', 'Viserio Key Added']);
 });
 
 Deno.test("match moves a Viserio member to the picked Member and refuses one not on Viserio's roster", async () => {
@@ -535,4 +533,50 @@ Deno.test('a new key waits out a Retry-After Viserio asked for', async () => {
   );
   assertEquals(res.status, 503);
   assertEquals(v.calls.length, 0);
+});
+
+Deno.test('a key is not saved when a send claims the team while Viserio checks it', async () => {
+  const f = fakeDb({ key: false });
+  const v = fakeViserio({ 'GET /v1/groups': json({ data: [{ groupId: GROUP, name: 'Phoenix' }] }) });
+  // The send claims between the connect's own check and its save.
+  f.db.replaceKey = () => Promise.resolve(false);
+  const res = await officer(
+    { fetch: v.fetch, db: f.db, cronSecret: SECRET },
+    { action: 'connect', apiKey: 'real-key-1234' }
+  );
+  assertEquals([res.status, (await res.json()).error], [409, SENDING]);
+  assertEquals(f.log, []);
+});
+
+Deno.test('a send starts no new call after its window, and leaves the rest queued', async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 1 }), pending({ team_member_id: 2, characters: ['Two-Illidan'] })]
+  });
+  const realNow = Date.now;
+  let calls = 0;
+  const v = fakeViserio({
+    [R]: roster(),
+    [`POST ${M}`]: [
+      json({ memberId: 'vm-1', member: { displayName: 'Katorri' } }),
+      json({ memberId: 'vm-2', member: { displayName: 'Two' } })
+    ]
+  });
+  const fetch: typeof globalThis.fetch = (input, init) => {
+    // Every call after the first moves the clock past the window.
+    if (calls++ > 0) Date.now = () => realNow() + SEND_WINDOW_MS + 1;
+    return v.fetch(input, init);
+  };
+  try {
+    await send({ fetch, db: f.db, cronSecret: SECRET });
+  } finally {
+    Date.now = realNow;
+  }
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `POST ${M}`]
+  );
+  assertEquals(
+    f.queue.map((p) => p.team_member_id),
+    [2]
+  );
 });

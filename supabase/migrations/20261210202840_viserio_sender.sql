@@ -91,6 +91,85 @@ grant execute on function public.viserio_claim_send(integer) to service_role;
 comment on function public.viserio_claim_send(integer) is
   'Service role only (#1514): claims a team''s Viserio send for 5 minutes and returns the claim''s id; null while another send holds it or before blocked_until.';
 
+-- A send's outcome, for the send holding p_claim only: a clean send stamps
+-- last_sent_at; an error is recorded. A wait Viserio asked for is never
+-- shortened: two answers that arrive together keep the later one.
+create function public.viserio_finish_send(
+  p_team_id integer,
+  p_claim uuid,
+  p_error text,
+  p_blocked_until timestamptz
+)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update team_viserio_keys k
+     set last_sent_at = case when p_error is null then now() else k.last_sent_at end,
+         last_error = p_error,
+         last_error_at = case when p_error is null then null else now() end,
+         blocked_until = greatest(k.blocked_until, p_blocked_until),
+         sending_until = null,
+         send_claim = null
+   where k.team_id = p_team_id and k.send_claim = p_claim;
+$$;
+
+revoke all on function public.viserio_finish_send(integer, uuid, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.viserio_finish_send(integer, uuid, text, timestamptz) to service_role;
+
+comment on function public.viserio_finish_send(integer, uuid, text, timestamptz) is
+  'Service role only (#1514): records a Viserio send''s outcome and frees its claim, for the claim''s holder only; keeps the later of two waits.';
+
+-- A wait Viserio asked for on an officer's read: never shortens one already set.
+create function public.viserio_block(p_team_id integer, p_until timestamptz)
+returns void
+language sql
+security definer
+set search_path = public
+as $$
+  update team_viserio_keys k set blocked_until = greatest(k.blocked_until, p_until) where k.team_id = p_team_id;
+$$;
+
+revoke all on function public.viserio_block(integer, timestamptz) from public, anon, authenticated;
+grant execute on function public.viserio_block(integer, timestamptz) to service_role;
+
+comment on function public.viserio_block(integer, timestamptz) is
+  'Service role only (#1514): keeps the later of the team''s Viserio wait and this one.';
+
+-- Saving a key, in one step with the check that no send holds the team: the
+-- team's row is locked, so a send can't claim it between the check and the
+-- save. Then every current Member is queued for the first send. False while a
+-- send holds the team.
+create function public.viserio_replace_key(
+  p_team_id integer,
+  p_api_key text,
+  p_group_id text,
+  p_group_name text,
+  p_added_by integer
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  perform 1 from team_viserio_keys k where k.team_id = p_team_id for update;
+  if exists (select 1 from team_viserio_keys k where k.team_id = p_team_id and k.sending_until > now()) then
+    return false;
+  end if;
+  perform save_team_viserio_key(p_team_id, p_api_key, p_group_id, p_group_name, p_added_by);
+  perform viserio_queue_team(p_team_id);
+  return true;
+end;
+$$;
+
+revoke all on function public.viserio_replace_key(integer, text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.viserio_replace_key(integer, text, text, text, integer) to service_role;
+
+comment on function public.viserio_replace_key(integer, text, text, text, integer) is
+  'Service role only (#1514): saves a team''s Viserio key and queues every Member, refusing (false) while a send holds the team.';
+
 create function public.viserio_pending(p_team_id integer)
 returns jsonb
 language sql

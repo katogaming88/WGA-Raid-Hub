@@ -10,6 +10,7 @@ export const KEY_REFUSED = 'Viserio did not accept the key. Check it in Viserio 
 export const SHARING_OFF = "API sharing is off for the team's Viserio group. Turn it on in Viserio.";
 export const VISERIO_BUSY = 'Viserio is busy. The roster goes as soon as it answers again.';
 export const SEND_FAILED = 'Sending to Viserio failed. It tries again in a minute.';
+export const SEND_WINDOW_MS = 180_000;
 export const SAVE_AGAIN = "The team's Viserio key is missing. Save it again.";
 
 export type ViserioCharacter = { playerId: string; name: string; realm: string | null };
@@ -177,7 +178,12 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
     const findByChars = (chars: string[]) =>
       chars.map((c) => byChar.get(charKey(c))).find((m) => m && !taken.has(m.memberId)) ?? null;
 
+    // The claim holds the team for 5 minutes. No new call starts after 3, and
+    // each call ends within 20 seconds, so a send never outlives its claim;
+    // what is left waits for the next minute.
+    const stopAt = Date.now() + SEND_WINDOW_MS;
     for (const p of await db.pending(teamId)) {
+      if (Date.now() > stopAt) break;
       // A queued id paired since with another Member is theirs now: never
       // update or remove someone else's Viserio entry with it.
       const id = p.viserio_member_id;
