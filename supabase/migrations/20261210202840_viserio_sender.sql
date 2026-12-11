@@ -31,6 +31,9 @@
 -- team_viserio_api_key() has no caller left.
 drop function public.team_viserio_api_key(integer);
 
+comment on table public.team_viserio_keys is
+  'A team''s Viserio API key and group (#1514). The key is the Viserio group''s secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and viserio_connection(). The site reads team_viserio_settings().';
+
 alter table public.team_viserio_keys
   add column blocked_until timestamptz,
   add column sending_until timestamptz;

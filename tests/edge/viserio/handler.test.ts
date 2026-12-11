@@ -449,3 +449,42 @@ Deno.test("one team's failure doesn't stop the other teams' sends", async () => 
   assertEquals(res.status, 200);
   assertEquals(f.queue, []);
 });
+
+Deno.test("a removal whose queued id now belongs to another Member leaves that Member's entry alone", async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 1, on_roster: false, characters: [], viserio_member_id: 'vm-1' })],
+    links: [{ team_member_id: 2, viserio_member_id: 'vm-1', viserio_name: 'B', matched_by: 'officer' }]
+  });
+  const v = fakeViserio({ [R]: roster(member('vm-1', 'B', ['bee-illidan'])) });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R]
+  );
+  assertEquals(f.queue, []);
+});
+
+Deno.test('match queues the Member a Viserio member was taken from, so they are matched or added again', async () => {
+  const f = fakeDb({
+    links: [{ team_member_id: 1, viserio_member_id: 'vm-1', viserio_name: 'Kat', matched_by: 'character' }]
+  });
+  const v = fakeViserio({
+    [R]: [roster(member('vm-1', 'Kat', [])), roster(member('vm-1', 'Kat', []))],
+    [`PUT ${M}/vm-1`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } }),
+    [`POST ${M}`]: json({ memberId: 'vm-7', member: { displayName: 'Katorri' } })
+  });
+  await officer(
+    { fetch: v.fetch, db: f.db, cronSecret: SECRET },
+    { action: 'match', teamMemberId: 2, viserioMemberId: 'vm-1' }
+  );
+  assertEquals(
+    f
+      .links()
+      .map((l) => [l.team_member_id, l.viserio_member_id])
+      .sort(),
+    [
+      [1, 'vm-7'],
+      [2, 'vm-1']
+    ]
+  );
+});
