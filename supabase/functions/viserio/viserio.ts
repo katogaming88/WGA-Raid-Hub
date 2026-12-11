@@ -11,6 +11,7 @@ export const SHARING_OFF = "API sharing is off for the team's Viserio group. Tur
 export const VISERIO_BUSY = 'Viserio is busy. The roster goes as soon as it answers again.';
 export const SEND_FAILED = 'Sending to Viserio failed. It tries again in a minute.';
 export const SEND_WINDOW_MS = 180_000;
+export const TIMEOUT_WAIT_S = 120;
 export const SAVE_AGAIN = "The team's Viserio key is missing. Save it again.";
 
 export type ViserioCharacter = { playerId: string; name: string; realm: string | null };
@@ -64,7 +65,10 @@ export function viserio(fetchFn: typeof fetch, key: string) {
         signal: AbortSignal.timeout(20_000)
       });
     } catch {
-      throw new ViserioStop(VISERIO_BUSY);
+      // No answer, or cut off at 20 seconds. A cut-off write may still land
+      // in Viserio later, so the team waits 2 minutes before the next send:
+      // a late write lands first, and the next send puts current data over it.
+      throw new ViserioStop(VISERIO_BUSY, TIMEOUT_WAIT_S);
     }
     if (res.status === 401) throw new ViserioStop(KEY_REFUSED);
     if (res.status === 403) throw new ViserioStop(SHARING_OFF);
@@ -157,13 +161,15 @@ export const blockedUntil = (stop: ViserioStop) =>
 // error and that Member leaves the queue: the next change to them tries
 // again. A refused removal stays queued.
 export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number): Promise<string | null> {
+  // The claim holds the team for 5 minutes from when the database takes it,
+  // which is after this moment: the window is counted from before asking, so
+  // a slow answer only shortens it. No Viserio call starts after 3 minutes
+  // (setup and retries included), and each call ends within 20 seconds, so a
+  // send's last write lands well inside its claim; what is left waits for
+  // the next minute.
+  const stopAt = Date.now() + SEND_WINDOW_MS;
   const claim = await db.claim(teamId);
   if (!claim) return null;
-  // The claim holds the team for 5 minutes from now. No Viserio call starts
-  // after 3 (setup and retries included), and each call ends within 20
-  // seconds, so a send never outlives its claim; what is left waits for the
-  // next minute.
-  const stopAt = Date.now() + SEND_WINDOW_MS;
   const key = await db.connection(teamId);
   if (!key) {
     // Claimed, so the row is there, but its Vault secret is gone (a restore

@@ -632,3 +632,36 @@ Deno.test('the add after a 404 is not started past the window, and the Member st
   assertEquals(f.queue.length, 1);
   assertEquals(f.held(), false);
 });
+
+Deno.test('the window is counted from before the claim, so a slow claim answer only shortens it', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const realNow = Date.now;
+  const claim = f.db.claim;
+  f.db.claim = async (t) => {
+    // The claim's answer arrives past the window.
+    Date.now = () => realNow() + SEND_WINDOW_MS + 1;
+    return await claim(t);
+  };
+  const v = fakeViserio({ [R]: roster() });
+  try {
+    await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  } finally {
+    Date.now = realNow;
+  }
+  assertEquals(v.calls.length, 0);
+  assertEquals(f.queue.length, 1);
+  assertEquals(f.held(), false);
+});
+
+Deno.test(
+  'a call with no answer makes the team wait 2 minutes, so a late write lands before the next send',
+  async () => {
+    const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+    const fetch = (() => Promise.reject(new DOMException('timed out', 'TimeoutError'))) as typeof globalThis.fetch;
+    await send({ fetch, db: f.db, cronSecret: SECRET });
+    assertEquals(f.finished(), VISERIO_BUSY);
+    const wait = Date.parse(f.blocked()!) - Date.now();
+    assertEquals(wait > 110_000 && wait <= 120_000, true);
+    assertEquals(f.queue.length, 1);
+  }
+);
