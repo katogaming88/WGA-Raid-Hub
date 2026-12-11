@@ -580,3 +580,55 @@ Deno.test('a send starts no new call after its window, and leaves the rest queue
     [2]
   );
 });
+
+// Runs a send with the clock moved past the window at the given moment.
+async function sendWithClock(f: ReturnType<typeof fakeDb>, fetch: typeof globalThis.fetch, pastAfter: () => boolean) {
+  const realNow = Date.now;
+  const timed: typeof globalThis.fetch = (input, init) => {
+    if (pastAfter()) Date.now = () => realNow() + SEND_WINDOW_MS + 1;
+    return fetch(input, init);
+  };
+  try {
+    return await send({ fetch: timed, db: f.db, cronSecret: SECRET });
+  } finally {
+    Date.now = realNow;
+  }
+}
+
+Deno.test('a send whose setup ran past the window calls Viserio no more, and frees the team', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const realNow = Date.now;
+  // The claim is taken, then the key read is slow.
+  const connection = f.db.connection;
+  f.db.connection = async (t) => {
+    Date.now = () => realNow() + SEND_WINDOW_MS + 1;
+    return await connection(t);
+  };
+  const v = fakeViserio({ [R]: roster() });
+  try {
+    await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  } finally {
+    Date.now = realNow;
+  }
+  assertEquals(v.calls.length, 0);
+  assertEquals(f.queue.length, 1);
+  assertEquals(f.held(), false);
+});
+
+Deno.test('the add after a 404 is not started past the window, and the Member stays queued', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'])),
+    [`PUT ${M}/vm-1`]: json({ error: { message: 'Not found' } }, 404),
+    [`POST ${M}`]: json({ memberId: 'vm-2', member: { displayName: 'Katorri' } })
+  });
+  let n = 0;
+  // The PUT (second call) ends past the window.
+  await sendWithClock(f, v.fetch, () => ++n === 2);
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `PUT ${M}/vm-1`]
+  );
+  assertEquals(f.queue.length, 1);
+  assertEquals(f.held(), false);
+});

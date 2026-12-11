@@ -42,6 +42,9 @@ function retryAfterOf(res: Response) {
   return Number.isFinite(at) ? Math.max(Math.ceil((at - Date.now()) / 1000), 1) : 60;
 }
 
+// The send's window is over: no new call starts.
+class WindowOver extends Error {}
+
 export type Answer = { status: number; body: Record<string, unknown> | null };
 
 export function viserio(fetchFn: typeof fetch, key: string) {
@@ -156,6 +159,11 @@ export const blockedUntil = (stop: ViserioStop) =>
 export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number): Promise<string | null> {
   const claim = await db.claim(teamId);
   if (!claim) return null;
+  // The claim holds the team for 5 minutes from now. No Viserio call starts
+  // after 3 (setup and retries included), and each call ends within 20
+  // seconds, so a send never outlives its claim; what is left waits for the
+  // next minute.
+  const stopAt = Date.now() + SEND_WINDOW_MS;
   const key = await db.connection(teamId);
   if (!key) {
     // Claimed, so the row is there, but its Vault secret is gone (a restore
@@ -163,7 +171,11 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
     await db.finished(teamId, claim, SAVE_AGAIN, null);
     return SAVE_AGAIN;
   }
-  const call = viserio(fetchFn, key.apiKey);
+  const unbounded = viserio(fetchFn, key.apiKey);
+  const call: Call = (...args) => {
+    if (Date.now() > stopAt) throw new WindowOver();
+    return unbounded(...args);
+  };
   const group = `/v1/groups/${key.groupId}`;
   const refused: string[] = [];
   try {
@@ -178,12 +190,7 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
     const findByChars = (chars: string[]) =>
       chars.map((c) => byChar.get(charKey(c))).find((m) => m && !taken.has(m.memberId)) ?? null;
 
-    // The claim holds the team for 5 minutes. No new call starts after 3, and
-    // each call ends within 20 seconds, so a send never outlives its claim;
-    // what is left waits for the next minute.
-    const stopAt = Date.now() + SEND_WINDOW_MS;
     for (const p of await db.pending(teamId)) {
-      if (Date.now() > stopAt) break;
       // A queued id paired since with another Member is theirs now: never
       // update or remove someone else's Viserio entry with it.
       const id = p.viserio_member_id;
@@ -247,6 +254,12 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
       await db.dequeue(teamId, p.team_member_id, p.queued_at);
     }
   } catch (e) {
+    if (e instanceof WindowOver) {
+      // Out of time: what was sent stands, the rest stays queued.
+      const error = refused.length ? `Viserio refused ${refused.join('; ')}` : null;
+      await db.finished(teamId, claim, error, null);
+      return error;
+    }
     if (!(e instanceof ViserioStop)) {
       // Free the claim without calling the send clean.
       await db.finished(teamId, claim, SEND_FAILED, null);
