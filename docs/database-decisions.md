@@ -4787,6 +4787,6 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 
 **Not settled yet, to check with Phoenix's key before go-live.**
 - ~~Whether the key goes as `Bearer <key>` or bare~~: `Bearer` works, checked with Kat's test group's key on 2026-12-11.
-- Realms go as the Raid Hub spells them (`Area 52`, `Azjol-Nerub`), while Viserio's ids use slugs. Check that it accepts a multi-word realm.
-- Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet.
+- Realms: Viserio writes Area 52 as `fxhp-area52` (seen on Kat's test group on 2026-12-11), and the Raid Hub holds both `Area 52` and `Area52`. Dropping spaces before comparing matches all three. Still open: whether an add or update that sends `Area 52` is accepted. That's a write, so it gets checked on the test group once the settings page exists.
+- Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet. 24 Raid Hub characters have one, Spoonsakimbö-Area 52 among them.
 
