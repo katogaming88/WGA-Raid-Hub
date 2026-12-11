@@ -55,7 +55,9 @@ export function viserio(fetchFn: typeof fetch, key: string) {
           'Content-Type': 'application/json',
           ...(idempotencyKey ? { 'Idempotency-Key': idempotencyKey } : {})
         },
-        body: body === undefined ? undefined : JSON.stringify(body)
+        body: body === undefined ? undefined : JSON.stringify(body),
+        // A hung call ends as Viserio busy, well inside the send's 5-minute hold.
+        signal: AbortSignal.timeout(20_000)
       });
     } catch {
       throw new ViserioStop(VISERIO_BUSY);
