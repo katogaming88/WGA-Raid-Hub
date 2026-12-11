@@ -5881,6 +5881,7 @@ export type Database = {
           last_error: string | null
           last_error_at: string | null
           last_sent_at: string | null
+          lineup_setups: string
           send_claim: string | null
           sending_until: string | null
           team_id: number
@@ -5896,6 +5897,7 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          lineup_setups?: string
           send_claim?: string | null
           sending_until?: string | null
           team_id: number
@@ -5911,6 +5913,7 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          lineup_setups?: string
           send_claim?: string | null
           sending_until?: string | null
           team_id?: number
@@ -6066,6 +6069,32 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "seasons"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      viserio_lineup_setups: {
+        Row: {
+          fetched_at: string
+          setup_id: string
+          team_id: number
+        }
+        Insert: {
+          fetched_at?: string
+          setup_id: string
+          team_id: number
+        }
+        Update: {
+          fetched_at?: string
+          setup_id?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_lineup_setups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -8147,6 +8176,10 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_viserio_lineup_setups: {
+        Args: { p_setups: string; p_team_id: number }
+        Returns: undefined
+      }
       set_welcome_back: {
         Args: {
           p_team_id: number
@@ -8417,6 +8450,10 @@ export type Database = {
       team_season_start: {
         Args: { p_season?: string; p_team_id: number }
         Returns: string
+      }
+      team_sends_lineups_to_viserio: {
+        Args: { p_team_id: number }
+        Returns: boolean
       }
       team_takes_applications: { Args: { p_team_id: number }; Returns: boolean }
       team_ticket_viewers: {

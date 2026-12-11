@@ -31,6 +31,7 @@ begin
     'last_sent_at', v_key.last_sent_at,
     'last_error', v_key.last_error,
     'last_error_at', v_key.last_error_at,
+    'lineup_setups', v_key.lineup_setups,
     'waiting', (select count(*) from viserio_roster_queue q where q.team_id = p_team_id),
     'members', coalesce((
       select jsonb_agg(jsonb_build_object(

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 118 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 118 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **293 h 47 m** |             |
+| **All revamp work**                | **294 h 22 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 19 h 9 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 2 h 20 m | ~24 h |
+| What going live changes | Phase 2 | 2 h 55 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1146,6 +1146,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 8:45-9:10 AM | #1514 part 2b: Settings › Viserio, where an officer saves or replaces the team's key, sees the group, the key's last four, what is waiting and the last problem, removes the key, and sees or picks who each Member is in Viserio from Viserio's roster; the Change Viserio settings permission on both rank grids; app and browser tests, screenshots, stamp 3.370.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1514) | 25 m | build | 400,000 | Times and tokens estimated; PR #2122's review rounds and merge watch (2026-12-10 8:35 PM onward) not counted |
+| 2:55-3:30 PM | #1514 part 3: Send to Viserio on Boss Lineup, into the newest Viserio week plan; the team picks one setup per raid night or one per difficulty (Kat), on a new Lineups card in Settings › Viserio; migration, the viserio function's lineup action, RLS, edge, app and browser fixture updates, decision log, RLS doc, stamp 3.371.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1514) | 35 m | build | 450,000 | Times and tokens estimated |
 
 ## Not counted (same sessions, not revamp)
 

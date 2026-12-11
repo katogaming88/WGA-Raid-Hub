@@ -73,6 +73,8 @@ export function viserio(fetchFn: typeof fetch, key: string) {
     if (res.status === 401) throw new ViserioStop(KEY_REFUSED);
     if (res.status === 403) throw new ViserioStop(SHARING_OFF);
     if (res.status === 429) throw new ViserioStop(VISERIO_BUSY, retryAfterOf(res));
+    // A 503 may also name a wait (CodeRabbit on PR #2126); one without stays a plain failure.
+    if (res.status === 503 && res.headers.has('Retry-After')) throw new ViserioStop(VISERIO_BUSY, retryAfterOf(res));
     if (res.status >= 500) throw new ViserioStop(VISERIO_BUSY);
     return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
   };

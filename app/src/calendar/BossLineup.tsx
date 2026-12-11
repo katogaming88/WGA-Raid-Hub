@@ -14,6 +14,8 @@ import { displayName, shortDay, type Answer, type RaidNight } from './calendar';
 import { CellStyleChoice, RaidGrid, useCellStyleChoice } from './RaidGrid';
 import { PlanSwitch } from './PlanSwitch';
 import { useLeaveGuard } from './leaveGuard';
+import { useSendLineup, useSendsLineupsToViserio } from '../settings/useViserioSettings';
+import { errorMessage } from '../lib/errors';
 import {
   capLabel,
   changeList,
@@ -213,7 +215,12 @@ function Lineup({
   const saveRaiders = useSaveRaiderOrder(team.id);
   const queryClient = useQueryClient();
   const skip = useSkipBoss(team.id, night.date, half);
-  const busy = saveNight.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending;
+  // Send to Viserio (#1514 part 3): only on a team with a key, and only what
+  // is saved, so it waits while anything is unsaved.
+  const toViserio = useSendsLineupsToViserio(team.id, canEdit).data === true;
+  const sendLineup = useSendLineup(team.id);
+  const busy =
+    saveNight.isPending || saveOrder.isPending || saveRaiders.isPending || skip.isPending || sendLineup.isPending;
 
   const season = seasonOn(seasons, night.date);
   const planned = plan.bosses.length > 0;
@@ -467,6 +474,26 @@ function Lineup({
       }
     );
   };
+  const onSendToViserio = () =>
+    sendLineup.mutate(
+      { date: night.date, plan: half },
+      {
+        onSuccess: (r) => {
+          const problems = r.problems ?? [];
+          const done = problems.length
+            ? `Sent to Viserio as “${r.setup}”, except: ${problems.join('; ')}.`
+            : `Sent to Viserio as “${r.setup}”.`;
+          setMessage(done);
+          announce(problems.length ? 'error' : 'success', done);
+        },
+        onError: (e) => {
+          const done = `Not sent to Viserio: ${errorMessage(e)}`;
+          setMessage(done);
+          announce('error', done);
+        }
+      }
+    );
+
   // A boss dropped on another, or moved one place by its arrows.
   const onMove = (id: number, onto: number) => {
     setOrderEdit(moveBoss(order ?? savedOrder, id, onto));
@@ -635,6 +662,16 @@ function Lineup({
             <button type="button" className="button button-primary" disabled={busy || !dirty} onClick={onSave}>
               {saveNight.isPending || saveOrder.isPending ? 'Saving…' : 'Save'}
             </button>
+            {toViserio && (
+              <button
+                type="button"
+                className="button lineup-send-viserio"
+                disabled={busy || dirty}
+                onClick={onSendToViserio}
+              >
+                {sendLineup.isPending ? 'Sending…' : 'Send to Viserio'}
+              </button>
+            )}
           </div>
         </div>
       )}

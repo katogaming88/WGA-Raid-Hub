@@ -4794,3 +4794,23 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 - Realms: Viserio writes Area 52 as `fxhp-area52` (seen on Kat's test group on 2026-12-11), and the Raid Hub holds both `Area 52` and `Area52`. Dropping spaces before comparing matches all three. Still open: whether an add or update that sends `Area 52` is accepted. That's a write, so it gets checked on the test group once the settings page exists.
 - Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet. 24 Raid Hub characters have one, Spoonsakimbö-Area 52 among them.
 
+
+## #1514 -- Send to Viserio on Boss Lineup (part 3 of 3)
+
+Shipped: `20261211151922_viserio_lineup_setups.sql`, with the `viserio` Edge Function's `lineup` action.
+
+**Where a lineup goes is the team's choice** (Kat, 2026-12-11: "some teams use Viserio's weekly resets, and others don't"). Viserio's API can't make a week plan (a reset), so a lineup always goes into the newest week plan the team has published there, as a setup. `team_viserio_keys.lineup_setups` says which:
+- `'night'` (the default): one setup per raid night, named like "Tue Dec 15 Heroic", for teams that make a new week plan every week.
+- `'difficulty'`: "WGA Raid Hub Heroic" and "WGA Raid Hub Mythic", for teams that keep one plan.
+- Either way the setup is found by name and overwritten on the next send. Only a setup a send made is overwritten: `viserio_lineup_setups` keeps their ids (CodeRabbit on PR #2126). If the team already has a setup under that name, the send is refused and asks them to rename it in Viserio. Each send confirms the row again (`fetched_at`), and the daily `remove-stale-viserio-links` job removes rows past 29 days, as for member links. A team that keeps one plan and sends less than monthly then sees that refusal once and renames the old setup. A key swapped to a different Viserio group leaves the old group's rows until the daily job clears them: harmless, because a send only looks up setup ids listed in the new group's own week plan, so an old group's id never matches. A week plan already holding 7 setups (Viserio's limit) is refused with a message instead of a call.
+- It lives on the key's row, so removing the key removes it, and replacing the key for the same team keeps it (the save is an upsert of named columns).
+- `set_viserio_lineup_setups()` changes it: `change_viserio_settings` or a site admin, and it writes an audit row. `team_viserio_settings()` now returns it.
+
+**Who may press Send to Viserio:** whoever may save the night's lineup (`edit_schedule`, as `set_raid_night_lineup()`), or a site admin. No new permission: sending is the same lineup they could save. `team_sends_lineups_to_viserio()` answers whether Boss Lineup shows the button. It returns false, not an error, for anyone else, so the page can ask. It says nothing about the key.
+
+**What is sent: the saved lineup only** (Kat, 2026-10-27). The function reads `raid_night_bosses` and `raid_night_lineups` for that night and half with the service role, after the caller check. A night never saved is refused. The button is disabled while the page has unsaved changes.
+- In/benched first, then each boss's list, as Viserio requires. Only players whose state differs are written, which keeps the calls (and Viserio's hourly budget) down.
+- A player is named by the character they play on the boss (an alt picked under #1580 included), in the spelling Viserio's roster uses (`charKey()`). The spec goes with them: a picked spec, else the alt's, else their roster spec.
+- Bosses are matched by name (accents, case and punctuation dropped). A skipped boss gets an empty list, so one dropped since the last send keeps no old players. A boss Viserio's setup doesn't have is listed back to the officer, and the rest still go.
+- Nothing else is kept from Viserio. The send writes the setup's id and an audit row ('Viserio Lineup Sent'). A refusal shows beside the button and never touches the saved lineup.
+- A 429, or a 503 with a Retry-After, sets the team's wait (`viserio_block()`), shared with the roster send. A lineup send doesn't take the roster's claim: the two write different things in Viserio.

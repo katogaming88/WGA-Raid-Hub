@@ -12,6 +12,10 @@
 //   characters) for picking a match by hand. Not kept.
 // POST { teamId, action: 'match', teamMemberId, viserioMemberId }: an
 //   officer pairs a Member with a Viserio member, and they are sent.
+// POST { teamId, action: 'lineup', date, plan }: Send to Viserio on Boss
+//   Lineup. One raid night's saved lineup goes into a setup in the newest
+//   Viserio week plan (lineup.ts). For whoever may save the lineup
+//   (team_sends_lineups_to_viserio()).
 //
 // The officer actions are for whoever team_viserio_settings() lets see the
 // team's Viserio settings (change_viserio_settings, or a site admin): it is
@@ -19,12 +23,21 @@
 // leaves this function. The cron call reuses OPTIONAL_RSVP_REMINDERS_SECRET,
 // as recruit-reminders does. Deploy with --no-verify-jwt.
 import { VERSION } from './version.ts';
+import { type LineupSetups, type Plan, type SavedBoss, sendLineup } from './lineup.ts';
 import { type SendDb, VISERIO_BUSY, ViserioStop, blockedUntil, rosterOf, sendTeam, viserio } from './viserio.ts';
 
 export interface ViserioDb extends SendDb {
   getUser(authHeader: string): Promise<{ id: string } | null>;
   // Whether the caller may change the team's Viserio settings.
   mayManage(authHeader: string, teamId: number): Promise<boolean>;
+  // Whether the caller may send the team's lineups (and the team has a key).
+  maySendLineup(authHeader: string, teamId: number): Promise<boolean>;
+  lineupSetups(teamId: number): Promise<LineupSetups>;
+  // One raid night's half as saved, bosses in order; null when never saved.
+  savedLineup(teamId: number, date: string, plan: Plan): Promise<SavedBoss[] | null>;
+  // The setups a send made for the team (viserio_lineup_setups).
+  ownsSetup(teamId: number, setupId: string): Promise<boolean>;
+  keepSetup(teamId: number, setupId: string): Promise<void>;
   personId(userId: string): Promise<number | null>;
   // Saves the key and queues every Member, in one step with the check that
   // no send holds the team: false while one does.
@@ -50,6 +63,7 @@ export type Deps = { fetch: typeof fetch; db: ViserioDb; cronSecret: string | un
 export const SENDING = 'A send to Viserio is running. Try again in a minute.';
 export const NO_KEY = "Add the team's Viserio key first.";
 export const NOT_THAT_ROSTER = "That member is not on the team's Viserio roster.";
+export const SAVE_FIRST = 'Save the lineup first. Only a saved lineup goes to Viserio.';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -91,11 +105,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   const teamId = body.teamId;
   if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return refuse('Missing team', 400);
-  if (!['connect', 'disconnect', 'roster', 'match'].includes(String(body.action))) return refuse('Bad request', 400);
+  if (!['connect', 'disconnect', 'roster', 'match', 'lineup'].includes(String(body.action))) {
+    return refuse('Bad request', 400);
+  }
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return refuse('Not signed in', 401);
   const user = await deps.db.getUser(authHeader);
   if (!user) return refuse('Not signed in', 401);
+  if (body.action === 'lineup') return await lineup(deps, authHeader, user.id, teamId, body);
   if (!(await deps.db.mayManage(authHeader, teamId))) return refuse('Not authorized', 403);
 
   try {
@@ -169,6 +186,41 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     await deps.db.queueMember(teamId, memberId);
     const error = await sendTeam(deps.db, deps.fetch, teamId);
     return jsonResponse({ success: true, error });
+  } catch (e) {
+    if (!(e instanceof ViserioStop)) throw e;
+    const until = blockedUntil(e);
+    if (until) await deps.db.block(teamId, until);
+    return refuse(e.message, 502);
+  }
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+// Send to Viserio. Nothing is written on our side but the audit row; a
+// refusal is shown beside the button and never touches the saved lineup.
+async function lineup(deps: Deps, authHeader: string, userId: string, teamId: number, body: Record<string, unknown>) {
+  const { date, plan } = body;
+  if (typeof date !== 'string' || !DATE.test(date) || (plan !== 'heroic' && plan !== 'mythic')) {
+    return refuse('Bad request', 400);
+  }
+  if (!(await deps.db.maySendLineup(authHeader, teamId))) return refuse('Not authorized', 403);
+  const key = await deps.db.connection(teamId);
+  if (!key) return refuse(NO_KEY, 409);
+  if (key.blockedUntil && Date.parse(key.blockedUntil) > Date.now()) return refuse(VISERIO_BUSY, 503);
+  const bosses = await deps.db.savedLineup(teamId, date, plan);
+  if (!bosses) return refuse(SAVE_FIRST, 409);
+  try {
+    const result = await sendLineup(
+      viserio(deps.fetch, key.apiKey),
+      key.groupId,
+      await deps.db.lineupSetups(teamId),
+      date,
+      plan,
+      bosses,
+      { has: (id) => deps.db.ownsSetup(teamId, id), keep: (id) => deps.db.keepSetup(teamId, id) }
+    );
+    await deps.db.audit(teamId, userId, 'Viserio Lineup Sent', null, { date, plan });
+    return jsonResponse({ success: true, ...result });
   } catch (e) {
     if (!(e instanceof ViserioStop)) throw e;
     const until = blockedUntil(e);

@@ -18,6 +18,7 @@ const CONNECTED: ViserioSettings = {
   last_sent_at: null,
   last_error: "API sharing is off for the team's Viserio group. Turn it on in Viserio.",
   last_error_at: null,
+  lineup_setups: 'night',
   waiting: 2,
   members: [
     {
@@ -47,8 +48,13 @@ const OFFICER = {
 
 function handlers({
   saved = CONNECTED,
-  invokes = []
-}: { saved?: ViserioSettings; invokes?: Record<string, unknown>[] } = {}): FakeHandlers {
+  invokes = [],
+  rpcs = []
+}: {
+  saved?: ViserioSettings;
+  invokes?: Record<string, unknown>[];
+  rpcs?: Array<[string, unknown]>;
+} = {}): FakeHandlers {
   const base = seededHandlers();
   return seededHandlers({
     session: fakeSession({ battlenet: 'Katorri#1', discord: { id: 'd', name: 'Katorri' } }),
@@ -56,6 +62,10 @@ function handlers({
       if (name === 'current_discord_id') return { data: 'd' };
       if (name === 'resolve_person') return { data: OFFICER };
       if (name === 'team_viserio_settings') return { data: saved };
+      if (name === 'set_viserio_lineup_setups') {
+        rpcs.push([name, args]);
+        return { data: null };
+      }
       return base.rpc!(name, args);
     },
     invoke(name, args) {
@@ -108,6 +118,15 @@ describe('Settings › Viserio (#1514)', () => {
     await userEvent.selectOptions(await within(dialog).findByLabelText('Viserio member'), 'v2');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(invokes).toContainEqual({ teamId: 1, action: 'match', teamMemberId: 2, viserioMemberId: 'v2' });
+  });
+
+  it('saves where Send to Viserio puts lineups as soon as it is picked', async () => {
+    const rpcs: Array<[string, unknown]> = [];
+    renderApp(PATH, handlers({ rpcs }));
+    const night = await screen.findByRole('radio', { name: /One setup per raid night/ });
+    expect(night).toBeChecked();
+    await userEvent.click(screen.getByRole('radio', { name: /One setup per difficulty/ }));
+    expect(rpcs).toContainEqual(['set_viserio_lineup_setups', { p_team_id: 1, p_setups: 'difficulty' }]);
   });
 
   it('removes the key after asking', async () => {
