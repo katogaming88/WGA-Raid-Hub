@@ -409,3 +409,54 @@ describe('viserio_finish_send(), viserio_block() and viserio_replace_key()', () 
     });
   });
 });
+
+// #1514 part 3 (20261211151922_viserio_lineup_setups.sql): where Send to
+// Viserio puts a lineup, and who sees the button.
+describe('set_viserio_lineup_setups() and team_sends_lineups_to_viserio()', () => {
+  it('let an officer pick where lineups go, kept when the key is replaced', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await expect(asUser(OFFICER_T1, "select public.set_viserio_lineup_setups(1, 'difficulty')")).rejects.toThrow(
+        /key first/
+      );
+      await connect(q);
+      expect((await settings(asUser, OFFICER_T1)).lineup_setups).toBe('night');
+      await asUser(OFFICER_T1, "select public.set_viserio_lineup_setups(1, 'difficulty')");
+      await connect(q, 1, 'a-second-key-wxyz');
+      expect((await settings(asUser, OFFICER_T1)).lineup_setups).toBe('difficulty');
+      await expect(asUser(OFFICER_T1, "select public.set_viserio_lineup_setups(1, 'week')")).rejects.toThrow(/Pick/);
+      const audit = await q(
+        "select detail from public.audit_log where team_id = 1 and action = 'Viserio Lineup Setups Changed'"
+      );
+      expect(audit.rows.map((r) => r.detail)).toEqual([{ lineup_setups: 'difficulty' }]);
+    });
+  });
+
+  it("refuse a raider, another team's officer and a caller with no session", async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await connect(q);
+      const call = "select public.set_viserio_lineup_setups(1, 'difficulty')";
+      await expect(asUser(RAIDER_T1, call)).rejects.toThrow(/Not authorized/);
+      await expect(asUser(OFFICER_T2, call)).rejects.toThrow(/Not authorized/);
+      await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
+      expect(
+        (await q('select lineup_setups from public.team_viserio_keys where team_id = 1')).rows[0].lineup_setups
+      ).toBe('night');
+    });
+  });
+
+  it('show the button to whoever may save the lineup on a team with a key, and say false to anyone else', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const sends = (uid) =>
+        asUser(uid, 'select public.team_sends_lineups_to_viserio(1) as s').then((r) => r.rows[0].s);
+      expect(await sends(OFFICER_T1)).toBe(false);
+      await connect(q);
+      expect(await sends(OFFICER_T1)).toBe(true);
+      expect(await sends(SITE_ADMIN)).toBe(true);
+      expect(await sends(RAIDER_T1)).toBe(false);
+      expect(await sends(OFFICER_T2)).toBe(false);
+      await expect(asAnon('select public.team_sends_lineups_to_viserio(1)')).rejects.toMatchObject({
+        code: RLS_DENIED
+      });
+    });
+  });
+});

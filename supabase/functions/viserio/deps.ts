@@ -2,6 +2,7 @@
 // handler.ts reads through (#1006). The only module that imports supabase-js.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Deps, ViserioDb } from './handler.ts';
+import type { LineupSetups } from './lineup.ts';
 import type { Pending } from './viserio.ts';
 
 function supabaseDb(): ViserioDb {
@@ -37,6 +38,68 @@ function supabaseDb(): ViserioDb {
       if (!error) return true;
       if (/Not authorized|Not signed in/.test(error.message)) return false;
       throw new Error(error.message);
+    },
+    async maySendLineup(authHeader, teamId) {
+      const { data, error } = await caller(authHeader).rpc('team_sends_lineups_to_viserio', { p_team_id: teamId });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+    async lineupSetups(teamId) {
+      const { data, error } = await db()
+        .from('team_viserio_keys')
+        .select('lineup_setups')
+        .eq('team_id', teamId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { lineup_setups: LineupSetups } | null)?.lineup_setups ?? 'night';
+    },
+    async savedLineup(teamId, date, plan) {
+      const [bosses, places] = await Promise.all([
+        db()
+          .from('raid_night_bosses')
+          .select('encounter_id, skipped, raid_encounters(name)')
+          .eq('team_id', teamId)
+          .eq('raid_date', date)
+          .eq('plan', plan)
+          .order('position'),
+        db()
+          .from('raid_night_lineups')
+          .select(
+            'encounter_id, classes_specs(spec), characters(name_realm, spec_name), players(name_realm, classes_specs(spec))'
+          )
+          .eq('team_id', teamId)
+          .eq('raid_date', date)
+          .eq('plan', plan)
+          .order('id')
+      ]);
+      if (bosses.error) throw new Error(bosses.error.message);
+      if (places.error) throw new Error(places.error.message);
+      if (!bosses.data.length) return null;
+      type Spec = { spec: string } | null;
+      type Place = {
+        encounter_id: number;
+        classes_specs: Spec;
+        characters: { name_realm: string | null; spec_name: string | null } | null;
+        players: { name_realm: string; classes_specs: Spec } | null;
+      };
+      const rows = places.data as unknown as Place[];
+      return (
+        bosses.data as unknown as Array<{ encounter_id: number; skipped: boolean; raid_encounters: { name: string } }>
+      ).map((b) => ({
+        name: b.raid_encounters.name,
+        skipped: b.skipped,
+        players: rows
+          .filter((r) => r.encounter_id === b.encounter_id && r.players)
+          .map((r) => {
+            // An alt picked for the boss plays as that alt (#1580); a picked
+            // spec wins over the character's own.
+            const alt = r.characters?.name_realm ? r.characters : null;
+            return {
+              nameRealm: alt?.name_realm ?? r.players!.name_realm,
+              spec: r.classes_specs?.spec ?? alt?.spec_name ?? r.players!.classes_specs?.spec ?? null
+            };
+          })
+      }));
     },
     async personId(userId) {
       const { data, error } = await db().from('people').select('id').eq('auth_user_id', userId).maybeSingle();

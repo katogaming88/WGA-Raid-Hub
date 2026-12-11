@@ -2,7 +2,8 @@
 // cron gate, matching by character, adding, removing, a refused character,
 // Viserio being busy, and the officer actions' gate, key check and match.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { SENDING, type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
+import { SAVE_FIRST, SENDING, type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
+import { NO_WEEK, type SavedBoss, bossKey, setupName } from '../../../supabase/functions/viserio/lineup.ts';
 import {
   API,
   KEY_REFUSED,
@@ -38,7 +39,17 @@ function pending(over: Partial<Pending> & { team_member_id: number }): Pending {
 }
 
 function fakeDb(
-  state: { queue?: Pending[]; links?: Link[]; key?: boolean; manage?: boolean; held?: boolean; blocked?: string } = {}
+  state: {
+    queue?: Pending[];
+    links?: Link[];
+    key?: boolean;
+    manage?: boolean;
+    held?: boolean;
+    blocked?: string;
+    lineup?: boolean;
+    setups?: 'night' | 'difficulty';
+    saved?: SavedBoss[] | null;
+  } = {}
 ) {
   const queue = [...(state.queue ?? [])];
   let links = [...(state.links ?? [])];
@@ -52,6 +63,9 @@ function fakeDb(
   const db: ViserioDb = {
     getUser: (auth) => Promise.resolve(auth === 'Bearer ok' ? { id: 'u1' } : null),
     mayManage: () => Promise.resolve(state.manage ?? true),
+    maySendLineup: () => Promise.resolve(state.lineup ?? true),
+    lineupSetups: () => Promise.resolve(state.setups ?? 'night'),
+    savedLineup: () => Promise.resolve(state.saved === undefined ? null : state.saved),
     personId: () => Promise.resolve(7),
     connection: () =>
       Promise.resolve(
@@ -665,3 +679,122 @@ Deno.test(
     assertEquals(f.queue.length, 1);
   }
 );
+
+// Send to Viserio (#1514 part 3)
+
+const W = `/v1/groups/${GROUP}/latest-reset`;
+const RESET = `/v1/groups/${GROUP}/resets/r1`;
+const entry = (id: string, displayName = id) => ({ id, characterId: id, displayName });
+const SAVED: SavedBoss[] = [
+  {
+    name: 'Imperator Averzian',
+    skipped: false,
+    players: [
+      { nameRealm: 'Katorrí-Stormrage', spec: 'Demonology' },
+      { nameRealm: 'Newbie-Area 52', spec: null }
+    ]
+  },
+  { name: 'Vorasius', skipped: false, players: [{ nameRealm: 'Katorrí-Stormrage', spec: 'Affliction' }] },
+  { name: 'Fallen-King Salhadaar', skipped: true, players: [{ nameRealm: 'Gone-Stormrage', spec: null }] },
+  { name: 'Not In Viserio', skipped: false, players: [] }
+];
+const fullSetup = (inn: string[], bench: string[]) =>
+  json({
+    inSetupEntries: inn.map((i) => entry(i)),
+    benchEntries: bench.map((i) => entry(i)),
+    bossAssignments: [
+      { bossSlug: 'the-voidspire', bossName: 'The Voidspire', wholeRaid: true },
+      { bossSlug: 'imperator-averzian', bossName: 'Imperator Averzian', wholeRaid: false },
+      { bossSlug: 'vorasius', bossName: 'Vorasius', wholeRaid: false },
+      { bossSlug: 'fallen-king-salhadaar', bossName: 'Fallen-King Salhadaar', wholeRaid: false }
+    ]
+  });
+const lineup = (deps: Parameters<typeof handle>[1], body: Record<string, unknown> = {}) =>
+  officer(deps, { action: 'lineup', date: '2026-12-15', plan: 'heroic', ...body });
+
+Deno.test('setup names: one per night, or one per difficulty', () => {
+  assertEquals(setupName('night', '2026-12-15', 'heroic'), 'Tue Dec 15 Heroic');
+  assertEquals(setupName('difficulty', '2026-12-15', 'mythic'), 'WGA Raid Hub Mythic');
+  assertEquals(bossKey('Fallen-King Salhadaar'), bossKey('fallen king salhadaar'));
+  assertEquals(bossKey("Belo'ren"), bossKey('Belóren'));
+});
+
+Deno.test('Send to Viserio makes the night its setup, benches and adds players, then fills each boss', async () => {
+  const f = fakeDb({ saved: SAVED });
+  const v = fakeViserio({
+    [`GET ${W}`]: json({ resetId: 'r1', name: 'Week 1', setups: [{ setupId: 1, name: 'Main' }] }),
+    [`POST ${RESET}/setups`]: json({ setupId: 2 }),
+    [`GET ${RESET}/setups/2/full`]: fullSetup(['katorrí-stormrage', 'other-stormrage'], ['newbie-area52']),
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage']), member('vm-2', 'Newbie', ['newbie-area52'])),
+    [`PUT ${RESET}/setups/2/players/other-stormrage/active`]: json({}),
+    [`PUT ${RESET}/setups/2/players/newbie-area52/active`]: json({}),
+    [`PUT ${RESET}/setups/2/bosses/imperator-averzian/assignments`]: json({}),
+    [`PUT ${RESET}/setups/2/bosses/vorasius/assignments`]: json({})
+  });
+  const res = await lineup({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(res.status, 200);
+  const out = await res.json();
+  assertEquals(out.setup, 'Tue Dec 15 Heroic');
+  assertEquals(out.problems, ['Not In Viserio: not in this Viserio setup']);
+  const post = v.calls.find((c) => c.key === `POST ${RESET}/setups`)!;
+  assertEquals(post.body, { name: 'Tue Dec 15 Heroic', difficulty: 'Heroic' });
+  assertEquals(post.auth, 'Bearer team-key');
+  // Benched before anyone is put in, and every boss after.
+  const writes = v.calls
+    .filter((c) => c.key.startsWith('PUT'))
+    .map((c) => [c.key.replace(`PUT ${RESET}/setups/2`, ''), c.body]);
+  assertEquals(writes, [
+    ['/players/other-stormrage/active', { active: false }],
+    ['/players/newbie-area52/active', { active: true }],
+    [
+      '/bosses/imperator-averzian/assignments',
+      { assignments: [{ playerId: 'katorrí-stormrage', spec: 'Demonology' }, { playerId: 'newbie-area52' }] }
+    ],
+    ['/bosses/vorasius/assignments', { assignments: [{ playerId: 'katorrí-stormrage', spec: 'Affliction' }] }]
+  ]);
+  assertEquals(f.log, ['Viserio Lineup Sent']);
+});
+
+Deno.test('Send to Viserio reuses the setup by name, so a second send overwrites it', async () => {
+  const f = fakeDb({ saved: SAVED.slice(1, 2), setups: 'difficulty' });
+  const v = fakeViserio({
+    [`GET ${W}`]: json({ resetId: 'r1', name: 'Week 1', setups: [{ setupId: 4, name: 'WGA Raid Hub Heroic' }] }),
+    [`GET ${RESET}/setups/4/full`]: fullSetup(['katorrí-stormrage'], []),
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'])),
+    [`PUT ${RESET}/setups/4/bosses/vorasius/assignments`]: json({})
+  });
+  const out = await (await lineup({ fetch: v.fetch, db: f.db, cronSecret: SECRET })).json();
+  assertEquals(out.problems, []);
+  assertEquals(
+    v.calls.some((c) => c.key.startsWith('POST')),
+    false
+  );
+});
+
+Deno.test('Send to Viserio: who may, a lineup never saved, and no week plan in Viserio', async () => {
+  const v = fakeViserio({});
+  assertEquals(
+    (await lineup({ fetch: v.fetch, db: fakeDb({ lineup: false, saved: SAVED }).db, cronSecret: SECRET })).status,
+    403
+  );
+  assertEquals(
+    (await lineup({ fetch: v.fetch, db: fakeDb({ saved: SAVED }).db, cronSecret: SECRET }, { plan: 'normal' })).status,
+    400
+  );
+  const unsaved = await lineup({ fetch: v.fetch, db: fakeDb({ saved: null }).db, cronSecret: SECRET });
+  assertEquals([unsaved.status, (await unsaved.json()).error], [409, SAVE_FIRST]);
+  assertEquals(v.calls.length, 0);
+
+  const none = await lineup({ fetch: fakeViserio({}).fetch, db: fakeDb({ saved: SAVED }).db, cronSecret: SECRET });
+  assertEquals([none.status, (await none.json()).error], [502, NO_WEEK]);
+});
+
+Deno.test('Send to Viserio waits out a 429 like the roster does', async () => {
+  const f = fakeDb({ saved: SAVED });
+  const v = fakeViserio({ [`GET ${W}`]: new Response('{}', { status: 429, headers: { 'Retry-After': '30' } }) });
+  assertEquals((await lineup({ fetch: v.fetch, db: f.db, cronSecret: SECRET })).status, 502);
+  assertEquals(f.blocked() !== null, true);
+  const again = fakeViserio({});
+  assertEquals((await lineup({ fetch: again.fetch, db: f.db, cronSecret: SECRET })).status, 503);
+  assertEquals(again.calls.length, 0);
+});

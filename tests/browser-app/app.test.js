@@ -1437,6 +1437,7 @@ const SETTINGS_VISERIO = {
       last_sent_at: '2026-12-11T13:00:00Z',
       last_error: 'Viserio is busy. The roster goes as soon as it answers again.',
       last_error_at: '2026-12-11T13:05:00Z',
+      lineup_setups: 'night',
       waiting: 2,
       members: [
         { team_member_id: 2, name: 'Aurelith', viserio_member_id: 'v2', viserio_name: 'Aure', matched_by: 'officer' },

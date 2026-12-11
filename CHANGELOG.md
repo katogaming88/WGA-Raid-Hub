@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.371.0] - 2026-12-11
+
+### Backend
+
+- Where Send to Viserio puts a raid night's lineup is now the team's choice (#1514, part 3 of 3): one Viserio setup per raid night ("Tue Dec 15 Heroic", the default), or one per difficulty ("WGA Raid Hub Heroic" and "WGA Raid Hub Mythic"), each overwritten by the next send. Officers set it with `set_viserio_lineup_setups()`, and `team_viserio_settings()` returns it. `team_sends_lineups_to_viserio()` tells Boss Lineup whether to show the button: the team has a key, and the caller may save the lineup.
+
+### Functions
+
+- `viserio`: a new `lineup` action sends one raid night's saved lineup into the newest week plan the team has published in Viserio. It finds or makes the setup, marks who is in or benched, then sends each boss's list with the character and spec each raider plays. A boss Viserio doesn't have is named back and the rest still go. A night never saved is refused, and a Retry-After from Viserio holds the team's sends, as for the roster.
+
+### Project
+
+- New app: a Send to Viserio button on Boss Lineup, beside Save, for teams with a Viserio key (#1514, part 3 of 3). It sends the saved lineup and is disabled while anything is unsaved. The save bar says which Viserio setup it went to, and names anything Viserio refused. Settings › Viserio gets a Lineups card where officers pick one setup per raid night or one per difficulty.
+
 ## [3.370.0] - 2026-12-11
 
 ### Project

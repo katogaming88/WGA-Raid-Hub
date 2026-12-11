@@ -9,8 +9,10 @@ import {
   useConnectViserio,
   useDisconnectViserio,
   useMatchViserio,
+  useSetLineupSetups,
   useViserioRoster,
   useViserioSettings,
+  type LineupSetups,
   type ViserioMember,
   type ViserioSettings
 } from './useViserioSettings';
@@ -44,6 +46,7 @@ export function ViserioSettingsPage() {
           saved.connected ? (
             <div className="settings-cards">
               <ConnectionCard teamId={team.id} saved={saved} />
+              <LineupsCard teamId={team.id} saved={saved.lineup_setups} />
               <MembersCard teamId={team.id} members={saved.members} />
             </div>
           ) : (
@@ -158,6 +161,63 @@ function ConnectionCard({ teamId, saved }: { teamId: number; saved: Connected })
         </Dialog>
       )}
       {open === 'remove' && <RemoveDialog teamId={teamId} onClose={() => setOpen(null)} />}
+    </section>
+  );
+}
+
+const SETUPS: Array<{ value: LineupSetups; name: string; hint: string }> = [
+  {
+    value: 'night',
+    name: 'One setup per raid night',
+    hint: 'Named like “Tue Dec 15 Heroic”. For teams that make a new week plan in Viserio every week.'
+  },
+  {
+    value: 'difficulty',
+    name: 'One setup per difficulty',
+    hint: '“WGA Raid Hub Heroic” and “WGA Raid Hub Mythic”, overwritten by each send. For teams that keep one plan.'
+  }
+];
+
+// Where Send to Viserio on Boss Lineup puts a night's lineup (#1514 part 3).
+// Saves as soon as it's picked.
+function LineupsCard({ teamId, saved }: { teamId: number; saved: LineupSetups }) {
+  const { announce } = useStatus();
+  const save = useSetLineupSetups(teamId);
+  const titleId = useId();
+  return (
+    <section className="card settings-card discord-card" aria-labelledby={titleId}>
+      <h2 id={titleId}>Lineups</h2>
+      <p className="text-muted">
+        Send to Viserio on Boss Lineup puts the night’s saved lineup into the newest week plan you’ve published in
+        Viserio. Your own setups there are never changed.
+      </p>
+      <fieldset className="loot-access-group">
+        <legend>Each send goes to</legend>
+        <div className="loot-systems">
+          {SETUPS.map((c) => (
+            // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is c.name below; the rule can't see through a prop
+            <label key={c.value} className="loot-system">
+              <input
+                type="radio"
+                name="viserio-lineup-setups"
+                value={c.value}
+                checked={(save.isPending ? save.variables : saved) === c.value}
+                disabled={save.isPending}
+                onChange={() =>
+                  save.mutate(c.value, {
+                    onSuccess: () => announce('success', 'Saved!'),
+                    onError: (error) => announce('error', errorMessage(error))
+                  })
+                }
+              />
+              <span className="loot-system-text">
+                <strong>{c.name}</strong>
+                <span className="text-muted">{c.hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
     </section>
   );
 }

@@ -17738,6 +17738,13 @@
           "name": "send_claim",
           "type": "uuid",
           "nullable": true
+        },
+        {
+          "name": "lineup_setups",
+          "type": "text",
+          "nullable": false,
+          "default": "'night'::text",
+          "comment": "Where Send to Viserio puts a raid night's lineup in the newest Viserio week plan (#1514): 'night' is one setup per raid night, 'difficulty' one per difficulty. A key replaced for the same team keeps it."
         }
       ],
       "indexes": [
@@ -17769,6 +17776,16 @@
           "referenced_table": "",
           "columns": [
             "key_hint"
+          ]
+        },
+        {
+          "name": "team_viserio_keys_lineup_setups_check",
+          "type": "CHECK",
+          "def": "CHECK ((lineup_setups = ANY (ARRAY['night'::text, 'difficulty'::text])))",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "",
+          "columns": [
+            "lineup_setups"
           ]
         },
         {
@@ -23055,6 +23072,18 @@
     {
       "name": "public.viserio_queue_team",
       "return_type": "void",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_viserio_lineup_setups",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_setups text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_sends_lineups_to_viserio",
+      "return_type": "bool",
       "arguments": "p_team_id integer",
       "type": "FUNCTION"
     }

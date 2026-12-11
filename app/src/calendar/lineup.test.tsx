@@ -737,6 +737,44 @@ describe('the boss lineup tab', () => {
     );
   });
 
+  it('sends the saved lineup to Viserio, only on a team with a key and never with unsaved changes (#1514)', async () => {
+    const user = userEvent.setup();
+    const sent: unknown[] = [];
+    const withKey: Setup = {
+      ...PLANNED,
+      rpc: (name) => (name === 'team_sends_lineups_to_viserio' ? { data: true } : undefined)
+    };
+    renderApp(LINEUP, {
+      ...handlers(who('officer'), withKey),
+      invoke: (_name, args) => {
+        sent.push((args as { body: unknown }).body);
+        return {
+          data: { success: true, setup: 'Thu May 14 Mythic', problems: ['Vorasius: not in this Viserio setup'] }
+        };
+      }
+    });
+    const g = await grid();
+    const send = screen.getByRole('button', { name: 'Send to Viserio' });
+    await user.click(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in" }));
+    expect(send).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Discard' }));
+    await user.click(send);
+    expect(sent).toEqual([{ teamId: 1, action: 'lineup', date: '2026-05-14', plan: 'mythic' }]);
+    expect(
+      (
+        await screen.findAllByText(
+          'Sent to Viserio as “Thu May 14 Mythic”, except: Vorasius: not in this Viserio setup.'
+        )
+      ).length
+    ).toBeGreaterThan(0);
+  });
+
+  it('shows no Send to Viserio on a team without a key', async () => {
+    renderApp(LINEUP, handlers(who('officer')));
+    await grid();
+    expect(screen.queryByRole('button', { name: 'Send to Viserio' })).not.toBeInTheDocument();
+  });
+
   it('keeps the boss lineup open when stepping to the next night', async () => {
     renderApp(LINEUP, handlers(who('officer')));
     await grid();

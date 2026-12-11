@@ -21,6 +21,7 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 | blocked_until | timestamp with time zone |  | true |  |  | Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514). |
 | sending_until | timestamp with time zone |  | true |  |  | A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514). send_claim is that send's id: only it frees the hold. |
 | send_claim | uuid |  | true |  |  |  |
+| lineup_setups | text | 'night'::text | false |  |  | Where Send to Viserio puts a raid night's lineup in the newest Viserio week plan (#1514): 'night' is one setup per raid night, 'difficulty' one per difficulty. A key replaced for the same team keeps it. |
 
 ## Constraints
 
@@ -28,6 +29,7 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 | ---- | ---- | ---------- |
 | team_viserio_keys_group_id_check | CHECK | CHECK ((group_id ~ '^[0-9a-f]{24}$'::text)) |
 | team_viserio_keys_key_hint_check | CHECK | CHECK ((char_length(key_hint) = 4)) |
+| team_viserio_keys_lineup_setups_check | CHECK | CHECK ((lineup_setups = ANY (ARRAY['night'::text, 'difficulty'::text]))) |
 | team_viserio_keys_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | team_viserio_keys_added_by_fkey | FOREIGN KEY | FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL |
 | team_viserio_keys_pkey | PRIMARY KEY | PRIMARY KEY (team_id) |
@@ -68,6 +70,7 @@ erDiagram
   timestamp_with_time_zone blocked_until
   timestamp_with_time_zone sending_until
   uuid send_claim
+  text lineup_setups
 }
 "public.teams" {
   integer id

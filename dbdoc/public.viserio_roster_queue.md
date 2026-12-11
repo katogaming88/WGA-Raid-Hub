@@ -57,6 +57,7 @@ erDiagram
   timestamp_with_time_zone blocked_until
   timestamp_with_time_zone sending_until
   uuid send_claim
+  text lineup_setups
 }
 ```
 

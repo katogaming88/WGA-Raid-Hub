@@ -134,7 +134,7 @@
 | [public.sync_link_codes](public.sync_link_codes.md) | 8 | One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it. | BASE TABLE |
 | [public.sync_devices](public.sync_devices.md) | 8 | Linked Sync apps (#1452): whose account each acts for, a hash of its device key, when it was linked and last used, and when it was unlinked. An unlinked device's key is refused. Read through my_sync_devices(); only the database's own functions write it. | BASE TABLE |
 | [public.forever_raids](public.forever_raids.md) | 4 | WoW: Forever raids and their player counts, from the game's Map table on wago.tools (#2002). Written by the forever-raids-sync Edge Function; never deleted, since nights point at them. | BASE TABLE |
-| [public.team_viserio_keys](public.team_viserio_keys.md) | 13 | A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and viserio_connection(). The site reads team_viserio_settings(). | BASE TABLE |
+| [public.team_viserio_keys](public.team_viserio_keys.md) | 14 | A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and viserio_connection(). The site reads team_viserio_settings(). | BASE TABLE |
 | [public.viserio_member_links](public.viserio_member_links.md) | 6 | Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms. | BASE TABLE |
 | [public.viserio_roster_queue](public.viserio_roster_queue.md) | 6 | Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason. | BASE TABLE |
 
@@ -502,6 +502,8 @@
 | public.viserio_replace_key | bool | p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer | FUNCTION |
 | public.viserio_pending | jsonb | p_team_id integer | FUNCTION |
 | public.viserio_queue_team | void | p_team_id integer | FUNCTION |
+| public.set_viserio_lineup_setups | void | p_team_id integer, p_setups text | FUNCTION |
+| public.team_sends_lineups_to_viserio | bool | p_team_id integer | FUNCTION |
 
 ## Enums
 
@@ -2126,6 +2128,7 @@ erDiagram
   timestamp_with_time_zone blocked_until
   timestamp_with_time_zone sending_until
   uuid send_claim
+  text lineup_setups
 }
 "public.viserio_member_links" {
   integer team_id FK
