@@ -5873,6 +5873,7 @@ export type Database = {
         Row: {
           added_at: string
           added_by: number | null
+          blocked_until: string | null
           group_id: string
           group_name: string
           key_hint: string
@@ -5880,11 +5881,14 @@ export type Database = {
           last_error: string | null
           last_error_at: string | null
           last_sent_at: string | null
+          send_claim: string | null
+          sending_until: string | null
           team_id: number
         }
         Insert: {
           added_at?: string
           added_by?: number | null
+          blocked_until?: string | null
           group_id: string
           group_name: string
           key_hint: string
@@ -5892,11 +5896,14 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          send_claim?: string | null
+          sending_until?: string | null
           team_id: number
         }
         Update: {
           added_at?: string
           added_by?: number | null
+          blocked_until?: string | null
           group_id?: string
           group_name?: string
           key_hint?: string
@@ -5904,6 +5911,8 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          send_claim?: string | null
+          sending_until?: string | null
           team_id?: number
         }
         Relationships: [
@@ -8427,7 +8436,6 @@ export type Database = {
           team_member_id: number
         }[]
       }
-      team_viserio_api_key: { Args: { p_team_id: number }; Returns: string }
       team_viserio_settings: { Args: { p_team_id: number }; Returns: Json }
       team_welcome_back: {
         Args: { p_team_id: number }
@@ -8474,6 +8482,33 @@ export type Database = {
       upload_rclc_loot: {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
+      }
+      viserio_block: {
+        Args: { p_team_id: number; p_until: string }
+        Returns: undefined
+      }
+      viserio_claim_send: { Args: { p_team_id: number }; Returns: string }
+      viserio_connection: { Args: { p_team_id: number }; Returns: Json }
+      viserio_finish_send: {
+        Args: {
+          p_blocked_until: string
+          p_claim: string
+          p_error: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      viserio_pending: { Args: { p_team_id: number }; Returns: Json }
+      viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }
+      viserio_replace_key: {
+        Args: {
+          p_added_by: number
+          p_api_key: string
+          p_group_id: string
+          p_group_name: string
+          p_team_id: number
+        }
+        Returns: boolean
       }
       wishlist_setup_status: {
         Args: { p_team_id: number }

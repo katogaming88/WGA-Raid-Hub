@@ -48,7 +48,9 @@ const tables = readFunctionTables(readFileSync(join(ROOT, 'supabase', 'config.to
 // recruit-ticket (the recruiting sweep calls it with the cron secret, #1544,
 // and it checks a signed-in caller's token itself), the relay the public forms
 // post through, Discord's interactions endpoint (#998), and sync, which the
-// Sync app calls with a device key it checks itself, not a session (#1452).
+// Sync app calls with a device key it checks itself, not a session (#1452),
+// and viserio, which pg_cron calls every minute with the cron secret and
+// which checks a signed-in officer's token itself (#1514).
 const GATE_OFF = [
   'blizzard-gear-sync',
   'discord-bot-webhook',
@@ -59,6 +61,7 @@ const GATE_OFF = [
   'recruit-ticket',
   'sync',
   'twitch-live-check',
+  'viserio',
   'wcl-progression-sync',
   'wcl-sync'
 ];

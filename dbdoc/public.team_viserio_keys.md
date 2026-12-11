@@ -2,7 +2,7 @@
 
 ## Description
 
-A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().
+A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and viserio_connection(). The site reads team_viserio_settings().
 
 ## Columns
 
@@ -18,6 +18,9 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 | last_sent_at | timestamp with time zone |  | true |  |  |  |
 | last_error | text |  | true |  |  |  |
 | last_error_at | timestamp with time zone |  | true |  |  |  |
+| blocked_until | timestamp with time zone |  | true |  |  | Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514). |
+| sending_until | timestamp with time zone |  | true |  |  | A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514). send_claim is that send's id: only it frees the hold. |
+| send_claim | uuid |  | true |  |  |  |
 
 ## Constraints
 
@@ -62,6 +65,9 @@ erDiagram
   timestamp_with_time_zone last_sent_at
   text last_error
   timestamp_with_time_zone last_error_at
+  timestamp_with_time_zone blocked_until
+  timestamp_with_time_zone sending_until
+  uuid send_claim
 }
 "public.teams" {
   integer id

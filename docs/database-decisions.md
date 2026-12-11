@@ -4720,7 +4720,7 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 
 **The key is the group's secret** (Viserio's API terms). `team_viserio_keys` has every privilege revoked from the site's roles and RLS on with no rule. Only the service role reads or writes it. The Edge Function checks a key against Viserio (`GET /v1/groups`) before saving it, along with the group it belongs to. The site sees only the last four characters, through `team_viserio_settings()`.
 - The key itself is encrypted in Supabase Vault, not in the table (CodeRabbit on PR #2121). A database dump or a stray read of the table shows the Vault secret's id and the last four characters, never the key. Vault's encryption key is kept outside the database, and the cron jobs already keep their secrets there, so prod needs no new setting.
-- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back. Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
+- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back (part 2a replaced it with `viserio_connection()`, which reads the key and its group together). Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
 - Removing the row, or the team, removes the Vault secret (`delete_team_viserio_secret()` trigger).
 - The nightly backup holds the public schema, not Vault. After a restore the row can point at a secret that no longer exists, and `vault.update_secret` would then do nothing without an error. So saving checks the secret is there, and otherwise makes a new one, first removing any stray secret under the same name (the fresh-agent review).
 - A key for a different Viserio group drops the old group's member links, clears the queued member ids and resets the last send: the old ids mean nothing in the new group (the fresh-agent review).
@@ -4741,3 +4741,56 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 - The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
 - The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
 - It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.
+
+## #1514 -- Sending the roster to Viserio (part 2a of 3)
+
+Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
+
+**"Right away" is a job every minute, not a call per change.** `send-viserio-roster` runs every minute, and it calls the function only while `viserio_roster_queue` holds anything. One save often changes several rows (a Member, their character, their Name), and the queue merges them into one row per Member. A trigger calling out on every row would send the same person several times, and a call that failed would need its own retry. A minute's wait is "right away" for a cooldown planner. The call carries the `optional_rsvp_reminders_secret` Vault value, as recruit-reminders does, so prod needs no new secret.
+
+**What the function sends.** `viserio_pending()` gives each queued Member as the function sends them. It is for the service role only, since the function checks the caller itself.
+- Name: their roster name (`team_member_name()`), cut to Viserio's 20 characters.
+- Rank: Officer for an Owner or Officer, Trial for a trial, otherwise Raider. It is sent only when Viserio's base rank differs, so a team that gave someone its own Viserio rank on the same base keeps it.
+- Main role, from the first character's spec.
+- Characters: the first is their main. Characters merge in Viserio, so any the team added in Viserio itself are left alone.
+- No battletag, per Viserio's terms.
+
+**Matching.** A Member with no link is matched to a Viserio member who has one of their characters and isn't paired with anyone else. Viserio's playerId is lower-case `name-realm`. Both sides drop spaces, apostrophes and dashes before comparing, since each writes realms differently. Accents are kept: Katorri and Katorrí are two different characters on one realm (Kat's test group has both kinds). A Member nobody matches is added, with an `Idempotency-Key` so a retried add can't make two. A Member removed outright is found by their link, or by a character they had (`removed_characters`), and taken off. A Member with no characters is skipped, since Viserio lists a member only once they have one.
+
+**Failures.**
+- A refused key, sharing switched off, a rate limit or Viserio being down stop that team's send. The reason goes in `last_error` and the queue waits for the next minute.
+- A character Viserio doesn't track is refused with a 400. The Member is named in `last_error` and leaves the queue, and their next change tries again. Otherwise one unknown character would retry every minute forever.
+- A row is taken off the queue only at the time it was queued, so a change made during the send stays queued.
+- A removal Viserio refuses stays queued, and the person is named in `last_error`. A member Viserio dropped between the roster read and the update is added again in the same send (CodeRabbit on PR #2122).
+- Viserio's `Retry-After` is kept in `team_viserio_keys.blocked_until`. Its terms warn that ignoring it gets the caller blocked. No send or officer action calls the group before then; the cron keeps waking, but skips the team (CodeRabbit on PR #2122).
+
+**One send per team at a time.** The every-minute job and an officer's action are separate function calls and can overlap. Without a claim, an older send could overwrite a newer name in Viserio after the newer send had already cleared the queue. `viserio_claim_send()` sets `team_viserio_keys.sending_until` five minutes ahead, only when no other send holds the team and no `Retry-After` is pending. Finishing frees it, and a send that dies frees itself after the five minutes. A call that finds the team held leaves the queue for the next minute. `viserio_connection()` reads the key and its group together, so a key saved mid-send can't be paired with the old group (CodeRabbit on PR #2122).
+- The claim has an id (`send_claim`), and only the send holding it records its outcome and frees it. A late finish can't free a newer send's hold.
+- Removing or replacing the key waits while a send holds the team ("A send to Viserio is running"), so no send outlives its key. Edge Functions stop within minutes, under the five-minute hold.
+- `viserio_finish_send()` and `viserio_block()` keep the later of two waits (`greatest`), so two 429s arriving together can't shorten one. Saving a key goes through `viserio_replace_key()`, which locks the team's row, refuses while a send holds it, then saves and queues every Member in that one step. A send can't claim the team between the check and the save. A send's three minutes are counted from just before it asks for the claim, so a slow answer only shortens them, and every Viserio call checks them, setup and the add after a 404 included (each call times out at 20 seconds). So it always ends inside its five-minute hold; whatever is left waits for the next minute (CodeRabbit's second follow-up on PR #2122).
+- A Viserio call with no answer (cut off at 20 seconds) makes the team wait two minutes. A cut-off write may still land in Viserio later, so it lands before the next send, which puts current data over it. Viserio documents no cancellation or ordering for writes, so waiting is the only guard on our side.
+  - Known limit, accepted (Kat, 2026-12-11): a cut-off write that Viserio holds for more than two minutes and then applies could overwrite a newer send's data for that Member. Viserio would show the stale entry until that Member's next roster change re-sends it. Reading the roster back after every send would rule it out, but that is a lot of code for a rare case with a small cost (CodeRabbit's fourth follow-up on PR #2122).
+- The database writes during a send (link refresh, links, queue) don't each re-check the claim. With the window counted from before the claim, a send's last Viserio call ends by about 3 min 20 s, more than a minute and a half before its 5-minute hold runs out, and those writes are single-row writes. A claim check on every write would be a lot of code for a case the timing already rules out (CodeRabbit's third follow-up on PR #2122, declined).
+- A failure never clears a wait Viserio asked for. A new key waits it out too. A 429 on a team's very first key can't be kept, since there is no row yet: the officer is told Viserio is busy, and nothing retries on its own (CodeRabbit's follow-up on PR #2122).
+
+**Archived Members are taken off too.** Archiving a Member archives their characters, and a Member with no link is found in Viserio by character. So `viserio_pending()` also gives the archived characters (`former_characters`), used only to find someone to remove and never sent (CodeRabbit on PR #2122).
+
+**The first send.** `viserio_queue_team()` queues every current Member when an officer saves the key, and the function sends them at once, so the officer sees the matches straight away.
+
+**Audit log.** The function writes "Viserio Key Added", "Viserio Key Removed" and "Viserio Match Changed" itself, with the caller's user id. `write_audit_log()` takes the actor from `auth.uid()`, which the service role doesn't have. No Viserio name goes in a row (CodeRabbit on PR #2122): audit rows outlive the key, and Viserio's terms want its data gone when access ends.
+
+**Officer actions read the key with the service role.** CodeRabbit asked for officer actions to read only what the caller could read. That would mean the key could never be used, since no site role may read it by design (Viserio's terms make it the group's secret). The function checks the officer first with `team_viserio_settings()` on their own token, then uses the key without ever returning it, the same as `discord-settings` keeps the bot token.
+
+**Fresh-agent review.**
+- A queued Viserio id that an officer has since paired with another Member is never used to update or remove that entry. The Member it left is queued again and matched or added on the same send.
+- One team's failure no longer stops the other teams' sends.
+- The Viserio group's GM is never sent a lower rank.
+- "Viserio Key Added" no longer stores the Viserio group's name.
+- A key whose Vault secret is gone (after a restore) now says "Save it again" instead of failing silently every minute.
+- `team_viserio_api_key()` is dropped, since nothing calls it now.
+
+**Not settled yet, to check with Phoenix's key before go-live.**
+- ~~Whether the key goes as `Bearer <key>` or bare~~: `Bearer` works, checked with Kat's test group's key on 2026-12-11.
+- Realms: Viserio writes Area 52 as `fxhp-area52` (seen on Kat's test group on 2026-12-11), and the Raid Hub holds both `Area 52` and `Area52`. Dropping spaces before comparing matches all three. Still open: whether an add or update that sends `Area 52` is accepted. That's a write, so it gets checked on the test group once the settings page exists.
+- Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet. 24 Raid Hub characters have one, Spoonsakimbö-Area 52 among them.
+

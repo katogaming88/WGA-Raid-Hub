@@ -447,6 +447,11 @@ verify_jwt = false
 [functions.forever-raids-sync]
 verify_jwt = false
 
+# #1514: Viserio's roster send, from pg_cron with the cron secret every minute
+# while anything waits; officers' calls carry their token, checked inside.
+[functions.viserio]
+verify_jwt = false
+
 [analytics]
 # Disabled: the log-shipping vector container restart-loops on Docker Desktop for
 # Windows and the local Logs page is not needed for this project's workflow.

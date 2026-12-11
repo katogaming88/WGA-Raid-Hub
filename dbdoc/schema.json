@@ -17669,7 +17669,7 @@
     {
       "name": "public.team_viserio_keys",
       "type": "BASE TABLE",
-      "comment": "A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().",
+      "comment": "A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and viserio_connection(). The site reads team_viserio_settings().",
       "columns": [
         {
           "name": "team_id",
@@ -17720,6 +17720,23 @@
         {
           "name": "last_error_at",
           "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "blocked_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514)."
+        },
+        {
+          "name": "sending_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514). send_claim is that send's id: only it frees the hold."
+        },
+        {
+          "name": "send_claim",
+          "type": "uuid",
           "nullable": true
         }
       ],
@@ -22982,12 +22999,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.team_viserio_api_key",
-      "return_type": "text",
-      "arguments": "p_team_id integer",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.delete_team_viserio_secret",
       "return_type": "trigger",
       "arguments": "",
@@ -23002,6 +23013,48 @@
     {
       "name": "public.team_viserio_settings",
       "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_connection",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_claim_send",
+      "return_type": "uuid",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_finish_send",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_claim uuid, p_error text, p_blocked_until timestamp with time zone",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_block",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_until timestamp with time zone",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_replace_key",
+      "return_type": "bool",
+      "arguments": "p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_pending",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_queue_team",
+      "return_type": "void",
       "arguments": "p_team_id integer",
       "type": "FUNCTION"
     }

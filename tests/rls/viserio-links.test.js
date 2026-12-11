@@ -62,12 +62,12 @@ describe('the key', () => {
       await connect(q);
       const row = await q('select to_jsonb(k) as k from public.team_viserio_keys k where team_id = 1');
       expect(JSON.stringify(row.rows[0].k)).not.toContain(KEY);
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe(KEY);
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe(KEY);
       await connect(q, 1, 'a-second-key-wxyz');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('a-second-key-wxyz');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('a-second-key-wxyz');
       expect(await secrets(q)).toBe(1);
       for (const call of [
-        'select public.team_viserio_api_key(1)',
+        'select public.viserio_connection(1)',
         "select public.save_team_viserio_key(1, 'k', 'g', 'g', null)"
       ]) {
         await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
@@ -85,13 +85,13 @@ describe('save_team_viserio_key()', () => {
       await connect(q);
       await q("delete from vault.secrets where name like 'viserio_key_team_%'");
       await connect(q, 1, 'restored-key-wxyz');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('restored-key-wxyz');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('restored-key-wxyz');
       // The row is gone but its secret stays (a truncate skips the trigger).
       await q('alter table public.team_viserio_keys disable trigger trg_team_viserio_keys_delete_secret');
       await q('delete from public.team_viserio_keys');
       await q('alter table public.team_viserio_keys enable trigger trg_team_viserio_keys_delete_secret');
       await connect(q, 1, 'third-key-mnop');
-      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('third-key-mnop');
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe('third-key-mnop');
       expect(await secrets(q)).toBe(1);
     });
   });
@@ -268,6 +268,144 @@ describe('remove-stale-viserio-links', () => {
       );
       const kept = await q('select removed_characters from public.viserio_roster_queue where team_member_id = $1', [a]);
       expect(kept.rows[0].removed_characters).toEqual(['Alt-Illidan', 'Gone-Illidan']);
+    });
+  });
+});
+
+// #1514 part 2a (20261210202840_viserio_sender.sql): what the viserio Edge
+// Function reads, and the first send's queue.
+describe('viserio_pending() and viserio_queue_team()', () => {
+  it('give the sender each queued Member as Viserio needs them, to the service role only', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await seedPlayer(q, { memberId, nameRealm: 'Pending-Illidan' });
+      await q("update public.team_members set rank = 'officer' where id = $1", [memberId]);
+      const gone = (await seedMember(q, { teamId: 1 })).memberId;
+      await seedPlayer(q, { memberId: gone, nameRealm: 'Leaver-Illidan' });
+      await q('delete from public.team_members where id = $1', [gone]);
+
+      const rows = (await q('select public.viserio_pending(1) as p')).rows[0].p;
+      const mine = rows.find((r) => r.team_member_id === memberId);
+      expect(mine).toMatchObject({
+        on_roster: true,
+        name: 'Pending',
+        rank: 'officer',
+        trial: false,
+        characters: ['Pending-Illidan'],
+        removed_characters: []
+      });
+      expect(rows.find((r) => r.team_member_id === gone)).toMatchObject({
+        on_roster: false,
+        characters: [],
+        removed_characters: ['Leaver-Illidan']
+      });
+
+      for (const call of ['select public.viserio_pending(1)', 'select public.viserio_queue_team(1)']) {
+        await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+
+  it('queue_team queues every current Member of a team with a key, and nothing for one without', async () => {
+    await withTxn(async ({ q }) => {
+      await q('select public.viserio_queue_team(1)');
+      expect(await queue(q)).toEqual([]);
+      await connect(q);
+      await q('delete from public.viserio_roster_queue');
+      await q('select public.viserio_queue_team(1)');
+      const members = await q(
+        'select count(*)::int as n from public.team_members where team_id = 1 and archived_at is null'
+      );
+      expect((await queue(q)).length).toBe(members.rows[0].n);
+    });
+  });
+});
+
+describe('viserio_connection() and viserio_claim_send()', () => {
+  it('give the key and group from one read, and one send per team, never before Retry-After', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toBeNull();
+      expect((await q('select public.viserio_claim_send(1) as ok')).rows[0].ok).toBeNull();
+      await connect(q);
+      expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toEqual({
+        api_key: KEY,
+        group_id: GROUP,
+        blocked_until: null,
+        sending: false
+      });
+      const claim = async () => (await q('select public.viserio_claim_send(1) as ok')).rows[0].ok !== null;
+      expect(await claim()).toBe(true);
+      expect((await q("select public.viserio_connection(1) ->> 'sending' as s")).rows[0].s).toBe('true');
+      expect(await claim()).toBe(false);
+      // A send that died frees the team after its 5 minutes.
+      await q("update public.team_viserio_keys set sending_until = now() - interval '1 second' where team_id = 1");
+      expect(await claim()).toBe(true);
+      await q(
+        "update public.team_viserio_keys set sending_until = null, blocked_until = now() + interval '1 hour' where team_id = 1"
+      );
+      expect(await claim()).toBe(false);
+      for (const call of ['select public.viserio_connection(1)', 'select public.viserio_claim_send(1)']) {
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+
+  it("viserio_pending() gives an archived Member's archived characters, apart from the ones sent", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await seedPlayer(q, { memberId, nameRealm: 'Shelved-Illidan', archivedAt: new Date().toISOString() });
+      await seedPlayer(q, { memberId, nameRealm: 'Current-Illidan' });
+      const rows = (await q('select public.viserio_pending(1) as p')).rows[0].p;
+      expect(rows.find((r) => r.team_member_id === memberId)).toMatchObject({
+        characters: ['Current-Illidan'],
+        former_characters: ['Shelved-Illidan']
+      });
+    });
+  });
+});
+
+describe('viserio_finish_send(), viserio_block() and viserio_replace_key()', () => {
+  const blocked = async (q) =>
+    (await q('select blocked_until from public.team_viserio_keys where team_id = 1')).rows[0].blocked_until;
+
+  it("keep the later of two waits, and finish only the claim's own send", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const claim = (await q('select public.viserio_claim_send(1) as c')).rows[0].c;
+      await q("select public.viserio_block(1, now() + interval '1 hour')");
+      await q("select public.viserio_block(1, now() + interval '1 minute')");
+      const hour = await blocked(q);
+      expect(hour.getTime() - Date.now()).toBeGreaterThan(50 * 60 * 1000);
+      // Another claim's finish changes nothing.
+      await q("select public.viserio_finish_send(1, gen_random_uuid(), 'other', null)");
+      const row = async () =>
+        (await q('select send_claim, last_error from public.team_viserio_keys where team_id = 1')).rows[0];
+      expect(await row()).toEqual({ send_claim: claim, last_error: null });
+      await q("select public.viserio_finish_send(1, $1, 'busy', now() + interval '1 minute')", [claim]);
+      expect(await row()).toEqual({ send_claim: null, last_error: 'busy' });
+      expect((await blocked(q)).getTime()).toBe(hour.getTime());
+    });
+  });
+
+  it('saves a key and queues every Member, but not while a send holds the team', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const replace = async (key) =>
+        (await q("select public.viserio_replace_key(1, $1, $2, 'Test group', null) as ok", [key, GROUP])).rows[0].ok;
+      expect(await replace(KEY)).toBe(true);
+      expect((await queue(q)).length).toBeGreaterThan(0);
+      await q('select public.viserio_claim_send(1)');
+      expect(await replace('another-key-5678')).toBe(false);
+      expect((await q("select public.viserio_connection(1) ->> 'api_key' as k")).rows[0].k).toBe(KEY);
+      for (const call of [
+        'select public.viserio_block(1, now())',
+        'select public.viserio_finish_send(1, gen_random_uuid(), null, null)',
+        "select public.viserio_replace_key(1, 'k', 'g', 'g', null)"
+      ]) {
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
     });
   });
 });
