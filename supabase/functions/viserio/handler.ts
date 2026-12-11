@@ -27,7 +27,8 @@ export interface ViserioDb extends SendDb {
   mayManage(authHeader: string, teamId: number): Promise<boolean>;
   personId(userId: string): Promise<number | null>;
   saveKey(teamId: number, apiKey: string, groupId: string, groupName: string, personId: number | null): Promise<void>;
-  removeKey(teamId: number): Promise<void>;
+  // False while a send holds the team: the key stays until it finishes.
+  removeKey(teamId: number): Promise<boolean>;
   queueTeam(teamId: number): Promise<void>;
   queueMember(teamId: number, memberId: number): Promise<void>;
   isMember(teamId: number, memberId: number): Promise<boolean>;
@@ -39,6 +40,7 @@ export interface ViserioDb extends SendDb {
 
 export type Deps = { fetch: typeof fetch; db: ViserioDb; cronSecret: string | undefined };
 
+export const SENDING = 'A send to Viserio is running. Try again in a minute.';
 export const NO_KEY = "Add the team's Viserio key first.";
 export const NOT_THAT_ROSTER = "That member is not on the team's Viserio roster.";
 
@@ -93,6 +95,13 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (body.action === 'connect') {
       const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
       if (apiKey.length < 8) return refuse('Paste the key from Viserio.', 400);
+      // A send running on the old key finishes first, and a wait Viserio
+      // asked for holds for a new key too. A 429 on a team's very first key
+      // can't be kept (there is no row yet): the officer is told Viserio is
+      // busy, and nothing retries on its own.
+      const current = await deps.db.connection(teamId);
+      if (current?.sending) return refuse(SENDING, 409);
+      if (current?.blockedUntil && Date.parse(current.blockedUntil) > Date.now()) return refuse(VISERIO_BUSY, 503);
       const res = await viserio(deps.fetch, apiKey)('GET', '/v1/groups');
       const group = (res.body?.data as Array<{ groupId: string; name: string }> | undefined)?.[0];
       if (res.status !== 200 || !group) return refuse('Viserio did not accept the key.', 400);
@@ -104,7 +113,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
 
     if (body.action === 'disconnect') {
-      await deps.db.removeKey(teamId);
+      if (!(await deps.db.removeKey(teamId)) && (await deps.db.connection(teamId))) return refuse(SENDING, 409);
       await deps.db.audit(teamId, user.id, 'Viserio Key Removed', null, {});
       return jsonResponse({ success: true });
     }

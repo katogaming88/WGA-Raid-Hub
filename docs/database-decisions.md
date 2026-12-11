@@ -4765,6 +4765,9 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 - Viserio's `Retry-After` is kept in `team_viserio_keys.blocked_until`. Its terms warn that ignoring it gets the caller blocked. No send or officer action calls the group before then; the cron keeps waking, but skips the team (CodeRabbit on PR #2122).
 
 **One send per team at a time.** The every-minute job and an officer's action are separate function calls and can overlap. Without a claim, an older send could overwrite a newer name in Viserio after the newer send had already cleared the queue. `viserio_claim_send()` sets `team_viserio_keys.sending_until` five minutes ahead, only when no other send holds the team and no `Retry-After` is pending. Finishing frees it, and a send that dies frees itself after the five minutes. A call that finds the team held leaves the queue for the next minute. `viserio_connection()` reads the key and its group together, so a key saved mid-send can't be paired with the old group (CodeRabbit on PR #2122).
+- The claim has an id (`send_claim`), and only the send holding it records its outcome and frees it. A late finish can't free a newer send's hold.
+- Removing or replacing the key waits while a send holds the team ("A send to Viserio is running"), so no send outlives its key. Edge Functions stop within minutes, under the five-minute hold.
+- A failure never clears a wait Viserio asked for. A new key waits it out too. A 429 on a team's very first key can't be kept, since there is no row yet: the officer is told Viserio is busy, and nothing retries on its own (CodeRabbit's follow-up on PR #2122).
 
 **Archived Members are taken off too.** Archiving a Member archives their characters, and a Member with no link is found in Viserio by character. So `viserio_pending()` also gives the archived characters (`former_characters`), used only to find someone to remove and never sent (CodeRabbit on PR #2122).
 

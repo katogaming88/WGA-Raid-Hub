@@ -2,7 +2,7 @@
 // cron gate, matching by character, adding, removing, a refused character,
 // Viserio being busy, and the officer actions' gate, key check and match.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
+import { SENDING, type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
 import {
   API,
   KEY_REFUSED,
@@ -44,17 +44,22 @@ function fakeDb(
   const log: string[] = [];
   let finished: string | null | undefined;
   let hasKey = state.key ?? true;
-  let held = state.held ?? false;
+  // The claim's holder: 'other' for a send another call holds.
+  let holder: string | null = state.held ? 'other' : null;
+  let claims = 0;
   let blocked: string | null = state.blocked ?? null;
   const db: ViserioDb = {
     getUser: (auth) => Promise.resolve(auth === 'Bearer ok' ? { id: 'u1' } : null),
     mayManage: () => Promise.resolve(state.manage ?? true),
     personId: () => Promise.resolve(7),
-    connection: () => Promise.resolve(hasKey ? { apiKey: 'team-key', groupId: GROUP, blockedUntil: blocked } : null),
+    connection: () =>
+      Promise.resolve(
+        hasKey ? { apiKey: 'team-key', groupId: GROUP, blockedUntil: blocked, sending: holder !== null } : null
+      ),
     claim: () => {
-      const ok = hasKey && !held && !(blocked && Date.parse(blocked) > Date.now());
-      if (ok) held = true;
-      return Promise.resolve(ok);
+      const ok = hasKey && holder === null && !(blocked && Date.parse(blocked) > Date.now());
+      if (ok) holder = `claim-${++claims}`;
+      return Promise.resolve(ok ? holder : null);
     },
     block: (_t, until) => {
       blocked = until;
@@ -66,9 +71,10 @@ function fakeDb(
       return Promise.resolve();
     },
     removeKey: () => {
+      if (holder !== null) return Promise.resolve(false);
       hasKey = false;
       log.push('remove');
-      return Promise.resolve();
+      return Promise.resolve(true);
     },
     queueTeam: () => {
       log.push('queue team');
@@ -108,9 +114,11 @@ function fakeDb(
       if (i >= 0) queue.splice(i, 1);
       return Promise.resolve();
     },
-    finished: (_t, error, until) => {
+    finished: (_t, claim, error, until) => {
+      // Only the send holding the claim records its outcome and frees it.
+      if (claim !== holder) return Promise.resolve();
       finished = error;
-      held = false;
+      holder = null;
       if (until) blocked = until;
       return Promise.resolve();
     },
@@ -119,7 +127,15 @@ function fakeDb(
       return Promise.resolve();
     }
   };
-  return { db, queue, log, links: () => links, finished: () => finished, blocked: () => blocked, held: () => held };
+  return {
+    db,
+    queue,
+    log,
+    links: () => links,
+    finished: () => finished,
+    blocked: () => blocked,
+    held: () => holder !== null
+  };
 }
 
 const member = (memberId: string, displayName: string, chars: string[], rank = 'Raider') => ({
@@ -487,4 +503,36 @@ Deno.test('match queues the Member a Viserio member was taken from, so they are 
       [2, 'vm-1']
     ]
   );
+});
+
+Deno.test('a send that fails for another reason keeps a wait Viserio asked for', async () => {
+  const until = new Date(Date.now() - 1000).toISOString();
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })], blocked: until });
+  const v = fakeViserio({ [R]: new Response('', { status: 503 }) });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(f.finished(), VISERIO_BUSY);
+  assertEquals(f.blocked(), until);
+});
+
+Deno.test('the key is not removed or replaced while a send holds the team', async () => {
+  const f = fakeDb({ held: true });
+  const v = fakeViserio({});
+  const deps = { fetch: v.fetch, db: f.db, cronSecret: SECRET };
+  const off = await officer(deps, { action: 'disconnect' });
+  assertEquals([off.status, (await off.json()).error], [409, SENDING]);
+  const on = await officer(deps, { action: 'connect', apiKey: 'another-key-5678' });
+  assertEquals(on.status, 409);
+  assertEquals(v.calls.length, 0);
+  assertEquals(f.log, []);
+});
+
+Deno.test('a new key waits out a Retry-After Viserio asked for', async () => {
+  const f = fakeDb({ blocked: new Date(Date.now() + 60_000).toISOString() });
+  const v = fakeViserio({});
+  const res = await officer(
+    { fetch: v.fetch, db: f.db, cronSecret: SECRET },
+    { action: 'connect', apiKey: 'another-key-5678' }
+  );
+  assertEquals(res.status, 503);
+  assertEquals(v.calls.length, 0);
 });

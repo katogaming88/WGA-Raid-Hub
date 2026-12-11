@@ -327,15 +327,17 @@ describe('viserio_connection() and viserio_claim_send()', () => {
   it('give the key and group from one read, and one send per team, never before Retry-After', async () => {
     await withTxn(async ({ q, asUser }) => {
       expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toBeNull();
-      expect((await q('select public.viserio_claim_send(1) as ok')).rows[0].ok).toBe(false);
+      expect((await q('select public.viserio_claim_send(1) as ok')).rows[0].ok).toBeNull();
       await connect(q);
       expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toEqual({
         api_key: KEY,
         group_id: GROUP,
-        blocked_until: null
+        blocked_until: null,
+        sending: false
       });
-      const claim = async () => (await q('select public.viserio_claim_send(1) as ok')).rows[0].ok;
+      const claim = async () => (await q('select public.viserio_claim_send(1) as ok')).rows[0].ok !== null;
       expect(await claim()).toBe(true);
+      expect((await q("select public.viserio_connection(1) ->> 'sending' as s")).rows[0].s).toBe('true');
       expect(await claim()).toBe(false);
       // A send that died frees the team after its 5 minutes.
       await q("update public.team_viserio_keys set sending_until = now() - interval '1 second' where team_id = 1");

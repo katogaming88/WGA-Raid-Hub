@@ -21,8 +21,11 @@
 --   across separate function calls).
 -- * viserio_connection(): the key and its group from one read, with
 --   blocked_until.
--- * viserio_claim_send(): claims a team's send, or answers false while
---   another send holds it or Viserio asked us to wait.
+-- * viserio_claim_send(): claims a team's send and answers the claim's id,
+--   or null while another send holds it or Viserio asked us to wait. Only
+--   the holder of that id frees it (send_claim), and removing or replacing
+--   the key waits while a send holds the team, so a send can't outlive its
+--   key. Edge Functions stop within minutes, under the 5-minute hold.
 --
 -- All four functions are for the service role only: the Edge Function checks
 -- the caller itself, and has no auth.uid() to pass.
@@ -36,12 +39,13 @@ comment on table public.team_viserio_keys is
 
 alter table public.team_viserio_keys
   add column blocked_until timestamptz,
-  add column sending_until timestamptz;
+  add column sending_until timestamptz,
+  add column send_claim uuid;
 
 comment on column public.team_viserio_keys.blocked_until is
   'Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514).';
 comment on column public.team_viserio_keys.sending_until is
-  'A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514).';
+  'A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514). send_claim is that send''s id: only it frees the hold.';
 
 create function public.viserio_connection(p_team_id integer)
 returns jsonb
@@ -50,7 +54,8 @@ stable
 security definer
 set search_path = public
 as $$
-  select jsonb_build_object('api_key', s.decrypted_secret, 'group_id', k.group_id, 'blocked_until', k.blocked_until)
+  select jsonb_build_object('api_key', s.decrypted_secret, 'group_id', k.group_id, 'blocked_until', k.blocked_until,
+                            'sending', coalesce(k.sending_until > now(), false))
     from team_viserio_keys k
     join vault.decrypted_secrets s on s.id = k.key_secret_id
    where k.team_id = p_team_id;
@@ -60,30 +65,31 @@ revoke all on function public.viserio_connection(integer) from public, anon, aut
 grant execute on function public.viserio_connection(integer) to service_role;
 
 comment on function public.viserio_connection(integer) is
-  'Service role only (#1514): a team''s Viserio key and group from one read, with blocked_until, or null.';
+  'Service role only (#1514): a team''s Viserio key and group from one read, with blocked_until and whether a send holds the team, or null.';
 
 create function public.viserio_claim_send(p_team_id integer)
-returns boolean
+returns uuid
 language sql
 security definer
 set search_path = public
 as $$
   with claimed as (
     update team_viserio_keys k
-       set sending_until = now() + interval '5 minutes'
+       set sending_until = now() + interval '5 minutes',
+           send_claim = gen_random_uuid()
      where k.team_id = p_team_id
        and (k.sending_until is null or k.sending_until < now())
        and (k.blocked_until is null or k.blocked_until <= now())
-    returning 1
+    returning k.send_claim
   )
-  select exists (select 1 from claimed);
+  select send_claim from claimed;
 $$;
 
 revoke all on function public.viserio_claim_send(integer) from public, anon, authenticated;
 grant execute on function public.viserio_claim_send(integer) to service_role;
 
 comment on function public.viserio_claim_send(integer) is
-  'Service role only (#1514): claims a team''s Viserio send for 5 minutes; false while another send holds it or before blocked_until.';
+  'Service role only (#1514): claims a team''s Viserio send for 5 minutes and returns the claim''s id; null while another send holds it or before blocked_until.';
 
 create function public.viserio_pending(p_team_id integer)
 returns jsonb

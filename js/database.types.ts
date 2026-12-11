@@ -5881,6 +5881,7 @@ export type Database = {
           last_error: string | null
           last_error_at: string | null
           last_sent_at: string | null
+          send_claim: string | null
           sending_until: string | null
           team_id: number
         }
@@ -5895,6 +5896,7 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          send_claim?: string | null
           sending_until?: string | null
           team_id: number
         }
@@ -5909,6 +5911,7 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          send_claim?: string | null
           sending_until?: string | null
           team_id?: number
         }
@@ -8480,7 +8483,7 @@ export type Database = {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
       }
-      viserio_claim_send: { Args: { p_team_id: number }; Returns: boolean }
+      viserio_claim_send: { Args: { p_team_id: number }; Returns: string }
       viserio_connection: { Args: { p_team_id: number }; Returns: Json }
       viserio_pending: { Args: { p_team_id: number }; Returns: Json }
       viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }

@@ -96,14 +96,14 @@ export type Pending = {
   former_characters: string[];
 };
 
-export type Connection = { apiKey: string; groupId: string; blockedUntil: string | null };
+export type Connection = { apiKey: string; groupId: string; blockedUntil: string | null; sending: boolean };
 
 export interface SendDb {
   // The key and its group, from one read.
   connection(teamId: number): Promise<Connection | null>;
-  // Claims the team's send across function calls: false while another send
-  // holds it, or before Viserio's Retry-After.
-  claim(teamId: number): Promise<boolean>;
+  // Claims the team's send across function calls and returns the claim's
+  // id: null while another send holds it, or before Viserio's Retry-After.
+  claim(teamId: number): Promise<string | null>;
   pending(teamId: number): Promise<Pending[]>;
   links(teamId: number): Promise<Array<{ team_member_id: number; viserio_member_id: string }>>;
   // Each link whose Viserio member is still there is confirmed now (with
@@ -113,9 +113,10 @@ export interface SendDb {
   deleteLink(teamId: number, memberId: number): Promise<void>;
   // Only the row queued at this time: a change made while sending stays.
   dequeue(teamId: number, memberId: number, queuedAt: string): Promise<void>;
-  // The send's outcome, which also frees the claim: an error, or null for a
-  // clean send, and when Viserio asked us to wait until.
-  finished(teamId: number, error: string | null, blockedUntil: string | null): Promise<void>;
+  // The send's outcome, which frees this claim only: an error, or null for
+  // a clean send, and when Viserio asked us to wait until (a wait already
+  // set is never cleared here).
+  finished(teamId: number, claim: string, error: string | null, blockedUntil: string | null): Promise<void>;
 }
 
 const ROLE: Record<string, string> = { Tank: 'tank', Heal: 'healer', Melee: 'melee', Ranged: 'ranged' };
@@ -150,12 +151,13 @@ export const blockedUntil = (stop: ViserioStop) =>
 // error and that Member leaves the queue: the next change to them tries
 // again. A refused removal stays queued.
 export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number): Promise<string | null> {
-  if (!(await db.claim(teamId))) return null;
+  const claim = await db.claim(teamId);
+  if (!claim) return null;
   const key = await db.connection(teamId);
   if (!key) {
     // Claimed, so the row is there, but its Vault secret is gone (a restore
     // brings back the row, not Vault): say so, and free the claim.
-    await db.finished(teamId, SAVE_AGAIN, null);
+    await db.finished(teamId, claim, SAVE_AGAIN, null);
     return SAVE_AGAIN;
   }
   const call = viserio(fetchFn, key.apiKey);
@@ -239,14 +241,14 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
   } catch (e) {
     if (!(e instanceof ViserioStop)) {
       // Free the claim without calling the send clean.
-      await db.finished(teamId, SEND_FAILED, null);
+      await db.finished(teamId, claim, SEND_FAILED, null);
       throw e;
     }
-    await db.finished(teamId, e.message, blockedUntil(e));
+    await db.finished(teamId, claim, e.message, blockedUntil(e));
     return e.message;
   }
   const error = refused.length ? `Viserio refused ${refused.join('; ')}` : null;
-  await db.finished(teamId, error, null);
+  await db.finished(teamId, claim, error, null);
   return error;
 }
 
