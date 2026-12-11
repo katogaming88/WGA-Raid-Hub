@@ -64,6 +64,9 @@ begin
 end;
 $$;
 
+comment on function public.team_viserio_settings(integer) is
+  'A team''s Viserio connection for its settings page (#1514): connected, key_hint (last 4 only), group_name, added_at, last_sent_at, last_error(_at), lineup_setups (where Send to Viserio puts lineups), waiting (queued Members) and members (each current Member and their Viserio match). For anyone whose team rank has change_viserio_settings, and site admins.';
+
 -- An officer picks where lineups go. Needs a key: the choice lives with it.
 create or replace function public.set_viserio_lineup_setups(p_team_id integer, p_setups text)
 returns void
