@@ -101,6 +101,22 @@ function supabaseDb(): ViserioDb {
           })
       }));
     },
+    async ownsSetup(teamId, setupId) {
+      const { data, error } = await db()
+        .from('viserio_lineup_setups')
+        .select('setup_id')
+        .eq('team_id', teamId)
+        .eq('setup_id', setupId)
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      return data !== null;
+    },
+    async keepSetup(teamId, setupId) {
+      const { error } = await db()
+        .from('viserio_lineup_setups')
+        .upsert({ team_id: teamId, setup_id: setupId, fetched_at: new Date().toISOString() });
+      if (error) throw new Error(error.message);
+    },
     async personId(userId) {
       const { data, error } = await db().from('people').select('id').eq('auth_user_id', userId).maybeSingle();
       if (error) throw new Error(error.message);

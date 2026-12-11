@@ -3,8 +3,8 @@
 // week plan (reset) the team has published in Viserio: its API can't make a
 // week plan. The team picks the setup (lineup_setups): one per raid night,
 // "Tue Dec 15 Heroic", or one per difficulty, "WGA Raid Hub Heroic". Either
-// way the same setup is overwritten on the next send, and the team's own
-// setups are never touched.
+// way the same setup is overwritten on the next send. Only setups a send made
+// (viserio_lineup_setups) are overwritten; the team's own are never touched.
 //
 // Viserio's rules: a boss list only takes players marked in, so in/benched
 // goes first, then each boss's list. Players are named by their character
@@ -17,9 +17,14 @@ export type Plan = 'heroic' | 'mythic';
 export type SavedBoss = { name: string; skipped: boolean; players: Array<{ nameRealm: string; spec: string | null }> };
 
 export const NO_WEEK = 'Viserio has no week plan yet. Make one in Viserio, then send again.';
+export const NOT_OURS = (name: string) =>
+  `Viserio's week plan already has a setup named “${name}” that the Raid Hub didn't make. Rename it in Viserio, then send again.`;
 export const FULL_WEEK = "Viserio's week plan already has 7 setups. Remove one in Viserio, then send again.";
 
 const DIFFICULTY: Record<Plan, string> = { heroic: 'Heroic', mythic: 'Mythic' };
+
+// The setups Send to Viserio made: only these are overwritten.
+export type OurSetups = { has(setupId: string): Promise<boolean>; keep(setupId: string): Promise<void> };
 
 // "Tue Dec 15 Heroic", or "WGA Raid Hub Heroic".
 export function setupName(setups: LineupSetups, date: string, plan: Plan) {
@@ -54,7 +59,8 @@ export async function sendLineup(
   setups: LineupSetups,
   date: string,
   plan: Plan,
-  bosses: SavedBoss[]
+  bosses: SavedBoss[],
+  ours: OurSetups
 ): Promise<LineupResult> {
   const group = `/v1/groups/${groupId}`;
   const week = await call('GET', `${group}/latest-reset`);
@@ -66,7 +72,10 @@ export async function sendLineup(
 
   const existing = (week.body.setups as Array<{ setupId: number; name: string }> | undefined) ?? [];
   let setupId = existing.find((s) => s.name === name)?.setupId;
-  if (setupId === undefined) {
+  if (setupId !== undefined) {
+    // A setup the team made under this name is theirs, not ours to overwrite.
+    if (!(await ours.has(String(setupId)))) throw new ViserioStop(NOT_OURS(name));
+  } else {
     if (existing.length >= 7) throw new ViserioStop(FULL_WEEK);
     const made = await call(
       'POST',
@@ -77,6 +86,7 @@ export async function sendLineup(
     if (made.status !== 200 || !made.body) throw new ViserioStop(failed(made));
     setupId = Number(made.body.setupId);
   }
+  await ours.keep(String(setupId));
   const at = `${reset}/setups/${setupId}`;
 
   const full = await call('GET', `${at}/full`);
@@ -120,9 +130,15 @@ export async function sendLineup(
       problems.push(`${b.name}: not in this Viserio setup`);
       continue;
     }
+    columns.delete(bossKey(b.name));
     const assignments = b.players.map((p) => ({ playerId: idOf(p.nameRealm), ...(p.spec ? { spec: p.spec } : {}) }));
     const res = await call('PUT', `${at}/bosses/${encodeURIComponent(slug)}/assignments`, { assignments });
     if (res.status !== 200) problems.push(`${b.name}${why(res)}`);
+  }
+  // A boss skipped (or gone) since the last send keeps no old list.
+  for (const slug of columns.values()) {
+    const res = await call('PUT', `${at}/bosses/${encodeURIComponent(slug)}/assignments`, { assignments: [] });
+    if (res.status !== 200) problems.push(`${slug}${why(res)}`);
   }
 
   return { setup: name, week: String(week.body.name ?? ''), problems };

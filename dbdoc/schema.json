@@ -18024,6 +18024,66 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.viserio_lineup_setups",
+      "type": "BASE TABLE",
+      "comment": "Viserio setups that Send to Viserio made for a team (#1514); only these are overwritten by a send. fetched_at is when a send last saw the setup in Viserio; the daily remove-stale-viserio-links job removes rows past 29 days, per Viserio's API terms.",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "setup_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "viserio_lineup_setups_pkey",
+          "def": "CREATE UNIQUE INDEX viserio_lineup_setups_pkey ON public.viserio_lineup_setups USING btree (team_id, setup_id)",
+          "table": "public.viserio_lineup_setups",
+          "columns": [
+            "team_id",
+            "setup_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "viserio_lineup_setups_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE",
+          "table": "public.viserio_lineup_setups",
+          "referenced_table": "public.team_viserio_keys",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "team_id"
+          ]
+        },
+        {
+          "name": "viserio_lineup_setups_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id, setup_id)",
+          "table": "public.viserio_lineup_setups",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "setup_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -20902,6 +20962,19 @@
     },
     {
       "table": "public.viserio_roster_queue",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.team_viserio_keys",
+      "parent_columns": [
+        "team_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.viserio_lineup_setups",
       "columns": [
         "team_id"
       ],

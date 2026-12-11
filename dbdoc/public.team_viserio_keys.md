@@ -8,7 +8,7 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| team_id | integer |  | false | [public.viserio_member_links](public.viserio_member_links.md) [public.viserio_roster_queue](public.viserio_roster_queue.md) | [public.teams](public.teams.md) |  |
+| team_id | integer |  | false | [public.viserio_member_links](public.viserio_member_links.md) [public.viserio_roster_queue](public.viserio_roster_queue.md) [public.viserio_lineup_setups](public.viserio_lineup_setups.md) | [public.teams](public.teams.md) |  |
 | key_secret_id | uuid |  | false |  |  |  |
 | key_hint | text |  | false |  |  |  |
 | group_id | text |  | false |  |  |  |
@@ -54,6 +54,7 @@ erDiagram
 "public.team_viserio_keys" |o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.viserio_member_links" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
 "public.viserio_roster_queue" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+"public.viserio_lineup_setups" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
 "public.team_viserio_keys" }o--o| "public.people" : "FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL"
 
 "public.team_viserio_keys" {
@@ -102,6 +103,11 @@ erDiagram
   timestamp_with_time_zone fetched_at
   text__ removed_characters
   timestamp_with_time_zone queued_at
+}
+"public.viserio_lineup_setups" {
+  integer team_id FK
+  text setup_id
+  timestamp_with_time_zone fetched_at
 }
 "public.people" {
   integer id

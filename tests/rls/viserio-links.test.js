@@ -40,7 +40,12 @@ describe('the Viserio tables', () => {
   it('are closed to every site role, signed in or not', async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
       await connect(q);
-      for (const table of ['team_viserio_keys', 'viserio_member_links', 'viserio_roster_queue']) {
+      for (const table of [
+        'team_viserio_keys',
+        'viserio_member_links',
+        'viserio_roster_queue',
+        'viserio_lineup_setups'
+      ]) {
         await expect(asAnon(`select * from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });
         await expect(asUser(OFFICER_T1, `select * from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });
         await expect(asUser(SITE_ADMIN, `delete from public.${table}`)).rejects.toMatchObject({ code: RLS_DENIED });

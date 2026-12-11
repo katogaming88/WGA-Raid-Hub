@@ -6072,6 +6072,32 @@ export type Database = {
           },
         ]
       }
+      viserio_lineup_setups: {
+        Row: {
+          fetched_at: string
+          setup_id: string
+          team_id: number
+        }
+        Insert: {
+          fetched_at?: string
+          setup_id: string
+          team_id: number
+        }
+        Update: {
+          fetched_at?: string
+          setup_id?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_lineup_setups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
       viserio_member_links: {
         Row: {
           fetched_at: string

@@ -35,6 +35,9 @@ export interface ViserioDb extends SendDb {
   lineupSetups(teamId: number): Promise<LineupSetups>;
   // One raid night's half as saved, bosses in order; null when never saved.
   savedLineup(teamId: number, date: string, plan: Plan): Promise<SavedBoss[] | null>;
+  // The setups a send made for the team (viserio_lineup_setups).
+  ownsSetup(teamId: number, setupId: string): Promise<boolean>;
+  keepSetup(teamId: number, setupId: string): Promise<void>;
   personId(userId: string): Promise<number | null>;
   // Saves the key and queues every Member, in one step with the check that
   // no send holds the team: false while one does.
@@ -213,7 +216,8 @@ async function lineup(deps: Deps, authHeader: string, userId: string, teamId: nu
       await deps.db.lineupSetups(teamId),
       date,
       plan,
-      bosses
+      bosses,
+      { has: (id) => deps.db.ownsSetup(teamId, id), keep: (id) => deps.db.keepSetup(teamId, id) }
     );
     await deps.db.audit(teamId, userId, 'Viserio Lineup Sent', null, { date, plan });
     return jsonResponse({ success: true, ...result });

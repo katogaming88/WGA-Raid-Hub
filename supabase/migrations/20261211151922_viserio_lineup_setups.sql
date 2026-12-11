@@ -113,3 +113,33 @@ $$;
 
 revoke all on function public.team_sends_lineups_to_viserio(integer) from public, anon;
 grant execute on function public.team_sends_lineups_to_viserio(integer) to authenticated;
+
+-- The setups Send to Viserio made, so a send only ever overwrites its own: a
+-- setup the team made in Viserio with the same name is left alone (CodeRabbit
+-- on PR #2126). Each send confirms the setup again (fetched_at); the daily job
+-- below clears a row past 29 days, as Viserio's terms ask.
+create table public.viserio_lineup_setups (
+  team_id integer not null references public.team_viserio_keys(team_id) on delete cascade,
+  setup_id text not null,
+  fetched_at timestamptz not null default now(),
+  primary key (team_id, setup_id)
+);
+
+alter table public.viserio_lineup_setups enable row level security;
+revoke all on table public.viserio_lineup_setups from public, anon, authenticated, service_role;
+grant select, insert, update, delete on table public.viserio_lineup_setups to service_role;
+
+comment on table public.viserio_lineup_setups is
+  'Viserio setups that Send to Viserio made for a team (#1514); only these are overwritten by a send. fetched_at is when a send last saw the setup in Viserio; the daily remove-stale-viserio-links job removes rows past 29 days, per Viserio''s API terms.';
+
+-- The daily job, now also clearing old setup rows. Same name: replaces it.
+select cron.schedule(
+  'remove-stale-viserio-links',
+  '45 9 * * *',
+  $cron$
+    delete from public.viserio_member_links where fetched_at < now() - interval '29 days';
+    update public.viserio_roster_queue set viserio_member_id = null, fetched_at = null
+     where fetched_at < now() - interval '29 days';
+    delete from public.viserio_lineup_setups where fetched_at < now() - interval '29 days';
+  $cron$
+);
