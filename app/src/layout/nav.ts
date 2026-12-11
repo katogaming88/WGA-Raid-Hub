@@ -250,6 +250,7 @@ const OFFICER_ABILITY: Record<string, Ability | readonly Ability[]> = {
   'officer/settings/rank-permissions': 'promoteAssistants',
   'officer/settings/audit-log': 'viewAuditLog',
   'officer/settings/discord': 'manageDiscord',
+  'officer/settings/viserio': 'manageViserio',
   'officer/recruiting': 'seeRecruits',
   'officer/recruiting/settings': 'editRecruiting'
 };
@@ -328,6 +329,7 @@ function allMenu(
           tabs: GENERAL_SETTINGS_TABS.map((t) => ({ label: t.label, to: `${o}/${t.to.replace(/^officer\//, '')}` }))
         },
         { label: 'Discord', to: `${o}/settings/discord` },
+        { label: 'Viserio', to: `${o}/settings/viserio` },
         {
           label: 'Loot',
           to: `${o}/settings/loot`,
@@ -389,6 +391,7 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/settings/loot': 'Loot settings',
   'officer/settings/loot/sims': 'Sim settings',
   'officer/settings/discord': 'Discord settings',
+  'officer/settings/viserio': 'Viserio settings',
   'officer/settings/audit-log': 'Audit log',
   'officer/settings/danger': 'Danger zone',
   history: 'History',

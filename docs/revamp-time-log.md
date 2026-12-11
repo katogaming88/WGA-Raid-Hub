@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 117 h 43 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 118 h 8 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **293 h 22 m** |             |
+| **All revamp work**                | **293 h 47 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 19 h 9 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 1 h 55 m | ~24 h |
+| What going live changes | Phase 2 | 2 h 20 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1140,6 +1140,12 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 5:42-6:00 PM | #2118: a migration gives the Sandbox's fake raiders and Kat's Sandbox character some of their BiS boss drops this season and Heroic priority lists for what two or more still want; tried twice on the local prod copy, the pages checked; rls test, decision log, stamp 3.367.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2118) | 18 m | build | 300,000 | Tokens estimated; review and merge not yet counted |
 | 6:00-7:20 PM | #2118 finished: CodeRabbit's points (a two-slot wish counted twice, a test that passed on no awards) and Kat's pick of Heroic and Mythic loot with Upgrade and off-spec responses; the fresh-agent review's four notes (worn gear counts as owned, lists from any wish but a pass, the out-of-date badge in the decision log, the second-run test); screenshots into the PR, Kat's merge, cleanup. #1514 part 1: Viserio's API read, Kat's picks (three PRs, roster right away, free for now); the key, member links and roster queue tables, the change_viserio_settings permission, team_viserio_settings(), the 30-day link cleanup; rls tests (the before-delete trigger was cancelling deletes, caught and fixed), decision log, RLS doc, stamp 3.368.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2118) 40 m, What going live changes (#1514) 40 m | 1 h 20 m | build, review, Kat decisions | 900,000 | Times and tokens estimated |
 | 7:20-8:35 PM | #1514 part 1 finished: CodeRabbit's three points (the key encrypted in Vault, a moved character queues both Members, queued Viserio ids follow the 30-day limit) and its follow-up (a 29-day cut, a removal keeps the Member's characters); the fresh-agent review's points (a lost Vault secret remade, a new group drops old links, a Name change queues its Member, backup doc); Kat's merge, cleanup, #1487 row put back. #1514 part 2a: the viserio Edge Function (key check and save, roster send matching by character, add, update and remove, a fixed match, audit log), viserio_pending(), viserio_queue_team(), the every-minute send job; edge and rls tests, decision log, RLS doc, stamp 3.369.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1514) | 1 h 15 m | build, review | 1,100,000 | Times and tokens estimated |
+
+### 2026-12-11
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 8:45-9:10 AM | #1514 part 2b: Settings › Viserio, where an officer saves or replaces the team's key, sees the group, the key's last four, what is waiting and the last problem, removes the key, and sees or picks who each Member is in Viserio from Viserio's roster; the Change Viserio settings permission on both rank grids; app and browser tests, screenshots, stamp 3.370.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1514) | 25 m | build | 400,000 | Times and tokens estimated; PR #2122's review rounds and merge watch (2026-12-10 8:35 PM onward) not counted |
 
 ## Not counted (same sessions, not revamp)
 

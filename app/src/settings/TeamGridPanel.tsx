@@ -49,7 +49,8 @@ const GROUPS: { name: string; rows: { permission: string; label: string; hint?: 
     rows: [
       { permission: 'promote_assistants', label: 'Make Raiders Assistants and back' },
       { permission: 'view_team_audit_log', label: 'View the team audit log' },
-      { permission: 'change_discord_settings', label: "Change the team's Discord settings" }
+      { permission: 'change_discord_settings', label: "Change the team's Discord settings" },
+      { permission: 'change_viserio_settings', label: "Change the team's Viserio settings" }
     ]
   }
 ];

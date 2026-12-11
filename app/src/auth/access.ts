@@ -158,6 +158,8 @@ export type Ability =
   | 'manageTeam'
   // Settings › Discord (#994): Change Discord settings on the team's grid.
   | 'manageDiscord'
+  // Settings › Viserio (#1514): Change Viserio settings on the team's grid.
+  | 'manageViserio'
   // Recruiting settings and the Recruits page (#1548): Edit recruiting.
   | 'editRecruiting'
   // The Recruits page (#1549): Edit recruiting, or a guild rank (Owner/Admin
@@ -206,6 +208,7 @@ const OFFICER_TOOLS = [
   'pay_boe_cuts',
   'view_team_audit_log',
   'change_discord_settings',
+  'change_viserio_settings',
   'edit_recruiting'
 ];
 
@@ -251,6 +254,8 @@ export function can(
       return admin || team('promote_assistants');
     case 'manageDiscord':
       return admin || team('change_discord_settings');
+    case 'manageViserio':
+      return admin || team('change_viserio_settings');
     case 'editRecruiting':
       return admin || team('edit_recruiting');
     case 'seeRecruits':

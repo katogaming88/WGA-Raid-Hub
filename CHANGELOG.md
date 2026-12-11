@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.370.0] - 2026-12-11
+
+### Project
+
+- New app: Settings › Viserio (#1514, part 2b of 3). An officer pastes the team's Viserio key, and the roster is sent at once. The page then shows the Viserio group, the key's last four characters, when the roster was last sent, how many Members are waiting to go, and the last problem Viserio reported. Officers can replace or remove the key, and see who each Member is in Viserio, picking the right Viserio member by hand when the match is wrong. "Change Viserio settings" now shows on both rank permission grids.
+
 ## [3.369.0] - 2026-12-10
 
 ### Backend

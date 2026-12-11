@@ -49,7 +49,8 @@ const CAN_DO: [permission: string, words: string][] = [
   ['pay_boe_cuts', 'pay BoE cuts'],
   ['promote_assistants', 'make someone an Assistant'],
   ['view_team_audit_log', 'see the audit log'],
-  ['change_discord_settings', 'change Discord settings']
+  ['change_discord_settings', 'change Discord settings'],
+  ['change_viserio_settings', 'change Viserio settings']
 ];
 
 const BELOW: Partial<Record<TeamRank, { rank: TeamRank; name: string }>> = {
