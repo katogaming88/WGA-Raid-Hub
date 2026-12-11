@@ -1437,6 +1437,10 @@
         {
           "name": "players_clear_lineup_alts",
           "def": "CREATE TRIGGER players_clear_lineup_alts AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW EXECUTE FUNCTION clear_lineup_alts_for_player()"
+        },
+        {
+          "name": "trg_players_viserio",
+          "def": "CREATE TRIGGER trg_players_viserio AFTER INSERT OR DELETE OR UPDATE OF name_realm, class_spec_id, team_member_id, nickname, is_trial, archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change()"
         }
       ]
     },
@@ -2513,6 +2517,14 @@
         {
           "name": "team_members_recruiters_off_on_leaving",
           "def": "CREATE TRIGGER team_members_recruiters_off_on_leaving AFTER DELETE OR UPDATE OF archived_at, person_id, team_id ON public.team_members FOR EACH ROW EXECUTE FUNCTION recruiters_off_on_leaving()"
+        },
+        {
+          "name": "trg_team_members_viserio_delete",
+          "def": "CREATE TRIGGER trg_team_members_viserio_delete BEFORE DELETE ON public.team_members FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change()"
+        },
+        {
+          "name": "trg_team_members_viserio",
+          "def": "CREATE TRIGGER trg_team_members_viserio AFTER INSERT OR UPDATE OF person_id, role, rank, archived_at ON public.team_members FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change()"
         }
       ]
     },
@@ -9720,6 +9732,10 @@
         {
           "name": "names_check_team_member_same_team",
           "def": "CREATE TRIGGER names_check_team_member_same_team BEFORE INSERT OR UPDATE ON public.names FOR EACH ROW EXECUTE FUNCTION names_team_member_same_team()"
+        },
+        {
+          "name": "trg_names_viserio",
+          "def": "CREATE TRIGGER trg_names_viserio AFTER INSERT OR DELETE OR UPDATE OF label, team_member_id ON public.names FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change()"
         }
       ]
     },
@@ -17649,6 +17665,331 @@
           "def": "CREATE TRIGGER trg_forever_raids_updated_at BEFORE UPDATE ON public.forever_raids FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
         }
       ]
+    },
+    {
+      "name": "public.team_viserio_keys",
+      "type": "BASE TABLE",
+      "comment": "A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "key_secret_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "key_hint",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "group_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "group_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "added_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "added_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        },
+        {
+          "name": "last_sent_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "last_error",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "last_error_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        }
+      ],
+      "indexes": [
+        {
+          "name": "team_viserio_keys_pkey",
+          "def": "CREATE UNIQUE INDEX team_viserio_keys_pkey ON public.team_viserio_keys USING btree (team_id)",
+          "table": "public.team_viserio_keys",
+          "columns": [
+            "team_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "team_viserio_keys_group_id_check",
+          "type": "CHECK",
+          "def": "CHECK ((group_id ~ '^[0-9a-f]{24}$'::text))",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "",
+          "columns": [
+            "group_id"
+          ]
+        },
+        {
+          "name": "team_viserio_keys_key_hint_check",
+          "type": "CHECK",
+          "def": "CHECK ((char_length(key_hint) = 4))",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "",
+          "columns": [
+            "key_hint"
+          ]
+        },
+        {
+          "name": "team_viserio_keys_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "public.teams",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_viserio_keys_added_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "public.people",
+          "columns": [
+            "added_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_viserio_keys_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id)",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "",
+          "columns": [
+            "team_id"
+          ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_team_viserio_keys_delete_secret",
+          "def": "CREATE TRIGGER trg_team_viserio_keys_delete_secret AFTER DELETE ON public.team_viserio_keys FOR EACH ROW EXECUTE FUNCTION delete_team_viserio_secret()"
+        }
+      ]
+    },
+    {
+      "name": "public.viserio_member_links",
+      "type": "BASE TABLE",
+      "comment": "Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms.",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "team_member_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "viserio_member_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "viserio_name",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "matched_by",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "viserio_member_links_pkey",
+          "def": "CREATE UNIQUE INDEX viserio_member_links_pkey ON public.viserio_member_links USING btree (team_id, team_member_id)",
+          "table": "public.viserio_member_links",
+          "columns": [
+            "team_id",
+            "team_member_id"
+          ]
+        },
+        {
+          "name": "viserio_member_links_team_id_viserio_member_id_key",
+          "def": "CREATE UNIQUE INDEX viserio_member_links_team_id_viserio_member_id_key ON public.viserio_member_links USING btree (team_id, viserio_member_id)",
+          "table": "public.viserio_member_links",
+          "columns": [
+            "team_id",
+            "viserio_member_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "viserio_member_links_matched_by_check",
+          "type": "CHECK",
+          "def": "CHECK ((matched_by = ANY (ARRAY['character'::text, 'officer'::text, 'added'::text])))",
+          "table": "public.viserio_member_links",
+          "referenced_table": "",
+          "columns": [
+            "matched_by"
+          ]
+        },
+        {
+          "name": "viserio_member_links_team_member_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE",
+          "table": "public.viserio_member_links",
+          "referenced_table": "public.team_members",
+          "columns": [
+            "team_member_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "viserio_member_links_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE",
+          "table": "public.viserio_member_links",
+          "referenced_table": "public.team_viserio_keys",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "team_id"
+          ]
+        },
+        {
+          "name": "viserio_member_links_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id, team_member_id)",
+          "table": "public.viserio_member_links",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "team_member_id"
+          ]
+        },
+        {
+          "name": "viserio_member_links_team_id_viserio_member_id_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (team_id, viserio_member_id)",
+          "table": "public.viserio_member_links",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "viserio_member_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.viserio_roster_queue",
+      "type": "BASE TABLE",
+      "comment": "Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason.",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "team_member_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "viserio_member_id",
+          "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "removed_characters",
+          "type": "text[]",
+          "nullable": true
+        },
+        {
+          "name": "queued_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "viserio_roster_queue_pkey",
+          "def": "CREATE UNIQUE INDEX viserio_roster_queue_pkey ON public.viserio_roster_queue USING btree (team_id, team_member_id)",
+          "table": "public.viserio_roster_queue",
+          "columns": [
+            "team_id",
+            "team_member_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "viserio_roster_queue_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE",
+          "table": "public.viserio_roster_queue",
+          "referenced_table": "public.team_viserio_keys",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "team_id"
+          ]
+        },
+        {
+          "name": "viserio_roster_queue_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id, team_member_id)",
+          "table": "public.viserio_roster_queue",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "team_member_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -20472,6 +20813,71 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_viserio_keys",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_one",
+      "parent_table": "public.teams",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_viserio_keys",
+      "columns": [
+        "added_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.viserio_member_links",
+      "columns": [
+        "team_member_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.team_members",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.viserio_member_links",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.team_viserio_keys",
+      "parent_columns": [
+        "team_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.viserio_roster_queue",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.team_viserio_keys",
+      "parent_columns": [
+        "team_id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -22567,6 +22973,36 @@
       "name": "public.remove_expired_invite_links",
       "return_type": "int4",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.save_team_viserio_key",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_viserio_api_key",
+      "return_type": "text",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.delete_team_viserio_secret",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.queue_viserio_roster_change",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_viserio_settings",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
       "type": "FUNCTION"
     }
   ],

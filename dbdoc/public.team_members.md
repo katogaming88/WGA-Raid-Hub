@@ -4,7 +4,7 @@
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer | nextval('team_members_id_seq'::regclass) | false | [public.players](public.players.md) [public.season_signups](public.season_signups.md) [public.raid_schedule_exceptions](public.raid_schedule_exceptions.md) [public.removal_reasons](public.removal_reasons.md) [public.names](public.names.md) [public.recruit_applications](public.recruit_applications.md) [public.team_leave](public.team_leave.md) |  |  |
+| id | integer | nextval('team_members_id_seq'::regclass) | false | [public.players](public.players.md) [public.season_signups](public.season_signups.md) [public.raid_schedule_exceptions](public.raid_schedule_exceptions.md) [public.removal_reasons](public.removal_reasons.md) [public.names](public.names.md) [public.recruit_applications](public.recruit_applications.md) [public.team_leave](public.team_leave.md) [public.viserio_member_links](public.viserio_member_links.md) |  |  |
 | team_id | integer |  | false |  | [public.teams](public.teams.md) |  |
 | discord_id | text |  | false |  |  |  |
 | auth_user_id | uuid |  | true |  |  |  |
@@ -49,6 +49,8 @@
 | team_members_guard_rank | CREATE TRIGGER team_members_guard_rank BEFORE INSERT OR UPDATE ON public.team_members FOR EACH ROW EXECUTE FUNCTION team_members_guard_rank() |
 | team_members_pass_ownership | CREATE TRIGGER team_members_pass_ownership AFTER DELETE OR UPDATE ON public.team_members FOR EACH ROW EXECUTE FUNCTION team_members_pass_ownership() |
 | team_members_recruiters_off_on_leaving | CREATE TRIGGER team_members_recruiters_off_on_leaving AFTER DELETE OR UPDATE OF archived_at, person_id, team_id ON public.team_members FOR EACH ROW EXECUTE FUNCTION recruiters_off_on_leaving() |
+| trg_team_members_viserio_delete | CREATE TRIGGER trg_team_members_viserio_delete BEFORE DELETE ON public.team_members FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
+| trg_team_members_viserio | CREATE TRIGGER trg_team_members_viserio AFTER INSERT OR UPDATE OF person_id, role, rank, archived_at ON public.team_members FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
 
 ## Relations
 
@@ -62,6 +64,7 @@ erDiagram
 "public.names" |o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
 "public.recruit_applications" }o--o| "public.team_members" : "FOREIGN KEY (trial_team_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.team_leave" |o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
+"public.viserio_member_links" }o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
 "public.team_members" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.team_members" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id)"
 
@@ -208,6 +211,14 @@ erDiagram
   text reason
   integer set_by FK
   timestamp_with_time_zone updated_at
+}
+"public.viserio_member_links" {
+  integer team_id FK
+  integer team_member_id FK
+  text viserio_member_id
+  text viserio_name
+  text matched_by
+  timestamp_with_time_zone fetched_at
 }
 "public.teams" {
   integer id

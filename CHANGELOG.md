@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.368.0] - 2026-12-10
+
+### Backend
+
+- Groundwork for sending a team's roster and lineups to Viserio (#1514, part 1 of 3): a place for the team's Viserio key that the site can never read back, which of our Members is which Viserio member, and a queue of roster changes to send. A new team permission, "Change Viserio settings", is on for Officers. Nothing is sent yet.
+
 ## [3.367.0] - 2026-12-10
 
 ### Backend

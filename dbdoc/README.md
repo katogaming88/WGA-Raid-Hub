@@ -134,6 +134,9 @@
 | [public.sync_link_codes](public.sync_link_codes.md) | 8 | One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it. | BASE TABLE |
 | [public.sync_devices](public.sync_devices.md) | 8 | Linked Sync apps (#1452): whose account each acts for, a hash of its device key, when it was linked and last used, and when it was unlinked. An unlinked device's key is refused. Read through my_sync_devices(); only the database's own functions write it. | BASE TABLE |
 | [public.forever_raids](public.forever_raids.md) | 4 | WoW: Forever raids and their player counts, from the game's Map table on wago.tools (#2002). Written by the forever-raids-sync Edge Function; never deleted, since nights point at them. | BASE TABLE |
+| [public.team_viserio_keys](public.team_viserio_keys.md) | 10 | A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings(). | BASE TABLE |
+| [public.viserio_member_links](public.viserio_member_links.md) | 6 | Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms. | BASE TABLE |
+| [public.viserio_roster_queue](public.viserio_roster_queue.md) | 6 | Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -488,6 +491,11 @@
 | public.guild_members | record | p_guild_id integer | FUNCTION |
 | public.team_member_ranks | record | p_team_id integer | FUNCTION |
 | public.remove_expired_invite_links | int4 |  | FUNCTION |
+| public.save_team_viserio_key | void | p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer | FUNCTION |
+| public.team_viserio_api_key | text | p_team_id integer | FUNCTION |
+| public.delete_team_viserio_secret | trigger |  | FUNCTION |
+| public.queue_viserio_roster_change | trigger |  | FUNCTION |
+| public.team_viserio_settings | jsonb | p_team_id integer | FUNCTION |
 
 ## Enums
 
@@ -727,6 +735,11 @@ erDiagram
 "public.team_leave" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.sync_link_codes" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
 "public.sync_devices" }o--|| "public.people" : "FOREIGN KEY (person_id) REFERENCES people(id) ON DELETE CASCADE"
+"public.team_viserio_keys" |o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.team_viserio_keys" }o--o| "public.people" : "FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.viserio_member_links" }o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
+"public.viserio_member_links" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+"public.viserio_roster_queue" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
 
 "public.attendance" {
   integer id
@@ -2092,6 +2105,34 @@ erDiagram
   text name
   integer max_players
   timestamp_with_time_zone updated_at
+}
+"public.team_viserio_keys" {
+  integer team_id FK
+  uuid key_secret_id
+  text key_hint
+  text group_id
+  text group_name
+  integer added_by FK
+  timestamp_with_time_zone added_at
+  timestamp_with_time_zone last_sent_at
+  text last_error
+  timestamp_with_time_zone last_error_at
+}
+"public.viserio_member_links" {
+  integer team_id FK
+  integer team_member_id FK
+  text viserio_member_id
+  text viserio_name
+  text matched_by
+  timestamp_with_time_zone fetched_at
+}
+"public.viserio_roster_queue" {
+  integer team_id FK
+  integer team_member_id
+  text viserio_member_id
+  timestamp_with_time_zone fetched_at
+  text__ removed_characters
+  timestamp_with_time_zone queued_at
 }
 ```
 
