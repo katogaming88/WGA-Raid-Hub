@@ -131,6 +131,7 @@ const OFFICER_GRID = [
   'promote_assistants',
   'view_team_audit_log',
   'change_discord_settings',
+  'change_viserio_settings',
   'edit_recruiting'
 ];
 const ADMIN_GRID = [

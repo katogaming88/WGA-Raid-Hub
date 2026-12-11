@@ -19,6 +19,7 @@ import { SeasonSettingsPage } from './settings/SeasonSettingsPage';
 import { LootSettingsPage } from './settings/LootSettingsPage';
 import { SimsSettingsPage } from './settings/SimsSettingsPage';
 import { DiscordSettingsPage } from './settings/DiscordSettingsPage';
+import { ViserioSettingsPage } from './settings/ViserioSettingsPage';
 import { AuditPage } from './audit/AuditPage';
 import { AuditLogPage } from './settings/AuditLogPage';
 import { DangerZonePage } from './settings/DangerZonePage';
@@ -106,6 +107,7 @@ const BUILT_PAGES: Record<string, ReactElement> = {
   'officer/settings/loot': <LootSettingsPage />,
   'officer/settings/loot/sims': <SimsSettingsPage />,
   'officer/settings/discord': <DiscordSettingsPage />,
+  'officer/settings/viserio': <ViserioSettingsPage />,
   'officer/settings/audit-log': <AuditLogPage />,
   'officer/settings/danger': <DangerZonePage />
 };

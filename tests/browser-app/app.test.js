@@ -1420,6 +1420,54 @@ const SETTINGS_DISCORD_SHEET = {
   afterClick: 'role=dialog >> .discord-days'
 };
 
+// Settings > Viserio (#1514): a connected team with a problem and two Members
+// waiting, one matched by character, one by an officer, one not matched yet;
+// then the dialog that picks a Member's Viserio member.
+const SETTINGS_VISERIO = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/settings/viserio',
+  sentinel: 'main:has(.discord-rows) button:text("Remove key")',
+  rpc: {
+    team_viserio_settings: {
+      connected: true,
+      key_hint: 'a1b2',
+      group_name: 'We Go Again',
+      added_at: '2026-12-10T12:00:00Z',
+      last_sent_at: '2026-12-11T13:00:00Z',
+      last_error: 'Viserio is busy. The roster goes as soon as it answers again.',
+      last_error_at: '2026-12-11T13:05:00Z',
+      waiting: 2,
+      members: [
+        { team_member_id: 2, name: 'Aurelith', viserio_member_id: 'v2', viserio_name: 'Aure', matched_by: 'officer' },
+        {
+          team_member_id: 1,
+          name: 'Katorri',
+          viserio_member_id: 'v1',
+          viserio_name: 'Katorri',
+          matched_by: 'character'
+        },
+        { team_member_id: 3, name: 'Torbjorn', viserio_member_id: null, viserio_name: null, matched_by: null }
+      ]
+    }
+  },
+  functionAnswers: {
+    viserio: {
+      success: true,
+      members: [
+        { memberId: 'v1', displayName: 'Katorri', characters: ['katorri-stormrage', 'katorrí-stormrage'] },
+        { memberId: 'v2', displayName: 'Aure', characters: ['aurelith-illidan'] },
+        { memberId: 'v3', displayName: 'Torb', characters: ['torbjorn-area52'] }
+      ]
+    }
+  }
+};
+const SETTINGS_VISERIO_MATCH = {
+  ...SETTINGS_VISERIO,
+  click: 'button.discord-row:has-text("Torbjorn")',
+  afterClick: 'role=dialog >> select'
+};
+
 const SETTINGS_DANGER = {
   session: OFFICER,
   who: 'officer',
@@ -2503,6 +2551,10 @@ const STATES = [
   { label: 'settings discord, post dialog', ...SETTINGS_DISCORD_POST },
   { label: 'settings discord, post dialog, light', ...SETTINGS_DISCORD_POST, colorScheme: 'light' },
   { label: 'settings discord, sheet dialog', ...SETTINGS_DISCORD_SHEET },
+  { label: 'settings viserio, officer', ...SETTINGS_VISERIO },
+  { label: 'settings viserio, officer, light', ...SETTINGS_VISERIO, colorScheme: 'light' },
+  { label: 'settings viserio, match dialog', ...SETTINGS_VISERIO_MATCH },
+  { label: 'settings viserio, match dialog, light', ...SETTINGS_VISERIO_MATCH, colorScheme: 'light' },
   { label: 'settings danger zone, officer', ...SETTINGS_DANGER },
   { label: 'settings danger zone, officer, light', ...SETTINGS_DANGER, colorScheme: 'light' },
   { label: 'site admin, staff', ...SITE_ADMIN },
