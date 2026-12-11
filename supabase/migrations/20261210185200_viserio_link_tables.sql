@@ -22,14 +22,17 @@
 --   with the Viserio name to show beside it and how it was matched. Viserio
 --   asks that data from its API not be kept past 30 days unless fetched
 --   again: fetched_at is the last time Viserio confirmed the member, and a
---   daily job removes a link older than that. Removing the key removes every
+--   daily job removes a link past 29 days, so none reaches 30 before it
+--   runs again. Removing the key removes every
 --   link (on delete cascade). No battletag is kept.
 -- * viserio_roster_queue: Members whose roster entry changed and still have
 --   to reach Viserio. A trigger on team_members and players fills it, only
 --   for a team with a key; the Edge Function empties it. A removed Member
 --   keeps the Viserio member id it had, since its link goes with it, and the
---   link's fetched_at with it: the daily job clears an id older than 30
---   days there too, and the change stays queued. A character moved from
+--   link's fetched_at with it: the daily job clears an id that would pass
+--   30 days before its next run, and the change stays queued. The removal
+--   still has the Member's characters (removed_characters, our own data,
+--   kept until sent) to find them in Viserio's roster once fetched again. A character moved from
 --   one Member to another queues both. A Name's label change queues its
 --   Member, since the roster name reads it first.
 -- * team_viserio_settings(): what the settings page shows.
@@ -176,13 +179,14 @@ revoke all on table public.viserio_member_links from public, anon, authenticated
 grant select, insert, update, delete on table public.viserio_member_links to service_role;
 
 comment on table public.viserio_member_links is
-  'Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; links older than 30 days are removed daily, per Viserio''s API terms.';
+  'Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio''s API terms.';
 
 create table public.viserio_roster_queue (
   team_id integer not null references public.team_viserio_keys(team_id) on delete cascade,
   team_member_id integer not null,
   viserio_member_id text,
   fetched_at timestamptz,
+  removed_characters text[],
   queued_at timestamptz not null default now(),
   primary key (team_id, team_member_id)
 );
@@ -192,7 +196,7 @@ revoke all on table public.viserio_roster_queue from public, anon, authenticated
 grant select, insert, update, delete on table public.viserio_roster_queue to service_role;
 
 comment on table public.viserio_roster_queue is
-  'Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link''s fetched_at: the daily job clears an id older than 30 days. No team_members foreign key, for the same reason.';
+  'Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link''s fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio''s roster after the id is cleared. No team_members foreign key, for the same reason.';
 
 -- Queue a Member's change for their team, if the team sends to Viserio.
 create function public.queue_viserio_roster_change()
@@ -206,6 +210,7 @@ declare
   v_new_member integer;
   v_old_team integer;
   v_old_member integer;
+  v_removed text[];
 begin
   -- The Member before and after the change: a character (or a Name) moved
   -- from one Member to another changes both. new is null on a delete, old on
@@ -213,12 +218,18 @@ begin
   if tg_table_name = 'team_members' then
     v_new_team := new.team_id; v_new_member := new.id;
     v_old_team := old.team_id; v_old_member := old.id;
+    -- Removed outright: keep their characters for finding them in Viserio.
+    -- This runs before the delete, while players still point at them.
+    if tg_op = 'DELETE' then
+      select array_agg(p.name_realm order by p.name_realm) into v_removed
+        from players p where p.team_member_id = old.id;
+    end if;
   else
     v_new_team := new.team_id; v_new_member := new.team_member_id;
     v_old_team := old.team_id; v_old_member := old.team_member_id;
   end if;
-  insert into viserio_roster_queue as q (team_id, team_member_id, viserio_member_id, fetched_at)
-  select distinct m.team_id, m.member_id, l.viserio_member_id, l.fetched_at
+  insert into viserio_roster_queue as q (team_id, team_member_id, viserio_member_id, fetched_at, removed_characters)
+  select distinct m.team_id, m.member_id, l.viserio_member_id, l.fetched_at, v_removed
     from (values (v_new_team, v_new_member), (v_old_team, v_old_member)) m(team_id, member_id)
     join team_viserio_keys k on k.team_id = m.team_id
     left join viserio_member_links l on l.team_id = m.team_id and l.team_member_id = m.member_id
@@ -226,7 +237,8 @@ begin
   on conflict (team_id, team_member_id) do update
     set queued_at = now(),
         viserio_member_id = coalesce(excluded.viserio_member_id, q.viserio_member_id),
-        fetched_at = case when excluded.viserio_member_id is not null then excluded.fetched_at else q.fetched_at end;
+        fetched_at = case when excluded.viserio_member_id is not null then excluded.fetched_at else q.fetched_at end,
+        removed_characters = coalesce(excluded.removed_characters, q.removed_characters);
   -- A before-delete trigger must hand the row back, or the delete is skipped.
   return coalesce(new, old);
 end;
@@ -314,14 +326,15 @@ comment on function public.team_viserio_settings(integer) is
   'A team''s Viserio connection for its settings page (#1514): connected, key_hint (last 4 only), group_name, added_at, last_sent_at, last_error(_at), waiting (queued Members) and members (each current Member and their Viserio match). For anyone whose team rank has change_viserio_settings, and site admins.';
 
 -- Viserio's terms: data from its API is not kept past 30 days unless fetched
--- again. A queued change keeps waiting; only its old Viserio id is cleared.
--- 09:45 UTC, beside the other daily jobs.
+-- again. The job runs once a day, so it clears anything past 29 days: nothing
+-- reaches 30 before the next run. A queued change keeps waiting; only its old
+-- Viserio id is cleared. 09:45 UTC, beside the other daily jobs.
 select cron.schedule(
   'remove-stale-viserio-links',
   '45 9 * * *',
   $cron$
-    delete from public.viserio_member_links where fetched_at < now() - interval '30 days';
+    delete from public.viserio_member_links where fetched_at < now() - interval '29 days';
     update public.viserio_roster_queue set viserio_member_id = null, fetched_at = null
-     where fetched_at < now() - interval '30 days';
+     where fetched_at < now() - interval '29 days';
   $cron$
 );

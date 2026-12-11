@@ -17801,7 +17801,7 @@
     {
       "name": "public.viserio_member_links",
       "type": "BASE TABLE",
-      "comment": "Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; links older than 30 days are removed daily, per Viserio's API terms.",
+      "comment": "Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms.",
       "columns": [
         {
           "name": "team_id",
@@ -17919,7 +17919,7 @@
     {
       "name": "public.viserio_roster_queue",
       "type": "BASE TABLE",
-      "comment": "Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id older than 30 days. No team_members foreign key, for the same reason.",
+      "comment": "Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason.",
       "columns": [
         {
           "name": "team_id",
@@ -17939,6 +17939,11 @@
         {
           "name": "fetched_at",
           "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "removed_characters",
+          "type": "text[]",
           "nullable": true
         },
         {

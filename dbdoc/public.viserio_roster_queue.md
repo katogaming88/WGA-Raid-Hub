@@ -2,7 +2,7 @@
 
 ## Description
 
-Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id older than 30 days. No team_members foreign key, for the same reason.
+Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason.
 
 ## Columns
 
@@ -12,6 +12,7 @@ Members whose roster entry changed and has not reached Viserio yet (#1514). vise
 | team_member_id | integer |  | false |  |  |  |
 | viserio_member_id | text |  | true |  |  |  |
 | fetched_at | timestamp with time zone |  | true |  |  |  |
+| removed_characters | text[] |  | true |  |  |  |
 | queued_at | timestamp with time zone | now() | false |  |  |  |
 
 ## Constraints
@@ -39,6 +40,7 @@ erDiagram
   integer team_member_id
   text viserio_member_id
   timestamp_with_time_zone fetched_at
+  text__ removed_characters
   timestamp_with_time_zone queued_at
 }
 "public.team_viserio_keys" {

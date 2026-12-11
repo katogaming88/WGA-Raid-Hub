@@ -2,7 +2,7 @@
 
 ## Description
 
-Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; links older than 30 days are removed daily, per Viserio's API terms.
+Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms.
 
 ## Columns
 

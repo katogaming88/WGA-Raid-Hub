@@ -91,6 +91,7 @@ erDiagram
   integer team_member_id
   text viserio_member_id
   timestamp_with_time_zone fetched_at
+  text__ removed_characters
   timestamp_with_time_zone queued_at
 }
 "public.people" {

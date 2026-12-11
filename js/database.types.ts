@@ -6106,6 +6106,7 @@ export type Database = {
         Row: {
           fetched_at: string | null
           queued_at: string
+          removed_characters: string[] | null
           team_id: number
           team_member_id: number
           viserio_member_id: string | null
@@ -6113,6 +6114,7 @@ export type Database = {
         Insert: {
           fetched_at?: string | null
           queued_at?: string
+          removed_characters?: string[] | null
           team_id: number
           team_member_id: number
           viserio_member_id?: string | null
@@ -6120,6 +6122,7 @@ export type Database = {
         Update: {
           fetched_at?: string | null
           queued_at?: string
+          removed_characters?: string[] | null
           team_id?: number
           team_member_id?: number
           viserio_member_id?: string | null

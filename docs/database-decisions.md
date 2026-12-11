@@ -4731,7 +4731,9 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 **Member links keep only what the pairing needs.**
 - Each row holds Viserio's member id and name, and how it was matched: same character, picked by an officer, or added by us. No battletag.
 - Viserio asks that API data not be kept past 30 days unless fetched again. `fetched_at` is when Viserio last confirmed the member, and the daily `remove-stale-viserio-links` job (09:45 UTC) removes older links.
-- A Member removed outright leaves the queue holding their Viserio id, and the link's `fetched_at` with it. The same daily job clears that id once it is 30 days old, and the change stays queued (CodeRabbit on PR #2121).
+- A Member removed outright leaves the queue holding their Viserio id, and the link's `fetched_at` with it. The same daily job clears that id, and the change stays queued (CodeRabbit on PR #2121).
+- The job clears links and queued ids past 29 days, not 30. It runs once a day, so a 30-day cutoff could keep something nearly 31 days.
+- A queued removal whose id was cleared can still reach Viserio. The queue keeps the removed Member's characters (`removed_characters`, name-realm), which is our own data and not covered by the limit. Part 2 fetches Viserio's roster again and finds them by character.
 - Removing the key removes every link and the queue (`on delete cascade`).
 - Boss lists and in/bench don't need links: Viserio takes a character's `name-realm` there. Only roster updates and removals need its member id.
 

@@ -227,14 +227,14 @@ describe('the roster queue', () => {
 });
 
 describe('remove-stale-viserio-links', () => {
-  it('removes a link Viserio has not confirmed in 30 days and keeps a fresh one', async () => {
+  it('removes a link past 29 days, so none is kept 30 between daily runs, and keeps a younger one', async () => {
     await withTxn(async ({ q }) => {
       await connect(q);
       const a = (await seedMember(q, { teamId: 1 })).memberId;
       const b = (await seedMember(q, { teamId: 1 })).memberId;
       await q(
         `insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by, fetched_at)
-         values (1, $1, 'old', 'Old', 'character', now() - interval '31 days'), (1, $2, 'new', 'New', 'character', now() - interval '29 days')`,
+         values (1, $1, 'old', 'Old', 'character', now() - interval '29 days 1 hour'), (1, $2, 'new', 'New', 'character', now() - interval '28 days 23 hours')`,
         [a, b]
       );
       const job = await q("select command from cron.job where jobname = 'remove-stale-viserio-links'");
@@ -244,16 +244,18 @@ describe('remove-stale-viserio-links', () => {
     });
   });
 
-  it('clears a queued Viserio id older than 30 days and keeps the change queued', async () => {
+  it('clears a queued Viserio id past 29 days and keeps the removal queued, with its characters', async () => {
     await withTxn(async ({ q }) => {
       await connect(q);
       const a = (await seedMember(q, { teamId: 1 })).memberId;
       const b = (await seedMember(q, { teamId: 1 })).memberId;
       await q(
         `insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by, fetched_at)
-         values (1, $1, 'old', 'Old', 'character', now() - interval '31 days'), (1, $2, 'new', 'New', 'character', now() - interval '29 days')`,
+         values (1, $1, 'old', 'Old', 'character', now() - interval '29 days 1 hour'), (1, $2, 'new', 'New', 'character', now() - interval '28 days 23 hours')`,
         [a, b]
       );
+      await seedPlayer(q, { memberId: a, nameRealm: 'Gone-Illidan' });
+      await seedPlayer(q, { memberId: a, nameRealm: 'Alt-Illidan' });
       // Both removed outright: the queue holds their ids, with each link's date.
       await q('delete from public.team_members where id in ($1, $2)', [a, b]);
       const job = await q("select command from cron.job where jobname = 'remove-stale-viserio-links'");
@@ -264,6 +266,8 @@ describe('remove-stale-viserio-links', () => {
           { team_member_id: b, viserio_member_id: 'new' }
         ].sort((x, y) => x.team_member_id - y.team_member_id)
       );
+      const kept = await q('select removed_characters from public.viserio_roster_queue where team_member_id = $1', [a]);
+      expect(kept.rows[0].removed_characters).toEqual(['Alt-Illidan', 'Gone-Illidan']);
     });
   });
 });
