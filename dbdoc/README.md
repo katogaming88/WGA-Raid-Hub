@@ -496,6 +496,8 @@
 | public.delete_team_viserio_secret | trigger |  | FUNCTION |
 | public.queue_viserio_roster_change | trigger |  | FUNCTION |
 | public.team_viserio_settings | jsonb | p_team_id integer | FUNCTION |
+| public.viserio_pending | jsonb | p_team_id integer | FUNCTION |
+| public.viserio_queue_team | void | p_team_id integer | FUNCTION |
 
 ## Enums
 

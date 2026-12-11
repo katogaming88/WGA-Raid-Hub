@@ -4741,3 +4741,30 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 - The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
 - The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
 - It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.
+
+## #1514 -- Sending the roster to Viserio (part 2a of 3)
+
+Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
+
+**"Right away" is a job every minute, not a call per change.** `send-viserio-roster` runs every minute, and it calls the function only while `viserio_roster_queue` holds anything. One save often changes several rows (a Member, their character, their Name), and the queue merges them into one row per Member. A trigger calling out on every row would send the same person several times, and a call that failed would need its own retry. A minute's wait is "right away" for a cooldown planner. The call carries the `optional_rsvp_reminders_secret` Vault value, as recruit-reminders does, so prod needs no new secret.
+
+**What the function sends.** `viserio_pending()` gives each queued Member as the function sends them. It is for the service role only, since the function checks the caller itself.
+- Name: their roster name (`team_member_name()`), cut to Viserio's 20 characters.
+- Rank: Officer for an Owner or Officer, Trial for a trial, otherwise Raider. It is sent only when Viserio's base rank differs, so a team that gave someone its own Viserio rank on the same base keeps it.
+- Main role, from the first character's spec.
+- Characters: the first is their main. Characters merge in Viserio, so any the team added in Viserio itself are left alone.
+- No battletag, per Viserio's terms.
+
+**Matching.** A Member with no link is matched to a Viserio member who has one of their characters and isn't paired with anyone else. Viserio's playerId is lower-case `name-realm`. Both sides drop spaces, apostrophes and dashes before comparing, since each writes realms differently. A Member nobody matches is added, with an `Idempotency-Key` so a retried add can't make two. A Member removed outright is found by their link, or by a character they had (`removed_characters`), and taken off. A Member with no characters is skipped, since Viserio lists a member only once they have one.
+
+**Failures.**
+- A refused key, sharing switched off, a rate limit or Viserio being down stop that team's send. The reason goes in `last_error` and the queue waits for the next minute.
+- A character Viserio doesn't track is refused with a 400. The Member is named in `last_error` and leaves the queue, and their next change tries again. Otherwise one unknown character would retry every minute forever.
+- A row is taken off the queue only at the time it was queued, so a change made during the send stays queued.
+
+**The first send.** `viserio_queue_team()` queues every current Member when an officer saves the key, and the function sends them at once, so the officer sees the matches straight away.
+
+**Audit log.** The function writes "Viserio Key Added", "Viserio Key Removed" and "Viserio Match Changed" itself, with the caller's user id. `write_audit_log()` takes the actor from `auth.uid()`, which the service role doesn't have.
+
+**Not settled yet.** Viserio's docs say the key goes in the `Authorization` header but don't say whether it is `Bearer <key>` or the bare key. The function sends `Bearer`, to be confirmed with Phoenix's key before go-live.
+

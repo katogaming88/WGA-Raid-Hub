@@ -1,0 +1,140 @@
+// viserio (#1514): sends a team's roster to Viserio (wowutils.com) with the
+// team's own key, one way.
+//
+// POST { action: 'send' } with x-cron-secret: the send-viserio-roster job,
+//   every minute while the queue holds anything. Sends every team's queued
+//   Members (viserio.ts).
+// POST { teamId, action: 'connect', apiKey }: checks the key with Viserio
+//   (GET /v1/groups), saves it in Vault with its group, queues every current
+//   Member and sends them at once.
+// POST { teamId, action: 'disconnect' }: removes the key, its links and queue.
+// POST { teamId, action: 'roster' }: Viserio's roster members (id, name,
+//   characters) for picking a match by hand. Not kept.
+// POST { teamId, action: 'match', teamMemberId, viserioMemberId }: an
+//   officer pairs a Member with a Viserio member, and they are sent.
+//
+// The officer actions are for whoever team_viserio_settings() lets see the
+// team's Viserio settings (change_viserio_settings, or a site admin): it is
+// called with the caller's own token, so the database decides. The key never
+// leaves this function. The cron call reuses OPTIONAL_RSVP_REMINDERS_SECRET,
+// as recruit-reminders does. Deploy with --no-verify-jwt.
+import { VERSION } from './version.ts';
+import { type SendDb, ViserioStop, rosterOf, sendTeam, viserio } from './viserio.ts';
+
+export interface ViserioDb extends SendDb {
+  getUser(authHeader: string): Promise<{ id: string } | null>;
+  // Whether the caller may change the team's Viserio settings.
+  mayManage(authHeader: string, teamId: number): Promise<boolean>;
+  personId(userId: string): Promise<number | null>;
+  saveKey(teamId: number, apiKey: string, groupId: string, groupName: string, personId: number | null): Promise<void>;
+  removeKey(teamId: number): Promise<void>;
+  queueTeam(teamId: number): Promise<void>;
+  queueMember(teamId: number, memberId: number): Promise<void>;
+  isMember(teamId: number, memberId: number): Promise<boolean>;
+  queuedTeams(): Promise<number[]>;
+  audit(teamId: number, userId: string, action: string, targetId: number | null, detail: unknown): Promise<void>;
+}
+
+export type Deps = { fetch: typeof fetch; db: ViserioDb; cronSecret: string | undefined };
+
+export const NO_KEY = "Add the team's Viserio key first.";
+export const NOT_THAT_ROSTER = "That member is not on the team's Viserio roster.";
+
+const CORS_HEADERS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-cron-secret',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+  'Access-Control-Expose-Headers': 'X-WGA-Version',
+  'X-WGA-Version': VERSION
+};
+
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...CORS_HEADERS, 'Content-Type': 'application/json' }
+  });
+}
+
+const refuse = (error: string, status: number) => jsonResponse({ success: false, error }, status);
+
+export async function handle(req: Request, deps: Deps): Promise<Response> {
+  if (req.method === 'OPTIONS') return new Response(null, { headers: CORS_HEADERS });
+  if (req.method !== 'POST') return refuse('Method not allowed', 405);
+  const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
+  if (!body) return refuse('Bad request', 400);
+
+  if (body.action === 'send') {
+    if (!deps.cronSecret || req.headers.get('x-cron-secret') !== deps.cronSecret) return refuse('Forbidden', 403);
+    const teams = await deps.db.queuedTeams();
+    // One team at a time: each has its own key and its own Viserio budget.
+    for (const teamId of teams) await sendTeam(deps.db, deps.fetch, teamId);
+    return jsonResponse({ success: true, teams: teams.length });
+  }
+
+  const teamId = body.teamId;
+  if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return refuse('Missing team', 400);
+  if (!['connect', 'disconnect', 'roster', 'match'].includes(String(body.action))) return refuse('Bad request', 400);
+  const authHeader = req.headers.get('Authorization');
+  if (!authHeader) return refuse('Not signed in', 401);
+  const user = await deps.db.getUser(authHeader);
+  if (!user) return refuse('Not signed in', 401);
+  if (!(await deps.db.mayManage(authHeader, teamId))) return refuse('Not authorized', 403);
+
+  try {
+    if (body.action === 'connect') {
+      const apiKey = typeof body.apiKey === 'string' ? body.apiKey.trim() : '';
+      if (apiKey.length < 8) return refuse('Paste the key from Viserio.', 400);
+      const res = await viserio(deps.fetch, apiKey)('GET', '/v1/groups');
+      const group = (res.body?.data as Array<{ groupId: string; name: string }> | undefined)?.[0];
+      if (res.status !== 200 || !group) return refuse('Viserio did not accept the key.', 400);
+      await deps.db.saveKey(teamId, apiKey, group.groupId, group.name, await deps.db.personId(user.id));
+      await deps.db.audit(teamId, user.id, 'Viserio Key Added', null, { group: group.name });
+      await deps.db.queueTeam(teamId);
+      const error = await sendTeam(deps.db, deps.fetch, teamId);
+      return jsonResponse({ success: true, groupName: group.name, error });
+    }
+
+    if (body.action === 'disconnect') {
+      await deps.db.removeKey(teamId);
+      await deps.db.audit(teamId, user.id, 'Viserio Key Removed', null, {});
+      return jsonResponse({ success: true });
+    }
+
+    const key = await deps.db.key(teamId);
+    if (!key) return refuse(NO_KEY, 409);
+    const roster = await rosterOf(viserio(deps.fetch, key.apiKey), key.groupId);
+
+    if (body.action === 'roster') {
+      return jsonResponse({
+        success: true,
+        members: roster.map((m) => ({
+          memberId: m.memberId,
+          displayName: m.displayName,
+          characters: m.characters.map((c) => c.playerId)
+        }))
+      });
+    }
+
+    // match
+    const memberId = body.teamMemberId;
+    const viserioId = body.viserioMemberId;
+    if (typeof memberId !== 'number' || typeof viserioId !== 'string') return refuse('Bad request', 400);
+    if (!(await deps.db.isMember(teamId, memberId))) return refuse('Not on this team', 404);
+    const picked = roster.find((m) => m.memberId === viserioId);
+    if (!picked) return refuse(NOT_THAT_ROSTER, 404);
+    // A Viserio member is paired with one Member: the pick moves it.
+    for (const l of await deps.db.links(teamId)) {
+      if (l.viserio_member_id === viserioId && l.team_member_id !== memberId) {
+        await deps.db.deleteLink(teamId, l.team_member_id);
+      }
+    }
+    await deps.db.setLink(teamId, memberId, viserioId, picked.displayName, 'officer');
+    await deps.db.audit(teamId, user.id, 'Viserio Match Changed', memberId, { viserio_name: picked.displayName });
+    await deps.db.queueMember(teamId, memberId);
+    const error = await sendTeam(deps.db, deps.fetch, teamId);
+    return jsonResponse({ success: true, error });
+  } catch (e) {
+    if (e instanceof ViserioStop) return refuse(e.message, 502);
+    throw e;
+  }
+}

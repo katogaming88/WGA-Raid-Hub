@@ -8475,6 +8475,8 @@ export type Database = {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
       }
+      viserio_pending: { Args: { p_team_id: number }; Returns: Json }
+      viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }
       wishlist_setup_status: {
         Args: { p_team_id: number }
         Returns: {

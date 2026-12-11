@@ -1,0 +1,296 @@
+// viserio (#1514) against an in-memory database and a scripted Viserio: the
+// cron gate, matching by character, adding, removing, a refused character,
+// Viserio being busy, and the officer actions' gate, key check and match.
+import { assertEquals } from 'jsr:@std/assert@1';
+import { type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
+import { API, KEY_REFUSED, VISERIO_BUSY, type Pending, charKey } from '../../../supabase/functions/viserio/viserio.ts';
+
+const URL = 'http://edge.test/functions/v1/viserio';
+const SECRET = 'cron-secret';
+const GROUP = '0123456789abcdef01234567';
+const T = 1;
+
+type Link = { team_member_id: number; viserio_member_id: string; viserio_name: string; matched_by: string };
+
+function pending(over: Partial<Pending> & { team_member_id: number }): Pending {
+  return {
+    queued_at: '2026-12-10T20:00:00+00:00',
+    viserio_member_id: null,
+    matched_by: null,
+    on_roster: true,
+    name: 'Katorri',
+    rank: 'raider',
+    trial: false,
+    role: 'Ranged',
+    characters: ['Katorrí-Stormrage'],
+    removed_characters: [],
+    ...over
+  };
+}
+
+function fakeDb(state: { queue?: Pending[]; links?: Link[]; key?: boolean; manage?: boolean } = {}) {
+  const queue = [...(state.queue ?? [])];
+  let links = [...(state.links ?? [])];
+  const log: string[] = [];
+  let finished: string | null | undefined;
+  let hasKey = state.key ?? true;
+  const db: ViserioDb = {
+    getUser: (auth) => Promise.resolve(auth === 'Bearer ok' ? { id: 'u1' } : null),
+    mayManage: () => Promise.resolve(state.manage ?? true),
+    personId: () => Promise.resolve(7),
+    key: () => Promise.resolve(hasKey ? { apiKey: 'team-key', groupId: GROUP } : null),
+    saveKey: (_t, key, group, name) => {
+      hasKey = true;
+      log.push(`save ${key} ${group} ${name}`);
+      return Promise.resolve();
+    },
+    removeKey: () => {
+      hasKey = false;
+      log.push('remove');
+      return Promise.resolve();
+    },
+    queueTeam: () => {
+      log.push('queue team');
+      return Promise.resolve();
+    },
+    queueMember: (_t, m) => {
+      const link = links.find((l) => l.team_member_id === m);
+      queue.push(
+        pending({
+          team_member_id: m,
+          viserio_member_id: link?.viserio_member_id ?? null,
+          matched_by: link?.matched_by ?? null
+        })
+      );
+      return Promise.resolve();
+    },
+    isMember: (_t, m) => Promise.resolve(m < 100),
+    queuedTeams: () => Promise.resolve(queue.length ? [T] : []),
+    pending: () => Promise.resolve([...queue]),
+    links: () =>
+      Promise.resolve(links.map(({ team_member_id, viserio_member_id }) => ({ team_member_id, viserio_member_id }))),
+    refreshLinks: (_t, members) => {
+      links = links.filter((l) => members.some((m) => m.memberId === l.viserio_member_id));
+      return Promise.resolve();
+    },
+    setLink: (_t, m, id, name, by) => {
+      links = links.filter((l) => l.team_member_id !== m);
+      links.push({ team_member_id: m, viserio_member_id: id, viserio_name: name, matched_by: by });
+      return Promise.resolve();
+    },
+    deleteLink: (_t, m) => {
+      links = links.filter((l) => l.team_member_id !== m);
+      return Promise.resolve();
+    },
+    dequeue: (_t, m, at) => {
+      const i = queue.findIndex((p) => p.team_member_id === m && p.queued_at === at);
+      if (i >= 0) queue.splice(i, 1);
+      return Promise.resolve();
+    },
+    finished: (_t, error) => {
+      finished = error;
+      return Promise.resolve();
+    },
+    audit: (_t, _u, action) => {
+      log.push(action);
+      return Promise.resolve();
+    }
+  };
+  return { db, queue, log, links: () => links, finished: () => finished };
+}
+
+const member = (memberId: string, displayName: string, chars: string[], rank = 'Raider') => ({
+  memberId,
+  displayName,
+  rank,
+  characters: chars.map((c) => ({ playerId: c, name: c.split('-')[0], realm: c.split('-')[1] }))
+});
+
+// Viserio, answered by "METHOD path"; each answer may be a list taken in turn.
+function fakeViserio(routes: Record<string, Response | Response[]>) {
+  const calls: Array<{ key: string; body: any; auth: string | null; idem: string | null }> = [];
+  const fetch = async (input: string | URL | Request, init?: RequestInit) => {
+    const req = new Request(input, init);
+    const key = `${req.method} ${req.url.replace(API, '')}`;
+    const text = await req.text();
+    calls.push({
+      key,
+      body: text ? JSON.parse(text) : null,
+      auth: req.headers.get('Authorization'),
+      idem: req.headers.get('Idempotency-Key')
+    });
+    const answer = routes[key];
+    const next = Array.isArray(answer) ? answer.shift() : answer;
+    return next ?? new Response(JSON.stringify({ error: { message: 'Not found' } }), { status: 404 });
+  };
+  return { fetch: fetch as typeof globalThis.fetch, calls };
+}
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+const roster = (...members: unknown[]) => json({ members });
+const R = `GET /v1/groups/${GROUP}/roster`;
+const M = `/v1/groups/${GROUP}/roster/members`;
+
+const send = (deps: Parameters<typeof handle>[1], secret = SECRET) =>
+  handle(new Request(URL, { method: 'POST', headers: { 'x-cron-secret': secret }, body: '{"action":"send"}' }), deps);
+const officer = (deps: Parameters<typeof handle>[1], body: Record<string, unknown>, auth = 'Bearer ok') =>
+  handle(
+    new Request(URL, {
+      method: 'POST',
+      headers: { Authorization: auth },
+      body: JSON.stringify({ teamId: T, ...body })
+    }),
+    deps
+  );
+
+Deno.test('send refuses a call without the cron secret', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const v = fakeViserio({});
+  assertEquals((await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET }, 'wrong')).status, 403);
+  assertEquals((await send({ fetch: v.fetch, db: f.db, cronSecret: undefined }, '')).status, 403);
+  assertEquals(v.calls.length, 0);
+});
+
+Deno.test('a Member Viserio already has by character is updated and linked, keeping its rank', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'])),
+    [`PUT ${M}/vm-1`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } })
+  });
+  assertEquals((await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET })).status, 200);
+  const put = v.calls.find((c) => c.key.startsWith('PUT'))!;
+  assertEquals(put.auth, 'Bearer team-key');
+  assertEquals(put.body, {
+    displayName: 'Katorri',
+    characters: [{ name: 'Katorrí', realm: 'Stormrage', status: 'main' }],
+    mainRole: 'ranged'
+  });
+  assertEquals(f.links(), [
+    { team_member_id: 1, viserio_member_id: 'vm-1', viserio_name: 'Katorri', matched_by: 'character' }
+  ]);
+  assertEquals(f.queue, []);
+  assertEquals(f.finished(), null);
+});
+
+Deno.test('a Member Viserio does not have is added once, safe to retry, and linked as added', async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 2, name: 'Newbie', rank: 'officer', characters: ['Newbie-Area 52'] })]
+  });
+  const v = fakeViserio({
+    [R]: roster(),
+    [`POST ${M}`]: json({ memberId: 'vm-9', member: { displayName: 'Newbie' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  const post = v.calls.find((c) => c.key.startsWith('POST'))!;
+  assertEquals(post.body.rank, 'Officer');
+  assertEquals(post.body.characters, [{ name: 'Newbie', realm: 'Area 52', status: 'main' }]);
+  assertEquals(post.idem, 'wga-1-2-2026-12-10T20:00:00+00:00');
+  assertEquals(f.links()[0].matched_by, 'added');
+});
+
+Deno.test('a Member removed outright is found by a character they had and taken off', async () => {
+  const f = fakeDb({
+    queue: [
+      pending({ team_member_id: 3, on_roster: false, name: null, characters: [], removed_characters: ['Gone-Illidan'] })
+    ]
+  });
+  const v = fakeViserio({
+    [R]: roster(member('vm-3', 'Gone', ['gone-illidan'])),
+    [`DELETE ${M}/vm-3`]: json({ memberId: 'vm-3' })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `DELETE ${M}/vm-3`]
+  );
+  assertEquals(f.queue, []);
+});
+
+Deno.test('a character Viserio refuses is named on the team and leaves the queue', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 4, name: 'Alt' })] });
+  const v = fakeViserio({
+    [R]: roster(),
+    [`POST ${M}`]: json({ error: { code: 'unknown_character', message: 'Unknown character katorrí-stormrage' } }, 400)
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(f.finished(), 'Viserio refused Alt: Unknown character katorrí-stormrage');
+  assertEquals(f.queue, []);
+});
+
+Deno.test('Viserio busy stops the send and keeps the queue for the next minute', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 5 })] });
+  const v = fakeViserio({ [R]: new Response('', { status: 429, headers: { 'Retry-After': '60' } }) });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(f.finished(), VISERIO_BUSY);
+  assertEquals(f.queue.length, 1);
+});
+
+Deno.test('a Viserio member already paired with another Member is not matched again', async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 6 })],
+    links: [{ team_member_id: 1, viserio_member_id: 'vm-1', viserio_name: 'Kat', matched_by: 'officer' }]
+  });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'])),
+    [`POST ${M}`]: json({ memberId: 'vm-6', member: { displayName: 'Katorri' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(v.calls[1].key, `POST ${M}`);
+});
+
+Deno.test('officer actions need a signed-in caller the database lets manage the team', async () => {
+  const v = fakeViserio({});
+  assertEquals(
+    (await officer({ fetch: v.fetch, db: fakeDb().db, cronSecret: SECRET }, { action: 'roster' }, 'Bearer no')).status,
+    401
+  );
+  assertEquals(
+    (await officer({ fetch: v.fetch, db: fakeDb({ manage: false }).db, cronSecret: SECRET }, { action: 'disconnect' }))
+      .status,
+    403
+  );
+});
+
+Deno.test('connect checks the key with Viserio before saving it, then sends everyone', async () => {
+  const bad = fakeDb({ key: false });
+  const refused = fakeViserio({ 'GET /v1/groups': new Response('', { status: 401 }) });
+  const r1 = await officer(
+    { fetch: refused.fetch, db: bad.db, cronSecret: SECRET },
+    { action: 'connect', apiKey: 'not-a-real-key' }
+  );
+  assertEquals(r1.status, 502);
+  assertEquals((await r1.json()).error, KEY_REFUSED);
+  assertEquals(bad.log, []);
+
+  const good = fakeDb({ key: false });
+  const v = fakeViserio({ 'GET /v1/groups': json({ data: [{ groupId: GROUP, name: 'Phoenix' }] }), [R]: roster() });
+  const r2 = await officer(
+    { fetch: v.fetch, db: good.db, cronSecret: SECRET },
+    { action: 'connect', apiKey: ' real-key-1234 ' }
+  );
+  assertEquals(await r2.json(), { success: true, groupName: 'Phoenix', error: null });
+  assertEquals(good.log, [`save real-key-1234 ${GROUP} Phoenix`, 'Viserio Key Added', 'queue team']);
+});
+
+Deno.test("match moves a Viserio member to the picked Member and refuses one not on Viserio's roster", async () => {
+  const f = fakeDb({
+    links: [{ team_member_id: 1, viserio_member_id: 'vm-1', viserio_name: 'Kat', matched_by: 'character' }]
+  });
+  const v = fakeViserio({
+    [R]: [roster(member('vm-1', 'Kat', [])), roster(member('vm-1', 'Kat', [])), roster(member('vm-1', 'Kat', []))],
+    [`PUT ${M}/vm-1`]: json({ memberId: 'vm-1', member: { displayName: 'Katorri' } })
+  });
+  const deps = { fetch: v.fetch, db: f.db, cronSecret: SECRET };
+  assertEquals((await officer(deps, { action: 'match', teamMemberId: 2, viserioMemberId: 'vm-x' })).status, 404);
+  assertEquals((await officer(deps, { action: 'match', teamMemberId: 2, viserioMemberId: 'vm-1' })).status, 200);
+  assertEquals(
+    f.links().map((l) => [l.team_member_id, l.matched_by]),
+    [[2, 'officer']]
+  );
+  assertEquals(f.log, ['Viserio Match Changed']);
+});
+
+Deno.test('characters compare across both spellings of a realm', () => {
+  assertEquals(charKey('Newbie-Area 52'), charKey('newbie-area52'));
+  assertEquals(charKey('Gone-Azjol-Nerub'), charKey('gone-azjolnerub'));
+});

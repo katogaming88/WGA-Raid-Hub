@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.369.0] - 2026-12-10
+
+### Backend
+
+- A team's roster now goes to Viserio within a minute of any change, for a team that has saved its Viserio key (#1514, part 2a of 3): a job every minute wakes the sender while anything waits. Saving the key sends the whole roster once.
+
+### Functions
+
+- New `viserio` function (#1514): checks a team's Viserio key and saves it, sends roster changes (adds, updates and removes members, matching people Viserio already has by character), lists Viserio's roster for fixing a match by hand, and records adding or removing the key and each fixed match in the team's audit log. Officers can't use it yet; the settings page is part 2b.
+
 ## [3.368.0] - 2026-12-10
 
 ### Backend

@@ -30,6 +30,7 @@ const SCHEDULED = [
   'recruit-reminders',
   'remove-expired-invite-links',
   'remove-stale-viserio-links',
+  'send-viserio-roster',
   'twitch-live-check',
   'wcl-progression-sync',
   'wcl-sync-attendance',

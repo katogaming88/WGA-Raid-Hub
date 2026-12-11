@@ -23004,6 +23004,18 @@
       "return_type": "jsonb",
       "arguments": "p_team_id integer",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_pending",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_queue_team",
+      "return_type": "void",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

@@ -271,3 +271,54 @@ describe('remove-stale-viserio-links', () => {
     });
   });
 });
+
+// #1514 part 2a (20261210202840_viserio_sender.sql): what the viserio Edge
+// Function reads, and the first send's queue.
+describe('viserio_pending() and viserio_queue_team()', () => {
+  it('give the sender each queued Member as Viserio needs them, to the service role only', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await seedPlayer(q, { memberId, nameRealm: 'Pending-Illidan' });
+      await q("update public.team_members set rank = 'officer' where id = $1", [memberId]);
+      const gone = (await seedMember(q, { teamId: 1 })).memberId;
+      await seedPlayer(q, { memberId: gone, nameRealm: 'Leaver-Illidan' });
+      await q('delete from public.team_members where id = $1', [gone]);
+
+      const rows = (await q('select public.viserio_pending(1) as p')).rows[0].p;
+      const mine = rows.find((r) => r.team_member_id === memberId);
+      expect(mine).toMatchObject({
+        on_roster: true,
+        name: 'Pending',
+        rank: 'officer',
+        trial: false,
+        characters: ['Pending-Illidan'],
+        removed_characters: []
+      });
+      expect(rows.find((r) => r.team_member_id === gone)).toMatchObject({
+        on_roster: false,
+        characters: [],
+        removed_characters: ['Leaver-Illidan']
+      });
+
+      for (const call of ['select public.viserio_pending(1)', 'select public.viserio_queue_team(1)']) {
+        await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+
+  it('queue_team queues every current Member of a team with a key, and nothing for one without', async () => {
+    await withTxn(async ({ q }) => {
+      await q('select public.viserio_queue_team(1)');
+      expect(await queue(q)).toEqual([]);
+      await connect(q);
+      await q('delete from public.viserio_roster_queue');
+      await q('select public.viserio_queue_team(1)');
+      const members = await q(
+        'select count(*)::int as n from public.team_members where team_id = 1 and archived_at is null'
+      );
+      expect((await queue(q)).length).toBe(members.rows[0].n);
+    });
+  });
+});
