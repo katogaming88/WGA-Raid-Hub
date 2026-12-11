@@ -17721,6 +17721,18 @@
           "name": "last_error_at",
           "type": "timestamp with time zone",
           "nullable": true
+        },
+        {
+          "name": "blocked_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514)."
+        },
+        {
+          "name": "sending_until",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514)."
         }
       ],
       "indexes": [
@@ -23002,6 +23014,18 @@
     {
       "name": "public.team_viserio_settings",
       "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_connection",
+      "return_type": "jsonb",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.viserio_claim_send",
+      "return_type": "bool",
       "arguments": "p_team_id integer",
       "type": "FUNCTION"
     },

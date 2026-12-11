@@ -16,8 +16,67 @@
 --   Vault value as x-cron-secret, as recruit-reminders does, so no new
 --   secret is owed.
 --
--- Both functions are for the service role only: the Edge Function checks the
--- caller itself, and has no auth.uid() to pass.
+-- * team_viserio_keys gains blocked_until (Viserio's Retry-After: no call to
+--   the group before it) and sending_until (one send per team at a time,
+--   across separate function calls).
+-- * viserio_connection(): the key and its group from one read, with
+--   blocked_until.
+-- * viserio_claim_send(): claims a team's send, or answers false while
+--   another send holds it or Viserio asked us to wait.
+--
+-- All four functions are for the service role only: the Edge Function checks
+-- the caller itself, and has no auth.uid() to pass.
+
+alter table public.team_viserio_keys
+  add column blocked_until timestamptz,
+  add column sending_until timestamptz;
+
+comment on column public.team_viserio_keys.blocked_until is
+  'Viserio asked us to wait (429 with Retry-After): no call to its group before this time (#1514).';
+comment on column public.team_viserio_keys.sending_until is
+  'A send holds the team until this time, so two sends never overlap; a send that dies frees it after 5 minutes (#1514).';
+
+create function public.viserio_connection(p_team_id integer)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select jsonb_build_object('api_key', s.decrypted_secret, 'group_id', k.group_id, 'blocked_until', k.blocked_until)
+    from team_viserio_keys k
+    join vault.decrypted_secrets s on s.id = k.key_secret_id
+   where k.team_id = p_team_id;
+$$;
+
+revoke all on function public.viserio_connection(integer) from public, anon, authenticated;
+grant execute on function public.viserio_connection(integer) to service_role;
+
+comment on function public.viserio_connection(integer) is
+  'Service role only (#1514): a team''s Viserio key and group from one read, with blocked_until, or null.';
+
+create function public.viserio_claim_send(p_team_id integer)
+returns boolean
+language sql
+security definer
+set search_path = public
+as $$
+  with claimed as (
+    update team_viserio_keys k
+       set sending_until = now() + interval '5 minutes'
+     where k.team_id = p_team_id
+       and (k.sending_until is null or k.sending_until < now())
+       and (k.blocked_until is null or k.blocked_until <= now())
+    returning 1
+  )
+  select exists (select 1 from claimed);
+$$;
+
+revoke all on function public.viserio_claim_send(integer) from public, anon, authenticated;
+grant execute on function public.viserio_claim_send(integer) to service_role;
+
+comment on function public.viserio_claim_send(integer) is
+  'Service role only (#1514): claims a team''s Viserio send for 5 minutes; false while another send holds it or before blocked_until.';
 
 create function public.viserio_pending(p_team_id integer)
 returns jsonb
@@ -37,19 +96,23 @@ as $$
            'trial', coalesce(c.trial, false),
            'role', c.role,
            'characters', coalesce(c.characters, '[]'::jsonb),
-           'removed_characters', coalesce(to_jsonb(q.removed_characters), '[]'::jsonb)
+           'removed_characters', coalesce(to_jsonb(q.removed_characters), '[]'::jsonb),
+           -- Archived characters, only for finding an archived Member in
+           -- Viserio to take them off; never sent.
+           'former_characters', coalesce(c.former, '[]'::jsonb)
          ) order by q.queued_at), '[]'::jsonb)
     from viserio_roster_queue q
     left join team_members m on m.id = q.team_member_id and m.team_id = q.team_id
     left join viserio_member_links l on l.team_id = q.team_id and l.team_member_id = q.team_member_id
     -- The Member's raiding characters, oldest first: the first is their main.
     left join lateral (
-      select jsonb_agg(p.name_realm order by p.id) as characters,
-             bool_or(p.is_trial) as trial,
-             (array_agg(cs.role order by p.id))[1] as role
+      select jsonb_agg(p.name_realm order by p.id) filter (where p.archived_at is null) as characters,
+             jsonb_agg(p.name_realm order by p.id) filter (where p.archived_at is not null) as former,
+             coalesce(bool_or(p.is_trial) filter (where p.archived_at is null), false) as trial,
+             (array_agg(cs.role order by p.id) filter (where p.archived_at is null))[1] as role
         from players p
         left join classes_specs cs on cs.id = p.class_spec_id
-       where p.team_id = q.team_id and p.team_member_id = q.team_member_id and p.archived_at is null
+       where p.team_id = q.team_id and p.team_member_id = q.team_member_id
     ) c on true
    where q.team_id = p_team_id;
 $$;

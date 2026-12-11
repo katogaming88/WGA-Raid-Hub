@@ -19,7 +19,7 @@
 // leaves this function. The cron call reuses OPTIONAL_RSVP_REMINDERS_SECRET,
 // as recruit-reminders does. Deploy with --no-verify-jwt.
 import { VERSION } from './version.ts';
-import { type SendDb, ViserioStop, rosterOf, sendTeam, viserio } from './viserio.ts';
+import { type SendDb, VISERIO_BUSY, ViserioStop, blockedUntil, rosterOf, sendTeam, viserio } from './viserio.ts';
 
 export interface ViserioDb extends SendDb {
   getUser(authHeader: string): Promise<{ id: string } | null>;
@@ -32,6 +32,8 @@ export interface ViserioDb extends SendDb {
   queueMember(teamId: number, memberId: number): Promise<void>;
   isMember(teamId: number, memberId: number): Promise<boolean>;
   queuedTeams(): Promise<number[]>;
+  // Viserio asked us to wait (Retry-After) on an officer's read.
+  block(teamId: number, until: string): Promise<void>;
   audit(teamId: number, userId: string, action: string, targetId: number | null, detail: unknown): Promise<void>;
 }
 
@@ -100,8 +102,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return jsonResponse({ success: true });
     }
 
-    const key = await deps.db.key(teamId);
+    const key = await deps.db.connection(teamId);
     if (!key) return refuse(NO_KEY, 409);
+    if (key.blockedUntil && Date.parse(key.blockedUntil) > Date.now()) return refuse(VISERIO_BUSY, 503);
     const roster = await rosterOf(viserio(deps.fetch, key.apiKey), key.groupId);
 
     if (body.action === 'roster') {
@@ -129,12 +132,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
     }
     await deps.db.setLink(teamId, memberId, viserioId, picked.displayName, 'officer');
-    await deps.db.audit(teamId, user.id, 'Viserio Match Changed', memberId, { viserio_name: picked.displayName });
+    // Nothing from Viserio goes in the audit log: its terms want its data gone
+    // when access ends, and audit rows stay.
+    await deps.db.audit(teamId, user.id, 'Viserio Match Changed', memberId, {});
     await deps.db.queueMember(teamId, memberId);
     const error = await sendTeam(deps.db, deps.fetch, teamId);
     return jsonResponse({ success: true, error });
   } catch (e) {
-    if (e instanceof ViserioStop) return refuse(e.message, 502);
-    throw e;
+    if (!(e instanceof ViserioStop)) throw e;
+    const until = blockedUntil(e);
+    if (until) await deps.db.block(teamId, until);
+    return refuse(e.message, 502);
   }
 }

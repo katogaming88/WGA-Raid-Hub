@@ -24,21 +24,35 @@ function pending(over: Partial<Pending> & { team_member_id: number }): Pending {
     role: 'Ranged',
     characters: ['Katorrí-Stormrage'],
     removed_characters: [],
+    former_characters: [],
     ...over
   };
 }
 
-function fakeDb(state: { queue?: Pending[]; links?: Link[]; key?: boolean; manage?: boolean } = {}) {
+function fakeDb(
+  state: { queue?: Pending[]; links?: Link[]; key?: boolean; manage?: boolean; held?: boolean; blocked?: string } = {}
+) {
   const queue = [...(state.queue ?? [])];
   let links = [...(state.links ?? [])];
   const log: string[] = [];
   let finished: string | null | undefined;
   let hasKey = state.key ?? true;
+  let held = state.held ?? false;
+  let blocked: string | null = state.blocked ?? null;
   const db: ViserioDb = {
     getUser: (auth) => Promise.resolve(auth === 'Bearer ok' ? { id: 'u1' } : null),
     mayManage: () => Promise.resolve(state.manage ?? true),
     personId: () => Promise.resolve(7),
-    key: () => Promise.resolve(hasKey ? { apiKey: 'team-key', groupId: GROUP } : null),
+    connection: () => Promise.resolve(hasKey ? { apiKey: 'team-key', groupId: GROUP, blockedUntil: blocked } : null),
+    claim: () => {
+      const ok = hasKey && !held && !(blocked && Date.parse(blocked) > Date.now());
+      if (ok) held = true;
+      return Promise.resolve(ok);
+    },
+    block: (_t, until) => {
+      blocked = until;
+      return Promise.resolve();
+    },
     saveKey: (_t, key, group, name) => {
       hasKey = true;
       log.push(`save ${key} ${group} ${name}`);
@@ -87,8 +101,10 @@ function fakeDb(state: { queue?: Pending[]; links?: Link[]; key?: boolean; manag
       if (i >= 0) queue.splice(i, 1);
       return Promise.resolve();
     },
-    finished: (_t, error) => {
+    finished: (_t, error, until) => {
       finished = error;
+      held = false;
+      if (until) blocked = until;
       return Promise.resolve();
     },
     audit: (_t, _u, action) => {
@@ -96,7 +112,7 @@ function fakeDb(state: { queue?: Pending[]; links?: Link[]; key?: boolean; manag
       return Promise.resolve();
     }
   };
-  return { db, queue, log, links: () => links, finished: () => finished };
+  return { db, queue, log, links: () => links, finished: () => finished, blocked: () => blocked, held: () => held };
 }
 
 const member = (memberId: string, displayName: string, chars: string[], rank = 'Raider') => ({
@@ -293,4 +309,75 @@ Deno.test("match moves a Viserio member to the picked Member and refuses one not
 Deno.test('characters compare across both spellings of a realm', () => {
   assertEquals(charKey('Newbie-Area 52'), charKey('newbie-area52'));
   assertEquals(charKey('Gone-Azjol-Nerub'), charKey('gone-azjolnerub'));
+});
+
+Deno.test("Viserio's Retry-After is kept, and nothing calls the group before it", async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 5 })] });
+  const v = fakeViserio({ [R]: new Response('', { status: 429, headers: { 'Retry-After': '3600' } }) });
+  const deps = { fetch: v.fetch, db: f.db, cronSecret: SECRET };
+  await send(deps);
+  const wait = Date.parse(f.blocked()!) - Date.now();
+  assertEquals(wait > 3500_000 && wait <= 3600_000, true);
+  assertEquals(f.held(), false);
+  await send(deps);
+  assertEquals((await officer(deps, { action: 'roster' })).status, 503);
+  assertEquals(v.calls.length, 1);
+  assertEquals(f.queue.length, 1);
+});
+
+Deno.test('a send another call holds is left alone, so two never overlap', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })], held: true });
+  const v = fakeViserio({});
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(v.calls.length, 0);
+  assertEquals(f.queue.length, 1);
+});
+
+Deno.test('a removal Viserio refuses stays queued and is named on the team', async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 3, on_roster: false, characters: [], removed_characters: ['Gone-Illidan'] })]
+  });
+  const v = fakeViserio({
+    [R]: roster(member('vm-3', 'Gone', ['gone-illidan'])),
+    [`DELETE ${M}/vm-3`]: json({ error: { message: 'Not allowed now' } }, 400)
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(f.finished(), 'Viserio refused Gone: Not allowed now');
+  assertEquals(f.queue.length, 1);
+});
+
+Deno.test('an archived Member is found by an archived character and taken off', async () => {
+  const f = fakeDb({
+    queue: [pending({ team_member_id: 8, on_roster: false, characters: [], former_characters: ['Archived-Illidan'] })]
+  });
+  const v = fakeViserio({
+    [R]: roster(member('vm-8', 'Archived', ['archived-illidan'])),
+    [`DELETE ${M}/vm-8`]: json({ memberId: 'vm-8' })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `DELETE ${M}/vm-8`]
+  );
+  assertEquals(f.queue, []);
+});
+
+Deno.test('a member Viserio dropped between the roster read and the update is added again', async () => {
+  const f = fakeDb({ queue: [pending({ team_member_id: 1 })] });
+  const v = fakeViserio({
+    [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage'])),
+    [`PUT ${M}/vm-1`]: json({ error: { message: 'Not found' } }, 404),
+    [`POST ${M}`]: json({ memberId: 'vm-2', member: { displayName: 'Katorri' } })
+  });
+  await send({ fetch: v.fetch, db: f.db, cronSecret: SECRET });
+  assertEquals(
+    v.calls.map((c) => c.key),
+    [R, `PUT ${M}/vm-1`, `POST ${M}`]
+  );
+  assertEquals(v.calls[2].body.rank, 'Raider');
+  assertEquals(
+    f.links().map((l) => [l.viserio_member_id, l.matched_by]),
+    [['vm-2', 'added']]
+  );
+  assertEquals(f.queue, []);
 });

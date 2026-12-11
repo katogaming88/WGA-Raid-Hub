@@ -4761,10 +4761,18 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 - A refused key, sharing switched off, a rate limit or Viserio being down stop that team's send. The reason goes in `last_error` and the queue waits for the next minute.
 - A character Viserio doesn't track is refused with a 400. The Member is named in `last_error` and leaves the queue, and their next change tries again. Otherwise one unknown character would retry every minute forever.
 - A row is taken off the queue only at the time it was queued, so a change made during the send stays queued.
+- A removal Viserio refuses stays queued, and the person is named in `last_error`. A member Viserio dropped between the roster read and the update is added again in the same send (CodeRabbit on PR #2122).
+- Viserio's `Retry-After` is kept in `team_viserio_keys.blocked_until`. Its terms warn that ignoring it gets the caller blocked. No send or officer action calls the group before then; the cron keeps waking, but skips the team (CodeRabbit on PR #2122).
+
+**One send per team at a time.** The every-minute job and an officer's action are separate function calls and can overlap. Without a claim, an older send could overwrite a newer name in Viserio after the newer send had already cleared the queue. `viserio_claim_send()` sets `team_viserio_keys.sending_until` five minutes ahead, only when no other send holds the team and no `Retry-After` is pending. Finishing frees it, and a send that dies frees itself after the five minutes. A call that finds the team held leaves the queue for the next minute. `viserio_connection()` reads the key and its group together, so a key saved mid-send can't be paired with the old group (CodeRabbit on PR #2122).
+
+**Archived Members are taken off too.** Archiving a Member archives their characters, and a Member with no link is found in Viserio by character. So `viserio_pending()` also gives the archived characters (`former_characters`), used only to find someone to remove and never sent (CodeRabbit on PR #2122).
 
 **The first send.** `viserio_queue_team()` queues every current Member when an officer saves the key, and the function sends them at once, so the officer sees the matches straight away.
 
-**Audit log.** The function writes "Viserio Key Added", "Viserio Key Removed" and "Viserio Match Changed" itself, with the caller's user id. `write_audit_log()` takes the actor from `auth.uid()`, which the service role doesn't have.
+**Audit log.** The function writes "Viserio Key Added", "Viserio Key Removed" and "Viserio Match Changed" itself, with the caller's user id. `write_audit_log()` takes the actor from `auth.uid()`, which the service role doesn't have. No Viserio name goes in a row (CodeRabbit on PR #2122): audit rows outlive the key, and Viserio's terms want its data gone when access ends.
+
+**Officer actions read the key with the service role.** CodeRabbit asked for officer actions to read only what the caller could read. That would mean the key could never be used, since no site role may read it by design (Viserio's terms make it the group's secret). The function checks the officer first with `team_viserio_settings()` on their own token, then uses the key without ever returning it, the same as `discord-settings` keeps the bot token.
 
 **Not settled yet.** Viserio's docs say the key goes in the `Authorization` header but don't say whether it is `Bearer <key>` or the bare key. The function sends `Bearer`, to be confirmed with Phoenix's key before go-live.
 

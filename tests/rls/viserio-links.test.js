@@ -322,3 +322,45 @@ describe('viserio_pending() and viserio_queue_team()', () => {
     });
   });
 });
+
+describe('viserio_connection() and viserio_claim_send()', () => {
+  it('give the key and group from one read, and one send per team, never before Retry-After', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toBeNull();
+      expect((await q('select public.viserio_claim_send(1) as ok')).rows[0].ok).toBe(false);
+      await connect(q);
+      expect((await q('select public.viserio_connection(1) as c')).rows[0].c).toEqual({
+        api_key: KEY,
+        group_id: GROUP,
+        blocked_until: null
+      });
+      const claim = async () => (await q('select public.viserio_claim_send(1) as ok')).rows[0].ok;
+      expect(await claim()).toBe(true);
+      expect(await claim()).toBe(false);
+      // A send that died frees the team after its 5 minutes.
+      await q("update public.team_viserio_keys set sending_until = now() - interval '1 second' where team_id = 1");
+      expect(await claim()).toBe(true);
+      await q(
+        "update public.team_viserio_keys set sending_until = null, blocked_until = now() + interval '1 hour' where team_id = 1"
+      );
+      expect(await claim()).toBe(false);
+      for (const call of ['select public.viserio_connection(1)', 'select public.viserio_claim_send(1)']) {
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+    });
+  });
+
+  it("viserio_pending() gives an archived Member's archived characters, apart from the ones sent", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await seedPlayer(q, { memberId, nameRealm: 'Shelved-Illidan', archivedAt: new Date().toISOString() });
+      await seedPlayer(q, { memberId, nameRealm: 'Current-Illidan' });
+      const rows = (await q('select public.viserio_pending(1) as p')).rows[0].p;
+      expect(rows.find((r) => r.team_member_id === memberId)).toMatchObject({
+        characters: ['Current-Illidan'],
+        former_characters: ['Shelved-Illidan']
+      });
+    });
+  });
+});

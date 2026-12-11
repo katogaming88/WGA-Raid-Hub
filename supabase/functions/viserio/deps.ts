@@ -43,15 +43,19 @@ function supabaseDb(): ViserioDb {
       if (error) throw new Error(error.message);
       return (data as { id: number } | null)?.id ?? null;
     },
-    async key(teamId) {
-      const [{ data: row, error }, { data: apiKey, error: keyError }] = await Promise.all([
-        db().from('team_viserio_keys').select('group_id').eq('team_id', teamId).maybeSingle(),
-        db().rpc('team_viserio_api_key', { p_team_id: teamId })
-      ]);
+    async connection(teamId) {
+      const { data, error } = await db().rpc('viserio_connection', { p_team_id: teamId });
       if (error) throw new Error(error.message);
-      if (keyError) throw new Error(keyError.message);
-      const groupId = (row as { group_id: string } | null)?.group_id;
-      return groupId && apiKey ? { apiKey: apiKey as string, groupId } : null;
+      const row = data as { api_key: string | null; group_id: string; blocked_until: string | null } | null;
+      return row?.api_key ? { apiKey: row.api_key, groupId: row.group_id, blockedUntil: row.blocked_until } : null;
+    },
+    async claim(teamId) {
+      const { data, error } = await db().rpc('viserio_claim_send', { p_team_id: teamId });
+      if (error) throw new Error(error.message);
+      return data === true;
+    },
+    async block(teamId, until) {
+      check(await db().from('team_viserio_keys').update({ blocked_until: until }).eq('team_id', teamId));
     },
     async saveKey(teamId, apiKey, groupId, groupName, personId) {
       check(
@@ -145,14 +149,14 @@ function supabaseDb(): ViserioDb {
           .eq('queued_at', queuedAt)
       );
     },
-    async finished(teamId, error) {
+    async finished(teamId, error, blockedUntil) {
       check(
         await db()
           .from('team_viserio_keys')
           .update(
             error === null
-              ? { last_sent_at: now(), last_error: null, last_error_at: null }
-              : { last_error: error, last_error_at: now() }
+              ? { last_sent_at: now(), last_error: null, last_error_at: null, sending_until: null }
+              : { last_error: error, last_error_at: now(), sending_until: null, blocked_until: blockedUntil }
           )
           .eq('team_id', teamId)
       );

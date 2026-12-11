@@ -9,6 +9,7 @@ export const API = 'https://api.wowutils.com';
 export const KEY_REFUSED = 'Viserio did not accept the key. Check it in Viserio and save it again.';
 export const SHARING_OFF = "API sharing is off for the team's Viserio group. Turn it on in Viserio.";
 export const VISERIO_BUSY = 'Viserio is busy. The roster goes as soon as it answers again.';
+export const SEND_FAILED = 'Sending to Viserio failed. It tries again in a minute.';
 
 export type ViserioCharacter = { playerId: string; name: string; realm: string | null };
 export type ViserioMember = {
@@ -19,8 +20,25 @@ export type ViserioMember = {
 };
 
 // A failure that stops this send: the key is refused, sharing is off, or
-// Viserio is down or rate limited. The queue stays for the next try.
-export class ViserioStop extends Error {}
+// Viserio is down or rate limited. The queue stays for the next try. A 429's
+// Retry-After (seconds) is kept, so nothing calls the group before then.
+export class ViserioStop extends Error {
+  constructor(
+    message: string,
+    readonly retryAfter: number | null = null
+  ) {
+    super(message);
+  }
+}
+
+// Retry-After in seconds, or as a date; a minute when Viserio gives neither.
+function retryAfterOf(res: Response) {
+  const header = res.headers.get('Retry-After');
+  const seconds = header === null ? NaN : Number(header);
+  if (Number.isFinite(seconds)) return Math.max(seconds, 1);
+  const at = header === null ? NaN : Date.parse(header);
+  return Number.isFinite(at) ? Math.max(Math.ceil((at - Date.now()) / 1000), 1) : 60;
+}
 
 export type Answer = { status: number; body: Record<string, unknown> | null };
 
@@ -43,7 +61,8 @@ export function viserio(fetchFn: typeof fetch, key: string) {
     }
     if (res.status === 401) throw new ViserioStop(KEY_REFUSED);
     if (res.status === 403) throw new ViserioStop(SHARING_OFF);
-    if (res.status === 429 || res.status >= 500) throw new ViserioStop(VISERIO_BUSY);
+    if (res.status === 429) throw new ViserioStop(VISERIO_BUSY, retryAfterOf(res));
+    if (res.status >= 500) throw new ViserioStop(VISERIO_BUSY);
     return { status: res.status, body: (await res.json().catch(() => null)) as Record<string, unknown> | null };
   };
 }
@@ -72,10 +91,18 @@ export type Pending = {
   role: string | null;
   characters: string[];
   removed_characters: string[];
+  // Archived characters: only for finding an archived Member to remove.
+  former_characters: string[];
 };
 
+export type Connection = { apiKey: string; groupId: string; blockedUntil: string | null };
+
 export interface SendDb {
-  key(teamId: number): Promise<{ apiKey: string; groupId: string } | null>;
+  // The key and its group, from one read.
+  connection(teamId: number): Promise<Connection | null>;
+  // Claims the team's send across function calls: false while another send
+  // holds it, or before Viserio's Retry-After.
+  claim(teamId: number): Promise<boolean>;
   pending(teamId: number): Promise<Pending[]>;
   links(teamId: number): Promise<Array<{ team_member_id: number; viserio_member_id: string }>>;
   // Each link whose Viserio member is still there is confirmed now (with
@@ -85,8 +112,9 @@ export interface SendDb {
   deleteLink(teamId: number, memberId: number): Promise<void>;
   // Only the row queued at this time: a change made while sending stays.
   dequeue(teamId: number, memberId: number, queuedAt: string): Promise<void>;
-  // The send's outcome: an error, or null for a clean send.
-  finished(teamId: number, error: string | null): Promise<void>;
+  // The send's outcome, which also frees the claim: an error, or null for a
+  // clean send, and when Viserio asked us to wait until.
+  finished(teamId: number, error: string | null, blockedUntil: string | null): Promise<void>;
 }
 
 const ROLE: Record<string, string> = { Tank: 'tank', Heal: 'healer', Melee: 'melee', Ranged: 'ranged' };
@@ -111,12 +139,18 @@ export async function rosterOf(call: Call, groupId: string): Promise<ViserioMemb
   return (res.body.members as ViserioMember[]) ?? [];
 }
 
+export const blockedUntil = (stop: ViserioStop) =>
+  stop.retryAfter === null ? null : new Date(Date.now() + stop.retryAfter * 1000).toISOString();
+
 // Send a team's queued Members to Viserio. Returns the error left on the
-// team (null when clean). A refused character (Viserio tracks only the
-// characters it knows) is named in the error and that Member leaves the
-// queue: the next change to them tries again.
+// team (null when clean). One send per team at a time (claim): a second
+// call finds it held and leaves the queue to the next minute. A refused
+// character (Viserio tracks only the characters it knows) is named in the
+// error and that Member leaves the queue: the next change to them tries
+// again. A refused removal stays queued.
 export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number): Promise<string | null> {
-  const key = await db.key(teamId);
+  if (!(await db.claim(teamId))) return null;
+  const key = await db.connection(teamId);
   if (!key) return null;
   const call = viserio(fetchFn, key.apiKey);
   const group = `/v1/groups/${key.groupId}`;
@@ -135,9 +169,17 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
       const linked = p.viserio_member_id && byId.has(p.viserio_member_id) ? byId.get(p.viserio_member_id)! : null;
 
       if (!p.on_roster) {
-        // Removed: by their link, or by a character they had.
-        const target = linked ?? findByChars([...p.removed_characters, ...p.characters]);
-        if (target) await call('DELETE', `${group}/roster/members/${target.memberId}`);
+        // Removed or archived: by their link, or by a character they had.
+        const target =
+          linked ?? findByChars([...p.removed_characters, ...p.characters, ...(p.former_characters ?? [])]);
+        if (target) {
+          const res = await call('DELETE', `${group}/roster/members/${target.memberId}`);
+          // Gone already is done; anything else is refused and stays queued.
+          if (res.status !== 200 && res.status !== 404) {
+            refused.push(`${target.displayName}${why(res)}`);
+            continue;
+          }
+        }
         await db.deleteLink(teamId, p.team_member_id);
         await db.dequeue(teamId, p.team_member_id, p.queued_at);
         continue;
@@ -159,32 +201,43 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
       if (p.role && ROLE[p.role]) body.mainRole = ROLE[p.role];
       if (!target || target.rank !== rank) body.rank = rank;
 
-      const res = target
-        ? await call('PUT', `${group}/roster/members/${target.memberId}`, body)
-        : await call('POST', `${group}/roster/members`, body, `wga-${teamId}-${p.team_member_id}-${p.queued_at}`);
+      const add = () =>
+        call('POST', `${group}/roster/members`, { ...body, rank }, `wga-${teamId}-${p.team_member_id}-${p.queued_at}`);
+      let res = target ? await call('PUT', `${group}/roster/members/${target.memberId}`, body) : await add();
+      let added = !target;
+      if (res.status === 404 && target) {
+        // Gone from Viserio since the roster read: add them again.
+        await db.deleteLink(teamId, p.team_member_id);
+        res = await add();
+        added = true;
+      }
       if (res.status === 200 && res.body) {
         const id = String(res.body.memberId);
         const name = String((res.body.member as { displayName?: string } | undefined)?.displayName ?? body.displayName);
-        const matchedBy = linked ? (p.matched_by ?? 'character') : target ? 'character' : 'added';
+        const matchedBy = added ? 'added' : linked ? (p.matched_by ?? 'character') : 'character';
         await db.setLink(teamId, p.team_member_id, id, name, matchedBy);
         taken.add(id);
-      } else if (res.status === 404 && target) {
-        // Gone from Viserio since the roster read: the next change adds them.
-        await db.deleteLink(teamId, p.team_member_id);
       } else {
-        // Viserio's errors read { error: { code, message, characterName } }.
-        const message = (res.body?.error as { message?: unknown } | undefined)?.message;
-        const why = typeof message === 'string' ? `: ${message}` : '';
-        refused.push(`${body.displayName}${why}`);
+        refused.push(`${body.displayName}${why(res)}`);
       }
       await db.dequeue(teamId, p.team_member_id, p.queued_at);
     }
   } catch (e) {
-    if (!(e instanceof ViserioStop)) throw e;
-    await db.finished(teamId, e.message);
+    if (!(e instanceof ViserioStop)) {
+      // Free the claim without calling the send clean.
+      await db.finished(teamId, SEND_FAILED, null);
+      throw e;
+    }
+    await db.finished(teamId, e.message, blockedUntil(e));
     return e.message;
   }
   const error = refused.length ? `Viserio refused ${refused.join('; ')}` : null;
-  await db.finished(teamId, error);
+  await db.finished(teamId, error, null);
   return error;
+}
+
+// Viserio's errors read { error: { code, message, characterName } }.
+function why(res: Answer) {
+  const message = (res.body?.error as { message?: unknown } | undefined)?.message;
+  return typeof message === 'string' ? `: ${message}` : '';
 }

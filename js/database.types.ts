@@ -5873,6 +5873,7 @@ export type Database = {
         Row: {
           added_at: string
           added_by: number | null
+          blocked_until: string | null
           group_id: string
           group_name: string
           key_hint: string
@@ -5880,11 +5881,13 @@ export type Database = {
           last_error: string | null
           last_error_at: string | null
           last_sent_at: string | null
+          sending_until: string | null
           team_id: number
         }
         Insert: {
           added_at?: string
           added_by?: number | null
+          blocked_until?: string | null
           group_id: string
           group_name: string
           key_hint: string
@@ -5892,11 +5895,13 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          sending_until?: string | null
           team_id: number
         }
         Update: {
           added_at?: string
           added_by?: number | null
+          blocked_until?: string | null
           group_id?: string
           group_name?: string
           key_hint?: string
@@ -5904,6 +5909,7 @@ export type Database = {
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
+          sending_until?: string | null
           team_id?: number
         }
         Relationships: [
@@ -8475,6 +8481,8 @@ export type Database = {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
       }
+      viserio_claim_send: { Args: { p_team_id: number }; Returns: boolean }
+      viserio_connection: { Args: { p_team_id: number }; Returns: Json }
       viserio_pending: { Args: { p_team_id: number }; Returns: Json }
       viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }
       wishlist_setup_status: {

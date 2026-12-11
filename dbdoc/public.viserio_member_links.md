@@ -59,6 +59,8 @@ erDiagram
   timestamp_with_time_zone last_sent_at
   text last_error
   timestamp_with_time_zone last_error_at
+  timestamp_with_time_zone blocked_until
+  timestamp_with_time_zone sending_until
 }
 "public.team_members" {
   integer id
