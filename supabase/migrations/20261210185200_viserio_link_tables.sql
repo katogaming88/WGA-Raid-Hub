@@ -30,7 +30,8 @@
 --   keeps the Viserio member id it had, since its link goes with it, and the
 --   link's fetched_at with it: the daily job clears an id older than 30
 --   days there too, and the change stays queued. A character moved from
---   one Member to another queues both.
+--   one Member to another queues both. A Name's label change queues its
+--   Member, since the roster name reads it first.
 -- * team_viserio_settings(): what the settings page shows.
 
 insert into public.rank_permissions (permission, scope, position, default_ranks)
@@ -76,20 +77,35 @@ set search_path = public
 as $$
 declare
   v_secret uuid;
+  v_group text;
 begin
   if p_api_key is null or char_length(p_api_key) < 4 then
     raise exception 'A Viserio key is needed';
   end if;
-  select k.key_secret_id into v_secret from team_viserio_keys k where k.team_id = p_team_id;
-  if v_secret is null then
-    v_secret := vault.create_secret(p_api_key, 'viserio_key_team_' || p_team_id, 'Viserio API key, #1514');
-  else
+  select k.key_secret_id, k.group_id into v_secret, v_group
+    from team_viserio_keys k where k.team_id = p_team_id;
+  -- The nightly backup holds the public schema only, not Vault: after a
+  -- restore the row can point at a secret that is gone, and update_secret
+  -- would do nothing without an error. Make a new one then, after removing
+  -- any stray secret left under the same name.
+  if v_secret is not null and exists (select 1 from vault.secrets s where s.id = v_secret) then
     perform vault.update_secret(v_secret, p_api_key);
+  else
+    delete from vault.secrets s where s.name = 'viserio_key_team_' || p_team_id;
+    v_secret := vault.create_secret(p_api_key, 'viserio_key_team_' || p_team_id, 'Viserio API key, #1514');
+  end if;
+  -- A key for another Viserio group: the old group's member ids mean
+  -- nothing there, so its links go and queued changes lose their old id.
+  if v_group is distinct from p_group_id then
+    delete from viserio_member_links l where l.team_id = p_team_id;
+    update viserio_roster_queue q set viserio_member_id = null, fetched_at = null where q.team_id = p_team_id;
   end if;
   insert into team_viserio_keys (team_id, key_secret_id, key_hint, group_id, group_name, added_by)
   values (p_team_id, v_secret, right(p_api_key, 4), p_group_id, p_group_name, p_added_by)
   on conflict (team_id) do update
-    set key_hint = excluded.key_hint,
+    set key_secret_id = excluded.key_secret_id,
+        key_hint = excluded.key_hint,
+        last_sent_at = case when team_viserio_keys.group_id = excluded.group_id then team_viserio_keys.last_sent_at end,
         group_id = excluded.group_id,
         group_name = excluded.group_name,
         added_by = excluded.added_by,
@@ -103,7 +119,7 @@ revoke all on function public.save_team_viserio_key(integer, text, text, text, i
 grant execute on function public.save_team_viserio_key(integer, text, text, text, integer) to service_role;
 
 comment on function public.save_team_viserio_key(integer, text, text, text, integer) is
-  'Service role only (#1514): saves a team''s Viserio key into Vault and its group into team_viserio_keys, replacing any earlier key.';
+  'Service role only (#1514): saves a team''s Viserio key into Vault and its group into team_viserio_keys, replacing any earlier key. A key for a different group drops the old group''s member links and queued member ids.';
 
 -- The key itself, for the Edge Function to call Viserio with.
 create function public.team_viserio_api_key(p_team_id integer)
@@ -191,9 +207,9 @@ declare
   v_old_team integer;
   v_old_member integer;
 begin
-  -- The Member before and after the change: a character moved from one
-  -- Member to another changes both. new is null on a delete, old on an
-  -- insert.
+  -- The Member before and after the change: a character (or a Name) moved
+  -- from one Member to another changes both. new is null on a delete, old on
+  -- an insert. players and names both carry team_id and team_member_id.
   if tg_table_name = 'team_members' then
     v_new_team := new.team_id; v_new_member := new.id;
     v_old_team := old.team_id; v_old_member := old.id;
@@ -219,7 +235,7 @@ $$;
 revoke all on function public.queue_viserio_roster_change() from public, anon, authenticated;
 
 comment on function public.queue_viserio_roster_change() is
-  'Trigger: queues a Member for the viserio Edge Function when their team_members row or raiding character (players) changes, for a team with a Viserio key (#1514).';
+  'Trigger: queues a Member for the viserio Edge Function when their team_members row, raiding character (players) or Name (names, the label their roster name reads first) changes, for a team with a Viserio key (#1514).';
 
 -- Before the delete, so the link (which cascades from team_members) is still
 -- there to read the Viserio member id from.
@@ -229,6 +245,11 @@ create trigger trg_team_members_viserio_delete
 
 create trigger trg_team_members_viserio
   after insert or update of person_id, role, rank, archived_at on public.team_members
+  for each row execute function public.queue_viserio_roster_change();
+
+-- team_member_name() reads a Member's Name label first.
+create trigger trg_names_viserio
+  after insert or delete or update of label, team_member_id on public.names
   for each row execute function public.queue_viserio_roster_change();
 
 create trigger trg_players_viserio

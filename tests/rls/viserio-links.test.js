@@ -79,6 +79,50 @@ describe('the key', () => {
   });
 });
 
+describe('save_team_viserio_key()', () => {
+  it('makes a new secret when Vault lost the old one, as after a restore', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      await q("delete from vault.secrets where name like 'viserio_key_team_%'");
+      await connect(q, 1, 'restored-key-wxyz');
+      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('restored-key-wxyz');
+      // The row is gone but its secret stays (a truncate skips the trigger).
+      await q('alter table public.team_viserio_keys disable trigger trg_team_viserio_keys_delete_secret');
+      await q('delete from public.team_viserio_keys');
+      await q('alter table public.team_viserio_keys enable trigger trg_team_viserio_keys_delete_secret');
+      await connect(q, 1, 'third-key-mnop');
+      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('third-key-mnop');
+      expect(await secrets(q)).toBe(1);
+    });
+  });
+
+  it("drops the old group's links and queued ids when the key is for another group", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const a = (await seedMember(q, { teamId: 1 })).memberId;
+      const b = (await seedMember(q, { teamId: 1 })).memberId;
+      await q(
+        "insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by) values (1, $1, 'vm-a', 'A', 'character'), (1, $2, 'vm-b', 'B', 'character')",
+        [a, b]
+      );
+      await q('update public.team_viserio_keys set last_sent_at = now() where team_id = 1');
+      await q('delete from public.viserio_roster_queue');
+      await q('delete from public.team_members where id = $1', [a]);
+      // Same group: nothing is dropped.
+      await connect(q, 1, 'same-group-key-1111');
+      expect(await queue(q)).toEqual([{ team_member_id: a, viserio_member_id: 'vm-a' }]);
+      await q(
+        "select public.save_team_viserio_key(1, 'other-group-key-2222', 'fedcba9876543210fedcba98', 'Other group', null)"
+      );
+      const links = await q('select count(*)::int as n from public.viserio_member_links where team_id = 1');
+      expect(links.rows[0].n).toBe(0);
+      expect(await queue(q)).toEqual([{ team_member_id: a, viserio_member_id: null }]);
+      const key = await q('select last_sent_at from public.team_viserio_keys where team_id = 1');
+      expect(key.rows[0].last_sent_at).toBeNull();
+    });
+  });
+});
+
 describe('team_viserio_settings()', () => {
   it('shows an officer the last four characters of the key, never the key', async () => {
     await withTxn(async ({ q, asUser }) => {
@@ -151,6 +195,17 @@ describe('the roster queue', () => {
       await q('delete from public.viserio_roster_queue');
       await q('update public.players set team_member_id = $1 where id = $2', [b, player]);
       expect((await queue(q)).map((r) => r.team_member_id)).toEqual([a, b].sort((x, y) => x - y));
+    });
+  });
+
+  it("queues a Member when their Name's label changes", async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const { memberId } = await seedMember(q, { teamId: 1 });
+      await q("insert into public.names (team_id, label, team_member_id) values (1, 'Renamed Raider', $1)", [memberId]);
+      await q('delete from public.viserio_roster_queue');
+      await q("update public.names set label = 'Renamed Again' where team_member_id = $1", [memberId]);
+      expect(await queue(q)).toEqual([{ team_member_id: memberId, viserio_member_id: null }]);
     });
   });
 

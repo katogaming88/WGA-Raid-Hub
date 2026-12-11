@@ -39,6 +39,7 @@ A team roster row's display label (#1355), independent of team_members: bare (te
 | Name | Definition |
 | ---- | ---------- |
 | names_check_team_member_same_team | CREATE TRIGGER names_check_team_member_same_team BEFORE INSERT OR UPDATE ON public.names FOR EACH ROW EXECUTE FUNCTION names_team_member_same_team() |
+| trg_names_viserio | CREATE TRIGGER trg_names_viserio AFTER INSERT OR DELETE OR UPDATE OF label, team_member_id ON public.names FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
 
 ## Relations
 

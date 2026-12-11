@@ -14,9 +14,9 @@ declare
   v_old_team integer;
   v_old_member integer;
 begin
-  -- The Member before and after the change: a character moved from one
-  -- Member to another changes both. new is null on a delete, old on an
-  -- insert.
+  -- The Member before and after the change: a character (or a Name) moved
+  -- from one Member to another changes both. new is null on a delete, old on
+  -- an insert. players and names both carry team_id and team_member_id.
   if tg_table_name = 'team_members' then
     v_new_team := new.team_id; v_new_member := new.id;
     v_old_team := old.team_id; v_old_member := old.id;

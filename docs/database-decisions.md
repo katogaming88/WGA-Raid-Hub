@@ -4722,6 +4722,9 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 - The key itself is encrypted in Supabase Vault, not in the table (CodeRabbit on PR #2121). A database dump or a stray read of the table shows the Vault secret's id and the last four characters, never the key. Vault's encryption key is kept outside the database, and the cron jobs already keep their secrets there, so prod needs no new setting.
 - `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back. Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
 - Removing the row, or the team, removes the Vault secret (`delete_team_viserio_secret()` trigger).
+- The nightly backup holds the public schema, not Vault. After a restore the row can point at a secret that no longer exists, and `vault.update_secret` would then do nothing without an error. So saving checks the secret is there, and otherwise makes a new one, first removing any stray secret under the same name (the fresh-agent review).
+- A key for a different Viserio group drops the old group's member links, clears the queued member ids and resets the last send: the old ids mean nothing in the new group (the fresh-agent review).
+- Nothing is written to the audit log yet. `write_audit_log()` takes the person from `auth.uid()`, which the service role doesn't have, so part 2's Edge Function writes those rows when an officer adds or removes the key or fixes a match.
 
 **A new permission, `change_viserio_settings`,** on for Officers, like `change_discord_settings`. It covers adding or removing the key and fixing a wrong member match. Who may press Send to Viserio is part 3's call.
 
@@ -4732,7 +4735,7 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 - Removing the key removes every link and the queue (`on delete cascade`).
 - Boss lists and in/bench don't need links: Viserio takes a character's `name-realm` there. Only roster updates and removals need its member id.
 
-**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save. A character moved from one Member to another queues both (CodeRabbit on PR #2121).
+**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save. A character moved from one Member to another queues both (CodeRabbit on PR #2121). A Name's label (`names`) changing queues its Member too, since `team_member_name()` reads it first (the fresh-agent review).
 - The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
 - The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
 - It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.
