@@ -5873,9 +5873,10 @@ export type Database = {
         Row: {
           added_at: string
           added_by: number | null
-          api_key: string
           group_id: string
           group_name: string
+          key_hint: string
+          key_secret_id: string
           last_error: string | null
           last_error_at: string | null
           last_sent_at: string | null
@@ -5884,9 +5885,10 @@ export type Database = {
         Insert: {
           added_at?: string
           added_by?: number | null
-          api_key: string
           group_id: string
           group_name: string
+          key_hint: string
+          key_secret_id: string
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
@@ -5895,9 +5897,10 @@ export type Database = {
         Update: {
           added_at?: string
           added_by?: number | null
-          api_key?: string
           group_id?: string
           group_name?: string
+          key_hint?: string
+          key_secret_id?: string
           last_error?: string | null
           last_error_at?: string | null
           last_sent_at?: string | null
@@ -6101,18 +6104,21 @@ export type Database = {
       }
       viserio_roster_queue: {
         Row: {
+          fetched_at: string | null
           queued_at: string
           team_id: number
           team_member_id: number
           viserio_member_id: string | null
         }
         Insert: {
+          fetched_at?: string | null
           queued_at?: string
           team_id: number
           team_member_id: number
           viserio_member_id?: string | null
         }
         Update: {
+          fetched_at?: string | null
           queued_at?: string
           team_id?: number
           team_member_id?: number
@@ -7849,6 +7855,16 @@ export type Database = {
         Args: { p_changes: Json; p_team_id: number }
         Returns: undefined
       }
+      save_team_viserio_key: {
+        Args: {
+          p_added_by: number
+          p_api_key: string
+          p_group_id: string
+          p_group_name: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       season_crest_cap: {
         Args: { p_season: string; p_track: string; p_week: string }
         Returns: number
@@ -8408,6 +8424,7 @@ export type Database = {
           team_member_id: number
         }[]
       }
+      team_viserio_api_key: { Args: { p_team_id: number }; Returns: string }
       team_viserio_settings: { Args: { p_team_id: number }; Returns: Json }
       team_welcome_back: {
         Args: { p_team_id: number }

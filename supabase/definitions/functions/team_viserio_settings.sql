@@ -25,7 +25,7 @@ begin
 
   return jsonb_build_object(
     'connected', true,
-    'key_hint', right(v_key.api_key, 4),
+    'key_hint', v_key.key_hint,
     'group_name', v_key.group_name,
     'added_at', v_key.added_at,
     'last_sent_at', v_key.last_sent_at,

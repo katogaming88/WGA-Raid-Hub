@@ -352,7 +352,8 @@ erDiagram
 }
 "public.team_viserio_keys" {
   integer team_id FK
-  text api_key
+  uuid key_secret_id
+  text key_hint
   text group_id
   text group_name
   integer added_by FK

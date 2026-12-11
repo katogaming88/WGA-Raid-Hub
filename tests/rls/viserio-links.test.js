@@ -1,8 +1,10 @@
 // #1514 part 1 (20261210185200_viserio_link_tables.sql): a team's Viserio key,
 // its member links and its roster queue. No site role reads or writes the
-// three tables; team_viserio_settings() shows the key's last four characters
-// only, to change_viserio_settings holders; a Member's change is queued only
-// for a team with a key, and a removed Member keeps their Viserio id.
+// three tables; the key itself is in Vault, for the service role only;
+// team_viserio_settings() shows its last four characters only, to
+// change_viserio_settings holders; a Member's change is queued only for a
+// team with a key, a removed Member keeps their Viserio id for 30 days, and a
+// character moved between Members queues both.
 import { describe, it, expect, afterAll } from 'vitest';
 import {
   pool,
@@ -21,12 +23,10 @@ afterAll(() => pool.end());
 const KEY = 'test-viserio-key-abcd1234';
 const GROUP = '0123456789abcdef01234567';
 
-const connect = (q, team = 1) =>
-  q("insert into public.team_viserio_keys (team_id, api_key, group_id, group_name) values ($1, $2, $3, 'Test group')", [
-    team,
-    KEY,
-    GROUP
-  ]);
+const connect = (q, team = 1, key = KEY) =>
+  q("select public.save_team_viserio_key($1, $2, $3, 'Test group', null)", [team, key, GROUP]);
+const secrets = async (q) =>
+  (await q("select count(*)::int as n from vault.secrets where name like 'viserio_key_team_%'")).rows[0].n;
 const queue = async (q, team = 1) =>
   (
     await q('select team_member_id, viserio_member_id from public.viserio_roster_queue where team_id = $1 order by 1', [
@@ -48,10 +48,33 @@ describe('the Viserio tables', () => {
       await expect(
         asUser(
           OFFICER_T1,
-          "insert into public.team_viserio_keys (team_id, api_key, group_id, group_name) values (2, 'k', $1, 'g')",
+          "insert into public.team_viserio_keys (team_id, key_secret_id, key_hint, group_id, group_name) values (2, gen_random_uuid(), 'abcd', $1, 'g')",
           [GROUP]
         )
       ).rejects.toMatchObject({ code: RLS_DENIED });
+    });
+  });
+});
+
+describe('the key', () => {
+  it('is kept in Vault, readable by the service role only, and leaves with the row', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await connect(q);
+      const row = await q('select to_jsonb(k) as k from public.team_viserio_keys k where team_id = 1');
+      expect(JSON.stringify(row.rows[0].k)).not.toContain(KEY);
+      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe(KEY);
+      await connect(q, 1, 'a-second-key-wxyz');
+      expect((await q('select public.team_viserio_api_key(1) as k')).rows[0].k).toBe('a-second-key-wxyz');
+      expect(await secrets(q)).toBe(1);
+      for (const call of [
+        'select public.team_viserio_api_key(1)',
+        "select public.save_team_viserio_key(1, 'k', 'g', 'g', null)"
+      ]) {
+        await expect(asAnon(call)).rejects.toMatchObject({ code: RLS_DENIED });
+        await expect(asUser(OFFICER_T1, call)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+      await q('delete from public.team_viserio_keys where team_id = 1');
+      expect(await secrets(q)).toBe(0);
     });
   });
 });
@@ -119,6 +142,18 @@ describe('the roster queue', () => {
     });
   });
 
+  it('queues both Members when a character moves from one to the other', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const a = (await seedMember(q, { teamId: 1 })).memberId;
+      const b = (await seedMember(q, { teamId: 1 })).memberId;
+      const player = await seedPlayer(q, { memberId: a, nameRealm: 'Moved-Illidan' });
+      await q('delete from public.viserio_roster_queue');
+      await q('update public.players set team_member_id = $1 where id = $2', [b, player]);
+      expect((await queue(q)).map((r) => r.team_member_id)).toEqual([a, b].sort((x, y) => x - y));
+    });
+  });
+
   it('removing the key removes the links and the queue', async () => {
     await withTxn(async ({ q }) => {
       await connect(q);
@@ -151,6 +186,29 @@ describe('remove-stale-viserio-links', () => {
       await q(job.rows[0].command);
       const kept = await q('select viserio_member_id from public.viserio_member_links order by 1');
       expect(kept.rows.map((r) => r.viserio_member_id)).toEqual(['new']);
+    });
+  });
+
+  it('clears a queued Viserio id older than 30 days and keeps the change queued', async () => {
+    await withTxn(async ({ q }) => {
+      await connect(q);
+      const a = (await seedMember(q, { teamId: 1 })).memberId;
+      const b = (await seedMember(q, { teamId: 1 })).memberId;
+      await q(
+        `insert into public.viserio_member_links (team_id, team_member_id, viserio_member_id, viserio_name, matched_by, fetched_at)
+         values (1, $1, 'old', 'Old', 'character', now() - interval '31 days'), (1, $2, 'new', 'New', 'character', now() - interval '29 days')`,
+        [a, b]
+      );
+      // Both removed outright: the queue holds their ids, with each link's date.
+      await q('delete from public.team_members where id in ($1, $2)', [a, b]);
+      const job = await q("select command from cron.job where jobname = 'remove-stale-viserio-links'");
+      await q(job.rows[0].command);
+      expect(await queue(q)).toEqual(
+        [
+          { team_member_id: a, viserio_member_id: null },
+          { team_member_id: b, viserio_member_id: 'new' }
+        ].sort((x, y) => x.team_member_id - y.team_member_id)
+      );
     });
   });
 });

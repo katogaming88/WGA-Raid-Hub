@@ -9,27 +9,31 @@ CREATE OR REPLACE FUNCTION public.queue_viserio_roster_change()
  SET search_path TO 'public'
 AS $function$
 declare
-  v_team integer;
-  v_member integer;
-  v_viserio text;
+  v_new_team integer;
+  v_new_member integer;
+  v_old_team integer;
+  v_old_member integer;
 begin
+  -- The Member before and after the change: a character moved from one
+  -- Member to another changes both. new is null on a delete, old on an
+  -- insert.
   if tg_table_name = 'team_members' then
-    v_team := coalesce(new.team_id, old.team_id);
-    v_member := coalesce(new.id, old.id);
+    v_new_team := new.team_id; v_new_member := new.id;
+    v_old_team := old.team_id; v_old_member := old.id;
   else
-    v_team := coalesce(new.team_id, old.team_id);
-    v_member := coalesce(new.team_member_id, old.team_member_id);
+    v_new_team := new.team_id; v_new_member := new.team_member_id;
+    v_old_team := old.team_id; v_old_member := old.team_member_id;
   end if;
-  if v_member is null or not exists (select 1 from team_viserio_keys k where k.team_id = v_team) then
-    return coalesce(new, old);
-  end if;
-  select l.viserio_member_id into v_viserio
-    from viserio_member_links l where l.team_id = v_team and l.team_member_id = v_member;
-  insert into viserio_roster_queue (team_id, team_member_id, viserio_member_id)
-  values (v_team, v_member, v_viserio)
+  insert into viserio_roster_queue as q (team_id, team_member_id, viserio_member_id, fetched_at)
+  select distinct m.team_id, m.member_id, l.viserio_member_id, l.fetched_at
+    from (values (v_new_team, v_new_member), (v_old_team, v_old_member)) m(team_id, member_id)
+    join team_viserio_keys k on k.team_id = m.team_id
+    left join viserio_member_links l on l.team_id = m.team_id and l.team_member_id = m.member_id
+   where m.member_id is not null
   on conflict (team_id, team_member_id) do update
     set queued_at = now(),
-        viserio_member_id = coalesce(excluded.viserio_member_id, viserio_roster_queue.viserio_member_id);
+        viserio_member_id = coalesce(excluded.viserio_member_id, q.viserio_member_id),
+        fetched_at = case when excluded.viserio_member_id is not null then excluded.fetched_at else q.fetched_at end;
   -- A before-delete trigger must hand the row back, or the delete is skipped.
   return coalesce(new, old);
 end;

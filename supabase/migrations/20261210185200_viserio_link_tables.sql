@@ -11,10 +11,13 @@
 -- * change_viserio_settings, a new team permission, on for Officers: adding
 --   or removing the key, and fixing a wrong member match.
 -- * team_viserio_keys: the key and the Viserio group it belongs to, one per
---   team. Viserio's terms make the key the group's secret: no site role can
---   read or write the table, only the Edge Function (service role), which
---   checks a key against Viserio before saving it. The site sees only the
---   last four characters, through team_viserio_settings().
+--   team. Viserio's terms make the key the group's secret, so the key itself
+--   is kept encrypted in Supabase Vault (whose encryption key is not in the
+--   database) and the table holds only the Vault secret's id and the key's
+--   last four characters. No site role can read or write the table, only
+--   the Edge Function (service role), which checks a key against Viserio
+--   before saving it with save_team_viserio_key() and reads it back with
+--   team_viserio_api_key(). Removing the row removes the Vault secret.
 -- * viserio_member_links: which Viserio roster member each of our Members is,
 --   with the Viserio name to show beside it and how it was matched. Viserio
 --   asks that data from its API not be kept past 30 days unless fetched
@@ -24,7 +27,10 @@
 -- * viserio_roster_queue: Members whose roster entry changed and still have
 --   to reach Viserio. A trigger on team_members and players fills it, only
 --   for a team with a key; the Edge Function empties it. A removed Member
---   keeps the Viserio member id it had, since its link goes with it.
+--   keeps the Viserio member id it had, since its link goes with it, and the
+--   link's fetched_at with it: the daily job clears an id older than 30
+--   days there too, and the change stays queued. A character moved from
+--   one Member to another queues both.
 -- * team_viserio_settings(): what the settings page shows.
 
 insert into public.rank_permissions (permission, scope, position, default_ranks)
@@ -35,7 +41,8 @@ select t.id, 'officer', 'change_viserio_settings' from public.teams t;
 
 create table public.team_viserio_keys (
   team_id integer primary key references public.teams(id) on delete cascade,
-  api_key text not null,
+  key_secret_id uuid not null,
+  key_hint text not null check (char_length(key_hint) = 4),
   group_id text not null check (group_id ~ '^[0-9a-f]{24}$'),
   group_name text not null,
   added_by integer references public.people(id) on delete set null,
@@ -50,7 +57,92 @@ revoke all on table public.team_viserio_keys from public, anon, authenticated, s
 grant select, insert, update, delete on table public.team_viserio_keys to service_role;
 
 comment on table public.team_viserio_keys is
-  'A team''s Viserio API key and group (#1514). The key is the Viserio group''s secret: only the service role (the viserio Edge Function) reads or writes it. The site reads team_viserio_settings().';
+  'A team''s Viserio API key and group (#1514). The key is the Viserio group''s secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().';
+
+-- Save a key checked against Viserio, replacing any the team had. The Edge
+-- Function calls it with the service role, after its own permission check,
+-- so there is no auth.uid() to read: p_added_by is the person it checked.
+create function public.save_team_viserio_key(
+  p_team_id integer,
+  p_api_key text,
+  p_group_id text,
+  p_group_name text,
+  p_added_by integer
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_secret uuid;
+begin
+  if p_api_key is null or char_length(p_api_key) < 4 then
+    raise exception 'A Viserio key is needed';
+  end if;
+  select k.key_secret_id into v_secret from team_viserio_keys k where k.team_id = p_team_id;
+  if v_secret is null then
+    v_secret := vault.create_secret(p_api_key, 'viserio_key_team_' || p_team_id, 'Viserio API key, #1514');
+  else
+    perform vault.update_secret(v_secret, p_api_key);
+  end if;
+  insert into team_viserio_keys (team_id, key_secret_id, key_hint, group_id, group_name, added_by)
+  values (p_team_id, v_secret, right(p_api_key, 4), p_group_id, p_group_name, p_added_by)
+  on conflict (team_id) do update
+    set key_hint = excluded.key_hint,
+        group_id = excluded.group_id,
+        group_name = excluded.group_name,
+        added_by = excluded.added_by,
+        added_at = now(),
+        last_error = null,
+        last_error_at = null;
+end;
+$$;
+
+revoke all on function public.save_team_viserio_key(integer, text, text, text, integer) from public, anon, authenticated;
+grant execute on function public.save_team_viserio_key(integer, text, text, text, integer) to service_role;
+
+comment on function public.save_team_viserio_key(integer, text, text, text, integer) is
+  'Service role only (#1514): saves a team''s Viserio key into Vault and its group into team_viserio_keys, replacing any earlier key.';
+
+-- The key itself, for the Edge Function to call Viserio with.
+create function public.team_viserio_api_key(p_team_id integer)
+returns text
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select s.decrypted_secret
+    from team_viserio_keys k
+    join vault.decrypted_secrets s on s.id = k.key_secret_id
+   where k.team_id = p_team_id;
+$$;
+
+revoke all on function public.team_viserio_api_key(integer) from public, anon, authenticated;
+grant execute on function public.team_viserio_api_key(integer) to service_role;
+
+comment on function public.team_viserio_api_key(integer) is
+  'Service role only (#1514): a team''s Viserio key, decrypted from Vault, or null.';
+
+-- Removing a team's key (or the team) removes the Vault secret with it.
+create function public.delete_team_viserio_secret()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  delete from vault.secrets s where s.id = old.key_secret_id;
+  return old;
+end;
+$$;
+
+revoke all on function public.delete_team_viserio_secret() from public, anon, authenticated;
+
+create trigger trg_team_viserio_keys_delete_secret
+  after delete on public.team_viserio_keys
+  for each row execute function public.delete_team_viserio_secret();
 
 create table public.viserio_member_links (
   team_id integer not null references public.team_viserio_keys(team_id) on delete cascade,
@@ -74,6 +166,7 @@ create table public.viserio_roster_queue (
   team_id integer not null references public.team_viserio_keys(team_id) on delete cascade,
   team_member_id integer not null,
   viserio_member_id text,
+  fetched_at timestamptz,
   queued_at timestamptz not null default now(),
   primary key (team_id, team_member_id)
 );
@@ -83,7 +176,7 @@ revoke all on table public.viserio_roster_queue from public, anon, authenticated
 grant select, insert, update, delete on table public.viserio_roster_queue to service_role;
 
 comment on table public.viserio_roster_queue is
-  'Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them. No team_members foreign key, for the same reason.';
+  'Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link''s fetched_at: the daily job clears an id older than 30 days. No team_members foreign key, for the same reason.';
 
 -- Queue a Member's change for their team, if the team sends to Viserio.
 create function public.queue_viserio_roster_change()
@@ -93,27 +186,31 @@ security definer
 set search_path = public
 as $$
 declare
-  v_team integer;
-  v_member integer;
-  v_viserio text;
+  v_new_team integer;
+  v_new_member integer;
+  v_old_team integer;
+  v_old_member integer;
 begin
+  -- The Member before and after the change: a character moved from one
+  -- Member to another changes both. new is null on a delete, old on an
+  -- insert.
   if tg_table_name = 'team_members' then
-    v_team := coalesce(new.team_id, old.team_id);
-    v_member := coalesce(new.id, old.id);
+    v_new_team := new.team_id; v_new_member := new.id;
+    v_old_team := old.team_id; v_old_member := old.id;
   else
-    v_team := coalesce(new.team_id, old.team_id);
-    v_member := coalesce(new.team_member_id, old.team_member_id);
+    v_new_team := new.team_id; v_new_member := new.team_member_id;
+    v_old_team := old.team_id; v_old_member := old.team_member_id;
   end if;
-  if v_member is null or not exists (select 1 from team_viserio_keys k where k.team_id = v_team) then
-    return coalesce(new, old);
-  end if;
-  select l.viserio_member_id into v_viserio
-    from viserio_member_links l where l.team_id = v_team and l.team_member_id = v_member;
-  insert into viserio_roster_queue (team_id, team_member_id, viserio_member_id)
-  values (v_team, v_member, v_viserio)
+  insert into viserio_roster_queue as q (team_id, team_member_id, viserio_member_id, fetched_at)
+  select distinct m.team_id, m.member_id, l.viserio_member_id, l.fetched_at
+    from (values (v_new_team, v_new_member), (v_old_team, v_old_member)) m(team_id, member_id)
+    join team_viserio_keys k on k.team_id = m.team_id
+    left join viserio_member_links l on l.team_id = m.team_id and l.team_member_id = m.member_id
+   where m.member_id is not null
   on conflict (team_id, team_member_id) do update
     set queued_at = now(),
-        viserio_member_id = coalesce(excluded.viserio_member_id, viserio_roster_queue.viserio_member_id);
+        viserio_member_id = coalesce(excluded.viserio_member_id, q.viserio_member_id),
+        fetched_at = case when excluded.viserio_member_id is not null then excluded.fetched_at else q.fetched_at end;
   -- A before-delete trigger must hand the row back, or the delete is skipped.
   return coalesce(new, old);
 end;
@@ -166,7 +263,7 @@ begin
 
   return jsonb_build_object(
     'connected', true,
-    'key_hint', right(v_key.api_key, 4),
+    'key_hint', v_key.key_hint,
     'group_name', v_key.group_name,
     'added_at', v_key.added_at,
     'last_sent_at', v_key.last_sent_at,
@@ -196,9 +293,14 @@ comment on function public.team_viserio_settings(integer) is
   'A team''s Viserio connection for its settings page (#1514): connected, key_hint (last 4 only), group_name, added_at, last_sent_at, last_error(_at), waiting (queued Members) and members (each current Member and their Viserio match). For anyone whose team rank has change_viserio_settings, and site admins.';
 
 -- Viserio's terms: data from its API is not kept past 30 days unless fetched
--- again. 09:45 UTC, beside the other daily jobs.
+-- again. A queued change keeps waiting; only its old Viserio id is cleared.
+-- 09:45 UTC, beside the other daily jobs.
 select cron.schedule(
   'remove-stale-viserio-links',
   '45 9 * * *',
-  $cron$ delete from public.viserio_member_links where fetched_at < now() - interval '30 days'; $cron$
+  $cron$
+    delete from public.viserio_member_links where fetched_at < now() - interval '30 days';
+    update public.viserio_roster_queue set viserio_member_id = null, fetched_at = null
+     where fetched_at < now() - interval '30 days';
+  $cron$
 );

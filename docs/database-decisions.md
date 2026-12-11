@@ -4719,16 +4719,20 @@ Shipped: `20261210185200_viserio_link_tables.sql`.
 3. The Send to Viserio button.
 
 **The key is the group's secret** (Viserio's API terms). `team_viserio_keys` has every privilege revoked from the site's roles and RLS on with no rule. Only the service role reads or writes it. The Edge Function checks a key against Viserio (`GET /v1/groups`) before saving it, along with the group it belongs to. The site sees only the last four characters, through `team_viserio_settings()`.
+- The key itself is encrypted in Supabase Vault, not in the table (CodeRabbit on PR #2121). A database dump or a stray read of the table shows the Vault secret's id and the last four characters, never the key. Vault's encryption key is kept outside the database, and the cron jobs already keep their secrets there, so prod needs no new setting.
+- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back. Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
+- Removing the row, or the team, removes the Vault secret (`delete_team_viserio_secret()` trigger).
 
 **A new permission, `change_viserio_settings`,** on for Officers, like `change_discord_settings`. It covers adding or removing the key and fixing a wrong member match. Who may press Send to Viserio is part 3's call.
 
 **Member links keep only what the pairing needs.**
 - Each row holds Viserio's member id and name, and how it was matched: same character, picked by an officer, or added by us. No battletag.
 - Viserio asks that API data not be kept past 30 days unless fetched again. `fetched_at` is when Viserio last confirmed the member, and the daily `remove-stale-viserio-links` job (09:45 UTC) removes older links.
+- A Member removed outright leaves the queue holding their Viserio id, and the link's `fetched_at` with it. The same daily job clears that id once it is 30 days old, and the change stays queued (CodeRabbit on PR #2121).
 - Removing the key removes every link and the queue (`on delete cascade`).
 - Boss lists and in/bench don't need links: Viserio takes a character's `name-realm` there. Only roster updates and removals need its member id.
 
-**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save.
+**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save. A character moved from one Member to another queues both (CodeRabbit on PR #2121).
 - The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
 - The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
 - It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.

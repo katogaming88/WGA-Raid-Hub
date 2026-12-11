@@ -17665,7 +17665,7 @@
     {
       "name": "public.team_viserio_keys",
       "type": "BASE TABLE",
-      "comment": "A team's Viserio API key and group (#1514). The key is the Viserio group's secret: only the service role (the viserio Edge Function) reads or writes it. The site reads team_viserio_settings().",
+      "comment": "A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().",
       "columns": [
         {
           "name": "team_id",
@@ -17673,7 +17673,12 @@
           "nullable": false
         },
         {
-          "name": "api_key",
+          "name": "key_secret_id",
+          "type": "uuid",
+          "nullable": false
+        },
+        {
+          "name": "key_hint",
           "type": "text",
           "nullable": false
         },
@@ -17736,6 +17741,16 @@
           ]
         },
         {
+          "name": "team_viserio_keys_key_hint_check",
+          "type": "CHECK",
+          "def": "CHECK ((char_length(key_hint) = 4))",
+          "table": "public.team_viserio_keys",
+          "referenced_table": "",
+          "columns": [
+            "key_hint"
+          ]
+        },
+        {
           "name": "team_viserio_keys_team_id_fkey",
           "type": "FOREIGN KEY",
           "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE",
@@ -17770,6 +17785,12 @@
           "columns": [
             "team_id"
           ]
+        }
+      ],
+      "triggers": [
+        {
+          "name": "trg_team_viserio_keys_delete_secret",
+          "def": "CREATE TRIGGER trg_team_viserio_keys_delete_secret AFTER DELETE ON public.team_viserio_keys FOR EACH ROW EXECUTE FUNCTION delete_team_viserio_secret()"
         }
       ]
     },
@@ -17894,7 +17915,7 @@
     {
       "name": "public.viserio_roster_queue",
       "type": "BASE TABLE",
-      "comment": "Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them. No team_members foreign key, for the same reason.",
+      "comment": "Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id older than 30 days. No team_members foreign key, for the same reason.",
       "columns": [
         {
           "name": "team_id",
@@ -17909,6 +17930,11 @@
         {
           "name": "viserio_member_id",
           "type": "text",
+          "nullable": true
+        },
+        {
+          "name": "fetched_at",
+          "type": "timestamp with time zone",
           "nullable": true
         },
         {
@@ -22937,6 +22963,24 @@
     {
       "name": "public.remove_expired_invite_links",
       "return_type": "int4",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.save_team_viserio_key",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_api_key text, p_group_id text, p_group_name text, p_added_by integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.team_viserio_api_key",
+      "return_type": "text",
+      "arguments": "p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.delete_team_viserio_secret",
+      "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"
     },

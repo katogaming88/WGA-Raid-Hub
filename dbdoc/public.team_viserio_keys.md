@@ -2,14 +2,15 @@
 
 ## Description
 
-A team's Viserio API key and group (#1514). The key is the Viserio group's secret: only the service role (the viserio Edge Function) reads or writes it. The site reads team_viserio_settings().
+A team's Viserio API key and group (#1514). The key is the Viserio group's secret: it is kept encrypted in Vault (key_secret_id), with its last four characters in key_hint. Only the service role (the viserio Edge Function) reads or writes this table, through save_team_viserio_key() and team_viserio_api_key(). The site reads team_viserio_settings().
 
 ## Columns
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
 | team_id | integer |  | false | [public.viserio_member_links](public.viserio_member_links.md) [public.viserio_roster_queue](public.viserio_roster_queue.md) | [public.teams](public.teams.md) |  |
-| api_key | text |  | false |  |  |  |
+| key_secret_id | uuid |  | false |  |  |  |
+| key_hint | text |  | false |  |  |  |
 | group_id | text |  | false |  |  |  |
 | group_name | text |  | false |  |  |  |
 | added_by | integer |  | true |  | [public.people](public.people.md) |  |
@@ -23,6 +24,7 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | team_viserio_keys_group_id_check | CHECK | CHECK ((group_id ~ '^[0-9a-f]{24}$'::text)) |
+| team_viserio_keys_key_hint_check | CHECK | CHECK ((char_length(key_hint) = 4)) |
 | team_viserio_keys_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | team_viserio_keys_added_by_fkey | FOREIGN KEY | FOREIGN KEY (added_by) REFERENCES people(id) ON DELETE SET NULL |
 | team_viserio_keys_pkey | PRIMARY KEY | PRIMARY KEY (team_id) |
@@ -32,6 +34,12 @@ A team's Viserio API key and group (#1514). The key is the Viserio group's secre
 | Name | Definition |
 | ---- | ---------- |
 | team_viserio_keys_pkey | CREATE UNIQUE INDEX team_viserio_keys_pkey ON public.team_viserio_keys USING btree (team_id) |
+
+## Triggers
+
+| Name | Definition |
+| ---- | ---------- |
+| trg_team_viserio_keys_delete_secret | CREATE TRIGGER trg_team_viserio_keys_delete_secret AFTER DELETE ON public.team_viserio_keys FOR EACH ROW EXECUTE FUNCTION delete_team_viserio_secret() |
 
 ## Relations
 
@@ -45,7 +53,8 @@ erDiagram
 
 "public.team_viserio_keys" {
   integer team_id FK
-  text api_key
+  uuid key_secret_id
+  text key_hint
   text group_id
   text group_name
   integer added_by FK
@@ -81,6 +90,7 @@ erDiagram
   integer team_id FK
   integer team_member_id
   text viserio_member_id
+  timestamp_with_time_zone fetched_at
   timestamp_with_time_zone queued_at
 }
 "public.people" {
