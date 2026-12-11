@@ -4755,7 +4755,7 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 - Characters: the first is their main. Characters merge in Viserio, so any the team added in Viserio itself are left alone.
 - No battletag, per Viserio's terms.
 
-**Matching.** A Member with no link is matched to a Viserio member who has one of their characters and isn't paired with anyone else. Viserio's playerId is lower-case `name-realm`. Both sides drop spaces, apostrophes and dashes before comparing, since each writes realms differently. A Member nobody matches is added, with an `Idempotency-Key` so a retried add can't make two. A Member removed outright is found by their link, or by a character they had (`removed_characters`), and taken off. A Member with no characters is skipped, since Viserio lists a member only once they have one.
+**Matching.** A Member with no link is matched to a Viserio member who has one of their characters and isn't paired with anyone else. Viserio's playerId is lower-case `name-realm`. Both sides drop spaces, apostrophes and dashes before comparing, since each writes realms differently. Accents are kept: Katorri and Katorrí are two different characters on one realm (Kat's test group has both kinds). A Member nobody matches is added, with an `Idempotency-Key` so a retried add can't make two. A Member removed outright is found by their link, or by a character they had (`removed_characters`), and taken off. A Member with no characters is skipped, since Viserio lists a member only once they have one.
 
 **Failures.**
 - A refused key, sharing switched off, a rate limit or Viserio being down stop that team's send. The reason goes in `last_error` and the queue waits for the next minute.
@@ -4786,6 +4786,7 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 - `team_viserio_api_key()` is dropped, since nothing calls it now.
 
 **Not settled yet, to check with Phoenix's key before go-live.**
-- Viserio's docs say the key goes in the `Authorization` header, but not whether it is `Bearer <key>` or the bare key. The function sends `Bearer`.
+- ~~Whether the key goes as `Bearer <key>` or bare~~: `Bearer` works, checked with Kat's test group's key on 2026-12-11.
 - Realms go as the Raid Hub spells them (`Area 52`, `Azjol-Nerub`), while Viserio's ids use slugs. Check that it accepts a multi-word realm.
+- Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet.
 
