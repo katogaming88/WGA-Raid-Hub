@@ -663,7 +663,12 @@ function Lineup({
               {saveNight.isPending || saveOrder.isPending ? 'Saving…' : 'Save'}
             </button>
             {toViserio && (
-              <button type="button" className="button" disabled={busy || dirty} onClick={onSendToViserio}>
+              <button
+                type="button"
+                className="button lineup-send-viserio"
+                disabled={busy || dirty}
+                onClick={onSendToViserio}
+              >
                 {sendLineup.isPending ? 'Sending…' : 'Send to Viserio'}
               </button>
             )}

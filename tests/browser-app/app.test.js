@@ -734,6 +734,14 @@ const CAL_LINEUP_WANTS = {
   }
 };
 
+// The same night on a team with a Viserio key (#1514): Send to Viserio
+// beside Save.
+const CAL_LINEUP_VISERIO = {
+  ...CAL_LINEUP,
+  rpc: { ...CAL_LINEUP.rpc, team_sends_lineups_to_viserio: true },
+  sentinel: 'main:has(.blg-cell) .lineup-actions:has-text("Send to Viserio")'
+};
+
 // The same night as a raider on the team sees it (#1681): the grid, read-only.
 const CAL_LINEUP_RAIDER = {
   ...CAL_LINEUP,
@@ -2245,6 +2253,8 @@ const STATES = [
   { label: 'calendar night, officer, light', ...CAL_NIGHT_PAGE, colorScheme: 'light' },
   { label: 'calendar boss lineup, officer', ...CAL_LINEUP },
   { label: 'calendar boss lineup, officer, light', ...CAL_LINEUP, colorScheme: 'light' },
+  { label: 'calendar boss lineup, officer, Send to Viserio', ...CAL_LINEUP_VISERIO },
+  { label: 'calendar boss lineup, officer, Send to Viserio, light', ...CAL_LINEUP_VISERIO, colorScheme: 'light' },
   {
     label: 'calendar boss lineup, officer, solid bars',
     ...CAL_LINEUP,

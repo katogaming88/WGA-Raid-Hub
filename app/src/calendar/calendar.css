@@ -937,6 +937,26 @@ body:has(.lineup-savebar) .stream-widget {
   gap: var(--space-2);
 }
 
+/* With Send to Viserio (#1514) a phone can't fit the message and three
+   buttons on one line: the buttons take a second row. The bar is always
+   this tall for that team, so nothing above it moves. */
+@media (max-width: 640px) {
+  .lineup-savebar:has(.lineup-send-viserio) {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 108px;
+  }
+
+  .lineup-savebar:has(.lineup-send-viserio) .lineup-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+
+  body:has(.lineup-send-viserio) .stream-widget {
+    bottom: calc(108px + var(--space-3));
+  }
+}
+
 .button.button-quiet {
   background: transparent;
   color: var(--text-muted);
