@@ -182,6 +182,9 @@ function inSeason(pick: WishlistRow, item: CatalogItem, season: SeasonWindow, zo
   // A dungeon or crafted pick also needs the item offered that season (#1166).
   if (offRaid(item))
     return season.code === null || (pick.season === season.code && !!item.seasons?.includes(season.code));
+  // A raid item picked for another season too is that season's pick: one
+  // row, not one per season (#2127). A pick with no season saved still shows.
+  if (season.code !== null && pick.season && pick.season !== season.code) return false;
   if (item.wcl_zone_id == null) return true;
   const seasonZones = zones.filter((z) => z.season === season.code).map((z) => z.wcl_zone_id);
   return seasonZones.length === 0 || seasonZones.includes(item.wcl_zone_id);
