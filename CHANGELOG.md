@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.371.1] - 2026-12-11
+
+### Project
+
+- New app: a raider's BiS List & Loot priority no longer shows an item twice when it was also picked BiS for another season, such as the same item on next season's wishlist (#2127).
+
 ## [3.371.0] - 2026-12-11
 
 ### Backend

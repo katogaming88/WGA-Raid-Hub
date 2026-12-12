@@ -767,6 +767,16 @@ describe('lootPriority', () => {
     expect(rows).toEqual([]);
   });
 
+  // #2127: next season's wishlist can pick the same raid item before its
+  // catalog exists; this season's list shows it once.
+  it('lists a raid item once when it was also picked BiS for another season', () => {
+    const rows = lootPriority({
+      ...base,
+      wishlist: [pick(1, 'Hands'), { item_id: 1, status: 'bis', slot: 'Hands', season: 'MID3' }]
+    });
+    expect(rows.map((r) => r.itemId)).toEqual([1]);
+  });
+
   it('counts the wishlist’s slots with a BiS pick and the ones passed', () => {
     expect(
       wishlistSummary(
