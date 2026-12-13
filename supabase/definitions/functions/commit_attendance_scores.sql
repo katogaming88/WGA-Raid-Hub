@@ -31,7 +31,7 @@ begin
     group by player_id
   ), written as (
     insert into public.scoring (team_id, player_id, season, attendance_score, attendance_pct)
-    select p_team_id, player_id, v_season, least(round(ratio * 10, 2), 10), round(ratio * 100, 1)
+    select p_team_id, player_id, v_season, least(round(ratio * 100, 1), 100), round(ratio * 100, 1)
     from ratios
     on conflict (player_id, season) do update
       set attendance_score = excluded.attendance_score,

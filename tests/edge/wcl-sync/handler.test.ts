@@ -9,15 +9,16 @@
 // instant, and the two reads that find it.
 import { assertEquals, assertRejects } from 'jsr:@std/assert@1';
 import {
+  calcScore,
   currentTierStartMs,
   decideLineupStatus,
-  type Deps,
   fightPlan,
   firstAssignedWclEncounter,
   halfKey,
   handle,
-  type LineupBossRow,
   orderedLineupBosses,
+  type Deps,
+  type LineupBossRow,
   uniqueFirstNameIndex
 } from '../../../supabase/functions/wcl-sync/handler.ts';
 import { VERSION } from '../../../supabase/functions/wcl-sync/version.ts';
@@ -304,4 +305,11 @@ Deno.test('uniqueFirstNameIndex: two roster players sharing a first name resolve
     { firstName: 'coty', playerId: 3 }
   ];
   assertEquals(uniqueFirstNameIndex(roster), new Map([['coty', 3]]));
+});
+
+Deno.test('calcScore: an 84th-percentile parse scores 84, out of 100 to one decimal (#1554)', () => {
+  assertEquals(calcScore([84]), 84);
+  assertEquals(calcScore([80, 85, 88.47]), 84.5);
+  assertEquals(calcScore([]), null);
+  assertEquals(calcScore(undefined), null);
 });

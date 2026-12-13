@@ -55,7 +55,7 @@ describe('commit_attendance_scores()', () => {
       const r = (await commit((t, p) => asUser(OFFICER_T1, t, p))).rows[0].r;
       expect(r).toEqual({ committed: 2, totalNights: 3 });
       // (1 + 0.5 + 0.8) / 3 = 0.7667
-      expect(await score(q, a)).toEqual({ s: 7.67, p: 76.7 });
+      expect(await score(q, a)).toEqual({ s: 76.7, p: 76.7 });
       expect(await score(q, b)).toEqual({ s: 0, p: 0 });
       // The officer's commit writes its own audit entry.
       expect(await audits(q)).toEqual([{ actor: OFFICER_T1, detail: '2 players, 3 nights' }]);
@@ -81,7 +81,7 @@ describe('commit_attendance_scores()', () => {
       await commit((t, p) => asUser(OFFICER_T1, t, p));
       await q(`update public.attendance set status = 'Present', source = 'Officer' where player_id = $1`, [a]);
       await commit((t, p) => asUser(OFFICER_T1, t, p));
-      expect(await score(q, a)).toEqual({ s: 10, p: 100 });
+      expect(await score(q, a)).toEqual({ s: 100, p: 100 });
       const n = await q('select count(*)::int as n from public.scoring where player_id = $1', [a]);
       expect(n.rows[0].n).toBe(1);
     });

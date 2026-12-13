@@ -114,8 +114,8 @@ describe('generate_priority_order equipped-item exclusion', () => {
       const byId = Object.fromEntries(myth.rows.map((r) => [r.player_id, r]));
       expect(Number(byId[2].weighted_total)).toBeGreaterThan(Number(byId[1].weighted_total));
       // #1200: no version scores x 1.0 and a Heroic copy x 0.75 (base 100).
-      expect(byId[2].weighted_total).toBe('100.0');
-      expect(byId[1].weighted_total).toBe('75.0');
+      expect(byId[2].weighted_total).toBe('100');
+      expect(byId[1].weighted_total).toBe('75');
     });
   });
 

@@ -277,7 +277,7 @@ function Scores({
 }
 
 const tone = (score: number | null) =>
-  score === null ? 'text-muted' : score >= 7 ? 'score-good' : score >= 5 ? 'score-mid' : 'score-low';
+  score === null ? 'text-muted' : score >= 70 ? 'score-good' : score >= 50 ? 'score-mid' : 'score-low';
 
 // Typing a Recent score by hand, out of 100. Enter or leaving the box keeps
 // it, Escape drops it. `undefined` means nothing changed; `null` means it was

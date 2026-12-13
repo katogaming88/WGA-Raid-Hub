@@ -666,9 +666,8 @@ export const move = (order: number[], from: number, to: number): number[] => {
   return next;
 };
 
-// Scores read out of 100 (Kat, 2026-10-18); they are stored out of 10 until
-// cutover (#1554).
-export const outOf100 = (score: number | null | undefined) => (score == null ? null : Math.round(score * 10));
+// Scores are stored and read out of 100 (Kat, 2026-10-18; #1554).
+export const outOf100 = (score: number | null | undefined) => (score == null ? null : Math.round(score));
 
 // -- Part 4: Sidegrade and notes ------------------------------------------
 
@@ -746,7 +745,7 @@ export function wishlistNotes(data: PriorityData, catalog: CatalogItem[], player
 // -- Part 5: Scoring --------------------------------------------------------
 
 // Warcraft Logs performance per raider (the current site's Scoring tab).
-// Stored out of 10 until cutover (#1554), shown out of 100.
+// Stored and shown out of 100 (#1554).
 export type PerfRole = 'dps' | 'healer' | 'tank';
 export type PerfScore = {
   playerId: number;
@@ -805,16 +804,16 @@ export function sortScores(scores: PerfScore[]): PerfScore[] {
 export function pending(score: PerfScore, saved: ReadonlyMap<number, number | null>): boolean {
   if (!scored(score) || score.recent === null) return false;
   const was = saved.get(score.playerId);
-  return was == null || Math.round(was * 100) !== Math.round(score.recent * 100);
+  return was == null || Math.round(was * 10) !== Math.round(score.recent * 10);
 }
 
-// A score typed out of 100, stored out of 10 to two places; null when it is
-// not a number from 0 to 100.
+// A score typed out of 100, stored to one decimal; null when it is not a
+// number from 0 to 100.
 export function parseOutOf100(text: string): number | null {
   const n = Number(text.trim());
   if (!text.trim() || !Number.isFinite(n) || n < 0 || n > 100) return null;
-  return Math.round(n * 10) / 100;
+  return Math.round(n * 10) / 10;
 }
 
 // Out of 100, one decimal, so nothing stored is hidden.
-export const showOutOf100 = (score: number | null) => (score === null ? '--' : (score * 10).toFixed(1));
+export const showOutOf100 = (score: number | null) => (score === null ? '--' : score.toFixed(1));

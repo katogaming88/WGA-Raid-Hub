@@ -255,13 +255,13 @@ describe('Sidegrade and notes', () => {
 
 describe('scoring', () => {
   const saved = [
-    { player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 },
+    { player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 },
     { player_id: 12, recent_score: null, trend_score: null, best_score: null, performance_score: null }
   ];
 
   it("reads each raider's saved score, Recent being the one Suggest order uses", () => {
     expect(committedScores(PLAYERS, saved)).toEqual([
-      { playerId: 10, role: 'dps', recent: 8.41, trend: 7.9, best: 9.1, noData: false, usedTrend: false },
+      { playerId: 10, role: 'dps', recent: 84.1, trend: 79, best: 91, noData: false, usedTrend: false },
       { playerId: 11, role: 'healer', recent: null, trend: null, best: null, noData: true, usedTrend: false },
       { playerId: 12, role: 'dps', recent: null, trend: null, best: null, noData: true, usedTrend: false }
     ]);
@@ -274,31 +274,32 @@ describe('scoring', () => {
 
   it('marks a score as not committed only when it differs from the saved one', () => {
     const map = new Map([
-      [10, 8.41],
+      [10, 84.1],
       [12, null]
     ]);
     const dps = {
       playerId: 10,
       role: 'dps' as const,
-      recent: 8.41,
+      recent: 84.1,
       trend: null,
       best: null,
       noData: false,
       usedTrend: false
     };
     expect(pending(dps, map)).toBe(false);
-    expect(pending({ ...dps, recent: 8.5 }, map)).toBe(true);
-    expect(pending({ ...dps, playerId: 12, recent: 6 }, map)).toBe(true);
-    expect(pending({ ...dps, role: 'healer', recent: 6 }, map)).toBe(false);
+    expect(pending({ ...dps, recent: 85 }, map)).toBe(true);
+    expect(pending({ ...dps, playerId: 12, recent: 60 }, map)).toBe(true);
+    expect(pending({ ...dps, role: 'healer', recent: 60 }, map)).toBe(false);
   });
 
-  it('reads and shows scores out of 100, stored out of 10', () => {
-    expect(parseOutOf100('84.1')).toBe(8.41);
-    expect(parseOutOf100('100')).toBe(10);
+  it('reads and shows scores out of 100, as they are stored (#1554)', () => {
+    expect(parseOutOf100('84.1')).toBe(84.1);
+    expect(parseOutOf100('84.16')).toBe(84.2);
+    expect(parseOutOf100('100')).toBe(100);
     expect(parseOutOf100('101')).toBeNull();
     expect(parseOutOf100('')).toBeNull();
     expect(parseOutOf100('abc')).toBeNull();
-    expect(showOutOf100(8.41)).toBe('84.1');
+    expect(showOutOf100(84.1)).toBe('84.1');
     expect(showOutOf100(null)).toBe('--');
   });
 });
@@ -536,7 +537,7 @@ describe('editing an order', () => {
     expect(wasRank([10, 11, 12], 10, 1)).toEqual({ kind: 'down', rank: 1 });
     expect(wasRank([10, 11], 12, 2)).toEqual({ kind: 'new' });
     expect(wasRank([10, 11], 11, 1)).toBeNull();
-    expect([outOf100(8.4), outOf100(null)]).toEqual([84, null]);
+    expect([outOf100(84), outOf100(null)]).toEqual([84, null]);
   });
 });
 
@@ -577,7 +578,7 @@ const SUGGESTED = [
     player_id: 12,
     name_realm: 'Angryamazon-Wyrmrest Accord',
     role: 'Ranged',
-    weighted_total: 8.4,
+    weighted_total: 84,
     status_label: 'Has Champion',
     wishlist_status: 'bis'
   },
@@ -585,7 +586,7 @@ const SUGGESTED = [
     player_id: 10,
     name_realm: 'Katorrí-Stormrage',
     role: 'Ranged',
-    weighted_total: 7.9,
+    weighted_total: 79,
     status_label: '',
     wishlist_status: 'bis'
   }
@@ -943,9 +944,9 @@ describe('Loot priority page', () => {
             playerId: 10,
             name: 'Katorrí',
             role: 'dps',
-            recent: 9,
-            trend: 8,
-            best: 9.5,
+            recent: 90,
+            trend: 80,
+            best: 95,
             noData: false,
             usedTrend: false
           },
@@ -964,9 +965,9 @@ describe('Loot priority page', () => {
             playerId: 12,
             name: 'Angryamazon',
             role: 'dps',
-            recent: 6,
-            trend: 6,
-            best: 7,
+            recent: 60,
+            trend: 60,
+            best: 70,
             noData: false,
             usedTrend: true
           }
@@ -975,7 +976,7 @@ describe('Loot priority page', () => {
     }));
     const tables = {
       ...TABLES,
-      scoring: [{ player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 }]
+      scoring: [{ player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 }]
     };
     const user = userEvent.setup();
     const { client } = renderApp(`${PAGE}?tab=scoring`, handlers(tables, 'officer', { invoke }));
@@ -1019,19 +1020,19 @@ describe('Loot priority page', () => {
           team_id: 1,
           player_id: 10,
           season: 'MID2',
-          recent_score: 9,
-          trend_score: 8,
-          best_score: 9.5,
-          performance_score: 9
+          recent_score: 90,
+          trend_score: 80,
+          best_score: 95,
+          performance_score: 90
         },
         {
           team_id: 1,
           player_id: 12,
           season: 'MID2',
-          recent_score: 7.25,
-          trend_score: 6,
-          best_score: 7,
-          performance_score: 7.25
+          recent_score: 72.5,
+          trend_score: 60,
+          best_score: 70,
+          performance_score: 72.5
         }
       ],
       filters: []
@@ -1045,7 +1046,7 @@ describe('Loot priority page', () => {
   it('shows a guild officer the saved scores with nothing to change', async () => {
     const tables = {
       ...TABLES,
-      scoring: [{ player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 }]
+      scoring: [{ player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 }]
     };
     renderApp(`${PAGE}?tab=scoring`, handlers(tables, 'guild'));
     expect(await screen.findByRole('table', { name: 'Performance scores, out of 100' })).toHaveTextContent('84.1');
