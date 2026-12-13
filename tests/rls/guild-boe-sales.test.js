@@ -44,4 +44,18 @@ describe('the guild BoE sales switch', () => {
       expect(await boeSales(q)).toBe(true);
     });
   });
+
+  it("refuses WGA's Admin on another guild", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const other = (await q("insert into public.guilds (name, url_key) values ('Other', 'other-guild') returning id"))
+        .rows[0].id;
+      await expect(asUser(GUILD_OFFICER, 'select public.set_guild_boe_sales($1, false)', [other])).rejects.toThrow(
+        /Not authorized/
+      );
+      expect((await q('select boe_sales from public.guilds where id = $1', [other])).rows).toEqual([
+        { boe_sales: true }
+      ]);
+      expect(await audits(q)).toEqual([]);
+    });
+  });
 });

@@ -21,7 +21,8 @@ begin
   if p_on is null then
     raise exception 'Say whether the guild uses BoE sales';
   end if;
-  select g.boe_sales into v_was from public.guilds g where g.id = p_guild_id;
+  -- Locked, so two saves at once write one audit line, not two.
+  select g.boe_sales into v_was from public.guilds g where g.id = p_guild_id for update;
   if v_was is null then
     raise exception 'Not authorized';
   end if;
