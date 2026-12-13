@@ -102,7 +102,9 @@ export function ItemEditor({
       { season, itemId: item.itemId, track },
       {
         onSuccess: (rows) => {
-          if (rows.length === 0) {
+          // Nobody marked it BiS: with nothing unlocked to clear, say so and
+          // change nothing; otherwise the unlocked raiders come off (#1553).
+          if (rows.length === 0 && order.every((id) => locked.has(id))) {
             update({ note: 'Nobody has marked this item BiS.' });
             return;
           }
@@ -129,7 +131,7 @@ export function ItemEditor({
               ? [`${result.keptLocked} locked ${result.keptLocked === 1 ? 'spot' : 'spots'} kept`]
               : [])
           ];
-          let note = `Suggested order loaded: ${parts.length ? parts.join(', ') : 'no change from the saved order'}. Not saved yet.`;
+          let note = `${rows.length === 0 ? 'Nobody has marked this item BiS. ' : ''}Suggested order loaded: ${parts.length ? parts.join(', ') : 'no change from the saved order'}. Not saved yet.`;
           if (result.promoted) {
             note +=
               result.promoted.count === 0

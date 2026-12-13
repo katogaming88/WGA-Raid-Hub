@@ -30,7 +30,7 @@ async function withTxn(fn) {
 // test needs 'Myth' specifically, since the Hero item-ownership branch only
 // applies a multiplier when the player already has Champion loot -- none of
 // these fixtures do, so it stays a no-op and expected weighted_total math
-// stays simple (raw_score * wishlist multiplier only).
+// stays simple (raw_score only).
 const SEASON = 'wishlist-rank-test';
 
 // A second tier, for the cases that prove the wishlist CTE reads only the one
@@ -48,23 +48,8 @@ async function seedScoring(q, playerId, performance, attendance) {
   );
 }
 
-describe('generate_priority_order wishlist integration', () => {
-  it('a raider who tagged an item is a candidate', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'good', '${SEASON}')`
-      );
-
-      const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row).toBeTruthy();
-      expect(row.weighted_total).toBe('90.0');
-      expect(row.wishlist_status).toBe('good');
-    });
-  });
-
-  it('a raider tagged BiS gets the 1.0 multiplier', async () => {
+describe('generate_priority_order ranks only BiS (#1553)', () => {
+  it('a raider who marked an item BiS is a candidate, at full score', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedScoring(q, 2, 100, 100);
       await q(
@@ -77,239 +62,117 @@ describe('generate_priority_order wishlist integration', () => {
     });
   });
 
-  it('OK applies the 0.60 multiplier', async () => {
+  it('on an item with BiS and Sidegrade raiders, only the BiS raider is suggested', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'ok', '${SEASON}')`
-      );
-      const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row.weighted_total).toBe('60.0');
-      expect(row.wishlist_status).toBe('ok');
-    });
-  });
-
-  it('Catalyst Only applies the 0.75 multiplier', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'catalyst', '${SEASON}')`
-      );
-      const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row.weighted_total).toBe('75.0');
-      expect(row.wishlist_status).toBe('catalyst');
-    });
-  });
-
-  it('Pass excludes the raider from the suggested order entirely', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      // seed.sql's self_received_requests row 2 approves player 1 for item 1
-      // at Hero, which drops them from the list on its own; without this
-      // delete the case passes whatever the rule under test does.
-      await q('delete from public.self_received_requests where id = 2');
       await seedScoring(q, 1, 100, 100);
+      await seedScoring(q, 2, 10, 10);
       await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 1, 'pass', '${SEASON}')`
-      );
-      const res = await generate(asUser, 1);
-      expect(res.rows.find((r) => r.player_id === 1)).toBeFalsy();
-    });
-  });
-
-  it('a raider who never tagged anything is not a candidate', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      const res = await generate(asUser, 2);
-      expect(res.rows.find((r) => r.player_id === 2)).toBeFalsy();
-    });
-  });
-});
-
-// #623 (Finger/Trinket) and #673 (Weapon/Off Hand dual-wield) started
-// writing an explicit disambiguating slot on real-item item_preferences
-// rows -- generate_priority_order() previously only matched slot = null
-// rows, silently ignoring every status tagged on one of these rows
-// (including 'pass'). 20260810163045_priority_order_wishlist_slot_aware.sql
-// fixes this by matching on item_id alone and collapsing to the single best
-// status across all of a player's rows for that item_id.
-describe('generate_priority_order slot-aware wishlist matching (#623/#673 follow-up)', () => {
-  it('a status tagged on an explicit-slot row (e.g. Weapon) is no longer ignored', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'good', 'Weapon', '${SEASON}')`
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 2, 'ok', '${SEASON}'), (1, 2, 2, 'bis', '${SEASON}')`
       );
       const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row).toBeTruthy();
-      expect(row.weighted_total).toBe('90.0');
-      expect(row.wishlist_status).toBe('good');
+      expect(res.rows.map((r) => r.player_id)).toEqual([2]);
     });
   });
 
-  it("'pass' tagged on an explicit-slot row still excludes the raider", async () => {
-    await withTxn(async ({ q, asUser }) => {
-      // seed.sql's self_received_requests row 2 approves player 1 for item 1
-      // at Hero, which drops them from the list on its own; without this
-      // delete the case passes whatever the rule under test does.
-      await q('delete from public.self_received_requests where id = 2');
-      await seedScoring(q, 1, 100, 100);
-      // Pass on an explicit-slot row excludes them, same as the legacy
-      // slot=null case above.
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 1, 1, 'pass', 'Off Hand', '${SEASON}')`
-      );
-      const res = await generate(asUser, 1);
-      expect(res.rows.find((r) => r.player_id === 1)).toBeFalsy();
-    });
-  });
-
-  it('a dual-wielded one-hander tagged BiS in one hand and Pass in the other still counts the raider as BiS (best status wins)', async () => {
+  it('Pass excludes the raider', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedScoring(q, 2, 100, 100);
       await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'bis', 'Weapon', '${SEASON}')`
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'pass', '${SEASON}')`
       );
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'pass', 'Off Hand', '${SEASON}')`
-      );
-      const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row).toBeTruthy();
-      expect(row.weighted_total).toBe('100.0');
-      expect(row.wishlist_status).toBe('bis');
-    });
-  });
-
-  it('a raider who passed on every disambiguated row for an item is excluded', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'pass', 'Weapon', '${SEASON}')`
-      );
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'pass', 'Off Hand', '${SEASON}')`
-      );
-      const res = await generate(asUser, 2);
-      expect(res.rows.find((r) => r.player_id === 2)).toBeFalsy();
-    });
-  });
-
-  it('the better of two differing non-pass statuses (Good in one hand, OK in the other) wins', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'ok', 'Weapon', '${SEASON}')`
-      );
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'good', 'Off Hand', '${SEASON}')`
-      );
-      const res = await generate(asUser, 2);
-      const row = res.rows.find((r) => r.player_id === 2);
-      expect(row.weighted_total).toBe('90.0');
-      expect(row.wishlist_status).toBe('good');
-    });
-  });
-});
-
-// Wishlist status used to only apply as a MULTIPLIER on raw_score, so a
-// well-performing Good/OK/Catalyst raider could out-rank a lower-performing
-// BiS raider on a regular (non-tier-token) item -- reported live as
-// "Torbjorn (2nd Choice) ranked above Katorri (BiS) on Gebbo's Bottomless
-// Bag." 20260811122020_priority_order_raw_wishlist_status.sql generalized
-// tier tokens' existing bis_match_rank into a `wishlist_rank` hard sort
-// tier applied to every item: BiS > Good > OK/Catalyst (tied), checked
-// ahead of weighted_total, so score only breaks ties within a tier.
-describe('generate_priority_order wishlist status is a hard tier, not just a score multiplier', () => {
-  it('a lower-scored BiS raider still outranks a higher-scored Good raider', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      // seed.sql's self_received_requests row 2 approves player 1 for item 1
-      // at Hero, which drops them from the list on its own; without this
-      // delete the case passes whatever the rule under test does.
-      await q('delete from public.self_received_requests where id = 2');
-      await seedScoring(q, 1, 20, 20); // player 1: BiS, low score
-      await seedScoring(q, 2, 100, 100); // player 2: Good, high score
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 1, 'bis', '${SEASON}'), (1, 2, 1, 'good', '${SEASON}')`
-      );
-
-      const res = await generate(asUser, 1);
-      const order = res.rows.map((r) => r.player_id);
-      expect(order).toContain(1);
-      expect(order).toContain(2);
-      expect(order.indexOf(1)).toBeLessThan(order.indexOf(2));
-    });
-  });
-
-  it('OK and Catalyst tie for wishlist_rank -- a higher score wins between them', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 1, 50, 50);
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 2, 'ok', '${SEASON}')`
-      );
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'catalyst', '${SEASON}')`
-      );
-
-      const res = await generate(asUser, 2);
-      const order = res.rows.map((r) => r.player_id);
-      expect(order.indexOf(2)).toBeLessThan(order.indexOf(1));
-    });
-  });
-
-  it('a Good raider outranks an OK raider regardless of score', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 1, 10, 10);
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 2, 'good', '${SEASON}')`
-      );
-      await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'ok', '${SEASON}')`
-      );
-
-      const res = await generate(asUser, 2);
-      const order = res.rows.map((r) => r.player_id);
-      expect(order.indexOf(1)).toBeLessThan(order.indexOf(2));
-    });
-  });
-
-  // The candidate pool is one tier's picks (#936). The wishlist key carried the
-  // season from v3.154.6, so a raider holds a separate pick for the same item in
-  // each tier, and every row was reaching both the pool and the status.
-  it('a pick stamped with another tier makes nobody a candidate', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      await seedScoring(q, 2, 100, 100);
-      await q(
-        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'good', $1)",
-        [OTHER_SEASON]
-      );
-
       const res = await generate(asUser, 2);
       expect(res.rows).toHaveLength(0);
     });
   });
 
-  // The pool takes the strongest status across a raider's rows, so a BiS mark
-  // left in another tier used to outvote the pass they wrote for this one, and
-  // put them at the top of the order for an item they said they did not want.
-  it('a raider who passed this tier is not a candidate on a BiS mark left in another', async () => {
+  it('a raider who never marked anything is not a candidate', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedScoring(q, 2, 100, 100);
+      const res = await generate(asUser, 2);
+      expect(res.rows.find((r) => r.player_id === 2)).toBeFalsy();
+    });
+  });
+
+  it('2nd Choice and Catalyst Only are no longer marks', async () => {
+    await withTxn(async ({ q }) => {
+      for (const status of ['good', 'catalyst']) {
+        await q('savepoint s');
+        await expect(
+          q(
+            `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, $1, '${SEASON}')`,
+            [status]
+          )
+        ).rejects.toThrow(/item_preferences_status_check/);
+        await q('rollback to savepoint s');
+      }
+    });
+  });
+});
+
+// #623 (Finger/Trinket) and #673 (Weapon/Off Hand dual-wield): a mark on an
+// explicit-slot row counts, and the best mark across a raider's rows for the
+// item wins (20260810163045_priority_order_wishlist_slot_aware.sql).
+describe('generate_priority_order slot-aware wishlist matching (#623/#673 follow-up)', () => {
+  it('a BiS mark on an explicit-slot row (e.g. Weapon) counts', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedScoring(q, 2, 100, 100);
+      await q(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'bis', 'Weapon', '${SEASON}')`
+      );
+      const res = await generate(asUser, 2);
+      expect(res.rows.find((r) => r.player_id === 2)).toBeTruthy();
+    });
+  });
+
+  it('BiS in one hand and Pass in the other still counts the raider as BiS', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedScoring(q, 2, 100, 100);
+      await q(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'bis', 'Weapon', '${SEASON}'), (1, 2, 2, 'pass', 'Off Hand', '${SEASON}')`
+      );
+      const res = await generate(asUser, 2);
+      const row = res.rows.find((r) => r.player_id === 2);
+      expect(row.weighted_total).toBe('100.0');
+      expect(row.wishlist_status).toBe('bis');
+    });
+  });
+
+  it('Sidegrade in one hand and Pass in the other is not a candidate', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedScoring(q, 2, 100, 100);
+      await q(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, 2, 2, 'ok', 'Weapon', '${SEASON}'), (1, 2, 2, 'pass', 'Off Hand', '${SEASON}')`
+      );
+      const res = await generate(asUser, 2);
+      expect(res.rows).toHaveLength(0);
+    });
+  });
+});
+
+// The candidate pool is one season's picks (#936): a raider holds a separate
+// pick for the same item in each season.
+describe('generate_priority_order reads only the season it generates for', () => {
+  it('a BiS pick stamped with another season makes nobody a candidate', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await seedScoring(q, 2, 100, 100);
+      await q(
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 2, 'bis', $1)",
+        [OTHER_SEASON]
+      );
+      const res = await generate(asUser, 2);
+      expect(res.rows).toHaveLength(0);
+    });
+  });
+
+  it('a raider who passed this season is not a candidate on a BiS mark left in another', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedScoring(q, 1, 50, 50);
       await seedScoring(q, 2, 100, 100);
       await q(
-        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 1, 2, 'good', $1)",
-        [SEASON]
-      );
-      await q(
         `insert into public.item_preferences (team_id, player_id, item_id, status, season) values
-           (1, 2, 2, 'pass', $1), (1, 2, 2, 'bis', $2)`,
+           (1, 1, 2, 'bis', $1), (1, 2, 2, 'pass', $1), (1, 2, 2, 'bis', $2)`,
         [SEASON, OTHER_SEASON]
       );
-
       const res = await generate(asUser, 2);
       expect(res.rows.map((r) => r.player_id)).toEqual([1]);
     });

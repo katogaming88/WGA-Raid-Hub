@@ -832,6 +832,26 @@ describe('Loot priority page', () => {
     expect(within(order()).getAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('takes the unlocked raiders off when nobody marked the item BiS (#1553)', async () => {
+    const base = handlers(TABLES);
+    renderApp(`${PAGE}?item=1`, {
+      ...base,
+      rpc: (name, args) => (name === 'generate_priority_order' ? { data: [] } : base.rpc!(name, args))
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Lock Katorrí at #1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest order' }));
+    expect(
+      await screen.findByText(
+        'Nobody has marked this item BiS. Suggested order loaded: 2 removed, 1 locked spot kept. Not saved yet.',
+        { selector: '.priority-editor-note' }
+      )
+    ).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' })).getAllByRole(
+      'listitem'
+    );
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Katorrí')]);
+  });
+
   it('lists the items with a flagged #1 when nothing is picked, and marks them in the list', async () => {
     const tables = {
       ...TABLES,

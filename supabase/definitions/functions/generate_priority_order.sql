@@ -60,10 +60,8 @@ begin
       (array_agg(ip.status order by
         case ip.status
           when 'bis' then 1
-          when 'good' then 2
-          when 'catalyst' then 3
-          when 'ok' then 4
-          when 'pass' then 5
+          when 'ok' then 2
+          when 'pass' then 3
         end
       ))[1] as status
     from public.item_preferences ip
@@ -74,8 +72,10 @@ begin
       and ip.season = p_season
     group by ip.player_id
   ),
+  -- Only a BiS mark is ranked (#1553). Sidegrade is shown to officers and
+  -- carried in the export unranked, never given a number.
   candidates as (
-    select player_id from wishlist where status <> 'pass'
+    select player_id from wishlist where status = 'bis'
   ),
   -- wow_item_id space, not items.id (20260913004747). Null entries drop out
   -- on their own: an IN-list containing only null matches nothing. The
@@ -231,23 +231,6 @@ begin
       -- trial, 3 = bench (2 was rotator, retired by #1352). Bench wins when
       -- both flags are somehow set.
       case when is_bench then 3 when is_trial then 1 else 0 end as status_tier,
-      -- Wishlist status as a hard sort tier, not just a score multiplier --
-      -- BiS always outranks Good, which always outranks OK/Catalyst (tied),
-      -- regardless of raw_score. Tier tokens keep their existing binary
-      -- split (0 = keeping it, 1 = any sidegrade tag) since tier_rank is a
-      -- stronger, more specific signal there than a 3-way wishlist split
-      -- would add.
-      case
-        when is_tier_token then
-          case
-            when wishlist_status = 'bis' then 0
-            else 1
-          end
-        when wishlist_status = 'bis' then 0
-        when wishlist_status = 'good' then 1
-        when wishlist_status in ('ok', 'catalyst') then 2
-        else 0
-      end as wishlist_rank,
       case
         when not is_tier_token then 0
         else case coalesce(tier_pieces_equipped, 0)
@@ -278,7 +261,6 @@ begin
       role,
       raw_score,
       status_tier,
-      wishlist_rank,
       tier_rank,
       avg_existing_rank,
       wishlist_status,
@@ -295,15 +277,6 @@ begin
       -- (how well is this slot already covered, and can they improve it
       -- themselves) does not change with the track being handed out.
       * case slot_track_rank when 3 then 0.92 when 2 then 0.96 else 1.0 end
-      -- Wishlist multiplier (#515): 'bis' stays at 1.0. 'pass' never reaches
-      -- here -- already excluded by the candidates CTE above.
-      * case wishlist_status
-          when 'bis' then 1.0
-          when 'good' then 0.90
-          when 'ok' then 0.60
-          when 'catalyst' then 0.75
-          else 1.0
-        end
       ) as final_mult,
       (case
         when is_bench then 'Bench'
@@ -350,7 +323,6 @@ begin
   from multiplied
   order by
     status_tier asc,
-    wishlist_rank asc,
     tier_rank asc,
     avg_existing_rank desc nulls first,
     coalesce(case when raw_score is not null then round(raw_score * final_mult, 1) end, -1) desc;

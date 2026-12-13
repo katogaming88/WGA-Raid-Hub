@@ -113,14 +113,14 @@ if (_hadExplicitTeam) {
 var _teamCfg = TEAMS[_teamParam] || TEAMS.phoenix;
 var TEAM_SLUG = _teamParam in TEAMS ? _teamParam : 'phoenix';
 var TEAM_NAME = _teamCfg.name;
-var VERSION = '3.372.1';
+var VERSION = '3.373.0';
 
 // The newest migration stamp in the repo at stamp time, written by
 // `npm run stamp` (#967). It is what the deployed code expects the database to
 // have applied, and #970 compares it against app_version() at boot: Pages
 // deploys the moment a PR merges while `supabase db push` is a separate step,
 // so there is a window where the site is ahead of the schema.
-var REQUIRED_SCHEMA = '20261212230652';
+var REQUIRED_SCHEMA = '20261213100616';
 
 // Single source of truth for the top nav's item list/order/labels, shared by
 // index.html (public, JS-driven showView() buttons) and officer.html (a
@@ -4524,9 +4524,7 @@ function bisDisplaySortKey(entry, itemSlots) {
 // also built specifically to be usable from either page.
 var PROFILE_WISHLIST_STATUS_LABELS = [
   { value: 'bis', label: 'BiS', color: 'var(--gold)', rgb: '214,163,68' },
-  { value: 'good', label: '2nd Choice', color: 'var(--heal)', rgb: '61,220,132' },
   { value: 'ok', label: 'Sidegrade', color: 'var(--tank)', rgb: '74,158,255' },
-  { value: 'catalyst', label: 'Catalyst Only', color: 'var(--ranged)', rgb: '191,140,255' },
   { value: 'pass', label: 'Pass', color: 'var(--melee)', rgb: '255,124,92' }
 ];
 
@@ -7470,7 +7468,7 @@ function renderProfile(firstName, backTo, container) {
 
   var bisTabIntroHTML =
     backTo !== 'officer'
-      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Good, OK, Catalyst Only, or Pass.</p>'
+      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Sidegrade or Pass.</p>'
       : '';
 
   var bisSectionHTML = featureEnabled('bis')

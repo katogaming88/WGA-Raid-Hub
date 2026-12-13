@@ -353,7 +353,7 @@ describe('Wishlist (current site), the season it is on', () => {
 });
 
 describe('Wishlist (current site), marking a new BiS pick', () => {
-  it('saves the pick and keeps the ring it replaces as 2nd Choice', async () => {
+  it('saves the pick and keeps the ring it replaces as Sidegrade', async () => {
     const opened = await openWishlist();
     try {
       await showEditor(opened.page);
@@ -372,7 +372,7 @@ describe('Wishlist (current site), marking a new BiS pick', () => {
               w.method === 'PATCH' &&
               w.query.item_id === 'eq.1008' &&
               w.query.slot === 'eq.Finger 1' &&
-              w.body.status === 'good'
+              w.body.status === 'ok'
           )
         )
         .toBe(true);

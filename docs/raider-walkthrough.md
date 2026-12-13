@@ -43,7 +43,7 @@ Reference notes for walking a raider through the site -- not published to raider
 - **Items Received** -- how many items they've gotten this tier; click to expand the full list with slot and difficulty
 - **BiS List** -- one item per slot, whatever the raider has tagged **BiS** in their own Wishlist. Their submitted BiS source is shown here too, but only as a reference link -- it doesn't drive this list
 - **Loot Priority** -- every item on their BiS list with their current priority rank, which slot it is, and which boss drops it
-- **My Wishlist** -- only shown to the raider viewing their own profile; per-slot cards where they tag every item they'd want (BiS/Good/OK/Catalyst Only/Pass), not just their one BiS pick -- see "Fill out their Wishlist" below
+- **My Wishlist** -- only shown to the raider viewing their own profile; per-slot cards where they tag every item they'd want (BiS/Sidegrade/Pass), not just their one BiS pick -- see "Fill out their Wishlist" below
 - **M+ Exclusion** -- shows Excluded/Rejected status if they've ever requested one, or the request button if exclusions are open
 - **Your Stream** -- only shown to the raider viewing their own profile; lets them link a Twitch channel
 - **Backup Tank / Backup Healer badges** -- shown publicly on the profile if an officer has flagged them as either; purely an officer-set designation, nothing for the raider to do here
@@ -84,12 +84,12 @@ Reference notes for walking a raider through the site -- not published to raider
 - Officers review and approve or reject it; a rejected request can be re-submitted
 
 ### Fill out their Wishlist
-- **My Wishlist** on their own profile lets them tag a status (BiS, Good, OK, Catalyst Only, Pass) plus an optional note for every item in each gear slot, not just one BiS pick per slot -- collapsible cards per slot, dot summary shows tagged items without expanding
-- Tagging something BiS there also updates their BiS List; only one item per slot can be BiS at a time -- tagging a new one auto-demotes the previous BiS pick in that slot to Good
+- **My Wishlist** on their own profile lets them tag a mark (BiS, Sidegrade, Pass) plus an optional note for every item in each gear slot, not just one BiS pick per slot -- collapsible cards per slot, dot summary shows tagged items without expanding
+- Tagging something BiS there also updates their BiS List; only one item per slot can be BiS at a time -- tagging a new one auto-demotes the previous BiS pick in that slot to Sidegrade
 - **Other Sources -- BiS Not From Raid (M+ / Crafted)** card covers slots whose real BiS comes from outside raid drops
 - A completeness counter shows how many required slots are tagged (or already covered by the officer's BiS pick); a **Show all seasons** checkbox lifts the current-tier-only item filter
 - Read-only whenever wishlist editing is closed -- unless an officer has flipped their personal "Allow Wishlist Edit" toggle (their profile, officer view), same per-raider exception BiS Submissions already has via "Allow BiS Submit"
-- Raiders who swap specs regularly in raid, per boss fight (e.g. a warlock alternating Aff/Demo/Destro; Frost/Unholy DK; Devastation/Augmentation Evoker; any pure-DPS class): only one item per slot can be BiS, even if a different item is genuinely BiS for another spec they play. In-app help tip tells them to tag their most-played spec's item BiS, tag the other spec's item with whichever tier actually fits (Good/OK/Catalyst Only), and use the Note field to say it's really BiS for that spec -- officers can see wishlist notes via BiS Manager > Priority > Notes (see [officer-walkthrough.md](officer-walkthrough.md)). Doesn't apply to an off-spec only played outside raid or in a different role (e.g. an Elemental Shaman tagging a Restoration item) -- only specs actually swapped between mid-raid that share the same role and primary stat
+- Raiders who swap specs regularly in raid, per boss fight (e.g. a warlock alternating Aff/Demo/Destro; Frost/Unholy DK; Devastation/Augmentation Evoker; any pure-DPS class): only one item per slot can be BiS, even if a different item is genuinely BiS for another spec they play. In-app help tip tells them to tag their most-played spec's item BiS, tag the other spec's item Sidegrade, and use the Note field to say it's really BiS for that spec -- officers can see wishlist notes via BiS Manager > Priority > Notes (see [officer-walkthrough.md](officer-walkthrough.md)). Doesn't apply to an off-spec only played outside raid or in a different role (e.g. an Elemental Shaman tagging a Restoration item) -- only specs actually swapped between mid-raid that share the same role and primary stat
 
 ### Link their Twitch stream
 - From the **Your Stream** section on their own profile, enter their Twitch channel name and an optional schedule note, then Save

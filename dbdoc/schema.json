@@ -4065,7 +4065,7 @@
         {
           "name": "item_preferences_status_check",
           "type": "CHECK",
-          "def": "CHECK ((status = ANY (ARRAY['bis'::text, 'good'::text, 'ok'::text, 'catalyst'::text, 'pass'::text])))",
+          "def": "CHECK ((status = ANY (ARRAY['bis'::text, 'ok'::text, 'pass'::text])))",
           "table": "public.item_preferences",
           "referenced_table": "",
           "columns": [
@@ -10107,7 +10107,7 @@
         {
           "name": "signup_item_preferences_status_check",
           "type": "CHECK",
-          "def": "CHECK ((status = ANY (ARRAY['bis'::text, 'good'::text, 'ok'::text, 'catalyst'::text, 'pass'::text])))",
+          "def": "CHECK ((status = ANY (ARRAY['bis'::text, 'ok'::text, 'pass'::text])))",
           "table": "public.signup_item_preferences",
           "referenced_table": "",
           "columns": [

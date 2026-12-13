@@ -103,7 +103,7 @@ describe('bis_demand_vs_awards counts one season at a time (#1268)', () => {
       const raidDrop = await item(q);
       const dungeonDrop = await item(q, 'dungeon');
       await want(q, archived, raidDrop, 'MID2');
-      await want(q, active, raidDrop, 'MID2', 'good');
+      await want(q, active, raidDrop, 'MID2', 'ok');
       await want(q, active, dungeonDrop, 'MID2');
       expect(await rowsFor(q, raidDrop)).toEqual([]);
       expect(await rowsFor(q, dungeonDrop)).toEqual([]);
