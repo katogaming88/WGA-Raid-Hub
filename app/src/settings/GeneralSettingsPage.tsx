@@ -302,9 +302,6 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
   );
 }
 
-// #1932: which RSVP answers raiders can pick on the Calendar, in the Discord
-// signup sheet and from the bot. Present (Attending on an optional night) and
-// Absent are always offered, so a raider can always say whether they are coming.
 // #2021: the parts of the site the team uses. One switched off leaves the
 // menu, Home and profiles, and its pages say the team doesn't use them.
 function FeaturesCard({ teamId, saved }: { teamId: number; saved: Features }) {
@@ -359,6 +356,9 @@ function FeaturesCard({ teamId, saved }: { teamId: number; saved: Features }) {
   );
 }
 
+// #1932: which RSVP answers raiders can pick on the Calendar, in the Discord
+// signup sheet and from the bot. Present (Attending on an optional night) and
+// Absent are always offered, so a raider can always say whether they are coming.
 function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
   const { announce } = useStatus();
   const team = useTeam();

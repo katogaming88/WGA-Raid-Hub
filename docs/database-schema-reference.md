@@ -434,7 +434,7 @@ Key-value config blob per team. One row per team.
 | `config`  | jsonb | Freeform settings (loot rules, scoring weights, display preferences, etc.) |
 | `updated_at` | timestamptz | Auto-set on every UPDATE via trigger                            |
 
-`config.features` holds the team's switches (#2021), one boolean per part of the site; a missing key is on. The new app reads `loot`, `attendance`, `bench`, `requests` and `mplus`; the current site also reads `priority`, `bis`, `scoring`, `fairness` and `boe`. With `attendance` false, no attendance row is written or changed for the team (the `attendance_skip_when_off` trigger), except a move to another character (`player_id` alone). This replaced `teams.attendance_and_loot` (#2001).
+`config.features` holds the team's switches (#2021), one boolean per part of the site; a missing key is on. The new app reads `loot`, `attendance`, `bench`, `requests` and `mplus`; the current site also reads `priority`, `bis`, `scoring`, `fairness` and `boe`. With `attendance` false, no attendance row is written or changed for the team (the `attendance_skip_when_off` trigger), except a move to another character (`player_id` alone); deleting one still works. This replaced `teams.attendance_and_loot` (#2001).
 
 The guild's own BoE sales page is switched by `guilds.boe_sales` (default true), saved by `set_guild_boe_sales()` for the guild permission `edit_boe_settings` (#2021).
 

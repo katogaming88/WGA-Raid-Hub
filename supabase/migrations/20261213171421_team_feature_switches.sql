@@ -22,7 +22,7 @@ update public.team_settings s
    and not t.attendance_and_loot;
 
 -- With the Attendance switch off, no attendance row is written or changed for
--- the team, by any path, as before. A row written before it was turned off
+-- the team, by any path, as before (deleting one still works). A row written before it was turned off
 -- stays as it was, except that it may move to another character: an approved
 -- main swap and add_signup_to_roster() carry a raider's nights over by
 -- changing player_id alone. Immolation has old nights and the switch off, so
