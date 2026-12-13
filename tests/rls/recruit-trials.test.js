@@ -316,6 +316,18 @@ describe('recruit trials', () => {
       await expect(asUser(OFFICER_T1, 'select public.start_recruit_trial($1)', [id])).rejects.toThrow(
         "someone else's character"
       );
+      // Still refused once the character is no longer on the applicant's
+      // account, so it goes in with no membership (fresh-agent review on PR
+      // #2136: the insert borrows the archived row's owner).
+      await q('delete from public.characters where blizzard_id = 990101');
+      await expect(asUser(OFFICER_T1, 'select public.start_recruit_trial($1)', [id])).rejects.toThrow(
+        "someone else's character"
+      );
+      await q(
+        `insert into public.characters (person_id, blizzard_id, name, realm, realm_slug, class_name, spec_name, level, item_level)
+         values ($1, 990101, 'Katorrí', 'Stormrage', 'stormrage', 'Warlock', 'Demonology', 90, 720)`,
+        [await personOf(q, APPLICANT)]
+      );
       expect((await app(q, id)).status).toBe('waiting_on_officers');
 
       // Taken off the roster by hand during the trial: not Joined, but Not

@@ -30,6 +30,9 @@ export type PlayerRow = {
   tier_pieces_synced_at?: string | null;
   join_date?: string | null;
   team_member_id?: number | null;
+  // The unclaimed Member carrying this character while nobody has claimed it
+  // (#1485); null once it has a membership.
+  name_id?: number | null;
   classes_specs: { class: string; spec: string; role: string | null } | null;
 };
 
@@ -177,12 +180,30 @@ function claimedNameByMember(names: NameRow[]): Map<number, { id: number; label:
   return map;
 }
 
+// A character's Name: its membership's claimed one, or the unclaimed Member
+// carrying it while nobody has claimed it (#1485).
+function nameOfPlayer(names: NameRow[]): (p: PlayerRow) => { id: number; label: string } | undefined {
+  const claimed = claimedNameByMember(names);
+  const byId = new Map(names.map((n) => [n.id, { id: n.id, label: n.label }]));
+  return (p) =>
+    p.team_member_id != null ? claimed.get(p.team_member_id) : p.name_id != null ? byId.get(p.name_id) : undefined;
+}
+
+// Unclaimed Members that carry a character: that character's row shows them,
+// so they get no row of their own (#1485).
+function carried(players: PlayerRow[]): Set<number> {
+  return new Set(players.map((p) => p.name_id).filter((id): id is number => id != null));
+}
+
 // Bare Names with no role guess (#1355): nothing places them on the roster,
 // so the page lists them as plain rows with no group of their own, only in
 // the unfiltered Everyone view. Sorted by label, like every other grouping.
 // A bare Name with a role folds into that role's group in toRoster() instead.
-export function bareNames(names: NameRow[]): NameRow[] {
-  return names.filter((n) => n.team_member_id === null && !n.role).sort((a, b) => a.label.localeCompare(b.label));
+export function bareNames(names: NameRow[], players: PlayerRow[] = []): NameRow[] {
+  const withCharacter = carried(players);
+  return names
+    .filter((n) => n.team_member_id === null && !n.role && !withCharacter.has(n.id))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 // Claimed Names whose membership is current and has no character on the
@@ -211,12 +232,12 @@ export type NoSpecRow = {
 };
 
 export function noSpecRows(players: PlayerRow[], names: NameRow[] = []): NoSpecRow[] {
-  const claimed = claimedNameByMember(names);
+  const nameOf = nameOfPlayer(names);
   return players
     .filter((p) => p.name_realm.trim() && !isRole(p.classes_specs?.role))
     .map((p) => {
       const character = firstName(p.name_realm);
-      const claim = p.team_member_id != null ? claimed.get(p.team_member_id) : undefined;
+      const claim = nameOf(p);
       return {
         playerId: p.id,
         name: claim?.label ?? (p.nickname?.trim() || character),
@@ -236,13 +257,14 @@ export function toRoster(players: PlayerRow[], gear: GearRow[], names: NameRow[]
     rows.push(row);
     gearByPlayer.set(row.player_id, rows);
   }
-  const claimed = claimedNameByMember(names);
+  const nameOf = nameOfPlayer(names);
+  const withCharacter = carried(players);
   const raiders: Raider[] = [];
   for (const p of players) {
     const role = p.classes_specs?.role;
     if (!p.name_realm.trim() || !isRole(role)) continue;
     const character = firstName(p.name_realm);
-    const claim = p.team_member_id != null ? claimed.get(p.team_member_id) : undefined;
+    const claim = nameOf(p);
     const name = claim?.label ?? (p.nickname?.trim() || character);
     const statuses: Status[] = [];
     if (p.is_trial) statuses.push('Trial');
@@ -266,7 +288,7 @@ export function toRoster(players: PlayerRow[], gear: GearRow[], names: NameRow[]
   // A bare Name an officer gave a role guess: no character, so it takes its
   // role's group directly rather than waiting for one (#1355).
   for (const n of names) {
-    if (n.team_member_id !== null || !isRole(n.role)) continue;
+    if (n.team_member_id !== null || !isRole(n.role) || withCharacter.has(n.id)) continue;
     raiders.push({
       key: `name-${n.id}`,
       playerId: null,

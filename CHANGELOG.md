@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.372.0] - 2026-12-12
+
+### Backend
+
+- Every character on a roster now belongs to a Member (#1485). A character nobody has claimed sits under an unclaimed Member named after it (`players.name_id`). Whoever claims that Member, or is assigned it, gets the character with its attendance and loot history. A raider who claims the character itself gets its Member too. Today's unclaimed characters (most of Immolation's roster, and the Sandbox's fake raiders) get theirs in the migration. Any made later on the current site get one as they are made. A Member that still carries a character can't be deleted.
+
+### Project
+
+- New app: on the Roster, a character nobody has claimed shows its unclaimed Member's name with the usual menu (Claim, and for officers Edit and Assign). Delete is hidden until the character comes off the roster (#1485).
+
 ## [3.371.1] - 2026-12-11
 
 ### Project

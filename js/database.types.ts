@@ -2191,6 +2191,7 @@ export type Database = {
           join_date: string | null
           m_plus_excluded: boolean
           m_plus_note: string | null
+          name_id: number | null
           name_realm: string
           name_realm_key: string | null
           nickname: string | null
@@ -2217,6 +2218,7 @@ export type Database = {
           join_date?: string | null
           m_plus_excluded?: boolean
           m_plus_note?: string | null
+          name_id?: number | null
           name_realm: string
           name_realm_key?: string | null
           nickname?: string | null
@@ -2243,6 +2245,7 @@ export type Database = {
           join_date?: string | null
           m_plus_excluded?: boolean
           m_plus_note?: string | null
+          name_id?: number | null
           name_realm?: string
           name_realm_key?: string | null
           nickname?: string | null
@@ -2268,6 +2271,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "classes_specs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "players_name_id_fkey"
+            columns: ["name_id", "team_id"]
+            isOneToOne: false
+            referencedRelation: "names"
+            referencedColumns: ["id", "team_id"]
           },
           {
             foreignKeyName: "players_team_id_fkey"
@@ -7296,6 +7306,10 @@ export type Database = {
         Returns: number
       }
       format_boe_gold: { Args: { n: number }; Returns: string }
+      free_name_label: {
+        Args: { p_name_realm: string; p_team_id: number }
+        Returns: string
+      }
       from_mythic_kill: {
         Args: { l: Database["public"]["Tables"]["rclc_loot"]["Row"] }
         Returns: boolean

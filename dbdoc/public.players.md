@@ -5,7 +5,7 @@
 | Name | Type | Default | Nullable | Extra Definition | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | ---------------- | -------- | ------- | ------- |
 | id | integer | nextval('players_id_seq'::regclass) | false |  | [public.attendance](public.attendance.md) [public.bis_requests](public.bis_requests.md) [public.rclc_loot](public.rclc_loot.md) [public.mplus_exclusion_requests](public.mplus_exclusion_requests.md) [public.player_wcl_season_perf](public.player_wcl_season_perf.md) [public.priority_order](public.priority_order.md) [public.scoring](public.scoring.md) [public.season_signups](public.season_signups.md) [public.self_received_requests](public.self_received_requests.md) [public.streamers](public.streamers.md) [public.notifications](public.notifications.md) [public.item_preferences](public.item_preferences.md) [public.boe_items](public.boe_items.md) [public.priority_conflict_dismissals](public.priority_conflict_dismissals.md) [public.player_equipped_gear](public.player_equipped_gear.md) [public.priority_stale_dismissals](public.priority_stale_dismissals.md) [public.raid_rsvps](public.raid_rsvps.md) [public.raid_rsvp_reminders_sent](public.raid_rsvp_reminders_sent.md) [public.player_officer_notes](public.player_officer_notes.md) [public.main_swap_requests](public.main_swap_requests.md) [public.boss_groups](public.boss_groups.md) [public.raid_night_lineups](public.raid_night_lineups.md) [public.raid_night_participation](public.raid_night_participation.md) [public.removal_reasons](public.removal_reasons.md) [public.recruit_applications](public.recruit_applications.md) [public.team_raider_order](public.team_raider_order.md) [public.character_sims](public.character_sims.md) [public.mplus_groups](public.mplus_groups.md) [public.mplus_group_members](public.mplus_group_members.md) |  |  |
-| team_id | integer |  | false |  |  | [public.teams](public.teams.md) |  |
+| team_id | integer |  | false |  |  | [public.teams](public.teams.md) [public.names](public.names.md) |  |
 | name_realm | text |  | false |  |  |  |  |
 | class_spec_id | integer |  | true |  |  | [public.classes_specs](public.classes_specs.md) |  |
 | is_trial | boolean | false | false |  |  |  |  |
@@ -28,11 +28,14 @@
 | bis_link_updated_at | timestamp with time zone |  | true |  |  |  |  |
 | url_code | text | new_url_code() | false |  |  |  | The player's code in an address (/players/\<code\>, #1114). Random, unique site-wide, and fixed once issued so shared links keep working. |
 | name_realm_key | text |  | true | GENERATED ALWAYS AS lower(replace(name_realm, ' '::text, ''::text)) STORED |  |  | name_realm in lower case with spaces removed, so "Fxd-Area 52" and "fxd-Area52" are one character (#941). Unique per team. |
+| name_id | integer |  | true |  |  | [public.names](public.names.md) | The unclaimed Member (bare names row) carrying this character while nobody has claimed it (#1485). Set by players_unclaimed_get_member, which makes the Member when an active character has neither a membership nor a Member; cleared once team_member_id is set. Claiming or being assigned the Member hands its characters to that membership (names_hand_over_characters); claiming the character hands over the Member (players_claim_takes_member). |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| players_active_character_has_member | CHECK | CHECK (((archived_at IS NOT NULL) OR (team_member_id IS NOT NULL) OR (name_id IS NOT NULL))) |
+| players_member_or_name | CHECK | CHECK (((team_member_id IS NULL) OR (name_id IS NULL))) |
 | players_tier_pieces_equipped_range | CHECK | CHECK (((tier_pieces_equipped IS NULL) OR ((tier_pieces_equipped >= 0) AND (tier_pieces_equipped <= 5)))) |
 | players_url_code_format | CHECK | CHECK ((url_code ~ '^[a-z0-9]{8}$'::text)) |
 | players_class_spec_id_fkey | FOREIGN KEY | FOREIGN KEY (class_spec_id) REFERENCES classes_specs(id) ON UPDATE CASCADE |
@@ -42,6 +45,7 @@
 | players_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | players_bonus_roll_encounter_id_fkey | FOREIGN KEY | FOREIGN KEY (bonus_roll_encounter_id) REFERENCES raid_encounters(id) ON DELETE SET NULL |
 | players_url_code_key | UNIQUE | UNIQUE (url_code) |
+| players_name_id_fkey | FOREIGN KEY | FOREIGN KEY (name_id, team_id) REFERENCES names(id, team_id) ON DELETE SET NULL (name_id) |
 
 ## Indexes
 
@@ -52,6 +56,7 @@
 | players_url_code_key | CREATE UNIQUE INDEX players_url_code_key ON public.players USING btree (url_code) |
 | players_team_id_name_realm_key_key | CREATE UNIQUE INDEX players_team_id_name_realm_key_key ON public.players USING btree (team_id, name_realm_key) |
 | players_team_member_id_idx | CREATE INDEX players_team_member_id_idx ON public.players USING btree (team_member_id) |
+| players_name_id_idx | CREATE INDEX players_name_id_idx ON public.players USING btree (name_id) WHERE (name_id IS NOT NULL) |
 
 ## Triggers
 
@@ -67,6 +72,9 @@
 | players_archived_at_through_functions | CREATE TRIGGER players_archived_at_through_functions BEFORE UPDATE OF archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION players_archived_at_through_functions() |
 | players_clear_lineup_alts | CREATE TRIGGER players_clear_lineup_alts AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW EXECUTE FUNCTION clear_lineup_alts_for_player() |
 | trg_players_viserio | CREATE TRIGGER trg_players_viserio AFTER INSERT OR DELETE OR UPDATE OF name_realm, class_spec_id, team_member_id, nickname, is_trial, archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
+| players_unclaimed_get_member | CREATE TRIGGER players_unclaimed_get_member BEFORE INSERT OR UPDATE ON public.players FOR EACH ROW EXECUTE FUNCTION players_unclaimed_get_member() |
+| players_claim_takes_member | CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL) AND (new.team_id = old.team_id))) EXECUTE FUNCTION players_claim_takes_member() |
+| players_archive_drops_member | CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member() |
 
 ## Relations
 
@@ -104,6 +112,7 @@ erDiagram
 "public.mplus_groups" }o--|| "public.players" : "FOREIGN KEY (leader_player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.mplus_group_members" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.players" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.players" }o--|| "public.names" : "FOREIGN KEY (name_id, team_id) REFERENCES names(id, team_id) ON DELETE SET NULL (name_id)"
 "public.players" }o--o| "public.classes_specs" : "FOREIGN KEY (class_spec_id) REFERENCES classes_specs(id) ON UPDATE CASCADE"
 "public.players" }o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.players" }o--o| "public.raid_encounters" : "FOREIGN KEY (bonus_roll_encounter_id) REFERENCES raid_encounters(id) ON DELETE SET NULL"
@@ -133,6 +142,7 @@ erDiagram
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.attendance" {
   integer id
@@ -529,6 +539,14 @@ erDiagram
   text ingame_guild_name
   boolean open_roster
   boolean attendance_and_loot
+}
+"public.names" {
+  integer id
+  integer team_id FK
+  text label
+  integer team_member_id FK
+  text role
+  timestamp_with_time_zone created_at
 }
 "public.classes_specs" {
   integer id

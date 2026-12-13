@@ -270,7 +270,7 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
   const namesQuery = useNames(team.id);
   const names = namesQuery.data ?? [];
   const groups = toRoster(players, gear, names);
-  const unclaimed = bareNames(names);
+  const unclaimed = bareNames(names, players);
   const season = useCurrentSeason(team.id);
   // Items include loot on each raider's earlier characters (Kat, 2026-09-15).
   const officerData = bothQueries(
@@ -824,6 +824,7 @@ function RosterRow({
                     label={raider.name}
                     role={raider.role}
                     teamMemberId={raider.teamMemberId ?? null}
+                    hasCharacter={raider.playerId !== null}
                   />
                 )}
                 {/* Officers: one click to this player's settings, never buried in
@@ -969,6 +970,7 @@ function NoSpecRowView({
                     label={row.name}
                     role={NO_ROLE_GUESS}
                     teamMemberId={row.teamMemberId}
+                    hasCharacter
                   />
                 )}
                 {officer && <SettingsRowButton playerId={row.playerId} name={row.name} />}

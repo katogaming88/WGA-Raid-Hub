@@ -31,7 +31,8 @@ export function NameRowActions({
   label,
   role,
   teamMemberId,
-  canAdd = false
+  canAdd = false,
+  hasCharacter = false
 }: {
   teamId: number;
   officer: boolean;
@@ -43,6 +44,9 @@ export function NameRowActions({
   teamMemberId: number | null;
   // The claimer's own name-only row: "+ Add" opens the Battle.net picker (#1464).
   canAdd?: boolean;
+  // A character's row. An unclaimed Member carrying one can't be deleted
+  // (Kat, 2026-12-12, #1485): the character comes off the roster first.
+  hasCharacter?: boolean;
 }) {
   const { user } = useSession();
   const { announce } = useStatus();
@@ -92,7 +96,7 @@ export function NameRowActions({
       });
     }
   }
-  if (officer && (teamMemberId !== null || nameId !== null)) {
+  if (officer && (teamMemberId !== null || (nameId !== null && !hasCharacter))) {
     menuActions.push({
       label: teamMemberId !== null ? 'Archive Member' : 'Delete Member',
       onSelect: () => {

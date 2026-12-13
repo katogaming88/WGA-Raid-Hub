@@ -4814,3 +4814,47 @@ Shipped: `20261211151922_viserio_lineup_setups.sql`, with the `viserio` Edge Fun
 - Bosses are matched by name (accents, case and punctuation dropped). A skipped boss gets an empty list, so one dropped since the last send keeps no old players. A boss Viserio's setup doesn't have is listed back to the officer, and the rest still go.
 - Nothing else is kept from Viserio. The send writes the setup's id and an audit row ('Viserio Lineup Sent'). A refusal shows beside the button and never touches the saved lineup.
 - A 429, or a 503 with a Retry-After, sets the team's wait (`viserio_block()`), shared with the roster send. A lineup send doesn't take the roster's claim: the two write different things in Viserio.
+
+## #1485 -- Every character on a roster belongs to a Member
+
+Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
+
+**Why.** The current site lets an officer add a character nobody has claimed (`players.team_member_id` null). Immolation built most of its roster that way, and the Sandbox's 20 fake raiders are made the same way. The new site is built around Members (#1355), and on its Roster such a character had no "..." menu, so nobody could claim, assign or remove it.
+
+**The shape.** `players.name_id` points at an unclaimed Member (a bare `names` row) carrying the character. The foreign key is on `(name_id, team_id)`, against a new `names (id, team_id)` unique key, so a character can only sit under a Member of its own team. `name_id` counts only while the character is unclaimed. Once `team_member_id` is set, the membership owns the character and `name_id` is cleared. Two checks hold the rule. `players_active_character_has_member`: an active character has a membership or a Member. `players_member_or_name`: never both. An archived character is exempt. When an unclaimed Member's last active character is archived, the Member is deleted (`players_archive_drops_member`; Kat, 2026-12-13, after the fresh-agent review found anyone could otherwise claim it and take the archived character's history). Re-adding the character makes a new Member, by the same name when it is free.
+
+**Decided with Kat (2026-10-07, 2026-12-12):**
+- Whoever claims or is assigned the Member gets its characters, archived ones included, so attendance and loot history come along (`names_hand_over_characters`).
+- A raider who claims the character itself (Battle.net import, or Claim on the current site) gets its Member too, which brings any other character under it. If they already hold a Member on that team, the old Member's other characters, archived ones too, are the same person's, so they go to that membership as well, and the emptied Member is deleted (`players_claim_takes_member`).
+- A Member carrying an active character can't be deleted (`names_keep_carrying_member`), and the new Roster hides Delete on it. The officer removes the character from the roster first. Deleting a whole team still cascades.
+- Converted now, not at the switch. The migration gives each of today's unclaimed active characters a Member (23 on production when the issue was filed, plus the Sandbox's 20). From then on `players_unclaimed_get_member` gives one to every unclaimed character as it is made, unlinked, re-added or moved to another team. The current site keeps making these until the switch, and that site never reads `names`.
+
+**The Member's name** is the character's first name. If another Member on the team already has it, the whole name-realm is used, then that with a number after it (`free_name_label`). Officers can rename it with Edit.
+
+**The trigger functions are security definer.** An officer adding a character on the current site has no write of their own on `names`, and a trigger function is never called directly. Execute is revoked from every site role.
+
+**CodeRabbit on PR #2136.**
+- A character put under a Member someone has already claimed is refused (the fresh-agent review: following it would skip the triggers that watch `team_member_id`), and so is a Member from another team, in words.
+- `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team makes no Member: it borrows that row's owner, or, when that row is archived with neither, is marked archived. The row being updated then keeps its owner or gets one Member on that update (the second fresh review found re-adding a removed unclaimed character made two).
+- Two characters added at once can pick the same name. The second waits on the first and then picks again, up to five tries.
+- Two claims by one raider at the same moment: the second waits on the first's Member, then takes the "already holds a Member" path.
+- `link_battlenet_roster_characters()`: an earlier character in the same import can bring a later one along with its Member. A later link that changes nothing now checks whether the character is already the caller's before reporting `claimed_by_someone_else`.
+- The trigger runs on every write to `players`, not only when the four columns it reads change.
+- Not changed: lock order between `claim_name()` and claiming a character. Two people claiming the same Member and its character at the same moment can't both win. Postgres picks the loser through deadlock detection, so that claim fails with a different message than "not available". Making the order match would mean `claim_character()` and the import locking the Member before the character, for a race that ends the same way either way.
+
+**Fresh-agent review on PR #2136.**
+- `recruit_trial_start()` compared `excluded.team_member_id` with the row it met. An insert with no membership now borrows that row's owner (above), so the comparison always matched and could bring back someone else's archived character. It now compares against the membership it meant to give. Every other `excluded.team_member_id` reader inserts with a membership.
+- `docs/backup-restore.md` and `docs/RLS.md` cover the new key and triggers.
+- Not done: audit rows for characters moved by a Member claim, or a Member deleted by a character claim.
+
+**CodeRabbit's second pass on PR #2136.**
+
+- A manual add and a signup add of the same new character at once could each make a Member, leaving one empty. The insert path now takes a transaction advisory lock on team plus character name before it looks for the row, so the second add waits and borrows the first's Member.
+- A single write that moved a character to another team and linked it there ran the claim handover against the old team's Member. That handover now runs only when the team stays the same. After a move, the old team's Member and its other characters are left as they were.
+- The signup re-add test now goes through `add_signup_to_roster()` as an officer.
+- Declined: lock order between removing a Member's last character and claiming that Member, and between removing one character and restoring another under the same Member. Each needs two people acting on the same unclaimed Member at the same instant. The worst case is one request failing with an error and nothing changed, and a retry works. Locking the Member first on restore would itself deadlock against the archive's foreign-key cascade.
+- Declined for now: an audit row for the Member deleted with its last character. `archive_player()`, the removal it rides on, writes no audit row either, and `write_audit_log()` needs a signed-in caller, which system cleanup does not have.
+
+**The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
+
+**Not done: a rule that stops anyone adding an unclaimed character.** The issue said "possibly". A character with no owner is now always under a Member, so the new Roster can always act on it.
