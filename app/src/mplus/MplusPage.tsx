@@ -44,6 +44,7 @@ import {
   type Dungeon
 } from './useMplus';
 import '../reports/reports.css';
+import { useTeamFeatures } from '../settings/features';
 import './mplus.css';
 
 // M+ Groups (#1529), under Calendar: a raider starts a Mythic+ group or asks
@@ -52,8 +53,11 @@ import './mplus.css';
 const useCalendarRoot = () => useLocation().pathname.replace(/\/calendar(\/mplus)?\/?$/, '/calendar');
 
 // The Calendar's two views, as links so each has its own address.
+// No tabs for a team with M+ switched off (#2021): Raid nights is all there is.
 export function CalendarTabs({ current }: { current: 'nights' | 'mplus' }) {
   const root = useCalendarRoot();
+  const team = useTeam();
+  if (useTeamFeatures(team.id).data?.mplus === false) return null;
   return (
     <nav className="report-tabs" aria-label="Calendar views">
       <Link to={root} aria-current={current === 'nights' ? 'page' : undefined}>

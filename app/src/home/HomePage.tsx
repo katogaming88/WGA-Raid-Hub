@@ -13,6 +13,7 @@ import { killDate, pullsText, raidCards, type DifficultyLine, type RaidCard } fr
 import { calendarMonth, raidNights, WEEKDAYS, type CalendarMonth } from '../calendar/nights';
 import { calendarDay } from '../lib/dates';
 import { useCalendarMonth, useRaidProgression, useSeasonLoot } from './useHome';
+import { useTeamFeatures } from '../settings/features';
 import './home.css';
 import { SignupButton } from '../signup/SignupButton';
 import { OpenRosterJoin } from '../join/OpenRosterJoin';
@@ -46,21 +47,22 @@ export function HomePage() {
   );
 }
 
-// A team that keeps no loot (#2001) shows no loot count or feed, and a WoW:
+// A team with Loot switched off (#2021) shows no loot count or feed, and a WoW:
 // Forever team no raid progression, which reads retail's raids.
 function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRow[]; feed: FeedRow[] }) {
   const team = useTeam();
+  const loot = useTeamFeatures(team.id).data?.loot ?? true;
   return (
     <>
       <dl className="home-stats">
         <Stat label="Raiders" value={raiderCount(roster)} />
-        {team.attendanceAndLoot && <Stat label="Items this season" value={mainSpecCount(feed)} />}
+        {loot && <Stat label="Items this season" value={mainSpecCount(feed)} />}
       </dl>
       <div className="home-grid">
         {team.game === 'retail' && <Progression />}
         <Calendar roster={roster} />
       </div>
-      {team.attendanceAndLoot && <RecentLoot season={season} feed={feed} />}
+      {loot && <RecentLoot season={season} feed={feed} />}
     </>
   );
 }

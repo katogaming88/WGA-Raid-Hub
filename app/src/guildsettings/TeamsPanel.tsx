@@ -3,13 +3,13 @@ import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
-import { useAddress, useGuildTeams, type GuildTeamRow } from '../data/address';
+import { useAddress, useGuild, useGuildTeams, type GuildTeamRow } from '../data/address';
 import { errorMessage } from '../lib/errors';
 import { NewTeamDialog } from './NewTeamDialog';
 import { useChangeTeamOwner, useTeamMemberRanks } from '../settings/useRanks';
 import { OfficerRecordWarning } from '../roster/ArchivedRoster';
 import { useWelcomeBack } from '../roster/useRoster';
-import { useSetTeamArchived, useSetTeamUnlisted, useUpdateTeam } from './useGuildSettings';
+import { useSetGuildBoeSales, useSetTeamArchived, useSetTeamUnlisted, useUpdateTeam } from './useGuildSettings';
 
 type Editing = { kind: 'rename' | 'address' | 'archive' | 'owner'; team: GuildTeamRow };
 
@@ -118,6 +118,7 @@ export function TeamsPanel() {
           </ul>
         )}
       </DataState>
+      {can('editBoeSettings') && <BoeSalesSwitch />}
       {adding && <NewTeamDialog guildId={guild.id} guildKey={guild.key} onClose={() => setAdding(false)} />}
       {editing?.kind === 'archive' ? (
         <ArchiveDialog team={editing.team} onClose={() => setEditing(null)} />
@@ -355,5 +356,33 @@ function ArchiveDialog({ team, onClose }: { team: GuildTeamRow; onClose: () => v
         </div>
       </form>
     </Dialog>
+  );
+}
+
+// Whether the guild uses the BoE sales page (#2021). Off takes it out of the
+// sidebar and its address says the guild doesn't use it.
+function BoeSalesSwitch() {
+  const { guild } = useAddress();
+  const read = useGuild(guild.id);
+  const save = useSetGuildBoeSales(guild.id);
+  const { announce } = useStatus();
+  if (!read.isSuccess) return null;
+  return (
+    <section className="card settings-card" aria-labelledby="boe-sales-title">
+      <h2 id="boe-sales-title">BoE sales</h2>
+      <label className="guildsettings-switch">
+        <input
+          type="checkbox"
+          checked={read.data.boe_sales !== false}
+          disabled={save.isPending}
+          onChange={(e) =>
+            save.mutate(e.target.checked, {
+              onError: (error) => announce('error', `Could not change BoE sales: ${errorMessage(error)}`)
+            })
+          }
+        />
+        The guild uses the BoE sales page
+      </label>
+    </section>
   );
 }

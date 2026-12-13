@@ -6,6 +6,7 @@ import { asMember, seededHandlers, type FakeHandlers, type Read } from '../test/
 import { navGroups } from '../layout/nav';
 import { groupByClass } from '../roster/PlayerSettings';
 import { eligible } from './OpenRosterJoin';
+import { ALL_ON, featureOffFor } from '../settings/features';
 
 // We Go Forever (#2001): a WoW: Forever team with an open roster, no
 // attendance and no loot. A Phoenix raider opens its Home and joins.
@@ -18,8 +19,7 @@ const FOREVER = {
   unlisted: false,
   game: 'forever',
   ruleset: 'Normal',
-  open_roster: true,
-  attendance_and_loot: false
+  open_roster: true
 };
 
 const CHARACTERS = [
@@ -60,6 +60,12 @@ function handlers(characters = CHARACTERS, officer = false): FakeHandlers {
           return { data: [...teams, FOREVER] };
         }
         if (read.table === 'characters') return { data: characters };
+        // Loot and attendance switched off (#2021, was teams.attendance_and_loot).
+        if (read.table === 'team_settings' && read.columns === 'features:config->features') {
+          return {
+            data: read.filters.some(([, , v]) => v === 6) ? { features: { loot: false, attendance: false } } : null
+          };
+        }
         return base.from!(read);
       }
     })
@@ -104,7 +110,7 @@ describe('joining an open roster', () => {
   });
 });
 
-describe('a team with no attendance or loot (#2001)', () => {
+describe('a team with attendance and loot switched off (#2001, #2021)', () => {
   it('leaves the invite link, trial and attendance settings out of General settings', async () => {
     renderApp('/g/wga/t/forever/officer/settings', handlers(CHARACTERS, true));
     await screen.findByRole('heading', { name: 'Target Roster Sizes' });
@@ -120,7 +126,8 @@ describe('a team with no attendance or loot (#2001)', () => {
   });
 
   it('leaves loot and attendance out of the sidebar', () => {
-    const groups = navGroups({ team: '/t', guild: '/g' }, { can: () => true, noLootOrAttendance: true });
+    const off = (path: string) => featureOffFor(path, { ...ALL_ON, loot: false, attendance: false }) !== null;
+    const groups = navGroups({ team: '/t', guild: '/g' }, { can: () => true, pageOff: off });
     const labels = groups.flatMap((g) => g.items.flatMap((i) => [i.label, ...(i.pages ?? []).map((p) => p.label)]));
     expect(labels).not.toContain('Loot history');
     expect(labels).not.toContain('Loot');

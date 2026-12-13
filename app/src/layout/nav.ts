@@ -56,9 +56,9 @@ export function navGroups(
     recruiter?: boolean;
     // Their people waiting on officers, the count beside it.
     myRecruitsWaiting?: number;
-    // A team that keeps no attendance or loot (#2001, We Go Forever): its loot
-    // and attendance pages are left out.
-    noLootOrAttendance?: boolean;
+    // A page the team switched off (#2021), by its path below the team: left
+    // out with its tabs.
+    pageOff?: (path: string) => boolean;
     // A WoW: Forever team plans no boss lineup (#2052).
     forever?: boolean;
   }
@@ -155,22 +155,21 @@ export function navGroups(
       );
   }
   // The Officer group is only for people who can open one of those pages.
-  return (show.noLootOrAttendance ? withoutLootOrAttendance(groups) : groups).filter(
+  return (show.pageOff ? withoutPages(groups, base.team, show.pageOff) : groups).filter(
     (g) => g.heading !== 'Officer' || g.items.length > 0
   );
 }
 
-const NO_LOOT_OR_ATTENDANCE = new Set(['Loot history', 'Loot', 'Manage', 'Scores']);
-
-function withoutLootOrAttendance(groups: NavGroup[]): NavGroup[] {
+function withoutPages(groups: NavGroup[], team: string, off: (path: string) => boolean): NavGroup[] {
+  const shown = (p: { to: string }) => !p.to.startsWith(`${team}/`) || !off(p.to.slice(team.length + 1));
   return groups.map((g) => ({
     ...g,
     items: g.items
-      .filter((i) => !NO_LOOT_OR_ATTENDANCE.has(i.label))
+      .filter(shown)
       .map((i) => {
         if (!i.pages) return i;
-        const pages = i.pages.filter((p) => !NO_LOOT_OR_ATTENDANCE.has(p.label));
-        return { ...i, pages, to: pages[0]?.to ?? i.to, ...(i.label === 'Attendance' ? { count: 0 } : {}) };
+        const pages = i.pages.filter(shown).map((p) => (p.tabs ? { ...p, tabs: p.tabs.filter(shown) } : p));
+        return { ...i, pages, to: pages[0]?.to ?? i.to };
       })
       .filter((i) => !i.pages || i.pages.length > 0)
   }));

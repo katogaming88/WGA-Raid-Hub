@@ -34,6 +34,7 @@ import {
 import { useLootCouncil } from '../settings/useSettings';
 import { LootPriorityCard, WishlistSummaryCard } from './LootPriorityCard';
 import { SignupWishlistTab, WishlistTab } from './WishlistEditor';
+import { ALL_ON, useTeamFeatures } from '../settings/features';
 import { useOwnSignup, type OwnSignupRow } from '../signup/useSignup';
 import { useClassSpecs } from '../characters/useMainSwaps';
 import { useSeasons } from '../calendar/useCalendar';
@@ -352,7 +353,7 @@ function Profile({
   officerView = false,
   own,
   base,
-  tab,
+  tab: asked,
   signup,
   attendanceOf = player.id
 }: {
@@ -394,9 +395,21 @@ function Profile({
   // Sims sit on the Wishlist tab, beside each item's marks (Kat, 2026-11-24);
   // a Loot council team has no Wishlist tab, so it gets a Sims tab instead.
   // A signup not on the roster yet has no character to sim (#1443).
+  // What the team switched off (#2021) leaves the profile too; a tab it took
+  // away opens the Overview.
+  const on = useTeamFeatures(teamId).data ?? ALL_ON;
   const tabs = PROFILE_TABS.filter((t) =>
-    t.key === 'wishlist' ? !council : t.key === 'sims' ? council && !signup : true
+    t.key === ''
+      ? true
+      : !on.loot
+        ? false
+        : t.key === 'wishlist'
+          ? !council
+          : t.key === 'sims'
+            ? council && !signup
+            : true
   );
+  const tab = on.loot ? asked : '';
 
   const character = player.name_realm.split('-')[0]!.trim();
   const name = player.nickname?.trim() || character;
@@ -506,12 +519,14 @@ function Profile({
 
                 <dl className="profile-stats">
                   <Stat label="Item level" value={itemLevel === null ? '–' : itemLevel.toFixed(1)} />
-                  <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />
+                  {on.attendance && <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />}
                   <Stat
                     label="Tier pieces"
                     value={player.tier_pieces_equipped === null ? '–' : `${player.tier_pieces_equipped}/5`}
                   />
-                  <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />
+                  {on.loot && (
+                    <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />
+                  )}
                 </dl>
 
                 {/* Equipped gear on the Overview, laid out like the character pane. It
@@ -526,7 +541,7 @@ function Profile({
                   </DataState>
                 </section>
 
-                {council ? (
+                {!on.loot ? null : council ? (
                   <CouncilCard />
                 ) : (
                   <LootPriorityCard player={player} teamId={teamId} season={season} loot={loot} own={own} />
@@ -536,39 +551,44 @@ function Profile({
               <aside className="profile-side" aria-label="Characters, wishlist, attendance and M+">
                 {/* Alts are chosen for a roster character. */}
                 {!signup && <CharactersCard player={player} itemLevel={itemLevel} own={own} />}
-                {!council &&
+                {on.loot &&
+                  !council &&
                   (signup ? (
                     <SignupWishlistSummary player={player} season={season} signup={signup} />
                   ) : (
                     <WishlistSummaryCard player={player} season={season} />
                   ))}
 
-                <section className="card profile-card" aria-labelledby="attendance-title">
-                  <h2 id="attendance-title" className="card-title">
-                    Attendance
-                  </h2>
-                  <DataState query={bothQueries(bothQueries(season, attendanceRows), shares)} label="attendance">
-                    {([[s, rows], teamShares]) =>
-                      attendanceOf === null ? (
-                        <p className="text-muted card-note">Counts from when it joins the roster.</p>
-                      ) : (
-                        <AttendanceCard attend={attendance(rows, s, player.join_date, teamShares)} />
-                      )
-                    }
-                  </DataState>
-                  {/* Leave is per raider, so a signup not on the roster has none (#1860). */}
-                  {!signup && player.team_member_id != null && (
-                    <LeaveSection
-                      teamMemberId={player.team_member_id}
-                      name={name}
-                      own={own}
-                      canManage={pageCan.can('manageAttendance')}
-                    />
-                  )}
-                </section>
+                {(on.attendance || (!signup && player.team_member_id != null)) && (
+                  <section className="card profile-card" aria-labelledby="attendance-title">
+                    <h2 id="attendance-title" className="card-title">
+                      {on.attendance ? 'Attendance' : 'Leave'}
+                    </h2>
+                    {on.attendance && (
+                      <DataState query={bothQueries(bothQueries(season, attendanceRows), shares)} label="attendance">
+                        {([[s, rows], teamShares]) =>
+                          attendanceOf === null ? (
+                            <p className="text-muted card-note">Counts from when it joins the roster.</p>
+                          ) : (
+                            <AttendanceCard attend={attendance(rows, s, player.join_date, teamShares)} />
+                          )
+                        }
+                      </DataState>
+                    )}
+                    {/* Leave is per raider, so a signup not on the roster has none (#1860). */}
+                    {!signup && player.team_member_id != null && (
+                      <LeaveSection
+                        teamMemberId={player.team_member_id}
+                        name={name}
+                        own={own}
+                        canManage={pageCan.can('manageAttendance')}
+                      />
+                    )}
+                  </section>
+                )}
 
                 {/* An exclusion is asked for a roster character. */}
-                {!signup && (
+                {!signup && on.mplus && (
                   <section className="card profile-card" aria-labelledby="mplus-title">
                     <h2 id="mplus-title" className="card-title">
                       M+ exclusion

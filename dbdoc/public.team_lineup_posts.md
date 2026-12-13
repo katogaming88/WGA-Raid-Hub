@@ -61,7 +61,6 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
-  boolean attendance_and_loot
 }
 ```
 

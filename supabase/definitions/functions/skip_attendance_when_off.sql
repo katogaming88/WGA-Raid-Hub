@@ -9,7 +9,13 @@ CREATE OR REPLACE FUNCTION public.skip_attendance_when_off()
  SET search_path TO 'public'
 AS $function$
 begin
-  if exists (select 1 from public.teams t where t.id = new.team_id and not t.attendance_and_loot) then
+  if tg_op = 'UPDATE' and (to_jsonb(new) - 'player_id') = (to_jsonb(old) - 'player_id') then
+    return new;
+  end if;
+  if exists (
+    select 1 from public.team_settings s
+     where s.team_id = new.team_id and s.config -> 'features' -> 'attendance' = 'false'::jsonb
+  ) then
     return null;
   end if;
   return new;

@@ -40,6 +40,15 @@ export function useSetTeamUnlisted() {
   );
 }
 
+// The guild's BoE sales page on or off (#2021): Edit BoE payout settings.
+// The guild read is refreshed, so the sidebar link follows.
+export function useSetGuildBoeSales(guildId: number) {
+  return useSupabaseMutation<void, boolean>(
+    (client, on) => client.rpc('set_guild_boe_sales', { p_guild_id: guildId, p_on: on }),
+    { key: ['set-guild-boe-sales', guildId], refreshes: [['guild', guildId]] }
+  );
+}
+
 // The guild's rank permissions grid (#1652).
 export type GridRank = 'member' | 'team_lead' | 'admin';
 type GridCell = { rank: GridRank; permission: string };

@@ -170,6 +170,8 @@ export type Ability =
   | 'adminSite'
   // BoE sales, guild-wide: record_boe or pay_any_boe on the guild grid.
   | 'manageBoe'
+  // Guild settings' BoE sales switch (#2021): edit_boe_settings.
+  | 'editBoeSettings'
   // Editing a raid boss's own data (its cap, #1244): the cap is Blizzard's,
   // the same for every guild, so only a site admin keeps it right (#1324).
   | 'manageRaidReference'
@@ -266,6 +268,8 @@ export function can(
       return admin;
     case 'manageBoe':
       return admin || guild('record_boe', 'pay_any_boe');
+    case 'editBoeSettings':
+      return guild('edit_boe_settings');
     case 'manageTeams':
       return guild('create_teams', 'rename_archive_teams', 'change_team_owner');
     case 'createTeams':

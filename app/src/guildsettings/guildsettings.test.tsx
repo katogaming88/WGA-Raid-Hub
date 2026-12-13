@@ -277,3 +277,19 @@ describe('unlisted teams', () => {
     expect(await within(sidebar()).findByRole('button', { name: 'Sandbox, switch team' })).toBeInTheDocument();
   });
 });
+
+describe('the BoE sales switch (#2021)', () => {
+  it('lets a guild officer turn the BoE sales page off', async () => {
+    const { client } = renderApp('/g/wga/settings/teams', signedIn({ guildOfficer: true }));
+    const box = await screen.findByRole('checkbox', { name: 'The guild uses the BoE sales page' });
+    expect(box).toBeChecked();
+    await userEvent.click(box);
+    await waitFor(() => expect(client.rpcs).toContainEqual(['set_guild_boe_sales', { p_guild_id: 1, p_on: false }]));
+  });
+
+  it('is not shown without Edit BoE payout settings', async () => {
+    renderApp('/g/wga/settings/teams', signedIn({ guildOfficer: false, guildPermissions: ['create_teams'] }));
+    await screen.findByRole('heading', { level: 1, name: 'Teams' });
+    expect(screen.queryByRole('checkbox', { name: 'The guild uses the BoE sales page' })).not.toBeInTheDocument();
+  });
+});

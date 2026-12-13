@@ -1213,6 +1213,7 @@ export type Database = {
         Row: {
           boe_payout_floor: number
           boe_payout_pivot: number
+          boe_sales: boolean
           created_at: string
           id: number
           name: string
@@ -1224,6 +1225,7 @@ export type Database = {
         Insert: {
           boe_payout_floor?: number
           boe_payout_pivot?: number
+          boe_sales?: boolean
           created_at?: string
           id?: never
           name: string
@@ -1235,6 +1237,7 @@ export type Database = {
         Update: {
           boe_payout_floor?: number
           boe_payout_pivot?: number
+          boe_sales?: boolean
           created_at?: string
           id?: never
           name?: string
@@ -5948,7 +5951,6 @@ export type Database = {
       teams: {
         Row: {
           archived_at: string | null
-          attendance_and_loot: boolean
           game: string
           guild_id: number
           id: number
@@ -5963,7 +5965,6 @@ export type Database = {
         }
         Insert: {
           archived_at?: string | null
-          attendance_and_loot?: boolean
           game?: string
           guild_id: number
           id?: number
@@ -5978,7 +5979,6 @@ export type Database = {
         }
         Update: {
           archived_at?: string | null
-          attendance_and_loot?: boolean
           game?: string
           guild_id?: number
           id?: number
@@ -7978,6 +7978,10 @@ export type Database = {
       }
       set_encounter_cap: {
         Args: { p_cap?: number; p_encounter_id: number }
+        Returns: undefined
+      }
+      set_guild_boe_sales: {
+        Args: { p_guild_id: number; p_on: boolean }
         Returns: undefined
       }
       set_guild_officer_bios: {

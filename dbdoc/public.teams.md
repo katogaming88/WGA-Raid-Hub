@@ -16,7 +16,6 @@
 | ruleset | text |  | true |  |  | WoW: Forever only: the server ruleset its characters must be on (Normal, PvP, ...), since players group only within one. Null means any (#2001). |
 | ingame_guild_name | text |  | true |  |  | The in-game guild the team raids as, when it is not the guild's own, such as We Go Forever (#2001). |
 | open_roster | boolean | false | false |  |  | Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001). |
-| attendance_and_loot | boolean | true | false |  |  | False keeps the team out of attendance (no row is written for it) and hides its loot pages (#2001). Default true. |
 
 ## Constraints
 
@@ -124,7 +123,6 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
-  boolean attendance_and_loot
 }
 "public.attendance" {
   integer id
@@ -825,6 +823,7 @@ erDiagram
   jsonb officer_bios
   bigint boe_payout_floor
   bigint boe_payout_pivot
+  boolean boe_sales
 }
 ```
 

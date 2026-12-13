@@ -55,6 +55,7 @@ erDiagram
   jsonb officer_bios
   bigint boe_payout_floor
   bigint boe_payout_pivot
+  boolean boe_sales
 }
 "public.teams" {
   integer id
@@ -69,7 +70,6 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
-  boolean attendance_and_loot
 }
 ```
 

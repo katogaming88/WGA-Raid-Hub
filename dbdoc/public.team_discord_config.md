@@ -82,7 +82,6 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
-  boolean attendance_and_loot
 }
 "public.team_discord_posts" {
   integer team_id FK

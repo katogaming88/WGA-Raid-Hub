@@ -25,6 +25,7 @@ import {
 import { useAttendanceShares } from '../profile/useProfile';
 import type { AttendanceShares, ShareMode } from '../profile/profile';
 import { useHashTarget } from '../lib/useHashTarget';
+import { TEAM_FEATURES, useSaveFeatures, useTeamFeatures, type Features } from './features';
 import './settings.css';
 
 // Settings > General (#1357, #1735, #1824): the team's setup, one tab per area,
@@ -78,17 +79,20 @@ export function GeneralSettingsPage() {
 function TeamBasics({ teamId }: { teamId: number }) {
   const team = useTeam();
   const query = useGeneralSettings(teamId);
+  const features = useTeamFeatures(teamId);
+  const attendanceOn = features.data?.attendance ?? true;
   return (
     <DataState query={query} label="settings">
       {(settings) => (
         <div className="settings-cards">
+          {features.isSuccess && <FeaturesCard teamId={teamId} saved={features.data} />}
           <WclUrlCard teamId={teamId} settings={settings} />
           <RosterTargetsCard teamId={teamId} settings={settings} />
           {/* An open roster has no trials (#2001). */}
           {!team.openRoster && <TrialThresholdsCard teamId={teamId} settings={settings} />}
           <AuditRulesCard teamId={teamId} settings={settings} />
           <RsvpAnswersCard teamId={teamId} settings={settings} />
-          {team.attendanceAndLoot && (
+          {attendanceOn && (
             <>
               <AttendanceCard teamId={teamId} settings={settings} />
               <AttendanceSharesCard teamId={teamId} />
@@ -301,6 +305,60 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
 // #1932: which RSVP answers raiders can pick on the Calendar, in the Discord
 // signup sheet and from the bot. Present (Attending on an optional night) and
 // Absent are always offered, so a raider can always say whether they are coming.
+// #2021: the parts of the site the team uses. One switched off leaves the
+// menu, Home and profiles, and its pages say the team doesn't use them.
+function FeaturesCard({ teamId, saved }: { teamId: number; saved: Features }) {
+  const { announce } = useStatus();
+  const { can } = usePageCan();
+  const leader = can('leadTeam');
+  const [on, setOn] = useState(saved);
+  const save = useSaveFeatures(teamId);
+  const unchanged = TEAM_FEATURES.every((f) => on[f.key] === saved[f.key]);
+  const onSave = () =>
+    save.mutate(on, {
+      onSuccess: () => announce('success', 'Saved!'),
+      onError: (error) => announce('error', errorMessage(error))
+    });
+
+  return (
+    <div className="card settings-card">
+      <h2>Features</h2>
+      <p className="text-muted">
+        {leader
+          ? 'Untick a part of the site your team doesn’t use. It leaves the menu, Home and profiles. Nothing is deleted, so turning it back on brings it all back.'
+          : 'The parts of the site your team uses. Only the team leader can change these.'}
+      </p>
+      <fieldset className="settings-checks" disabled={!leader}>
+        <legend className="visually-hidden">Parts of the site the team uses</legend>
+        {TEAM_FEATURES.map((f) => (
+          <label key={f.key} className="settings-check">
+            <input
+              type="checkbox"
+              checked={on[f.key]}
+              onChange={(e) => setOn((now) => ({ ...now, [f.key]: e.target.checked }))}
+            />
+            <span>
+              {f.label} <span className="text-muted">{f.hint}</span>
+            </span>
+          </label>
+        ))}
+      </fieldset>
+      {leader && (
+        <div className="settings-row">
+          <button
+            type="button"
+            className="button button-primary"
+            onClick={onSave}
+            disabled={save.isPending || unchanged}
+          >
+            {save.isPending ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
   const { announce } = useStatus();
   const team = useTeam();

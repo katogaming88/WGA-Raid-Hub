@@ -17,6 +17,7 @@ One row per guild. url_key is the /g/<key> segment of an address: readable for W
 | officer_bios | jsonb | '[]'::jsonb | false |  |  | The guild officers' bio cards, in display order (#1647, from site_settings). A card with a personId is that person's own: edit_own_bio lets them change it. Written only by set_guild_officer_bios(). |
 | boe_payout_floor | bigint | 20000 | false |  |  | BoE finder payout floor in gold (#745, per guild since #1647). Written only by set_boe_payout_settings(); each sale snapshots it. |
 | boe_payout_pivot | bigint | 100000 | false |  |  | BoE sale price at which the payout starts rising above the floor, in gold (#745, per guild since #1647). Written only by set_boe_payout_settings(); each sale snapshots it. |
+| boe_sales | boolean | true | false |  |  | Whether the guild uses the BoE sales page (#2021). Off hides it in the new app; saved by set_guild_boe_sales(). |
 
 ## Constraints
 
@@ -68,6 +69,7 @@ erDiagram
   jsonb officer_bios
   bigint boe_payout_floor
   bigint boe_payout_pivot
+  boolean boe_sales
 }
 "public.teams" {
   integer id
@@ -82,7 +84,6 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
-  boolean attendance_and_loot
 }
 "public.retired_url_keys" {
   bigint id
