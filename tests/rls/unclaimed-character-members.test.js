@@ -1,0 +1,115 @@
+// #1485: every active character belongs to a membership or to an unclaimed
+// Member (players.name_id), and claiming either one brings the other along.
+import { afterAll, describe, expect, it } from 'vitest';
+import { pool, withTxn, OFFICER_T1, RAIDER_T1 } from './helpers.js';
+
+afterAll(() => pool.end());
+
+const player = async (q, id) =>
+  (await q('select team_id, team_member_id, name_id from public.players where id = $1', [id])).rows[0];
+const name = async (q, id) => (await q('select label, team_member_id from public.names where id = $1', [id])).rows[0];
+const addUnclaimed = async (q, nameRealm, teamId = 1) =>
+  (
+    await q(
+      'insert into public.players (team_id, name_realm, class_spec_id) values ($1, $2, 1) returning id, name_id',
+      [teamId, nameRealm]
+    )
+  ).rows[0];
+
+describe('unclaimed characters and their Members', () => {
+  it('gives every seeded character a Member named after it', async () => {
+    await withTxn(async ({ q }) => {
+      const { rows } = await q(
+        `select p.name_realm, n.label from public.players p
+           join public.names n on n.id = p.name_id and n.team_id = p.team_id
+          where n.team_member_id is null order by p.id`
+      );
+      expect(rows.map((r) => r.label)).toEqual(rows.map((r) => r.name_realm.split('-')[0]));
+      expect(rows.length).toBe(6);
+    });
+  });
+
+  it('names a new Member after the character, or its whole name when the first one is taken', async () => {
+    await withTxn(async ({ q }) => {
+      const a = await addUnclaimed(q, 'Unclaimedtest-Illidan');
+      const b = await addUnclaimed(q, 'Unclaimedtest-Area 52');
+      expect((await name(q, a.name_id)).label).toBe('Unclaimedtest');
+      expect((await name(q, b.name_id)).label).toBe('Unclaimedtest-Area 52');
+    });
+  });
+
+  it('hands the character over when the Member is claimed', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { name_id: nameId } = await player(q, 1);
+      await asUser(RAIDER_T1, 'select public.claim_name(1, $1)', [nameId]);
+      const p = await player(q, 1);
+      expect(p.team_member_id).toBe(3);
+      expect(p.name_id).toBeNull();
+      expect((await name(q, nameId)).team_member_id).toBe(3);
+    });
+  });
+
+  it('hands the Member over when the character is claimed by someone with no Member', async () => {
+    await withTxn(async ({ q }) => {
+      const { name_id: nameId } = await player(q, 2);
+      const sibling = await addUnclaimed(q, 'Unclaimedalt-Illidan');
+      await q('update public.players set name_id = $1 where id = $2', [nameId, sibling.id]);
+      await q('update public.players set team_member_id = 3 where id = 2');
+      expect((await name(q, nameId)).team_member_id).toBe(3);
+      // The Member's other character goes with it.
+      expect((await player(q, sibling.id)).team_member_id).toBe(3);
+    });
+  });
+
+  it('removes the empty Member when the claimer already holds one', async () => {
+    await withTxn(async ({ q }) => {
+      const first = await player(q, 1);
+      const second = await player(q, 2);
+      await q('update public.names set team_member_id = 3 where id = $1', [first.name_id]);
+      await q('update public.players set team_member_id = 3 where id = 2');
+      expect(await name(q, second.name_id)).toBeUndefined();
+    });
+  });
+
+  it('gives a character a new Member when its link is taken away or it moves team', async () => {
+    await withTxn(async ({ q }) => {
+      await q('update public.players set team_member_id = 3 where id = 1');
+      await q('update public.players set team_member_id = null where id = 1');
+      const unlinked = await player(q, 1);
+      expect(unlinked.name_id).not.toBeNull();
+
+      await q('update public.players set team_id = 2 where id = 1');
+      const moved = await player(q, 1);
+      expect(moved.name_id).not.toBe(unlinked.name_id);
+      expect((await q('select team_id from public.names where id = $1', [moved.name_id])).rows[0].team_id).toBe(2);
+    });
+  });
+
+  it('refuses to delete a Member that carries an active character, and allows it once the character is archived', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { name_id: nameId } = await player(q, 1);
+      await q('savepoint s');
+      await expect(q('delete from public.names where id = $1', [nameId])).rejects.toThrow(/Remove the character first/);
+      await q('rollback to savepoint s');
+      await asUser(OFFICER_T1, "select public.archive_player(1, 'other', 'left for another guild')");
+      await q('delete from public.names where id = $1', [nameId]);
+      // The archived character keeps no Member and needs none.
+      expect((await player(q, 1)).name_id).toBeNull();
+    });
+  });
+
+  it('refuses an active character with neither a membership nor a Member, or with both', async () => {
+    await withTxn(async ({ q }) => {
+      // Triggers off for this transaction only, so the rule itself is what refuses.
+      await q("set local session_replication_role = 'replica'");
+      await q('savepoint s');
+      await expect(q('update public.players set name_id = null where id = 1')).rejects.toThrow(
+        /players_active_character_has_member/
+      );
+      await q('rollback to savepoint s');
+      await expect(q('update public.players set team_member_id = 3 where id = 1')).rejects.toThrow(
+        /players_member_or_name/
+      );
+    });
+  });
+});

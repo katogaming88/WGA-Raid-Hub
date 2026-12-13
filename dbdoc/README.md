@@ -13,7 +13,7 @@
 | [public.rclc_loot](public.rclc_loot.md) | 11 |  | BASE TABLE |
 | [public.mplus_exclusion_requests](public.mplus_exclusion_requests.md) | 9 |  | BASE TABLE |
 | [public.player_wcl_season_perf](public.player_wcl_season_perf.md) | 7 |  | BASE TABLE |
-| [public.players](public.players.md) | 24 |  | BASE TABLE |
+| [public.players](public.players.md) | 25 |  | BASE TABLE |
 | [public.priority_order](public.priority_order.md) | 8 |  | BASE TABLE |
 | [public.scoring](public.scoring.md) | 11 |  | BASE TABLE |
 | [public.season_signups](public.season_signups.md) | 23 |  | BASE TABLE |
@@ -505,6 +505,11 @@
 | public.viserio_queue_team | void | p_team_id integer | FUNCTION |
 | public.set_viserio_lineup_setups | void | p_team_id integer, p_setups text | FUNCTION |
 | public.team_sends_lineups_to_viserio | bool | p_team_id integer | FUNCTION |
+| public.free_name_label | text | p_team_id integer, p_name_realm text | FUNCTION |
+| public.players_unclaimed_get_member | trigger |  | FUNCTION |
+| public.players_claim_takes_member | trigger |  | FUNCTION |
+| public.names_hand_over_characters | trigger |  | FUNCTION |
+| public.names_keep_carrying_member | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -548,6 +553,7 @@ erDiagram
 "public.players" }o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.players" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.players" }o--o| "public.raid_encounters" : "FOREIGN KEY (bonus_roll_encounter_id) REFERENCES raid_encounters(id) ON DELETE SET NULL"
+"public.players" }o--|| "public.names" : "FOREIGN KEY (name_id, team_id) REFERENCES names(id, team_id) ON DELETE SET NULL (name_id)"
 "public.priority_order" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id)"
 "public.priority_order" }o--|| "public.players" : "FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE"
 "public.priority_order" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
@@ -869,6 +875,7 @@ erDiagram
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.priority_order" {
   integer id

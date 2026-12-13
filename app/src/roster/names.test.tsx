@@ -45,7 +45,7 @@ function namesHandlers(
     rpc?: FakeHandlers['rpc'];
     role?: 'officer' | 'raider' | null;
     names?: NameRow[];
-    players?: (typeof TORBJORN)[];
+    players?: (Omit<typeof TORBJORN, 'team_member_id'> & { team_member_id: number | null; name_id?: number | null })[];
     // The memberships an officer's roster reads, with whether each ended.
     members?: { id: number; person_id: number; archived_at: string | null; discord_id?: string | null }[];
     // The signed-in person's own membership on the team.
@@ -266,6 +266,39 @@ describe('Names on the Roster page', () => {
 
 // Kat's "No characters yet" row (#1355): a claimed Name whose membership is
 // current and has no character on the roster.
+// #1485: a character nobody claimed sits under an unclaimed Member.
+describe('a character under an unclaimed Member', () => {
+  const UNCLAIMED = { ...TORBJORN, team_member_id: null, name_id: 1 };
+
+  it('shows the Member once, on the character row, with Claim', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ players: [UNCLAIMED] }));
+    const table = await rosterTable();
+    expect(within(table).getAllByRole('rowheader', { name: /Bare Raider/ })).toHaveLength(1);
+    const row = within(table)
+      .getByRole('rowheader', { name: /Bare Raider/ })
+      .closest('tr')!;
+    expect(within(row).getByText('Torbjorn')).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
+    expect(within(menu).getByRole('menuitem', { name: 'Claim' })).toBeInTheDocument();
+  });
+
+  it('gives an officer Edit and Assign but no Delete while it carries the character', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', players: [UNCLAIMED] }));
+    const table = await rosterTable();
+    const row = within(table)
+      .getByRole('rowheader', { name: /Bare Raider/ })
+      .closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
+    expect(within(menu).getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Assign…' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete Member' })).not.toBeInTheDocument();
+  });
+});
+
 describe('a claimed Name with no character yet', () => {
   const WREN: NameRow = { id: 4, label: 'Wren', team_member_id: 21, role: null };
   const LEFT_US: NameRow = { id: 5, label: 'Left Us', team_member_id: 23, role: null };

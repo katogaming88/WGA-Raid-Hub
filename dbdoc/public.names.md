@@ -8,8 +8,8 @@ A team roster row's display label (#1355), independent of team_members: bare (te
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer |  | false |  |  |  |
-| team_id | integer |  | false |  | [public.teams](public.teams.md) |  |
+| id | integer |  | false | [public.players](public.players.md) |  |  |
+| team_id | integer |  | false | [public.players](public.players.md) | [public.teams](public.teams.md) |  |
 | label | text |  | false |  |  | The display name shown until claimed. Survives Remove claim (the label goes back to bare) and the membership being archived -- unique per team, case- and whitespace-insensitive, since claiming is picking one off a list. |
 | team_member_id | integer |  | true |  | [public.team_members](public.team_members.md) | Null for a bare, unclaimed Name. Set by self-service claim (claim_name) or an officer's direct assign/remove-claim table write. Unique: one Name per membership. |
 | role | text |  | true |  |  | The raid role (Tank/Heal/Melee/Ranged) an officer expects this bare Name to fill, so it can sit on the roster under that tab before it has a character. Meaningless once claimed -- a claimed row's role comes from its character's class_spec_id instead, never from here. |
@@ -25,6 +25,7 @@ A team roster row's display label (#1355), independent of team_members: bare (te
 | names_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | names_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 | names_team_member_id_key | UNIQUE | UNIQUE (team_member_id) |
+| names_id_team_id_key | UNIQUE | UNIQUE (id, team_id) |
 
 ## Indexes
 
@@ -33,6 +34,7 @@ A team roster row's display label (#1355), independent of team_members: bare (te
 | names_pkey | CREATE UNIQUE INDEX names_pkey ON public.names USING btree (id) |
 | names_team_member_id_key | CREATE UNIQUE INDEX names_team_member_id_key ON public.names USING btree (team_member_id) |
 | names_team_id_label_key | CREATE UNIQUE INDEX names_team_id_label_key ON public.names USING btree (team_id, lower(btrim(label))) |
+| names_id_team_id_key | CREATE UNIQUE INDEX names_id_team_id_key ON public.names USING btree (id, team_id) |
 
 ## Triggers
 
@@ -40,12 +42,15 @@ A team roster row's display label (#1355), independent of team_members: bare (te
 | ---- | ---------- |
 | names_check_team_member_same_team | CREATE TRIGGER names_check_team_member_same_team BEFORE INSERT OR UPDATE ON public.names FOR EACH ROW EXECUTE FUNCTION names_team_member_same_team() |
 | trg_names_viserio | CREATE TRIGGER trg_names_viserio AFTER INSERT OR DELETE OR UPDATE OF label, team_member_id ON public.names FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
+| names_hand_over_characters | CREATE TRIGGER names_hand_over_characters AFTER UPDATE OF team_member_id ON public.names FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL))) EXECUTE FUNCTION names_hand_over_characters() |
+| names_keep_carrying_member | CREATE TRIGGER names_keep_carrying_member BEFORE DELETE ON public.names FOR EACH ROW EXECUTE FUNCTION names_keep_carrying_member() |
 
 ## Relations
 
 ```mermaid
 erDiagram
 
+"public.players" }o--|| "public.names" : "FOREIGN KEY (name_id, team_id) REFERENCES names(id, team_id) ON DELETE SET NULL (name_id)"
 "public.names" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
 "public.names" |o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
 
@@ -56,6 +61,33 @@ erDiagram
   integer team_member_id FK
   text role
   timestamp_with_time_zone created_at
+}
+"public.players" {
+  integer id
+  integer team_id FK
+  text name_realm
+  integer class_spec_id FK
+  boolean is_trial
+  boolean is_bench
+  text nickname
+  text bis_link
+  date join_date
+  boolean m_plus_excluded
+  text m_plus_note
+  integer team_member_id FK
+  timestamp_with_time_zone archived_at
+  timestamp_with_time_zone updated_at
+  boolean bis_allowed
+  boolean is_backup_tank
+  boolean is_backup_healer
+  boolean wishlist_allowed
+  integer tier_pieces_equipped
+  timestamp_with_time_zone tier_pieces_synced_at
+  integer bonus_roll_encounter_id FK
+  timestamp_with_time_zone bis_link_updated_at
+  text url_code
+  text name_realm_key
+  integer name_id FK
 }
 "public.teams" {
   integer id

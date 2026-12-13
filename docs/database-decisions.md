@@ -4814,3 +4814,25 @@ Shipped: `20261211151922_viserio_lineup_setups.sql`, with the `viserio` Edge Fun
 - Bosses are matched by name (accents, case and punctuation dropped). A skipped boss gets an empty list, so one dropped since the last send keeps no old players. A boss Viserio's setup doesn't have is listed back to the officer, and the rest still go.
 - Nothing else is kept from Viserio. The send writes the setup's id and an audit row ('Viserio Lineup Sent'). A refusal shows beside the button and never touches the saved lineup.
 - A 429, or a 503 with a Retry-After, sets the team's wait (`viserio_block()`), shared with the roster send. A lineup send doesn't take the roster's claim: the two write different things in Viserio.
+
+## #1485 -- Every character on a roster belongs to a Member
+
+Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
+
+**Why.** The current site lets an officer add a character nobody has claimed (`players.team_member_id` null). Immolation built most of its roster that way, and the Sandbox's 20 fake raiders are made the same way. The new site is built around Members (#1355), and on its Roster such a character had no "..." menu, so nobody could claim, assign or remove it.
+
+**The shape.** `players.name_id` points at an unclaimed Member (a bare `names` row) carrying the character. The foreign key is on `(name_id, team_id)`, against a new `names (id, team_id)` unique key, so a character can only sit under a Member of its own team. `name_id` counts only while the character is unclaimed. Once `team_member_id` is set, the membership owns the character and `name_id` is cleared. Two checks hold the rule. `players_active_character_has_member`: an active character has a membership or a Member. `players_member_or_name`: never both. An archived character is exempt and keeps its `name_id`, so re-adding it puts it back under the same Member.
+
+**Decided with Kat (2026-10-07, 2026-12-12):**
+- Whoever claims or is assigned the Member gets its characters, archived ones included, so attendance and loot history come along (`names_hand_over_characters`).
+- A raider who claims the character itself (Battle.net import, or Claim on the current site) gets its Member too, which brings any other character under it. If they already hold a Member on that team, the old one is deleted once no active character is left under it (`players_claim_takes_member`).
+- A Member carrying an active character can't be deleted (`names_keep_carrying_member`), and the new Roster hides Delete on it. The officer removes the character from the roster first. Deleting a whole team still cascades.
+- Converted now, not at the switch. The migration gives each of today's unclaimed active characters a Member (23 on production when the issue was filed, plus the Sandbox's 20). From then on `players_unclaimed_get_member` gives one to every unclaimed character as it is made, unlinked, re-added or moved to another team. The current site keeps making these until the switch, and that site never reads `names`.
+
+**The Member's name** is the character's first name. If another Member on the team already has it, the whole name-realm is used, then that with a number after it (`free_name_label`). Officers can rename it with Edit.
+
+**The trigger functions are security definer.** An officer adding a character on the current site has no write of their own on `names`, and a trigger function is never called directly. Execute is revoked from every site role.
+
+**The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
+
+**Not done: a rule that stops anyone adding an unclaimed character.** The issue said "possibly". A character with no owner is now always under a Member, so the new Roster can always act on it.
