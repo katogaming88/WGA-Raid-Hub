@@ -211,7 +211,7 @@ export const BOT_INSTALL_URL =
 export type ActivityRow = {
   id: number;
   kind: Exclude<PostKind, 'weekly_lineup'>;
-  action: 'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp';
+  action: 'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp' | 'mainswap' | 'leave';
   status: 'queued' | 'posted' | 'skipped' | 'failed';
   attempts: number;
   at: string;
@@ -227,7 +227,9 @@ const ACTION_LABELS: Record<ActivityRow['action'], string> = {
   selfreceived: 'Received-item report',
   bis: 'BiS link',
   mplus: 'M+ request',
-  rsvp: 'RSVP change'
+  rsvp: 'RSVP change',
+  mainswap: 'Main change request',
+  leave: 'Leave notice'
 };
 
 // "RSVP change, #phoenix-attendance", and what went wrong in words an officer

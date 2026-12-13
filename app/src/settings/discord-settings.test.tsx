@@ -417,4 +417,22 @@ describe('Settings › Discord (#994)', () => {
     expect(within(first!).getByText(/failed: Channel not found/)).toHaveClass('discord-problem');
     expect(second).toHaveTextContent('Season signup, #phoenix-officers');
   });
+
+  it('names main change and leave posts (#2137)', async () => {
+    const rows: Activity['rows'] = (['mainswap', 'leave'] as const).map((action, id) => ({
+      id,
+      kind: 'officer_requests',
+      action,
+      status: 'posted',
+      attempts: 1,
+      at: new Date().toISOString(),
+      error: null,
+      channel_id: '201'
+    }));
+    renderApp(PATH, handlers({ activity: { total: 2, last_posted_at: null, rows } }));
+    const card = (await screen.findByRole('heading', { name: 'Activity' })).closest('section')!;
+    const [first, second] = await within(card).findAllByRole('listitem');
+    expect(first).toHaveTextContent('Main change request, #phoenix-officers');
+    expect(second).toHaveTextContent('Leave notice, #phoenix-officers');
+  });
 });

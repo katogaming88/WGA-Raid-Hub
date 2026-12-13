@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.372.1] - 2026-12-13
+
+### Project
+
+- New app: on Settings > Discord, the Activity list names main change requests and leave notices instead of showing "undefined" (#2137).
+
 ## [3.372.0] - 2026-12-12
 
 ### Backend
