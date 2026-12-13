@@ -127,6 +127,16 @@ describe('crafted items belong to the expansion (#1335)', () => {
     ).rejects.toThrow(/has no expansion set/);
   });
 
+  it('stops a crafted list that names a dungeon item', async () => {
+    await expect(
+      inTxn(async (q) => {
+        await q("update public.seasons set expansion = 'Testexp' where code = 'src-test'");
+        await run(q, [item(960012, 'Import Test Mixed Cloak')], 'src-test');
+        await run(q, [item(960012, 'Import Test Mixed Cloak')], 'src-test', 'crafted');
+      })
+    ).rejects.toThrow(/Not in the catalog as a crafted item/);
+  });
+
   it('refuses a crafted item without an expansion, and an expansion on any other item', async () => {
     await expect(
       inTxn((q) => q("insert into public.items (id, name, slot, source) values (963, 'X', 'Back', 'crafted')"))

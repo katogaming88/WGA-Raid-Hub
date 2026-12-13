@@ -30,8 +30,9 @@ export type CatalogItem = {
   secondary_stats?: unknown;
   // A Mythic kill drops it at 9/6, above a regular Mythic version (#2086).
   drops_myth_top?: boolean;
-  // Where it comes from: raid, dungeon or crafted. A dungeon or crafted item is
-  // offered only in the seasons listed in item_seasons (#1166).
+  // Where it comes from: raid, dungeon or crafted. A dungeon item is offered only
+  // in the seasons listed in item_seasons (#1166), a crafted one in every season
+  // of its expansion (#1335); useCatalog fills `seasons` either way.
   source?: string | null;
   seasons?: string[];
   // For the Wowhead link: Blizzard's item id, whether Wowhead files it under
@@ -64,7 +65,7 @@ export type ItemLinkData = { wowId: number; ptr: boolean; icon: string | null };
 export const itemLinkData = (item: Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 'icon'> | null | undefined) =>
   item?.wow_item_id ? { wowId: item.wow_item_id, ptr: !!item.is_ptr, icon: item.icon ?? null } : null;
 
-// Not from a raid: never ranked, and in season only where item_seasons says.
+// Not from a raid: never ranked, and in season only where its `seasons` says.
 // The small tag a dungeon or crafted item wears; a raid item has none.
 export const sourceTag = (source: string) => (source === 'dungeon' ? 'M+' : source === 'crafted' ? 'Crafted' : null);
 

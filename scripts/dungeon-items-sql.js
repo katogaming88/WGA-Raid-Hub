@@ -129,8 +129,10 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
     'declare bad text;',
     'begin',
     "  select string_agg(n.wow_item_id || ' ' || n.name, '; ') into bad from incoming n",
-    "  where not exists (select 1 from public.items i where i.wow_item_id = n.wow_item_id and i.source <> 'raid');",
-    "  if bad is not null then raise exception 'Not in the catalog as a dungeon item (name clash?): %', bad; end if;",
+    // The list's own source (#1335): a crafted list naming a dungeon item, or the
+    // other way round, would leave it with no season and no expansion.
+    `  where not exists (select 1 from public.items i where i.wow_item_id = n.wow_item_id and i.source = ${sqlString(source)});`,
+    `  if bad is not null then raise exception 'Not in the catalog as a ${source} item (name clash?): %', bad; end if;`,
     'end $$;',
     // A dungeon item gets the season; a crafted one already has its expansion.
     ...(crafted
