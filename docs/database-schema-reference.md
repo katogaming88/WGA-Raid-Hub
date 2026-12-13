@@ -342,7 +342,6 @@ Top-level tenant. One row per raid team.
 | `ruleset` | text | Forever only: the server ruleset its characters must be on (Normal, PvP, ...). Null means any (#2001) |
 | `ingame_guild_name` | text | The in-game guild the team raids as when it is not the guild's own, such as We Go Forever (#2001) |
 | `open_roster` | bool | Anyone in the team's guild adds themselves with `team_open_roster_join()`, and the guild's Admins act as its officers (#2001). Default false |
-| `attendance_and_loot` | bool | False: no attendance row is written for the team (a trigger drops it) and its loot pages are hidden (#2001). Default true |
 
 Guild officers of the team's guild add, rename, re-address, archive and unlist teams through `create_team()`, `update_team()`, `set_team_archived()` and `set_team_unlisted()` (#1643).
 
@@ -434,6 +433,10 @@ Key-value config blob per team. One row per team.
 | `team_id` | int4  | PK + FK -> `teams.id`                                                      |
 | `config`  | jsonb | Freeform settings (loot rules, scoring weights, display preferences, etc.) |
 | `updated_at` | timestamptz | Auto-set on every UPDATE via trigger                            |
+
+`config.features` holds the team's switches (#2021), one boolean per part of the site; a missing key is on. The new app reads `loot`, `attendance`, `bench`, `requests` and `mplus`; the current site also reads `priority`, `bis`, `scoring`, `fairness` and `boe`. With `attendance` false, no attendance row is written or changed for the team (the `attendance_skip_when_off` trigger), except a move to another character (`player_id` alone); deleting one still works. This replaced `teams.attendance_and_loot` (#2001).
+
+The guild's own BoE sales page is switched by `guilds.boe_sales` (default true), saved by `set_guild_boe_sales()` for the guild permission `edit_boe_settings` (#2021).
 
 ---
 

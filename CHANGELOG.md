@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.376.0] - 2026-12-13
+
+### Backend
+
+- One set of team switches (#2021): We Go Forever's "no attendance or loot" setting is now its Loot and Attendance switches, the same ones a team leader sets, and the old team column is gone. With Attendance off, a raider's old nights still follow them to a new main.
+- A guild can turn its BoE sales page off (#2021).
+
+### Project
+
+- New app: Settings > General gets the team's feature switches: Loot, Attendance, Bench and lineups, Received item requests and M+ (#2021). A part a team turned off leaves the menu, Home, profiles and the Calendar, and its address says the team doesn't use it. Immolation's switches carry over as they are. Guild settings gets the BoE sales switch.
+
 ## [3.375.0] - 2026-12-13
 
 ### Backend

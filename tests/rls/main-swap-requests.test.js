@@ -338,6 +338,27 @@ describe('review_main_swap_request()', () => {
     });
   });
 
+  it("moves the attendance even with the team's Attendance switched off (#2021)", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { characterId, raiderPlayer } = await fixture(q);
+      await q(
+        `insert into public.attendance (team_id, player_id, raid_date, status)
+         values (1, $1, '2026-03-04', 'Present')`,
+        [raiderPlayer]
+      );
+      await q(
+        `update public.team_settings set config = jsonb_set(config, '{features}',
+           coalesce(config -> 'features', '{}') || '{"attendance": false}') where team_id = 1`
+      );
+      const id = (await ask(asUser, RAIDER_T1, characterId)).rows[0].id;
+      const playerId = (await review(asUser, OFFICER_T1, id, true)).rows[0].player_id;
+      const attendance = (
+        await q('select player_id, status from public.attendance where raid_date = $1', ['2026-03-04'])
+      ).rows;
+      expect(attendance).toEqual([{ player_id: playerId, status: 'Present' }]);
+    });
+  });
+
   it('brings back a character they played before, keeping its loot history', async () => {
     await withTxn(async ({ q, asUser }) => {
       const { characterId, nameRealm } = await fixture(q);

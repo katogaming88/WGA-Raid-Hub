@@ -58,6 +58,7 @@ erDiagram
   jsonb officer_bios
   bigint boe_payout_floor
   bigint boe_payout_pivot
+  boolean boe_sales
 }
 "public.people" {
   integer id

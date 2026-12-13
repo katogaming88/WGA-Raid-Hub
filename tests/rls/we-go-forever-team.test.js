@@ -42,15 +42,14 @@ describe('We Go Forever (#2001)', () => {
         ruleset: 'Normal',
         ingame_guild_name: 'We Go Forever',
         open_roster: true,
-        attendance_and_loot: false,
         unlisted: false
       });
-      expect((await q('select 1 from public.team_settings where team_id = $1', [t.id])).rowCount).toBe(1);
-      // Every other team stays retail, closed, with attendance on.
-      const { rows } = await q(
-        "select distinct game, open_roster, attendance_and_loot from public.teams where slug <> 'forever'"
-      );
-      expect(rows).toEqual([{ game: 'retail', open_roster: false, attendance_and_loot: true }]);
+      // Loot and attendance off, as switches since #2021.
+      const settings = await q("select config -> 'features' as f from public.team_settings where team_id = $1", [t.id]);
+      expect(settings.rows).toEqual([{ f: { loot: false, attendance: false } }]);
+      // Every other team stays retail and closed.
+      const { rows } = await q("select distinct game, open_roster from public.teams where slug <> 'forever'");
+      expect(rows).toEqual([{ game: 'retail', open_roster: false }]);
     });
   });
 
@@ -151,15 +150,25 @@ describe('We Go Forever (#2001)', () => {
       const { rows } = await q('select team_id from public.attendance where player_id in ($1, $2)', [forever, retail]);
       expect(rows).toEqual([{ team_id: 1 }]);
       // A row from before it was turned off stays as it was.
-      await q('update public.teams set attendance_and_loot = true where id = $1', [t.id]);
+      const turn = (on) =>
+        q(
+          "update public.team_settings set config = jsonb_set(config, '{features,attendance}', $2) where team_id = $1",
+          [t.id, JSON.stringify(on)]
+        );
+      await turn(true);
       await q(
         "insert into public.attendance (team_id, player_id, raid_date, status) values ($1, $2, '2026-11-24', 'Present')",
         [t.id, forever]
       );
-      await q('update public.teams set attendance_and_loot = false where id = $1', [t.id]);
+      await turn(false);
       await q("update public.attendance set status = 'Absent' where player_id = $1", [forever]);
       const kept = await q('select status from public.attendance where player_id = $1', [forever]);
       expect(kept.rows).toEqual([{ status: 'Present' }]);
+      // Moving it to another of the raider's characters (a main swap, #2021) still goes through.
+      const other = await seedPlayer(q, { teamId: t.id });
+      await q('update public.attendance set player_id = $2 where player_id = $1', [forever, other]);
+      const moved = await q('select status from public.attendance where player_id = $1', [other]);
+      expect(moved.rows).toEqual([{ status: 'Present' }]);
     });
   });
 

@@ -2738,13 +2738,6 @@
           "nullable": false,
           "default": "false",
           "comment": "Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001)."
-        },
-        {
-          "name": "attendance_and_loot",
-          "type": "boolean",
-          "nullable": false,
-          "default": "true",
-          "comment": "False keeps the team out of attendance (no row is written for it) and hides its loot pages (#2001). Default true."
         }
       ],
       "indexes": [
@@ -6858,6 +6851,13 @@
           "nullable": false,
           "default": "100000",
           "comment": "BoE sale price at which the payout starts rising above the floor, in gold (#745, per guild since #1647). Written only by set_boe_payout_settings(); each sale snapshots it."
+        },
+        {
+          "name": "boe_sales",
+          "type": "boolean",
+          "nullable": false,
+          "default": "true",
+          "comment": "Whether the guild uses the BoE sales page (#2021). Off hides it in the new app; saved by set_guild_boe_sales()."
         }
       ],
       "indexes": [
@@ -23301,6 +23301,12 @@
       "name": "public.names_keep_carrying_member",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_guild_boe_sales",
+      "return_type": "void",
+      "arguments": "p_guild_id integer, p_on boolean",
       "type": "FUNCTION"
     }
   ],

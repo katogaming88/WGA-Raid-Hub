@@ -15,6 +15,7 @@ import { useRosterPlayers } from '../roster/useRoster';
 import { CalendarTabs } from '../mplus/MplusPage';
 import { keyLabel, localDateOf, upcoming, type GroupRow } from '../mplus/mplus';
 import { useMplusGroups } from '../mplus/useMplus';
+import { useTeamFeatures } from '../settings/features';
 import { isoDate, WEEKDAYS } from './nights';
 import {
   ago,
@@ -167,6 +168,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
   const page = bothQueries(bothQueries(schedule, changes), bothQueries(roster, answers));
   // M+ groups on their dates (#1529): a failed read leaves the raid nights as they were.
   const mplus = useMplusGroups(team.id);
+  // A team with M+ switched off (#2021) shows no groups on its nights.
+  const mplusOn = useTeamFeatures(team.id).data?.mplus ?? true;
   const label = monthLabel(year, month);
   const prev = new Date(year, month - 1, 1);
   const next = new Date(year, month + 1, 1);
@@ -232,7 +235,7 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
             viewer={viewer}
             players={players}
             answers={rows}
-            groups={mplus.data?.groups ?? []}
+            groups={mplusOn ? (mplus.data?.groups ?? []) : []}
             {...nightsBetween(weekly.rules, dayChanges.changes, from, to, weekly.teamDefault, dayChanges.titles)}
           />
         )}
@@ -267,6 +270,7 @@ function Month({
   const base = useCalendarBase();
   const todayIso = isoDate(today);
   const seesAnswers = viewer.access.kind !== 'none';
+  const mplusShown = useTeamFeatures(useTeam().id).data?.mplus ?? true;
   const mine = (night: RaidNight) =>
     viewer.me
       ? statusFor(
@@ -498,10 +502,12 @@ function Month({
           <span className="legend-edge legend-extra" aria-hidden="true" />
           Extra night
         </li>
-        <li>
-          <span className="legend-edge legend-mplus" aria-hidden="true" />
-          M+ group
-        </li>
+        {mplusShown && (
+          <li>
+            <span className="legend-edge legend-mplus" aria-hidden="true" />
+            M+ group
+          </li>
+        )}
         {seesAnswers && (
           <>
             <li>

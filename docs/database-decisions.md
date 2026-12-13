@@ -4907,3 +4907,18 @@ Shipped: `20261213154455_medical_leave_becomes_extended.sql`.
 - **Merged before the switch** (Kat, 2026-12-13). The current site still offers Medical Leave and was left as it is; choosing it there is refused. Nobody uses it officially.
 
 [Full discussion -> #1986](https://github.com/katogaming88/WGA-Raid-Hub/issues/1986).
+
+---
+
+## #2021 -- Team feature switches in the new app
+
+Shipped: `20261213171421_team_feature_switches.sql`.
+
+**Decided by Kat on 2026-12-13.** The new app keeps five team switches, read from the same `team_settings.config.features` keys the current site saves, so Immolation's choices carry over unchanged: Loot, Attendance, Bench and lineups (`bench`), Received item requests (`requests`) and M+ (`mplus`, now M+ groups and exclusion requests). Priority, BiS, Scoring and Fairness are not separate switches there: the Loot switch and Settings > Loot's loot system cover them. Their keys are kept as saved.
+
+- **One system, not two.** `teams.attendance_and_loot` (#2001) is dropped. We Go Forever, the one team with it off, got `loot` and `attendance` off in `config.features`, and `skip_attendance_when_off()` reads the Attendance switch instead.
+- **A move still goes through.** The trigger used to drop every change to a switched-off team's rows, including an approved main swap or `add_signup_to_roster()` moving a raider's old nights to their new character. That was safe while only We Go Forever, with no nights, had it off (the #2019 review). Immolation has 371 old nights and Attendance off, so an update that changes only `player_id` now goes through.
+- **Immolation's attendance writes are now dropped** by the database, not just hidden on the current site. Its last night is 2026-10-20 and the switch has been off since, so nothing it records changes.
+- **BoE sales is a guild page**, so its switch is the guild's: `guilds.boe_sales`, default on, saved by `set_guild_boe_sales()` for `edit_boe_settings`. The current site's per-team `boe` key is left as it is.
+
+[Full discussion -> #2021](https://github.com/katogaming88/WGA-Raid-Hub/issues/2021).

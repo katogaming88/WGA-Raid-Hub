@@ -14,7 +14,8 @@ import {
   useResolvedAddress,
   type Address
 } from '../data/address';
-import { NotFoundPage, NotInTestPage, wayOn } from '../pages/NotFoundPage';
+import { FeatureOffPage, NotFoundPage, NotInTestPage, wayOn } from '../pages/NotFoundPage';
+import { featureOffFor, useTeamFeatures } from '../settings/features';
 import { AccountPanel } from '../auth/AccountPanel';
 import { useTeamMainSwaps } from '../characters/useMainSwaps';
 import { ConnectPrompt } from '../auth/ConnectPrompt';
@@ -89,8 +90,7 @@ export function AppShell() {
       archived: t.archived_at !== null,
       game: t.game === 'forever' ? ('forever' as const) : ('retail' as const),
       ruleset: t.ruleset ?? null,
-      openRoster: t.open_roster ?? false,
-      attendanceAndLoot: t.attendance_and_loot ?? true
+      openRoster: t.open_roster ?? false
     }));
   const currentTeam = resolved?.teamId ? teams.find((t) => t.id === resolved.teamId) : undefined;
   const currentTeamKey = currentTeam?.key;
@@ -127,6 +127,9 @@ export function AppShell() {
   // from the outlet.
   const base = { team: `/g/${guildKey}/t/${navTeamKey}`, guild: `/g/${guildKey}` };
   const council = useLootCouncil(navTeam?.id ?? 0);
+  // What the team switched off (#2021): out of the menu, and closed on its address.
+  const features = useTeamFeatures(navTeam?.id);
+  const offPage = (path: string) => !!features.data && featureOffFor(path, features.data) !== null;
   // My applications shows under You once the person has applied (#1547).
   const myApplications = useMyApplications(!!user);
   // My recruits shows under You for a recruiter (#1550); the read answers null for anyone else.
@@ -152,7 +155,7 @@ export function AppShell() {
     recruiter: !!myRecruiterCode.data,
     myRecruitsWaiting: (myRecruits.data ?? []).filter((r) => r.guild_id === guildId && needsOfficers(r)).length,
     guildSettings: (can('manageTeams') || can('manageMembers')) && !limited,
-    hideBoe: limited,
+    hideBoe: limited || guildQuery.data?.boe_sales === false,
     siteAdmin: can('adminSite'),
     newsUnread: news.isSuccess && hasUnread(news.data, newsSeen, newsNow),
     liveCount: streamers.isSuccess ? liveCount(streamers.data) : 0,
@@ -160,7 +163,7 @@ export function AppShell() {
     recruitsWaiting: recruits.data ? waitingOnOfficers(recruits.data.recruits) : 0,
     attendanceWaiting: attendanceWaiting.data ?? 0,
     swapsWaiting: swaps.data?.length ?? 0,
-    noLootOrAttendance: currentTeam ? !currentTeam.attendanceAndLoot : false,
+    pageOff: offPage,
     forever: navTeam?.game === 'forever'
   });
 
@@ -315,6 +318,10 @@ export function AppShell() {
     content = (
       <NotInTestPage testTeam={{ to: `/g/${guildKey}/t/${testKey ?? ''}`, label: testTeam?.name ?? testKey ?? '' }} />
     );
+  } else if (currentTeam && offPage(location.pathname.split('/').slice(5).join('/'))) {
+    content = <FeatureOffPage name={currentTeam.name} home={`/g/${guildKey}/t/${currentTeam.key}`} />;
+  } else if (guildQuery.data.boe_sales === false && /^\/g\/[^/]+\/boe(\/|$)/.test(location.pathname)) {
+    content = <FeatureOffPage name={guildQuery.data.name} home={`/g/${guildKey}`} />;
   } else {
     const address: Address = {
       guild: { id: guildQuery.data.id, key: guildQuery.data.url_key, name: guildQuery.data.name },
@@ -325,8 +332,7 @@ export function AppShell() {
             name: currentTeam.name,
             game: currentTeam.game,
             ruleset: currentTeam.ruleset,
-            openRoster: currentTeam.openRoster,
-            attendanceAndLoot: currentTeam.attendanceAndLoot
+            openRoster: currentTeam.openRoster
           }
         : null,
       teams
