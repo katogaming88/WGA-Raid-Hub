@@ -4892,3 +4892,18 @@ Shipped: `20261213140623_scores_out_of_100.sql`.
 - **Merged before the switch** (Kat, 2026-12-13). The current site still reads and writes scores out of 10 and was left as it is: it shows them 10 times too big, and its Scoring tab refuses a typed score over 10. Nobody uses it officially.
 
 [Full discussion -> #1554](https://github.com/katogaming88/WGA-Raid-Hub/issues/1554).
+
+---
+
+## #1986 -- Medical Leave becomes Extended Leave
+
+Shipped: `20261213154455_medical_leave_becomes_extended.sql`.
+
+**Decided by Kat on 2026-12-01.** The two marks counted the same, and since #1860 the new app offers only Extended Leave: a raider says why they are away in their own words.
+
+- **Every Medical Leave night became Extended Leave** (production had 8, all on Phoenix). No attendance percentage changes.
+- **Saved shares for Medical Leave were deleted**, so an older set in the history reads without it. Both status checks refuse it, `set_team_attendance_shares()` asks for seven marks, and a new team is seeded with seven.
+- **`attendance_skip_when_off` is turned off for the rewrite** and back on in the same transaction. It drops writes for a team with attendance turned off, which would have left that team's old nights behind and failed the new check.
+- **Merged before the switch** (Kat, 2026-12-13). The current site still offers Medical Leave and was left as it is; choosing it there is refused. Nobody uses it officially.
+
+[Full discussion -> #1986](https://github.com/katogaming88/WGA-Raid-Hub/issues/1986).

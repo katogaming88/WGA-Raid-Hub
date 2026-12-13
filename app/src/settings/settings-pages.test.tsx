@@ -904,7 +904,6 @@ describe('Attendance: a Tentative no-show (#1846)', () => {
     );
     const select = (await screen.findByLabelText("Said Tentative, then wasn't in the log")) as HTMLSelectElement;
     expect(select.value).toBe('No Show');
-    expect([...select.options].map((o) => o.textContent)).not.toContain('Medical Leave (100%)');
     await userEvent.selectOptions(select, 'Needs a look (an officer picks)');
     await userEvent.click(
       within(select.closest('.settings-card') as HTMLElement).getByRole('button', { name: 'Save' })
@@ -965,7 +964,6 @@ describe('Attendance: how each mark counts (#1525)', () => {
       [
         ['Present', 1],
         ['Bench', 1],
-        ['Medical Leave', 1],
         ['Extended Leave', 1],
         ['Excused', excused],
         ['Late (with notice)', 0.9],
@@ -1012,7 +1010,6 @@ describe('Attendance: how each mark counts (#1525)', () => {
           p_shares: {
             Present: 1,
             Bench: 1,
-            'Medical Leave': 1,
             'Extended Leave': 1,
             'Late (with notice)': 0.9,
             Excused: 1,

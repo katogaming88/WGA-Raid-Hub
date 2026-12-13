@@ -14,7 +14,7 @@
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | team_attendance_shares_share_check | CHECK | CHECK (((share >= (0)::numeric) AND (share <= (1)::numeric))) |
-| team_attendance_shares_status_check | CHECK | CHECK ((status = ANY (ARRAY['Present'::text, 'Bench'::text, 'Medical Leave'::text, 'Extended Leave'::text, 'Excused'::text, 'Late (with notice)'::text, 'Late (no notice)'::text, 'No Show'::text]))) |
+| team_attendance_shares_status_check | CHECK | CHECK ((status = ANY (ARRAY['Present'::text, 'Bench'::text, 'Extended Leave'::text, 'Excused'::text, 'Late (with notice)'::text, 'Late (no notice)'::text, 'No Show'::text]))) |
 | team_attendance_shares_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | team_attendance_shares_pkey | PRIMARY KEY | PRIMARY KEY (team_id, effective_from, status) |
 

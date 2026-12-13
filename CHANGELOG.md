@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.375.0] - 2026-12-13
+
+### Backend
+
+- Medical Leave is gone (#1986): every night marked Medical Leave is now Extended Leave, which counts the same, so no attendance percentage changes. The current site still offers Medical Leave, and saving it there is refused.
+
+### Project
+
+- New app: the last traces of Medical Leave are removed from Attendance and Settings (#1986).
+
 ## [3.374.0] - 2026-12-13
 
 ### Backend

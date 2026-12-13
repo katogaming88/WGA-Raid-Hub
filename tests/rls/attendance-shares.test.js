@@ -8,7 +8,6 @@ const TODAY = new Date().toLocaleDateString('en-CA', { timeZone: 'America/New_Yo
 const DEFAULTS = {
   Present: 1,
   Bench: 1,
-  'Medical Leave': 1,
   'Extended Leave': 1,
   Excused: 0.8,
   'Late (with notice)': 0.9,
@@ -154,6 +153,27 @@ describe('team attendance shares (#1525)', () => {
         [t]
       );
       expect(sets.rows.map((r) => r.d)).toEqual(['2000-01-01', TODAY]);
+    });
+  });
+});
+
+describe('Medical Leave is gone (#1986)', () => {
+  it('is refused as an attendance status and as a share', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = (await seedTeam(q)).teamId;
+      const player = await seedPlayer(q, { teamId: t });
+      await q('savepoint s');
+      await expect(att(q, t, player, '2026-09-01', 'Medical Leave')).rejects.toThrow(/attendance_status_check/);
+      await q('rollback to savepoint s');
+      await expect(
+        q(
+          "insert into public.team_attendance_shares (team_id, effective_from, status, share) values ($1, '2026-09-01', 'Medical Leave', 1)",
+          [t]
+        )
+      ).rejects.toThrow(/team_attendance_shares_status_check/);
+      await q('rollback to savepoint s');
+      const seeded = await q('select count(*)::int as n from public.team_attendance_shares where team_id = $1', [t]);
+      expect(seeded.rows[0].n).toBe(7);
     });
   });
 });

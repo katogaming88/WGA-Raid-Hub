@@ -351,9 +351,7 @@ function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: Gener
 // Each labelled with the share it counts for today on this team (#1525).
 const TENTATIVE_STATUSES = ['Present', 'Bench', 'Late (with notice)', 'Excused', 'Late (no notice)', 'No Show'];
 
-// The marks in the order the shares card lists them (#1525). Medical Leave is
-// gone from the new app (#1860): saved with Extended Leave's share until the
-// go-live conversion removes it, since the database still takes all eight.
+// The marks in the order the shares card lists them (#1525).
 const SHARE_MARKS = [
   'Present',
   'Bench',
@@ -449,10 +447,7 @@ function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: Atte
   const onSave = () =>
     save.mutate(
       {
-        shares: {
-          ...Object.fromEntries(SHARE_MARKS.map((m) => [m, Number(values[m]) / 100])),
-          'Medical Leave': Number(values['Extended Leave']) / 100
-        },
+        shares: Object.fromEntries(SHARE_MARKS.map((m) => [m, Number(values[m]) / 100])),
         mode
       },
       {

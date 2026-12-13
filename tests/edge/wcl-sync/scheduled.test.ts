@@ -409,7 +409,7 @@ Deno.test('said Tentative and not in the log: a look, unless the team picked a s
 Deno.test('a Tentative choice saved some other way is ignored, never a leave status', async () => {
   const tables: Tables = {
     ...team1(ROSTER),
-    team_settings: [{ team_id: 1, config: { attendanceTentative: 'Medical Leave' } }],
+    team_settings: [{ team_id: 1, config: { attendanceTentative: 'Extended Leave' } }],
     raid_rsvps: [rsvp(102, 'Tentative')]
   };
   const { deps, db } = setup(tables, [{ guildId: 11, inLog: ['Alpha'] }]);

@@ -24,6 +24,7 @@ import { playerIdSql } from '../lib/registry.js';
 const STATUSES = new Set([
   'Present',
   'Bench',
+  // One-time import (#320): since #1986 the database refuses Medical Leave.
   'Medical Leave',
   'Excused',
   'Extended Leave',
