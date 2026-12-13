@@ -66,6 +66,9 @@ describe('team attendance shares (#1525)', () => {
       const team = await seedTeam(q);
       const t = team.teamId;
       await expect(save(asUser, team.raider.uid, t, DEFAULTS)).rejects.toThrow(/Not authorized/);
+      const other = await seedTeam(q);
+      await expect(save(asUser, other.officer.uid, t, DEFAULTS)).rejects.toThrow(/Not authorized/);
+      await expect(save(asUser, null, t, DEFAULTS)).rejects.toThrow(/Not authorized|permission denied/);
       await expect(save(asUser, team.officer.uid, t, { ...DEFAULTS, Excused: 1.2 })).rejects.toThrow(
         /Excused needs a percentage/
       );
