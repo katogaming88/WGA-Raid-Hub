@@ -1,7 +1,7 @@
 // #1485: every active character belongs to a membership or to an unclaimed
 // Member (players.name_id), and claiming either one brings the other along.
 import { afterAll, describe, expect, it } from 'vitest';
-import { pool, withTxn, OFFICER_T1, RAIDER_T1 } from './helpers.js';
+import { pool, seedSignup, withTxn, OFFICER_T1, RAIDER_T1 } from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -82,6 +82,15 @@ describe('unclaimed characters and their Members', () => {
       const moved = await player(q, 1);
       expect(moved.name_id).not.toBe(unlinked.name_id);
       expect((await q('select team_id from public.names where id = $1', [moved.name_id])).rows[0].team_id).toBe(2);
+    });
+  });
+
+  it("leaves the old team's Member alone when a character moves team and is linked in one write", async () => {
+    await withTxn(async ({ q }) => {
+      const { name_id: oldName } = await player(q, 1);
+      await q('update public.players set team_id = 2, team_member_id = 4 where id = 1');
+      expect((await name(q, oldName)).team_member_id).toBeNull();
+      expect((await player(q, 1)).team_member_id).toBe(4);
     });
   });
 
@@ -173,10 +182,9 @@ describe('unclaimed characters and their Members', () => {
     await withTxn(async ({ q, asUser }) => {
       await asUser(OFFICER_T1, "select public.archive_player(1, 'other', 'left for another guild')");
       const before = (await q('select count(*)::int as n from public.names where team_id = 1')).rows[0].n;
-      await q(
-        `insert into public.players (team_id, name_realm, class_spec_id) values (1, 'Seedraider-Illidan', 1)
-         on conflict (team_id, name_realm_key) do update set archived_at = null`
-      );
+      const signup = await seedSignup(q, { teamId: 1, nameRealm: 'Seedraider-Illidan' });
+      const { rows } = await asUser(OFFICER_T1, 'select public.add_signup_to_roster($1) as id', [signup]);
+      expect(rows[0].id).toBe(1);
       expect((await q('select count(*)::int as n from public.names where team_id = 1')).rows[0].n).toBe(before + 1);
       expect((await name(q, (await player(q, 1)).name_id)).label).toBe('Seedraider');
     });

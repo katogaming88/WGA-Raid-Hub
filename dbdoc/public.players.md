@@ -73,7 +73,7 @@
 | players_clear_lineup_alts | CREATE TRIGGER players_clear_lineup_alts AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW EXECUTE FUNCTION clear_lineup_alts_for_player() |
 | trg_players_viserio | CREATE TRIGGER trg_players_viserio AFTER INSERT OR DELETE OR UPDATE OF name_realm, class_spec_id, team_member_id, nickname, is_trial, archived_at ON public.players FOR EACH ROW EXECUTE FUNCTION queue_viserio_roster_change() |
 | players_unclaimed_get_member | CREATE TRIGGER players_unclaimed_get_member BEFORE INSERT OR UPDATE ON public.players FOR EACH ROW EXECUTE FUNCTION players_unclaimed_get_member() |
-| players_claim_takes_member | CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL))) EXECUTE FUNCTION players_claim_takes_member() |
+| players_claim_takes_member | CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL) AND (new.team_id = old.team_id))) EXECUTE FUNCTION players_claim_takes_member() |
 | players_archive_drops_member | CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member() |
 
 ## Relations

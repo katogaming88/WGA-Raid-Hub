@@ -119,6 +119,11 @@ begin
   -- update may read excluded.team_member_id, excluded.name_id or
   -- excluded.archived_at from an insert that set none of them.
   if tg_op = 'INSERT' then
+    -- Two adds of the same new character at once (a manual add and a signup
+    -- add) take turns here, so the second sees the first's row and borrows
+    -- its Member instead of making one that is left empty.
+    perform pg_advisory_xact_lock(hashtext('players_unclaimed_get_member'),
+                                  hashtext(new.team_id || ':' || lower(replace(new.name_realm, ' ', ''))));
     select p.team_member_id, p.name_id into new.team_member_id, new.name_id
       from public.players p
      where p.team_id = new.team_id and p.name_realm_key = lower(replace(new.name_realm, ' ', ''));
@@ -194,7 +199,8 @@ revoke all on function public.players_claim_takes_member() from public, anon, au
 create trigger players_claim_takes_member
   after update of team_member_id on public.players
   for each row
-  when (old.team_member_id is null and new.team_member_id is not null and old.name_id is not null)
+  when (old.team_member_id is null and new.team_member_id is not null and old.name_id is not null
+        and new.team_id = old.team_id)
   execute function public.players_claim_takes_member();
 
 -- After a Member is claimed or assigned: every character it carries, active

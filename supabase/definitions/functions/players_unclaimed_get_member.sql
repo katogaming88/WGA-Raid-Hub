@@ -51,6 +51,11 @@ begin
   -- update may read excluded.team_member_id, excluded.name_id or
   -- excluded.archived_at from an insert that set none of them.
   if tg_op = 'INSERT' then
+    -- Two adds of the same new character at once (a manual add and a signup
+    -- add) take turns here, so the second sees the first's row and borrows
+    -- its Member instead of making one that is left empty.
+    perform pg_advisory_xact_lock(hashtext('players_unclaimed_get_member'),
+                                  hashtext(new.team_id || ':' || lower(replace(new.name_realm, ' ', ''))));
     select p.team_member_id, p.name_id into new.team_member_id, new.name_id
       from public.players p
      where p.team_id = new.team_id and p.name_realm_key = lower(replace(new.name_realm, ' ', ''));

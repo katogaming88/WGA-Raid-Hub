@@ -4847,6 +4847,14 @@ Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
 - `docs/backup-restore.md` and `docs/RLS.md` cover the new key and triggers.
 - Not done: audit rows for characters moved by a Member claim, or a Member deleted by a character claim.
 
+**CodeRabbit's second pass on PR #2136.**
+
+- A manual add and a signup add of the same new character at once could each make a Member, leaving one empty. The insert path now takes a transaction advisory lock on team plus character name before it looks for the row, so the second add waits and borrows the first's Member.
+- A single write that moved a character to another team and linked it there ran the claim handover against the old team's Member. That handover now runs only when the team stays the same. After a move, the old team's Member and its other characters are left as they were.
+- The signup re-add test now goes through `add_signup_to_roster()` as an officer.
+- Declined: lock order between removing a Member's last character and claiming that Member, and between removing one character and restoring another under the same Member. Each needs two people acting on the same unclaimed Member at the same instant. The worst case is one request failing with an error and nothing changed, and a retry works. Locking the Member first on restore would itself deadlock against the archive's foreign-key cascade.
+- Declined for now: an audit row for the Member deleted with its last character. `archive_player()`, the removal it rides on, writes no audit row either, and `write_audit_log()` needs a signed-in caller, which system cleanup does not have.
+
 **The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
 
 **Not done: a rule that stops anyone adding an unclaimed character.** The issue said "possibly". A character with no owner is now always under a Member, so the new Roster can always act on it.

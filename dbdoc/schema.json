@@ -1500,7 +1500,7 @@
         },
         {
           "name": "players_claim_takes_member",
-          "def": "CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL))) EXECUTE FUNCTION players_claim_takes_member()"
+          "def": "CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL) AND (new.team_id = old.team_id))) EXECUTE FUNCTION players_claim_takes_member()"
         },
         {
           "name": "players_archive_drops_member",
