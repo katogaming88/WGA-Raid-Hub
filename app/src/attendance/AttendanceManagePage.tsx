@@ -12,7 +12,6 @@ import { useRosterPlayers } from '../roster/useRoster';
 import { classColor, firstName, type PlayerRow } from '../roster/roster';
 import {
   ATTENDANCE_STATUSES,
-  statusOptions,
   buildGrid,
   needsALook,
   nightLabel,
@@ -520,7 +519,7 @@ function NightGrid({
                     (no status)
                   </option>
                 )}
-                {statusOptions(p.status).map((s) => (
+                {ATTENDANCE_STATUSES.map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>

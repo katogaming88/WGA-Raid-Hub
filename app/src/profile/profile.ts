@@ -37,7 +37,6 @@ export type AttendanceRow = { raid_date: string; status: string | null; report_e
 export const ATTENDANCE_WEIGHTS: Record<string, number> = {
   Present: 1,
   Bench: 1,
-  'Medical Leave': 1,
   'Extended Leave': 1,
   Excused: 0.8,
   'Late (with notice)': 0.9,

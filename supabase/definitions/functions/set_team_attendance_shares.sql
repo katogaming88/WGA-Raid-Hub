@@ -28,15 +28,15 @@ begin
   if p_shares is null or jsonb_typeof(p_shares) <> 'object' then
     raise exception 'Give a percentage for every mark';
   end if;
-  foreach v_status in array array['Present', 'Bench', 'Medical Leave', 'Extended Leave', 'Excused',
+  foreach v_status in array array['Present', 'Bench', 'Extended Leave', 'Excused',
                                   'Late (with notice)', 'Late (no notice)', 'No Show'] loop
     if coalesce(jsonb_typeof(p_shares -> v_status), 'missing') <> 'number'
        or (p_shares ->> v_status)::numeric not between 0 and 1 then
       raise exception '% needs a percentage from 0%% to 100%%', v_status;
     end if;
   end loop;
-  if (select count(*) from jsonb_object_keys(p_shares)) <> 8 then
-    raise exception 'Only the eight marks have a percentage';
+  if (select count(*) from jsonb_object_keys(p_shares)) <> 7 then
+    raise exception 'Only the seven marks have a percentage';
   end if;
 
   -- Locked, so two saves for one team run one after the other.

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 130 h 28 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 131 h 28 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **307 h 27 m** |             |
+| **All revamp work**                | **308 h 27 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 8 h 15 m | ~24 h |
+| What going live changes | Phase 2 | 9 h 15 m | ~24 h |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1170,6 +1170,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:00-10:15 AM | #1553: wishlist marks become BiS, Sidegrade or Pass (Kat picked dropping 2nd Choice and Catalyst Only from the current site too); migration, Suggest order ranks only BiS, the export's new Sidegrade list, tests, generated docs, decision log, stamp 3.373.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1553) | 15 m | build | 237,300 | CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
 | 10:15-10:50 AM | PR #2142 (#1553): CodeRabbit's 7 points (6 fixed: one locked transaction, received and worn copies left off the Sidegrade list, empty ranked lists, a missing track refused, Suggest order clears unlocked raiders; the deploy-window one declined), the fresh-agent review (worn gear, old help text), backup restored; Kat merged at 2:02 PM | Phase 2: Before the new site goes live / What going live changes (#1553) | 35 m | build, ~1 m Kat | 306,300 | Fresh review ran on Opus high |
 | 2:04-2:20 PM | #1554: scores stored out of 100 (Kat picked merging now and leaving the current site); migration (9 seeded rows already out of 100 left alone), attendance commit and Suggest order rounding, wcl-sync, new app, tests, generated docs, decision log, stamp 3.374.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1554) | 15 m | build | 120,000 | Tokens estimated; CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
+| 2:20-3:31 PM | PR #2143 (#1554): CodeRabbit's points (the scores table locked during the rewrite; two declined), the fresh-agent review (approved), production check after the deploy; Kat merged at 3:31 PM | Phase 2: Before the new site goes live / What going live changes (#1554) | 45 m | build, ~2 m Kat | 130,000 | Times and tokens estimated; fresh review ran on Opus high |
+| 3:35-3:50 PM | #1986: Medical Leave becomes Extended Leave (Kat picked merging now and leaving the current site); migration, new app clean-up, tests, generated docs, decision log, stamp 3.375.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1986) | 15 m | build | 100,000 | Tokens estimated; CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
