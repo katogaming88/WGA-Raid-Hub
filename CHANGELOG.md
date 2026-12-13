@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.377.0] - 2026-12-13
+
+### Backend
+
+- Crafted items now belong to the expansion instead of a single season (#1335), so the crafted list no longer has to be loaded again each season. The crafted items already loaded for Midnight Season 2 are offered in Season 3 too.
+
+### Project
+
+- The crafted list script and the season catalog report follow the expansion (#1335). New app: wishlists offer a crafted item in every season of its expansion.
+
 ## [3.376.0] - 2026-12-13
 
 ### Backend

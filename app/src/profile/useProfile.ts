@@ -166,23 +166,35 @@ export function useWishlistOf(owner: WishlistOwner) {
 // a tier or two, and a truncated read looks exactly like a complete one.
 export function useCatalog() {
   return useSupabaseQuery<CatalogItem[]>(['catalog'], async (client) => {
-    const { data, error } = await readAll<Omit<CatalogItem, 'seasons'> & { item_seasons: { season: string }[] | null }>(
-      (from, to) =>
-        client
-          .from('items')
-          .select(
-            'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, item_seasons(season)'
-          )
-          .order('id')
-          .range(from, to)
+    const { data, error } = await readAll<
+      Omit<CatalogItem, 'seasons'> & { expansion: string | null; item_seasons: { season: string }[] | null }
+    >((from, to) =>
+      client
+        .from('items')
+        .select(
+          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, expansion, item_seasons(season)'
+        )
+        .order('id')
+        .range(from, to)
     );
-    return {
-      data:
-        data?.map(({ item_seasons, ...item }) => ({ ...item, seasons: (item_seasons ?? []).map((s) => s.season) })) ??
-        null,
-      error
-    };
+    if (error || !data) return { data: null, error };
+    // A crafted item is in every season of its expansion (#1335).
+    const seasons = await client.from('seasons').select('code, expansion');
+    if (seasons.error) return { data: null, error: seasons.error };
+    return { data: withSeasons(data, seasons.data ?? []), error: null };
   });
+}
+
+export function withSeasons(
+  items: (Omit<CatalogItem, 'seasons'> & { expansion: string | null; item_seasons: { season: string }[] | null })[],
+  seasons: { code: string; expansion: string | null }[]
+): CatalogItem[] {
+  return items.map(({ item_seasons, expansion, ...item }) => ({
+    ...item,
+    seasons: expansion
+      ? seasons.filter((s) => s.expansion === expansion).map((s) => s.code)
+      : (item_seasons ?? []).map((s) => s.season)
+  }));
 }
 
 export function useRaidZones() {

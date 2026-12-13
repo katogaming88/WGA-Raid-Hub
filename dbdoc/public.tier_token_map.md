@@ -62,6 +62,7 @@ erDiagram
   boolean is_boe
   text source
   boolean drops_myth_top
+  text expansion
 }
 "public.seasons" {
   text code
@@ -70,6 +71,7 @@ erDiagram
   date ends_at
   timestamp_with_time_zone created_at
   integer position
+  text expansion
 }
 ```
 

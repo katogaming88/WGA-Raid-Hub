@@ -98,6 +98,7 @@ erDiagram
   boolean is_boe
   text source
   boolean drops_myth_top
+  text expansion
 }
 ```
 

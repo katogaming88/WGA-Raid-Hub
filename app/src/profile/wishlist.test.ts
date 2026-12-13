@@ -1,3 +1,4 @@
+import { withSeasons } from './useProfile';
 import { describe, expect, it } from 'vitest';
 import type { CatalogItem } from './lootPriority';
 import type { SeasonWindow } from './profile';
@@ -508,5 +509,25 @@ describe('wishlistProgress', () => {
     ];
     const rows = slots.map((slot) => pick(14, 'pass', slot));
     expect(wishlistProgress(rows, catalog, zones, 'MID2')).toEqual({ state: 'done', done: 16, total: 16 });
+  });
+});
+
+describe('crafted items by expansion (#1335)', () => {
+  it('offers a crafted item in every season of its expansion, and a dungeon item where it is linked', () => {
+    const seasons = [
+      { code: 'MID2', expansion: 'Midnight' },
+      { code: 'MID3', expansion: 'Midnight' },
+      { code: 'NEXT1', expansion: 'Next' }
+    ];
+    const base = { name: 'X', slot: 'Neck', wcl_zone_id: null, is_placeholder: false };
+    const [crafted, dungeon] = withSeasons(
+      [
+        { ...base, id: 1, source: 'crafted', expansion: 'Midnight', item_seasons: [] },
+        { ...base, id: 2, source: 'dungeon', expansion: null, item_seasons: [{ season: 'MID2' }] }
+      ],
+      seasons
+    );
+    expect(crafted!.seasons).toEqual(['MID2', 'MID3']);
+    expect(dungeon!.seasons).toEqual(['MID2']);
   });
 });
