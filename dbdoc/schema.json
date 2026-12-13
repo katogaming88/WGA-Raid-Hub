@@ -1496,7 +1496,7 @@
         },
         {
           "name": "players_unclaimed_get_member",
-          "def": "CREATE TRIGGER players_unclaimed_get_member BEFORE INSERT OR UPDATE OF team_member_id, name_id, archived_at, team_id ON public.players FOR EACH ROW EXECUTE FUNCTION players_unclaimed_get_member()"
+          "def": "CREATE TRIGGER players_unclaimed_get_member BEFORE INSERT OR UPDATE ON public.players FOR EACH ROW EXECUTE FUNCTION players_unclaimed_get_member()"
         },
         {
           "name": "players_claim_takes_member",

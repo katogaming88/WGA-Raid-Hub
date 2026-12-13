@@ -112,4 +112,77 @@ describe('unclaimed characters and their Members', () => {
       );
     });
   });
+  // CodeRabbit on PR #2136.
+  it('gives the character to the membership when it is put under a Member someone claimed', async () => {
+    await withTxn(async ({ q }) => {
+      const first = await player(q, 1);
+      await q('update public.names set team_member_id = 3 where id = $1', [first.name_id]);
+      const other = await player(q, 2);
+      await q('update public.players set name_id = $1 where id = 2', [first.name_id]);
+      const p = await player(q, 2);
+      expect(p.team_member_id).toBe(3);
+      expect(p.name_id).toBeNull();
+      // Its own Member, now empty, stays for an officer to tidy.
+      expect(await name(q, other.name_id)).toBeDefined();
+    });
+  });
+
+  it('refuses a Member from another team', async () => {
+    await withTxn(async ({ q }) => {
+      const hellfire = await player(q, 3);
+      await expect(q('update public.players set name_id = $1 where id = 1', [hellfire.name_id])).rejects.toThrow(
+        /not on this team/
+      );
+    });
+  });
+
+  it('makes no extra Member when a re-added character meets its own row', async () => {
+    await withTxn(async ({ q }) => {
+      const before = (await q('select count(*)::int as n from public.names')).rows[0].n;
+      await q(
+        `insert into public.players (team_id, name_realm, class_spec_id) values (1, 'Seed Raider-Illidan', 1)
+         on conflict (team_id, name_realm_key) do update set class_spec_id = excluded.class_spec_id`
+      );
+      expect((await q('select count(*)::int as n from public.names')).rows[0].n).toBe(before);
+    });
+  });
+
+  it("brings the old Member's other characters, archived ones too, to a claimer who already holds a Member", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const first = await player(q, 1);
+      const second = await player(q, 2);
+      const archivedAlt = await addUnclaimed(q, 'Archivedalt-Illidan');
+      const activeAlt = await addUnclaimed(q, 'Activealt-Illidan');
+      await q('update public.players set name_id = $1 where id = any($2)', [
+        second.name_id,
+        [archivedAlt.id, activeAlt.id]
+      ]);
+      await asUser(OFFICER_T1, "select public.archive_player($1, 'other', 'an old alt')", [archivedAlt.id]);
+      await q('update public.names set team_member_id = 3 where id = $1', [first.name_id]);
+      await q('update public.players set team_member_id = 3 where id = 2');
+      expect(await name(q, second.name_id)).toBeUndefined();
+      expect((await player(q, archivedAlt.id)).team_member_id).toBe(3);
+      expect((await player(q, activeAlt.id)).team_member_id).toBe(3);
+    });
+  });
+
+  it('reports a character the same import brought along with its Member as linked', async () => {
+    await withTxn(async ({ q }) => {
+      const first = await player(q, 1);
+      await q('update public.players set name_id = $1 where id = 2', [first.name_id]);
+      const person = (await q('select id from public.people where auth_user_id = $1', [RAIDER_T1])).rows[0].id;
+      await q('set local role service_role');
+      const rows = (
+        await q('select * from public.link_battlenet_roster_characters($1, $2::jsonb) order by player_id', [
+          person,
+          JSON.stringify([
+            { name: 'Seedraider', realm: 'Illidan' },
+            { name: 'Seedplayertwo', realm: 'Illidan' }
+          ])
+        ])
+      ).rows;
+      await q('reset role');
+      expect(rows.map((r) => r.outcome)).toEqual(['linked', 'linked']);
+    });
+  });
 });

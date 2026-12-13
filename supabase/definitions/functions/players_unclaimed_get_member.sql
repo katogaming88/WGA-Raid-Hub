@@ -8,18 +8,65 @@ CREATE OR REPLACE FUNCTION public.players_unclaimed_get_member()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+declare
+  v_holder integer;
+  v_constraint text;
+  v_tries integer := 0;
 begin
   -- A character moved to another team leaves its old team's Member behind.
   if tg_op = 'UPDATE' and new.team_id is distinct from old.team_id then
     new.name_id := null;
   end if;
+
+  -- Put under a Member someone has already claimed: the character goes to
+  -- that membership, as it would had the Member been claimed after.
+  if new.team_member_id is null and new.name_id is not null then
+    select team_member_id into v_holder
+      from public.names where id = new.name_id and team_id = new.team_id;
+    if not found then
+      raise exception 'That Member is not on this team';
+    end if;
+    new.team_member_id := v_holder;
+  end if;
+
   if new.team_member_id is not null then
     new.name_id := null;
-  elsif new.name_id is null and new.archived_at is null then
-    insert into public.names (team_id, label)
-    values (new.team_id, public.free_name_label(new.team_id, new.name_realm))
-    returning id into new.name_id;
+    return new;
   end if;
-  return new;
+  if new.name_id is not null or new.archived_at is not null then
+    return new;
+  end if;
+
+  -- An insert that meets a character already on the team (the on conflict
+  -- in add_signup_to_roster()) makes no Member: it borrows that row's owner,
+  -- only so the checks pass before the insert turns into an update of that
+  -- row, which keeps its own. One with neither (archived, its Member since
+  -- deleted) still gets a Member below, which the update leaves unused: an
+  -- empty Member an officer can delete.
+  if tg_op = 'INSERT' then
+    select p.team_member_id, p.name_id into new.team_member_id, new.name_id
+      from public.players p
+     where p.team_id = new.team_id and p.name_realm_key = lower(replace(new.name_realm, ' ', ''));
+    if new.team_member_id is not null or new.name_id is not null then
+      return new;
+    end if;
+  end if;
+
+  -- Two characters added at once can pick the same name: the second waits on
+  -- the first, then picks again, seeing it.
+  loop
+    begin
+      insert into public.names (team_id, label)
+      values (new.team_id, public.free_name_label(new.team_id, new.name_realm))
+      returning id into new.name_id;
+      return new;
+    exception when unique_violation then
+      get stacked diagnostics v_constraint = constraint_name;
+      v_tries := v_tries + 1;
+      if v_constraint is distinct from 'names_team_id_label_key' or v_tries >= 5 then
+        raise;
+      end if;
+    end;
+  end loop;
 end;
 $function$;

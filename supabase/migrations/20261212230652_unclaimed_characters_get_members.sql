@@ -68,39 +68,89 @@ revoke all on function public.free_name_label(integer, text) from public, anon, 
 -- unclaimed one with no Member gets a new unclaimed Member named after it.
 -- Security definer, since an officer adding a character on the current site
 -- writes no names rows of their own, and a trigger function is never called
--- directly.
+-- directly. It runs on every write, not only when these columns change.
 create function public.players_unclaimed_get_member()
 returns trigger
 language plpgsql
 security definer
 set search_path = public
 as $$
+declare
+  v_holder integer;
+  v_constraint text;
+  v_tries integer := 0;
 begin
   -- A character moved to another team leaves its old team's Member behind.
   if tg_op = 'UPDATE' and new.team_id is distinct from old.team_id then
     new.name_id := null;
   end if;
+
+  -- Put under a Member someone has already claimed: the character goes to
+  -- that membership, as it would had the Member been claimed after.
+  if new.team_member_id is null and new.name_id is not null then
+    select team_member_id into v_holder
+      from public.names where id = new.name_id and team_id = new.team_id;
+    if not found then
+      raise exception 'That Member is not on this team';
+    end if;
+    new.team_member_id := v_holder;
+  end if;
+
   if new.team_member_id is not null then
     new.name_id := null;
-  elsif new.name_id is null and new.archived_at is null then
-    insert into public.names (team_id, label)
-    values (new.team_id, public.free_name_label(new.team_id, new.name_realm))
-    returning id into new.name_id;
+    return new;
   end if;
-  return new;
+  if new.name_id is not null or new.archived_at is not null then
+    return new;
+  end if;
+
+  -- An insert that meets a character already on the team (the on conflict
+  -- in add_signup_to_roster()) makes no Member: it borrows that row's owner,
+  -- only so the checks pass before the insert turns into an update of that
+  -- row, which keeps its own. One with neither (archived, its Member since
+  -- deleted) still gets a Member below, which the update leaves unused: an
+  -- empty Member an officer can delete.
+  if tg_op = 'INSERT' then
+    select p.team_member_id, p.name_id into new.team_member_id, new.name_id
+      from public.players p
+     where p.team_id = new.team_id and p.name_realm_key = lower(replace(new.name_realm, ' ', ''));
+    if new.team_member_id is not null or new.name_id is not null then
+      return new;
+    end if;
+  end if;
+
+  -- Two characters added at once can pick the same name: the second waits on
+  -- the first, then picks again, seeing it.
+  loop
+    begin
+      insert into public.names (team_id, label)
+      values (new.team_id, public.free_name_label(new.team_id, new.name_realm))
+      returning id into new.name_id;
+      return new;
+    exception when unique_violation then
+      get stacked diagnostics v_constraint = constraint_name;
+      v_tries := v_tries + 1;
+      if v_constraint is distinct from 'names_team_id_label_key' or v_tries >= 5 then
+        raise;
+      end if;
+    end;
+  end loop;
 end;
 $$;
 
 revoke all on function public.players_unclaimed_get_member() from public, anon, authenticated;
 
 create trigger players_unclaimed_get_member
-  before insert or update of team_member_id, name_id, archived_at, team_id on public.players
+  before insert or update on public.players
   for each row execute function public.players_unclaimed_get_member();
 
 -- After a character is claimed by itself: its Member goes to the same
 -- membership, which brings any other character under it along
 -- (names_hand_over_characters). If that membership already holds a Member,
--- the old one is removed once no active character is left under it.
+-- the old Member's other characters, archived ones too, are the same
+-- person's, so they go to the membership as well, and the emptied Member is
+-- removed. Two claims by one raider at the same moment end the same way:
+-- the second waits on the first's Member and then takes this path.
 create function public.players_claim_takes_member()
 returns trigger
 language plpgsql
@@ -111,11 +161,19 @@ begin
   if not exists (select 1 from public.names where id = old.name_id and team_member_id is null) then
     return null;
   end if;
-  if not exists (select 1 from public.names where team_member_id = new.team_member_id) then
-    update public.names set team_member_id = new.team_member_id where id = old.name_id;
-  elsif not exists (select 1 from public.players where name_id = old.name_id and archived_at is null) then
-    delete from public.names where id = old.name_id;
-  end if;
+  begin
+    update public.names set team_member_id = new.team_member_id
+     where id = old.name_id
+       and not exists (select 1 from public.names where team_member_id = new.team_member_id);
+    if found then
+      return null;
+    end if;
+  exception when unique_violation then
+    null;
+  end;
+  update public.players set team_member_id = new.team_member_id
+   where name_id = old.name_id and team_member_id is null;
+  delete from public.names where id = old.name_id;
   return null;
 end;
 $$;
@@ -176,6 +234,93 @@ revoke all on function public.names_keep_carrying_member() from public, anon, au
 create trigger names_keep_carrying_member
   before delete on public.names
   for each row execute function public.names_keep_carrying_member();
+
+-- The Battle.net import links each of a raider's unclaimed characters in
+-- turn. Linking one now hands over its Member, which can bring a later one in
+-- the same import along, so a later link that finds nothing to change checks
+-- whether the character is already the caller's before calling it someone
+-- else's.
+CREATE OR REPLACE FUNCTION public.link_battlenet_roster_characters(p_person_id integer, p_characters jsonb)
+ RETURNS TABLE(player_id integer, team_id integer, name_realm text, outcome text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_discord_id text;
+  v_row record;
+  v_member_id integer;
+  v_member_archived_at timestamptz;
+begin
+  select discord_id into v_discord_id from people where id = p_person_id;
+  if not found then
+    raise exception 'No person with id %', p_person_id;
+  end if;
+
+  for v_row in
+    select p.id, p.team_id, p.name_realm, p.team_member_id, tm.person_id as holder, tm.archived_at as holder_archived_at
+      from players p
+      left join team_members tm on tm.id = p.team_member_id
+     where p.archived_at is null
+       and p.name_realm_key in (
+         select lower(replace((c ->> 'name') || '-' || (c ->> 'realm'), ' ', ''))
+           from jsonb_array_elements(coalesce(p_characters, '[]'::jsonb)) c
+       )
+     order by p.team_id, p.name_realm
+  loop
+    player_id := v_row.id;
+    team_id := v_row.team_id;
+    name_realm := v_row.name_realm;
+
+    if v_row.team_member_id is not null then
+      outcome := case
+                   when v_row.holder <> p_person_id then 'claimed_by_someone_else'
+                   when v_row.holder_archived_at is not null then 'membership_ended'
+                   else 'already_yours'
+                 end;
+      return next;
+      continue;
+    end if;
+
+    -- for share, as claim_character() holds it: an archive cannot slip in
+    -- between this check and the link (#1401).
+    select tm.id, tm.archived_at into v_member_id, v_member_archived_at
+      from team_members tm
+     where tm.team_id = v_row.team_id and tm.person_id = p_person_id
+       for share;
+
+    if v_member_archived_at is not null then
+      outcome := 'membership_ended';
+      return next;
+      continue;
+    end if;
+
+    if v_member_id is null then
+      if v_discord_id is null then
+        outcome := 'needs_discord';
+        return next;
+        continue;
+      end if;
+      insert into team_members (team_id, discord_id, role)
+      values (v_row.team_id, v_discord_id, 'raider')
+      returning id into v_member_id;
+    end if;
+
+    -- The same guard claim_character() rides on: the write only lands on a row
+    -- still unclaimed, so a claim racing this one cannot be overwritten.
+    update players set team_member_id = v_member_id
+     where id = v_row.id and team_member_id is null;
+
+    if not found then
+      -- An earlier character in this import may have brought this one along
+      -- with its Member (#1485): it is the caller's now, not someone else's.
+      perform 1 from players p where p.id = v_row.id and p.team_member_id = v_member_id;
+    end if;
+    outcome := case when found then 'linked' else 'claimed_by_someone_else' end;
+    return next;
+  end loop;
+end;
+$function$;
 
 -- Today's unclaimed characters: setting name_id to null runs the trigger
 -- above, which gives each active one its Member.
