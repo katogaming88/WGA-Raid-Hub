@@ -425,7 +425,12 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
   it('lists an item nobody is ranked on when someone marked it Sidegrade', async () => {
     await withPriorityAndWishlistSeeded('authenticated', OFFICER_T1, `(1, 2, 1, 'ok', 'export-test')`, async (q) => {
       const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
-      expect(res.rows[0].payload.priority['100001']).toEqual({ H_sidegrade: ['Seedplayertwo-Illidan'] });
+      // An empty ranked list rides along, so a pasted import clears an old one.
+      expect(res.rows[0].payload.priority['100001']).toEqual({
+        H: [],
+        H_status: {},
+        H_sidegrade: ['Seedplayertwo-Illidan']
+      });
     });
   });
 
@@ -449,11 +454,58 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
 
       // A Heroic copy takes them off the Heroic list only.
       expect(hero.rows[0].payload.priority['100001']).toBeUndefined();
-      expect(myth.rows[0].payload.priority['100001']).toEqual({ M_sidegrade: ['Seedplayertwo-Illidan'] });
+      expect(myth.rows[0].payload.priority['100001']).toEqual({
+        M: [],
+        M_status: {},
+        M_sidegrade: ['Seedplayertwo-Illidan']
+      });
     } finally {
       await client.query('rollback');
       client.release();
     }
+  });
+
+  it('leaves out a Sidegrade raider with an approved receipt: Heroic off Heroic, Mythic off both', async () => {
+    for (const [track, heroGone, mythGone] of [
+      ['Hero', true, false],
+      ['Myth', true, true]
+    ]) {
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        await seedSeason((text, params) => client.query(text, params), 'export-test');
+        await client.query(
+          "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 1, 'ok', 'export-test')"
+        );
+        await client.query(
+          "insert into public.self_received_requests (team_id, player_id, self_item_id, track, status) values (1, 2, 1, $1, 'approved')",
+          [track]
+        );
+        await client.query("select set_config('request.jwt.claims', $1, true)", [
+          JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' })
+        ]);
+        await client.query('set local role authenticated');
+        const hero = await client.query('select public.build_rclc_export(1, $1, $2) as payload', [
+          'export-test',
+          'Hero'
+        ]);
+        const myth = await client.query('select public.build_rclc_export(1, $1, $2) as payload', [
+          'export-test',
+          'Myth'
+        ]);
+        expect(hero.rows[0].payload.priority['100001'] === undefined).toBe(heroGone);
+        expect(myth.rows[0].payload.priority['100001'] === undefined).toBe(mythGone);
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    }
+  });
+
+  it('refuses a missing track', async () => {
+    await withSeasons('authenticated', OFFICER_T1, async (q) => {
+      await expect(q('select public.build_rclc_export(1, $1, null)', ['export-test'])).rejects.toThrow('Invalid track');
+    });
   });
 });
 

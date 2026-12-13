@@ -133,7 +133,7 @@ describe('generate_priority_order avg_existing_rank tiebreaker', () => {
     });
   });
 
-  it('never overrides an actual wishlist-tier need -- a BiS pick with heavy existing load is still suggested over a Sidegrade pick with none', async () => {
+  it('never overrides an actual wishlist-tier need -- a BiS pick with heavy existing load is suggested, and a Sidegrade pick with none is not', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedItems(q);
       await seedScoring(q, 1, 100, 100);
@@ -153,7 +153,7 @@ describe('generate_priority_order avg_existing_rank tiebreaker', () => {
       );
 
       const res = await generate(asUser);
-      expect(res.rows[0].player_id).toBe(1);
+      expect(res.rows.map((r) => r.player_id)).toEqual([1]);
       expect(res.rows[0].wishlist_status).toBe('bis');
     });
   });

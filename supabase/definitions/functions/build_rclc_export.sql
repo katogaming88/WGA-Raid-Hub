@@ -17,7 +17,7 @@ begin
   if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
-  if p_track not in ('Hero', 'Myth') then
+  if p_track is null or p_track not in ('Hero', 'Myth') then
     raise exception 'Invalid track';
   end if;
   v_track_key := case p_track when 'Hero' then 'H' when 'Myth' then 'M' end;
@@ -203,12 +203,28 @@ begin
           )
       and not coalesce(r.has_myth, false)
       and not (p_track = 'Hero' and coalesce(r.has_hero, false))
+      -- An approved receipt counts too, as in Suggest order: a Mythic one
+      -- (the 9/6 copy, on an item a Mythic kill drops at 9/6) takes the
+      -- raider off both tracks, any other off Heroic.
+      and not exists (
+            select 1 from public.self_received_requests sr
+             where sr.team_id = p_team_id
+               and sr.player_id = ip.player_id
+               and sr.self_item_id = ip.item_id
+               and sr.status = 'approved'
+               and (
+                 (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
+                 or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
+               )
+          )
     group by i.wow_item_id
   ),
   merged as (
     select
       coalesce(pa.wow_item_id, s.wow_item_id) as wow_item_id,
-      coalesce(pa.tracks, '{}'::jsonb)
+      -- An item with only Sidegrade raiders still carries an empty ranked list,
+      -- so a pasted import replaces an old one instead of keeping it.
+      coalesce(pa.tracks, jsonb_build_object(v_track_key, '[]'::jsonb, v_track_key || '_status', '{}'::jsonb))
         || case when s.names is null then '{}'::jsonb
                 else jsonb_build_object(v_track_key || '_sidegrade', s.names) end as tracks
     from prio_agg pa
