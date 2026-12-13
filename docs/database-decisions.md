@@ -4835,7 +4835,7 @@ Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
 
 **CodeRabbit on PR #2136.**
 - A character put under a Member someone has already claimed is refused (the fresh-agent review: following it would skip the triggers that watch `team_member_id`), and so is a Member from another team, in words.
-- `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team borrows that row's owner instead of making a Member, and the row being updated keeps its own. The one gap is an archived character whose Member was since deleted: re-adding it leaves one empty Member, which an officer can delete.
+- `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team makes no Member: it borrows that row's owner, or, when that row is archived with neither, is marked archived. The row being updated then keeps its owner or gets one Member on that update (the second fresh review found re-adding a removed unclaimed character made two).
 - Two characters added at once can pick the same name. The second waits on the first and then picks again, up to five tries.
 - Two claims by one raider at the same moment: the second waits on the first's Member, then takes the "already holds a Member" path.
 - `link_battlenet_roster_characters()`: an earlier character in the same import can bring a later one along with its Member. A later link that changes nothing now checks whether the character is already the caller's before reporting `claimed_by_someone_else`.

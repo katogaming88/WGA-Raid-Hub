@@ -169,6 +169,19 @@ describe('unclaimed characters and their Members', () => {
     });
   });
 
+  it('makes one Member, by the short name, when a removed unclaimed character is re-added from a signup', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await asUser(OFFICER_T1, "select public.archive_player(1, 'other', 'left for another guild')");
+      const before = (await q('select count(*)::int as n from public.names where team_id = 1')).rows[0].n;
+      await q(
+        `insert into public.players (team_id, name_realm, class_spec_id) values (1, 'Seedraider-Illidan', 1)
+         on conflict (team_id, name_realm_key) do update set archived_at = null`
+      );
+      expect((await q('select count(*)::int as n from public.names where team_id = 1')).rows[0].n).toBe(before + 1);
+      expect((await name(q, (await player(q, 1)).name_id)).label).toBe('Seedraider');
+    });
+  });
+
   it("brings the old Member's other characters, archived ones too, to a claimer who already holds a Member", async () => {
     await withTxn(async ({ q, asUser }) => {
       const first = await player(q, 1);

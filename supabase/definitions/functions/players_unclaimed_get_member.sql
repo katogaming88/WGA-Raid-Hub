@@ -43,18 +43,21 @@ begin
   end if;
 
   -- An insert that meets a character already on the team (the on conflict
-  -- in add_signup_to_roster()) makes no Member: it borrows that row's owner,
-  -- only so the checks pass before the insert turns into an update of that
-  -- row, which keeps its own. So no on conflict update may read
-  -- excluded.team_member_id or excluded.name_id from an insert that set
-  -- neither: they are the existing row's, not the caller's. One with neither (archived, its Member since
-  -- deleted) still gets a Member below, which the update leaves unused: an
-  -- empty Member an officer can delete.
+  -- in add_signup_to_roster() and recruit_trial_start()) makes no Member:
+  -- the insert turns into an update of that row, which keeps its owner or,
+  -- archived with none, gets a Member from this trigger on that update. The
+  -- checks run on the inserted row before the conflict is found, so it
+  -- borrows that row's owner, or with none is marked archived. No on conflict
+  -- update may read excluded.team_member_id, excluded.name_id or
+  -- excluded.archived_at from an insert that set none of them.
   if tg_op = 'INSERT' then
     select p.team_member_id, p.name_id into new.team_member_id, new.name_id
       from public.players p
      where p.team_id = new.team_id and p.name_realm_key = lower(replace(new.name_realm, ' ', ''));
-    if new.team_member_id is not null or new.name_id is not null then
+    if found then
+      if new.team_member_id is null and new.name_id is null then
+        new.archived_at := now();
+      end if;
       return new;
     end if;
   end if;
