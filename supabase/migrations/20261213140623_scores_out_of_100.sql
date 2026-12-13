@@ -19,6 +19,10 @@
 
 begin;
 
+-- Locked first, so an attendance commit or a score save that starts during
+-- the backfill waits for it rather than writing a row the backfill misses.
+lock table public.scoring in share row exclusive mode;
+
 update public.scoring
    set recent_score = recent_score * 10,
        trend_score = trend_score * 10,
