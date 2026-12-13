@@ -20,7 +20,7 @@
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| item_preferences_status_check | CHECK | CHECK ((status = ANY (ARRAY['bis'::text, 'good'::text, 'ok'::text, 'catalyst'::text, 'pass'::text]))) |
+| item_preferences_status_check | CHECK | CHECK ((status = ANY (ARRAY['bis'::text, 'ok'::text, 'pass'::text]))) |
 | item_preferences_item_id_fkey | FOREIGN KEY | FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE |
 | item_preferences_player_id_fkey | FOREIGN KEY | FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE |
 | item_preferences_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |

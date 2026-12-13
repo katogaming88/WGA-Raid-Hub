@@ -68,7 +68,7 @@ describe('the gear sync marks an equipped BiS wishlist item as received (#1934)'
   it('leaves a worn item that is not BiS alone', async () => {
     await withTxn(async ({ q }) => {
       const playerId = await seed(q);
-      await wish(q, playerId, RING, 'good');
+      await wish(q, playerId, RING, 'ok');
       await wear(q, playerId, 'FINGER_1', RING_WOW, 'Hero');
       expect(await receipts(q, playerId)).toEqual([]);
     });

@@ -63,7 +63,7 @@ async function sandbox(q, guildId) {
     await wish(wished[0], 'Finger 1');
     await wish(wished[0], 'Finger 2');
     for (const it of [...wished.slice(1), tier]) await wish(it);
-    await wish(good, null, 'good');
+    await wish(good, null, 'ok');
   }
   for (const [name, track] of [
     ['Katorrí-Stormrage', 'Hero'],

@@ -61,14 +61,14 @@ describe('wishlistStatusButtonsHTML lockOnceSet (Other Sources rows)', () => {
     expect(html).not.toContain('>Pass<');
   });
 
-  it('still renders all 5 buttons for a regular (non-lockOnceSet) row', () => {
+  it('renders BiS, Sidegrade and Pass for a regular (non-lockOnceSet) row (#1553)', () => {
     const sandbox = makeSandbox([]);
     const html = sandbox.wishlistStatusButtonsHTML(2, null, false, false, true);
 
     expect(html).toContain('>BiS<');
-    expect(html).toContain('>2nd Choice<');
     expect(html).toContain('>Sidegrade<');
-    expect(html).toContain('>Catalyst Only<');
     expect(html).toContain('>Pass<');
+    expect(html).not.toContain('>2nd Choice<');
+    expect(html).not.toContain('>Catalyst Only<');
   });
 });

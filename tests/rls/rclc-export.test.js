@@ -233,18 +233,18 @@ describe('build_rclc_export', () => {
     });
   });
 
-  it("attaches each ranked player's wishlist status (bis/good/ok) for that item, keyed by name", async () => {
+  it("attaches each ranked player's wishlist status (bis/ok) for that item, keyed by name", async () => {
     await withPriorityAndWishlistSeeded(
       'authenticated',
       OFFICER_T1,
-      `(1, 1, 2, 'bis', 'export-test'), (1, 2, 2, 'good', 'export-test')`,
+      `(1, 1, 2, 'bis', 'export-test'), (1, 2, 2, 'ok', 'export-test')`,
       async (q) => {
         const hero = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
         const myth = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Myth']);
 
         expect(hero.rows[0].payload.priority['100002'].H_status).toEqual({
           'Seedraider-Illidan': 'bis',
-          'Seedplayertwo-Illidan': 'good'
+          'Seedplayertwo-Illidan': 'ok'
         });
         expect(myth.rows[0].payload.priority['100002'].M_status).toEqual({ 'Seedraider-Illidan': 'bis' });
       }
@@ -259,11 +259,11 @@ describe('build_rclc_export', () => {
     await withPriorityAndWishlistSeeded(
       'authenticated',
       OFFICER_T1,
-      `(1, 1, 2, 'bis', 'some-other-season'), (1, 2, 2, 'good', 'export-test')`,
+      `(1, 1, 2, 'bis', 'some-other-season'), (1, 2, 2, 'ok', 'export-test')`,
       async (q) => {
         const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
 
-        expect(res.rows[0].payload.priority['100002'].H_status).toEqual({ 'Seedplayertwo-Illidan': 'good' });
+        expect(res.rows[0].payload.priority['100002'].H_status).toEqual({ 'Seedplayertwo-Illidan': 'ok' });
       }
     );
   });
@@ -283,7 +283,7 @@ describe('build_rclc_export', () => {
   });
 
   it("dedupes a player's multiple item_preferences rows for the same item (e.g. dual-wield Weapon + Off Hand), keeping only the best status", async () => {
-    // player 1 has two rows for item 2 -- a 'bis' Weapon pick and a 'good'
+    // player 1 has two rows for item 2 -- a 'bis' Weapon pick and an 'ok'
     // Off Hand pick, the same shape a dual-wield-capable class's real
     // wishlist can produce for one weapon (item_preferences_no_dupe_item_key
     // is unique on player_id/item_id/slot, not player_id/item_id, precisely
@@ -303,7 +303,7 @@ describe('build_rclc_export', () => {
       await client.query(
         `insert into public.item_preferences (team_id, player_id, item_id, status, season, slot) values
            (1, 1, 2, 'bis', 'export-test', 'Weapon'),
-           (1, 1, 2, 'good', 'export-test', 'Off Hand')`
+           (1, 1, 2, 'ok', 'export-test', 'Off Hand')`
       );
       await client.query("select set_config('request.jwt.claims', $1, true)", [
         JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' })
@@ -320,24 +320,19 @@ describe('build_rclc_export', () => {
     }
   });
 
-  it('ignores catalyst/pass rows -- only bis/good/ok are wishlist status', async () => {
-    await withPriorityAndWishlistSeeded(
-      'authenticated',
-      OFFICER_T1,
-      `(1, 1, 2, 'pass', 'export-test'), (1, 2, 2, 'catalyst', 'export-test')`,
-      async (q) => {
-        const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
-        const priority = res.rows[0].payload.priority['100002'];
+  it('ignores pass rows -- only bis/ok are wishlist status', async () => {
+    await withPriorityAndWishlistSeeded('authenticated', OFFICER_T1, `(1, 1, 2, 'pass', 'export-test')`, async (q) => {
+      const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
+      const priority = res.rows[0].payload.priority['100002'];
 
-        expect(priority.H_status).toEqual({});
-      }
-    );
+      expect(priority.H_status).toEqual({});
+    });
   });
 
   it("attaches the site's default wishlist tier labels when the team has no overrides", async () => {
     await withSeasons('authenticated', OFFICER_T1, async (q) => {
       const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
-      expect(res.rows[0].payload.statusLabels).toEqual({ bis: 'BiS', good: '2nd Choice', ok: 'Sidegrade' });
+      expect(res.rows[0].payload.statusLabels).toEqual({ bis: 'BiS', ok: 'Sidegrade' });
     });
   });
 
@@ -353,11 +348,10 @@ describe('build_rclc_export', () => {
       ]);
       await client.query('set local role authenticated');
       const res = await client.query('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
-      // 'bis' was never overridden -- falls back to the site default,
-      // merged alongside the two explicit overrides.
+      // 'bis' was never overridden -- falls back to the site default. A saved
+      // 'good' label is dropped: 2nd Choice is no longer a mark (#1553).
       expect(res.rows[0].payload.statusLabels).toEqual({
         bis: 'BiS',
-        good: '2nd Choice',
         ok: 'Sidegrade Pick'
       });
     } finally {
@@ -410,6 +404,59 @@ describe('build_rclc_export', () => {
   });
 });
 
+// #1553: Sidegrade raiders are never ranked, so the export lists the ones not
+// ranked on an item under <track>_sidegrade, leaving H/H_status as they were.
+describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
+  it('lists a Sidegrade raider not ranked on the track, and only there', async () => {
+    // Player 2 is ranked on item 2's Heroic list, not its Mythic one.
+    await withPriorityAndWishlistSeeded('authenticated', OFFICER_T1, `(1, 2, 2, 'ok', 'export-test')`, async (q) => {
+      const hero = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
+      const myth = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Myth']);
+
+      expect(hero.rows[0].payload.priority['100002'].H_sidegrade).toBeUndefined();
+      expect(myth.rows[0].payload.priority['100002']).toEqual({
+        M: ['Seedraider-Illidan'],
+        M_status: {},
+        M_sidegrade: ['Seedplayertwo-Illidan']
+      });
+    });
+  });
+
+  it('lists an item nobody is ranked on when someone marked it Sidegrade', async () => {
+    await withPriorityAndWishlistSeeded('authenticated', OFFICER_T1, `(1, 2, 1, 'ok', 'export-test')`, async (q) => {
+      const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
+      expect(res.rows[0].payload.priority['100001']).toEqual({ H_sidegrade: ['Seedplayertwo-Illidan'] });
+    });
+  });
+
+  it('leaves out a Sidegrade raider who already received the item', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await seedSeason((text, params) => client.query(text, params), 'export-test');
+      await client.query(
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 1, 'ok', 'export-test')"
+      );
+      await client.query(
+        "insert into public.rclc_loot (team_id, player_id, item_id, track, season) values (1, 2, 1, 'Hero', 'export-test')"
+      );
+      await client.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' })
+      ]);
+      await client.query('set local role authenticated');
+      const hero = await client.query('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
+      const myth = await client.query('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Myth']);
+
+      // A Heroic copy takes them off the Heroic list only.
+      expect(hero.rows[0].payload.priority['100001']).toBeUndefined();
+      expect(myth.rows[0].payload.priority['100001']).toEqual({ M_sidegrade: ['Seedplayertwo-Illidan'] });
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+});
+
 // The Sync app's export (#1441): both tracks in one call, each exactly what
 // build_rclc_export() returns for it, with a format version and a time.
 describe('build_rclc_sync_export', () => {
@@ -417,7 +464,7 @@ describe('build_rclc_sync_export', () => {
     await withPriorityAndWishlistSeeded(
       'authenticated',
       OFFICER_T1,
-      `(1, 1, 2, 'bis', 'export-test'), (1, 2, 2, 'good', 'export-test')`,
+      `(1, 1, 2, 'bis', 'export-test'), (1, 2, 2, 'ok', 'export-test')`,
       async (q) => {
         const res = await q(
           `select public.build_rclc_sync_export(1, $1) as sync,

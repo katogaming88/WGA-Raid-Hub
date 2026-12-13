@@ -52,7 +52,7 @@ async function seedPlayer(q, { id, tierPiecesEquipped = null }) {
 }
 
 describe('generate_priority_order tier-token bis_match ranking', () => {
-  it('a true-BiS tagger outranks a sidegrade tagger even with a worse tier_rank', async () => {
+  it('a Sidegrade tagger with the best tier_rank is not suggested; the BiS tagger is (#1553)', async () => {
     await withTxn(async ({ q, asUser }) => {
       await seedTierToken(q);
       // Player 201: 0/5 pieces (tier_rank 2 -- becomes 1/5, no bonus) but
@@ -63,18 +63,15 @@ describe('generate_priority_order tier-token bis_match ranking', () => {
         [TOKEN_ITEM_ID]
       );
       // Player 202: 1/5 pieces (tier_rank 1 -- becomes 2/5, the 2pc bonus,
-      // objectively the best tier_rank) but only tagged this token Good.
+      // objectively the best tier_rank) but only tagged this token Sidegrade.
       await seedPlayer(q, { id: 202, tierPiecesEquipped: 1 });
       await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 202, $1, 'good', '${SEASON}')`,
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 202, $1, 'ok', '${SEASON}')`,
         [TOKEN_ITEM_ID]
       );
 
       const res = await generate(asUser, TOKEN_ITEM_ID);
-      const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
-      expect(idx(201)).toBeGreaterThanOrEqual(0);
-      expect(idx(202)).toBeGreaterThanOrEqual(0);
-      expect(idx(201)).toBeLessThan(idx(202));
+      expect(res.rows.map((r) => r.player_id)).toEqual([201]);
     });
   });
 
@@ -132,12 +129,12 @@ describe('generate_priority_order tier-token bis_match ranking', () => {
     });
   }
 
-  it('bis_match is a no-op on a non-tier item -- no tier_token_map row means the sidegrade tagger is unaffected', async () => {
+  it('on a non-tier item the BiS tagger is suggested and the Sidegrade tagger is not', async () => {
     await withTxn(async ({ q, asUser }) => {
       // Seed Test Robe (item 2) has no tier_token_map row.
       await seedPlayer(q, { id: 231 });
       await q(
-        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 231, 2, 'good', '${SEASON}')`
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 231, 2, 'ok', '${SEASON}')`
       );
       await seedPlayer(q, { id: 232 });
       await q(
@@ -145,12 +142,7 @@ describe('generate_priority_order tier-token bis_match ranking', () => {
       );
 
       const res = await generate(asUser, 2);
-      // Both remain candidates; ordering here falls back to score (both
-      // null/tied), not a bis_match-driven reordering -- just confirms
-      // neither errors out and both are still present.
-      const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
-      expect(idx(231)).toBeGreaterThanOrEqual(0);
-      expect(idx(232)).toBeGreaterThanOrEqual(0);
+      expect(res.rows.map((r) => r.player_id)).toEqual([232]);
     });
   });
 });

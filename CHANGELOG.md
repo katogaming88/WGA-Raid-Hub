@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.373.0] - 2026-12-13
+
+### Backend
+
+- Wishlist marks are now BiS, Sidegrade or Pass (#1553). Every 2nd Choice and Catalyst Only mark became Sidegrade. Suggest order ranks only raiders who marked an item BiS. The RCLootCouncil export also lists, per item, the Sidegrade raiders who are not ranked, so the loot council can still favor them over a Pass; older addon versions ignore the new list.
+
+### Frontend
+
+- Current site: the wishlist offers BiS, Sidegrade and Pass, without 2nd Choice and Catalyst Only (#1553).
+
 ## [3.372.1] - 2026-12-13
 
 ### Project

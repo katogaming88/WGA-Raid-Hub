@@ -4858,3 +4858,19 @@ Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
 **The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
 
 **Not done: a rule that stops anyone adding an unclaimed character.** The issue said "possibly". A character with no owner is now always under a Member, so the new Roster can always act on it.
+
+---
+
+## #1553 -- Wishlist marks are BiS, Sidegrade or Pass, and only BiS is ranked
+
+Shipped: `20261213100616_wishlist_bis_sidegrade_pass.sql`.
+
+**Decided by Kat on 2026-10-18** (the #1362 session), amending the 2026-09-14 BiS-or-Pass decision (#1032, #1033): "If people think they would use an item, they should mark it on their wishlist." Sidegrade is an info-only middle mark. Officers see it, and it never gets a priority number.
+
+- **Every 2nd Choice (`good`) and Catalyst Only (`catalyst`) mark became Sidegrade (`ok`)**, on roster wishlists and on signups' wishlists. The status checks now allow only `bis`, `ok` and `pass`. This replaces the 09-14 plan to delete those rows. The unique key covers item and slot whatever the mark, so no raider ended up with two rows to choose between.
+- **`generate_priority_order()` ranks only BiS marks.** The 0.90, 0.60 and 0.75 multipliers and the wishlist sort step are gone. Saved priority lists were not touched; an officer's next Suggest order follows the new rule.
+- **`build_rclc_export()` adds `<track>_sidegrade`** per item: the raiders who marked it Sidegrade and are not ranked on it on that track, by `Name-Realm`. An item with only Sidegrade raiders is listed too. The received-item rule matches the ranked list: a Mythic recipient drops off both tracks, a Heroic recipient off Heroic. `H`, `H_status`, `M` and `M_status` are unchanged, so an addon without the matching change still imports the string and ignores the new key. A Sidegrade mark still shows in `<track>_status` beside a rank saved before this change.
+- **`statusLabels` is `bis` and `ok`**, with the team's own names on top. A `good` label a team saved earlier is dropped.
+- **Merged before cutover, not at it** (Kat, 2026-12-13). The current site's wishlist, profile and label settings lost the 2nd Choice and Catalyst Only options in the same change, and its new-row default is now Sidegrade, so nothing there tries to save a mark the database refuses.
+
+[Full discussion -> #1553](https://github.com/katogaming88/WGA-Raid-Hub/issues/1553).

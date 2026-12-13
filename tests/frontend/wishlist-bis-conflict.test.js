@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 // Only one item can be BiS per slot at a time (#515 follow-up): tagging a
 // new item BiS should auto-demote whatever was previously BiS in an
-// overlapping WISHLIST_SLOTS row to Good, rather than leaving two items both
+// overlapping WISHLIST_SLOTS row to Sidegrade, rather than leaving two items both
 // claiming BiS for the same slot.
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
@@ -106,7 +106,7 @@ function makeSandbox(itemSlots, itemIds, existingPrefs, itemPlaceholders) {
 }
 
 describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
-  it('demotes the previously-BiS item in the same slot to Good', () => {
+  it('demotes the previously-BiS item in the same slot to Sidegrade', () => {
     const { sandbox, requests } = makeSandbox(
       { 'Old Helm': 'Head', 'New Helm': 'Head' },
       { 'Old Helm': 1, 'New Helm': 2 },
@@ -115,7 +115,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
 
     sandbox.wishlistSetStatus(2, null, 'bis');
 
-    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'good');
+    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'ok');
     expect(demote).toBeTruthy();
     expect(demote.eqs.item_id).toBe(1);
 
@@ -136,7 +136,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
 
     sandbox.wishlistSetStatus(2, 'Finger 2', 'bis');
 
-    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'good');
+    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'ok');
     expect(demote).toBeFalsy();
 
     const newInsert = requests.find((r) => r.type === 'insert');
@@ -163,7 +163,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
 
     sandbox.wishlistSetStatus(2, null, 'bis');
 
-    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'good');
+    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'ok');
     expect(demote).toBeTruthy();
     expect(demote.eqs.item_id).toBe(1);
   });
@@ -172,7 +172,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
     const { sandbox, requests } = makeSandbox(
       { 'Old Helm': 'Head', 'New Helm': 'Head' },
       { 'Old Helm': 1, 'New Helm': 2 },
-      [{ id: 1, item_id: 1, status: 'good', note: null, slot: null }]
+      [{ id: 1, item_id: 1, status: 'ok', note: null, slot: null }]
     );
 
     sandbox.wishlistSetStatus(2, null, 'bis');
@@ -192,7 +192,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
     sandbox.wishlistSetStatus(2, null, 'bis');
     await new Promise((r) => setImmediate(r));
 
-    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'good');
+    const demote = requests.find((r) => r.type === 'update' && r.patch.status === 'ok');
     expect(demote).toBeFalsy();
 
     const del = requests.find((r) => r.type === 'delete');
@@ -208,7 +208,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
       [{ id: 1, item_id: 1, status: 'bis', note: null, slot: null }]
     );
 
-    sandbox.wishlistSetStatus(2, null, 'good');
+    sandbox.wishlistSetStatus(2, null, 'ok');
 
     const demote = requests.find((r) => r.type === 'update');
     expect(demote).toBeFalsy();
@@ -228,18 +228,18 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
   it("mirrors a non-BiS status into a real ring/trinket item's sibling slot", () => {
     const { sandbox, requests } = makeSandbox({ 'Ring A': 'Finger' }, { 'Ring A': 1 }, []);
 
-    sandbox.wishlistSetStatus(1, 'Finger 1', 'good');
+    sandbox.wishlistSetStatus(1, 'Finger 1', 'ok');
 
     const finger1Insert = requests.find((r) => r.type === 'insert' && r.row.slot === 'Finger 1');
     const finger2Insert = requests.find((r) => r.type === 'insert' && r.row.slot === 'Finger 2');
-    expect(finger1Insert.row).toMatchObject({ item_id: 1, status: 'good' });
-    expect(finger2Insert.row).toMatchObject({ item_id: 1, status: 'good' });
+    expect(finger1Insert.row).toMatchObject({ item_id: 1, status: 'ok' });
+    expect(finger2Insert.row).toMatchObject({ item_id: 1, status: 'ok' });
   });
 
   it("does not mirror a placeholder's status into a sibling slot", () => {
     const { sandbox, requests } = makeSandbox({}, { 'M+': 3 }, [], { 'M+': true });
 
-    sandbox.wishlistSetStatus(3, 'Finger 1', 'good');
+    sandbox.wishlistSetStatus(3, 'Finger 1', 'ok');
 
     const finger2Write = requests.find((r) => (r.row && r.row.slot) === 'Finger 2');
     expect(finger2Write).toBeFalsy();
@@ -251,7 +251,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
       { id: 2, item_id: 1, status: 'bis', note: null, slot: 'Finger 2', synced_bis: true }
     ]);
 
-    sandbox.wishlistSetStatus(1, 'Finger 2', 'good');
+    sandbox.wishlistSetStatus(1, 'Finger 2', 'ok');
 
     expect(requests).toHaveLength(0);
   });
@@ -262,7 +262,7 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
       { id: 2, item_id: 1, status: 'bis', note: null, slot: 'Finger 2', synced_bis: true }
     ]);
 
-    sandbox.wishlistSetStatus(1, 'Finger 1', 'good');
+    sandbox.wishlistSetStatus(1, 'Finger 1', 'ok');
 
     expect(requests.length).toBeGreaterThan(0);
   });
@@ -277,13 +277,13 @@ describe('wishlistSetStatus BiS-per-slot conflict resolution', () => {
     sandbox.wishlistSetStatus(2, 'Finger 1', 'bis');
 
     const demoteFinger1 = requests.find(
-      (r) => r.type === 'update' && r.patch.status === 'good' && r.eqs.slot === 'Finger 1'
+      (r) => r.type === 'update' && r.patch.status === 'ok' && r.eqs.slot === 'Finger 1'
     );
     expect(demoteFinger1).toBeTruthy();
     expect(demoteFinger1.eqs.item_id).toBe(1);
 
     const mirrorInsert = requests.find((r) => r.type === 'insert' && r.row.slot === 'Finger 2' && r.row.item_id === 1);
     expect(mirrorInsert).toBeTruthy();
-    expect(mirrorInsert.row.status).toBe('good');
+    expect(mirrorInsert.row.status).toBe('ok');
   });
 });

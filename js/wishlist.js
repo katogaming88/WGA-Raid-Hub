@@ -22,9 +22,7 @@ var _wishlistExpandedSlots = {}; // 'Head' -> true, or '__other__' for the M+/Cr
 
 var WISHLIST_STATUSES = [
   { value: 'bis', label: 'BiS' },
-  { value: 'good', label: '2nd Choice' },
   { value: 'ok', label: 'Sidegrade' },
-  { value: 'catalyst', label: 'Catalyst Only' },
   { value: 'pass', label: 'Pass' }
 ];
 
@@ -1149,7 +1147,7 @@ function wishlistUpsert(itemId, slot, patch) {
       player_id: _wishlistPlayerId,
       item_id: itemId,
       slot: slot || null,
-      status: 'good',
+      status: 'ok',
       note: null,
       // The tier the gate above read, as the code the column holds (#936).
       // An empty code means no tier resolved at all, which is a row with no
@@ -1353,7 +1351,7 @@ function wishlistSetStatus(itemId, slot, status) {
           // its sibling slot that any other backup tag gets below -- once
           // it's no longer anyone's dedicated BiS, it's a backup for
           // either numbered slot equally.
-          wishlistSetStatus(p.item_id, p.slot || null, 'good');
+          wishlistSetStatus(p.item_id, p.slot || null, 'ok');
         }
       });
     }
@@ -1385,7 +1383,7 @@ function wishlistSetStatus(itemId, slot, status) {
 // Mirrors into the sibling slot the same way wishlistSetStatus() does for
 // Finger 1/2 and Trinket 1/2 (same physical item, same note either way) --
 // but only when the sibling row already exists. wishlistUpsert() defaults a
-// brand-new row's status to 'good', so mirroring unconditionally would let
+// brand-new row's status to 'ok', so mirroring unconditionally would let
 // typing a note on an otherwise-untouched sibling slot silently tag it,
 // which a raider editing just one row's note wouldn't expect.
 function wishlistSetNote(itemId, slot, note) {

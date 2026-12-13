@@ -115,9 +115,9 @@ begin
     where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
     group by player_id, item_id
   ),
-  -- A rank's own player+item wishlist tier, when one actually exists --
-  -- only bis/good/ok are wishlist "wants this" tiers (catalyst and pass
-  -- aren't ranking signals in that sense, so left unmatched on purpose).
+  -- A rank's own player+item wishlist mark, when one actually exists --
+  -- BiS or Sidegrade (#1553); a Sidegrade mark sits beside a rank only on a
+  -- list saved before Suggest order stopped ranking it.
   -- Not every ranked player has a row here: tier-token matching and other
   -- fallback signals in generate_priority_order() can place a player with
   -- no item_preferences entry behind them at all. Scoped to the tier being
@@ -134,14 +134,13 @@ begin
       (array_agg(status order by
         case status
           when 'bis' then 1
-          when 'good' then 2
-          when 'ok' then 3
+          when 'ok' then 2
         end
       ))[1] as status
     from public.item_preferences
     where team_id = p_team_id
       and season = p_season
-      and status in ('bis', 'good', 'ok')
+      and status in ('bis', 'ok')
     group by player_id, item_id
   ),
   prio as (
@@ -175,22 +174,59 @@ begin
          ) as tracks
     from prio
     group by wow_item_id
+  ),
+  -- Raiders who marked the item Sidegrade and are not ranked on it (#1553),
+  -- under <track>_sidegrade, so the loot council can still favor them over a
+  -- Pass. A new key: an addon that does not know it ignores it. The same
+  -- received-item rule as the ranked list.
+  side as (
+    select i.wow_item_id, jsonb_agg(distinct p.name_realm) as names
+    from public.item_preferences ip
+    join public.players p on p.id = ip.player_id
+    join public.items i on i.id = ip.item_id
+    left join recip r on r.player_id = ip.player_id and r.item_id = ip.item_id
+    where ip.team_id = p_team_id
+      and p.team_id = p_team_id
+      and p.archived_at is null
+      and ip.season = p_season
+      and ip.status = 'ok'
+      and i.wow_item_id is not null
+      and not exists (
+            select 1 from public.item_preferences b
+             where b.player_id = ip.player_id and b.item_id = ip.item_id
+               and b.season = p_season and b.status = 'bis'
+          )
+      and not exists (
+            select 1 from public.priority_order po
+             where po.team_id = p_team_id and po.season = p_season and po.track = p_track
+               and po.item_id = ip.item_id and po.player_id = ip.player_id
+          )
+      and not coalesce(r.has_myth, false)
+      and not (p_track = 'Hero' and coalesce(r.has_hero, false))
+    group by i.wow_item_id
+  ),
+  merged as (
+    select
+      coalesce(pa.wow_item_id, s.wow_item_id) as wow_item_id,
+      coalesce(pa.tracks, '{}'::jsonb)
+        || case when s.names is null then '{}'::jsonb
+                else jsonb_build_object(v_track_key || '_sidegrade', s.names) end as tracks
+    from prio_agg pa
+    full join side s on s.wow_item_id = pa.wow_item_id
   )
   select
     coalesce((select jsonb_object_agg(name_realm, slots) from players_agg), '{}'::jsonb),
-    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from prio_agg), '{}'::jsonb)
+    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb)
   into v_players, v_priority;
 
-  -- WISHLIST_LABEL_DEFAULTS (js/tabs/tab-admin.js) is the site's own
-  -- default for each tier -- mirrored here (bis/good/ok only, the only
-  -- tiers this export attaches statuses for) so the export always hands
-  -- the addon a complete label set, whether or not the team has overridden
-  -- any of them.
-  select jsonb_build_object('bis', 'BiS', 'good', '2nd Choice', 'ok', 'Sidegrade')
+  -- The default label for each mark the export carries (BiS and Sidegrade,
+  -- #1553), with the team's own names on top, so the addon always has a
+  -- complete set. A 'good' label a team saved earlier is dropped.
+  select (jsonb_build_object('bis', 'BiS', 'ok', 'Sidegrade')
       || coalesce(
            (select ts.config -> 'wishlistStatusLabels' from public.team_settings ts where ts.team_id = p_team_id),
            '{}'::jsonb
-         )
+         )) - 'good' - 'catalyst' - 'pass'
   into v_status_labels;
 
   return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels);
