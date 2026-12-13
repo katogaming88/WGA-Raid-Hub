@@ -4922,3 +4922,19 @@ Shipped: `20261213171421_team_feature_switches.sql`.
 - **BoE sales is a guild page**, so its switch is the guild's: `guilds.boe_sales`, default on, saved by `set_guild_boe_sales()` for `edit_boe_settings`. The current site's per-team `boe` key is left as it is.
 
 [Full discussion -> #2021](https://github.com/katogaming88/WGA-Raid-Hub/issues/2021).
+
+---
+
+## #1335 -- Crafted items belong to the expansion, not a season
+
+Shipped: `20261213181529_crafted_items_per_expansion.sql`.
+
+**Why.** #1166 linked crafted items to a season in `item_seasons`, the way it links M+ dungeon items. Crafted gear stays the same for the whole expansion, so that list would have to be re-loaded and re-linked every season.
+
+- **`seasons.expansion`** names the expansion a season belongs to (Midnight for MID1 to MID3). It is null for a season a test makes; the migration that adds a real season sets it.
+- **`items.expansion`** names a crafted item's expansion. A check holds that every crafted item has one and no other item does.
+- **A crafted item is in season for every season of its expansion.** The new app works that out when it reads the catalog. `item_seasons` keeps the dungeon items, which do change each season.
+- **The 97 crafted items on production** (all linked to MID2) took Midnight, and their `item_seasons` rows were deleted. They are now offered in MID3 too, with no new load.
+- **`scripts/dungeon-items-sql.js`**: a crafted list sets the season's expansion on new items and links no season. A season with no expansion stops the run. New crafted items in a later season are added the same way.
+
+[Full discussion -> #1335](https://github.com/katogaming88/WGA-Raid-Hub/issues/1335).

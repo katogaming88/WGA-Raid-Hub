@@ -20,9 +20,9 @@ async function inTxn(fn) {
 
 // The generated file wraps itself in begin/commit; inside the test's own
 // transaction those two lines go (the temp table is dropped by hand), so the rollback still undoes it all.
-const run = (q, items, season) =>
+const run = (q, items, season, source = 'dungeon') =>
   q(
-    dungeonItemsSql({ season, items }, {})
+    dungeonItemsSql({ season, source, items }, {})
       .replace(/^begin;$/m, '')
       .replace(/^commit;$/m, 'drop table incoming;')
   );
@@ -107,5 +107,46 @@ describe('the dungeon import SQL', () => {
         await run(q, [item(960004, 'Import Test Raid Item', 'Head')], 'src-test');
       })
     ).rejects.toThrow(/Not in the catalog as a dungeon item/);
+  });
+});
+
+describe('crafted items belong to the expansion (#1335)', () => {
+  it("files a crafted list under the season's expansion, with no season links", async () => {
+    await inTxn(async (q) => {
+      await q("update public.seasons set expansion = 'Testexp' where code in ('src-test', 'src-next')");
+      await run(q, [item(960010, 'Import Test Crafted Ring', 'Finger')], 'src-test', 'crafted');
+      const { rows } = await q('select source, expansion from public.items where wow_item_id = 960010');
+      expect(rows).toEqual([{ source: 'crafted', expansion: 'Testexp' }]);
+      expect(await seasonsOf(q, 960010)).toEqual([]);
+    });
+  });
+
+  it('stops the run when the season has no expansion', async () => {
+    await expect(
+      inTxn((q) => run(q, [item(960011, 'Import Test Crafted Neck', 'Neck')], 'src-test', 'crafted'))
+    ).rejects.toThrow(/has no expansion set/);
+  });
+
+  it('stops a crafted list that names a dungeon item', async () => {
+    await expect(
+      inTxn(async (q) => {
+        await q("update public.seasons set expansion = 'Testexp' where code = 'src-test'");
+        await run(q, [item(960012, 'Import Test Mixed Cloak')], 'src-test');
+        await run(q, [item(960012, 'Import Test Mixed Cloak')], 'src-test', 'crafted');
+      })
+    ).rejects.toThrow(/Not in the catalog as a crafted item/);
+  });
+
+  it('refuses a crafted item without an expansion, and an expansion on any other item', async () => {
+    await expect(
+      inTxn((q) => q("insert into public.items (id, name, slot, source) values (963, 'X', 'Back', 'crafted')"))
+    ).rejects.toThrow(/items_expansion_crafted_only/);
+    await expect(
+      inTxn((q) =>
+        q(
+          "insert into public.items (id, name, slot, source, expansion) values (964, 'Y', 'Back', 'dungeon', 'Testexp')"
+        )
+      )
+    ).rejects.toThrow(/items_expansion_crafted_only/);
   });
 });

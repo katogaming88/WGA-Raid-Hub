@@ -14,6 +14,7 @@ One row per raid tier (#932). code is the short form every season column referen
 | ends_at | date |  | true |  |  | Null while the season is open-ended, and always for an undated one; the migration that dates the next season sets it. Dated seasons do not overlap (seasons_no_overlap). |
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | position | integer |  | false |  |  | The order of seasons (#1717). Dated seasons sort by starts_at; undated ones come after them by position, so the next season is the first undated one. |
+| expansion | text |  | true |  |  | The expansion the season belongs to (#1335), such as Midnight. A crafted item is offered in every season of its expansion. |
 
 ## Constraints
 
@@ -72,6 +73,7 @@ erDiagram
   date ends_at
   timestamp_with_time_zone created_at
   integer position
+  text expansion
 }
 "public.rclc_loot" {
   integer id

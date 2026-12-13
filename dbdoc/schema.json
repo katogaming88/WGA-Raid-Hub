@@ -619,6 +619,12 @@
           "nullable": false,
           "default": "false",
           "comment": "True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog."
+        },
+        {
+          "name": "expansion",
+          "type": "text",
+          "nullable": true,
+          "comment": "Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons."
         }
       ],
       "indexes": [
@@ -656,6 +662,17 @@
           "referenced_table": "",
           "columns": [
             "armor_type"
+          ]
+        },
+        {
+          "name": "items_expansion_crafted_only",
+          "type": "CHECK",
+          "def": "CHECK (((source = 'crafted'::text) = (expansion IS NOT NULL)))",
+          "table": "public.items",
+          "referenced_table": "",
+          "columns": [
+            "source",
+            "expansion"
           ]
         },
         {
@@ -7211,6 +7228,12 @@
           "type": "integer",
           "nullable": false,
           "comment": "The order of seasons (#1717). Dated seasons sort by starts_at; undated ones come after them by position, so the next season is the first undated one."
+        },
+        {
+          "name": "expansion",
+          "type": "text",
+          "nullable": true,
+          "comment": "The expansion the season belongs to (#1335), such as Midnight. A crafted item is offered in every season of its expansion."
         }
       ],
       "indexes": [

@@ -65,6 +65,7 @@ erDiagram
   date ends_at
   timestamp_with_time_zone created_at
   integer position
+  text expansion
 }
 ```
 

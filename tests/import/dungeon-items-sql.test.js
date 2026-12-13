@@ -55,7 +55,10 @@ describe('parseDungeonLoot', () => {
       HEAD + '-- source: crafted\nBlacksmithing | Plate Helm | 7 | Forged Helm | Head | Plate'
     );
     expect(parsed.source).toBe('crafted');
-    expect(dungeonItemsSql(parsed, {})).toContain("'crafted' from incoming");
+    const sql = dungeonItemsSql(parsed, {});
+    // A crafted item takes the season's expansion, not a season link (#1335).
+    expect(sql).toContain("'crafted', (select expansion from public.seasons where code = 'MID2') from incoming");
+    expect(sql).not.toContain('item_seasons');
     expect(parseDungeonLoot(HEAD + 'D | B | 1 | Hood | Head | Leather').source).toBe('dungeon');
     expect(() => parseDungeonLoot(HEAD + '-- source: vendor\nD | B | 1 | Hood | Head | Leather')).toThrow(
       /Unknown source/
@@ -81,7 +84,7 @@ describe('dungeonItemsSql', () => {
   it('doubles an apostrophe, adds the item as a dungeon item and files it under the season', () => {
     const sql = dungeonItemsSql(parsed, { 5: 'inv_helm_01' });
     expect(sql).toContain("'Slayer''s Hood'");
-    expect(sql).toContain("'dungeon' from incoming");
+    expect(sql).toContain("'dungeon', null from incoming");
     expect(sql).toContain("select i.id, 'MID2' from incoming");
     expect(sql).toContain("'inv_helm_01'");
   });

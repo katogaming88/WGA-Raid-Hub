@@ -6,8 +6,8 @@
 // unmarked rather than kept as 2nd Choice. Kat amended that on 2026-10-18
 // (#1362): Sidegrade (`ok`) is back as a middle mark officers see but that is
 // never ranked, any number per slot, and so are notes on a marked item. Dungeon and crafted
-// items are offered for the seasons item_seasons lists them in, tagged, and
-// never ranked (#1166).
+// items are offered for their seasons (item_seasons for a dungeon item, #1166;
+// every season of its expansion for a crafted one, #1335), tagged, and never ranked.
 
 import type { CatalogItem, WishlistRow, ZoneRow } from './lootPriority';
 import type { SeasonWindow } from './profile';
@@ -184,7 +184,8 @@ export const mainStatFor = (className: string | null, spec: string | null) =>
 // holds the season code (#933). A season with no raids set up yet has no raid
 // items, so an opened next season does not list the last season's.
 export function inSeasonZone(item: CatalogItem, seasonCode: string | null, zones: ZoneRow[]): boolean {
-  // A dungeon or crafted item is in season where item_seasons lists it (#1166).
+  // A dungeon or crafted item is in season where its `seasons` lists it: item_seasons
+  // for a dungeon item (#1166), every season of its expansion for a crafted one (#1335).
   if (offRaid(item)) return !!seasonCode && !!item.seasons?.includes(seasonCode);
   if (item.wcl_zone_id == null) return true;
   return zones.some((z) => z.season === seasonCode && z.wcl_zone_id === item.wcl_zone_id);

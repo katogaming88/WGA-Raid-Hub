@@ -20,12 +20,14 @@
 | is_boe | boolean | false | false |  |  |  |
 | source | text | 'raid'::text | false |  |  | Where the item comes from: raid, dungeon (an M+ pool) or crafted. Only raid items are ranked or exported to RCLootCouncil (#1166). |
 | drops_myth_top | boolean | false | false |  |  | True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog. |
+| expansion | text |  | true |  |  | Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | items_armor_type_check | CHECK | CHECK ((armor_type = ANY (ARRAY['Plate'::text, 'Mail'::text, 'Leather'::text, 'Cloth'::text]))) |
+| items_expansion_crafted_only | CHECK | CHECK (((source = 'crafted'::text) = (expansion IS NOT NULL))) |
 | items_source_check | CHECK | CHECK ((source = ANY (ARRAY['raid'::text, 'dungeon'::text, 'crafted'::text]))) |
 | items_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 
@@ -72,6 +74,7 @@ erDiagram
   boolean is_boe
   text source
   boolean drops_myth_top
+  text expansion
 }
 "public.item_bosses" {
   integer item_id FK

@@ -90,8 +90,11 @@ async function load(client, season) {
       group by i.id`,
     [zones.map((z) => z.wcl_zone_id)]
   );
+  // Dungeon items by season; crafted ones by the season's expansion (#1335).
   const seasonItems = await q(
-    `select ${cols} from items i join item_seasons s on s.item_id = i.id where s.season = $1`,
+    `select ${cols} from items i join item_seasons s on s.item_id = i.id where s.season = $1
+     union all
+     select ${cols} from items i join seasons x on x.expansion = i.expansion where x.code = $1`,
     [season]
   );
   const [{ n }] = await q('select count(*)::int as n from tier_token_map where season = $1', [season]);

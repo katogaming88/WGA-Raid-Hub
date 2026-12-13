@@ -1390,6 +1390,7 @@ export type Database = {
         Row: {
           armor_type: string | null
           drops_myth_top: boolean
+          expansion: string | null
           icon: string | null
           id: number
           is_boe: boolean
@@ -1408,6 +1409,7 @@ export type Database = {
         Insert: {
           armor_type?: string | null
           drops_myth_top?: boolean
+          expansion?: string | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -1426,6 +1428,7 @@ export type Database = {
         Update: {
           armor_type?: string | null
           drops_myth_top?: boolean
+          expansion?: string | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -4310,6 +4313,7 @@ export type Database = {
           created_at: string
           display_name: string
           ends_at: string | null
+          expansion: string | null
           position: number
           starts_at: string | null
         }
@@ -4318,6 +4322,7 @@ export type Database = {
           created_at?: string
           display_name: string
           ends_at?: string | null
+          expansion?: string | null
           position?: number
           starts_at?: string | null
         }
@@ -4326,6 +4331,7 @@ export type Database = {
           created_at?: string
           display_name?: string
           ends_at?: string | null
+          expansion?: string | null
           position?: number
           starts_at?: string | null
         }
