@@ -13,6 +13,7 @@ declare
   v_priority jsonb;
   v_status_labels jsonb;
   v_track_key text;
+  v_myth_top_level smallint;
 begin
   if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
@@ -21,6 +22,11 @@ begin
     raise exception 'Invalid track';
   end if;
   v_track_key := case p_track when 'Hero' then 'H' when 'Myth' then 'M' end;
+  -- The 9/6 step's item level (#2086), as generate_priority_order() reads it
+  -- for worn gear.
+  select s.item_level into v_myth_top_level
+    from public.season_track_steps s
+   where s.season = p_season and s.track = 'Myth' and s.rank = 9;
 
   with bis as (
     select
@@ -215,6 +221,28 @@ begin
                and (
                  (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
                  or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
+               )
+          )
+      -- So does a copy the raider is wearing, the item itself or the piece
+      -- its tier token becomes this season: a Mythic one at the 9/6 item
+      -- level (on an item that drops it) takes them off both tracks, any
+      -- other Heroic or Mythic copy off Heroic.
+      and not exists (
+            select 1 from public.player_equipped_gear peg
+             where peg.player_id = ip.player_id
+               and peg.wow_item_id in (
+                     select i.wow_item_id
+                     union
+                     select ri.wow_item_id
+                       from public.tier_token_map ttm
+                       join public.items ri on ri.id = ttm.resolved_item_id
+                      where ttm.token_item_id = ip.item_id
+                        and ttm.season = p_season
+                   )
+               and (
+                 (peg.track = 'Myth'
+                  and (not coalesce(i.drops_myth_top, false) or coalesce(peg.item_level >= v_myth_top_level, false)))
+                 or (p_track = 'Hero' and peg.track in ('Hero', 'Myth'))
                )
           )
     group by i.wow_item_id

@@ -7468,7 +7468,7 @@ function renderProfile(firstName, backTo, container) {
 
   var bisTabIntroHTML =
     backTo !== 'officer'
-      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Good, OK, Catalyst Only, or Pass.</p>'
+      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Sidegrade or Pass.</p>'
       : '';
 
   var bisSectionHTML = featureEnabled('bis')

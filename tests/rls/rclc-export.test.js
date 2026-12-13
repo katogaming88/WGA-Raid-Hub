@@ -502,6 +502,44 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
     }
   });
 
+  it('leaves out a Sidegrade raider wearing the item: Heroic off Heroic, Mythic off both', async () => {
+    for (const [track, heroGone, mythGone] of [
+      ['Hero', true, false],
+      ['Myth', true, true]
+    ]) {
+      const client = await pool.connect();
+      try {
+        await client.query('begin');
+        await seedSeason((text, params) => client.query(text, params), 'export-test');
+        await client.query(
+          "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, 2, 1, 'ok', 'export-test')"
+        );
+        await client.query(
+          `insert into public.player_equipped_gear (player_id, team_id, equipment_slot, wow_item_id, item_level, track)
+           values (2, 1, 'MAIN_HAND', 100001, 300, $1)`,
+          [track]
+        );
+        await client.query("select set_config('request.jwt.claims', $1, true)", [
+          JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' })
+        ]);
+        await client.query('set local role authenticated');
+        const hero = await client.query('select public.build_rclc_export(1, $1, $2) as payload', [
+          'export-test',
+          'Hero'
+        ]);
+        const myth = await client.query('select public.build_rclc_export(1, $1, $2) as payload', [
+          'export-test',
+          'Myth'
+        ]);
+        expect(hero.rows[0].payload.priority['100001'] === undefined).toBe(heroGone);
+        expect(myth.rows[0].payload.priority['100001'] === undefined).toBe(mythGone);
+      } finally {
+        await client.query('rollback');
+        client.release();
+      }
+    }
+  });
+
   it('refuses a missing track', async () => {
     await withSeasons('authenticated', OFFICER_T1, async (q) => {
       await expect(q('select public.build_rclc_export(1, $1, null)', ['export-test'])).rejects.toThrow('Invalid track');

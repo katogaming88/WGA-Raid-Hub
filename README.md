@@ -36,7 +36,7 @@ Other public nav tabs: **Roster** (current + next-season "tentative" roster), **
 - **Attendance** -- season attendance percentage with a colour-coded progress bar and monthly sparkline, expandable to show Excused/No Show dates
 - **Items Received** -- items received this season, expandable to the full list with slot and difficulty
 - **BiS List** -- link to the player's submitted BiS list; submit or update directly from the profile when submissions are open
-- **Wishlist** -- per-item tiered status (BiS / Good / OK / Catalyst Only / Pass) a raider sets themselves, feeding into priority generation
+- **Wishlist** -- per-item mark (BiS / Sidegrade / Pass) a raider sets themselves; only BiS is ranked
 - **Loot Priority** -- every BiS item with the player's current priority rank, slot, and source
 - **Self-mark received** -- submit items received outside of raid (M+, Great Vault, Crafted, Catalyst, Bonus Roll) for officer approval; a Discord-authenticated raider marking their own claimed character is auto-approved
 - **M+ Exclusion** request, when the team has that window open
