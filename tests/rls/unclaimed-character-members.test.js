@@ -85,16 +85,33 @@ describe('unclaimed characters and their Members', () => {
     });
   });
 
-  it('refuses to delete a Member that carries an active character, and allows it once the character is archived', async () => {
+  it('refuses to delete a Member that carries an active character', async () => {
+    await withTxn(async ({ q }) => {
+      const { name_id: nameId } = await player(q, 1);
+      await expect(q('delete from public.names where id = $1', [nameId])).rejects.toThrow(/Remove the character first/);
+    });
+  });
+
+  it('removes the Member with its last character, so nobody can claim the archived one, and re-adding makes a new one', async () => {
     await withTxn(async ({ q, asUser }) => {
       const { name_id: nameId } = await player(q, 1);
-      await q('savepoint s');
-      await expect(q('delete from public.names where id = $1', [nameId])).rejects.toThrow(/Remove the character first/);
-      await q('rollback to savepoint s');
+      const alt = await addUnclaimed(q, 'Archivealt-Illidan');
+      await q('update public.players set name_id = $1 where id = $2', [nameId, alt.id]);
+
+      // One character left under it: it stays.
+      await asUser(OFFICER_T1, "select public.archive_player($1, 'other', 'an alt')", [alt.id]);
+      expect(await name(q, nameId)).toBeDefined();
+
       await asUser(OFFICER_T1, "select public.archive_player(1, 'other', 'left for another guild')");
-      await q('delete from public.names where id = $1', [nameId]);
-      // The archived character keeps no Member and needs none.
+      expect(await name(q, nameId)).toBeUndefined();
       expect((await player(q, 1)).name_id).toBeNull();
+      expect((await player(q, alt.id)).name_id).toBeNull();
+      await expect(asUser(RAIDER_T1, 'select public.claim_name(1, $1)', [nameId])).rejects.toThrow(/not available/);
+
+      await asUser(OFFICER_T1, 'select public.restore_player(1)');
+      const back = await player(q, 1);
+      expect(back.name_id).not.toBeNull();
+      expect((await name(q, back.name_id)).label).toBe('Seedraider');
     });
   });
 

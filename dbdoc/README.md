@@ -509,6 +509,7 @@
 | public.players_unclaimed_get_member | trigger |  | FUNCTION |
 | public.players_claim_takes_member | trigger |  | FUNCTION |
 | public.names_hand_over_characters | trigger |  | FUNCTION |
+| public.players_archive_drops_member | trigger |  | FUNCTION |
 | public.names_keep_carrying_member | trigger |  | FUNCTION |
 
 ## Enums

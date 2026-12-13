@@ -19,8 +19,9 @@
 --
 -- name_id means something only while the character is unclaimed: once
 -- team_member_id is set, the membership owns the character and name_id is
--- cleared. An archived character keeps its name_id, so re-adding it puts it
--- back under the same Member.
+-- cleared. When an unclaimed Member's last active character is archived, the
+-- Member is deleted with it (Kat, 2026-12-13), so nobody can claim it and take
+-- the archived character's history; re-adding the character makes a new one.
 
 alter table public.players add column name_id integer;
 
@@ -216,6 +217,34 @@ create trigger names_hand_over_characters
   for each row
   when (old.team_member_id is null and new.team_member_id is not null)
   execute function public.names_hand_over_characters();
+
+-- After an unclaimed character is archived: a Member left with no active
+-- character is deleted, and the foreign key clears name_id on the archived
+-- ones. Otherwise anyone signed in could claim it (claim_name) and take the
+-- archived characters' loot and attendance history (the fresh-agent review on
+-- PR #2136; Kat, 2026-12-13: remove it with the character). Re-adding the
+-- character later makes a new Member, by the same name when it is free.
+create function public.players_archive_drops_member()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.players where name_id = new.name_id and archived_at is null) then
+    delete from public.names where id = new.name_id and team_member_id is null;
+  end if;
+  return null;
+end;
+$$;
+
+revoke all on function public.players_archive_drops_member() from public, anon, authenticated;
+
+create trigger players_archive_drops_member
+  after update of archived_at on public.players
+  for each row
+  when (old.archived_at is null and new.archived_at is not null and new.name_id is not null)
+  execute function public.players_archive_drops_member();
 
 -- A Member carrying an active character can't be deleted (Kat, 2026-12-12:
 -- the Roster hides Delete there; the character comes off the roster first).
