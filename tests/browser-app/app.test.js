@@ -1026,7 +1026,7 @@ const PRIORITY = {
     build_rclc_export: { players: {}, priority: {} },
     generate_priority_order: PRIORITY_IDS.slice(0, 4)
       .reverse()
-      .map((player_id, i) => ({ player_id, weighted_total: 8 - i / 2, status_label: i ? '' : 'Has Champion' }))
+      .map((player_id, i) => ({ player_id, weighted_total: 80 - i * 5, status_label: i ? '' : 'Has Champion' }))
   },
   tables: {
     players: REPORT_TABLES.players,
@@ -1151,7 +1151,7 @@ const PRIORITY_SCORING = {
       recent_score: 8.6 - i * 1.5,
       trend_score: 8 - i,
       best_score: 9.4 - i,
-      performance_score: 8.6 - i * 1.5
+      performance_score: 86 - i * 15
     }))
   }
 };

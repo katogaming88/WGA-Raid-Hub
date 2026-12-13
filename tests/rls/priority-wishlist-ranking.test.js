@@ -57,7 +57,7 @@ describe('generate_priority_order ranks only BiS (#1553)', () => {
       );
       const res = await generate(asUser, 2);
       const row = res.rows.find((r) => r.player_id === 2);
-      expect(row.weighted_total).toBe('100.0');
+      expect(row.weighted_total).toBe('100');
       expect(row.wishlist_status).toBe('bis');
     });
   });
@@ -132,7 +132,7 @@ describe('generate_priority_order slot-aware wishlist matching (#623/#673 follow
       );
       const res = await generate(asUser, 2);
       const row = res.rows.find((r) => r.player_id === 2);
-      expect(row.weighted_total).toBe('100.0');
+      expect(row.weighted_total).toBe('100');
       expect(row.wishlist_status).toBe('bis');
     });
   });

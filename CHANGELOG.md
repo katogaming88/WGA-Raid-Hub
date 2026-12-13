@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.374.0] - 2026-12-13
+
+### Backend
+
+- Performance, attendance and priority scores are stored out of 100 instead of 10 (#1554): an 84th-percentile parse is 84, not 8.4. Existing scores were converted, and Suggest order comes out in the same order. The current site still reads scores out of 10, so they show there 10 times too big.
+
+### Functions
+
+- `wcl-sync` saves performance scores out of 100 (#1554).
+
+### Project
+
+- New app: the Scoring tab and Suggest order show the stored scores with no conversion (#1554).
+
 ## [3.373.0] - 2026-12-13
 
 ### Backend

@@ -1,8 +1,8 @@
 {
-  "version": "3.373.0",
+  "version": "3.374.0",
   "pieces": {
     "frontend": "3.373.0",
-    "db": "3.373.0",
+    "db": "3.374.0",
     "bot": "3.225.0",
     "functions": {
       "battlenet-characters": "3.340.0",
@@ -25,7 +25,7 @@
       "upload-bio-photo": "3.112.13",
       "viserio": "3.371.0",
       "wcl-progression-sync": "3.326.0",
-      "wcl-sync": "3.329.0"
+      "wcl-sync": "3.374.0"
     }
   }
 }

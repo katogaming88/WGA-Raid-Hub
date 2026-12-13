@@ -276,6 +276,14 @@ async function fetchReportFights(token: Wcl, reportCode: string): Promise<any[]>
   return fights;
 }
 
+// A score from Warcraft Logs percents: their average, out of 100 to one
+// decimal (#1554), so an 84th-percentile parse is 84.
+export function calcScore(pcts: number[] | undefined): number | null {
+  if (!pcts || pcts.length === 0) return null;
+  const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+  return Math.round(avg * 10) / 10;
+}
+
 async function refreshPerformance(
   token: Wcl,
   guildId: number,
@@ -363,12 +371,6 @@ async function refreshPerformance(
     }
   }
 
-  function calcScore(pcts: number[] | undefined): number | null {
-    if (!pcts || pcts.length === 0) return null;
-    const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
-    return Math.round((avg / 10) * 100) / 100;
-  }
-
   let updated = 0;
   const scores: Array<{
     playerId: number;
@@ -403,7 +405,7 @@ async function refreshPerformance(
     const recentScore = calcScore(recentData.get(firstName));
     const trendScore = calcScore(trendData.get(firstName));
     const bestPcts = bestData.get(firstName) || [];
-    const bestScore = bestPcts.length > 0 ? Math.round((Math.max(...bestPcts) / 10) * 100) / 100 : null;
+    const bestScore = bestPcts.length > 0 ? calcScore([Math.max(...bestPcts)]) : null;
 
     if (recentScore !== null) updated++;
 

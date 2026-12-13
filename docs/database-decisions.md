@@ -4874,3 +4874,20 @@ Shipped: `20261213100616_wishlist_bis_sidegrade_pass.sql`.
 - **Merged before cutover, not at it** (Kat, 2026-12-13). The current site's wishlist, profile and label settings lost the 2nd Choice and Catalyst Only options in the same change, and its new-row default is now Sidegrade, so nothing there tries to save a mark the database refuses.
 
 [Full discussion -> #1553](https://github.com/katogaming88/WGA-Raid-Hub/issues/1553).
+
+---
+
+## #1554 -- Scores are stored out of 100
+
+Shipped: `20261213140623_scores_out_of_100.sql`.
+
+**Decided by Kat on 2026-10-18** (the #1362 session): "going forward, scores should be based on 100 instead of 10". An 84th-percentile parse is stored and shown as 84, not 8.4.
+
+- **Every `scoring` row's five scores were multiplied by 10**, which keeps their precision (8.44 became 84.4). **Except `performance_score` above 10**: the season-start seed from Warcraft Logs (`wcl-sync`'s `fetchSeasonPerf`, from both sites) always wrote the raw percent there, so those rows were already out of 100. Production had 9, all in MID2. A real out-of-10 score is never above 10, so the rule can't misread one. A seeded percent of 10 or less would be scaled by mistake; production had none.
+- **`commit_attendance_scores()`** writes the attendance share times 100, capped at 100, to one decimal (it was times 10 to two).
+- **`wcl-sync`** stores the Warcraft Logs percent average to one decimal (`calcScore()`), no longer divided by 10.
+- **`generate_priority_order()`**: its multipliers are ratios, so `weighted_total` scales with the scores. Its two roundings went from one decimal to whole numbers, the same precision, so every order comes out as before, apart from the 9 seeded raiders above. Their performance had been read out of 100 next to an attendance out of 10, and now both read out of 100.
+- **The new app** reads the stored value with no conversion, and its Scoring tab's colors moved to 70 and 50.
+- **Merged before the switch** (Kat, 2026-12-13). The current site still reads and writes scores out of 10 and was left as it is: it shows them 10 times too big, and its Scoring tab refuses a typed score over 10. Nobody uses it officially.
+
+[Full discussion -> #1554](https://github.com/katogaming88/WGA-Raid-Hub/issues/1554).

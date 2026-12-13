@@ -98,9 +98,9 @@ describe('generate_priority_order bench/trial tiering', () => {
       const tank = res.rows.find((r) => r.player_id === 123);
       // Same role_mult math as full status -- no separate bench/trial
       // multiplier applied anymore.
-      expect(dps.weighted_total).toBe('100.0');
-      expect(heal.weighted_total).toBe('75.0');
-      expect(tank.weighted_total).toBe('50.0');
+      expect(dps.weighted_total).toBe('100');
+      expect(heal.weighted_total).toBe('75');
+      expect(tank.weighted_total).toBe('50');
       const idx = (id) => res.rows.findIndex((r) => r.player_id === id);
       expect(idx(121)).toBeLessThan(idx(122));
       expect(idx(122)).toBeLessThan(idx(123));

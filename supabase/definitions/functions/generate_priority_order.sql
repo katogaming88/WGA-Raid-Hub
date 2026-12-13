@@ -218,7 +218,7 @@ begin
         else
           case
             when performance_score > 0 or attendance_score > 0
-              then round((coalesce(performance_score, 0) * 0.5 + coalesce(attendance_score, 0) * 0.5), 1)
+              then round((coalesce(performance_score, 0) * 0.5 + coalesce(attendance_score, 0) * 0.5))
             else null
           end
       end as raw_score,
@@ -300,7 +300,7 @@ begin
     player_id,
     name_realm,
     role,
-    case when raw_score is not null then round(raw_score * final_mult, 1) end as weighted_total,
+    case when raw_score is not null then round(raw_score * final_mult) end as weighted_total,
     nullif(
       array_to_string(
         array_remove(
@@ -325,6 +325,6 @@ begin
     status_tier asc,
     tier_rank asc,
     avg_existing_rank desc nulls first,
-    coalesce(case when raw_score is not null then round(raw_score * final_mult, 1) end, -1) desc;
+    coalesce(case when raw_score is not null then round(raw_score * final_mult) end, -1) desc;
 end;
 $function$;

@@ -41,11 +41,11 @@ const OFFHAND_ITEM_ID = 8912;
 // A Myth-track generation for a candidate with no prior copy of the item
 // scores 100 * 1.0 ("No Version"); a Hero-track one scores 100 * 1.0.
 // The slot steps multiply on top of those.
-const MYTH_GEN_NO_PENALTY = '100.0';
-const MYTH_GEN_MYTH_SLOT = '92.0'; // 100 * 0.92
-const MYTH_GEN_HERO_SLOT = '96.0'; // 100 * 0.96
-const HERO_GEN_NO_PENALTY = '100.0';
-const HERO_GEN_MYTH_SLOT = '92.0'; // 100 * 0.92
+const MYTH_GEN_NO_PENALTY = '100';
+const MYTH_GEN_MYTH_SLOT = '92'; // 100 * 0.92
+const MYTH_GEN_HERO_SLOT = '96'; // 100 * 0.96
+const HERO_GEN_NO_PENALTY = '100';
+const HERO_GEN_MYTH_SLOT = '92'; // 100 * 0.92
 
 async function seedItems(q) {
   await q("insert into public.items (id, wow_item_id, name, slot) values ($1, 891000, 'Seed Slot Belt', 'Waist')", [
