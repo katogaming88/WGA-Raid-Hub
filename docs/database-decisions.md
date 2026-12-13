@@ -4825,13 +4825,22 @@ Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
 
 **Decided with Kat (2026-10-07, 2026-12-12):**
 - Whoever claims or is assigned the Member gets its characters, archived ones included, so attendance and loot history come along (`names_hand_over_characters`).
-- A raider who claims the character itself (Battle.net import, or Claim on the current site) gets its Member too, which brings any other character under it. If they already hold a Member on that team, the old one is deleted once no active character is left under it (`players_claim_takes_member`).
+- A raider who claims the character itself (Battle.net import, or Claim on the current site) gets its Member too, which brings any other character under it. If they already hold a Member on that team, the old Member's other characters, archived ones too, are the same person's, so they go to that membership as well, and the emptied Member is deleted (`players_claim_takes_member`).
 - A Member carrying an active character can't be deleted (`names_keep_carrying_member`), and the new Roster hides Delete on it. The officer removes the character from the roster first. Deleting a whole team still cascades.
 - Converted now, not at the switch. The migration gives each of today's unclaimed active characters a Member (23 on production when the issue was filed, plus the Sandbox's 20). From then on `players_unclaimed_get_member` gives one to every unclaimed character as it is made, unlinked, re-added or moved to another team. The current site keeps making these until the switch, and that site never reads `names`.
 
 **The Member's name** is the character's first name. If another Member on the team already has it, the whole name-realm is used, then that with a number after it (`free_name_label`). Officers can rename it with Edit.
 
 **The trigger functions are security definer.** An officer adding a character on the current site has no write of their own on `names`, and a trigger function is never called directly. Execute is revoked from every site role.
+
+**CodeRabbit on PR #2136.**
+- A character put under a Member someone has already claimed goes to that membership, and a Member from another team is refused in words.
+- `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team borrows that row's owner instead of making a Member, and the row being updated keeps its own. The one gap is an archived character whose Member was since deleted: re-adding it leaves one empty Member, which an officer can delete.
+- Two characters added at once can pick the same name. The second waits on the first and then picks again, up to five tries.
+- Two claims by one raider at the same moment: the second waits on the first's Member, then takes the "already holds a Member" path.
+- `link_battlenet_roster_characters()`: an earlier character in the same import can bring a later one along with its Member. A later link that changes nothing now checks whether the character is already the caller's before reporting `claimed_by_someone_else`.
+- The trigger runs on every write to `players`, not only when the four columns it reads change.
+- Not changed: lock order between `claim_name()` and claiming a character. Two people claiming the same Member and its character at the same moment can't both win. Postgres picks the loser through deadlock detection, so that claim fails with a different message than "not available". Making the order match would mean `claim_character()` and the import locking the Member before the character, for a race that ends the same way either way.
 
 **The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
 
