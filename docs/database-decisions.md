@@ -4834,13 +4834,18 @@ Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
 **The trigger functions are security definer.** An officer adding a character on the current site has no write of their own on `names`, and a trigger function is never called directly. Execute is revoked from every site role.
 
 **CodeRabbit on PR #2136.**
-- A character put under a Member someone has already claimed goes to that membership, and a Member from another team is refused in words.
+- A character put under a Member someone has already claimed is refused (the fresh-agent review: following it would skip the triggers that watch `team_member_id`), and so is a Member from another team, in words.
 - `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team borrows that row's owner instead of making a Member, and the row being updated keeps its own. The one gap is an archived character whose Member was since deleted: re-adding it leaves one empty Member, which an officer can delete.
 - Two characters added at once can pick the same name. The second waits on the first and then picks again, up to five tries.
 - Two claims by one raider at the same moment: the second waits on the first's Member, then takes the "already holds a Member" path.
 - `link_battlenet_roster_characters()`: an earlier character in the same import can bring a later one along with its Member. A later link that changes nothing now checks whether the character is already the caller's before reporting `claimed_by_someone_else`.
 - The trigger runs on every write to `players`, not only when the four columns it reads change.
 - Not changed: lock order between `claim_name()` and claiming a character. Two people claiming the same Member and its character at the same moment can't both win. Postgres picks the loser through deadlock detection, so that claim fails with a different message than "not available". Making the order match would mean `claim_character()` and the import locking the Member before the character, for a race that ends the same way either way.
+
+**Fresh-agent review on PR #2136.**
+- `recruit_trial_start()` compared `excluded.team_member_id` with the row it met. An insert with no membership now borrows that row's owner (above), so the comparison always matched and could bring back someone else's archived character. It now compares against the membership it meant to give. Every other `excluded.team_member_id` reader inserts with a membership.
+- `docs/backup-restore.md` and `docs/RLS.md` cover the new key and triggers.
+- Not done: audit rows for characters moved by a Member claim, or a Member deleted by a character claim.
 
 **The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
 

@@ -85,15 +85,20 @@ begin
     new.name_id := null;
   end if;
 
-  -- Put under a Member someone has already claimed: the character goes to
-  -- that membership, as it would had the Member been claimed after.
-  if new.team_member_id is null and new.name_id is not null then
+  -- name_id only ever names an unclaimed Member of the character's team. A
+  -- claimed one is refused rather than followed: linking the character to
+  -- that membership is a team_member_id write, which runs the triggers that
+  -- watch it (Viserio, lineup alts, the no-character notice).
+  if new.team_member_id is null and new.name_id is not null
+     and (tg_op = 'INSERT' or new.name_id is distinct from old.name_id) then
     select team_member_id into v_holder
       from public.names where id = new.name_id and team_id = new.team_id;
     if not found then
       raise exception 'That Member is not on this team';
     end if;
-    new.team_member_id := v_holder;
+    if v_holder is not null then
+      raise exception 'That Member has been claimed. Link the character to them instead.';
+    end if;
   end if;
 
   if new.team_member_id is not null then
@@ -107,7 +112,9 @@ begin
   -- An insert that meets a character already on the team (the on conflict
   -- in add_signup_to_roster()) makes no Member: it borrows that row's owner,
   -- only so the checks pass before the insert turns into an update of that
-  -- row, which keeps its own. One with neither (archived, its Member since
+  -- row, which keeps its own. So no on conflict update may read
+  -- excluded.team_member_id or excluded.name_id from an insert that set
+  -- neither: they are the existing row's, not the caller's. One with neither (archived, its Member since
   -- deleted) still gets a Member below, which the update leaves unused: an
   -- empty Member an officer can delete.
   if tg_op = 'INSERT' then
@@ -319,6 +326,135 @@ begin
     outcome := case when found then 'linked' else 'claimed_by_someone_else' end;
     return next;
   end loop;
+end;
+$function$;
+
+-- recruit_trial_start() inserts a recruit's character with no membership
+-- when it isn't theirs, then compared excluded.team_member_id to the row it
+-- met. players_unclaimed_get_member copies that row's owner into the insert
+-- (so the checks pass before the conflict turns it into an update), which
+-- would make the comparison always match and bring back someone else's
+-- archived character (the fresh-agent review on PR #2136). It now compares
+-- against the membership it meant to give. Nothing else compares
+-- excluded.team_member_id with an insert that had none: every other caller
+-- inserts with a membership.
+CREATE OR REPLACE FUNCTION public.recruit_trial_start(p_application_id integer, p_actor integer)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_app recruit_applications;
+  v_today date := (now() at time zone 'America/New_York')::date;
+  v_ends date;
+  v_name text;
+  v_class text;
+  v_spec text;
+  v_spec_id integer;
+  v_theirs boolean;
+  v_discord text;
+  v_member integer;
+  v_restored boolean := false;
+  v_added integer;
+  v_player integer;
+begin
+  v_app := recruit_lock(p_application_id, p_actor);
+  if v_app.status not in ('waiting_on_officers', 'waiting_on_applicant') then
+    raise exception 'Only an open recruit who isn''t on trial can start one';
+  end if;
+  select v_today + r.trial_days into v_ends from team_recruiting r where r.team_id = v_app.team_id;
+
+  -- The character applied with, by its name now while it is still theirs
+  -- (for an officer's ticket-only record, theirs by name); otherwise the copy
+  -- taken when they applied, which goes on the roster unlinked, as the signup
+  -- add does with a character that has moved to someone else.
+  select c.name_realm, c.class_name, c.spec_name into v_name, v_class, v_spec
+    from characters c
+   where c.person_id = v_app.person_id
+     and (c.id = v_app.character_id
+          or (v_app.character_id is null and c.name_realm_key = lower(replace(v_app.name_realm, ' ', ''))))
+   limit 1;
+  v_theirs := found;
+  if not v_theirs then
+    v_name := v_app.name_realm;
+    v_class := v_app.class_name;
+    v_spec := v_app.spec_name;
+  end if;
+  select cs.id into v_spec_id from classes_specs cs where cs.class = v_class and cs.spec = v_spec;
+
+  -- The membership, by the person: made or brought back as a raider, as
+  -- through the invite link; a current one stays as it is. Making one needs
+  -- their Discord id (team_members is keyed on it); a ticket-only recruit
+  -- with neither goes on the roster unlinked, as an officer's hand add.
+  if v_app.person_id is not null then
+    select m.id, m.archived_at is not null into v_member, v_restored
+      from team_members m
+     where m.team_id = v_app.team_id and m.person_id = v_app.person_id
+       for update;
+    if v_member is null then
+      select p.discord_id into v_discord from people p where p.id = v_app.person_id;
+      if v_discord is not null then
+        insert into team_members (team_id, discord_id, role)
+        values (v_app.team_id, v_discord, 'raider')
+        on conflict (team_id, person_id) do nothing
+        returning id into v_added;
+        v_member := v_added;
+        -- An invite-link join in the same instant made it first.
+        if v_member is null then
+          select m.id, m.archived_at is not null into v_member, v_restored
+            from team_members m
+           where m.team_id = v_app.team_id and m.person_id = v_app.person_id
+             for update;
+        end if;
+      end if;
+    end if;
+    if v_restored then
+      update team_members set archived_at = null, role = 'raider' where id = v_member;
+      v_added := v_member;
+    end if;
+  end if;
+
+  -- New, or back from the archive: a new stint, on trial, without the flags
+  -- an officer set for the last one, as the invite link resets them. Never a
+  -- character on the roster now, or one someone else holds.
+  insert into players (team_id, name_realm, class_spec_id, is_trial, join_date, team_member_id)
+  values (v_app.team_id, v_name, v_spec_id, true, v_today, case when v_theirs then v_member end)
+  on conflict (team_id, name_realm_key) do update
+     set team_member_id = case when v_theirs then v_member end,
+         class_spec_id = coalesce(excluded.class_spec_id, players.class_spec_id),
+         is_trial = true,
+         -- Bench from the last stint would outrank Trial in loot priority
+         -- (CodeRabbit).
+         is_bench = false,
+         join_date = excluded.join_date,
+         is_backup_tank = false,
+         is_backup_healer = false,
+         wishlist_allowed = false,
+         bis_allowed = false,
+         archived_at = null
+   where players.archived_at is not null
+     and (players.team_member_id is null or players.team_member_id = case when v_theirs then v_member end)
+  returning id into v_player;
+
+  if v_player is null then
+    if exists (select 1 from players p
+                where p.team_id = v_app.team_id and p.name_realm_key = lower(replace(v_name, ' ', ''))
+                  and p.archived_at is null) then
+      raise exception '% is already on the roster', v_name;
+    end if;
+    raise exception '% is someone else''s character on this team', v_name;
+  end if;
+
+  update recruit_applications
+     set status = 'on_trial', trial_starts_on = v_today, trial_ends_on = v_ends, trial_player_id = v_player,
+         trial_team_member_id = v_added
+   where id = p_application_id;
+  insert into recruit_events (application_id, kind, actor_person_id, detail)
+  values (p_application_id, 'trial_started', p_actor, 'Until ' || v_ends);
+  perform recruit_log(v_app.team_id, p_actor, 'Recruit Trial Started', p_application_id,
+                      jsonb_build_object('name_realm', v_name, 'player_id', v_player,
+                                         'trial_ends_on', v_ends, 'membership_restored', coalesce(v_restored, false)));
+  return v_player;
 end;
 $function$;
 

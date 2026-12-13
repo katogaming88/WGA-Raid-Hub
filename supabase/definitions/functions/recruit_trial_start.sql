@@ -84,7 +84,7 @@ begin
   insert into players (team_id, name_realm, class_spec_id, is_trial, join_date, team_member_id)
   values (v_app.team_id, v_name, v_spec_id, true, v_today, case when v_theirs then v_member end)
   on conflict (team_id, name_realm_key) do update
-     set team_member_id = excluded.team_member_id,
+     set team_member_id = case when v_theirs then v_member end,
          class_spec_id = coalesce(excluded.class_spec_id, players.class_spec_id),
          is_trial = true,
          -- Bench from the last stint would outrank Trial in loot priority
@@ -97,7 +97,7 @@ begin
          bis_allowed = false,
          archived_at = null
    where players.archived_at is not null
-     and (players.team_member_id is null or players.team_member_id = excluded.team_member_id)
+     and (players.team_member_id is null or players.team_member_id = case when v_theirs then v_member end)
   returning id into v_player;
 
   if v_player is null then

@@ -113,17 +113,22 @@ describe('unclaimed characters and their Members', () => {
     });
   });
   // CodeRabbit on PR #2136.
-  it('gives the character to the membership when it is put under a Member someone claimed', async () => {
+  it('refuses putting a character under a Member someone claimed', async () => {
     await withTxn(async ({ q }) => {
       const first = await player(q, 1);
       await q('update public.names set team_member_id = 3 where id = $1', [first.name_id]);
-      const other = await player(q, 2);
-      await q('update public.players set name_id = $1 where id = 2', [first.name_id]);
-      const p = await player(q, 2);
-      expect(p.team_member_id).toBe(3);
-      expect(p.name_id).toBeNull();
-      // Its own Member, now empty, stays for an officer to tidy.
-      expect(await name(q, other.name_id)).toBeDefined();
+      await expect(q('update public.players set name_id = $1 where id = 2', [first.name_id])).rejects.toThrow(
+        /has been claimed/
+      );
+    });
+  });
+
+  it('gives a raider who claims the character on the current site its Member', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const { name_id: nameId } = await player(q, 2);
+      await asUser(RAIDER_T1, 'select * from public.claim_character(1, $1)', ['Seedplayertwo-Illidan']);
+      expect((await player(q, 2)).team_member_id).toBe(3);
+      expect((await name(q, nameId)).team_member_id).toBe(3);
     });
   });
 

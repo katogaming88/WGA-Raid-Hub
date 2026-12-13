@@ -18,15 +18,20 @@ begin
     new.name_id := null;
   end if;
 
-  -- Put under a Member someone has already claimed: the character goes to
-  -- that membership, as it would had the Member been claimed after.
-  if new.team_member_id is null and new.name_id is not null then
+  -- name_id only ever names an unclaimed Member of the character's team. A
+  -- claimed one is refused rather than followed: linking the character to
+  -- that membership is a team_member_id write, which runs the triggers that
+  -- watch it (Viserio, lineup alts, the no-character notice).
+  if new.team_member_id is null and new.name_id is not null
+     and (tg_op = 'INSERT' or new.name_id is distinct from old.name_id) then
     select team_member_id into v_holder
       from public.names where id = new.name_id and team_id = new.team_id;
     if not found then
       raise exception 'That Member is not on this team';
     end if;
-    new.team_member_id := v_holder;
+    if v_holder is not null then
+      raise exception 'That Member has been claimed. Link the character to them instead.';
+    end if;
   end if;
 
   if new.team_member_id is not null then
@@ -40,7 +45,9 @@ begin
   -- An insert that meets a character already on the team (the on conflict
   -- in add_signup_to_roster()) makes no Member: it borrows that row's owner,
   -- only so the checks pass before the insert turns into an update of that
-  -- row, which keeps its own. One with neither (archived, its Member since
+  -- row, which keeps its own. So no on conflict update may read
+  -- excluded.team_member_id or excluded.name_id from an insert that set
+  -- neither: they are the existing row's, not the caller's. One with neither (archived, its Member since
   -- deleted) still gets a Member below, which the update leaves unused: an
   -- empty Member an officer can delete.
   if tg_op = 'INSERT' then
