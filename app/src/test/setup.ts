@@ -11,8 +11,10 @@ if (typeof window !== 'undefined') {
     delete document.documentElement.dataset.theme;
   });
 
-  // jsdom has no matchMedia; with nothing matching, the theme falls back to dark.
-  if (!window.matchMedia) {
+  // Nothing matches, so the theme falls back to dark. Replaced even where
+  // jsdom has its own (31.2 on), which answers yes to prefers-color-scheme:
+  // light and would start every test in light mode.
+  {
     window.matchMedia = (query: string) =>
       ({
         matches: false,
