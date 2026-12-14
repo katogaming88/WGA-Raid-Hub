@@ -229,12 +229,13 @@ A change nobody can see (logic, data, tests) needs no screenshots.
 
 | The pull request mainly changes | Reviewer |
 |--------------------------------|----------|
-| The database (big migrations, policies, data fixes), deploys, CI, hosting | Rex |
+| The database (migrations, policies, data fixes) | A fresh agent session that did not write it ([Reviewing a migration](#reviewing-a-migration)), then Kat |
+| Deploys, CI, hosting | Rex if he is around, else Kat |
 | How the site or the new app looks or works (frontend, design) | Kat |
 
-A pull request with both halves gets both reviewers. Small database changes
-that ride along with a frontend feature can stay with Kat, but ask Rex if you
-are unsure.
+A pull request with both halves gets both reviews. No pull request waits on
+Rex (2026-10-22): tag him so he sees it, and a comment that arrives after the
+merge becomes a follow-up.
 
 ## Pull requests
 
@@ -486,7 +487,7 @@ so a case about the stack names only what it changes.
 | `css/admin.css` | Admin-page-specific styles |
 | `css/guild.css` | Guild-page-specific styles, plus the keyboard/motion baselines scoped to that page until #435 generalises them |
 | `supabase/` | Supabase CLI project: local dev stack config and schema migrations. `config.toml` also carries the per-function `verify_jwt` flags the CLI reads at deploy (#958), so a deploy that names no function no longer resets them |
-| `supabase/functions/` | Edge Functions (Deno). Webhook relays (`boe-webhook`, `boe-sold-webhook`, `discord-bot-webhook`, `contact-webhook`), scheduled jobs (`wcl-progression-sync`, `twitch-live-check`, `blizzard-gear-sync`, `optional-rsvp-reminders`), and two that act on a caller's behalf and check their role first: `wcl-sync`, which an officer triggers, and `upload-bio-photo`, the only writer to Storage -- see "Storage" below. Run them against the local stack with `supabase functions serve` and catch every post in `npm run dev:sink` rather than a real webhook: section 11 of [the local dev doc](docs/supabase-local-dev-setup.md). Tests live under `tests/edge/` and run with `deno task test`; `boe-sold-webhook` is split into `index.ts`, `handler.ts`, `format.ts` and `deps.ts` for them, `wcl-sync` into `index.ts`, `handler.ts`, `request.ts` and `deps.ts`, and `_shared/` holds what more than one function uses: the GraphQL literal builders, the alt-run title rule and the tier-start window the two Warcraft Logs syncs share, and the Discord destination resolver, which sends every post from a local stack to the test webhook (see "Testing Edge Functions") |
+| `supabase/functions/` | Edge Functions (Deno). Webhook relays (`boe-webhook`, `boe-sold-webhook`, `discord-bot-webhook`, `contact-webhook`), scheduled jobs (`wcl-progression-sync`, `twitch-live-check`, `blizzard-gear-sync`, `optional-rsvp-reminders`, `recruit-reminders`), `discord-interactions`, which Discord calls with each slash command and which checks Discord's signature first (#998; the Deploy workflow runs `npm run discord:register` after `discord-interactions` deploys and its version check passes, using the `DISCORD_BOT_TOKEN` and `DISCORD_APPLICATION_ID` repo secrets; run it by hand only for a fix), and two that act on a caller's behalf and check their role first: `wcl-sync`, which an officer triggers, and `upload-bio-photo`, the only writer to Storage -- see "Storage" below. Run them against the local stack with `supabase functions serve` and catch every post in `npm run dev:sink` rather than a real webhook: section 11 of [the local dev doc](docs/supabase-local-dev-setup.md). Tests live under `tests/edge/` and run with `deno task test`; `boe-sold-webhook` is split into `index.ts`, `handler.ts`, `format.ts` and `deps.ts` for them, `wcl-sync` into `index.ts`, `handler.ts`, `request.ts` and `deps.ts`, and `_shared/` holds what more than one function uses: the GraphQL literal builders, the alt-run title rule and the tier-start window the two Warcraft Logs syncs share, the Discord destination resolver, which sends every post from a local stack to the test webhook (see "Testing Edge Functions"), and the signup sheet (`signup-sheet.ts`) with its roster drawn as a picture (`sheet-picture.ts` lays it out as SVG, `sheet-picture-draw.ts` turns it into a PNG with resvg's WebAssembly build and the Onest fonts in `assets/fonts/`, #983) |
 | `bot/` | The Discord bot (#954): a discord.js gateway process running on kat's VM under pm2. Ten slash commands, an express endpoint the `discord-bot-webhook` relay posts to, and a 15-minute sweep for the signup sheet. Keeps its own `package.json`, `tsconfig.json` and lockfile, and its own workflow (`.github/workflows/bot.yml`), which runs the format check, its tests and the build on Node 20 to match the VM. It formats with the root prettier config rather than one of its own, and is outside every root script: lint, typecheck, format and the test suites all read `js/`, `scripts/` and `tests/` only |
 | `scripts/import/` | One-off/recurring data import tooling (loot, attendance, etc.) |
 | `scripts/ci/` | CI checks that need more than a workflow step (changelog classification, the team-wide read guard, the RLS autocommit guard, the security advisor allowlist), plus the version stamper (`npm run stamp`), which owns the page registry the asset-version check reads |
@@ -584,6 +585,13 @@ One function's output has a reader outside this repo. What
 `build_rclc_export()` returns is decoded by the addon in
 katogaming88/RCLootCouncil_PriorityLoot, so a change to it lands with a
 matching check in the addon repo (#1450).
+
+The desktop app that carries data between the game and the site, WGA Raid Hub
+Sync, lives in its own repo,
+[katogaming88/WGA-Raid-Hub-Sync](https://github.com/katogaming88/WGA-Raid-Hub-Sync),
+with its own build, CI and release rules (#1654). Its issues are linked from
+#1487 as `sync #N`. The site-side pieces it calls (the link page and device
+keys, the export, the uploads) are filed and built here.
 
 ### Security advisors
 
@@ -710,6 +718,90 @@ PRs that change `supabase/migrations/` must also:
   test seed), then `npm run test:rls`. CI runs the same suite on every
   supabase/ or tests/ change. If a policy legitimately changed, update the
   matching assertions in `tests/rls/` and the matrix in docs/RLS.md together
+- A new table grants its own access in the migration that creates it:
+  `revoke all on table public.<name> from public, anon, authenticated, service_role;`
+  then a `grant` for each role that needs it.
+  `20261007145043_team_raid_reports.sql` is the shape. From 2026-10-30 Supabase
+  no longer grants the API roles on a new table in `public`, and this repo's
+  own default grants (`20260706190427`, `20260724100000`) still re-run on a
+  local `supabase db reset`, so without it a table can work locally and answer
+  "permission denied" on production.
+  `scripts/ci/new-table-grants-check.js` fails a migration that leaves either
+  half out
+- Get the review in [Reviewing a migration](#reviewing-a-migration) before
+  it merges
+
+### Reviewing a migration
+
+Every pull request that adds a migration gets this review before it merges.
+**The reviewer is never the one who wrote it**: a fresh agent session that
+gets only the diff, the issue and this section, or a person. Then Kat's OK
+merges it. Rex can be tagged so he sees it, but no pull request waits on him
+(2026-10-22): a comment that arrives after the merge becomes a follow-up.
+
+Everything below is something CI cannot catch. Each item is a real miss,
+most of them found in Rex's reviews.
+
+**Run it, don't just read it.**
+
+1. `supabase db reset` applies the whole chain clean.
+2. Call the new or changed functions, and read the new tables, as each kind of
+   person, inside `withTxn` or a transaction that rolls back: a raider, an
+   officer, the team leader, someone from another team, a guild officer, a site
+   admin, and signed out. Every allow has a refusal beside it, so a quiet no-op
+   cannot pass for a result.
+3. When the migration rewrites data or rebuilds a table from another, rehearse
+   it on `npm run db:snapshot` and compare the numbers a page shows before and
+   after.
+4. Anything the migration assumes about production data (no duplicates before
+   a unique rule, no rows in the state a check forbids) is counted read-only on
+   production first. A new unique rule or check on existing rows fails the
+   deploy otherwise.
+
+**What to look for.**
+
+- **Who it acts on, not only who calls.** A function that checks the caller
+  is an officer has to ask whose row it changes too. An officer could archive
+  the team leader (#1382).
+- **Identity comes from the account, never from what the caller types.** A
+  character named by text has to be checked against the caller's own saved
+  characters, the way `request_main_swap()` does. A stranger with an invite
+  code could take over a departed raider's history (#1318).
+- **A revived row resets what it should.** Bringing an archived row back
+  keeps its history, not its officer-granted flags (#1318).
+- **A trigger guard runs on every insert and update**, not only when the
+  column it was written for changes. Changing `team_id` alone skipped the
+  team check (#1437).
+- **An officer write records who did it**, with `write_audit_log()` inside
+  the function (#1316, #770).
+- **Tests pin behaviour**, not only the catalog. A new table or function gets
+  a file under `tests/rls/` with its refusals; a line on the anon allowlist
+  says nothing about what the function does (#1316).
+- **An unknown id gets a plain answer**, not a raw foreign key error (#1256,
+  #1437).
+- **No one-guild or one-team assumption.** `only_guild_id()` stopped grants
+  for every guild the day a second one existed (#1323).
+- **Archived rows.** Every reader that answers "what is this person on this
+  team" skips archived memberships and characters, and every revive path is
+  one the archive rules allow (#1382, #1434).
+- **A read of a whole table pages.** `fetchAllPaged()` covers reads by
+  `team_id`; a catalog read with no filter stops at 1000 rows just as quietly
+  (#1330).
+- **Rewriting a structured value keeps every key.** List every key actually in
+  production's rows, not only the ones the issue names. The audit log lost its
+  TARGET for good (#377).
+- **A function's label matches what it calls.** A function calling a `stable`
+  one cannot be `immutable` (#1306).
+- **The docs say what the code now does.** `docs/RLS.md`, the table count and
+  coverage map in `docs/backup-restore.md` (missed at least six times),
+  `README.md`, and comments in `js/` and `app/src` that name the old rule
+  (#1197, #1199, #1202). A claim in the decisions log is checked, not repeated
+  (#1306).
+- **The app's gate names the same people as the database's.** An officer-only
+  page and the function behind it check the same roles (#1340).
+
+The review is posted on the pull request: what was run, what was measured,
+what was found, and what holds.
 
 **The `test:rls` script runs the files in parallel, and that holds only while
 no two files write the same row

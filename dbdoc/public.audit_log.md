@@ -12,6 +12,7 @@
 | target_id | integer |  | true |  |  |  |
 | detail | jsonb |  | true |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
+| automatic | boolean | false | false |  |  | True when a scheduled job made the change, with nobody signed in (#1608). The Audit Log shows "Automatic" for it. |
 
 ## Constraints
 
@@ -43,6 +44,7 @@ erDiagram
   integer target_id
   jsonb detail
   timestamp_with_time_zone created_at
+  boolean automatic
 }
 "public.teams" {
   integer id
@@ -51,6 +53,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 ```
 

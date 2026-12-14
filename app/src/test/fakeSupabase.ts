@@ -52,10 +52,97 @@ const nullFilters = (data: unknown, filters: Read['filters']) => {
   }, data);
 };
 
-export function fakeClient(
-  handlers: FakeHandlers
-): Client & { reads: Read[]; writes: Write[]; rpcs: [string, unknown][]; authCalls: AuthCall[] } {
+// What the database's rank grids give, for the tests that describe a person
+// the old way (resolve_person: a role per team, the guild_officer flag). The
+// default grids from the ranks migration (#1645, #1647): an Officer has every
+// team permission, an Assistant the roster, schedule, attendance, signup and
+// report ones, and a guild Admin every guild one. A test that is about the
+// grid itself answers my_permissions / my_permission_team_ids on its own.
+const OFFICER_PERMISSIONS = [
+  'own_character',
+  'edit_own_wishlist',
+  'edit_roster',
+  'edit_schedule',
+  'see_rsvps',
+  'attendance',
+  'manage_signups',
+  'view_reports',
+  'view_loot',
+  'manage_loot',
+  'pay_boe_cuts',
+  'promote_assistants',
+  'view_team_audit_log',
+  'change_discord_settings',
+  'change_viserio_settings',
+  'edit_recruiting'
+];
+const ASSISTANT_PERMISSIONS = [
+  'own_character',
+  'edit_own_wishlist',
+  'edit_roster',
+  'edit_schedule',
+  'see_rsvps',
+  'attendance',
+  'manage_signups',
+  'view_reports',
+  'view_loot'
+];
+const RAIDER_PERMISSIONS = ['own_character', 'edit_own_wishlist'];
+const ADMIN_PERMISSIONS = [
+  'create_teams',
+  'rename_archive_teams',
+  'change_team_owner',
+  'edit_guild_profile',
+  'edit_own_bio',
+  'edit_all_bios',
+  'record_boe',
+  'pay_any_boe',
+  'edit_boe_settings',
+  'view_guild_audit_log',
+  'view_every_team',
+  'manage_recruiters'
+];
+const EVERY_TEAM_READS = ['see_rsvps', 'view_reports', 'view_loot', 'view_team_audit_log'];
+
+type FakePerson = {
+  guild_officer?: boolean | null;
+  boe_manager?: boolean | null;
+  teams?: { team_id: number; role: string }[];
+} | null;
+
+async function derivedPermissions(handlers: FakeHandlers, name: string, args: Record<string, unknown>) {
+  const person = ((await handlers.rpc?.('resolve_person', { p_discord_id: 'discord-x' }))?.data ?? null) as FakePerson;
+  const teams = person?.teams ?? [];
+  const onTeam = (id: unknown) => {
+    const role = teams.find((t) => t.team_id === id)?.role;
+    if (role === 'officer' || role === 'team_leader') return OFFICER_PERMISSIONS;
+    if (role === 'assistant') return ASSISTANT_PERMISSIONS;
+    if (role === 'raider') return RAIDER_PERMISSIONS;
+    return person?.guild_officer ? EVERY_TEAM_READS : [];
+  };
+  const guild = [
+    ...(person?.guild_officer ? ADMIN_PERMISSIONS : []),
+    ...(person?.boe_manager ? ['record_boe', 'pay_any_boe'] : [])
+  ];
+  if (name === 'my_permission_team_ids') {
+    const ids = new Set<number>(teams.map((t) => t.team_id));
+    // A guild officer reads every team; the seeded world has teams 1 and 2.
+    if (person?.guild_officer) [1, 2].forEach((id) => ids.add(id));
+    return [...ids].filter((id) => onTeam(id).includes(String(args['p_permission'])));
+  }
+  const team = args['p_team_id'] === undefined ? [] : onTeam(args['p_team_id']);
+  return { team, guild: args['p_team_id'] === undefined && args['p_guild_id'] === undefined ? [] : guild };
+}
+
+export function fakeClient(handlers: FakeHandlers): Client & {
+  reads: Read[];
+  writes: Write[];
+  rpcs: [string, unknown][];
+  authCalls: AuthCall[];
+  uploads: { bucket: string; path: string }[];
+} {
   const reads: Read[] = [];
+  const uploads: { bucket: string; path: string }[] = [];
   const writes: Write[] = [];
   const rpcs: [string, unknown][] = [];
   const authCalls: AuthCall[] = [];
@@ -70,6 +157,17 @@ export function fakeClient(
     writes,
     rpcs,
     authCalls,
+    uploads,
+    // Storage: a picture's public address, and an upload that always lands.
+    storage: {
+      from: (bucket: string) => ({
+        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://storage.test/${bucket}/${path}` } }),
+        upload: async (path: string) => {
+          uploads.push({ bucket, path });
+          return { data: { path }, error: null };
+        }
+      })
+    },
     auth: {
       getSession: () => Promise.resolve({ data: { session: handlers.session ?? null }, error: null }),
       onAuthStateChange: () => ({ data: { subscription: { unsubscribe: () => {} } } }),
@@ -93,9 +191,20 @@ export function fakeClient(
         return { data: a.data ?? null, error: a.error ?? null };
       }
     },
-    rpc(name: string, args: Record<string, unknown>) {
+    rpc(name: string, args: Record<string, unknown> = {}) {
       rpcs.push([name, args]);
-      return settle(handlers.rpc ? handlers.rpc(name, args) : { data: null });
+      if (name === 'my_permissions' || name === 'my_permission_team_ids') {
+        const grid = async (): Promise<Answer> => {
+          const given = await (handlers.rpc ? handlers.rpc(name, args) : { data: null });
+          return given.data != null || given.error ? given : { data: await derivedPermissions(handlers, name, args) };
+        };
+        return settle(grid());
+      }
+      // A set-returning function is ordered and paged, as a table read is;
+      // the fake answers every page the same, so a test returns under 1000 rows.
+      const answer = settle(handlers.rpc ? handlers.rpc(name, args) : { data: null });
+      const paged = Object.assign(answer, { range: () => answer, order: () => paged });
+      return paged;
     },
     from(table: string) {
       const read: Read = { table, columns: undefined, options: undefined, filters: [], single: false };
@@ -142,6 +251,10 @@ export function fakeClient(
           read.filters.push(['gte', column, value]);
           return builder;
         },
+        neq(column: string, value: unknown) {
+          read.filters.push(['neq', column, value]);
+          return builder;
+        },
         lte(column: string, value: unknown) {
           read.filters.push(['lte', column, value]);
           return builder;
@@ -184,6 +297,7 @@ export function fakeClient(
     writes: Write[];
     rpcs: [string, unknown][];
     authCalls: AuthCall[];
+    uploads: { bucket: string; path: string }[];
   };
 }
 
@@ -205,6 +319,38 @@ export function fakeSession(logins: { battlenet?: string; discord?: { id: string
   return { access_token: 't', user: { id: userId, identities, user_metadata: {} } };
 }
 
+// Signed in as a raider on a team, since a guild's pages are only for its
+// members and send everyone else to the front page (#1264). The test's own rpc
+// handler answers everything else.
+export function asMember(handlers: FakeHandlers = seededHandlers(), teamId = 1): FakeHandlers {
+  return {
+    ...handlers,
+    session:
+      handlers.session ?? fakeSession({ battlenet: 'Member#1', discord: { id: 'discord-member', name: 'Member' } }),
+    rpc(name, args) {
+      if (name === 'current_discord_id') return { data: 'discord-member' };
+      if (name === 'resolve_person') {
+        return {
+          data: {
+            site_admin: false,
+            guild_officer: false,
+            boe_manager: false,
+            teams: [
+              {
+                team_id: teamId,
+                team_member_id: 900,
+                role: 'raider',
+                characters: [{ player_id: 900, name_realm: 'Member-Illidan', url_code: 'member00', archived_at: null }]
+              }
+            ]
+          }
+        };
+      }
+      return handlers.rpc ? handlers.rpc(name, args) : { data: null };
+    }
+  };
+}
+
 export const filterValue = (read: Read, column: string) => read.filters.find(([, c]) => c === column)?.[2];
 
 // The seeded world most tests run in: WGA with Phoenix and Hellfire, an
@@ -223,6 +369,8 @@ const byColumn = (rows: Record<string, unknown>[], column: string | undefined) =
 export function seededHandlers(overrides: FakeHandlers = {}): FakeHandlers {
   return {
     rpc(name, args) {
+      // The live season, whose raids a test lists in raid_zones (#1531).
+      if (name === 'current_season') return { data: 'MID2' };
       if (name !== 'resolve_address') return { data: null };
       const guildKey = String(args['p_guild_key']);
       const teamKey = args['p_team_key'] === undefined ? null : String(args['p_team_key']);

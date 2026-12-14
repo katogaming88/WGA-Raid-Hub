@@ -7,6 +7,9 @@
 // sheet's attendance pct / recent / trend columns are not exported: they
 // import as null and the WCL Edge Function re-syncs them after migration.
 //
+// One-time (#320): the sheet's scores are out of 10, and scoring has stored
+// them out of 100 since #1554. Rerunning this would need them multiplied by 10.
+//
 // Tank/Heal rows carry the literal text "Excluded" in the score columns
 // (gs/WCL.gs:116) -- imported as null.
 //

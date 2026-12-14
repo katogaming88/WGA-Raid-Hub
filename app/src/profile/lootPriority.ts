@@ -26,8 +26,13 @@ export type CatalogItem = {
   // jsonb: a list of STRENGTH, AGILITY and INTELLECT.
   main_stats?: unknown;
   weapon_subtype?: string | null;
-  // Where it comes from: raid, dungeon or crafted. A dungeon or crafted item is
-  // offered only in the seasons listed in item_seasons (#1166).
+  // jsonb: a list of Blizzard's secondary stat names; empty on most trinkets.
+  secondary_stats?: unknown;
+  // A Mythic kill drops it at 9/6, above a regular Mythic version (#2086).
+  drops_myth_top?: boolean;
+  // Where it comes from: raid, dungeon or crafted. A dungeon item is offered only
+  // in the seasons listed in item_seasons (#1166), a crafted one in every season
+  // of its expansion (#1335); useCatalog fills `seasons` either way.
   source?: string | null;
   seasons?: string[];
   // For the Wowhead link: Blizzard's item id, whether Wowhead files it under
@@ -37,6 +42,22 @@ export type CatalogItem = {
   icon?: string | null;
 };
 
+const SECONDARY_LABEL: Record<string, string> = {
+  CRIT_RATING: 'Crit',
+  HASTE_RATING: 'Haste',
+  MASTERY_RATING: 'Mastery',
+  VERSATILITY: 'Vers'
+};
+
+// "Crit, Haste", or '' for an item that rolls none (#2063).
+export const secondaryLabel = (stats: unknown): string =>
+  Array.isArray(stats)
+    ? stats
+        .map((s) => SECONDARY_LABEL[s as string])
+        .filter(Boolean)
+        .join(', ')
+    : '';
+
 // Where an item's name links to on Wowhead. A still-PTR item needs the ptr/
 // address, or Wowhead shows it with no stats (#561).
 export type ItemLinkData = { wowId: number; ptr: boolean; icon: string | null };
@@ -44,7 +65,7 @@ export type ItemLinkData = { wowId: number; ptr: boolean; icon: string | null };
 export const itemLinkData = (item: Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 'icon'> | null | undefined) =>
   item?.wow_item_id ? { wowId: item.wow_item_id, ptr: !!item.is_ptr, icon: item.icon ?? null } : null;
 
-// Not from a raid: never ranked, and in season only where item_seasons says.
+// Not from a raid: never ranked, and in season only where its `seasons` says.
 // The small tag a dungeon or crafted item wears; a raid item has none.
 export const sourceTag = (source: string) => (source === 'dungeon' ? 'M+' : source === 'crafted' ? 'Crafted' : null);
 
@@ -90,6 +111,8 @@ export type PriorityRow = {
   // The Wowhead link for what it shows as; none for an M+ or crafted stand-in.
   link: ItemLinkData | null;
   placeholder: boolean;
+  // Mark Received offers Mythic 9/6 (#2086).
+  mythTop: boolean;
   // raid, dungeon or crafted; the last two are never ranked (#1166).
   source: string;
   ranks: Standing[];
@@ -160,6 +183,9 @@ function inSeason(pick: WishlistRow, item: CatalogItem, season: SeasonWindow, zo
   // A dungeon or crafted pick also needs the item offered that season (#1166).
   if (offRaid(item))
     return season.code === null || (pick.season === season.code && !!item.seasons?.includes(season.code));
+  // A raid item picked for another season too is that season's pick: one
+  // row, not one per season (#2127). A pick with no season saved still shows.
+  if (season.code !== null && pick.season && pick.season !== season.code) return false;
   if (item.wcl_zone_id == null) return true;
   const seasonZones = zones.filter((z) => z.season === season.code).map((z) => z.wcl_zone_id);
   return seasonZones.length === 0 || seasonZones.includes(item.wcl_zone_id);
@@ -203,6 +229,7 @@ export function lootPriority(input: {
         // A tier token links to the piece it becomes for the raider's class.
         link: item.is_placeholder ? null : (itemLinkData(piece) ?? itemLinkData(item)),
         placeholder: item.is_placeholder,
+        mythTop: !!item.drops_myth_top,
         source: item.source ?? 'raid',
         // Crafted and M+ picks are not council loot and are never ranked.
         ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),
@@ -242,7 +269,11 @@ function received(item: CatalogItem, slot: string, loot: ReceivedLoot[], self: S
   // slot for a crafted or M+ pick. One saved without a slot still counts when
   // it is the only receipt for the item, as on the current site
   // (selfReceivedEntryForRow()).
-  const matches = self.filter((s) => s.items && norm(s.items.name) === name);
+  // Several can share a row (a Heroic copy, then a Mythic one): the best track
+  // wins, not the first, or the Mythic never shows.
+  const matches = self
+    .filter((s) => s.items && norm(s.items.name) === name)
+    .sort((a, b) => (TRACK_ORDER[trackName(b.track) ?? ''] ?? 0) - (TRACK_ORDER[trackName(a.track) ?? ''] ?? 0));
   const receipt =
     matches.find((m) => m.slot && m.slot === slot) ??
     (!slot ? matches.find((m) => !m.slot) : matches.length === 1 && !matches[0]!.slot ? matches[0] : undefined);
@@ -254,6 +285,10 @@ function received(item: CatalogItem, slot: string, loot: ReceivedLoot[], self: S
   if (bestAward && awardRank >= receiptRank) {
     return { track: bestAward.track as Received['track'], detail: awardDate(bestAward.at) };
   }
-  if (receipt) return { track: receiptTrack as Received['track'], detail: receipt.source ?? 'Self-reported' };
+  if (receipt) {
+    // The gear sync's own receipts (#1934) say where they came from.
+    const detail = receipt.source === 'Gear sync' ? 'Equipped, marked by the gear sync' : receipt.source;
+    return { track: receiptTrack as Received['track'], detail: detail ?? 'Self-reported' };
+  }
   return null;
 }

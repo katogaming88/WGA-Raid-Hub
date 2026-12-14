@@ -4,6 +4,27 @@
 
 This is now the **sole** source for the web app's item catalog (name/slot/armor-type/boss) -- the GAS "Item Lookup" sheet was retired as a data source in [#391](https://github.com/katogaming88/WGA-Raid-Hub/issues/391). There's no second catalog to keep in sync each tier; whatever lands in `items`/`item_bosses` via this workflow is what the site shows.
 
+## New season: catalog (#1979)
+
+In this order. Each step has its own section below.
+
+1. [The season row](#the-tier-itself-seasons-932): a migration, before anything else names the season.
+2. The raid zone and its bosses (`raid_zones`, `season_raid_bosses`): by migration.
+3. [Raid loot](#what-to-update-each-tier): `fetch-items.js`, then the `item_bosses` and import steps.
+4. [BoEs](#boes-fetch-boe-itemsjs-875): `fetch-boe-items.js`.
+5. [Dungeon loot](#m-dungeon-items-wga_lootdump-and-dungeon-items-sqljs-1166): `/wgaloot` and `dungeon-items-sql.js`.
+6. [Crafted gear](#crafted-gear): `/wgacrafts`.
+7. [Stats](#fetching-secondary-stats-main-stats-and-weapon-subtype-560-609): `fetch-item-stats.js`.
+8. [Tier tokens](#tier-set-tokens-tier_token_map-1108): `tier_token_map`.
+
+**Then run the report**, once after step 7 and again after step 8 (it does not need the tokens until the last run):
+
+```
+node scripts/season-catalog-report.js MID3
+```
+
+It only reads. It lists raid bosses with no items ("Boss 4 (...) has 0 items"), armor slots with no raid item, a missing raid zone, BoE, dungeon, crafted or tier-token set, dungeon bosses with no gear in `scripts/season-items/<SEASON>-dungeons.txt`, and items with no icon or stats. It reads the local stack by default; point `DATABASE_URL` at a read-only connection to check production. A boss named differently in `season_raid_bosses` and `item_bosses` shows as "0 items", so fix the spelling or the `ENCOUNTER_MAP` entry. It exits 1 while any gap is left; a clean run prints "nothing missing."
+
 ## What to update each tier
 
 ### 1. `TOKEN_SLOT_KEYWORDS` (top of the file)
@@ -112,11 +133,11 @@ The season's M+ pool changes every season, and the older dungeons in it keep the
 psql service=wga-admin -X -v ON_ERROR_STOP=1 -f data/sql/dungeon-items.sql
 ```
 
-The season row must exist first (`item_seasons.season` is a foreign key to `seasons`).
+The season row must exist first (`item_seasons.season` is a foreign key to `seasons`). A crafted list also needs `seasons.expansion` set on that row, or the run stops (#1335).
 
 ### Crafted gear
 
-Crafted armor, weapons and jewelry work the same way, with a second command in the same addon. Crafted gear carries over between seasons, so a new season mostly adds pairs for items already in the catalog.
+Crafted armor, weapons and jewelry work the same way, with a second command in the same addon. Crafted gear belongs to the expansion, not a season (#1335): each crafted item names its expansion and is offered in every season of it, so the list is loaded once per expansion. A later season only needs the crafted items that are new in it.
 
 1. In game, open each crafting profession window once (Blacksmithing, Leatherworking, Tailoring, Jewelcrafting, Engineering, Inscription, Enchanting). Each opening notes that profession's recipes filed under the expansion. A character has only two professions, so visit each alt in turn: the notes are saved for the whole account between logins.
 2. Type `/wgacrafts`. The window ends with a count per profession, so a profession you skipped, or one that opened empty (a character without that profession's current skill line), is easy to spot. Open the missing one on a character that has it and run `/wgacrafts` again; it keeps what it has already seen until `/wgacrafts reset`.
@@ -173,10 +194,12 @@ The `season` column has no default on purpose: an insert without it fails instea
 
 Every season column is a foreign key to `seasons`, one row per raid tier (`code` such as `MID3`, `display_name` such as `Midnight Season 3`, `starts_at`, `ends_at`). The row for a new tier is a migration, and it lands **before any team names the tier**: an officer can only open signups for a tier the row exists for (the Signups tab lists the rows, #934), and the tier everyone is on is the newest row whose start has passed (`current_season()`, and the same rule on the site since #938), so the row is what makes the new tier current: nothing per team names it any more. A BoE find takes the tier current on its date (`current_season()`, #937) and needs no name from the team. The tier-token seed above needs the row too.
 
+**A season can be on file before it has a date (#1717).** An expansion's seasons go in together, undated, as soon as they are announced, so teams can open signups early; an undated season is never current. Dating one later is the migration below, with step 2 an update instead of an insert: `update public.seasons set starts_at = '<launch day>' where code = 'MID3';`. Inserting a row that is already on file fails on its code.
+
 One migration, three statements, in this order:
 
 1. Close the outgoing tier: `update public.seasons set ends_at = '<the day before launch>' where code = 'MID2';`
-2. Insert the new one: `insert into public.seasons (code, display_name, starts_at) values ('MID3', 'Midnight Season 3', '<launch day>');`
+2. Date the new one: `update public.seasons set starts_at = '<launch day>' where code = 'MID3';` when it is on file undated, or `insert into public.seasons (code, display_name, starts_at, expansion) values ('MID3', 'Midnight Season 3', '<launch day>', 'Midnight');` when it is not. Always set `expansion` on a new season: without it the new app offers no crafted items in that season (#1335). Step 1 comes first either way: a start set while the outgoing tier is still open-ended overlaps it and is refused.
 3. Insert its six track floors, the lowest item level of each upgrade track: `insert into public.season_track_floors (season, track, item_level) values ('MID3', 'Myth', <n>), ('MID3', 'Hero', <n>), ...` for Myth, Hero, Champion, Veteran, Adventurer and Explorer (#1267). The gear sync grades gear with no track bonus id (crafted, Timewarped) against the current tier's floors, so a tier without them leaves that gear with no track on every team. `tests/rls/season-track-floors.test.js` goes red on the pull request that adds a tier with fewer than six.
 
 Tiers cannot overlap (`seasons_no_overlap`, inclusive on both ends), so a second open-ended insert before the first update is refused, and so is a start date on or before the outgoing tier's end. The migration can land early with a future date: which tier is current is the newest row whose start has passed, so a future-dated row changes nothing until its day, and every stamp (the sync's, the loot import's, the scores') moves to the new tier on that day with no click from any team.

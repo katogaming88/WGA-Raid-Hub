@@ -1,0 +1,269 @@
+.loot-import-paste {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85rem;
+  resize: vertical;
+}
+
+.loot-import-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.loot-import-list > li {
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-1) 0;
+}
+
+.loot-import-list summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  cursor: pointer;
+  list-style: none;
+}
+
+/* A flex summary drops the browser's own arrow, so it is drawn here. */
+.loot-import-list summary::-webkit-details-marker {
+  display: none;
+}
+
+.loot-import-list summary::before {
+  content: '▸';
+  color: var(--text-muted);
+}
+
+.loot-import-list details[open] > summary::before {
+  content: '▾';
+}
+
+.loot-import-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) 0 var(--space-1) var(--space-3);
+}
+
+.loot-import-detail ul {
+  margin: 0;
+  padding-left: var(--space-3);
+  color: var(--text-muted);
+}
+
+.loot-review-list,
+.loot-review-groups {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.loot-review {
+  border-bottom: 1px solid var(--border);
+  padding: var(--space-1) 0;
+}
+
+.loot-review:last-child {
+  border-bottom: 0;
+}
+
+/* One line per request; columns line up row to row, and wrap on a phone. */
+.loot-review-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.loot-review-who {
+  flex: 0 0 8rem;
+}
+
+/* A row, so the slot centers on the name beside an icon instead of sitting
+   on the icon's baseline. */
+.loot-review-item {
+  flex: 1 1 16rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.loot-review-source {
+  flex: 0 0 11rem;
+}
+
+.loot-review-when {
+  flex: 0 0 6.5rem;
+}
+
+.loot-review-status {
+  flex: 0 0 5.5rem;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+}
+
+.loot-review-approved {
+  color: var(--good);
+}
+
+.loot-review-rejected {
+  color: var(--bad);
+}
+
+.loot-review-actions {
+  display: flex;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.loot-review-note {
+  margin: 2px 0 0;
+  font-size: 0.9rem;
+  white-space: pre-wrap;
+}
+
+/* Each raider is a band of its own, so their name reads as a heading over
+   their items rather than another row (Kat, 2026-10-22). */
+.loot-review-groups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.loot-review-groups summary {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  padding: var(--space-2) var(--space-3);
+  background: var(--raised);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.loot-review-groups summary:hover {
+  border-color: var(--border-strong);
+}
+
+.loot-review-groups summary strong {
+  font-size: 1.1rem;
+}
+
+.loot-review-groups summary::-webkit-details-marker {
+  display: none;
+}
+
+.loot-review-groups summary::before {
+  content: '▸';
+  color: var(--text-muted);
+}
+
+.loot-review-groups details[open] > summary::before {
+  content: '▾';
+}
+
+.loot-review-groups .loot-review-list {
+  margin: var(--space-1) 0 var(--space-2) var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--border-strong);
+}
+
+@media (max-width: 640px) {
+  .loot-review-who,
+  .loot-review-source,
+  .loot-review-when,
+  .loot-review-status {
+    flex-basis: auto;
+  }
+}
+
+/* Outside a card, a select would otherwise fill the page's width. */
+.loot-season-row .select {
+  width: auto;
+}
+
+/* Past reassignments: the item, who it moved from and to, and who moved it. */
+.loot-reassign-move {
+  flex: 1 1 14rem;
+}
+
+.loot-reassign-by {
+  flex: 0 0 9rem;
+}
+
+@media (max-width: 640px) {
+  .loot-reassign-move,
+  .loot-reassign-by {
+    flex-basis: auto;
+  }
+}
+
+.loot-reassign-season {
+  margin-top: var(--space-3);
+}
+
+.loot-reassign-season .loot-summary {
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+/* The raider buttons, one row per role as on the roster. */
+.loot-reassign-roles {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.loot-reassign-role {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.loot-reassign-role-label {
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.loot-reassign-raiders {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: var(--space-1);
+}
+
+.loot-reassign-raider {
+  justify-content: flex-start;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.loot-reassign-raider[aria-pressed='true'] {
+  background: var(--raised);
+  border-color: currentColor;
+}
+
+/* What the last import left out (#1579), one disclosure per reason. */
+.loot-import-left-out {
+  margin-top: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.loot-import-left-out h3 {
+  margin: 0;
+}
+
+.loot-import-left-out ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}

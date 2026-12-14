@@ -597,19 +597,28 @@ is for the times you want to see it rather than trust it.
 
 **Point the functions at it.** A function decides where its Discord post
 goes from where it is running (#1081): on a local stack the three webhook
-posters (`boe-webhook`, `boe-sold-webhook`, `contact-webhook`) send to
-`DISCORD_TEST_WEBHOOK_URL`, marked `[local]` with nobody pinged, and never
-to a live name, whatever the file holds. `discord-bot-webhook` is outside
-that rule until #959: it forwards to `BOT_WEBHOOK_URL`, so point that at the
-sink too if a rehearsal reaches it. Copy `supabase/functions/.env.example`
+posters (`boe-webhook`, `boe-sold-webhook`, `contact-webhook`) and
+`discord-bot-webhook`'s notices (#959) send to `DISCORD_TEST_WEBHOOK_URL`,
+marked `[local]` with nobody pinged, and never to a live name or as the bot,
+whatever the file holds. Copy `supabase/functions/.env.example`
 to `supabase/functions/.env` (gitignored) and set that one variable to the
 sink, plus any value you like for the secret of each timed function you will
 call (`OPTIONAL_RSVP_REMINDERS_SECRET`, `TWITCH_LIVE_CHECK_SECRET`,
-`WCL_PROGRESS_SYNC_SECRET`, `BLIZZARD_GEAR_SYNC_SECRET`):
+`WCL_PROGRESS_SYNC_SECRET`, `BLIZZARD_GEAR_SYNC_SECRET`, `WCL_SYNC_SECRET`):
 
 ```sh
 DISCORD_TEST_WEBHOOK_URL=http://host.docker.internal:8899/webhooks/test-channel
 OPTIONAL_RSVP_REMINDERS_SECRET=any-local-value
+```
+
+RSVP changes, signups and requests are queued by the database and posted by
+`discord-bot-webhook`'s drain, which pg_cron calls every minute on production
+(#962). The local stack's pg_cron jobs are off (`seed.sql`), so post the queue
+by hand:
+
+```sh
+curl -X POST http://127.0.0.1:54321/functions/v1/discord-bot-webhook \
+  -H 'x-cron-secret: any-local-value' -d '{"action":"drain"}'
 ```
 
 A function that calls an outside service also needs that service's client

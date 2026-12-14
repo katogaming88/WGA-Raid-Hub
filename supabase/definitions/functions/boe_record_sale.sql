@@ -13,7 +13,7 @@ declare
   -- mails. Not a setting: nothing reads it but this function and the
   -- backfill that introduced the column.
   c_ah_fee_pct constant numeric := 5;
-  -- Guild policy (#1593): what a guild member pays is rounded down to this,
+  -- Guild rule (#1593): what a guild member pays is rounded down to this,
   -- and the guild takes the difference. boe_items_member_sale_shape holds
   -- the same figure.
   c_member_round_to constant bigint := 1000;
@@ -35,7 +35,7 @@ begin
   if not found then
     raise exception 'BoE item not found';
   end if;
-  if not (public.is_boe_manager() or public.is_site_admin()) then
+  if not (v_team_id = any (public.my_guild_permission_team_ids('record_boe')) or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
   if v_status <> all (array['found', 'listed']) then
@@ -57,8 +57,10 @@ begin
     end if;
   end if;
 
-  select s.boe_payout_floor, s.boe_payout_pivot, s.boe_member_rate_pct into v_floor, v_pivot, v_rate
-  from public.site_settings s where s.id = 1;
+  -- The finding team's guild's settings (#1647).
+  select g.boe_payout_floor, g.boe_payout_pivot, g.boe_member_rate_pct into v_floor, v_pivot, v_rate
+  from public.teams t join public.guilds g on g.id = t.guild_id
+  where t.id = v_team_id;
 
   if v_buyer is null then
     -- Whole gold, half away from zero: silver and copper are ignored by
@@ -83,7 +85,7 @@ begin
     end if;
   end if;
 
-  -- Guild policy (#745 comment): 20%-of-gross or the floor, whichever is
+  -- Guild rule (#745 comment): 20%-of-gross or the floor, whichever is
   -- larger, rounded to the nearest gold half away from zero, and never more
   -- than what came in net of the fee (#861), so the guild is never out of
   -- pocket on a sub-floor sale. The guild keeps what is left after the fee.

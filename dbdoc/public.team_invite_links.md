@@ -57,6 +57,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 ```
 

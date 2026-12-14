@@ -82,6 +82,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.people" {
   integer id
@@ -111,10 +117,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.characters" {
   integer id
@@ -130,6 +136,9 @@ erDiagram
   integer level
   integer item_level
   timestamp_with_time_zone saved_at
+  text game
+  text surname
+  text ruleset
 }
 "public.classes_specs" {
   integer id

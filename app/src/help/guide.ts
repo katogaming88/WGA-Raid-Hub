@@ -1,5 +1,5 @@
-// The Help page's content (#1526): one page for everyone, with officer jobs
-// tagged. Steps name what the screen shows today; a guide for a page that is
+// The Help page's content (#1526, laid out by #1666): one page for everyone,
+// with officer jobs behind a checkbox. Steps name what the screen shows today; a guide for a page that is
 // still a placeholder (Import, Reviews, Reassign) waits until that page is
 // built. Pictures for each guide come from the screenshot script (#1526 part 2).
 
@@ -40,28 +40,20 @@ export const MENUS = {
   'sign-in': 'Sign in with Battle.net, at the bottom of the sidebar',
   'my-profile': 'My profile in the sidebar',
   calendar: 'Calendar in the sidebar',
+  'default-lineup': 'Default lineup under Calendar in the sidebar',
   roster: 'Roster in the sidebar',
   'officer-settings': 'Settings in the sidebar’s Officer menu',
-  'officer-invite': 'Invite link under Settings in the sidebar’s Officer menu',
-  'officer-boss-groups': 'Boss groups under Attendance in the sidebar’s Officer menu',
-  'officer-manage': 'Manage under Attendance in the sidebar’s Officer menu'
+  'officer-manage': 'Manage under Attendance in the sidebar’s Officer menu',
+  'new-team': 'New team at the bottom of the team picker, open at the top of the sidebar'
 };
 
 export type TopicId = 'start' | 'loot' | 'raid' | 'gear';
 
-export const TOPICS: { id: TopicId; title: string; blurb: string }[] = [
-  {
-    id: 'start',
-    title: 'Getting started',
-    blurb: 'Signing in, creating a guild, inviting people and claiming your spot.'
-  },
-  {
-    id: 'loot',
-    title: 'Wishlist and loot priority',
-    blurb: 'Picking your BiS and reading where you stand.'
-  },
-  { id: 'raid', title: 'Raid nights and attendance', blurb: 'Saying if you’re coming, and keeping attendance right.' },
-  { id: 'gear', title: 'Gear from outside the raid', blurb: 'Crafted, M+ and vault items: marking them received.' }
+export const TOPICS: { id: TopicId; title: string }[] = [
+  { id: 'start', title: 'Getting started' },
+  { id: 'loot', title: 'Wishlist and loot priority' },
+  { id: 'raid', title: 'Raid nights and attendance' },
+  { id: 'gear', title: 'Gear from outside the raid' }
 ];
 
 const PROFILE: Place = { label: 'My profile', to: (b) => `${b.team}/me` };
@@ -81,6 +73,69 @@ export const GUIDES: Guide[] = [
     ]
   },
   {
+    id: 'apply',
+    topic: 'start',
+    title: 'Apply to a raid team',
+    quick: 'Open Join us, pick a team, and send its short application. Your ticket with the officers opens in Discord.',
+    place: { label: 'Join us', to: (b) => `${b.guild}/apply` },
+    steps: [
+      'Open Join us in the sidebar. Each team shows when it raids in your own time zone, its progress and who it’s looking for. Pick what you play under I play to see which teams need you.',
+      'Choose Apply on a team that uses the form. A team that says Open a Discord ticket instead takes people in its Discord: open the ticket and chat with its officers there.',
+      'Sign in with Battle.net and pick the character you’d raid on. Its item level, Mythic+ score and logs fill in on their own; you don’t type them.',
+      'Answer the questions. Anything marked optional can be skipped. If a recruiter sent you a link, Who sent you? is already filled in.',
+      'Choose Send application. Discord then asks to “join servers for you”: that’s how you’re added to the team’s Discord, where your private ticket with the officers opens.',
+      'Choose Open my ticket in Discord and say hi. Your application is already posted there. You can check where it stands, or withdraw it, under My applications.'
+    ]
+  },
+  {
+    id: 'recruiting-settings',
+    topic: 'start',
+    title: 'Set up recruiting',
+    officers: true,
+    quick:
+      'Recruiting settings in the Officer menu say whether your team takes applications, what your apply page shows and what the bot does in Discord.',
+    place: { label: 'Recruiting settings', to: (b) => `${b.team}/officer/recruiting/settings` },
+    steps: [
+      'Open Recruiting under the Officer menu, then Settings. Seven sections open one at a time; a tick on a heading means it is done.',
+      'Recruiting: turn on Taking applications, and pick whether people fill in the form on Raid Hub or open a ticket in your Discord. Add the ticket link if it is a ticket.',
+      'About the team, How you raid and What you ask for fill in your public apply page. Raid nights come from your schedule, so they never go out of date.',
+      'Application questions: turn starter questions on or off, mark them Required, or choose Edit wording to say it your way (Reset to the starter wording puts it back), and add your own. Grey text is exactly what applicants see.',
+      'Who you are looking for: add the specs you need and how much. High shows first and gets a Needs you tag when an applicant picks that role.',
+      'Discord: pick what the bot does when someone applies. For a private ticket, pick the category tickets are made in, and give the WGA Raid Hub role Manage Channels, Send Messages, Embed Links, Attach Files and Read Message History on that category, plus Manage Roles on the role itself. Pick who can see tickets, and the timings.',
+      'Choose Save settings. The bar stays at the bottom, greyed until something changes. See your apply page shows what applicants see.'
+    ]
+  },
+  {
+    id: 'recruits',
+    topic: 'start',
+    title: 'Work with recruits',
+    officers: true,
+    quick:
+      'Recruits in the Officer menu lists everyone who applied or is trying out, where each one stands, and the buttons to move them along.',
+    place: { label: 'Recruits', to: (b) => `${b.team}/officer/recruiting` },
+    steps: [
+      'Open Recruiting under the Officer menu, then Recruits. The tabs are Open, On trial, Joined, Declined and No reply, each with a count. The Recruits item shows how many are waiting on officers.',
+      'Each row shows the character in its class colour, spec, item level (orange when under your minimum), best logs average and where it is at: Waiting on officers means they wrote last, Waiting on them means you did. A class your Who you are looking for list does not ask for is marked Not on your needs list.',
+      'Choose a name to open their record beside the list: their numbers, links to their ticket, Warcraft Logs, Raider.IO and the Armory, their answers, what has happened so far, and any earlier applications to the guild.',
+      'Officer notes are never shown to the applicant. Write one and choose Add note.',
+      'Start a trial puts them on your roster as a Trial. On trial, the row says which day it is and when it ends, with Joined, Extend trial (it asks why) and Not joining. Decline closes the record, with a reason if you like. The same buttons are on the card in their ticket.'
+    ]
+  },
+  {
+    id: 'my-recruits',
+    topic: 'start',
+    title: 'Recruit for the guild',
+    quick:
+      'If the guild made you a recruiter, My recruits under You gives you your own links to send, shows who applied through them and lets you leave a note for the officers.',
+    place: { label: 'My recruits', to: (b) => `${b.guild}/me/recruits` },
+    steps: [
+      'Open My recruits under You in the sidebar. It only shows for people the guild has made recruiters; an Owner or Admin switches that on with the settings icon beside their name on the Members tab.',
+      'Your links has one link for each team taking applications, and Any team (guild page), for someone who hasn’t picked a team: it opens the guild page with every team. Choose Copy beside one and send it. Whoever applies through it is credited to you, whichever team they pick.',
+      'People you sent lists each person who applied through your link: their spec, team, when they applied and where it is at. Waiting on officers means the officers owe them a reply. The line above says how many applied this month and how many joined.',
+      'Choose Add a note under someone to tell their team’s officers what you learned, then Save note. It shows on their application and in their ticket card. The officers see your notes; the applicant never does.'
+    ]
+  },
+  {
     id: 'create-guild',
     topic: 'start',
     title: 'Create your guild',
@@ -97,18 +152,74 @@ export const GUIDES: Guide[] = [
     ]
   },
   {
+    id: 'add-team',
+    topic: 'start',
+    title: 'Add a team to your guild',
+    officers: true,
+    quick: 'Guild officers choose New team at the bottom of the team picker and give it a name. You lead the new team.',
+    place: { label: 'Guild settings', to: (b) => `${b.guild}/settings` },
+    picture: 'The Teams tab of Guild settings, with a team’s Rename button and an unlisted team marked.',
+    popup: 'The New team pop-up, with the team name box marked.',
+    menu: 'new-team',
+    marked: [1, 2, 3, 4],
+    steps: [
+      'Open the team picker at the top of the sidebar and choose New team. Guild settings, under Guild in the sidebar, has the same button.',
+      'Type the team’s name and choose Add team. You land on its home page as its team leader. Its address starts as a short code, like /t/q6v6gljx.',
+      'To rename a team, archive it or bring it back, open Guild settings. Renaming leaves the address alone. Change address is there if you want a readable one, like /t/sandbox; the old address keeps working.',
+      'Tick Unlisted to keep a team, like a test team, off the team picker and the guild’s pages for anyone not on it. People on it still see it, and it still opens by its address.'
+    ]
+  },
+  {
+    id: 'guild-members',
+    topic: 'start',
+    title: 'Manage your guild’s ranks',
+    officers: true,
+    quick:
+      'The Members tab of Guild settings lists everyone in the guild, with a search box and a rank filter. The Owner changes ranks and hands the guild over.',
+    place: { label: 'Members', to: (b) => `${b.guild}/settings/members` },
+    picture:
+      'The Members tab of Guild settings, with the settings icon beside a Member’s name and Hand over ownership marked.',
+    popup: 'The settings icon’s list for a member, with a rank change marked.',
+    marked: [1, 2, 3, 4],
+    steps: [
+      'Open Guild settings, under Guild in the sidebar, then the Members tab. The Owner and Admins can open it.',
+      'Everyone in the guild is listed under their rank (Owner, Admin, Team Lead or Member) with their teams. Anyone on a team is a Member until the Owner promotes them. To find someone, type part of their name or a character name into Search, or pick a rank under Guild rank. Point at a name to see their Discord name and main and when they last signed in.',
+      'The Owner changes someone’s rank with the settings icon beside their name: choose Make Admin, Make Team Lead or Make Member. It saves at once. Admins help run the guild; Team Leads can start teams of their own. Admins cannot change ranks. Owners and Admins also find Make recruiter there, which gives someone My recruits and their own links.',
+      'To give the guild to someone else, the Owner chooses Hand over ownership at the bottom of the list, picks the new Owner and types their name to confirm. They become the Owner and you become an Admin; only the new Owner can undo it.'
+    ]
+  },
+  {
     id: 'team-setup',
     topic: 'start',
     title: 'Set up your team',
     officers: true,
-    quick: 'Officer Settings holds your team’s Warcraft Logs guild and roster size targets.',
+    quick:
+      'Officer Settings › General holds your team’s Warcraft Logs guild, roster size targets and invite link. Ranks and Rank Permissions are tabs beside it.',
     place: { label: 'Settings', to: (b) => `${b.team}/officer/settings` },
     picture: 'The General settings page, with the Warcraft Logs guild address marked.',
     marked: [1, 2],
     menu: 'officer-settings',
     steps: [
       'In the Officer menu, open Settings.',
-      'On General, add your team’s Warcraft Logs guild page and the roster size targets, then choose Save.'
+      'On General, add your team’s Warcraft Logs guild page and the roster size targets, then choose Save. The invite link your raiders join with is further down the same page.'
+    ]
+  },
+  {
+    id: 'discord-setup',
+    topic: 'start',
+    title: 'Set up Discord for your team',
+    officers: true,
+    quick:
+      'Add the WGA Raid Hub bot to your Discord server, then pick where it posts and who it pings on Settings › Discord.',
+    place: { label: 'Discord settings', to: (b) => `${b.team}/officer/settings/discord` },
+    steps: [
+      'In the Officer menu, open Settings, then Discord.',
+      'If the bot isn’t in your server yet, choose Add WGA Raid Hub to Discord, pick your server and authorize it. You need Manage Server in that server. Then come back and choose I’ve added it.',
+      'Pick your team’s server. Only servers that you and the bot are both in are listed. Discord lists the bot as offline in the member list; that’s normal, it posts without staying connected.',
+      'Choose each kind of post to pick its channel and, if you like, a role to ping. Send test message checks that the bot can post there.',
+      'Private channels: the bot only sees public channels on its own. For each private channel it posts in (or the category holding them), in Discord choose Edit Channel, then Permissions, add the WGA Raid Hub role, and turn on View Channel, Send Messages, Embed Links and Read Message History. The page marks any channel still missing one.',
+      'Add a raid night post for each set of raid days that should post in its own channel, and set quiet hours if the bot should stay silent overnight.',
+      'Under Once a raid has passed, choose whether the bot marks each raid’s post as finished, keeping it as a record, or deletes it. The weekly lineup post does the same once the week’s last raid has passed.'
     ]
   },
   {
@@ -117,11 +228,11 @@ export const GUIDES: Guide[] = [
     title: 'Invite your raiders',
     officers: true,
     quick: 'Make one invite link and post it in your Discord. Anyone who opens it joins the team.',
-    place: { label: 'Invite link', to: (b) => `${b.team}/officer/invite` },
-    menu: 'officer-invite',
+    place: { label: 'General settings', to: (b) => `${b.team}/officer/settings#invite-link` },
+    menu: 'officer-settings',
     marked: [1],
     steps: [
-      'In the Officer menu, open Settings, then Invite link.',
+      'In the Officer menu, open Settings. Invite link is on General, below your team’s basics.',
       'Choose how long the link lasts (or No expiry), then Generate link, and copy it into your Discord.',
       'Raiders who open it join the team, then claim their name on the Roster.',
       'If the link gets out, choose Reset link (the old one stops working) or Remove link.'
@@ -151,9 +262,23 @@ export const GUIDES: Guide[] = [
     marked: [1, 2, 3],
     menu: 'my-profile',
     steps: [
-      'Open My profile, then the Wishlist tab.',
+      'Open My profile, then the Wishlist tab. If it says editing is closed, ask your team leader to turn on Wishlist editing in Settings, Season.',
       'Pick a gear slot, then mark one item BiS for it. Mark Pass on anything you would not take.',
       'Click a mark again to clear it. Only your BiS picks get a priority number.'
+    ]
+  },
+  {
+    id: 'sims',
+    topic: 'loot',
+    title: 'Add your sim',
+    quick: 'Paste a Raidbots droptimizer or QE Live upgrade report link on My profile’s Wishlist tab.',
+    place: { label: 'My profile, Wishlist', to: (b) => `${b.team}/me/wishlist` },
+    marked: [1],
+    menu: 'my-profile',
+    steps: [
+      'Run a droptimizer on Raidbots for the raid, or the Upgrade Finder on QE Live if you heal. Copy the report’s address when it finishes.',
+      'Open My profile, then the Wishlist tab (the Sims tab on a Loot council team). Paste the link and choose Add sim. A new sim replaces your one at the same difficulty and spec, so you can keep one for each spec you play. If your team uses more than one setup (for example Single target and Several targets), add a Raidbots sim for each; a sim that doesn’t follow your team’s sim settings is turned away with the reason.',
+      'Each item shows its gain beside your marks, M for Mythic and H for Heroic. When your team’s rules say so (after a number of days, on a set day each week, or once your gear has gone up), the sim is out of date: greyed or hidden, as your team chose. Add a new one. Officers go by your sim for the spec you’re on the roster as; another spec’s gain shows greyed with its name.'
     ]
   },
   {
@@ -227,7 +352,7 @@ export const GUIDES: Guide[] = [
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Your bosses tonight lists each boss with In or Sitting out. Not final yet means your officers may still change it.',
+      'Your bosses tonight lists each boss with In or Sitting out. The label at the top says whether it comes from the default lineup or your officers set it.',
       'If there’s no card, your team doesn’t plan that night boss by boss.'
     ]
   },
@@ -236,15 +361,15 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Plan who’s in for each boss',
     officers: true,
-    quick: 'Boss groups holds the usual group for each boss. Every raid night starts as a copy of it.',
-    place: { label: 'Boss groups', to: (b) => `${b.team}/officer/groups` },
-    picture: 'The Boss groups page: a cell in the grid and the Save groups button marked.',
+    quick: 'The Default lineup page holds the default group for each boss. Every raid night starts as a copy of it.',
+    place: { label: 'Default lineup', to: (b) => `${b.team}/officer/groups` },
+    picture: 'The Default lineup grid: a cell and the Save groups button marked.',
     marked: [1, 2, 3],
-    menu: 'officer-boss-groups',
+    menu: 'default-lineup',
     steps: [
-      'In the Officer menu, open Attendance, then Boss groups. It needs a computer.',
-      'Click a cell to put someone in a boss’s group or take them out. Needs a look lists anything short, such as a buff nobody brings.',
-      'Choose Save groups. Coming nights nobody has saved for those bosses follow the new groups.'
+      'In the sidebar, choose Default lineup, under Calendar. It needs a computer.',
+      'Pick the plan at the top: Heroic (Normal nights use it too) or Mythic. Click a cell to put someone in a boss’s group or take them out, or click a name to do it for every boss at once. Needs a look lists anything short, such as a missing tank. Drag a boss’s heading, or use its ‹ › arrows, to set the order you pull them in; it is the same for Heroic and Mythic.',
+      'Choose Save groups. Coming nights nobody has saved follow the new groups and order.'
     ]
   },
   {
@@ -252,17 +377,16 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Swap people in and out for one night',
     officers: true,
-    quick: 'A raid night’s Boss lineup tab changes who’s in for each boss on that night only.',
+    quick: 'The Tonight’s lineup tab on a raid night changes who’s in for each boss on that night only.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
-    picture: 'A raid night’s Boss lineup tab: the tab, a cell in the grid and Save tonight marked.',
-    marked: [1, 2, 4, 5],
+    picture: 'The Tonight’s lineup tab on a raid night: the tab, a cell in the grid and Save marked.',
+    marked: [1, 2, 3, 4],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Choose the Boss lineup tab. It needs a computer.',
-      'If the night isn’t planned yet, choose Fill from the groups.',
-      'Click a cell to swap someone in or out for that boss.',
-      'Choose Save tonight. Save to the group also makes it the usual group, so every coming night starts this way.'
+      'Choose the Tonight’s lineup tab. It works on a phone too. Every night starts from the default lineup, however far out it is. On a Heroic into Mythic night, the Lineup switch shows the Heroic or the Mythic half.',
+      'Click a cell to put someone in or sit them out for that boss. Click a name to do it for every boss. The ⇄ on a cell picks another of their characters or another spec for that boss. On a computer, drag a boss’s heading, or use its ‹ › arrows, to change the order you pull them in. Drag a raider’s name, or use its ▲ ▼ arrows, to move them up or down within their role; it saves at once for the whole team, and Sort A–Z in the role’s heading puts it back. The sliders button under a boss sets what it needs (tanks, healers, melee, ranged), saved at once for every night.',
+      'Choose Save. It changes that night only; the default lineup is changed on the Default lineup tab.'
     ]
   },
   {
@@ -285,46 +409,65 @@ export const GUIDES: Guide[] = [
   }
 ];
 
-// The raid week (#1526, Kat's pick from the mockups): what to do, in the
-// order it comes up. A job with a guide opens it; a job without one is plain
-// text until its guide is written, never a link straight to the page.
-export type WeekJob = { label: string; officers?: boolean; guide?: string };
+export const guideById = (id: string) => GUIDES.find((g) => g.id === id)!;
+
+// The raid week (#1526, Kat's pick from the mockups; #1666): what to do, in the
+// order it comes up. A job is a guide's id, shown under the guide's own title
+// and for officers if the guide is. A job with no guide yet is an officer job,
+// plain text marked "guide coming", never a link straight to the page.
+export type WeekJob = string | { coming: string };
 
 export const WEEK: { title: string; jobs: WeekJob[] }[] = [
+  { title: 'First time here', jobs: ['sign-in', 'claim'] },
   {
     title: 'Before raid',
-    jobs: [
-      { label: 'Say if you’re coming', guide: 'rsvp' },
-      { label: 'Keep your wishlist current', guide: 'wishlist' },
-      { label: 'Check where you stand for loot', guide: 'priority' },
-      { label: 'Plan who’s in for each boss', officers: true, guide: 'boss-groups' },
-      { label: 'Clear waiting reviews', officers: true }
-    ]
+    jobs: ['rsvp', 'wishlist', 'priority', 'boss-groups', { coming: 'Clear waiting reviews' }]
   },
-  {
-    title: 'Raid night',
-    jobs: [
-      { label: 'See if you’re in or benched', guide: 'bench' },
-      { label: 'Swap people in and out by boss', officers: true, guide: 'lineup' }
-    ]
-  },
+  { title: 'Raid night', jobs: ['bench', 'lineup'] },
   {
     title: 'After raid',
     jobs: [
-      { label: 'Find what you got', guide: 'what-you-got' },
-      { label: 'Log gear from M+, crafting or the vault', guide: 'received' },
-      { label: 'Import the night’s loot', officers: true },
-      { label: 'Fix a drop given to the wrong person', officers: true },
-      { label: 'Check attendance', officers: true, guide: 'attendance' }
+      'what-you-got',
+      'received',
+      { coming: 'Import the night’s loot' },
+      { coming: 'Fix a drop given to the wrong person' },
+      'attendance'
     ]
   }
 ];
 
+export const isOfficerJob = (job: WeekJob) => typeof job !== 'string' || guideById(job).officers === true;
+
+// How Loot priority works: one line with four stops.
+export const LOOT_FLOW: { who: string; title: string; text: string }[] = [
+  { who: 'Raider', title: 'Marks BiS on their wishlist', text: 'One item per slot. Pass on what they would not take.' },
+  {
+    who: 'The Hub',
+    title: 'Works out the priority order',
+    text: 'From attendance, performance and the tier pieces still needed.'
+  },
+  {
+    who: 'Officers, raid night',
+    title: 'Award the drop',
+    text: 'The priority order shows in the in-game loot window.'
+  },
+  {
+    who: 'Officers, after raid',
+    title: 'Import, and it’s received',
+    text: 'The night’s loot is imported and that slot comes off the raider’s list.'
+  }
+];
+
 // Bringing a guild here: step 1 is for everyone, the rest for whoever runs
-// the guild.
-export const SETUP: { title: string; text: string; guide?: string }[] = [
+// the guild. Each step names the guide it opens.
+export const SETUP: { title: string; text: string; guide: string }[] = [
   { title: 'Sign in with Battle.net', text: 'Then connect your Discord.', guide: 'sign-in' },
   { title: 'Create your guild', text: 'Name, realm, and your first team.', guide: 'create-guild' },
+  {
+    title: 'Add your other teams',
+    text: 'More than one raid team? New team, at the bottom of the team picker.',
+    guide: 'add-team'
+  },
   {
     title: 'Set up your team',
     text: 'Warcraft Logs guild and roster sizes, in officer Settings.',
@@ -333,6 +476,9 @@ export const SETUP: { title: string; text: string; guide?: string }[] = [
   { title: 'Bring in your people', text: 'Send one invite link; raiders claim their name.', guide: 'invite' },
   { title: 'Set up loot', text: 'Wishlists and the priority rules.', guide: 'wishlist' }
 ];
+
+// Guild setup guides that aren't a step of their own.
+export const SETUP_ALSO = ['guild-members', 'discord-setup'];
 
 export const QUESTIONS: { q: string; a: string }[] = [
   {
@@ -349,7 +495,7 @@ export const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: 'Why isn’t my attendance 100%?',
-    a: 'Each raid night since you joined counts by how you were marked, using the share your team’s officers set for each mark. Depending on how your team has set them up, being absent, or late with or without notice, can bring it down. Every night that counted less than in full is listed under Flagged nights on My profile. If one looks wrong, ask an officer.'
+    a: 'Each raid night since you joined counts by how you were marked, as the percentage your team’s officers set for each mark. Depending on how your team has set them up, being absent, or late with or without notice, can bring it down. Every night that counted less than in full is listed under Flagged nights on My profile. If one looks wrong, ask an officer.'
   },
   {
     q: 'Why is the item I marked received showing as waiting?',

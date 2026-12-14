@@ -2,7 +2,15 @@
 // the component so the rules (who is listed, in what order, how item level is
 // worked out) are tested without rendering.
 
-import { attendance, seasonLoot, type AttendanceRow, type LootRow, type SeasonWindow } from '../profile/profile';
+import {
+  attendance,
+  DEFAULT_SHARES,
+  seasonLoot,
+  type AttendanceRow,
+  type AttendanceShares,
+  type LootRow,
+  type SeasonWindow
+} from '../profile/profile';
 import type { NameRow } from './names';
 
 export type Role = 'Tank' | 'Heal' | 'Melee' | 'Ranged';
@@ -17,12 +25,14 @@ export type PlayerRow = {
   nickname: string | null;
   is_trial: boolean;
   is_bench: boolean;
-  is_rotator: boolean;
   tier_pieces_equipped: number | null;
   // When the gear sync last counted them (#1359's Tier sets report).
   tier_pieces_synced_at?: string | null;
   join_date?: string | null;
   team_member_id?: number | null;
+  // The unclaimed Member carrying this character while nobody has claimed it
+  // (#1485); null once it has a membership.
+  name_id?: number | null;
   classes_specs: { class: string; spec: string; role: string | null } | null;
 };
 
@@ -34,9 +44,61 @@ export type IncomingRow = {
   class: string | null;
   spec: string | null;
   role: string | null;
+  swap_from_name_realm?: string | null;
 };
 
-export type Status = 'Trial' | 'Bench' | 'Rotator';
+// How a signup reads on the Projected Roster (#1342): a character already on
+// the roster stays, one replacing theirs is a change, anything else is new.
+export type SignupKind = 'stays' | 'swap' | 'new';
+
+export type ProjectedRaider = {
+  signupId: number;
+  name: string;
+  nameRealm: string;
+  className: string;
+  spec: string;
+  role: Role;
+  kind: SignupKind;
+  // The character it replaces, on a swap, and whether that one is a Trial:
+  // a swap left unset takes it when signups close (#1871).
+  swapFrom: string | null;
+  swapFromTrial: boolean | null;
+};
+
+export type ProjectedGroup = { role: Role; label: string; raiders: ProjectedRaider[] };
+
+const nameKey = (nameRealm: string) => nameRealm.toLowerCase().replace(/\s/g, '');
+
+export function toProjected(
+  rows: IncomingRow[],
+  roster: Array<{ name_realm: string; is_trial: boolean }>
+): ProjectedGroup[] {
+  const onRoster = new Map(roster.map((p) => [nameKey(p.name_realm), p.is_trial]));
+  const raiders: ProjectedRaider[] = [];
+  for (const row of rows) {
+    const nameRealm = row.signup_name_realm?.trim();
+    if (!nameRealm || row.signup_id == null || !isRole(row.role)) continue;
+    const kind: SignupKind = onRoster.has(nameKey(nameRealm)) ? 'stays' : row.swap_from_name_realm ? 'swap' : 'new';
+    raiders.push({
+      signupId: row.signup_id,
+      name: firstName(nameRealm),
+      nameRealm,
+      className: row.class ?? '',
+      spec: row.spec ?? '',
+      role: row.role,
+      kind,
+      swapFrom: kind === 'swap' ? firstName(row.swap_from_name_realm!) : null,
+      swapFromTrial: kind === 'swap' ? (onRoster.get(nameKey(row.swap_from_name_realm!)) ?? null) : null
+    });
+  }
+  return ROLE_ORDER.map((role) => ({
+    role,
+    label: ROLE_LABELS[role],
+    raiders: raiders.filter((r) => r.role === role).sort((a, b) => a.name.localeCompare(b.name))
+  })).filter((group) => group.raiders.length > 0);
+}
+
+export type Status = 'Trial' | 'Bench';
 
 export type Raider = {
   key: string;
@@ -66,6 +128,20 @@ export type RoleGroup = { role: Role; label: string; raiders: Raider[] };
 const isRole = (role: string | null | undefined): role is Role => ROLE_ORDER.includes(role as Role);
 
 export const firstName = (nameRealm: string) => nameRealm.split('-')[0]!.trim();
+
+export type SignupSeasonRow = {
+  season_code: string;
+  seasons: { starts_at: string | null; display_name: string } | null;
+};
+
+// The seasons with signups open, newest first. An undated season (#1714) is
+// the newest, so the Sign up button offers it over the running one.
+export function newestSignupSeasons(rows: SignupSeasonRow[]): { code: string; name: string }[] {
+  const startOf = (r: SignupSeasonRow) => (r.seasons ? (r.seasons.starts_at ?? '9999-12-31') : '');
+  return [...rows]
+    .sort((a, b) => (startOf(a) < startOf(b) ? 1 : -1))
+    .map((r) => ({ code: r.season_code, name: r.seasons?.display_name ?? r.season_code }));
+}
 
 // Blizzard's equipped item level: the sixteen gear slots averaged, with a
 // two-handed weapon counted in both hands when the off hand is empty. The shirt
@@ -104,12 +180,30 @@ function claimedNameByMember(names: NameRow[]): Map<number, { id: number; label:
   return map;
 }
 
+// A character's Name: its membership's claimed one, or the unclaimed Member
+// carrying it while nobody has claimed it (#1485).
+function nameOfPlayer(names: NameRow[]): (p: PlayerRow) => { id: number; label: string } | undefined {
+  const claimed = claimedNameByMember(names);
+  const byId = new Map(names.map((n) => [n.id, { id: n.id, label: n.label }]));
+  return (p) =>
+    p.team_member_id != null ? claimed.get(p.team_member_id) : p.name_id != null ? byId.get(p.name_id) : undefined;
+}
+
+// Unclaimed Members that carry a character: that character's row shows them,
+// so they get no row of their own (#1485).
+function carried(players: PlayerRow[]): Set<number> {
+  return new Set(players.map((p) => p.name_id).filter((id): id is number => id != null));
+}
+
 // Bare Names with no role guess (#1355): nothing places them on the roster,
 // so the page lists them as plain rows with no group of their own, only in
 // the unfiltered Everyone view. Sorted by label, like every other grouping.
 // A bare Name with a role folds into that role's group in toRoster() instead.
-export function bareNames(names: NameRow[]): NameRow[] {
-  return names.filter((n) => n.team_member_id === null && !n.role).sort((a, b) => a.label.localeCompare(b.label));
+export function bareNames(names: NameRow[], players: PlayerRow[] = []): NameRow[] {
+  const withCharacter = carried(players);
+  return names
+    .filter((n) => n.team_member_id === null && !n.role && !withCharacter.has(n.id))
+    .sort((a, b) => a.label.localeCompare(b.label));
 }
 
 // Claimed Names whose membership is current and has no character on the
@@ -125,8 +219,37 @@ export function nameOnlyRows(names: NameRow[], players: PlayerRow[], current: Re
     .sort((a, b) => a.label.localeCompare(b.label));
 }
 
-// A player with no role is not a roster entry yet, the same rule the current
-// site's mapSupabaseRoster() applies.
+// A character on the roster with no spec yet (#1724): Blizzard had none for
+// it, or it joined before the join read a below-max-level character's spec.
+// It has no role group to sit in, so it gets its own row below them, with its
+// claimed Member's label, instead of hiding it and its Member both.
+export type NoSpecRow = {
+  playerId: number;
+  name: string;
+  character: string;
+  teamMemberId: number | null;
+  nameId: number | null;
+};
+
+export function noSpecRows(players: PlayerRow[], names: NameRow[] = []): NoSpecRow[] {
+  const nameOf = nameOfPlayer(names);
+  return players
+    .filter((p) => p.name_realm.trim() && !isRole(p.classes_specs?.role))
+    .map((p) => {
+      const character = firstName(p.name_realm);
+      const claim = nameOf(p);
+      return {
+        playerId: p.id,
+        name: claim?.label ?? (p.nickname?.trim() || character),
+        character,
+        teamMemberId: p.team_member_id ?? null,
+        nameId: claim?.id ?? null
+      };
+    })
+    .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+// A player with no role is not in a role group: noSpecRows() lists them.
 export function toRoster(players: PlayerRow[], gear: GearRow[], names: NameRow[] = []): RoleGroup[] {
   const gearByPlayer = new Map<number, GearRow[]>();
   for (const row of gear) {
@@ -134,18 +257,18 @@ export function toRoster(players: PlayerRow[], gear: GearRow[], names: NameRow[]
     rows.push(row);
     gearByPlayer.set(row.player_id, rows);
   }
-  const claimed = claimedNameByMember(names);
+  const nameOf = nameOfPlayer(names);
+  const withCharacter = carried(players);
   const raiders: Raider[] = [];
   for (const p of players) {
     const role = p.classes_specs?.role;
     if (!p.name_realm.trim() || !isRole(role)) continue;
     const character = firstName(p.name_realm);
-    const claim = p.team_member_id != null ? claimed.get(p.team_member_id) : undefined;
+    const claim = nameOf(p);
     const name = claim?.label ?? (p.nickname?.trim() || character);
     const statuses: Status[] = [];
     if (p.is_trial) statuses.push('Trial');
     if (p.is_bench) statuses.push('Bench');
-    if (p.is_rotator) statuses.push('Rotator');
     raiders.push({
       key: `player-${p.id}`,
       playerId: p.id,
@@ -165,7 +288,7 @@ export function toRoster(players: PlayerRow[], gear: GearRow[], names: NameRow[]
   // A bare Name an officer gave a role guess: no character, so it takes its
   // role's group directly rather than waiting for one (#1355).
   for (const n of names) {
-    if (n.team_member_id !== null || !isRole(n.role)) continue;
+    if (n.team_member_id !== null || !isRole(n.role) || withCharacter.has(n.id)) continue;
     raiders.push({
       key: `name-${n.id}`,
       playerId: null,
@@ -209,7 +332,7 @@ export function toIncoming(rows: IncomingRow[]): RoleGroup[] {
 }
 
 // Tier sets are one per armor type, so officers plan around this split.
-const ARMOR_BY_CLASS: Record<string, 'Cloth' | 'Leather' | 'Mail' | 'Plate'> = {
+export const ARMOR_BY_CLASS: Record<string, 'Cloth' | 'Leather' | 'Mail' | 'Plate'> = {
   Mage: 'Cloth',
   Priest: 'Cloth',
   Warlock: 'Cloth',
@@ -231,7 +354,6 @@ export type RosterSummary = {
   total: number;
   trial: number;
   bench: number;
-  rotator: number;
   roles: { role: Role; label: string; count: number }[];
   averageItemLevel: number | null;
   lowest: { name: string; itemLevel: number } | null;
@@ -253,7 +375,6 @@ export function summarize(groups: RoleGroup[]): RosterSummary {
     total: raiders.length,
     trial: raiders.filter((r) => r.statuses.includes('Trial')).length,
     bench: raiders.filter((r) => r.statuses.includes('Bench')).length,
-    rotator: raiders.filter((r) => r.statuses.includes('Rotator')).length,
     roles: ROLE_ORDER.map((role) => ({
       role,
       label: ROLE_LABELS[role],
@@ -273,7 +394,6 @@ export function summaryLine(summary: RosterSummary): string {
   const parts = [`${summary.total} ${summary.total === 1 ? 'raider' : 'raiders'}`];
   if (summary.trial) parts.push(`${summary.trial} on trial`);
   if (summary.bench) parts.push(`${summary.bench} on the bench`);
-  if (summary.rotator) parts.push(`${summary.rotator} rotating`);
   return parts.join(', ');
 }
 
@@ -297,7 +417,8 @@ export function officerStats(
   attendanceRows: (AttendanceRow & { player_id: number | null })[],
   lootRows: (LootRow & { player_id: number | null })[],
   season: SeasonWindow,
-  earlierOwner: Map<number, number> = new Map()
+  earlierOwner: Map<number, number> = new Map(),
+  shares: AttendanceShares = DEFAULT_SHARES
 ): Map<number, OfficerStats> {
   const nights = new Map<number, AttendanceRow[]>();
   for (const row of attendanceRows)
@@ -314,7 +435,7 @@ export function officerStats(
     players.map((p) => [
       p.id,
       {
-        attendancePct: attendance(nights.get(p.id) ?? [], season, p.join_date ?? null).pct,
+        attendancePct: attendance(nights.get(p.id) ?? [], season, p.join_date ?? null, shares).pct,
         items: seasonLoot(loot.get(p.id) ?? [], season).count
       }
     ])

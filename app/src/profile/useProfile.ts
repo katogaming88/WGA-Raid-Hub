@@ -1,7 +1,7 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
-import type { AttendanceRow, GearRow, LootRow, SeasonWindow } from './profile';
-import { currentSeason } from './profile';
+import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, ShareMode } from './profile';
+import { currentSeason, DEFAULT_SHARES } from './profile';
 import { countedLoot } from '../settings/useSettings';
 import type { CatalogItem, RankRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
 import type { NewPick, Pick, TokenRow, WritePlan } from './wishlist';
@@ -10,10 +10,11 @@ export type ProfilePlayer = {
   id: number;
   name_realm: string;
   nickname: string | null;
+  // The raider's membership, for their leave (#1860); null on a bare character.
+  team_member_id?: number | null;
   url_code: string | null;
   is_trial: boolean;
   is_bench: boolean;
-  is_rotator: boolean;
   is_backup_tank: boolean;
   is_backup_healer: boolean;
   wishlist_allowed: boolean;
@@ -25,7 +26,7 @@ export type ProfilePlayer = {
 };
 
 const PLAYER_COLUMNS =
-  'id, name_realm, nickname, url_code, is_trial, is_bench, is_rotator, is_backup_tank, is_backup_healer, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, classes_specs(class, spec, role)';
+  'id, name_realm, nickname, url_code, is_trial, is_bench, is_backup_tank, is_backup_healer, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, team_member_id, classes_specs(class, spec, role)';
 
 // The profile's character, by id (My profile) or by its address code (an
 // officer opening someone else's). Active characters only.
@@ -91,11 +92,11 @@ export function useEquippedGear(playerId: number) {
     async (client) => {
       const gear = await client
         .from('player_equipped_gear')
-        .select('equipment_slot, item_id, item_level, track')
+        .select('equipment_slot, wow_item_id, item_level, track')
         .eq('player_id', playerId);
       if (gear.error) return { data: null, error: gear.error };
       const rows = (gear.data ?? []) as GearRow[];
-      const ids = [...new Set(rows.map((r) => r.item_id).filter((id): id is number => id != null))];
+      const ids = [...new Set(rows.map((r) => r.wow_item_id).filter((id): id is number => id != null))];
       if (!ids.length) return { data: { rows, names: new Map() }, error: null };
       // team-read-guard: only the item ids in one player's equipped gear, 16 at most
       const items = await client.from('items').select('wow_item_id, name').in('wow_item_id', ids);
@@ -133,35 +134,67 @@ export function useMplusRefusal(teamId: number, playerId: number, enabled: boole
 
 // A raider reads only their own wishlist and receipts; officers read the team's.
 export function useWishlist(playerId: number) {
-  return useSupabaseQuery<Pick[]>(['wishlist', playerId], (client) =>
-    client
-      .from('item_preferences')
-      .select('id, item_id, status, slot, season, synced_bis, note')
-      .eq('player_id', playerId)
-  );
+  return useWishlistOf({ playerId });
+}
+
+// Whose wishlist the editor writes: a roster character's, or a signup's before
+// its character is on the roster (#1609). A signup is for one season, so its
+// rows carry none and take the signup's.
+export type WishlistOwner = { playerId: number } | { signupId: number; season: string };
+
+const wishlistKey = (owner: WishlistOwner) =>
+  'signupId' in owner ? ['signup-wishlist', owner.signupId] : ['wishlist', owner.playerId];
+
+// Either owner's picks. A signup's only its signer reads (#1609).
+export function useWishlistOf(owner: WishlistOwner) {
+  return useSupabaseQuery<Pick[]>(wishlistKey(owner), async (client) => {
+    if (!('signupId' in owner)) {
+      return client
+        .from('item_preferences')
+        .select('id, item_id, status, slot, season, synced_bis, note')
+        .eq('player_id', owner.playerId);
+    }
+    const { data, error } = await client
+      .from('signup_item_preferences')
+      .select('id, item_id, status, slot, synced_bis, note')
+      .eq('signup_id', owner.signupId);
+    return { data: data?.map((row) => ({ ...row, season: owner.season })) ?? null, error };
+  });
 }
 
 // The item catalog, shared by every profile. Paged: it passes 1000 rows within
 // a tier or two, and a truncated read looks exactly like a complete one.
 export function useCatalog() {
   return useSupabaseQuery<CatalogItem[]>(['catalog'], async (client) => {
-    const { data, error } = await readAll<Omit<CatalogItem, 'seasons'> & { item_seasons: { season: string }[] | null }>(
-      (from, to) =>
-        client
-          .from('items')
-          .select(
-            'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, weapon_subtype, source, wow_item_id, is_ptr, icon, item_seasons(season)'
-          )
-          .order('id')
-          .range(from, to)
+    const { data, error } = await readAll<
+      Omit<CatalogItem, 'seasons'> & { expansion: string | null; item_seasons: { season: string }[] | null }
+    >((from, to) =>
+      client
+        .from('items')
+        .select(
+          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, expansion, item_seasons(season)'
+        )
+        .order('id')
+        .range(from, to)
     );
-    return {
-      data:
-        data?.map(({ item_seasons, ...item }) => ({ ...item, seasons: (item_seasons ?? []).map((s) => s.season) })) ??
-        null,
-      error
-    };
+    if (error || !data) return { data: null, error };
+    // A crafted item is in every season of its expansion (#1335).
+    const seasons = await client.from('seasons').select('code, expansion');
+    if (seasons.error) return { data: null, error: seasons.error };
+    return { data: withSeasons(data, seasons.data ?? []), error: null };
   });
+}
+
+export function withSeasons(
+  items: (Omit<CatalogItem, 'seasons'> & { expansion: string | null; item_seasons: { season: string }[] | null })[],
+  seasons: { code: string; expansion: string | null }[]
+): CatalogItem[] {
+  return items.map(({ item_seasons, expansion, ...item }) => ({
+    ...item,
+    seasons: expansion
+      ? seasons.filter((s) => s.expansion === expansion).map((s) => s.code)
+      : (item_seasons ?? []).map((s) => s.season)
+  }));
 }
 
 export function useRaidZones() {
@@ -258,44 +291,53 @@ export function useSeasonTierTokens(seasonCode: string | null) {
 
 // Applies a planMark() plan, one row at a time: deletes, then the kept row,
 // then a new one. The wishlist and everything read from it refresh after.
-export function useMarkWishlist(playerId: number) {
+export function useMarkWishlist(owner: WishlistOwner) {
+  const table = 'signupId' in owner ? 'signup_item_preferences' : 'item_preferences';
   return useSupabaseMutation<null, WritePlan>(
     async (client, plan) => {
       if (plan.deletes.length) {
-        const { error } = await client.from('item_preferences').delete().in('id', plan.deletes);
+        const { error } = await client.from(table).delete().in('id', plan.deletes);
         if (error) return { data: null, error };
       }
       if (plan.update) {
         const { id, status, slot } = plan.update;
-        const { error } = await client
-          .from('item_preferences')
-          .update({ status, slot, synced_bis: false })
-          .eq('id', id);
+        const { error } = await client.from(table).update({ status, slot, synced_bis: false }).eq('id', id);
         if (error) return { data: null, error };
       }
       if (plan.insert) {
         const row: NewPick = plan.insert;
-        const { error } = await client.from('item_preferences').insert(row);
+        const { error } =
+          'signupId' in owner
+            ? await client.from('signup_item_preferences').insert({
+                signup_id: owner.signupId,
+                item_id: row.item_id,
+                slot: row.slot,
+                status: row.status,
+                note: row.note,
+                synced_bis: row.synced_bis
+              })
+            : await client.from('item_preferences').insert(row);
         if (error) return { data: null, error };
       }
       return { data: null, error: null };
     },
-    { key: ['mark-wishlist', playerId], refreshes: [['wishlist', playerId]] }
+    { key: ['mark-wishlist', ...wishlistKey(owner)], refreshes: [wishlistKey(owner)] }
   );
 }
 
 // A raider's note on a marked item (#1362 part 4), written to every row that
 // carries the mark. An empty note is saved as none.
-export function useSaveWishlistNote(playerId: number) {
+export function useSaveWishlistNote(owner: WishlistOwner) {
+  const table = 'signupId' in owner ? 'signup_item_preferences' : 'item_preferences';
   return useSupabaseMutation<null, { ids: number[]; note: string }>(
     async (client, { ids, note }) => {
       const { error } = await client
-        .from('item_preferences')
+        .from(table)
         .update({ note: note.trim() || null })
         .in('id', ids);
       return { data: null, error };
     },
-    { key: ['wishlist-note', playerId], refreshes: [['wishlist', playerId]] }
+    { key: ['wishlist-note', ...wishlistKey(owner)], refreshes: [wishlistKey(owner)] }
   );
 }
 
@@ -316,28 +358,20 @@ export function useRequestSettings(teamId: number) {
   });
 }
 
-// Tells the officers in Discord about a request waiting for them. A failed
-// notice does not undo the request, which is already saved.
-async function notifyOfficers(client: Client, body: Record<string, unknown>) {
-  try {
-    await client.functions.invoke('discord-bot-webhook', { body });
-  } catch {
-    // The request is in the officers' queue either way.
-  }
-}
-
 export type Report = {
-  teamKey: string;
   nameRealm: string;
   itemName: string;
   slot: string;
   track: 'Myth' | 'Hero' | 'Champion';
+  // The 9/6 copy of a Mythic item (#2086).
+  mythTop?: boolean;
   source: string;
   note: string;
 };
 
 // A Mark Received report. Saved at once for the raider's own character unless
-// it is Other or its note mentions a raid, which go to officer review.
+// it is Other or its note mentions a raid, which go to officer review;
+// submit_self_received() queues the officers' Discord post for those (#962).
 export function useSubmitReport(teamId: number, playerId: number) {
   return useSupabaseMutation<{ autoApproved: boolean }, Report>(
     async (client, report) => {
@@ -348,31 +382,20 @@ export function useSubmitReport(teamId: number, playerId: number) {
         p_track: report.track,
         p_source: report.source,
         p_note: report.note,
-        p_slot: report.slot
+        p_slot: report.slot,
+        ...(report.mythTop ? { p_myth_top: true } : {})
       });
       if (error) return { data: null, error };
       const autoApproved = !!(data as { auto_approved: boolean }[] | null)?.[0]?.auto_approved;
-      if (!autoApproved) {
-        await notifyOfficers(client, {
-          action: 'selfreceived',
-          team: report.teamKey,
-          payload: {
-            player: report.nameRealm,
-            item: report.itemName,
-            slot: report.slot,
-            source: report.source,
-            notes: report.note
-          }
-        });
-      }
       return { data: { autoApproved }, error: null };
     },
     { key: ['submit-report', playerId], refreshes: [['self-received', playerId]] }
   );
 }
 
-export type MplusRequest = { teamKey: string; nameRealm: string; raiderioUrl: string; reason: string };
+export type MplusRequest = { nameRealm: string; raiderioUrl: string; reason: string };
 
+// submit_mplus_exclusion() queues the officers' Discord post (#962).
 export function useSubmitMplusRequest(teamId: number, playerId: number) {
   return useSupabaseMutation<null, MplusRequest>(
     async (client, request) => {
@@ -383,13 +406,40 @@ export function useSubmitMplusRequest(teamId: number, playerId: number) {
         p_reason: request.reason
       });
       if (error) return { data: null, error };
-      await notifyOfficers(client, {
-        action: 'mplus',
-        team: request.teamKey,
-        payload: { nameRealm: request.nameRealm, raiderioUrl: request.raiderioUrl, notes: request.reason }
-      });
       return { data: null, error: null };
     },
     { key: ['submit-mplus', playerId], refreshes: [['mplus-refusal', teamId, playerId]] }
   );
+}
+
+export const sharesKey = (teamId: number) => ['attendance-shares', teamId] as const;
+
+// A team's attendance shares (#1525): every set it has saved, newest first,
+// and its choice of what a change does. Anyone reads them, as anyone reads
+// attendance.
+export function useAttendanceShares(teamId: number) {
+  return useSupabaseQuery<AttendanceShares>(sharesKey(teamId), (client) => fetchAttendanceShares(client, teamId));
+}
+
+export async function fetchAttendanceShares(client: Client, teamId: number) {
+  const [rows, settings] = await Promise.all([
+    // team-read-guard: eight rows per saved set, a handful of sets per team
+    client
+      .from('team_attendance_shares')
+      .select('effective_from, status, share')
+      .eq('team_id', teamId)
+      .order('effective_from', { ascending: false }),
+    client.from('team_settings').select('mode:config->>attendanceShares').eq('team_id', teamId).maybeSingle()
+  ]);
+  if (rows.error) return { data: null, error: rows.error };
+  if (settings.error) return { data: null, error: settings.error };
+  const sets: AttendanceShares['sets'] = [];
+  for (const r of rows.data ?? []) {
+    let set = sets.find((s) => s.from === r.effective_from);
+    if (!set) sets.push((set = { from: r.effective_from, shares: {} }));
+    set.shares[r.status] = Number(r.share);
+  }
+  const mode = (settings.data?.mode as ShareMode | null) ?? 'recount';
+  // A team with no set saved counts by the starting numbers.
+  return { data: { mode, sets: sets.length ? sets : DEFAULT_SHARES.sets } as AttendanceShares, error: null };
 }

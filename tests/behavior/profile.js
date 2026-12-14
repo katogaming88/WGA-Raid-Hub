@@ -27,7 +27,6 @@ const player = (id, nameRealm, nickname, classSpec, flags = {}) => ({
   url_code: `code${id}`,
   is_trial: false,
   is_bench: false,
-  is_rotator: false,
   is_backup_tank: false,
   is_backup_healer: false,
   bis_link: '',
@@ -125,9 +124,9 @@ export const LOOT = [
 ];
 
 export const GEAR = [
-  { id: 1, player_id: 11, equipment_slot: 'TRINKET_1', item_id: 212002, item_level: 318, track: 'Hero' },
-  { id: 2, player_id: 11, equipment_slot: 'HEAD', item_id: 212001, item_level: 321, track: 'Myth' },
-  { id: 3, player_id: 11, equipment_slot: 'NECK', item_id: 999999, item_level: 300, track: null }
+  { id: 1, player_id: 11, equipment_slot: 'TRINKET_1', wow_item_id: 212002, item_level: 318, track: 'Hero' },
+  { id: 2, player_id: 11, equipment_slot: 'HEAD', wow_item_id: 212001, item_level: 321, track: 'Myth' },
+  { id: 3, player_id: 11, equipment_slot: 'NECK', wow_item_id: 999999, item_level: 300, track: null }
 ];
 
 export const MPLUS_REJECTIONS = [

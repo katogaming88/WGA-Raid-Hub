@@ -110,7 +110,8 @@ function Closed() {
 
 // Only a site admin sees this. The switch governs everyone, site admins
 // included, so a guild is never created by accident. Second guilds are not
-// fully supported yet (#1324), so it says so before anyone opens creation.
+// fully supported yet (the Multi-guild milestone), so it says so before anyone
+// opens creation.
 function SwitchCard({ isOpen }: { isOpen: boolean }) {
   const { announce } = useStatus();
   const set = useSetGuildCreationOpen();
@@ -120,8 +121,8 @@ function SwitchCard({ isOpen }: { isOpen: boolean }) {
         Guild creation is {isOpen ? 'open' : 'closed'}
       </h2>
       <p className="text-muted">
-        To create a guild, open this, create it, then close it again. Granting roles and adding teams stop working once
-        there is a second guild (#1324), for We Go Again too, so leave it closed until that is fixed.
+        To create a guild, open this, create it, then close it again. Officer bio cards and BoE sales are still shared
+        by every guild, so leave it closed until they are each guild's own.
       </p>
       {set.isError && (
         <p className="form-error" role="alert">
@@ -163,10 +164,17 @@ function CreateForm() {
         <h2 className="section-title">Your guild is ready</h2>
         <p>
           You’re the leader of {fields.teamName.trim() || fields.name.trim()}. Next, make an invite link so your raiders
-          can join.
+          can join, and look over how much each attendance mark counts.
         </p>
-        <Link className="button button-primary" to={`/g/${done.guildKey}/t/${done.teamKey}/officer/invite`}>
+        <Link
+          className="button button-primary"
+          to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#invite-link`}
+        >
           Make an invite link
+        </Link>{' '}
+        {/* #1525: the team starts with the usual shares; this is the step to look at them. */}
+        <Link className="button" to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#attendance-shares`}>
+          How attendance counts
         </Link>
       </section>
     );

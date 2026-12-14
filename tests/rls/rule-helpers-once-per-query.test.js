@@ -24,8 +24,12 @@ afterAll(() => pool.end());
 const HELPERS = [
   'my_officer_team_ids',
   'my_leader_team_ids',
+  'my_loot_import_team_ids',
+  'my_guild_officer_team_ids',
   'my_active_player_ids',
   'my_player_ids',
+  'my_wishlist_signup_ids',
+  'my_audit_character_keys',
   'is_site_admin',
   'is_guild_officer',
   'is_boe_manager',
@@ -36,6 +40,10 @@ const HELPERS = [
 ];
 // Postgres stores (SELECT f()) as "( SELECT f() AS f)".
 const WRAPPED = new RegExp(`\\( SELECT (${HELPERS.join('|')})\\(\\) AS \\w+\\)`, 'g');
+// my_permission_team_ids (#1646) and my_guild_permission_team_ids (#1647)
+// take a permission name, but only a constant one, so they still run once
+// per query.
+const WRAPPED_PERMISSION = /\( SELECT my_(?:guild_)?permission_team_ids\('\w+'::text\) AS \w+\)/g;
 
 describe('rule shape (#1106)', () => {
   it('no access rule calls a function except a wrapped, argument-free helper', async () => {
@@ -47,7 +55,10 @@ describe('rule shape (#1106)', () => {
     `);
     expect(rows.length).toBeGreaterThan(50);
     const offenders = rows
-      .map((r) => ({ rule: `${r.tablename}: ${r.policyname}`, calls: r.expr.replace(WRAPPED, '').match(/\w+\(/g) }))
+      .map((r) => ({
+        rule: `${r.tablename}: ${r.policyname}`,
+        calls: r.expr.replace(WRAPPED, '').replace(WRAPPED_PERMISSION, '').match(/\w+\(/g)
+      }))
       .filter((r) => r.calls);
     expect(offenders).toEqual([]);
   });
@@ -61,6 +72,8 @@ describe('once-per-query helpers', () => {
       for (const fn of ['my_officer_team_ids', 'my_leader_team_ids', 'my_active_player_ids']) {
         expect(await call(asAnon, fn)).toEqual([]);
       }
+      expect((await asAnon("select public.my_permission_team_ids('edit_roster') as v")).rows[0].v).toEqual([]);
+      expect((await asAnon("select public.my_guild_permission_team_ids('record_boe') as v")).rows[0].v).toEqual([]);
     });
   });
 

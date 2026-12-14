@@ -2,7 +2,7 @@ import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
 import type { AttendanceRow, LootRow, SeasonWindow } from '../profile/profile';
 import { countedLoot } from '../settings/useSettings';
-import type { GearRow, IncomingRow, PlayerRow } from './roster';
+import { newestSignupSeasons, type GearRow, type IncomingRow, type PlayerRow, type SignupSeasonRow } from './roster';
 
 // The active roster, one row per character (80 on the largest team).
 export function useRosterPlayers(teamId: number) {
@@ -11,7 +11,7 @@ export function useRosterPlayers(teamId: number) {
     client
       .from('players')
       .select(
-        'id, name_realm, url_code, nickname, is_trial, is_bench, is_rotator, tier_pieces_equipped, tier_pieces_synced_at, join_date, team_member_id, classes_specs(class, spec, role)'
+        'id, name_realm, url_code, nickname, is_trial, is_bench, tier_pieces_equipped, tier_pieces_synced_at, join_date, team_member_id, name_id, classes_specs(class, spec, role)'
       )
       .eq('team_id', teamId)
       .is('archived_at', null)
@@ -34,12 +34,93 @@ export function useRosterGear(teamId: number) {
   );
 }
 
-// Next season's projected roster: signups approved for the team's signup
-// season that are not on the roster yet, and the name of that season.
+// Next season's projected roster: signups for the team's signup season,
+// waiting or approved, that are not on the roster yet (#1342).
 export function useIncomingRoster(teamId: number) {
   return useSupabaseQuery<IncomingRow[]>(['incoming-roster', teamId], (client) =>
     // team-read-guard: signups not on the roster yet, dozens at most
-    client.from('incoming_roster').select('signup_id, signup_name_realm, class, spec, role').eq('team_id', teamId)
+    client
+      .from('incoming_roster')
+      .select('signup_id, signup_name_realm, class, spec, role, swap_from_name_realm')
+      .eq('team_id', teamId)
+  );
+}
+
+export type SignupFlags = { id: number; is_trial: boolean | null; is_backup_tank: boolean; is_backup_healer: boolean };
+export type SignupFlag = 'is_trial' | 'is_backup_tank' | 'is_backup_healer';
+
+// Officers: the Trial and backup flags on each signup (#1465), applied when
+// signups close (#1467). season_signups is officers' only, so nobody else
+// reads it.
+export function useSignupFlags(teamId: number, signupIds: number[], enabled: boolean) {
+  return useSupabaseQuery<Map<number, SignupFlags>>(
+    ['signup-flags', teamId, signupIds],
+    async (client) => {
+      const { data, error } = await client
+        .from('season_signups')
+        .select('id, is_trial, is_backup_tank, is_backup_healer')
+        .in('id', signupIds);
+      if (error) return { data: null, error };
+      return { data: new Map((data ?? []).map((r) => [r.id, r])), error: null };
+    },
+    { enabled: enabled && signupIds.length > 0 }
+  );
+}
+
+const GONE = { message: 'That signup is no longer waiting. Reload the page to see it as it is now.' };
+
+// Officers: flip one flag on a signup still waiting to go on the roster.
+export function useSetSignupFlag(teamId: number) {
+  return useSupabaseMutation<null, { signupId: number; flag: SignupFlag; value: boolean }>(
+    async (client, { signupId, flag, value }) => {
+      const result = await client
+        .from('season_signups')
+        .update({ [flag]: value } as Record<SignupFlag, boolean>)
+        .eq('id', signupId)
+        .in('status', ['pending', 'approved'])
+        .select('id');
+      if (result.error) return result;
+      if (result.data?.length === 0) return { data: null, error: GONE };
+      return { data: null, error: null };
+    },
+    { key: ['set-signup-flag', teamId], refreshes: [['signup-flags', teamId]] }
+  );
+}
+
+// Officers: a signup that should not count comes off the Projected Roster.
+// It is turned down rather than deleted, so the signer can sign up again.
+export function useRemoveSignup(teamId: number) {
+  return useSupabaseMutation<null, { signupId: number; name: string }>(
+    async (client, { signupId, name }) => {
+      const result = await client
+        .from('season_signups')
+        .update({ status: 'rejected' })
+        .eq('id', signupId)
+        .in('status', ['pending', 'approved'])
+        .select('id');
+      if (result.error) return result;
+      if (result.data?.length === 0) return { data: null, error: GONE };
+      // Best-effort, as elsewhere: the removal stands if the log entry fails.
+      try {
+        await client.rpc('write_audit_log', {
+          p_team_id: teamId,
+          p_action: 'Signup Removed',
+          p_target_type: 'season_signups',
+          p_target_id: signupId,
+          p_detail: name
+        });
+      } catch {
+        // Recorded either way.
+      }
+      return { data: null, error: null };
+    },
+    {
+      key: ['remove-signup', teamId],
+      refreshes: [
+        ['incoming-roster', teamId],
+        ['signup-flags', teamId]
+      ]
+    }
   );
 }
 
@@ -57,17 +138,7 @@ export function useSignupSeasons(teamId: number) {
       .eq('team_id', teamId)
       .eq('signups_open', true);
     if (error) return { data: null, error };
-    const rows = (data ?? []) as {
-      season_code: string;
-      seasons: { starts_at: string; display_name: string } | null;
-    }[];
-    const startOf = (r: (typeof rows)[number]) => r.seasons?.starts_at ?? '';
-    return {
-      data: [...rows]
-        .sort((a, b) => (startOf(a) < startOf(b) ? 1 : -1))
-        .map((r) => ({ code: r.season_code, name: r.seasons?.display_name ?? r.season_code })),
-      error: null
-    };
+    return { data: newestSignupSeasons((data ?? []) as SignupSeasonRow[]), error: null };
   });
 }
 
@@ -128,6 +199,7 @@ export type ArchivedRow = {
   id: number;
   name_realm: string;
   nickname: string | null;
+  team_member_id: number | null;
   archived_at: string;
   classes_specs: { class: string; spec: string } | null;
   player_officer_notes: { archived_reason: string | null; archived_reason_detail: string | null } | null;
@@ -143,7 +215,7 @@ export function useArchivedPlayers(teamId: number, enabled: boolean) {
         client
           .from('players')
           .select(
-            'id, name_realm, nickname, archived_at, classes_specs(class, spec), player_officer_notes(archived_reason, archived_reason_detail)'
+            'id, name_realm, nickname, team_member_id, archived_at, classes_specs(class, spec), player_officer_notes(archived_reason, archived_reason_detail)'
           )
           .eq('team_id', teamId)
           .not('archived_at', 'is', null)
@@ -178,33 +250,152 @@ export function useRestorePlayer(teamId: number) {
   );
 }
 
-export type AccountLinks = { battlenet: boolean; discord: boolean };
+// The raider's own character with no spec yet (#1724): set_own_missing_spec()
+// takes it once; after that only an officer changes it.
+export function useSetOwnSpec(teamId: number) {
+  return useSupabaseMutation<null, { playerId: number; classSpecId: number }>(
+    async (client, { playerId, classSpecId }) => {
+      const result = await client.rpc('set_own_missing_spec', {
+        p_player_id: playerId,
+        p_class_spec_id: classSpecId
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['set-own-spec', teamId], refreshes: [['roster', teamId]] }
+  );
+}
 
-// Officers: whether each current member has connected Battle.net and Discord
-// (#1360 part 4). Which accounts they are waits on #1484; until then the
-// Roster only lights the logos.
+export type AccountLinks = {
+  battlenet: boolean;
+  battletag: string | null;
+  discord: boolean;
+  discordName: string | null;
+};
+
+// Officers: which Battle.net and Discord account each current member
+// connected (#1360 part 4, #1484), so a wrong or stale link shows.
 export function useAccountLinks(teamId: number, enabled: boolean) {
   return useSupabaseQuery<Map<number, AccountLinks>>(
     ['account-links', teamId],
     async (client) => {
-      const battlenet = await client.rpc('team_battlenet_connections', { p_team_id: teamId });
-      if (battlenet.error) return { data: null, error: battlenet.error };
       // team-read-guard: one row per current member of the team (80 on the largest)
-      const members = await client
-        .from('team_members')
-        .select('id, discord_id')
-        .eq('team_id', teamId)
-        .is('archived_at', null);
-      if (members.error) return { data: null, error: members.error };
-      const withBattlenet = new Set(
-        ((battlenet.data ?? []) as { team_member_id: number }[]).map((r) => r.team_member_id)
-      );
-      const rows = (members.data ?? []) as { id: number; discord_id: string | null }[];
+      const result = await client.rpc('team_member_accounts', { p_team_id: teamId });
+      if (result.error) return { data: null, error: result.error };
+      const rows = (result.data ?? []) as {
+        team_member_id: number;
+        battlenet: boolean;
+        battletag: string | null;
+        discord: boolean;
+        discord_username: string | null;
+      }[];
       return {
-        data: new Map(rows.map((m) => [m.id, { battlenet: withBattlenet.has(m.id), discord: m.discord_id !== null }])),
+        data: new Map(
+          rows.map((m) => [
+            m.team_member_id,
+            { battlenet: m.battlenet, battletag: m.battletag, discord: m.discord, discordName: m.discord_username }
+          ])
+        ),
         error: null
       };
     },
     { enabled }
+  );
+}
+
+export type WelcomeBackMark = {
+  team_member_id: number;
+  welcome_back: boolean;
+  why_not: string;
+  marked_by: string | null;
+  marked_at: string;
+  watch_note: string | null;
+  officer_record: boolean;
+};
+
+const welcomeBackKey = (teamId: number) => ['welcome-back', teamId];
+
+// Officers: who the guild does not want back, by membership on this team
+// (#1500). The mark is on the person, so one set on another team shows here
+// too. Keyed by team_member_id for the Archived tab, the Roster's watch note
+// and the Ranks warning.
+export function useWelcomeBack(teamId: number, enabled: boolean) {
+  return useSupabaseQuery<Map<number, WelcomeBackMark>>(
+    welcomeBackKey(teamId),
+    async (client) => {
+      // team-read-guard: at most one row per membership on the team, marked people only
+      const result = await client.rpc('team_welcome_back', { p_team_id: teamId });
+      if (result.error) return { data: null, error: result.error };
+      return {
+        data: new Map(((result.data ?? []) as WelcomeBackMark[]).map((m) => [m.team_member_id, m])),
+        error: null
+      };
+    },
+    { enabled }
+  );
+}
+
+// Officers: lifts a No, with an optional watch-closely note.
+export function useSetWelcomeBack(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number; watchNote: string }>(
+    async (client, { teamMemberId, watchNote }) => {
+      const result = await client.rpc('set_welcome_back', {
+        p_team_id: teamId,
+        p_team_member_id: teamMemberId,
+        p_watch_note: watchNote
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['set-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}
+
+// Guild officers: clears the record that someone was an officer when marked No.
+export function useClearOfficerRecord(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number }>(
+    async (client, { teamMemberId }) => {
+      const result = await client.rpc('clear_officer_record', { p_team_id: teamId, p_team_member_id: teamMemberId });
+      return { data: null, error: result.error };
+    },
+    { key: ['clear-officer-record', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
+  );
+}
+
+export type GuildWelcomeBackRow = {
+  name: string | null;
+  teams: string | null;
+  welcome_back: boolean;
+  why_not: string;
+  marked_by: string | null;
+  marked_at: string;
+  watch_note: string | null;
+  officer_record: boolean;
+};
+
+// Officers: everyone marked in the guild, whatever team they were on (#1500).
+export function useGuildWelcomeBack(teamId: number, enabled: boolean) {
+  return useSupabaseQuery<GuildWelcomeBackRow[]>(
+    ['guild-welcome-back', teamId],
+    async (client) => {
+      // team-read-guard: one row per person marked in the guild, a handful
+      const result = await client.rpc('guild_welcome_back', { p_team_id: teamId });
+      return { data: result.error ? null : ((result.data ?? []) as GuildWelcomeBackRow[]), error: result.error };
+    },
+    { enabled }
+  );
+}
+
+// Officers: marks someone not welcome back after they were removed (#1500),
+// for anyone archived before the question was asked.
+export function useMarkNotWelcomeBack(teamId: number) {
+  return useSupabaseMutation<null, { teamMemberId: number; whyNot: string }>(
+    async (client, { teamMemberId, whyNot }) => {
+      const result = await client.rpc('mark_not_welcome_back', {
+        p_team_id: teamId,
+        p_team_member_id: teamMemberId,
+        p_why_not: whyNot
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['mark-not-welcome-back', teamId], refreshes: [welcomeBackKey(teamId), ['guild-welcome-back', teamId]] }
   );
 }

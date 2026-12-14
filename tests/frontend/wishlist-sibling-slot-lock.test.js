@@ -88,13 +88,13 @@ describe('wishlistRowHTML sibling-slot BiS note', () => {
     expect(bisButtonTag.slice(tagStart)).toContain('disabled');
   });
 
-  it('also disables the Good button on the mirrored row -- the whole row is locked, not just BiS', () => {
+  it('also disables the Sidegrade button on the mirrored row -- the whole row is locked, not just BiS', () => {
     const sandbox = makeSandbox([
       { id: 1, item_id: 1, status: 'bis', note: null, slot: 'Finger 1', synced_bis: false },
       { id: 2, item_id: 1, status: 'bis', note: null, slot: 'Finger 2', synced_bis: true }
     ]);
     const html = sandbox.wishlistRowHTML('Ring A', 1, 'Finger 2', 0);
-    const goodButtonMatch = html.match(/<button[^>]*wishlistSetStatus\(1,'Finger 2','good'\)[^>]*/);
+    const goodButtonMatch = html.match(/<button[^>]*wishlistSetStatus\(1,'Finger 2','ok'\)[^>]*/);
     expect(goodButtonMatch).toBeTruthy();
     const goodButtonTag = html.slice(0, html.indexOf(goodButtonMatch[0]) + goodButtonMatch[0].length);
     const tagStart = goodButtonTag.lastIndexOf('<button');
@@ -120,8 +120,8 @@ describe('wishlistRowHTML sibling-slot BiS note', () => {
     expect(html).not.toContain('Already your');
   });
 
-  it('shows no note when the sibling row is Good, not BiS', () => {
-    const sandbox = makeSandbox([{ id: 1, item_id: 1, status: 'good', note: null, slot: 'Finger 1' }]);
+  it('shows no note when the sibling row is Sidegrade, not BiS', () => {
+    const sandbox = makeSandbox([{ id: 1, item_id: 1, status: 'ok', note: null, slot: 'Finger 1' }]);
     const html = sandbox.wishlistRowHTML('Ring A', 1, 'Finger 2', 0);
     expect(html).not.toContain('Already your');
   });

@@ -30,9 +30,14 @@ Includes notes on redundancies and why they exist.
 - [team_seasons](#team_seasons)
 - [audit_log](#audit_log)
 - [guild_grants](#guild_grants)
+- [guild_ranks](#guild_ranks)
+- [rank_permissions](#rank_permissions)
 - [scoring](#scoring)
 - [player_wcl_season_perf](#player_wcl_season_perf)
+- [player_equipped_gear](#player_equipped_gear)
+- [track_bonus_ids](#track_bonus_ids)
 - [classes_specs](#classes_specs)
+- [forever_raids](#forever_raids)
 - [self_received_requests](#self_received_requests)
 - [bis_requests](#bis_requests)
 - [mplus_exclusion_requests](#mplus_exclusion_requests)
@@ -64,6 +69,7 @@ Master item catalog. Every loot piece the system knows about.
 | `wcl_zone_id`    | int4 | The raid the item drops in, matching `raid_zones.wcl_zone_id`; scopes the item to a season (#535) |
 | `is_ptr`         | bool | Fetched from a PTR zone page and not yet live (#561)                      |
 | `is_boe`         | bool | A season BoE (#875): offered by the found form's picker and linked by `submit_boe_found`; kept out of every other view |
+| `drops_myth_top` | bool | A Mythic kill drops it at the special Myth 9/6 step, above a regular Mythic version (#2086: The Coiled Altar and Ula'tek in Midnight Season 2). Only the 9/6 copy takes a raider off its Mythic priority list |
 
 ---
 
@@ -95,6 +101,8 @@ Raw loot history imported from the RCLootCouncil addon export.
 | `dedupe_key` | text        | Composite hash (player + item + date) -- fallback deduplication when rclc_id is absent |
 | `boss`       | text        | Boss the item dropped from at time of award (event-level record, not a lookup)         |
 
+`from_mythic_kill(rclc_loot)` (#2098) is a computed column, read through the API as `rclc_loot.from_mythic_kill`: true when the award came on a raid night (its Eastern date, six hours back) the team killed the item's boss on Mythic and not on Heroic. On an item with `items.drops_myth_top`, it tells a 9/6 bonus roll from a regular one.
+
 ---
 
 ## `priority_order`
@@ -116,9 +124,9 @@ Ordered loot priority lists managed by officers -- who gets the next drop for a 
 
 ## `season_signups`
 
-Applications submitted by players (or prospective members) to join a raid team for a season.
+Applications submitted by players (or prospective members) to join a raid team for a season. From #1465 the new app signs a person up with `declare_season_signup()`: one of their own saved characters, one signup per person per team per tier (signing up again replaces it), for a tier not yet started.
 
-Lifecycle: `pending` -> `approved` -> `added` (or `rejected` at review). The "Pending Roster" from the old sheet is not a table: it is the set of rows with `status = 'approved'` and `approved_player_id` still NULL, exposed to the officer UI through the `pending_roster` view. No `players` row exists until an officer promotes the signup with `add_signup_to_roster(signup_id, is_trial, archive_player_id)`, which creates (or unarchives) the player, optionally archives a main-swap predecessor, brings the signer's membership back as a raider if it was archived (#1402), and sets `status = 'added'` plus `approved_player_id` in one transaction. The `season_signups_player_only_when_added` CHECK enforces that only `added` rows link to a player. See [database-decisions.md](database-decisions.md) for why this is a signup state rather than a flag on `players`.
+Lifecycle: `pending` -> `approved` -> `added` (or `rejected` at review). The "Pending Roster" from the old sheet is not a table: it is the set of rows with `status = 'approved'` and `approved_player_id` still NULL, exposed to the officer UI through the `pending_roster` view. No `players` row exists until an officer promotes the signup with `add_signup_to_roster(signup_id, is_trial, archive_player_id)`, which creates (or unarchives) the player, optionally archives a main-swap predecessor, brings the signer's membership back as a raider if it was archived (#1402), and sets `status = 'added'` plus `approved_player_id` in one transaction. The `season_signups_player_only_when_added` CHECK enforces that only `added` rows link to a player. See [database-decisions.md](database-decisions.md) for why this is a signup state rather than a flag on `players`. From #1467, closing signups does all of it at once: `preview_signup_promotion()` lists what would happen by name and `promote_season_signups()` puts every signup on the roster, archives the characters nobody signed up for that the officer left ticked (reason `no_signup`), and closes signups, in one transaction.
 
 | Column                | Type        | Purpose                                                                          |
 | --------------------- | ----------- | -------------------------------------------------------------------------------- |
@@ -139,6 +147,12 @@ Lifecycle: `pending` -> `approved` -> `added` (or `rejected` at review). The "Pe
 | `approved_player_id`  | int4        | FK -> `players.id` ON DELETE SET NULL -- the player row created when the signup is added to the roster (status `added`) |
 | `updated_at`          | timestamptz | Auto-set on every UPDATE via trigger                                             |
 | `swap_from_name_realm` | text       | The old character's name-realm for a verified-claim mainswap (`js/signup.js`'s `discordSession.nameRealm` when the typed name differs from the applicant's Discord claim); null for the free-typed "I'm switching mains" case, which has no claim backing it |
+| `auth_user_id`        | uuid        | FK -> `auth.users.id` ON DELETE SET NULL -- the signer's account |
+| `person_id`           | int4        | FK -> `people.id` ON DELETE SET NULL -- the signer (#1465); set by `declare_season_signup()`, null on rows the current site wrote |
+| `character_id`        | int4        | FK -> `characters.id` ON DELETE SET NULL -- the saved character picked (#1465); `signup_name_realm` stays the name of record |
+| `is_trial`            | bool        | Officer's Trial flag from the Projected Roster (#1342), applied when signups close (#1467); null until set |
+| `is_backup_tank`      | bool        | Backup tank: the raider's answer on their signup (#1622) or the officer's box on the Projected Roster, whichever came last; applied when signups close |
+| `is_backup_healer`    | bool        | Backup healer: the raider's answer on their signup (#1622) or the officer's box on the Projected Roster, whichever came last; applied when signups close |
 
 ---
 
@@ -155,6 +169,8 @@ Per-player, per-raid-night attendance records.
 | `status`          | text | Present/Absent/Late/Bench/Excused                                             |
 | `report_excluded` | bool | Whether this record is excluded from attendance reports (e.g. cancelled raid) |
 | `report_id`       | text | External report identifier (Warcraft Logs report ID)                          |
+
+A blank `status` with source `WCL (Late?)` or `WCL (Absent?)` is a night the sync flagged for an officer's look (#1845); `attendance_items_waiting()` counts them and the hourly run commits scores only at zero. People in the log who are not on the roster are in `attendance_log_names` (team, night, lower-case first name, report), listed but never holding the commit back. A row with source `Calendar (RSVP)` was filled in from a Calendar RSVP made before the raid started (#1846): Absent to Excused, Late to Late (with notice), Tentative to the team's `config.attendanceTentative` choice.
 
 ---
 
@@ -176,6 +192,7 @@ The active raid roster. One row per character on a team.
 | `m_plus_excluded`  | bool        | Whether they are excluded from M+ tracking                                      |
 | `m_plus_note`      | text        | Reason for M+ exclusion                                                         |
 | `team_member_id`   | int4        | FK -> `team_members.id` ON DELETE SET NULL -- links character to Discord account; many characters can share one team_member (the person layer) |
+| `name_id`          | int4        | FK `(name_id, team_id)` -> `names (id, team_id)` -- the unclaimed Member carrying the character while nobody has claimed it (#1485). Exactly one of `team_member_id` and `name_id` is set on an active character; triggers make the Member and hand it over on a claim |
 | `archived_at`      | timestamptz | Soft-delete timestamp. Null = active roster. Populated on character swap/removal; archived stubs (name only, no class/spec) represent departed characters kept for history FKs |
 | `updated_at`       | timestamptz | Auto-set on every UPDATE via trigger                                             |
 
@@ -202,6 +219,58 @@ Written two ways: the officer note is written directly from the Roster tab (an u
 
 ---
 
+## `discord_find_ticket`
+
+Find my ticket, per Discord server ([#1542](https://github.com/katogaming88/WGA-Raid-Hub/issues/1542)): `server_id` (PK), `channel_id` (where its message goes), `message_id` (the message the bot posted, null until it has), `guild_id` (the guild whose team set it; only its teams change it), `updated_by` (who last picked the channel), `updated_at`. One message per server, since teams share one.
+
+---
+
+## `recruit_applications`
+
+Recruit records ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): one per person per team per attempt, from the form (`source` `application`) or added by an officer for someone who came in through a Discord ticket (`added_by_officer`). One open (`closed_at` null) per person per team.
+
+| Column | Purpose |
+| ------ | ------- |
+| `team_id`, `person_id` | The team and the applicant (null for an officer-added record with no Discord id) |
+| `status` | `waiting_on_officers`, `waiting_on_applicant` (set from the last-message times by a trigger), `on_trial`, `joined`, `not_joining` (#1793), `declined`, `no_reply`, `withdrawn` |
+| `character_id`, `name_realm`, `class_name`, `spec_name`, `other_specs`, `item_level`, `mplus_score`, `logs_best_average`, `logs_median_average`, `mythic_bosses_killed` | The character, and a copy of its numbers when sent (#1538 fills the ones this can't read) |
+| `answers` | In form order, each with the question's label and wording as sent |
+| `sent_by`, `recruiter_person_id`, `recruiter_code`, `sent_by_name` | `recruiter` (code and name kept), `friend` (the name as typed) or `nobody` |
+| `time_zone` | From the applicant's browser, for reminders |
+| `applicant_last_message_at`, `officers_last_message_at` | Written by the bot |
+| `trial_starts_on`, `trial_ends_on` | Eastern calendar dates set by Start trial: today to today plus the team's `trial_days`; Extend trial adds `trial_days` to the end (#1793) |
+| `trial_player_id` | The roster row Start trial put them on, which Joined and Not joining act on (#1793) |
+| `trial_team_member_id` | The membership Start trial made or brought back, null when they were already on the team; Not joining ends only this one (#1793) |
+| `discord_channel_id`, `discord_thread_id`, `discord_officer_message_id` | Whatever the team's Discord mode made, written by the bot |
+| `ticket_closed_at`, `ticket_saved_at`, `ticket_deleted_at`, `ticket_save_failures` | The bot's progress closing the ticket once the record closes ([#1544](https://github.com/katogaming88/WGA-Raid-Hub/issues/1544)): locked with its closing message, the conversation saved, deleted after the team's delay (never before it saved), and how many sweeps in a row the save failed (the officers are told at 3). A reopen before the deletion clears the first two |
+| `applied_at`, `closed_at` | `closed_at` is set exactly when the status is a closed one |
+
+---
+
+## `recruit_notes`
+
+Notes on a recruit record ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): `author_person_id`, `source` (`site` or `discord`), `body` (2,000). Never shown to the applicant.
+
+---
+
+## `recruit_events`
+
+A recruit record's history ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): `kind` (applied, added_by_officer, withdrawn, joined_discord, discord_join_failed ([#1540](https://github.com/katogaming88/WGA-Raid-Hub/issues/1540), reason in `detail`), ticket_opened, officer_replied, reminder_sent, trial_started, trial_extended, declined, joined, not_joining, closed, reopened, note_added), `actor_person_id`, `detail` (500), `created_at`.
+
+---
+
+## `recruit_messages`
+
+A closed ticket's conversation, saved by the bot ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): `discord_message_id`, `author_discord_id`, `author_name`, `body`, `attachments` (name and content type only; the files are not kept), `sent_at`, `in_officer_thread` (from the officer-only thread rather than the ticket, [#1544](https://github.com/katogaming88/WGA-Raid-Hub/issues/1544)).
+
+---
+
+## `recruit_reminders_sent`
+
+Which recruiting reminders went out ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): `reminder`, `due_for` (the message time or trial end it was for), `sent_at`. Unique per record, reminder and `due_for`.
+
+---
+
 ## `removal_reasons`
 
 Every reason a character or a membership was removed for (#1427), one row each, never updated or deleted. The notes row above keeps only the latest reason; this keeps all of them.
@@ -221,6 +290,27 @@ A character's row is written by a trigger on `player_officer_notes` whenever a r
 
 ---
 
+## `welcome_back`
+
+Whether the guild wants someone back after a removal ([#1500](https://github.com/katogaming88/WGA-Raid-Hub/issues/1500)). On the person, per guild, so it follows every character and team. A row exists only for someone marked No at least once.
+
+| Column           | Type        | Purpose                                                                                     |
+| ---------------- | ----------- | ------------------------------------------------------------------------------------------- |
+| `guild_id`       | int4        | PK (with `person_id`), FK -> `guilds.id` ON DELETE CASCADE                                   |
+| `person_id`      | int4        | FK -> `people.id` ON DELETE CASCADE                                                          |
+| `welcome_back`   | bool        | False while marked not welcome back; an officer flips it to true                            |
+| `why_not`        | text        | The required reason given with the No, 1 to 1000 characters                                 |
+| `marked_by`      | int4        | FK -> `people.id` ON DELETE SET NULL; who marked them                                        |
+| `marked_at`      | timestamptz | When                                                                                         |
+| `watch_note`     | text        | Optional watch-closely note left when flipping back to yes; shown to officers on the Roster |
+| `welcomed_by`    | int4        | FK -> `people.id` ON DELETE SET NULL; who flipped it back                                    |
+| `welcomed_at`    | timestamptz | When                                                                                         |
+| `officer_record` | bool        | Held an officer role in the guild when marked No. Survives a flip; only a guild officer clears it |
+
+Written only by `archive_team_member()`, `set_welcome_back()` and `clear_officer_record()`; read through `team_welcome_back()` (by membership on a team) and `guild_welcome_back()` (the guild-wide list). A No makes `restore_player()` refuse the Re-add.
+
+---
+
 ## `team_members`
 
 Links Discord/auth users to a team. The account-level membership layer, separate from the character roster.
@@ -232,6 +322,7 @@ Links Discord/auth users to a team. The account-level membership layer, separate
 | `discord_id`   | text | Discord user snowflake -- used for auth and notifications                     |
 | `auth_user_id` | uuid | FK -> `auth.users.id` (Supabase auth)                                         |
 | `role`         | text | Team role: `raider`/`officer`/`team_leader` (CHECK constraint; since #294)     |
+| `rank`         | text | Team rank (#1645): `owner` (one per team), `officer`, `assistant`, `raider`. Kept in step with `role` by trigger until cutover; `team_members_rank_matches_role` holds the pairs |
 | `name_realm`   | text | The character this member considers their main (see note on redundancy below) |
 | `updated_at`   | timestamptz | Auto-set on every UPDATE via trigger                                   |
 
@@ -246,6 +337,90 @@ Top-level tenant. One row per raid team.
 | `id`   | int4 | PK                                 |
 | `name` | text | Display name of the team           |
 | `slug` | text | URL-safe identifier used in routes |
+| `unlisted` | bool | Kept off the team lists of anyone not on the team and out of `also_on_teams()` and `earlier_characters()`; still opens by its address. Default false; Wrathless is unlisted (#1643) |
+| `game` | text | `retail` or `forever` (WoW: Forever, #2001); only characters of the same game join. Default `retail` |
+| `ruleset` | text | Forever only: the server ruleset its characters must be on (Normal, PvP, ...). Null means any (#2001) |
+| `ingame_guild_name` | text | The in-game guild the team raids as when it is not the guild's own, such as We Go Forever (#2001) |
+| `open_roster` | bool | Anyone in the team's guild adds themselves with `team_open_roster_join()`, and the guild's Admins act as its officers (#2001). Default false |
+
+Guild officers of the team's guild add, rename, re-address, archive and unlist teams through `create_team()`, `update_team()`, `set_team_archived()` and `set_team_unlisted()` (#1643).
+
+We Go Forever (`/t/forever`) is WGA's WoW: Forever team, made by a migration: Normal ruleset, open roster, attendance and loot off (#2001).
+
+---
+
+## `team_recruiting`
+
+A team's recruiting settings, one row per team, made with the team ([#1535](https://github.com/katogaming88/WGA-Raid-Hub/issues/1535)). No direct access: officers use `team_recruiting_settings()` and `save_team_recruiting()` (team permission `edit_recruiting`), the apply pages `team_recruiting_page()`, the bot the service key. Every column's limit is a named check constraint; see `dbdoc/public.team_recruiting.md` for all 35 columns.
+
+| Group | Columns |
+| ----- | ------- |
+| Recruiting | `taking_applications` (default off), `join_method` (`application` / `discord_ticket`), `ticket_link` (https, needed for `discord_ticket` while taking applications), `listed_on_guild_page` (default on) |
+| About the team | `about` (Markdown, up to 2,000 characters) |
+| How you raid | `schedule_note` (one line, 100), `extra_night` (`none` / `first_two_weeks` / `sometimes`), `raid_languages` (ordered, up to 5), `split_runs` (`none` / `early_season` / `weekly`), `alts_expected` (0-10 or null to hide), `ptr_testing` (`none` / `optional` / `expected`). Raid nights are `raid_schedule`'s |
+| What you ask for | `min_item_level`, `attendance_percent`, `trial_days` (default 14), `logs_required`, `other_requirements` (one line, 200) |
+| Exceptional players line | `exceptional_line_on`, `exceptional_line` |
+| Discord | `discord_mode` (`ticket` / `officer_thread` / `officer_post` / `none`; `ticket` needs `add_to_server`), `officer_thread_with_ticket`, `add_to_server`, `ticket_category_id`, `visible_to_team_officers`, `visible_to_team_assistants`, `visible_to_guild_admins`, `visible_to_role_ids` (up to 25) |
+| Timings (null = never) | `dm_reply_after_minutes` 120, `remind_after_hours` 48, `close_no_reply_after_hours` 120, `ping_officers_after_hours` 24, `ping_owner_after_hours` 72, `trial_end_notice_hours` 48, `delete_closed_after_hours` 24 |
+
+---
+
+## `team_recruiting_spots`
+
+A team's open spots, in order ([#1535](https://github.com/katogaming88/WGA-Raid-Hub/issues/1535)). Replaced as a whole list by `set_team_recruiting_spots()`.
+
+| Column          | Type | Purpose |
+| --------------- | ---- | ------- |
+| `id`            | int4 | PK |
+| `team_id`       | int4 | FK -> `team_recruiting.team_id` |
+| `role`          | text | `tank` / `healer` / `melee` / `ranged`; the spec's own when `class_spec_id` is set |
+| `class_spec_id` | int4 | FK -> `classes_specs.id`; null for "Any <role>". One row per spec, one "Any" row per role |
+| `priority`      | text | `high` / `medium` / `low` |
+| `sort_order`    | int4 | Position on the list |
+
+---
+
+## `application_starter_questions`
+
+The starter application questions, site-wide and the same for every guild ([#1536](https://github.com/katogaming88/WGA-Raid-Hub/issues/1536)), seeded by migration and never edited by a team. Read through `team_application_questions()` and `team_application_form()`.
+
+| Column | Purpose |
+| ------ | ------- |
+| `key` | Fixed key: `about`, `why`, `other`, `experience`, `guild`, `goals`, `log`, `nights`, `voice`, `ui`, `computer`, `sent_by` |
+| `group_name` | About them / Raiding background / Fitting the team / How they found you |
+| `label` | Short name on the settings page |
+| `prompt` | What applicants see; `{team}` and `{raid nights}` are filled by the page |
+| `answer_type` | `short_text`, `paragraph`, `link`, `choice`, `yes_no`, `picture`, `recruiter` |
+| `max_length`, `choices` | A limit for text answers; 2-10 options for `choice` |
+| `default_on`, `default_required` | How a team starts |
+| `sort_order` | The site's order |
+
+---
+
+## `team_application_starters`
+
+What a team changed about a starter question ([#1536](https://github.com/katogaming88/WGA-Raid-Hub/issues/1536)): `team_id`, `starter_key`, `is_on`, `required`, `prompt` (the team's wording, 300, one line; null is the starter wording, [#1826](https://github.com/katogaming88/WGA-Raid-Hub/issues/1826)). A row only where it differs from the default; no row means the default.
+
+---
+
+## `team_application_questions`
+
+A team's own application questions, in `sort_order` after the starters ([#1536](https://github.com/katogaming88/WGA-Raid-Hub/issues/1536)). `label` (40), `prompt` (300, one line), `answer_type` (as above, without `recruiter`), `max_length` (short text up to 200, paragraph up to 4,000), `choices`, `required`. Up to 20; ids stay fixed across saves. Written only by `save_team_application_questions()`.
+
+---
+
+## `team_attendance_shares`
+
+How much each attendance mark counts on a team ([#1525](https://github.com/katogaming88/WGA-Raid-Hub/issues/1525)). One row per team, date and mark; each save is a full set of eight.
+
+| Column           | Type         | Purpose                                                                 |
+| ---------------- | ------------ | ----------------------------------------------------------------------- |
+| `team_id`        | int4         | PK (with `effective_from`, `status`), FK -> `teams.id` ON DELETE CASCADE |
+| `effective_from` | date         | When the set took effect, Eastern. The starting set is 2000-01-01       |
+| `status`         | text         | One of the eight attendance marks                                       |
+| `share`          | numeric(4,3) | 0 to 1                                                                  |
+
+`team_settings.config.attendanceShares` says which set a night counts by: `recount` (the newest, the default) or `from_change` (the newest dated on or before the night). Read with `attendance_share()`.
 
 ---
 
@@ -258,6 +433,10 @@ Key-value config blob per team. One row per team.
 | `team_id` | int4  | PK + FK -> `teams.id`                                                      |
 | `config`  | jsonb | Freeform settings (loot rules, scoring weights, display preferences, etc.) |
 | `updated_at` | timestamptz | Auto-set on every UPDATE via trigger                            |
+
+`config.features` holds the team's switches (#2021), one boolean per part of the site; a missing key is on. The new app reads `loot`, `attendance`, `bench`, `requests` and `mplus`; the current site also reads `priority`, `bis`, `scoring`, `fairness` and `boe`. With `attendance` false, no attendance row is written or changed for the team (the `attendance_skip_when_off` trigger), except a move to another character (`player_id` alone); deleting one still works. This replaced `teams.attendance_and_loot` (#2001).
+
+The guild's own BoE sales page is switched by `guilds.boe_sales` (default true), saved by `set_guild_boe_sales()` for the guild permission `edit_boe_settings` (#2021). What a guild member pays for a BoE bought from the guild is `guilds.boe_member_rate_pct` (default 60, 1 to 100) of its auction house price, rounded down to the nearest 1,000g, saved by `set_boe_payout_settings()` (#1593).
 
 ---
 
@@ -301,11 +480,47 @@ The guild-wide grants: site admin, guild officer and BoE manager, one row per pe
 | ------------ | ----------- | ----------------------------------------------------------------------- |
 | `id`         | int4        | PK                                                                      |
 | `person_id`  | int4        | FK -> `people.id`. The account the grant applies to is the person's     |
-| `guild_id`   | int4        | FK -> `guilds.id`. Every grant is on the one guild until #1045           |
+| `guild_id`   | int4        | FK -> `guilds.id`. The guild the grant is for (#1324). A `site_admin` grant is site-wide and names the first guild, which nothing reads |
 | `grant_type` | text        | `site_admin`, `guild_officer` or `boe_manager`                          |
 | `created_at` | timestamptz | Row creation                                                            |
 
 Unique on `(person_id, guild_id, grant_type)`. A site admin can grant to someone who has not signed in yet: the grant names their person, which is listed by Discord id, and `link_auth_user_to_member()` attaches the account to that person on first sign-in. Until then the person's `auth_user_id` is null, the grant is not active, and the `admin_list_*` functions return the null so the admin UI can say so. No team column on purpose: these grants apply on every team, and the BoE manager grant in particular because BoEs are guild property ([#766](https://github.com/katogaming88/WGA-Raid-Hub/issues/766)).
+
+---
+
+## `guild_recruiters`
+
+A guild's recruiters and the codes in their apply links ([#1537](https://github.com/katogaming88/WGA-Raid-Hub/issues/1537)). No direct access: changed through `set_guild_recruiter()`, read through `guild_recruiter_list()`, `recruiter_for_code()` and `guild_active_recruiters()`.
+
+| Column       | Type        | Purpose |
+| ------------ | ----------- | ------- |
+| `guild_id`   | int4        | PK (with `person_id`), FK -> `guilds.id` |
+| `person_id`  | int4        | FK -> `people.id`. A recruiter need not be an officer |
+| `code`       | text        | 8 random characters, unique site-wide and fixed once issued: the `?from=` in their links. Never their name |
+| `active`     | bool        | Off: the code stops crediting new applications; the row and code stay |
+| `created_at` | timestamptz | When they were first switched on |
+| `updated_at` | timestamptz | Last switch |
+
+---
+
+## `guild_ranks`
+
+A person's rank in a guild ([#1645](https://github.com/katogaming88/WGA-Raid-Hub/issues/1645), the roles of [#1517](https://github.com/katogaming88/WGA-Raid-Hub/issues/1517)). One row per person per guild; member is automatic for anyone on a team in the guild, so a member has a row only to hold one of the two switches.
+
+| Column                  | Type        | Purpose                                                                 |
+| ----------------------- | ----------- | ----------------------------------------------------------------------- |
+| `guild_id`              | int4        | FK -> `guilds.id`                                                       |
+| `person_id`             | int4        | FK -> `people.id`                                                       |
+| `rank`                  | text        | `owner` (one per guild), `admin`, `team_lead` or `member`              |
+| `created_at`            | timestamptz | Row creation                                                            |
+
+Owner and admin hold a `guild_officer` grant in `guild_grants` and nobody else does, kept by trigger both ways until cutover. The two per-person switches #1517 planned ("See every team" and "Officer on every team") were dropped in #1647: reading every team is the guild grid's `view_every_team` (Admins by default), and no guild rank writes inside a team.
+
+---
+
+## `rank_permissions`
+
+Every permission on the guild and team grids ([#1645](https://github.com/katogaming88/WGA-Raid-Hub/issues/1645)): `permission` (the key the checks ask for), `scope` (`guild` or `team`), `position` (its order on the grid) and `default_ranks` (the ranks a new guild or team starts with it on). `guild_rank_permissions` (`guild_id`, `rank`, `permission`) and `team_rank_permissions` (`team_id`, `rank`, `permission`) are each guild's and team's own grid, copied from the defaults when it is made: a row means that rank has that permission. Owners hold every permission and have no rows. `has_team_permission()` and `has_guild_permission()` answer from them.
 
 ---
 
@@ -347,6 +562,40 @@ Unique on `(player_id, season)`.
 
 ---
 
+## `player_equipped_gear`
+
+Each roster character's equipped gear, one row per slot, as the Blizzard gear sync (`blizzard-gear-sync`) last saw it. Synced data: each run updates a character's row for every slot Blizzard returns, so nothing here is hand-entered and all of it can be rebuilt. It never deletes, so a slot emptied since (an off hand put away) keeps its last row. Read by `generate_priority_order()` (a raider already wearing the item, or the slot's lowest track worn) and shown as Equipped Gear on the profile.
+
+| Column           | Type        | Purpose                                                                                                         |
+| ---------------- | ----------- | --------------------------------------------------------------------------------------------------------------- |
+| `id`             | int4        | PK                                                                                                              |
+| `player_id`      | int4        | FK -> `players.id`                                                                                              |
+| `team_id`        | int4        | FK -> `teams.id` (denormalized for RLS, checked against the player's team)                                      |
+| `equipment_slot` | text        | Blizzard's slot key (`HEAD`, `FINGER_1`, `MAIN_HAND`...), not `items.slot`                                      |
+| `wow_item_id`    | int4        | **Blizzard's** item id, the same numbers as `items.wow_item_id`, not `items.id` (`item_id` until #1094)         |
+| `item_level`     | int4        | The equipped item's level                                                                                       |
+| `track`          | text        | Upgrade track (Explorer...Myth), from `bonus_list` via `track_bonus_ids`, else the item level as a last resort  |
+| `bonus_list`     | int4[]      | Blizzard's bonus ids for the item, kept raw so `track` can be worked out again without a re-sync               |
+| `synced_at`      | timestamptz | When the sync wrote the row                                                                                     |
+
+Unique on `(player_id, equipment_slot)`. To find the catalog item a row is wearing, join `items` on `items.wow_item_id = player_equipped_gear.wow_item_id`. Not every row matches: dungeon, crafted, delve and world gear the catalog does not hold matches nothing (169 of 1,463 rows on production, 2026-10-24).
+
+---
+
+## `track_bonus_ids`
+
+Which gear upgrade track and step each Blizzard bonus id means (for example 12853 is Myth 5/6). Read-only reference data, added by hand per season in a migration: a new season appends its block, and older rows stay, since older gear keeps its original bonus ids.
+
+| Column       | Type        | Purpose                                                                  |
+| ------------ | ----------- | ------------------------------------------------------------------------ |
+| `bonus_id`   | int4        | PK: Blizzard's bonus id                                                  |
+| `track`      | text        | Explorer, Adventurer, Veteran, Champion, Hero or Myth                    |
+| `rank`       | int2        | The upgrade step on that track                                           |
+| `season`     | text        | FK -> `seasons.code`; which season the block came with (lookups ignore it) |
+| `created_at` | timestamptz | When the row was added                                                   |
+
+---
+
 ## `classes_specs`
 
 Lookup table of every valid WoW class/spec combination.
@@ -360,9 +609,22 @@ Lookup table of every valid WoW class/spec combination.
 
 ---
 
+## `forever_raids`
+
+WoW: Forever's raids and their player counts (#2002), from the game's own Map table on wago.tools. The daily `forever-raids-sync` Edge Function adds new raids and renames known ones; nothing deletes a row, since nights point at them. A Forever team's night names one in `raid_schedule.forever_raid_id` or `raid_schedule_exceptions.forever_raid_id`, with `raid_size` set when an officer brings fewer than the raid takes (null is the raid's own size, never above it).
+
+| Column        | Type        | Purpose                                         |
+| ------------- | ----------- | ----------------------------------------------- |
+| `id`          | int4        | PK, the game's map id (a sync matches on it)    |
+| `name`        | text        | The raid's name in the game                     |
+| `max_players` | int4        | The raid's player count, 1 to 40                |
+| `updated_at`  | timestamptz | Last changed by the sync                        |
+
+---
+
 ## `self_received_requests`
 
-Player-submitted claims that they received a drop (self-reported loot tracking, pending officer approval). Inserts arrive only through `submit_self_received()`/`direct_mark_received()`, and single-row deletes only through `delete_self_received_request()` (#756) -- the table has no INSERT or DELETE policy for any role. Both inserters refuse a row while a `pending` or `approved` one exists for the same `player_id`, `self_item_id`, `slot` and `track` (#757); a `rejected` row does not block.
+Player-submitted claims that they received a drop (self-reported loot tracking, pending officer approval). Inserts arrive only through `submit_self_received()`/`direct_mark_received()` and the gear sync's trigger on `player_equipped_gear` (#1934: an equipped BiS wishlist item, approved, source `Gear sync`), and single-row deletes only through `delete_self_received_request()` (#756) -- the table has no INSERT or DELETE policy for any role. The two functions refuse a row while a `pending` or `approved` one exists for the same `player_id`, `self_item_id`, `slot` and `track` (#757; `submit_self_received()` also matches `myth_top`, #2086); a `rejected` row does not block. The gear sync's trigger skips an item with a `pending` or `approved` row at the same or a higher track, whatever its slot.
 
 | Column         | Type        | Purpose                                              |
 | -------------- | ----------- | ---------------------------------------------------- |
@@ -376,6 +638,7 @@ Player-submitted claims that they received a drop (self-reported loot tracking, 
 | `source`       | text        | Where the item came from (Bonus Roll, Great Vault, Crafted, ...) -- the other half of the Source split |
 | `note`         | text        | Player note from the request form                    |
 | `slot`         | text        | The slot row the raider reported the item for (#386); null on rows predating it |
+| `myth_top`     | bool        | The Mythic copy is the 9/6 one (#2086), on an item with `items.drops_myth_top`; CHECK only with track Myth. Set by Mark Received's "Mythic 9/6" or by the gear sync for a copy worn at the season's Myth 9 item level |
 
 ---
 
@@ -437,7 +700,7 @@ One row per found Bind-on-Equip, carrying the lifecycle (found -> listed -> sold
 | `sale_channel`   | text        | CHECK auction_house/guild_member, present iff sold/paid (#1593)        |
 | `ah_price`       | int8        | On a guild member sale, what it would have sold for on the auction house, as the officer entered it; what they paid and the finder's cut are figured from it. Null otherwise (#1593) |
 | `buyer_name`     | text        | On a guild member sale, who bought it, trimmed, at most 100 characters. Null otherwise (#1593) |
-| `member_rate_pct` | int4       | On a guild member sale, the site's rate (`site_settings.boe_member_rate_pct`) when it was recorded. Null otherwise (#1593) |
+| `member_rate_pct` | int4       | On a guild member sale, the guild's rate (`guilds.boe_member_rate_pct`) when it was recorded. Null otherwise (#1593) |
 | `finder_payout`  | int8        | The finder's cut, present iff sold/paid; never more than the sale net of the fee (#861); on a guild member sale figured on `ah_price` (#1593) |
 | `guild_cut`      | int8        | `sale_price - ah_fee - finder_payout`, what the bank receives, present iff sold/paid (#861) |
 | `ah_fee`         | int8        | The game's fixed 5% auction house fee on the sale, whole gold, present iff sold/paid, 0 on a guild member sale (#1593); `finder_payout + guild_cut + ah_fee = sale_price` by constraint (#861) |

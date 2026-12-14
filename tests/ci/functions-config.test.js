@@ -4,15 +4,15 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { listFunctions } from '../../scripts/ci/functions-to-deploy.js';
 
-// Five Edge Functions are deployed with Supabase's JWT gate off (#958), because
+// Eight Edge Functions are deployed with Supabase's JWT gate off (#958), because
 // some of their callers carry no login. `supabase functions deploy` with no name
 // deploys every function and reads verify_jwt from supabase/config.toml, so with
-// no [functions.*] block there a bare deploy turns the gate back on for all five
+// no [functions.*] block there a bare deploy turns the gate back on for all of them
 // and every cron call and relay call starts answering 401.
 //
 // The block is the fix; this keeps it honest. A [functions.<name>] table whose
 // name is misspelt applies to nothing and reads as correct, which is the same
-// silent miss the block exists to prevent. The five are pinned here rather than
+// silent miss the block exists to prevent. They are pinned here rather than
 // read from each function's header comment: the relay's never named the flag,
 // and two more stopped naming it when they were reworded, which left the check
 // covering two (#1128). A function joins or leaves the list by an edit here and
@@ -43,14 +43,27 @@ function readFunctionTables(toml) {
 
 const tables = readFunctionTables(readFileSync(join(ROOT, 'supabase', 'config.toml'), 'utf8'));
 
-// The functions deployed with the gate off: four called by pg_cron, and the
-// relay the public forms post through.
+// The functions deployed with the gate off: seven called by pg_cron (forever-raids-sync's daily raid list since #2002) (wcl-sync's
+// hourly attendance run since #1845; its officer calls carry a JWT PostgREST checks),
+// recruit-ticket (the recruiting sweep calls it with the cron secret, #1544,
+// and it checks a signed-in caller's token itself), the relay the public forms
+// post through, Discord's interactions endpoint (#998), and sync, which the
+// Sync app calls with a device key it checks itself, not a session (#1452),
+// and viserio, which pg_cron calls every minute with the cron secret and
+// which checks a signed-in officer's token itself (#1514).
 const GATE_OFF = [
   'blizzard-gear-sync',
   'discord-bot-webhook',
+  'discord-interactions',
+  'forever-raids-sync',
   'optional-rsvp-reminders',
+  'recruit-reminders',
+  'recruit-ticket',
+  'sync',
   'twitch-live-check',
-  'wcl-progression-sync'
+  'viserio',
+  'wcl-progression-sync',
+  'wcl-sync'
 ];
 
 // The deploy job's own list, so _shared/ and anything else the CLI's slug rule

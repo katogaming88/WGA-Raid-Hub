@@ -15,10 +15,12 @@ import {
   type PerfScore,
   type PrefRow,
   type PriorityData,
-  type ReceivedRow,
+  receivedAs,
+  bonusRollsAs,
+  type LootRead,
+  type ReceiptRow,
   type ScoringRow,
   type Suggested,
-  type TeamLootRow,
   type TierPieceRow,
   type Track
 } from './priority';
@@ -56,26 +58,31 @@ export function usePriorityData(teamId: number, season: string) {
           .order('id')
           .range(from, to)
       ),
-      readAll<TeamLootRow>((from, to) =>
-        client
-          .from('rclc_loot')
-          .select('player_id, item_id, team_id, track, response')
-          .eq('team_id', teamId)
-          .eq('season', season)
-          .order('id')
-          .range(from, to)
+      readAll<LootRead>(
+        (from, to) =>
+          client
+            .from('rclc_loot')
+            // from_mythic_kill is a computed column (a database function on the
+            // row, #2098), which the generated types do not list.
+            .select('player_id, item_id, team_id, track, response, from_mythic_kill, items(drops_myth_top)')
+            .eq('team_id', teamId)
+            .eq('season', season)
+            .order('id')
+            .range(from, to) as unknown as PromiseLike<{ data: LootRead[] | null; error: { message: string } | null }>
       ),
       readAll<BossRow>((from, to) =>
         client.from('item_bosses').select('item_id, boss').order('item_id').order('boss').range(from, to)
       ),
       client
         .from('tier_token_map')
-        .select('class, resolved_item_id, resolved:items!tier_token_map_resolved_item_id_fkey(wow_item_id, slot)')
+        .select(
+          'class, token_item_id, resolved_item_id, resolved:items!tier_token_map_resolved_item_id_fkey(wow_item_id, slot)'
+        )
         .eq('season', season),
-      readAll<ReceivedRow>((from, to) =>
+      readAll<ReceiptRow>((from, to) =>
         client
           .from('self_received_requests')
-          .select('player_id, self_item_id, track')
+          .select('player_id, self_item_id, track, myth_top, items(drops_myth_top)')
           .eq('team_id', teamId)
           .eq('status', 'approved')
           .order('id')
@@ -97,7 +104,7 @@ export function usePriorityData(teamId: number, season: string) {
         loot: wins.data,
         bosses: bosses.data!,
         tierPieces: (tierPieces.data ?? []) as unknown as TierPieceRow[],
-        received: received.data!
+        received: [...receivedAs(received.data!), ...bonusRollsAs(loot.data!)]
       },
       error: null
     };

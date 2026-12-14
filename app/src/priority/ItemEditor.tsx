@@ -1,5 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Icon } from '../components/Icon';
+import { ItemLink } from '../components/ItemLink';
+import { sortGain } from '../sims/sims';
+import type { GainOf } from './PriorityPage';
+import { TrackGainText } from './TrackGain';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
 import type { CatalogItem } from '../profile/lootPriority';
@@ -54,7 +58,8 @@ export function ItemEditor({
   draft,
   onDraft,
   autoSuggest,
-  onAutoSuggested
+  onAutoSuggested,
+  gainOf
 }: {
   teamId: number;
   season: string;
@@ -69,6 +74,8 @@ export function ItemEditor({
   onDraft: (draft: Draft | null) => void;
   autoSuggest: boolean;
   onAutoSuggested: () => void;
+  // Each raider's sim gain (#1443 part 2); null when the team has no sims.
+  gainOf: GainOf | null;
 }) {
   const { announce } = useStatus();
   const suggest = useSuggestOrder(teamId);
@@ -95,7 +102,9 @@ export function ItemEditor({
       { season, itemId: item.itemId, track },
       {
         onSuccess: (rows) => {
-          if (rows.length === 0) {
+          // Nobody marked it BiS: with nothing unlocked to clear, say so and
+          // change nothing; otherwise the unlocked raiders come off (#1553).
+          if (rows.length === 0 && order.every((id) => locked.has(id))) {
             update({ note: 'Nobody has marked this item BiS.' });
             return;
           }
@@ -122,7 +131,7 @@ export function ItemEditor({
               ? [`${result.keptLocked} locked ${result.keptLocked === 1 ? 'spot' : 'spots'} kept`]
               : [])
           ];
-          let note = `Suggested order loaded: ${parts.length ? parts.join(', ') : 'no change from the saved order'}. Not saved yet.`;
+          let note = `${rows.length === 0 ? 'Nobody has marked this item BiS. ' : ''}Suggested order loaded: ${parts.length ? parts.join(', ') : 'no change from the saved order'}. Not saved yet.`;
           if (result.promoted) {
             note +=
               result.promoted.count === 0
@@ -192,7 +201,14 @@ export function ItemEditor({
     );
 
   const rows = rankedRows({ ...item, ranked: order }, track, data, players, catalog);
-  const pool = poolFor(item.itemId, order, data, players, wholeRoster);
+  const pool = poolFor(
+    item.itemId,
+    order,
+    data,
+    players,
+    wholeRoster,
+    gainOf ? (id) => sortGain(gainOf(id, item.itemId, track)) : undefined
+  );
   const marks = new Map(data.prefs.filter((p) => p.item_id === item.itemId).map((p) => [p.player_id, p.status]));
 
   return (
@@ -200,9 +216,11 @@ export function ItemEditor({
       <div className="priority-panel-head">
         <div>
           <h2 id={titleId} className="priority-panel-title">
-            {item.name}
+            <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
-          <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
+          <p className="text-muted priority-panel-sub">
+            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
         <button type="button" className="button" disabled={suggest.isPending} onClick={runSuggest}>
@@ -290,6 +308,7 @@ export function ItemEditor({
                   </span>
                   <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                     {r.mark ? (MARK_LABEL[r.mark] ?? r.mark) : <span className="text-dim">No mark</span>}
+                    {gainOf && <TrackGainText gain={gainOf(r.playerId, item.itemId, track)} />}
                   </span>
                   <span className="priority-score">
                     {score && score.score != null ? `Score ${outOf100(score.score)}` : ''}
@@ -371,6 +390,7 @@ export function ItemEditor({
                       {MARK_LABEL[mark] ?? mark}
                     </span>
                   )}
+                  {gainOf && <TrackGainText gain={gainOf(p.id, item.itemId, track)} />}
                   {out ? (
                     <span className="text-muted priority-pool-out">
                       {own.mythic ? 'Has Mythic, can’t be added' : 'Has Heroic, can’t be added to Heroic'}

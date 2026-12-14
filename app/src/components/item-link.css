@@ -18,3 +18,10 @@ a.item-link:hover {
   border: 1px solid var(--border);
   flex: 0 0 auto;
 }
+
+/* An item's secondary stats, on their own line under its name (#2063). */
+.item-stats {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 400;
+}

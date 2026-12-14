@@ -68,6 +68,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.seasons" {
   text code
@@ -75,6 +81,8 @@ erDiagram
   date starts_at
   date ends_at
   timestamp_with_time_zone created_at
+  integer position
+  text expansion
 }
 "public.items" {
   integer id
@@ -92,6 +100,8 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
+  text expansion
 }
 "public.players" {
   integer id
@@ -115,10 +125,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 ```
 

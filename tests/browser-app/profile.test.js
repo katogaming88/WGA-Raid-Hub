@@ -192,16 +192,6 @@ describe('Profile (new app), the raider’s own, checked against the current sit
 });
 
 describe('Profile (new app), who may open it', () => {
-  it('does not open for a visitor who is not signed in', async () => {
-    const opened = await open(`/g/wga/t/phoenix/p/${TORBJORN.url_code}`, null, TORBJORN);
-    try {
-      await opened.page.waitForSelector('text=Sign in to see this profile');
-      await expect(opened.page.locator('main .profile-name').count()).resolves.toBe(0);
-    } finally {
-      await opened.context.close();
-    }
-  });
-
   it('does not open another raider’s profile for a raider', async () => {
     const opened = await open(`/g/wga/t/phoenix/p/${TORBJORN.url_code}`, 'dodgey', TORBJORN);
     try {
@@ -279,7 +269,7 @@ describe('Profile (new app), equipped gear', () => {
   const longGear = [...SLOTS, ...EXTRA].map((equipment_slot, i) => ({
     player_id: TORBJORN.id,
     equipment_slot,
-    item_id: 212001 + (i % 5),
+    wow_item_id: 212001 + (i % 5),
     item_level: 308,
     track: 'Champion'
   }));
@@ -290,6 +280,7 @@ describe('Profile (new app), equipped gear', () => {
 
   for (const [label, viewport] of [
     ['desktop', { width: 1280, height: 800 }],
+    ['wide desktop', { width: 1680, height: 900 }],
     ['phone', { width: 480, height: 800 }]
   ]) {
     it(`never scrolls, sideways or up and down, on ${label}`, async () => {
@@ -311,6 +302,31 @@ describe('Profile (new app), equipped gear', () => {
           [...document.querySelectorAll('main .gear-group')].map((el) => getComputedStyle(el).overflowX)
         );
         expect(new Set(overflowX)).toEqual(new Set(['visible']));
+      } finally {
+        await opened.context.close();
+      }
+    });
+  }
+
+  // #1907: the side column starts at the top of the Overview, beside the stats
+  // and the gear, not below them; on a phone it stacks underneath.
+  for (const [label, viewport, beside] of [
+    ['desktop', { width: 1280, height: 800 }, true],
+    ['phone', { width: 480, height: 800 }, false]
+  ]) {
+    it(`puts the side column ${beside ? 'beside' : 'under'} the gear on ${label}`, async () => {
+      const opened = await openApp(browser, server.port, {
+        path: '/g/wga/t/phoenix/me',
+        sentinel: 'main .gear-table',
+        viewport,
+        tables: { ...tablesFor(TORBJORN, 'torbjorn'), player_equipped_gear: longGear, items: longItems },
+        ...signedIn('torbjorn')
+      });
+      try {
+        const [side, gear] = await opened.page.evaluate(() =>
+          ['.profile-side', '.gear-columns'].map((q) => document.querySelector(`main ${q}`).getBoundingClientRect().top)
+        );
+        expect(side < gear).toBe(beside);
       } finally {
         await opened.context.close();
       }

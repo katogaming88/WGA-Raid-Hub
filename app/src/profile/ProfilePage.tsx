@@ -1,10 +1,13 @@
+import { LeaveSection } from '../leave/LeaveSection';
+import { LinkedDevicesCard } from '../sync/LinkedDevicesCard';
+import '../sync/sync.css';
 import { PlayerSettingsButton } from '../roster/PlayerSettings';
-import { useRef, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { bothQueries } from '../data/query';
 import { useAddress, useTeam } from '../data/address';
-import { can, charactersOn, useAccess } from '../auth/access';
+import { charactersOn, useAccess, usePageCan, usePreviewTeams } from '../auth/access';
 import { useSession } from '../auth/session';
 import { classColor, equippedItemLevel } from '../roster/roster';
 import {
@@ -19,6 +22,7 @@ import {
 } from './profile';
 import {
   useAttendance,
+  useAttendanceShares,
   useCurrentSeason,
   useEquippedGear,
   useLoot,
@@ -29,12 +33,20 @@ import {
 } from './useProfile';
 import { useLootCouncil } from '../settings/useSettings';
 import { LootPriorityCard, WishlistSummaryCard } from './LootPriorityCard';
-import { WishlistTab } from './WishlistEditor';
+import { SignupWishlistTab, WishlistTab } from './WishlistEditor';
+import { ALL_ON, useTeamFeatures } from '../settings/features';
+import { useOwnSignup, type OwnSignupRow } from '../signup/useSignup';
+import { useClassSpecs } from '../characters/useMainSwaps';
+import { useSeasons } from '../calendar/useCalendar';
 import { MplusRequestButton } from './ProfileForms';
+import { NoCharacterCard } from '../characters/NoCharacterCard';
 import { CharactersCard } from '../characters/CharactersCard';
 import { withEarlierLoot } from '../characters/characters';
 import { useAlsoOnTeams, useEarlierLoot } from '../characters/useCharacters';
+import { OwnWeekCard } from '../audit/OwnWeek';
 import './profile.css';
+import { SignupButton } from '../signup/SignupButton';
+import { SimsCard } from '../sims/SimsCard';
 
 // A profile opens for the raider it belongs to and for the team's officers
 // (Kat, 2026-09-14: same as the current site). The data is public to read;
@@ -45,17 +57,19 @@ import './profile.css';
 export const PROFILE_TABS = [
   { key: '', label: 'Overview' },
   { key: 'loot', label: 'Loot' },
-  { key: 'wishlist', label: 'Wishlist' }
+  { key: 'wishlist', label: 'Wishlist' },
+  { key: 'sims', label: 'Sims' }
 ] as const;
 
 type Tab = (typeof PROFILE_TABS)[number];
 type TabKey = Tab['key'];
 
-function Closed({ children }: { children: ReactNode }) {
+function Closed({ children, after }: { children: ReactNode; after?: ReactNode }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Profile</h1>
       <div className="card placeholder">{children}</div>
+      {after}
     </section>
   );
 }
@@ -66,6 +80,8 @@ export function MyProfilePage() {
   const { guild } = useAddress();
   const team = useTeam();
   const access = useAccess();
+  const signup = useOwnSignup(team.id, null);
+  const [showProjected, setShowProjected] = useState(false);
   const base = `/g/${guild.key}/t/${team.key}/me`;
   if (!user) {
     return (
@@ -83,15 +99,135 @@ export function MyProfilePage() {
       </Closed>
     );
   }
-  const own = charactersOn(access.data, team.id)[0];
+  const characters = charactersOn(access.data, team.id);
+  const own = characters[0];
+  // The character they signed up with for the coming season, while it is not
+  // one of theirs on the roster yet (#1609): a new person's first, a new main.
+  const key = (nameRealm: string) => nameRealm.toLowerCase().replace(/ /g, '');
+  const projected =
+    signup.data &&
+    (signup.data.status === 'pending' || signup.data.status === 'approved') &&
+    !characters.some((c) => key(c.nameRealm) === key(signup.data!.signup_name_realm))
+      ? signup.data
+      : null;
+  if (!own && projected)
+    return <ProjectedProfile teamId={team.id} signup={projected} base={base} rosterPlayer={null} />;
   if (!own) {
+    const membership = access.data.teams.find((t) => t.teamId === team.id);
+    // Linked devices are the account's, so an officer with no character on the
+    // team still sees theirs (#1452).
     return (
-      <Closed>
-        <p>You don’t have a character on {team.name} yet.</p>
+      <Closed after={<LinkedDevicesCard />}>
+        {membership ? (
+          <NoCharacterCard teamMemberId={membership.teamMemberId} />
+        ) : (
+          <p>You don’t have a character on {team.name} yet.</p>
+        )}
+        <SignupButton />
       </Closed>
     );
   }
-  return <ProfileLoader teamId={team.id} by={{ id: own.playerId }} base={base} own />;
+  if (!projected) return <ProfileLoader teamId={team.id} by={{ id: own.playerId }} base={base} own />;
+  return (
+    <>
+      <div className="profile-switch" role="group" aria-label="Character">
+        {[
+          { label: own.nameRealm, value: false },
+          { label: `${projected.signup_name_realm}, next season`, value: true }
+        ].map((o) => (
+          <button
+            key={o.label}
+            type="button"
+            className={`button${showProjected === o.value ? ' is-chosen' : ''}`}
+            aria-pressed={showProjected === o.value}
+            onClick={() => setShowProjected(o.value)}
+          >
+            {o.label}
+          </button>
+        ))}
+      </div>
+      {showProjected ? (
+        <ProjectedWithRoster teamId={team.id} signup={projected} base={base} rosterPlayerId={own.playerId} />
+      ) : (
+        <ProfileLoader teamId={team.id} by={{ id: own.playerId }} base={base} own />
+      )}
+    </>
+  );
+}
+
+// The character someone signed up with, before it is on the roster (#1609),
+// shown as its profile will be once it is: built from the signup, so what
+// belongs to a character (gear, loot) reads as none yet, and the wishlist is
+// the signup's for next season. Attendance and the join date belong to the
+// Member and move across with a swap, so they are the roster character's.
+function ProjectedWithRoster({
+  rosterPlayerId,
+  ...props
+}: {
+  teamId: number;
+  signup: OwnSignupRow;
+  base: string;
+  rosterPlayerId: number;
+}) {
+  const roster = useProfilePlayer(props.teamId, { id: rosterPlayerId });
+  return (
+    <DataState query={roster} label="the profile">
+      {(rosterPlayer) => <ProjectedProfile {...props} rosterPlayer={rosterPlayer} />}
+    </DataState>
+  );
+}
+
+function ProjectedProfile({
+  teamId,
+  signup,
+  base,
+  rosterPlayer
+}: {
+  teamId: number;
+  signup: OwnSignupRow;
+  base: string;
+  rosterPlayer: ProfilePlayer | null;
+}) {
+  const specs = useClassSpecs();
+  const { tab = '' } = useParams();
+  if (!PROFILE_TABS.some((t) => t.key === tab)) return <Navigate to={base} replace />;
+  const className = signup.main_swap ? signup.swap_class : signup.class;
+  const spec = signup.main_swap ? signup.swap_spec : signup.spec;
+  return (
+    <DataState query={specs} label="the profile">
+      {(rows) => {
+        const role = rows.find((r) => r.class === className && r.spec === spec)?.role ?? null;
+        const player: ProfilePlayer = {
+          // No roster row yet, and no id one could have.
+          id: -signup.id,
+          name_realm: signup.signup_name_realm,
+          nickname: null,
+          url_code: null,
+          is_trial: false,
+          is_bench: false,
+          is_backup_tank: false,
+          is_backup_healer: false,
+          wishlist_allowed: false,
+          m_plus_excluded: false,
+          m_plus_note: null,
+          join_date: rosterPlayer?.join_date ?? null,
+          tier_pieces_equipped: null,
+          classes_specs: className && spec ? { class: className, spec, role } : null
+        };
+        return (
+          <Profile
+            player={player}
+            teamId={teamId}
+            own
+            base={base}
+            tab={tab as TabKey}
+            signup={signup}
+            attendanceOf={rosterPlayer?.id ?? null}
+          />
+        );
+      }}
+    </DataState>
+  );
 }
 
 // Someone's profile by its address code, for its raider or an officer.
@@ -101,6 +237,7 @@ export function PlayerProfilePage() {
   const { guild } = useAddress();
   const team = useTeam();
   const access = useAccess();
+  const permissions = usePageCan();
   const base = `/g/${guild.key}/t/${team.key}/p/${playerCode}`;
   if (!user) {
     return (
@@ -109,16 +246,16 @@ export function PlayerProfilePage() {
       </Closed>
     );
   }
-  if (!access.isSuccess) {
+  if (!access.isSuccess || permissions.loading || permissions.error) {
     return (
       <Closed>
-        <DataState query={access} label="your access">
+        <DataState query={permissions.query} label="your access">
           {() => null}
         </DataState>
       </Closed>
     );
   }
-  const isOfficer = can(access.data, 'viewOfficerTools', team.id);
+  const isOfficer = permissions.can('viewOfficerTools');
   const isOwn = charactersOn(access.data, team.id).some((c) => c.urlCode === playerCode.toLowerCase());
   if (!isOfficer && !isOwn) {
     return (
@@ -213,20 +350,29 @@ function ProfileTabs({ base, current, tabs }: { base: string; current: TabKey; t
 function Profile({
   player,
   teamId,
-  officerView,
+  officerView = false,
   own,
   base,
-  tab
+  tab: asked,
+  signup,
+  attendanceOf = player.id
 }: {
   player: ProfilePlayer;
   teamId: number;
-  officerView: boolean;
+  officerView?: boolean;
   own: boolean;
   base: string;
   tab: TabKey;
+  // The character someone signed up with, not on the roster yet (#1609), and
+  // the Member's roster character whose attendance it carries, if any.
+  signup?: OwnSignupRow;
+  attendanceOf?: number | null;
 }) {
   const season = useCurrentSeason(teamId);
-  const attendanceRows = useAttendance(player.id);
+  const pageCan = usePageCan();
+  const attendanceRows = useAttendance(attendanceOf ?? player.id);
+  // The team's own shares for each mark (#1525).
+  const shares = useAttendanceShares(teamId);
   const loot = useLoot(player.id);
   const gear = useEquippedGear(player.id);
   // Officers read every request; a raider reads their own (20260914201423).
@@ -235,14 +381,35 @@ function Profile({
   const { teams } = useAddress();
   const earlier = useEarlierLoot(teamId, season.isSuccess ? season.data : null, true);
   const alsoOn = useAlsoOnTeams(teamId, officerView);
+  // On the preview, only the teams the shell lists (#1676).
+  const preview = usePreviewTeams();
   const alsoOnNames = alsoOn.isSuccess
-    ? alsoOn.data.filter((r) => r.player_id === player.id).map((r) => r.team_name)
+    ? alsoOn.data
+        .filter((r) => r.player_id === player.id && (!preview || teams.some((t) => t.name === r.team_name)))
+        .map((r) => r.team_name)
     : [];
   const refusal = useMplusRefusal(teamId, player.id, (officerView || own) && !player.m_plus_excluded);
   const requests = useRequestSettings(teamId);
   // A Loot council team doesn't use wishlists (#1563).
   const council = useLootCouncil(teamId);
-  const tabs = council ? PROFILE_TABS.filter((t) => t.key !== 'wishlist') : PROFILE_TABS;
+  // Sims sit on the Wishlist tab, beside each item's marks (Kat, 2026-11-24);
+  // a Loot council team has no Wishlist tab, so it gets a Sims tab instead.
+  // A signup not on the roster yet has no character to sim (#1443).
+  // What the team switched off (#2021) leaves the profile too; a tab it took
+  // away opens the Overview.
+  const on = useTeamFeatures(teamId).data ?? ALL_ON;
+  const tabs = PROFILE_TABS.filter((t) =>
+    t.key === ''
+      ? true
+      : !on.loot
+        ? false
+        : t.key === 'wishlist'
+          ? !council
+          : t.key === 'sims'
+            ? council && !signup
+            : true
+  );
+  const tab = on.loot ? asked : '';
 
   const character = player.name_realm.split('-')[0]!.trim();
   const name = player.nickname?.trim() || character;
@@ -251,9 +418,10 @@ function Profile({
   const tags = profileTags(player);
 
   const itemLevel = gear.isSuccess ? equippedItemLevel(gear.data.rows) : null;
+  // A new person has no nights yet, rather than full credit.
   const attend =
-    season.isSuccess && attendanceRows.isSuccess
-      ? attendance(attendanceRows.data, season.data, player.join_date)
+    attendanceOf !== null && season.isSuccess && attendanceRows.isSuccess && shares.isSuccess
+      ? attendance(attendanceRows.data, season.data, player.join_date, shares.data)
       : null;
   const allLoot = bothQueries(loot, earlier);
   const combinedLoot = allLoot.isSuccess
@@ -308,6 +476,15 @@ function Profile({
               {player.join_date && <span className="profile-joined">Joined {formatJoinDate(player.join_date)}</span>}
             </p>
           )}
+          {signup && (
+            <p className="profile-meta">
+              <span className="status-tag profile-tag">Next season</span>
+              <span className="profile-joined">
+                Signed up for <SeasonName code={signup.season} />. Joins the roster when signups close.
+              </span>
+            </p>
+          )}
+          {own && <SignupButton />}
         </div>
         {links && (
           <nav className="profile-links" aria-label={`${character} on other sites`}>
@@ -336,30 +513,35 @@ function Profile({
       >
         {tab === '' && (
           <>
-            <dl className="profile-stats">
-              <Stat label="Item level" value={itemLevel === null ? '–' : itemLevel.toFixed(1)} />
-              <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />
-              <Stat
-                label="Tier pieces"
-                value={player.tier_pieces_equipped === null ? '–' : `${player.tier_pieces_equipped}/5`}
-              />
-              <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />
-            </dl>
-
-            {/* Equipped gear on the Overview, full width so both columns fit without
-                wrapping (Kat, 2026-09-14), laid out like the character pane. */}
-            <section className="card profile-card" aria-labelledby="gear-title">
-              <h2 id="gear-title" className="card-title">
-                Equipped gear
-              </h2>
-              <DataState query={gear} label="equipped gear">
-                {({ rows, names }) => <EquippedGear rows={rows} names={names} />}
-              </DataState>
-            </section>
-
             <div className="profile-layout">
               <div className="profile-main">
-                {council ? (
+                {own && !signup && <OwnWeekCard teamId={teamId} playerId={player.id} />}
+
+                <dl className="profile-stats">
+                  <Stat label="Item level" value={itemLevel === null ? '–' : itemLevel.toFixed(1)} />
+                  {on.attendance && <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />}
+                  <Stat
+                    label="Tier pieces"
+                    value={player.tier_pieces_equipped === null ? '–' : `${player.tier_pieces_equipped}/5`}
+                  />
+                  {on.loot && (
+                    <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />
+                  )}
+                </dl>
+
+                {/* Equipped gear on the Overview, laid out like the character pane. It
+                    sits beside the side column (#1907) and stacks into one
+                    column when the main column is narrow, so it never scrolls. */}
+                <section className="card profile-card" aria-labelledby="gear-title">
+                  <h2 id="gear-title" className="card-title">
+                    Equipped gear
+                  </h2>
+                  <DataState query={gear} label="equipped gear">
+                    {({ rows, names }) => <EquippedGear rows={rows} names={names} />}
+                  </DataState>
+                </section>
+
+                {!on.loot ? null : council ? (
                   <CouncilCard />
                 ) : (
                   <LootPriorityCard player={player} teamId={teamId} season={season} loot={loot} own={own} />
@@ -367,33 +549,63 @@ function Profile({
               </div>
 
               <aside className="profile-side" aria-label="Characters, wishlist, attendance and M+">
-                <CharactersCard player={player} itemLevel={itemLevel} own={own} />
-                {!council && <WishlistSummaryCard player={player} season={season} />}
+                {/* Alts are chosen for a roster character. */}
+                {!signup && <CharactersCard player={player} itemLevel={itemLevel} own={own} />}
+                {on.loot &&
+                  !council &&
+                  (signup ? (
+                    <SignupWishlistSummary player={player} season={season} signup={signup} />
+                  ) : (
+                    <WishlistSummaryCard player={player} season={season} />
+                  ))}
 
-                <section className="card profile-card" aria-labelledby="attendance-title">
-                  <h2 id="attendance-title" className="card-title">
-                    Attendance
-                  </h2>
-                  <DataState query={bothQueries(season, attendanceRows)} label="attendance">
-                    {([s, rows]) => <AttendanceCard attend={attendance(rows, s, player.join_date)} />}
-                  </DataState>
-                </section>
+                {(on.attendance || (!signup && player.team_member_id != null)) && (
+                  <section className="card profile-card" aria-labelledby="attendance-title">
+                    <h2 id="attendance-title" className="card-title">
+                      {on.attendance ? 'Attendance' : 'Leave'}
+                    </h2>
+                    {on.attendance && (
+                      <DataState query={bothQueries(bothQueries(season, attendanceRows), shares)} label="attendance">
+                        {([[s, rows], teamShares]) =>
+                          attendanceOf === null ? (
+                            <p className="text-muted card-note">Counts from when it joins the roster.</p>
+                          ) : (
+                            <AttendanceCard attend={attendance(rows, s, player.join_date, teamShares)} />
+                          )
+                        }
+                      </DataState>
+                    )}
+                    {/* Leave is per raider, so a signup not on the roster has none (#1860). */}
+                    {!signup && player.team_member_id != null && (
+                      <LeaveSection
+                        teamMemberId={player.team_member_id}
+                        name={name}
+                        own={own}
+                        canManage={pageCan.can('manageAttendance')}
+                      />
+                    )}
+                  </section>
+                )}
 
-                <section className="card profile-card" aria-labelledby="mplus-title">
-                  <h2 id="mplus-title" className="card-title">
-                    M+ exclusion
-                  </h2>
-                  <MplusStatus
-                    excluded={player.m_plus_excluded}
-                    note={player.m_plus_note}
-                    refusal={refusal.isSuccess ? refusal.data : null}
-                    request={
-                      own && requests.isSuccess && !player.m_plus_excluded
-                        ? { open: requests.data.mplusOpen, player, raiderIoUrl: links?.raiderIo ?? '' }
-                        : null
-                    }
-                  />
-                </section>
+                {/* An exclusion is asked for a roster character. */}
+                {!signup && on.mplus && (
+                  <section className="card profile-card" aria-labelledby="mplus-title">
+                    <h2 id="mplus-title" className="card-title">
+                      M+ exclusion
+                    </h2>
+                    <MplusStatus
+                      excluded={player.m_plus_excluded}
+                      note={player.m_plus_note}
+                      refusal={refusal.isSuccess ? refusal.data : null}
+                      request={
+                        own && requests.isSuccess && !player.m_plus_excluded
+                          ? { open: requests.data.mplusOpen, player, raiderIoUrl: links?.raiderIo ?? '' }
+                          : null
+                      }
+                    />
+                  </section>
+                )}
+                {own && <LinkedDevicesCard />}
               </aside>
             </div>
           </>
@@ -410,10 +622,46 @@ function Profile({
           </section>
         )}
 
+        {tab === 'sims' && !signup && <SimsCard player={player} teamId={teamId} own={own} upgrades />}
         {tab === 'wishlist' &&
-          (council ? <CouncilCard /> : <WishlistTab player={player} teamId={teamId} season={season} own={own} />)}
+          (council ? (
+            <CouncilCard />
+          ) : signup ? (
+            <SignupWishlistTab player={player} teamId={teamId} season={season} signup={signup} />
+          ) : (
+            <WishlistTab player={player} teamId={teamId} season={season} own={own} />
+          ))}
       </div>
     </section>
+  );
+}
+
+// A season by its stored name. Read only where a signup needs it, so a roster
+// profile's Overview leaves the season list to the Wishlist tab.
+function SeasonName({ code }: { code: string }) {
+  const seasons = useSeasons();
+  return <>{seasons.data?.find((s) => s.code === code)?.display_name ?? code}</>;
+}
+
+// The Overview's wishlist count for a signup: its picks, in its season (#1609).
+function SignupWishlistSummary({
+  player,
+  season,
+  signup
+}: {
+  player: ProfilePlayer;
+  season: ReturnType<typeof useCurrentSeason>;
+  signup: OwnSignupRow;
+}) {
+  const seasons = useSeasons();
+  const name = seasons.data?.find((s) => s.code === signup.season)?.display_name ?? signup.season;
+  return (
+    <WishlistSummaryCard
+      player={player}
+      season={season}
+      owner={{ signupId: signup.id, season: signup.season }}
+      seasonOf={{ reads: seasons, code: signup.season, name }}
+    />
   );
 }
 
@@ -439,7 +687,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   );
 }
 
-const difficultyClass = (d: Award['difficulty']) => `difficulty difficulty-${d.toLowerCase()}`;
+export const difficultyClass = (d: Award['difficulty']) => `difficulty difficulty-${d.toLowerCase()}`;
 
 function ItemsReceived({ loot }: { loot: ReturnType<typeof seasonLoot> }) {
   if (!loot.awards.length) {
@@ -507,7 +755,7 @@ function ItemsReceived({ loot }: { loot: ReturnType<typeof seasonLoot> }) {
 // An item received on an earlier character: an old main, or a team the raider
 // left. Their own character's items carry no mark.
 // An Off spec award the team's button list leaves out of the count (#1561).
-function NotCounted({ award }: { award: Award }) {
+export function NotCounted({ award }: { award: Award }) {
   return award.counted ? null : (
     <span className="loot-offspec" title="Its response counts as Off spec, so it is not counted">
       Off spec

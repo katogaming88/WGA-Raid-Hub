@@ -54,6 +54,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.seasons" {
   text code
@@ -61,6 +67,8 @@ erDiagram
   date starts_at
   date ends_at
   timestamp_with_time_zone created_at
+  integer position
+  text expansion
 }
 ```
 

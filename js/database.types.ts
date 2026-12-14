@@ -44,6 +44,45 @@ export type Database = {
           },
         ]
       }
+      application_starter_questions: {
+        Row: {
+          answer_type: string
+          choices: string[]
+          default_on: boolean
+          default_required: boolean
+          group_name: string
+          key: string
+          label: string
+          max_length: number | null
+          prompt: string
+          sort_order: number
+        }
+        Insert: {
+          answer_type: string
+          choices?: string[]
+          default_on: boolean
+          default_required: boolean
+          group_name: string
+          key: string
+          label: string
+          max_length?: number | null
+          prompt: string
+          sort_order: number
+        }
+        Update: {
+          answer_type?: string
+          choices?: string[]
+          default_on?: boolean
+          default_required?: boolean
+          group_name?: string
+          key?: string
+          label?: string
+          max_length?: number | null
+          prompt?: string
+          sort_order?: number
+        }
+        Relationships: []
+      }
       attendance: {
         Row: {
           id: number
@@ -109,10 +148,43 @@ export type Database = {
           },
         ]
       }
+      attendance_log_names: {
+        Row: {
+          character_name: string
+          raid_date: string
+          report_id: string
+          seen_at: string
+          team_id: number
+        }
+        Insert: {
+          character_name: string
+          raid_date: string
+          report_id: string
+          seen_at?: string
+          team_id: number
+        }
+        Update: {
+          character_name?: string
+          raid_date?: string
+          report_id?: string
+          seen_at?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "attendance_log_names_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       audit_log: {
         Row: {
           action: string
           actor_id: string | null
+          automatic: boolean
           created_at: string
           detail: Json | null
           id: number
@@ -123,6 +195,7 @@ export type Database = {
         Insert: {
           action: string
           actor_id?: string | null
+          automatic?: boolean
           created_at?: string
           detail?: Json | null
           id?: number
@@ -133,6 +206,7 @@ export type Database = {
         Update: {
           action?: string
           actor_id?: string | null
+          automatic?: boolean
           created_at?: string
           detail?: Json | null
           id?: number
@@ -404,27 +478,50 @@ export type Database = {
       }
       boss_groups: {
         Row: {
+          character_id: number | null
+          class_spec_id: number | null
           created_at: string
           encounter_id: number
           id: number
+          plan: string
           player_id: number
           team_id: number
         }
         Insert: {
+          character_id?: number | null
+          class_spec_id?: number | null
           created_at?: string
           encounter_id: number
           id?: never
+          plan?: string
           player_id: number
           team_id: number
         }
         Update: {
+          character_id?: number | null
+          class_spec_id?: number | null
           created_at?: string
           encounter_id?: number
           id?: never
+          plan?: string
           player_id?: number
           team_id?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "boss_groups_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "boss_groups_class_spec_id_fkey"
+            columns: ["class_spec_id"]
+            isOneToOne: false
+            referencedRelation: "classes_specs"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "boss_groups_encounter_id_fkey"
             columns: ["encounter_id"]
@@ -462,10 +559,274 @@ export type Database = {
           },
         ]
       }
+      boss_setups: {
+        Row: {
+          encounter_id: number
+          kills: number
+          raiders: number
+          role: string
+          updated_at: string
+        }
+        Insert: {
+          encounter_id: number
+          kills: number
+          raiders: number
+          role: string
+          updated_at?: string
+        }
+        Update: {
+          encounter_id?: number
+          kills?: number
+          raiders?: number
+          role?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "boss_setups_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "raid_encounters"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_sim_results: {
+        Row: {
+          catalyst_from: number | null
+          dps_gain: number | null
+          encounter_id: number | null
+          id: number
+          item_level: number
+          item_name: string | null
+          pct_gain: number
+          sim_id: number
+          slot: string | null
+          wow_item_id: number
+        }
+        Insert: {
+          catalyst_from?: number | null
+          dps_gain?: number | null
+          encounter_id?: number | null
+          id?: never
+          item_level: number
+          item_name?: string | null
+          pct_gain: number
+          sim_id: number
+          slot?: string | null
+          wow_item_id: number
+        }
+        Update: {
+          catalyst_from?: number | null
+          dps_gain?: number | null
+          encounter_id?: number | null
+          id?: never
+          item_level?: number
+          item_name?: string | null
+          pct_gain?: number
+          sim_id?: number
+          slot?: string | null
+          wow_item_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_sim_results_sim_id_fkey"
+            columns: ["sim_id"]
+            isOneToOne: false
+            referencedRelation: "character_sims"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_sims: {
+        Row: {
+          added_at: string
+          added_by: number | null
+          class_spec_id: number
+          difficulty: string
+          fight_length: number | null
+          fight_style: string | null
+          gear_item_level: number | null
+          id: number
+          player_id: number
+          report_id: string
+          simmed_at: string
+          source: string
+          target_count: number | null
+          team_id: number
+        }
+        Insert: {
+          added_at?: string
+          added_by?: number | null
+          class_spec_id: number
+          difficulty: string
+          fight_length?: number | null
+          fight_style?: string | null
+          gear_item_level?: number | null
+          id?: never
+          player_id: number
+          report_id: string
+          simmed_at: string
+          source: string
+          target_count?: number | null
+          team_id: number
+        }
+        Update: {
+          added_at?: string
+          added_by?: number | null
+          class_spec_id?: number
+          difficulty?: string
+          fight_length?: number | null
+          fight_style?: string | null
+          gear_item_level?: number | null
+          id?: never
+          player_id?: number
+          report_id?: string
+          simmed_at?: string
+          source?: string
+          target_count?: number | null
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "character_sims_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_sims_class_spec_id_fkey"
+            columns: ["class_spec_id"]
+            isOneToOne: false
+            referencedRelation: "classes_specs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_sims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "character_sims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "character_sims_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "character_sims_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      character_weeks: {
+        Row: {
+          best_item_level: number | null
+          crests: Json
+          crests_at: string | null
+          delves: Json
+          delves_at: string | null
+          embellishments: number | null
+          empty_sockets: number | null
+          epic_gem: boolean | null
+          game_bonus_rolls: Json | null
+          game_crests: Json | null
+          game_sparks: Json | null
+          game_upgrade_caps: Json | null
+          game_vault: Json | null
+          gear_at: string | null
+          item_level: number | null
+          missing_enchants: number | null
+          mplus_at: string | null
+          mplus_rating: number | null
+          mplus_runs: Json
+          name_realm: string
+          name_realm_key: string
+          raid_kills: Json
+          raids_at: string | null
+          sparks_used: number | null
+          vault: Json
+          vault_at: string | null
+          week_of: string
+        }
+        Insert: {
+          best_item_level?: number | null
+          crests?: Json
+          crests_at?: string | null
+          delves?: Json
+          delves_at?: string | null
+          embellishments?: number | null
+          empty_sockets?: number | null
+          epic_gem?: boolean | null
+          game_bonus_rolls?: Json | null
+          game_crests?: Json | null
+          game_sparks?: Json | null
+          game_upgrade_caps?: Json | null
+          game_vault?: Json | null
+          gear_at?: string | null
+          item_level?: number | null
+          missing_enchants?: number | null
+          mplus_at?: string | null
+          mplus_rating?: number | null
+          mplus_runs?: Json
+          name_realm: string
+          name_realm_key?: string
+          raid_kills?: Json
+          raids_at?: string | null
+          sparks_used?: number | null
+          vault?: Json
+          vault_at?: string | null
+          week_of: string
+        }
+        Update: {
+          best_item_level?: number | null
+          crests?: Json
+          crests_at?: string | null
+          delves?: Json
+          delves_at?: string | null
+          embellishments?: number | null
+          empty_sockets?: number | null
+          epic_gem?: boolean | null
+          game_bonus_rolls?: Json | null
+          game_crests?: Json | null
+          game_sparks?: Json | null
+          game_upgrade_caps?: Json | null
+          game_vault?: Json | null
+          gear_at?: string | null
+          item_level?: number | null
+          missing_enchants?: number | null
+          mplus_at?: string | null
+          mplus_rating?: number | null
+          mplus_runs?: Json
+          name_realm?: string
+          name_realm_key?: string
+          raid_kills?: Json
+          raids_at?: string | null
+          sparks_used?: number | null
+          vault?: Json
+          vault_at?: string | null
+          week_of?: string
+        }
+        Relationships: []
+      }
       characters: {
         Row: {
           blizzard_id: number
           class_name: string | null
+          game: string
           id: number
           item_level: number | null
           level: number | null
@@ -473,14 +834,17 @@ export type Database = {
           name_realm: string | null
           name_realm_key: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm: string | null
+          realm_slug: string | null
+          ruleset: string | null
           saved_at: string
           spec_name: string | null
+          surname: string | null
         }
         Insert: {
           blizzard_id: number
           class_name?: string | null
+          game?: string
           id?: never
           item_level?: number | null
           level?: number | null
@@ -488,14 +852,17 @@ export type Database = {
           name_realm?: string | null
           name_realm_key?: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm?: string | null
+          realm_slug?: string | null
+          ruleset?: string | null
           saved_at?: string
           spec_name?: string | null
+          surname?: string | null
         }
         Update: {
           blizzard_id?: number
           class_name?: string | null
+          game?: string
           id?: never
           item_level?: number | null
           level?: number | null
@@ -503,10 +870,12 @@ export type Database = {
           name_realm?: string | null
           name_realm_key?: string | null
           person_id?: number
-          realm?: string
-          realm_slug?: string
+          realm?: string | null
+          realm_slug?: string | null
+          ruleset?: string | null
           saved_at?: string
           spec_name?: string | null
+          surname?: string | null
         }
         Relationships: [
           {
@@ -536,6 +905,166 @@ export type Database = {
           id?: number
           role?: string | null
           spec?: string
+        }
+        Relationships: []
+      }
+      discord_find_ticket: {
+        Row: {
+          channel_id: string
+          guild_id: number
+          message_id: string | null
+          server_id: string
+          updated_at: string
+          updated_by: number | null
+        }
+        Insert: {
+          channel_id: string
+          guild_id: number
+          message_id?: string | null
+          server_id: string
+          updated_at?: string
+          updated_by?: number | null
+        }
+        Update: {
+          channel_id?: string
+          guild_id?: number
+          message_id?: string | null
+          server_id?: string
+          updated_at?: string
+          updated_by?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_find_ticket_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "discord_find_ticket_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_nudges_sent: {
+        Row: {
+          category: string
+          discord_id: string
+          sent_at: string
+        }
+        Insert: {
+          category: string
+          discord_id: string
+          sent_at?: string
+        }
+        Update: {
+          category?: string
+          discord_id?: string
+          sent_at?: string
+        }
+        Relationships: []
+      }
+      discord_post_queue: {
+        Row: {
+          action: string
+          attempts: number
+          claimed_at: string | null
+          created_at: string
+          id: number
+          kind: string
+          last_error: string | null
+          next_try_at: string
+          payload: Json
+          posted_at: string | null
+          status: string
+          team_id: number
+        }
+        Insert: {
+          action: string
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          id?: never
+          kind: string
+          last_error?: string | null
+          next_try_at?: string
+          payload: Json
+          posted_at?: string | null
+          status?: string
+          team_id: number
+        }
+        Update: {
+          action?: string
+          attempts?: number
+          claimed_at?: string | null
+          created_at?: string
+          id?: never
+          kind?: string
+          last_error?: string | null
+          next_try_at?: string
+          payload?: Json
+          posted_at?: string | null
+          status?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_post_queue_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      discord_server_access: {
+        Row: {
+          person_id: number
+          server_id: string
+          verified_at: string
+        }
+        Insert: {
+          person_id: number
+          server_id: string
+          verified_at?: string
+        }
+        Update: {
+          person_id?: number
+          server_id?: string
+          verified_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "discord_server_access_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      forever_raids: {
+        Row: {
+          id: number
+          max_players: number
+          name: string
+          updated_at: string
+        }
+        Insert: {
+          id: number
+          max_players: number
+          name: string
+          updated_at?: string
+        }
+        Update: {
+          id?: number
+          max_players?: number
+          name?: string
+          updated_at?: string
         }
         Relationships: []
       }
@@ -578,27 +1107,156 @@ export type Database = {
           },
         ]
       }
+      guild_rank_permissions: {
+        Row: {
+          guild_id: number
+          permission: string
+          rank: string
+          scope: string
+        }
+        Insert: {
+          guild_id: number
+          permission: string
+          rank: string
+          scope?: string
+        }
+        Update: {
+          guild_id?: number
+          permission?: string
+          rank?: string
+          scope?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guild_rank_permissions_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guild_rank_permissions_permission_scope_fkey"
+            columns: ["permission", "scope"]
+            isOneToOne: false
+            referencedRelation: "rank_permissions"
+            referencedColumns: ["permission", "scope"]
+          },
+        ]
+      }
+      guild_ranks: {
+        Row: {
+          created_at: string
+          guild_id: number
+          person_id: number
+          rank: string
+        }
+        Insert: {
+          created_at?: string
+          guild_id: number
+          person_id: number
+          rank?: string
+        }
+        Update: {
+          created_at?: string
+          guild_id?: number
+          person_id?: number
+          rank?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guild_ranks_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guild_ranks_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      guild_recruiters: {
+        Row: {
+          active: boolean
+          code: string
+          created_at: string
+          guild_id: number
+          person_id: number
+          updated_at: string
+        }
+        Insert: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          guild_id: number
+          person_id: number
+          updated_at?: string
+        }
+        Update: {
+          active?: boolean
+          code?: string
+          created_at?: string
+          guild_id?: number
+          person_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guild_recruiters_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "guild_recruiters_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guilds: {
         Row: {
+          boe_member_rate_pct: number
+          boe_payout_floor: number
+          boe_payout_pivot: number
+          boe_sales: boolean
           created_at: string
           id: number
           name: string
+          officer_bios: Json
           realm: string | null
           region: string | null
           url_key: string
         }
         Insert: {
+          boe_member_rate_pct?: number
+          boe_payout_floor?: number
+          boe_payout_pivot?: number
+          boe_sales?: boolean
           created_at?: string
           id?: never
           name: string
+          officer_bios?: Json
           realm?: string | null
           region?: string | null
           url_key?: string
         }
         Update: {
+          boe_member_rate_pct?: number
+          boe_payout_floor?: number
+          boe_payout_pivot?: number
+          boe_sales?: boolean
           created_at?: string
           id?: never
           name?: string
+          officer_bios?: Json
           realm?: string | null
           region?: string | null
           url_key?: string
@@ -746,6 +1404,8 @@ export type Database = {
       items: {
         Row: {
           armor_type: string | null
+          drops_myth_top: boolean
+          expansion: string | null
           icon: string | null
           id: number
           is_boe: boolean
@@ -763,6 +1423,8 @@ export type Database = {
         }
         Insert: {
           armor_type?: string | null
+          drops_myth_top?: boolean
+          expansion?: string | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -780,6 +1442,8 @@ export type Database = {
         }
         Update: {
           armor_type?: string | null
+          drops_myth_top?: boolean
+          expansion?: string | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -926,6 +1590,21 @@ export type Database = {
           },
         ]
       }
+      mplus_dungeons: {
+        Row: {
+          dungeon_id: number
+          name: string
+        }
+        Insert: {
+          dungeon_id: number
+          name: string
+        }
+        Update: {
+          dungeon_id?: number
+          name?: string
+        }
+        Relationships: []
+      }
       mplus_exclusion_requests: {
         Row: {
           id: number
@@ -991,6 +1670,149 @@ export type Database = {
           },
         ]
       }
+      mplus_group_members: {
+        Row: {
+          created_at: string
+          group_id: number
+          player_id: number
+          role: string
+          status: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          group_id: number
+          player_id: number
+          role: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          group_id?: number
+          player_id?: number
+          role?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mplus_group_members_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_group_members_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+        ]
+      }
+      mplus_groups: {
+        Row: {
+          armor_type: string | null
+          created_at: string
+          dungeon_id: number | null
+          id: number
+          key_max: number | null
+          key_min: number
+          leader_player_id: number
+          need_dps: number
+          need_healer: number
+          need_tank: number
+          note: string | null
+          starts_at: string
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          armor_type?: string | null
+          created_at?: string
+          dungeon_id?: number | null
+          id?: number
+          key_max?: number | null
+          key_min: number
+          leader_player_id: number
+          need_dps?: number
+          need_healer?: number
+          need_tank?: number
+          note?: string | null
+          starts_at: string
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          armor_type?: string | null
+          created_at?: string
+          dungeon_id?: number | null
+          id?: number
+          key_max?: number | null
+          key_min?: number
+          leader_player_id?: number
+          need_dps?: number
+          need_healer?: number
+          need_tank?: number
+          note?: string | null
+          starts_at?: string
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "mplus_groups_dungeon_id_fkey"
+            columns: ["dungeon_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_dungeons"
+            referencedColumns: ["dungeon_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_leader_player_id_fkey"
+            columns: ["leader_player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "mplus_groups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       names: {
         Row: {
           created_at: string
@@ -1029,6 +1851,65 @@ export type Database = {
             columns: ["team_member_id"]
             isOneToOne: true
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      news_posts: {
+        Row: {
+          body: string
+          category: string
+          cover_caption: string | null
+          cover_path: string | null
+          created_at: string
+          id: number
+          pinned: boolean
+          published_at: string | null
+          slug: string
+          summary: string
+          title: string
+          updated_at: string
+          version: string | null
+          written_by: number | null
+        }
+        Insert: {
+          body?: string
+          category: string
+          cover_caption?: string | null
+          cover_path?: string | null
+          created_at?: string
+          id?: number
+          pinned?: boolean
+          published_at?: string | null
+          slug: string
+          summary: string
+          title: string
+          updated_at?: string
+          version?: string | null
+          written_by?: number | null
+        }
+        Update: {
+          body?: string
+          category?: string
+          cover_caption?: string | null
+          cover_path?: string | null
+          created_at?: string
+          id?: number
+          pinned?: boolean
+          published_at?: string | null
+          slug?: string
+          summary?: string
+          title?: string
+          updated_at?: string
+          version?: string | null
+          written_by?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "news_posts_written_by_fkey"
+            columns: ["written_by"]
+            isOneToOne: false
+            referencedRelation: "people"
             referencedColumns: ["id"]
           },
         ]
@@ -1113,36 +1994,54 @@ export type Database = {
       player_equipped_gear: {
         Row: {
           bonus_list: number[] | null
+          crafted: boolean
+          embellished: boolean
+          enchantment_id: number | null
           equipment_slot: string
+          gem_wow_item_ids: number[]
           id: number
-          item_id: number | null
           item_level: number | null
           player_id: number
           synced_at: string
           team_id: number
           track: string | null
+          upgrade_max: number | null
+          upgrade_rank: number | null
+          wow_item_id: number | null
         }
         Insert: {
           bonus_list?: number[] | null
+          crafted?: boolean
+          embellished?: boolean
+          enchantment_id?: number | null
           equipment_slot: string
+          gem_wow_item_ids?: number[]
           id?: number
-          item_id?: number | null
           item_level?: number | null
           player_id: number
           synced_at?: string
           team_id: number
           track?: string | null
+          upgrade_max?: number | null
+          upgrade_rank?: number | null
+          wow_item_id?: number | null
         }
         Update: {
           bonus_list?: number[] | null
+          crafted?: boolean
+          embellished?: boolean
+          enchantment_id?: number | null
           equipment_slot?: string
+          gem_wow_item_ids?: number[]
           id?: number
-          item_id?: number | null
           item_level?: number | null
           player_id?: number
           synced_at?: string
           team_id?: number
           track?: string | null
+          upgrade_max?: number | null
+          upgrade_rank?: number | null
+          wow_item_id?: number | null
         }
         Relationships: [
           {
@@ -1309,11 +2208,11 @@ export type Database = {
           is_backup_healer: boolean
           is_backup_tank: boolean
           is_bench: boolean
-          is_rotator: boolean
           is_trial: boolean
           join_date: string | null
           m_plus_excluded: boolean
           m_plus_note: string | null
+          name_id: number | null
           name_realm: string
           name_realm_key: string | null
           nickname: string | null
@@ -1336,11 +2235,11 @@ export type Database = {
           is_backup_healer?: boolean
           is_backup_tank?: boolean
           is_bench?: boolean
-          is_rotator?: boolean
           is_trial?: boolean
           join_date?: string | null
           m_plus_excluded?: boolean
           m_plus_note?: string | null
+          name_id?: number | null
           name_realm: string
           name_realm_key?: string | null
           nickname?: string | null
@@ -1363,11 +2262,11 @@ export type Database = {
           is_backup_healer?: boolean
           is_backup_tank?: boolean
           is_bench?: boolean
-          is_rotator?: boolean
           is_trial?: boolean
           join_date?: string | null
           m_plus_excluded?: boolean
           m_plus_note?: string | null
+          name_id?: number | null
           name_realm?: string
           name_realm_key?: string | null
           nickname?: string | null
@@ -1393,6 +2292,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "classes_specs"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "players_name_id_fkey"
+            columns: ["name_id", "team_id"]
+            isOneToOne: false
+            referencedRelation: "names"
+            referencedColumns: ["id", "team_id"]
           },
           {
             foreignKeyName: "players_team_id_fkey"
@@ -1716,6 +2622,8 @@ export type Database = {
           created_at: string
           encounter_id: number
           id: number
+          order_saved_at: string | null
+          plan: string
           position: number
           raid_date: string
           skipped: boolean
@@ -1728,6 +2636,8 @@ export type Database = {
           created_at?: string
           encounter_id: number
           id?: never
+          order_saved_at?: string | null
+          plan?: string
           position: number
           raid_date: string
           skipped?: boolean
@@ -1740,6 +2650,8 @@ export type Database = {
           created_at?: string
           encounter_id?: number
           id?: never
+          order_saved_at?: string | null
+          plan?: string
           position?: number
           raid_date?: string
           skipped?: boolean
@@ -1779,30 +2691,60 @@ export type Database = {
       }
       raid_night_lineups: {
         Row: {
+          character_id: number | null
+          class_spec_id: number | null
           created_at: string
           encounter_id: number
           id: number
+          plan: string
           player_id: number
           raid_date: string
           team_id: number
         }
         Insert: {
+          character_id?: number | null
+          class_spec_id?: number | null
           created_at?: string
           encounter_id: number
           id?: never
+          plan?: string
           player_id: number
           raid_date: string
           team_id: number
         }
         Update: {
+          character_id?: number | null
+          class_spec_id?: number | null
           created_at?: string
           encounter_id?: number
           id?: never
+          plan?: string
           player_id?: number
           raid_date?: string
           team_id?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "raid_night_lineups_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raid_night_lineups_class_spec_id_fkey"
+            columns: ["class_spec_id"]
+            isOneToOne: false
+            referencedRelation: "classes_specs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raid_night_lineups_night_boss_fkey"
+            columns: ["team_id", "raid_date", "encounter_id", "plan"]
+            isOneToOne: false
+            referencedRelation: "raid_night_bosses"
+            referencedColumns: ["team_id", "raid_date", "encounter_id", "plan"]
+          },
           {
             foreignKeyName: "raid_night_lineups_player_id_fkey"
             columns: ["player_id"]
@@ -1823,13 +2765,6 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "rnlsi"
             referencedColumns: ["player_id"]
-          },
-          {
-            foreignKeyName: "raid_night_lineups_team_id_raid_date_encounter_id_fkey"
-            columns: ["team_id", "raid_date", "encounter_id"]
-            isOneToOne: false
-            referencedRelation: "raid_night_bosses"
-            referencedColumns: ["team_id", "raid_date", "encounter_id"]
           },
         ]
       }
@@ -1838,6 +2773,7 @@ export type Database = {
           created_at: string
           encounter_id: number
           id: number
+          plan: string
           player_id: number
           raid_date: string
           team_id: number
@@ -1846,6 +2782,7 @@ export type Database = {
           created_at?: string
           encounter_id: number
           id?: never
+          plan?: string
           player_id: number
           raid_date: string
           team_id: number
@@ -1854,11 +2791,19 @@ export type Database = {
           created_at?: string
           encounter_id?: number
           id?: never
+          plan?: string
           player_id?: number
           raid_date?: string
           team_id?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "raid_night_participation_night_boss_fkey"
+            columns: ["team_id", "raid_date", "encounter_id", "plan"]
+            isOneToOne: false
+            referencedRelation: "raid_night_bosses"
+            referencedColumns: ["team_id", "raid_date", "encounter_id", "plan"]
+          },
           {
             foreignKeyName: "raid_night_participation_player_id_fkey"
             columns: ["player_id"]
@@ -1880,12 +2825,34 @@ export type Database = {
             referencedRelation: "rnlsi"
             referencedColumns: ["player_id"]
           },
+        ]
+      }
+      raid_night_titles: {
+        Row: {
+          raid_date: string
+          team_id: number
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          raid_date: string
+          team_id: number
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          raid_date?: string
+          team_id?: number
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
           {
-            foreignKeyName: "raid_night_participation_team_id_raid_date_encounter_id_fkey"
-            columns: ["team_id", "raid_date", "encounter_id"]
+            foreignKeyName: "raid_night_titles_team_id_fkey"
+            columns: ["team_id"]
             isOneToOne: false
-            referencedRelation: "raid_night_bosses"
-            referencedColumns: ["team_id", "raid_date", "encounter_id"]
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2013,11 +2980,14 @@ export type Database = {
           created_at: string
           difficulty: string | null
           duration_minutes: number
+          forever_raid_id: number | null
           id: number
           is_optional: boolean
+          raid_size: number | null
           start_time: string
           team_id: number
           timezone: string
+          title: string | null
           weekday: number
         }
         Insert: {
@@ -2025,11 +2995,14 @@ export type Database = {
           created_at?: string
           difficulty?: string | null
           duration_minutes?: number
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
+          raid_size?: number | null
           start_time: string
           team_id: number
           timezone?: string
+          title?: string | null
           weekday: number
         }
         Update: {
@@ -2037,14 +3010,24 @@ export type Database = {
           created_at?: string
           difficulty?: string | null
           duration_minutes?: number
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
+          raid_size?: number | null
           start_time?: string
           team_id?: number
           timezone?: string
+          title?: string | null
           weekday?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "raid_schedule_forever_raid_id_fkey"
+            columns: ["forever_raid_id"]
+            isOneToOne: false
+            referencedRelation: "forever_raids"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "raid_schedule_team_id_fkey"
             columns: ["team_id"]
@@ -2061,10 +3044,12 @@ export type Database = {
           difficulty: string | null
           duration_minutes: number | null
           exception_type: string
+          forever_raid_id: number | null
           id: number
           is_optional: boolean
           note: string | null
           raid_date: string
+          raid_size: number | null
           start_time: string | null
           team_id: number
         }
@@ -2074,10 +3059,12 @@ export type Database = {
           difficulty?: string | null
           duration_minutes?: number | null
           exception_type: string
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
           note?: string | null
           raid_date: string
+          raid_size?: number | null
           start_time?: string | null
           team_id: number
         }
@@ -2087,10 +3074,12 @@ export type Database = {
           difficulty?: string | null
           duration_minutes?: number | null
           exception_type?: string
+          forever_raid_id?: number | null
           id?: number
           is_optional?: boolean
           note?: string | null
           raid_date?: string
+          raid_size?: number | null
           start_time?: string | null
           team_id?: number
         }
@@ -2100,6 +3089,13 @@ export type Database = {
             columns: ["created_by"]
             isOneToOne: false
             referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "raid_schedule_exceptions_forever_raid_id_fkey"
+            columns: ["forever_raid_id"]
+            isOneToOne: false
+            referencedRelation: "forever_raids"
             referencedColumns: ["id"]
           },
           {
@@ -2114,6 +3110,7 @@ export type Database = {
       raid_signup_sheets: {
         Row: {
           channel_id: string | null
+          finished_at: string | null
           id: number
           message_id: string | null
           raid_date: string
@@ -2122,6 +3119,7 @@ export type Database = {
         }
         Insert: {
           channel_id?: string | null
+          finished_at?: string | null
           id?: number
           message_id?: string | null
           raid_date: string
@@ -2130,6 +3128,7 @@ export type Database = {
         }
         Update: {
           channel_id?: string | null
+          finished_at?: string | null
           id?: number
           message_id?: string | null
           raid_date?: string
@@ -2180,6 +3179,27 @@ export type Database = {
             referencedColumns: ["code"]
           },
         ]
+      }
+      rank_permissions: {
+        Row: {
+          default_ranks: string[]
+          permission: string
+          position: number
+          scope: string
+        }
+        Insert: {
+          default_ranks: string[]
+          permission: string
+          position: number
+          scope: string
+        }
+        Update: {
+          default_ranks?: string[]
+          permission?: string
+          position?: number
+          scope?: string
+        }
+        Relationships: []
       }
       rclc_loot: {
         Row: {
@@ -2263,6 +3283,340 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "seasons"
             referencedColumns: ["code"]
+          },
+        ]
+      }
+      recruit_applications: {
+        Row: {
+          answers: Json
+          applicant_last_message_at: string | null
+          applied_at: string
+          character_id: number | null
+          class_name: string | null
+          closed_at: string | null
+          discord_channel_id: string | null
+          discord_officer_message_id: string | null
+          discord_thread_id: string | null
+          id: number
+          item_level: number | null
+          logs_best_average: number | null
+          logs_median_average: number | null
+          mplus_score: number | null
+          mythic_bosses_killed: number | null
+          name_realm: string
+          officers_last_message_at: string | null
+          other_specs: string[]
+          person_id: number | null
+          recruiter_code: string | null
+          recruiter_person_id: number | null
+          sent_by: string
+          sent_by_name: string | null
+          source: string
+          spec_name: string | null
+          status: string
+          team_id: number
+          ticket_closed_at: string | null
+          ticket_deleted_at: string | null
+          ticket_save_failures: number
+          ticket_saved_at: string | null
+          time_zone: string | null
+          trial_ends_on: string | null
+          trial_player_id: number | null
+          trial_starts_on: string | null
+          trial_team_member_id: number | null
+        }
+        Insert: {
+          answers?: Json
+          applicant_last_message_at?: string | null
+          applied_at?: string
+          character_id?: number | null
+          class_name?: string | null
+          closed_at?: string | null
+          discord_channel_id?: string | null
+          discord_officer_message_id?: string | null
+          discord_thread_id?: string | null
+          id?: never
+          item_level?: number | null
+          logs_best_average?: number | null
+          logs_median_average?: number | null
+          mplus_score?: number | null
+          mythic_bosses_killed?: number | null
+          name_realm: string
+          officers_last_message_at?: string | null
+          other_specs?: string[]
+          person_id?: number | null
+          recruiter_code?: string | null
+          recruiter_person_id?: number | null
+          sent_by?: string
+          sent_by_name?: string | null
+          source: string
+          spec_name?: string | null
+          status?: string
+          team_id: number
+          ticket_closed_at?: string | null
+          ticket_deleted_at?: string | null
+          ticket_save_failures?: number
+          ticket_saved_at?: string | null
+          time_zone?: string | null
+          trial_ends_on?: string | null
+          trial_player_id?: number | null
+          trial_starts_on?: string | null
+          trial_team_member_id?: number | null
+        }
+        Update: {
+          answers?: Json
+          applicant_last_message_at?: string | null
+          applied_at?: string
+          character_id?: number | null
+          class_name?: string | null
+          closed_at?: string | null
+          discord_channel_id?: string | null
+          discord_officer_message_id?: string | null
+          discord_thread_id?: string | null
+          id?: never
+          item_level?: number | null
+          logs_best_average?: number | null
+          logs_median_average?: number | null
+          mplus_score?: number | null
+          mythic_bosses_killed?: number | null
+          name_realm?: string
+          officers_last_message_at?: string | null
+          other_specs?: string[]
+          person_id?: number | null
+          recruiter_code?: string | null
+          recruiter_person_id?: number | null
+          sent_by?: string
+          sent_by_name?: string | null
+          source?: string
+          spec_name?: string | null
+          status?: string
+          team_id?: number
+          ticket_closed_at?: string | null
+          ticket_deleted_at?: string | null
+          ticket_save_failures?: number
+          ticket_saved_at?: string | null
+          time_zone?: string | null
+          trial_ends_on?: string | null
+          trial_player_id?: number | null
+          trial_starts_on?: string | null
+          trial_team_member_id?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruit_applications_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_recruiter_person_id_fkey"
+            columns: ["recruiter_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_recruiting"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_trial_player_id_fkey"
+            columns: ["trial_player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_trial_player_id_fkey"
+            columns: ["trial_player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_trial_player_id_fkey"
+            columns: ["trial_player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "recruit_applications_trial_team_member_id_fkey"
+            columns: ["trial_team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruit_events: {
+        Row: {
+          actor_person_id: number | null
+          application_id: number
+          created_at: string
+          detail: string | null
+          id: number
+          kind: string
+        }
+        Insert: {
+          actor_person_id?: number | null
+          application_id: number
+          created_at?: string
+          detail?: string | null
+          id?: never
+          kind: string
+        }
+        Update: {
+          actor_person_id?: number | null
+          application_id?: number
+          created_at?: string
+          detail?: string | null
+          id?: never
+          kind?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruit_events_actor_person_id_fkey"
+            columns: ["actor_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_events_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "recruit_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruit_messages: {
+        Row: {
+          application_id: number
+          attachments: Json
+          author_discord_id: string | null
+          author_name: string
+          body: string
+          discord_message_id: string
+          id: number
+          in_officer_thread: boolean
+          sent_at: string
+        }
+        Insert: {
+          application_id: number
+          attachments?: Json
+          author_discord_id?: string | null
+          author_name: string
+          body?: string
+          discord_message_id: string
+          id?: never
+          in_officer_thread?: boolean
+          sent_at: string
+        }
+        Update: {
+          application_id?: number
+          attachments?: Json
+          author_discord_id?: string | null
+          author_name?: string
+          body?: string
+          discord_message_id?: string
+          id?: never
+          in_officer_thread?: boolean
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruit_messages_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "recruit_applications"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruit_notes: {
+        Row: {
+          application_id: number
+          author_person_id: number | null
+          body: string
+          created_at: string
+          id: number
+          source: string
+        }
+        Insert: {
+          application_id: number
+          author_person_id?: number | null
+          body: string
+          created_at?: string
+          id?: never
+          source: string
+        }
+        Update: {
+          application_id?: number
+          author_person_id?: number | null
+          body?: string
+          created_at?: string
+          id?: never
+          source?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruit_notes_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "recruit_applications"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "recruit_notes_author_person_id_fkey"
+            columns: ["author_person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      recruit_reminders_sent: {
+        Row: {
+          application_id: number
+          due_for: string
+          id: number
+          reminder: string
+          sent_at: string
+        }
+        Insert: {
+          application_id: number
+          due_for: string
+          id?: never
+          reminder: string
+          sent_at?: string
+        }
+        Update: {
+          application_id?: number
+          due_for?: string
+          id?: never
+          reminder?: string
+          sent_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "recruit_reminders_sent_application_id_fkey"
+            columns: ["application_id"]
+            isOneToOne: false
+            referencedRelation: "recruit_applications"
+            referencedColumns: ["id"]
           },
         ]
       }
@@ -2459,14 +3813,221 @@ export type Database = {
           },
         ]
       }
+      season_crests: {
+        Row: {
+          capped: boolean
+          caps_lifted_on: string | null
+          currency_id: number | null
+          first_week: string | null
+          name: string
+          season: string
+          statistic_id: number | null
+          track: string
+          uncapped_sources: string[]
+          weekly_increase: number | null
+        }
+        Insert: {
+          capped: boolean
+          caps_lifted_on?: string | null
+          currency_id?: number | null
+          first_week?: string | null
+          name: string
+          season: string
+          statistic_id?: number | null
+          track: string
+          uncapped_sources?: string[]
+          weekly_increase?: number | null
+        }
+        Update: {
+          capped?: boolean
+          caps_lifted_on?: string | null
+          currency_id?: number | null
+          first_week?: string | null
+          name?: string
+          season?: string
+          statistic_id?: number | null
+          track?: string
+          uncapped_sources?: string[]
+          weekly_increase?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_crests_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_enchant_slots: {
+        Row: {
+          counts_from: string | null
+          season: string
+          slot: string
+        }
+        Insert: {
+          counts_from?: string | null
+          season: string
+          slot: string
+        }
+        Update: {
+          counts_from?: string | null
+          season?: string
+          slot?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_enchant_slots_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_enchants: {
+        Row: {
+          enchantment_id: number
+          name: string
+          season: string
+          slot: string
+          tertiary: boolean
+          top_rank: boolean
+        }
+        Insert: {
+          enchantment_id: number
+          name: string
+          season: string
+          slot: string
+          tertiary: boolean
+          top_rank: boolean
+        }
+        Update: {
+          enchantment_id?: number
+          name?: string
+          season?: string
+          slot?: string
+          tertiary?: boolean
+          top_rank?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_enchants_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_gems: {
+        Row: {
+          epic: boolean
+          name: string
+          season: string
+          top_rank: boolean
+          wow_item_id: number
+        }
+        Insert: {
+          epic: boolean
+          name: string
+          season: string
+          top_rank: boolean
+          wow_item_id: number
+        }
+        Update: {
+          epic?: boolean
+          name?: string
+          season?: string
+          top_rank?: boolean
+          wow_item_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_gems_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_mplus_dungeons: {
+        Row: {
+          dungeon_id: number
+          season: string
+        }
+        Insert: {
+          dungeon_id: number
+          season: string
+        }
+        Update: {
+          dungeon_id?: number
+          season?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_mplus_dungeons_dungeon_id_fkey"
+            columns: ["dungeon_id"]
+            isOneToOne: false
+            referencedRelation: "mplus_dungeons"
+            referencedColumns: ["dungeon_id"]
+          },
+          {
+            foreignKeyName: "season_mplus_dungeons_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_raid_bosses: {
+        Row: {
+          encounter_id: number
+          instance_id: number
+          name: string
+          season: string
+          sort_order: number
+        }
+        Insert: {
+          encounter_id: number
+          instance_id: number
+          name: string
+          season: string
+          sort_order: number
+        }
+        Update: {
+          encounter_id?: number
+          instance_id?: number
+          name?: string
+          season?: string
+          sort_order?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_raid_bosses_season_instance_id_fkey"
+            columns: ["season", "instance_id"]
+            isOneToOne: false
+            referencedRelation: "season_vault_raids"
+            referencedColumns: ["season", "instance_id"]
+          },
+        ]
+      }
       season_signups: {
         Row: {
           approved_player_id: number | null
           auth_user_id: string | null
+          character_id: number | null
           class_spec_id: number | null
           id: number
+          is_backup_healer: boolean
+          is_backup_tank: boolean
+          is_trial: boolean | null
           main_swap: boolean
           off_specs: string | null
+          person_id: number | null
           player_note: string | null
           reviewed_at: string | null
           reviewed_by: number | null
@@ -2483,10 +4044,15 @@ export type Database = {
         Insert: {
           approved_player_id?: number | null
           auth_user_id?: string | null
+          character_id?: number | null
           class_spec_id?: number | null
           id?: number
+          is_backup_healer?: boolean
+          is_backup_tank?: boolean
+          is_trial?: boolean | null
           main_swap?: boolean
           off_specs?: string | null
+          person_id?: number | null
           player_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: number | null
@@ -2503,10 +4069,15 @@ export type Database = {
         Update: {
           approved_player_id?: number | null
           auth_user_id?: string | null
+          character_id?: number | null
           class_spec_id?: number | null
           id?: number
+          is_backup_healer?: boolean
+          is_backup_tank?: boolean
+          is_trial?: boolean | null
           main_swap?: boolean
           off_specs?: string | null
+          person_id?: number | null
           player_note?: string | null
           reviewed_at?: string | null
           reviewed_by?: number | null
@@ -2541,6 +4112,20 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "rnlsi"
             referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "season_signups_character_id_fkey"
+            columns: ["character_id"]
+            isOneToOne: false
+            referencedRelation: "characters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "season_signups_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "season_signups_reviewed_by_fkey"
@@ -2608,33 +4193,169 @@ export type Database = {
           },
         ]
       }
+      season_track_steps: {
+        Row: {
+          item_level: number
+          rank: number
+          season: string
+          track: string
+        }
+        Insert: {
+          item_level: number
+          rank: number
+          season: string
+          track: string
+        }
+        Update: {
+          item_level?: number
+          rank?: number
+          season?: string
+          track?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_track_steps_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_vault_raids: {
+        Row: {
+          instance_id: number
+          name: string
+          season: string
+        }
+        Insert: {
+          instance_id: number
+          name: string
+          season: string
+        }
+        Update: {
+          instance_id?: number
+          name?: string
+          season?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_vault_raids_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      season_vault_rewards: {
+        Row: {
+          difficulty: string | null
+          encounter_id: number | null
+          from_level: number | null
+          rank: number
+          season: string
+          track: string
+          vault_row: string
+        }
+        Insert: {
+          difficulty?: string | null
+          encounter_id?: number | null
+          from_level?: number | null
+          rank: number
+          season: string
+          track: string
+          vault_row: string
+        }
+        Update: {
+          difficulty?: string | null
+          encounter_id?: number | null
+          from_level?: number | null
+          rank?: number
+          season?: string
+          track?: string
+          vault_row?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_vault_rewards_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "season_vault_rewards_season_track_rank_fkey"
+            columns: ["season", "track", "rank"]
+            isOneToOne: false
+            referencedRelation: "season_track_steps"
+            referencedColumns: ["season", "track", "rank"]
+          },
+        ]
+      }
+      season_vault_slots: {
+        Row: {
+          needs: number
+          season: string
+          slot: number
+          vault_row: string
+        }
+        Insert: {
+          needs: number
+          season: string
+          slot: number
+          vault_row: string
+        }
+        Update: {
+          needs?: number
+          season?: string
+          slot?: number
+          vault_row?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "season_vault_slots_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
       seasons: {
         Row: {
           code: string
           created_at: string
           display_name: string
           ends_at: string | null
-          starts_at: string
+          expansion: string | null
+          position: number
+          starts_at: string | null
         }
         Insert: {
           code: string
           created_at?: string
           display_name: string
           ends_at?: string | null
-          starts_at: string
+          expansion?: string | null
+          position?: number
+          starts_at?: string | null
         }
         Update: {
           code?: string
           created_at?: string
           display_name?: string
           ends_at?: string | null
-          starts_at?: string
+          expansion?: string | null
+          position?: number
+          starts_at?: string | null
         }
         Relationships: []
       }
       self_received_requests: {
         Row: {
           id: number
+          myth_top: boolean
           note: string | null
           officer_notes: string | null
           player_id: number | null
@@ -2649,6 +4370,7 @@ export type Database = {
         }
         Insert: {
           id?: number
+          myth_top?: boolean
           note?: string | null
           officer_notes?: string | null
           player_id?: number | null
@@ -2663,6 +4385,7 @@ export type Database = {
         }
         Update: {
           id?: number
+          myth_top?: boolean
           note?: string | null
           officer_notes?: string | null
           player_id?: number | null
@@ -2713,41 +4436,94 @@ export type Database = {
           },
         ]
       }
+      signup_item_preferences: {
+        Row: {
+          created_at: string
+          id: number
+          item_id: number
+          note: string | null
+          signup_id: number
+          slot: string | null
+          status: string
+          synced_bis: boolean
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string
+          id?: number
+          item_id: number
+          note?: string | null
+          signup_id: number
+          slot?: string | null
+          status: string
+          synced_bis?: boolean
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string
+          id?: number
+          item_id?: number
+          note?: string | null
+          signup_id?: number
+          slot?: string | null
+          status?: string
+          synced_bis?: boolean
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "signup_item_preferences_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "signup_item_preferences_signup_id_fkey"
+            columns: ["signup_id"]
+            isOneToOne: false
+            referencedRelation: "incoming_roster"
+            referencedColumns: ["signup_id"]
+          },
+          {
+            foreignKeyName: "signup_item_preferences_signup_id_fkey"
+            columns: ["signup_id"]
+            isOneToOne: false
+            referencedRelation: "pending_roster"
+            referencedColumns: ["signup_id"]
+          },
+          {
+            foreignKeyName: "signup_item_preferences_signup_id_fkey"
+            columns: ["signup_id"]
+            isOneToOne: false
+            referencedRelation: "season_signups"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       site_settings: {
         Row: {
-          boe_member_rate_pct: number
-          boe_payout_floor: number
-          boe_payout_pivot: number
           gear_sync_last_cron_run: Json | null
           gear_sync_last_officer_run: Json | null
           guild_creation_open: boolean
-          guild_officer_bios: Json
           id: number
           maintenance_message: string | null
           maintenance_mode: boolean
           updated_at: string
         }
         Insert: {
-          boe_member_rate_pct?: number
-          boe_payout_floor?: number
-          boe_payout_pivot?: number
           gear_sync_last_cron_run?: Json | null
           gear_sync_last_officer_run?: Json | null
           guild_creation_open?: boolean
-          guild_officer_bios?: Json
           id?: number
           maintenance_message?: string | null
           maintenance_mode?: boolean
           updated_at?: string
         }
         Update: {
-          boe_member_rate_pct?: number
-          boe_payout_floor?: number
-          boe_payout_pivot?: number
           gear_sync_last_cron_run?: Json | null
           gear_sync_last_officer_run?: Json | null
           guild_creation_open?: boolean
-          guild_officer_bios?: Json
           id?: number
           maintenance_message?: string | null
           maintenance_mode?: boolean
@@ -2823,14 +4599,329 @@ export type Database = {
           },
         ]
       }
+      sync_devices: {
+        Row: {
+          id: number
+          key_hash: string
+          last_used_at: string | null
+          linked_at: string
+          name: string
+          person_id: number
+          system: string
+          unlinked_at: string | null
+        }
+        Insert: {
+          id?: never
+          key_hash: string
+          last_used_at?: string | null
+          linked_at?: string
+          name: string
+          person_id: number
+          system: string
+          unlinked_at?: string | null
+        }
+        Update: {
+          id?: never
+          key_hash?: string
+          last_used_at?: string | null
+          linked_at?: string
+          name?: string
+          person_id?: number
+          system?: string
+          unlinked_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_devices_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sync_link_codes: {
+        Row: {
+          challenge: string
+          code_hash: string
+          created_at: string
+          device_name: string
+          device_system: string
+          expires_at: string
+          person_id: number
+          used_at: string | null
+        }
+        Insert: {
+          challenge: string
+          code_hash: string
+          created_at?: string
+          device_name: string
+          device_system: string
+          expires_at: string
+          person_id: number
+          used_at?: string | null
+        }
+        Update: {
+          challenge?: string
+          code_hash?: string
+          created_at?: string
+          device_name?: string
+          device_system?: string
+          expires_at?: string
+          person_id?: number
+          used_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sync_link_codes_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_application_questions: {
+        Row: {
+          answer_type: string
+          choices: string[]
+          id: number
+          label: string
+          max_length: number | null
+          prompt: string
+          required: boolean
+          sort_order: number
+          team_id: number
+        }
+        Insert: {
+          answer_type: string
+          choices?: string[]
+          id?: never
+          label: string
+          max_length?: number | null
+          prompt: string
+          required?: boolean
+          sort_order: number
+          team_id: number
+        }
+        Update: {
+          answer_type?: string
+          choices?: string[]
+          id?: never
+          label?: string
+          max_length?: number | null
+          prompt?: string
+          required?: boolean
+          sort_order?: number
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_application_questions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_recruiting"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      team_application_starters: {
+        Row: {
+          is_on: boolean
+          prompt: string | null
+          required: boolean
+          starter_key: string
+          team_id: number
+        }
+        Insert: {
+          is_on: boolean
+          prompt?: string | null
+          required: boolean
+          starter_key: string
+          team_id: number
+        }
+        Update: {
+          is_on?: boolean
+          prompt?: string | null
+          required?: boolean
+          starter_key?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_application_starters_starter_key_fkey"
+            columns: ["starter_key"]
+            isOneToOne: false
+            referencedRelation: "application_starter_questions"
+            referencedColumns: ["key"]
+          },
+          {
+            foreignKeyName: "team_application_starters_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_recruiting"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      team_attendance_posts: {
+        Row: {
+          channel_id: string
+          content_key: string
+          message_id: string
+          posted_at: string
+          raid_date: string
+          team_id: number
+        }
+        Insert: {
+          channel_id: string
+          content_key: string
+          message_id: string
+          posted_at?: string
+          raid_date: string
+          team_id: number
+        }
+        Update: {
+          channel_id?: string
+          content_key?: string
+          message_id?: string
+          posted_at?: string
+          raid_date?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_attendance_posts_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_attendance_shares: {
+        Row: {
+          effective_from: string
+          share: number
+          status: string
+          team_id: number
+        }
+        Insert: {
+          effective_from: string
+          share: number
+          status: string
+          team_id: number
+        }
+        Update: {
+          effective_from?: string
+          share?: number
+          status?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_attendance_shares_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_boss_order: {
+        Row: {
+          encounter_id: number
+          position: number
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          encounter_id: number
+          position: number
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          encounter_id?: number
+          position?: number
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_boss_order_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "raid_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_boss_order_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_boss_role_targets: {
+        Row: {
+          encounter_id: number
+          healers: number | null
+          melee: number | null
+          ranged: number | null
+          tanks: number | null
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          encounter_id: number
+          healers?: number | null
+          melee?: number | null
+          ranged?: number | null
+          tanks?: number | null
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          encounter_id?: number
+          healers?: number | null
+          melee?: number | null
+          ranged?: number | null
+          tanks?: number | null
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_boss_role_targets_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "raid_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_boss_role_targets_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_discord_config: {
         Row: {
+          after_raid: string
           apps_script_url: string | null
           attendance_channel_id: string | null
           created_at: string
           guild_id: string
           mplus_ping_role_id: string | null
-          officer_channel_id: string
+          officer_channel_id: string | null
+          old_bot: boolean
+          quiet_hours_end: string | null
+          quiet_hours_start: string | null
+          quiet_hours_timezone: string | null
           roster_ping_role_id: string | null
           roster_script_url: string | null
           rsvp_ping_role_id: string | null
@@ -2839,12 +4930,17 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          after_raid?: string
           apps_script_url?: string | null
           attendance_channel_id?: string | null
           created_at?: string
           guild_id: string
           mplus_ping_role_id?: string | null
-          officer_channel_id: string
+          officer_channel_id?: string | null
+          old_bot?: boolean
+          quiet_hours_end?: string | null
+          quiet_hours_start?: string | null
+          quiet_hours_timezone?: string | null
           roster_ping_role_id?: string | null
           roster_script_url?: string | null
           rsvp_ping_role_id?: string | null
@@ -2853,12 +4949,17 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          after_raid?: string
           apps_script_url?: string | null
           attendance_channel_id?: string | null
           created_at?: string
           guild_id?: string
           mplus_ping_role_id?: string | null
-          officer_channel_id?: string
+          officer_channel_id?: string | null
+          old_bot?: boolean
+          quiet_hours_end?: string | null
+          quiet_hours_start?: string | null
+          quiet_hours_timezone?: string | null
           roster_ping_role_id?: string | null
           roster_script_url?: string | null
           rsvp_ping_role_id?: string | null
@@ -2873,6 +4974,109 @@ export type Database = {
             isOneToOne: true
             referencedRelation: "teams"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_discord_posts: {
+        Row: {
+          channel_id: string | null
+          kind: string
+          last_posted_at: string | null
+          ping_role_id: string | null
+          post_time: string | null
+          post_timezone: string | null
+          post_weekday: number | null
+          rsvp_hours: number | null
+          rsvp_time: string | null
+          rsvp_timezone: string | null
+          rsvp_when: string | null
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          channel_id?: string | null
+          kind: string
+          last_posted_at?: string | null
+          ping_role_id?: string | null
+          post_time?: string | null
+          post_timezone?: string | null
+          post_weekday?: number | null
+          rsvp_hours?: number | null
+          rsvp_time?: string | null
+          rsvp_timezone?: string | null
+          rsvp_when?: string | null
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string | null
+          kind?: string
+          last_posted_at?: string | null
+          ping_role_id?: string | null
+          post_time?: string | null
+          post_timezone?: string | null
+          post_weekday?: number | null
+          rsvp_hours?: number | null
+          rsvp_time?: string | null
+          rsvp_timezone?: string | null
+          rsvp_when?: string | null
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_discord_posts_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_discord_config"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      team_discord_signup_sheets: {
+        Row: {
+          channel_id: string
+          created_at: string
+          hours_before: number | null
+          id: number
+          keep_raids_posted: number | null
+          last_posted_at: string | null
+          ping_role_id: string | null
+          raid_days: number[]
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          channel_id: string
+          created_at?: string
+          hours_before?: number | null
+          id?: never
+          keep_raids_posted?: number | null
+          last_posted_at?: string | null
+          ping_role_id?: string | null
+          raid_days: number[]
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string
+          created_at?: string
+          hours_before?: number | null
+          id?: never
+          keep_raids_posted?: number | null
+          last_posted_at?: string | null
+          ping_role_id?: string | null
+          raid_days?: number[]
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_discord_signup_sheets_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_discord_config"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -2903,6 +5107,102 @@ export type Database = {
             foreignKeyName: "team_invite_links_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_leave: {
+        Row: {
+          ends_on: string | null
+          id: number
+          reason: string
+          set_by: number | null
+          starts_on: string
+          team_id: number
+          team_member_id: number
+          updated_at: string
+        }
+        Insert: {
+          ends_on?: string | null
+          id?: never
+          reason: string
+          set_by?: number | null
+          starts_on: string
+          team_id: number
+          team_member_id: number
+          updated_at?: string
+        }
+        Update: {
+          ends_on?: string | null
+          id?: never
+          reason?: string
+          set_by?: number | null
+          starts_on?: string
+          team_id?: number
+          team_member_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_leave_set_by_fkey"
+            columns: ["set_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_leave_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_leave_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: true
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_lineup_posts: {
+        Row: {
+          channel_id: string | null
+          content_key: string
+          covers_until: string | null
+          finished_at: string | null
+          message_id: string | null
+          posted_at: string
+          team_id: number
+          week_of: string
+        }
+        Insert: {
+          channel_id?: string | null
+          content_key: string
+          covers_until?: string | null
+          finished_at?: string | null
+          message_id?: string | null
+          posted_at?: string
+          team_id: number
+          week_of: string
+        }
+        Update: {
+          channel_id?: string | null
+          content_key?: string
+          covers_until?: string | null
+          finished_at?: string | null
+          message_id?: string | null
+          posted_at?: string
+          team_id?: number
+          week_of?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_lineup_posts_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
             referencedRelation: "teams"
             referencedColumns: ["id"]
           },
@@ -2945,6 +5245,7 @@ export type Database = {
           id: number
           name_realm: string | null
           person_id: number
+          rank: string
           role: string
           team_id: number
           updated_at: string | null
@@ -2956,6 +5257,7 @@ export type Database = {
           id?: number
           name_realm?: string | null
           person_id: number
+          rank: string
           role: string
           team_id: number
           updated_at?: string | null
@@ -2967,6 +5269,7 @@ export type Database = {
           id?: number
           name_realm?: string | null
           person_id?: number
+          rank?: string
           role?: string
           team_id?: number
           updated_at?: string | null
@@ -2985,6 +5288,72 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "teams"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_raid_fights: {
+        Row: {
+          boss_percentage: number | null
+          created_at: string
+          difficulty: string
+          encounter_id: number
+          ended_at: string
+          fight_id: number
+          fight_percentage: number | null
+          kill: boolean
+          last_phase: number | null
+          last_phase_is_intermission: boolean | null
+          report_code: string
+          started_at: string
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          boss_percentage?: number | null
+          created_at?: string
+          difficulty: string
+          encounter_id: number
+          ended_at: string
+          fight_id: number
+          fight_percentage?: number | null
+          kill: boolean
+          last_phase?: number | null
+          last_phase_is_intermission?: boolean | null
+          report_code: string
+          started_at: string
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          boss_percentage?: number | null
+          created_at?: string
+          difficulty?: string
+          encounter_id?: number
+          ended_at?: string
+          fight_id?: number
+          fight_percentage?: number | null
+          kill?: boolean
+          last_phase?: number | null
+          last_phase_is_intermission?: boolean | null
+          report_code?: string
+          started_at?: string
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_raid_fights_encounter_id_fkey"
+            columns: ["encounter_id"]
+            isOneToOne: false
+            referencedRelation: "raid_encounters"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_raid_fights_team_id_report_code_fkey"
+            columns: ["team_id", "report_code"]
+            isOneToOne: false
+            referencedRelation: "team_raid_reports"
+            referencedColumns: ["team_id", "report_code"]
           },
         ]
       }
@@ -3029,6 +5398,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "raid_encounters"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_raid_kills_report_fkey"
+            columns: ["team_id", "report_code"]
+            isOneToOne: false
+            referencedRelation: "team_raid_reports"
+            referencedColumns: ["team_id", "report_code"]
           },
           {
             foreignKeyName: "team_raid_kills_team_id_fkey"
@@ -3115,6 +5491,7 @@ export type Database = {
           kind_override: string | null
           kind_override_at: string | null
           kind_override_by: number | null
+          missing_since: string | null
           raid_date: string
           report_code: string
           started_at: string
@@ -3132,6 +5509,7 @@ export type Database = {
           kind_override?: string | null
           kind_override_at?: string | null
           kind_override_by?: number | null
+          missing_since?: string | null
           raid_date: string
           report_code: string
           started_at: string
@@ -3149,6 +5527,7 @@ export type Database = {
           kind_override?: string | null
           kind_override_at?: string | null
           kind_override_by?: number | null
+          missing_since?: string | null
           raid_date?: string
           report_code?: string
           started_at?: string
@@ -3171,6 +5550,259 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "teams"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_raider_order: {
+        Row: {
+          player_id: number
+          position: number
+          role: string
+          team_id: number
+          updated_at: string
+        }
+        Insert: {
+          player_id: number
+          position: number
+          role: string
+          team_id: number
+          updated_at?: string
+        }
+        Update: {
+          player_id?: number
+          position?: number
+          role?: string
+          team_id?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_raider_order_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "players"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_raider_order_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "priority_order_gaps"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "team_raider_order_player_id_fkey"
+            columns: ["player_id"]
+            isOneToOne: false
+            referencedRelation: "rnlsi"
+            referencedColumns: ["player_id"]
+          },
+          {
+            foreignKeyName: "team_raider_order_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_rank_permissions: {
+        Row: {
+          permission: string
+          rank: string
+          scope: string
+          team_id: number
+        }
+        Insert: {
+          permission: string
+          rank: string
+          scope?: string
+          team_id: number
+        }
+        Update: {
+          permission?: string
+          rank?: string
+          scope?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_rank_permissions_permission_scope_fkey"
+            columns: ["permission", "scope"]
+            isOneToOne: false
+            referencedRelation: "rank_permissions"
+            referencedColumns: ["permission", "scope"]
+          },
+          {
+            foreignKeyName: "team_rank_permissions_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_recruiting: {
+        Row: {
+          about: string | null
+          add_to_server: boolean
+          alts_expected: number | null
+          attendance_percent: number | null
+          close_no_reply_after_hours: number | null
+          delete_closed_after_hours: number | null
+          discord_mode: string
+          dm_reply_after_minutes: number | null
+          exceptional_line: string
+          exceptional_line_on: boolean
+          extra_night: string
+          join_method: string
+          listed_on_guild_page: boolean
+          logs_required: boolean
+          min_item_level: number | null
+          officer_thread_with_ticket: boolean
+          other_requirements: string | null
+          ping_officers_after_hours: number | null
+          ping_owner_after_hours: number | null
+          ptr_testing: string
+          raid_languages: string[]
+          remind_after_hours: number | null
+          schedule_note: string | null
+          split_runs: string
+          taking_applications: boolean
+          team_id: number
+          ticket_category_id: string | null
+          ticket_link: string | null
+          trial_days: number
+          trial_end_notice_hours: number | null
+          updated_at: string
+          visible_to_guild_admins: boolean
+          visible_to_role_ids: string[]
+          visible_to_team_assistants: boolean
+          visible_to_team_officers: boolean
+        }
+        Insert: {
+          about?: string | null
+          add_to_server?: boolean
+          alts_expected?: number | null
+          attendance_percent?: number | null
+          close_no_reply_after_hours?: number | null
+          delete_closed_after_hours?: number | null
+          discord_mode?: string
+          dm_reply_after_minutes?: number | null
+          exceptional_line?: string
+          exceptional_line_on?: boolean
+          extra_night?: string
+          join_method?: string
+          listed_on_guild_page?: boolean
+          logs_required?: boolean
+          min_item_level?: number | null
+          officer_thread_with_ticket?: boolean
+          other_requirements?: string | null
+          ping_officers_after_hours?: number | null
+          ping_owner_after_hours?: number | null
+          ptr_testing?: string
+          raid_languages?: string[]
+          remind_after_hours?: number | null
+          schedule_note?: string | null
+          split_runs?: string
+          taking_applications?: boolean
+          team_id: number
+          ticket_category_id?: string | null
+          ticket_link?: string | null
+          trial_days?: number
+          trial_end_notice_hours?: number | null
+          updated_at?: string
+          visible_to_guild_admins?: boolean
+          visible_to_role_ids?: string[]
+          visible_to_team_assistants?: boolean
+          visible_to_team_officers?: boolean
+        }
+        Update: {
+          about?: string | null
+          add_to_server?: boolean
+          alts_expected?: number | null
+          attendance_percent?: number | null
+          close_no_reply_after_hours?: number | null
+          delete_closed_after_hours?: number | null
+          discord_mode?: string
+          dm_reply_after_minutes?: number | null
+          exceptional_line?: string
+          exceptional_line_on?: boolean
+          extra_night?: string
+          join_method?: string
+          listed_on_guild_page?: boolean
+          logs_required?: boolean
+          min_item_level?: number | null
+          officer_thread_with_ticket?: boolean
+          other_requirements?: string | null
+          ping_officers_after_hours?: number | null
+          ping_owner_after_hours?: number | null
+          ptr_testing?: string
+          raid_languages?: string[]
+          remind_after_hours?: number | null
+          schedule_note?: string | null
+          split_runs?: string
+          taking_applications?: boolean
+          team_id?: number
+          ticket_category_id?: string | null
+          ticket_link?: string | null
+          trial_days?: number
+          trial_end_notice_hours?: number | null
+          updated_at?: string
+          visible_to_guild_admins?: boolean
+          visible_to_role_ids?: string[]
+          visible_to_team_assistants?: boolean
+          visible_to_team_officers?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_recruiting_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      team_recruiting_spots: {
+        Row: {
+          class_spec_id: number | null
+          id: number
+          priority: string
+          role: string
+          sort_order: number
+          team_id: number
+        }
+        Insert: {
+          class_spec_id?: number | null
+          id?: never
+          priority: string
+          role: string
+          sort_order: number
+          team_id: number
+        }
+        Update: {
+          class_spec_id?: number | null
+          id?: never
+          priority?: string
+          role?: string
+          sort_order?: number
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_recruiting_spots_class_spec_id_fkey"
+            columns: ["class_spec_id"]
+            isOneToOne: false
+            referencedRelation: "classes_specs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_recruiting_spots_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_recruiting"
+            referencedColumns: ["team_id"]
           },
         ]
       }
@@ -3244,16 +5876,19 @@ export type Database = {
       }
       team_settings: {
         Row: {
+          attendance_sync_last_run: Json | null
           config: Json
           team_id: number
           updated_at: string | null
         }
         Insert: {
+          attendance_sync_last_run?: Json | null
           config?: Json
           team_id: number
           updated_at?: string | null
         }
         Update: {
+          attendance_sync_last_run?: Json | null
           config?: Json
           team_id?: number
           updated_at?: string | null
@@ -3268,29 +5903,113 @@ export type Database = {
           },
         ]
       }
+      team_viserio_keys: {
+        Row: {
+          added_at: string
+          added_by: number | null
+          blocked_until: string | null
+          group_id: string
+          group_name: string
+          key_hint: string
+          key_secret_id: string
+          last_error: string | null
+          last_error_at: string | null
+          last_sent_at: string | null
+          lineup_setups: string
+          send_claim: string | null
+          sending_until: string | null
+          team_id: number
+        }
+        Insert: {
+          added_at?: string
+          added_by?: number | null
+          blocked_until?: string | null
+          group_id: string
+          group_name: string
+          key_hint: string
+          key_secret_id: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_sent_at?: string | null
+          lineup_setups?: string
+          send_claim?: string | null
+          sending_until?: string | null
+          team_id: number
+        }
+        Update: {
+          added_at?: string
+          added_by?: number | null
+          blocked_until?: string | null
+          group_id?: string
+          group_name?: string
+          key_hint?: string
+          key_secret_id?: string
+          last_error?: string | null
+          last_error_at?: string | null
+          last_sent_at?: string | null
+          lineup_setups?: string
+          send_claim?: string | null
+          sending_until?: string | null
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_viserio_keys_added_by_fkey"
+            columns: ["added_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_viserio_keys_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: true
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       teams: {
         Row: {
           archived_at: string | null
+          game: string
           guild_id: number
           id: number
+          ingame_guild_name: string | null
           name: string
+          open_roster: boolean
+          ruleset: string | null
           slug: string
+          team_plan: boolean
+          unlisted: boolean
           wcl_guild_id: number | null
         }
         Insert: {
           archived_at?: string | null
+          game?: string
           guild_id: number
           id?: number
+          ingame_guild_name?: string | null
           name: string
+          open_roster?: boolean
+          ruleset?: string | null
           slug?: string
+          team_plan?: boolean
+          unlisted?: boolean
           wcl_guild_id?: number | null
         }
         Update: {
           archived_at?: string | null
+          game?: string
           guild_id?: number
           id?: number
+          ingame_guild_name?: string | null
           name?: string
+          open_roster?: boolean
+          ruleset?: string | null
           slug?: string
+          team_plan?: boolean
+          unlisted?: boolean
           wcl_guild_id?: number | null
         }
         Relationships: [
@@ -3384,6 +6103,177 @@ export type Database = {
           },
         ]
       }
+      viserio_lineup_setups: {
+        Row: {
+          fetched_at: string
+          setup_id: string
+          team_id: number
+        }
+        Insert: {
+          fetched_at?: string
+          setup_id: string
+          team_id: number
+        }
+        Update: {
+          fetched_at?: string
+          setup_id?: string
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_lineup_setups_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      viserio_member_links: {
+        Row: {
+          fetched_at: string
+          matched_by: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string
+          viserio_name: string
+        }
+        Insert: {
+          fetched_at?: string
+          matched_by: string
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string
+          viserio_name: string
+        }
+        Update: {
+          fetched_at?: string
+          matched_by?: string
+          team_id?: number
+          team_member_id?: number
+          viserio_member_id?: string
+          viserio_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_member_links_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
+          },
+          {
+            foreignKeyName: "viserio_member_links_team_member_id_fkey"
+            columns: ["team_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      viserio_roster_queue: {
+        Row: {
+          fetched_at: string | null
+          queued_at: string
+          removed_characters: string[] | null
+          team_id: number
+          team_member_id: number
+          viserio_member_id: string | null
+        }
+        Insert: {
+          fetched_at?: string | null
+          queued_at?: string
+          removed_characters?: string[] | null
+          team_id: number
+          team_member_id: number
+          viserio_member_id?: string | null
+        }
+        Update: {
+          fetched_at?: string | null
+          queued_at?: string
+          removed_characters?: string[] | null
+          team_id?: number
+          team_member_id?: number
+          viserio_member_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "viserio_roster_queue_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "team_viserio_keys"
+            referencedColumns: ["team_id"]
+          },
+        ]
+      }
+      welcome_back: {
+        Row: {
+          guild_id: number
+          marked_at: string
+          marked_by: number | null
+          officer_record: boolean
+          person_id: number
+          watch_note: string | null
+          welcome_back: boolean
+          welcomed_at: string | null
+          welcomed_by: number | null
+          why_not: string
+        }
+        Insert: {
+          guild_id: number
+          marked_at?: string
+          marked_by?: number | null
+          officer_record?: boolean
+          person_id: number
+          watch_note?: string | null
+          welcome_back: boolean
+          welcomed_at?: string | null
+          welcomed_by?: number | null
+          why_not: string
+        }
+        Update: {
+          guild_id?: number
+          marked_at?: string
+          marked_by?: number | null
+          officer_record?: boolean
+          person_id?: number
+          watch_note?: string | null
+          welcome_back?: boolean
+          welcomed_at?: string | null
+          welcomed_by?: number | null
+          why_not?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "welcome_back_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_marked_by_fkey"
+            columns: ["marked_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_person_id_fkey"
+            columns: ["person_id"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "welcome_back_welcomed_by_fkey"
+            columns: ["welcomed_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       bis_demand_vs_awards: {
@@ -3463,6 +6353,7 @@ export type Database = {
           signup_id: number | null
           signup_name_realm: string | null
           spec: string | null
+          status: string | null
           swap_from_name_realm: string | null
           team_id: number | null
         }
@@ -3905,6 +6796,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "team_raid_kills_report_fkey"
+            columns: ["team_id", "report_code"]
+            isOneToOne: false
+            referencedRelation: "team_raid_reports"
+            referencedColumns: ["team_id", "report_code"]
+          },
+          {
             foreignKeyName: "team_raid_kills_team_id_fkey"
             columns: ["team_id"]
             isOneToOne: false
@@ -3915,6 +6813,26 @@ export type Database = {
       }
     }
     Functions: {
+      add_mplus_member: {
+        Args: { p_group_id: number; p_player_id: number; p_role: string }
+        Returns: undefined
+      }
+      add_own_character: {
+        Args: {
+          p_character_id: number
+          p_class_spec_id: number
+          p_team_id: number
+        }
+        Returns: number
+      }
+      add_recruit: {
+        Args: { p_discord_id: string; p_name_realm: string; p_team_id: number }
+        Returns: number
+      }
+      add_recruit_note: {
+        Args: { p_application_id: number; p_body: string }
+        Returns: number
+      }
       add_signup_to_roster: {
         Args: {
           p_archive_player_id?: number
@@ -3926,19 +6844,24 @@ export type Database = {
         Returns: number
       }
       admin_create_team: {
-        Args: { p_name: string; p_slug: string }
+        Args: { p_guild_id?: number; p_name: string; p_slug: string }
         Returns: number
       }
       admin_grant: {
-        Args: { p_discord_id: string; p_grant_type: string; p_label: string }
+        Args: {
+          p_discord_id: string
+          p_grant_type: string
+          p_guild_id: number
+          p_label: string
+        }
         Returns: number
       }
       admin_grant_boe_manager: {
-        Args: { p_discord_id: string }
+        Args: { p_discord_id: string; p_guild_id?: number }
         Returns: number
       }
       admin_grant_guild_officer: {
-        Args: { p_discord_id: string }
+        Args: { p_discord_id: string; p_guild_id?: number }
         Returns: number
       }
       admin_grant_site_admin: {
@@ -3955,6 +6878,7 @@ export type Database = {
           auth_user_id: string
           discord_id: string
           display_name: string
+          guild_id: number
           id: number
         }[]
       }
@@ -3964,6 +6888,7 @@ export type Database = {
           auth_user_id: string
           discord_id: string
           display_name: string
+          guild_id: number
           id: number
         }[]
       }
@@ -3973,6 +6898,7 @@ export type Database = {
           auth_user_id: string
           discord_id: string
           display_name: string
+          guild_id: number
           id: number
         }[]
       }
@@ -3982,19 +6908,25 @@ export type Database = {
           auth_user_id: string
           discord_id: string
           display_name: string
+          guild_id: number
           id: number
         }[]
       }
       admin_revoke: {
-        Args: { p_discord_id: string; p_grant_type: string; p_label: string }
+        Args: {
+          p_discord_id: string
+          p_grant_type: string
+          p_guild_id: number
+          p_label: string
+        }
         Returns: undefined
       }
       admin_revoke_boe_manager: {
-        Args: { p_discord_id: string }
+        Args: { p_discord_id: string; p_guild_id?: number }
         Returns: undefined
       }
       admin_revoke_guild_officer: {
-        Args: { p_discord_id: string }
+        Args: { p_discord_id: string; p_guild_id?: number }
         Returns: undefined
       }
       admin_revoke_site_admin: {
@@ -4017,6 +6949,10 @@ export type Database = {
         Args: { p_archived: boolean; p_team_id: number }
         Returns: undefined
       }
+      admin_set_team_plan: {
+        Args: { p_on: boolean; p_team_id: number }
+        Returns: undefined
+      }
       admin_update_team: {
         Args: { p_name: string; p_slug: string; p_team_id: number }
         Returns: undefined
@@ -4028,7 +6964,12 @@ export type Database = {
           team_name: string
         }[]
       }
+      answer_mplus_request: {
+        Args: { p_accept: boolean; p_group_id: number; p_player_id: number }
+        Returns: undefined
+      }
       app_version: { Args: never; Returns: Json }
+      application_picture_team: { Args: { p_name: string }; Returns: number }
       archive_player: {
         Args: { p_detail: string; p_player_id: number; p_reason: string }
         Returns: string
@@ -4039,8 +6980,23 @@ export type Database = {
           p_reason: string
           p_team_id: number
           p_team_member_id: number
+          p_welcome_back?: boolean
+          p_why_not?: string
         }
         Returns: undefined
+      }
+      attendance_items_waiting: { Args: { p_team_id: number }; Returns: number }
+      attendance_rsvps_before_start: {
+        Args: { p_dates: string[]; p_team_id: number }
+        Returns: {
+          player_id: number
+          raid_date: string
+          status: string
+        }[]
+      }
+      attendance_share: {
+        Args: { p_raid_date: string; p_status: string; p_team_id: number }
+        Returns: number
       }
       auth_user_for_discord_id: {
         Args: { p_discord_id: string }
@@ -4097,13 +7053,80 @@ export type Database = {
         Returns: undefined
       }
       boe_revert: { Args: { p_id: number }; Returns: string }
+      bot_actor: { Args: { p_discord_id: string }; Returns: number }
+      bot_add_recruit_note: {
+        Args: {
+          p_actor_discord_id: string
+          p_application_id: number
+          p_body: string
+        }
+        Returns: number
+      }
+      bot_check: {
+        Args: { p_actor: number; p_application_id: number; p_note: boolean }
+        Returns: undefined
+      }
+      bot_close_no_reply: {
+        Args: { p_application_id: number }
+        Returns: boolean
+      }
+      bot_close_recruit: {
+        Args: {
+          p_actor_discord_id: string
+          p_application_id: number
+          p_reason: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      bot_extend_recruit_trial: {
+        Args: {
+          p_actor_discord_id: string
+          p_application_id: number
+          p_reason: string
+        }
+        Returns: string
+      }
+      bot_mark_recruit_joined: {
+        Args: { p_actor_discord_id: string; p_application_id: number }
+        Returns: undefined
+      }
+      bot_mark_recruit_not_joining: {
+        Args: {
+          p_actor_discord_id: string
+          p_application_id: number
+          p_detail: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      bot_reopen_recruit: {
+        Args: { p_actor_discord_id: string; p_application_id: number }
+        Returns: undefined
+      }
+      bot_start_recruit_trial: {
+        Args: { p_actor_discord_id: string; p_application_id: number }
+        Returns: number
+      }
       build_rclc_export: {
         Args: { p_season: string; p_team_id: number; p_track: string }
+        Returns: Json
+      }
+      build_rclc_sync_export: {
+        Args: { p_season: string; p_team_id: number }
         Returns: Json
       }
       can_settle_boe: { Args: { p_team_id: number }; Returns: boolean }
       cancel_main_swap_request: {
         Args: { p_request_id: number }
+        Returns: undefined
+      }
+      change_team_owner: {
+        Args: { p_team_id: number; p_team_member_id: number }
+        Returns: undefined
+      }
+      check_lineup_picks: {
+        Args: { p_picks: Json; p_player_ids: number[]; p_team_id: number }
         Returns: undefined
       }
       check_lineup_players: {
@@ -4127,6 +7150,18 @@ export type Database = {
           role: string
         }[]
       }
+      claim_discord_posts: {
+        Args: { p_limit?: number }
+        Returns: {
+          action: string
+          attempts: number
+          created_at: string
+          id: number
+          kind: string
+          payload: Json
+          team_id: number
+        }[]
+      }
       claim_name: {
         Args: { p_name_id: number; p_team_id: number }
         Returns: undefined
@@ -4137,10 +7172,20 @@ export type Database = {
           message_id: string
         }[]
       }
+      clear_officer_record: {
+        Args: { p_team_id: number; p_team_member_id: number }
+        Returns: undefined
+      }
+      close_recruit: {
+        Args: { p_application_id: number; p_reason: string; p_status: string }
+        Returns: undefined
+      }
       close_season: {
         Args: { p_roster_snapshot: Json; p_season: string; p_team_id: number }
         Returns: Json
       }
+      close_started_season_signups: { Args: never; Returns: number }
+      commit_attendance_scores: { Args: { p_team_id: number }; Returns: Json }
       create_guild: {
         Args: {
           p_name: string
@@ -4150,6 +7195,41 @@ export type Database = {
         }
         Returns: {
           guild_key: string
+          team_key: string
+        }[]
+      }
+      create_mplus_group: {
+        Args: {
+          p_armor_type: string
+          p_dungeon_id: number
+          p_key_max: number
+          p_key_min: number
+          p_need_dps: number
+          p_need_healer: number
+          p_need_tank: number
+          p_note: string
+          p_player_id: number
+          p_role: string
+          p_starts_at: string
+        }
+        Returns: number
+      }
+      create_own_name: {
+        Args: { p_label: string; p_team_id: number }
+        Returns: number
+      }
+      create_sync_link_code: {
+        Args: {
+          p_challenge: string
+          p_device_name: string
+          p_device_system: string
+        }
+        Returns: string
+      }
+      create_team: {
+        Args: { p_guild_id: number; p_name: string }
+        Returns: {
+          team_id: number
           team_key: string
         }[]
       }
@@ -4175,6 +7255,21 @@ export type Database = {
         Args: { p_team_id: number }
         Returns: number
       }
+      declare_season_signup: {
+        Args: {
+          p_backup_healer?: boolean
+          p_backup_tank?: boolean
+          p_character_id: number
+          p_class_spec_id: number
+          p_note?: string
+          p_off_specs?: string
+          p_season: string
+          p_team_id: number
+        }
+        Returns: number
+      }
+      delete_character_sim: { Args: { p_sim_id: number }; Returns: undefined }
+      delete_mplus_group: { Args: { p_group_id: number }; Returns: undefined }
       delete_self_received_request: {
         Args: { p_id: number }
         Returns: undefined
@@ -4191,12 +7286,41 @@ export type Database = {
         }
         Returns: number
       }
+      discord_end_leave: {
+        Args: { p_discord_id: string; p_team_id: number }
+        Returns: undefined
+      }
+      discord_set_leave: {
+        Args: {
+          p_discord_id: string
+          p_ends_on: string
+          p_reason: string
+          p_starts_on: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      discord_set_rsvp: {
+        Args: {
+          p_discord_id: string
+          p_note?: string
+          p_raid_date: string
+          p_status: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       earlier_characters: {
         Args: { p_team_id: number }
         Returns: {
           earlier_player_id: number
           player_id: number
         }[]
+      }
+      end_team_leave: { Args: { p_team_member_id: number }; Returns: undefined }
+      extend_recruit_trial: {
+        Args: { p_application_id: number; p_reason: string }
+        Returns: string
       }
       fill_raid_night: {
         Args: { p_raid_date: string; p_team_id: number }
@@ -4212,6 +7336,15 @@ export type Database = {
         Returns: number
       }
       format_boe_gold: { Args: { n: number }; Returns: string }
+      free_name_label: {
+        Args: { p_name_realm: string; p_team_id: number }
+        Returns: string
+      }
+      from_mythic_kill: {
+        Args: { l: Database["public"]["Tables"]["rclc_loot"]["Row"] }
+        Returns: boolean
+      }
+      game_part_newer: { Args: { p_new: Json; p_old: Json }; Returns: Json }
       generate_priority_order: {
         Args: {
           p_item_id: number
@@ -4233,6 +7366,8 @@ export type Database = {
         Returns: {
           class: string
           id: number
+          is_backup_healer: boolean
+          is_backup_tank: boolean
           main_swap: boolean
           off_specs: string
           player_note: string
@@ -4246,7 +7381,68 @@ export type Database = {
           swap_spec: string
         }[]
       }
+      guild_active_recruiters: {
+        Args: { p_guild_key: string }
+        Returns: {
+          code: string
+          name: string
+        }[]
+      }
       guild_creation_open: { Args: never; Returns: boolean }
+      guild_members: {
+        Args: { p_guild_id: number }
+        Returns: {
+          battletag: string
+          characters: string[]
+          discord_name: string
+          display_name: string
+          is_you: boolean
+          last_sign_in: string
+          main: string
+          person_id: number
+          rank: string
+          teams: Json
+        }[]
+      }
+      guild_person_name: {
+        Args: { p_guild_id: number; p_person_id: number }
+        Returns: string
+      }
+      guild_person_public_name: {
+        Args: { p_guild_id: number; p_person_id: number }
+        Returns: string
+      }
+      guild_recruiter_list: {
+        Args: { p_guild_id: number }
+        Returns: {
+          active: boolean
+          code: string
+          display_name: string
+          in_guild: boolean
+          person_id: number
+        }[]
+      }
+      guild_welcome_back: {
+        Args: { p_team_id: number }
+        Returns: {
+          marked_at: string
+          marked_by: string
+          name: string
+          officer_record: boolean
+          teams: string
+          watch_note: string
+          welcome_back: boolean
+          why_not: string
+        }[]
+      }
+      has_guild_permission: {
+        Args: { p_guild_id: number; p_permission: string }
+        Returns: boolean
+      }
+      has_team_permission: {
+        Args: { p_permission: string; p_team_id: number }
+        Returns: boolean
+      }
       hold_team_member: {
         Args: { p_team_member_id: number }
         Returns: undefined
@@ -4254,6 +7450,10 @@ export type Database = {
       import_rclc_loot: {
         Args: { p_rows: Json; p_season: string; p_team_id: number }
         Returns: Json
+      }
+      in_guild: {
+        Args: { p_guild_id: number; p_person_id: number }
+        Returns: boolean
       }
       is_any_team_officer: { Args: never; Returns: boolean }
       is_boe_manager: { Args: never; Returns: boolean }
@@ -4290,6 +7490,14 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      lineup_picks_norm: {
+        Args: { p_picks: Json; p_team_id: number }
+        Returns: {
+          character_id: number
+          class_spec_id: number
+          player_id: number
+        }[]
+      }
       link_battlenet_roster_characters: {
         Args: { p_characters: Json; p_person_id: number }
         Returns: {
@@ -4305,29 +7513,67 @@ export type Database = {
         Args: { p_boss_ids: number[] }
         Returns: undefined
       }
+      loot_award_counts_as: {
+        Args: { p_response: string; p_team_id: number }
+        Returns: string
+      }
+      loot_history_open: { Args: { p_team_id: number }; Returns: boolean }
       loot_response_counts_as: {
         Args: { p_response: string; p_team_id: number }
         Returns: string
       }
+      mark_not_welcome_back: {
+        Args: { p_team_id: number; p_team_member_id: number; p_why_not: string }
+        Returns: undefined
+      }
+      mark_recruit_joined: {
+        Args: { p_application_id: number }
+        Returns: undefined
+      }
+      mark_recruit_not_joining: {
+        Args: { p_application_id: number; p_detail: string; p_reason: string }
+        Returns: undefined
+      }
       my_active_player_ids: { Args: never; Returns: number[] }
+      my_applications: { Args: never; Returns: Json }
+      my_audit_character_keys: { Args: never; Returns: string[] }
+      my_guild_officer_team_ids: { Args: never; Returns: number[] }
+      my_guild_permission_team_ids: {
+        Args: { p_permission: string }
+        Returns: number[]
+      }
       my_leader_team_ids: { Args: never; Returns: number[] }
+      my_loot_import_team_ids: { Args: never; Returns: number[] }
       my_officer_team_ids: { Args: never; Returns: number[] }
+      my_permission_team_ids: {
+        Args: { p_permission: string }
+        Returns: number[]
+      }
+      my_permissions: {
+        Args: { p_guild_id?: number; p_team_id?: number }
+        Returns: Json
+      }
       my_person_id: { Args: never; Returns: number }
       my_player_ids: { Args: never; Returns: number[] }
+      my_recruiter_code: { Args: { p_guild_id: number }; Returns: string }
+      my_recruiter_teams: { Args: { p_guild_id: number }; Returns: Json }
+      my_recruits: { Args: never; Returns: Json }
+      my_sync_devices: {
+        Args: never
+        Returns: {
+          id: number
+          last_used_at: string
+          linked_at: string
+          name: string
+          system: string
+        }[]
+      }
       my_team_role: { Args: { p_team_id: number }; Returns: string }
+      my_wishlist_signup_ids: { Args: never; Returns: number[] }
       new_url_code: { Args: never; Returns: string }
       notify_player: {
         Args: { p_message: string; p_player_id: number }
         Returns: number
-      }
-      officer_set_rotator_week: {
-        Args: {
-          p_in: boolean
-          p_player_id: number
-          p_team_id: number
-          p_week_start: string
-        }
-        Returns: undefined
       }
       officer_set_rsvp: {
         Args: {
@@ -4345,6 +7591,32 @@ export type Database = {
         Args: { p_raid_date: string; p_team_id: number }
         Returns: number
       }
+      preview_signup_promotion: {
+        Args: { p_season: string; p_team_id: number }
+        Returns: Json
+      }
+      promote_season_signups: {
+        Args: {
+          p_archive_player_ids?: number[]
+          p_expected: string
+          p_season: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      queue_discord_post: {
+        Args: {
+          p_action: string
+          p_kind: string
+          p_payload: Json
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      raid_night_from_groups: {
+        Args: { p_plan: string; p_raid_date: string; p_team_id: number }
+        Returns: Json
+      }
       raid_night_info: {
         Args: { p_raid_date: string; p_team_id: number }
         Returns: {
@@ -4355,15 +7627,165 @@ export type Database = {
           timezone: string
         }[]
       }
+      raid_night_plans: {
+        Args: { p_raid_date: string; p_team_id: number }
+        Returns: string[]
+      }
       raid_today: { Args: never; Returns: string }
+      rebuild_team_raid_progress: {
+        Args: { p_team_id: number }
+        Returns: undefined
+      }
+      record_not_welcome_back: {
+        Args: { p_team_id: number; p_team_member_id: number; p_why_not: string }
+        Returns: undefined
+      }
       record_raid_night_participation: {
         Args: {
           p_encounter_id: number
+          p_plan?: string
           p_player_ids: number[]
           p_raid_date: string
           p_team_id: number
         }
         Returns: number
+      }
+      recruit_access: { Args: { p_team_id: number }; Returns: string }
+      recruit_actor_access: {
+        Args: { p_person_id: number; p_team_id: number }
+        Returns: string
+      }
+      recruit_add_note: {
+        Args: {
+          p_actor: number
+          p_application_id: number
+          p_body: string
+          p_source: string
+        }
+        Returns: number
+      }
+      recruit_close: {
+        Args: {
+          p_actor: number
+          p_application_id: number
+          p_reason: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      recruit_lock: {
+        Args: { p_actor: number; p_application_id: number }
+        Returns: {
+          answers: Json
+          applicant_last_message_at: string | null
+          applied_at: string
+          character_id: number | null
+          class_name: string | null
+          closed_at: string | null
+          discord_channel_id: string | null
+          discord_officer_message_id: string | null
+          discord_thread_id: string | null
+          id: number
+          item_level: number | null
+          logs_best_average: number | null
+          logs_median_average: number | null
+          mplus_score: number | null
+          mythic_bosses_killed: number | null
+          name_realm: string
+          officers_last_message_at: string | null
+          other_specs: string[]
+          person_id: number | null
+          recruiter_code: string | null
+          recruiter_person_id: number | null
+          sent_by: string
+          sent_by_name: string | null
+          source: string
+          spec_name: string | null
+          status: string
+          team_id: number
+          ticket_closed_at: string | null
+          ticket_deleted_at: string | null
+          ticket_save_failures: number
+          ticket_saved_at: string | null
+          time_zone: string | null
+          trial_ends_on: string | null
+          trial_player_id: number | null
+          trial_starts_on: string | null
+          trial_team_member_id: number | null
+        }
+        SetofOptions: {
+          from: "*"
+          to: "recruit_applications"
+          isOneToOne: true
+          isSetofReturn: false
+        }
+      }
+      recruit_log: {
+        Args: {
+          p_action: string
+          p_actor: number
+          p_application_id: number
+          p_detail: Json
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      recruit_reason_words: { Args: { p_reason: string }; Returns: string }
+      recruit_record: { Args: { p_application_id: number }; Returns: Json }
+      recruit_reopen: {
+        Args: { p_actor: number; p_application_id: number }
+        Returns: undefined
+      }
+      recruit_trial_bot_actor: {
+        Args: { p_actor_discord_id: string; p_application_id: number }
+        Returns: number
+      }
+      recruit_trial_extend: {
+        Args: { p_actor: number; p_application_id: number; p_reason: string }
+        Returns: string
+      }
+      recruit_trial_joined: {
+        Args: { p_actor: number; p_application_id: number }
+        Returns: undefined
+      }
+      recruit_trial_not_joining: {
+        Args: {
+          p_actor: number
+          p_application_id: number
+          p_detail: string
+          p_reason: string
+        }
+        Returns: undefined
+      }
+      recruit_trial_site_actor: {
+        Args: { p_application_id: number }
+        Returns: number
+      }
+      recruit_trial_start: {
+        Args: { p_actor: number; p_application_id: number }
+        Returns: number
+      }
+      recruiter_for_code: {
+        Args: { p_code: string; p_guild_key: string }
+        Returns: Json
+      }
+      redeem_sync_link_code: {
+        Args: { p_code: string; p_verifier: string }
+        Returns: Json
+      }
+      remove_expired_invite_links: { Args: never; Returns: number }
+      remove_mplus_member: {
+        Args: { p_group_id: number; p_player_id: number }
+        Returns: undefined
+      }
+      remove_team_discord_signup_sheet: {
+        Args: { p_sheet_id: number; p_team_id: number }
+        Returns: undefined
+      }
+      reopen_recruit: { Args: { p_application_id: number }; Returns: undefined }
+      replace_boss_setups: {
+        Args: { p_encounter_id: number; p_rows: Json }
+        Returns: undefined
       }
       request_main_swap: {
         Args: {
@@ -4373,6 +7795,10 @@ export type Database = {
           p_team_id: number
         }
         Returns: number
+      }
+      request_mplus_join: {
+        Args: { p_group_id: number; p_player_id: number; p_role: string }
+        Returns: undefined
       }
       resolve_actor_name: {
         Args: { p_actor_id: string; p_team_id: number }
@@ -4422,12 +7848,18 @@ export type Database = {
         Args: { p_approve: boolean; p_note?: string; p_request_id: number }
         Returns: number
       }
+      rsvp_answer_off: {
+        Args: { p_status: string; p_team_id: number }
+        Returns: boolean
+      }
+      same_lineup_picks: { Args: { a: Json; b: Json }; Returns: boolean }
       same_player_set: { Args: { a: number[]; b: number[] }; Returns: boolean }
       save_battlenet_characters: {
         Args: { p_characters: Json; p_person_id: number }
         Returns: {
           blizzard_id: number
           class_name: string | null
+          game: string
           id: number
           item_level: number | null
           level: number | null
@@ -4435,10 +7867,12 @@ export type Database = {
           name_realm: string | null
           name_realm_key: string | null
           person_id: number
-          realm: string
-          realm_slug: string
+          realm: string | null
+          realm_slug: string | null
+          ruleset: string | null
           saved_at: string
           spec_name: string | null
+          surname: string | null
         }[]
         SetofOptions: {
           from: "*"
@@ -4446,6 +7880,23 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      save_character_sim: {
+        Args: {
+          p_character_name: string
+          p_character_realm: string
+          p_class_spec_id: number
+          p_difficulty: string
+          p_fight_length: number
+          p_fight_style: string
+          p_player_id: number
+          p_report_id: string
+          p_results: Json
+          p_simmed_at: string
+          p_source: string
+          p_target_count: number
+        }
+        Returns: number
       }
       save_priority_order: {
         Args: {
@@ -4457,24 +7908,137 @@ export type Database = {
         }
         Returns: number
       }
+      save_team_application_questions: {
+        Args: { p_questions: Json; p_starters: Json; p_team_id: number }
+        Returns: undefined
+      }
+      save_team_discord_signup_sheet: {
+        Args: {
+          p_channel_id: string
+          p_hours_before: number
+          p_keep_raids_posted: number
+          p_ping_role_id: string
+          p_raid_days: number[]
+          p_sheet_id: number
+          p_team_id: number
+        }
+        Returns: number
+      }
+      save_team_leave: {
+        Args: {
+          p_actor_person: number
+          p_actor_uid: string
+          p_ends_on: string
+          p_manager: boolean
+          p_reason: string
+          p_starts_on: string
+          p_team_member_id: number
+        }
+        Returns: undefined
+      }
+      save_team_recruiting: {
+        Args: { p_changes: Json; p_team_id: number }
+        Returns: undefined
+      }
+      save_team_viserio_key: {
+        Args: {
+          p_added_by: number
+          p_api_key: string
+          p_group_id: string
+          p_group_name: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      season_crest_cap: {
+        Args: { p_season: string; p_track: string; p_week: string }
+        Returns: number
+      }
+      season_enchant_slots_on: {
+        Args: { p_day: string; p_season: string }
+        Returns: string[]
+      }
+      season_vault: {
+        Args: {
+          p_delves: Json
+          p_mplus_runs: Json
+          p_raid_kills: Json
+          p_season: string
+        }
+        Returns: Json
+      }
+      send_application: {
+        Args: {
+          p_answers: Json
+          p_character_id: number
+          p_friend_name: string
+          p_other_specs?: string[]
+          p_recruiter_code: string
+          p_team_id: number
+          p_time_zone: string
+        }
+        Returns: number
+      }
       set_boe_payout_settings: {
-        Args: { p_floor: number; p_member_rate_pct?: number; p_pivot: number }
+        Args: {
+          p_floor: number
+          p_guild_id?: number
+          p_member_rate_pct?: number
+          p_pivot: number
+        }
         Returns: undefined
       }
       set_boss_group: {
         Args: {
           p_encounter_id: number
+          p_expected_picks?: Json
           p_expected_player_ids?: number[]
+          p_picks?: Json
+          p_plan?: string
           p_player_ids: number[]
           p_team_id: number
         }
         Returns: number
       }
+      set_boss_role_targets: {
+        Args: {
+          p_encounter_id: number
+          p_healers?: number
+          p_melee?: number
+          p_ranged?: number
+          p_tanks?: number
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       set_encounter_cap: {
         Args: { p_cap?: number; p_encounter_id: number }
         Returns: undefined
       }
-      set_guild_officer_bios: { Args: { p_bios: Json }; Returns: Json }
+      set_guild_boe_sales: {
+        Args: { p_guild_id: number; p_on: boolean }
+        Returns: undefined
+      }
+      set_guild_officer_bios: {
+        Args: { p_bios: Json; p_guild_id?: number }
+        Returns: Json
+      }
+      set_guild_rank: {
+        Args: { p_guild_id: number; p_person_id: number; p_rank: string }
+        Returns: undefined
+      }
+      set_guild_rank_permissions: {
+        Args: { p_changes: Json; p_guild_id: number }
+        Returns: undefined
+      }
+      set_guild_recruiter: {
+        Args: { p_guild_id: number; p_on: boolean; p_person_id: number }
+        Returns: string
+      }
+      set_lineup_raider_order: {
+        Args: { p_player_ids: number[]; p_role: string; p_team_id: number }
+        Returns: undefined
+      }
       set_lineup_role_targets: {
         Args: { p_healers: number; p_tanks: number; p_team_id: number }
         Returns: undefined
@@ -4482,6 +8046,10 @@ export type Database = {
       set_loot_responses: {
         Args: { p_responses: Json; p_team_id: number }
         Returns: Json
+      }
+      set_own_missing_spec: {
+        Args: { p_class_spec_id: number; p_player_id: number }
+        Returns: undefined
       }
       set_own_rsvp: {
         Args: {
@@ -4492,9 +8060,20 @@ export type Database = {
         }
         Returns: undefined
       }
+      set_raid_night_boss_order: {
+        Args: {
+          p_encounter_ids: number[]
+          p_expected_ids: number[]
+          p_plan?: string
+          p_raid_date: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       set_raid_night_boss_skipped: {
         Args: {
           p_encounter_id: number
+          p_plan?: string
           p_raid_date: string
           p_skipped: boolean
           p_team_id: number
@@ -4504,16 +8083,110 @@ export type Database = {
       set_raid_night_lineup: {
         Args: {
           p_encounter_id: number
+          p_expected_picks?: Json
           p_expected_player_ids?: number[]
+          p_picks?: Json
+          p_plan?: string
           p_player_ids: number[]
           p_raid_date: string
           p_team_id: number
         }
         Returns: number
       }
+      set_report_kind: {
+        Args: { p_kind: string; p_report_code: string; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_archived: {
+        Args: { p_archived: boolean; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_attendance_shares: {
+        Args: { p_mode: string; p_shares: Json; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_attendance_tentative: {
+        Args: { p_status: string; p_team_id: number }
+        Returns: Json
+      }
+      set_team_audit_rules: {
+        Args: { p_enchant_check: string; p_team_id: number; p_vault_rule: Json }
+        Returns: Json
+      }
+      set_team_boss_order: {
+        Args: {
+          p_encounter_ids: number[]
+          p_expected_ids: number[]
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      set_team_discord_after_raid: {
+        Args: { p_after_raid: string; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_discord_post: {
+        Args: {
+          p_channel_id: string
+          p_kind: string
+          p_ping_role_id: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      set_team_discord_quiet_hours: {
+        Args: {
+          p_end: string
+          p_start: string
+          p_team_id: number
+          p_timezone: string
+        }
+        Returns: undefined
+      }
+      set_team_discord_server: {
+        Args: { p_server_id: string; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_leave: {
+        Args: {
+          p_ends_on: string
+          p_reason: string
+          p_starts_on: string
+          p_team_member_id: number
+        }
+        Returns: undefined
+      }
       set_team_officer_bios: {
         Args: { p_bios: Json; p_team_id: number }
         Returns: Json
+      }
+      set_team_rank: {
+        Args: { p_rank: string; p_team_id: number; p_team_member_id: number }
+        Returns: undefined
+      }
+      set_team_rank_permissions: {
+        Args: { p_changes: Json; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_recruiting_spots: {
+        Args: { p_spots: Json; p_team_id: number }
+        Returns: undefined
+      }
+      set_team_rsvp_off: {
+        Args: { p_off: string[]; p_team_id: number }
+        Returns: Json
+      }
+      set_team_rsvp_post: {
+        Args: {
+          p_channel_id: string
+          p_hours: number
+          p_ping_role_id: string
+          p_team_id: number
+          p_time: string
+          p_timezone: string
+          p_when: string
+        }
+        Returns: undefined
       }
       set_team_season: {
         Args: {
@@ -4540,6 +8213,67 @@ export type Database = {
       set_team_setting: {
         Args: { p_skip_audit?: boolean; p_team_id: number; p_updates: Json }
         Returns: Json
+      }
+      set_team_unlisted: {
+        Args: { p_team_id: number; p_unlisted: boolean }
+        Returns: undefined
+      }
+      set_team_weekly_lineup_post: {
+        Args: {
+          p_channel_id: string
+          p_ping_role_id: string
+          p_team_id: number
+          p_time: string
+          p_timezone: string
+          p_weekday: number
+        }
+        Returns: undefined
+      }
+      set_viserio_lineup_setups: {
+        Args: { p_setups: string; p_team_id: number }
+        Returns: undefined
+      }
+      set_welcome_back: {
+        Args: {
+          p_team_id: number
+          p_team_member_id: number
+          p_watch_note?: string
+        }
+        Returns: undefined
+      }
+      signup_promotion_plan: {
+        Args: { p_season: string; p_team_id: number }
+        Returns: Json
+      }
+      signup_wishlist_open: { Args: { p_signup_id: number }; Returns: boolean }
+      signup_wishlist_rank_locked: {
+        Args: { p_signup_id: number }
+        Returns: boolean
+      }
+      sim_setup_label: {
+        Args: {
+          p_fight_length: number
+          p_fight_style: string
+          p_target_count: number
+        }
+        Returns: string
+      }
+      skip_bosses_for_kills: {
+        Args: { p_kill_ids: number[] }
+        Returns: undefined
+      }
+      start_recruit_trial: {
+        Args: { p_application_id: number }
+        Returns: number
+      }
+      stop_team_leave: {
+        Args: {
+          p_actor_person: number
+          p_actor_uid: string
+          p_manager: boolean
+          p_team_member_id: number
+        }
+        Returns: undefined
       }
       submit_bis_link: {
         Args: {
@@ -4588,6 +8322,7 @@ export type Database = {
       submit_self_received: {
         Args: {
           p_item_name: string
+          p_myth_top?: boolean
           p_name_realm: string
           p_note?: string
           p_slot?: string
@@ -4600,12 +8335,33 @@ export type Database = {
           id: number
         }[]
       }
+      sync_device_access: { Args: { p_key: string }; Returns: Json }
+      sync_export: {
+        Args: { p_person_id: number; p_team_id: number }
+        Returns: Json
+      }
+      sync_upload_loot: {
+        Args: { p_person_id: number; p_rows: Json; p_team_id: number }
+        Returns: Json
+      }
+      team_application_form: { Args: { p_team_id: number }; Returns: Json }
+      team_application_question_list: {
+        Args: { p_team_id: number }
+        Returns: Json
+      }
+      team_application_questions: { Args: { p_team_id: number }; Returns: Json }
       team_battlenet_connections: {
         Args: { p_team_id: number }
         Returns: {
           team_member_id: number
         }[]
       }
+      team_boss_setups: { Args: { p_team_id: number }; Returns: Json }
+      team_discord_activity: {
+        Args: { p_limit?: number; p_team_id: number }
+        Returns: Json
+      }
+      team_discord_settings: { Args: { p_team_id: number }; Returns: Json }
       team_invite_link_join: {
         Args: { p_blizzard_id: number; p_code: string }
         Returns: string
@@ -4640,6 +8396,101 @@ export type Database = {
         Args: { p_team_id: number }
         Returns: undefined
       }
+      team_loot_history: {
+        Args: { p_team_id: number }
+        Returns: {
+          armor_type: string
+          awarded_at: string
+          boss: string
+          icon: string
+          id: number
+          is_ptr: boolean
+          item_id: number
+          item_name: string
+          response: string
+          season: string
+          slot: string
+          team_id: number
+          track: string
+          wow_item_id: number
+        }[]
+      }
+      team_main_pulls: {
+        Args: { p_encounter_id?: number; p_team_id: number }
+        Returns: {
+          boss_percentage: number | null
+          created_at: string
+          difficulty: string
+          encounter_id: number
+          ended_at: string
+          fight_id: number
+          fight_percentage: number | null
+          kill: boolean
+          last_phase: number | null
+          last_phase_is_intermission: boolean | null
+          report_code: string
+          started_at: string
+          team_id: number
+          updated_at: string
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "team_raid_fights"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
+      team_member_accounts: {
+        Args: { p_team_id: number }
+        Returns: {
+          battlenet: boolean
+          battletag: string
+          discord: boolean
+          discord_username: string
+          team_member_id: number
+        }[]
+      }
+      team_member_name: {
+        Args: { p_team_id: number; p_team_member_id: number }
+        Returns: string
+      }
+      team_member_ranks: {
+        Args: { p_team_id: number }
+        Returns: {
+          battletag: string
+          display_name: string
+          is_you: boolean
+          rank: string
+          signed_in: boolean
+          team_member_id: number
+        }[]
+      }
+      team_open_roster_join: {
+        Args: { p_blizzard_id: number; p_team_id: number }
+        Returns: string
+      }
+      team_pull_order: { Args: { p_team_id: number }; Returns: number[] }
+      team_raid_pulls: {
+        Args: { p_encounter_id: number; p_team_id: number }
+        Returns: {
+          boss_percentage: number
+          difficulty: string
+          fight_id: number
+          kill: boolean
+          last_phase: number
+          last_phase_is_intermission: boolean
+          raid_date: string
+          report_code: string
+          started_at: string
+        }[]
+      }
+      team_recruiting_page: {
+        Args: { p_guild_key: string; p_team_key?: string }
+        Returns: Json
+      }
+      team_recruiting_settings: { Args: { p_team_id: number }; Returns: Json }
+      team_recruiting_spot_list: { Args: { p_team_id: number }; Returns: Json }
+      team_recruits: { Args: { p_team_id: number }; Returns: Json }
       team_rsvp_answers: {
         Args: { p_from: string; p_team_id: number; p_to: string }
         Returns: {
@@ -4653,6 +8504,50 @@ export type Database = {
         Args: { p_season?: string; p_team_id: number }
         Returns: string
       }
+      team_sends_lineups_to_viserio: {
+        Args: { p_team_id: number }
+        Returns: boolean
+      }
+      team_takes_applications: { Args: { p_team_id: number }; Returns: boolean }
+      team_ticket_viewers: {
+        Args: { p_team_id: number }
+        Returns: {
+          discord_linked: boolean
+          display_name: string
+          viewer_group: string
+        }[]
+      }
+      team_unnamed_members: {
+        Args: { p_team_id: number }
+        Returns: {
+          battletag: string
+          character_name: string
+          discord_name: string
+          team_member_id: number
+        }[]
+      }
+      team_viserio_settings: { Args: { p_team_id: number }; Returns: Json }
+      team_welcome_back: {
+        Args: { p_team_id: number }
+        Returns: {
+          marked_at: string
+          marked_by: string
+          officer_record: boolean
+          team_member_id: number
+          watch_note: string
+          welcome_back: boolean
+          why_not: string
+        }[]
+      }
+      text_items_match: {
+        Args: { p_items: string[]; p_pattern: string }
+        Returns: boolean
+      }
+      transfer_guild_ownership: {
+        Args: { p_guild_id: number; p_person_id: number }
+        Returns: undefined
+      }
+      unlink_sync_device: { Args: { p_device_id: number }; Returns: undefined }
       update_own_signup: {
         Args: {
           p_class: string
@@ -4666,6 +8561,45 @@ export type Database = {
         }
         Returns: number
       }
+      update_team: {
+        Args: { p_key: string; p_name: string; p_team_id: number }
+        Returns: undefined
+      }
+      upload_game_data: {
+        Args: { p_data: Json; p_person_id: number }
+        Returns: Json
+      }
+      upload_rclc_loot: {
+        Args: { p_rows: Json; p_season: string; p_team_id: number }
+        Returns: Json
+      }
+      viserio_block: {
+        Args: { p_team_id: number; p_until: string }
+        Returns: undefined
+      }
+      viserio_claim_send: { Args: { p_team_id: number }; Returns: string }
+      viserio_connection: { Args: { p_team_id: number }; Returns: Json }
+      viserio_finish_send: {
+        Args: {
+          p_blocked_until: string
+          p_claim: string
+          p_error: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
+      viserio_pending: { Args: { p_team_id: number }; Returns: Json }
+      viserio_queue_team: { Args: { p_team_id: number }; Returns: undefined }
+      viserio_replace_key: {
+        Args: {
+          p_added_by: number
+          p_api_key: string
+          p_group_id: string
+          p_group_name: string
+          p_team_id: number
+        }
+        Returns: boolean
+      }
       wishlist_setup_status: {
         Args: { p_team_id: number }
         Returns: {
@@ -4678,6 +8612,10 @@ export type Database = {
           season_name: string
           wishlist_count: number
         }[]
+      }
+      withdraw_application: {
+        Args: { p_application_id: number }
+        Returns: undefined
       }
       write_audit_log: {
         Args: {

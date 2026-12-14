@@ -13,14 +13,20 @@ declare
   v_priority jsonb;
   v_status_labels jsonb;
   v_track_key text;
+  v_myth_top_level smallint;
 begin
-  if not (coalesce(public.my_team_role(p_team_id) = any (array['officer', 'team_leader']), false) or public.is_site_admin()) then
+  if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
-  if p_track not in ('Hero', 'Myth') then
+  if p_track is null or p_track not in ('Hero', 'Myth') then
     raise exception 'Invalid track';
   end if;
   v_track_key := case p_track when 'Hero' then 'H' when 'Myth' then 'M' end;
+  -- The 9/6 step's item level (#2086), as generate_priority_order() reads it
+  -- for worn gear.
+  select s.item_level into v_myth_top_level
+    from public.season_track_steps s
+   where s.season = p_season and s.track = 'Myth' and s.rank = 9;
 
   with bis as (
     select
@@ -87,20 +93,37 @@ begin
     select
       player_id,
       item_id,
-      bool_or(track = 'Myth') as has_myth,
-      bool_or(track = 'Hero') as has_hero
-    from public.rclc_loot
-    where team_id = p_team_id
-      and season = p_season
-      and player_id is not null
-      -- Main spec awards only once the team saved a button list (#1561);
-      -- with none, every award, as today.
-      and coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
+      bool_or(track = 'Myth' and not regular) as has_myth,
+      bool_or(track = 'Hero' or (track = 'Myth' and regular)) as has_hero
+    from (
+      select
+        l.player_id,
+        l.item_id,
+        l.track,
+        l.response,
+        -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll
+        -- counts whatever the button list: from a Mythic kill that night it
+        -- is the 9/6 copy (#2098); otherwise the regular version, which takes
+        -- the raider off the Heroic list only.
+        b.bonus_roll,
+        case when b.bonus_roll then not public.from_mythic_kill(l) else false end as regular
+      from public.rclc_loot l
+      join public.items i on i.id = l.item_id
+      cross join lateral (
+        select coalesce(i.drops_myth_top and l.track = 'Myth' and lower(btrim(l.response)) = 'bonus loot', false) as bonus_roll
+      ) b
+      where l.team_id = p_team_id
+        and l.season = p_season
+        and l.player_id is not null
+    ) awards
+    -- Main spec awards only once the team saved a button list (#1561);
+    -- with none, every award, as today.
+    where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
     group by player_id, item_id
   ),
-  -- A rank's own player+item wishlist tier, when one actually exists --
-  -- only bis/good/ok are wishlist "wants this" tiers (catalyst and pass
-  -- aren't ranking signals in that sense, so left unmatched on purpose).
+  -- A rank's own player+item wishlist mark, when one actually exists --
+  -- BiS or Sidegrade (#1553); a Sidegrade mark sits beside a rank only on a
+  -- list saved before Suggest order stopped ranking it.
   -- Not every ranked player has a row here: tier-token matching and other
   -- fallback signals in generate_priority_order() can place a player with
   -- no item_preferences entry behind them at all. Scoped to the tier being
@@ -117,14 +140,13 @@ begin
       (array_agg(status order by
         case status
           when 'bis' then 1
-          when 'good' then 2
-          when 'ok' then 3
+          when 'ok' then 2
         end
       ))[1] as status
     from public.item_preferences
     where team_id = p_team_id
       and season = p_season
-      and status in ('bis', 'good', 'ok')
+      and status in ('bis', 'ok')
     group by player_id, item_id
   ),
   prio as (
@@ -158,22 +180,97 @@ begin
          ) as tracks
     from prio
     group by wow_item_id
+  ),
+  -- Raiders who marked the item Sidegrade and are not ranked on it (#1553),
+  -- under <track>_sidegrade, so the loot council can still favor them over a
+  -- Pass. A new key: an addon that does not know it ignores it. The same
+  -- received-item rule as the ranked list.
+  side as (
+    select i.wow_item_id, jsonb_agg(distinct p.name_realm) as names
+    from public.item_preferences ip
+    join public.players p on p.id = ip.player_id
+    join public.items i on i.id = ip.item_id
+    left join recip r on r.player_id = ip.player_id and r.item_id = ip.item_id
+    where ip.team_id = p_team_id
+      and p.team_id = p_team_id
+      and p.archived_at is null
+      and ip.season = p_season
+      and ip.status = 'ok'
+      and i.wow_item_id is not null
+      and not exists (
+            select 1 from public.item_preferences b
+             where b.player_id = ip.player_id and b.item_id = ip.item_id
+               and b.season = p_season and b.status = 'bis'
+          )
+      and not exists (
+            select 1 from public.priority_order po
+             where po.team_id = p_team_id and po.season = p_season and po.track = p_track
+               and po.item_id = ip.item_id and po.player_id = ip.player_id
+          )
+      and not coalesce(r.has_myth, false)
+      and not (p_track = 'Hero' and coalesce(r.has_hero, false))
+      -- An approved receipt counts too, as in Suggest order: a Mythic one
+      -- (the 9/6 copy, on an item a Mythic kill drops at 9/6) takes the
+      -- raider off both tracks, any other off Heroic.
+      and not exists (
+            select 1 from public.self_received_requests sr
+             where sr.team_id = p_team_id
+               and sr.player_id = ip.player_id
+               and sr.self_item_id = ip.item_id
+               and sr.status = 'approved'
+               and (
+                 (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
+                 or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
+               )
+          )
+      -- So does a copy the raider is wearing, the item itself or the piece
+      -- its tier token becomes this season: a Mythic one at the 9/6 item
+      -- level (on an item that drops it) takes them off both tracks, any
+      -- other Heroic or Mythic copy off Heroic.
+      and not exists (
+            select 1 from public.player_equipped_gear peg
+             where peg.player_id = ip.player_id
+               and peg.wow_item_id in (
+                     select i.wow_item_id
+                     union
+                     select ri.wow_item_id
+                       from public.tier_token_map ttm
+                       join public.items ri on ri.id = ttm.resolved_item_id
+                      where ttm.token_item_id = ip.item_id
+                        and ttm.season = p_season
+                   )
+               and (
+                 (peg.track = 'Myth'
+                  and (not coalesce(i.drops_myth_top, false) or coalesce(peg.item_level >= v_myth_top_level, false)))
+                 or (p_track = 'Hero' and peg.track in ('Hero', 'Myth'))
+               )
+          )
+    group by i.wow_item_id
+  ),
+  merged as (
+    select
+      coalesce(pa.wow_item_id, s.wow_item_id) as wow_item_id,
+      -- An item with only Sidegrade raiders still carries an empty ranked list,
+      -- so a pasted import replaces an old one instead of keeping it.
+      coalesce(pa.tracks, jsonb_build_object(v_track_key, '[]'::jsonb, v_track_key || '_status', '{}'::jsonb))
+        || case when s.names is null then '{}'::jsonb
+                else jsonb_build_object(v_track_key || '_sidegrade', s.names) end as tracks
+    from prio_agg pa
+    full join side s on s.wow_item_id = pa.wow_item_id
   )
   select
     coalesce((select jsonb_object_agg(name_realm, slots) from players_agg), '{}'::jsonb),
-    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from prio_agg), '{}'::jsonb)
+    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb)
   into v_players, v_priority;
 
-  -- WISHLIST_LABEL_DEFAULTS (js/tabs/tab-admin.js) is the site's own
-  -- default for each tier -- mirrored here (bis/good/ok only, the only
-  -- tiers this export attaches statuses for) so the export always hands
-  -- the addon a complete label set, whether or not the team has overridden
-  -- any of them.
-  select jsonb_build_object('bis', 'BiS', 'good', '2nd Choice', 'ok', 'Sidegrade')
+  -- The default label for each mark the export carries (BiS and Sidegrade,
+  -- #1553), with the team's own names on top, so the addon always has a
+  -- complete set. A 'good' label a team saved earlier is dropped.
+  select (jsonb_build_object('bis', 'BiS', 'ok', 'Sidegrade')
       || coalesce(
            (select ts.config -> 'wishlistStatusLabels' from public.team_settings ts where ts.team_id = p_team_id),
            '{}'::jsonb
-         )
+         )) - 'good' - 'catalyst' - 'pass'
   into v_status_labels;
 
   return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels);

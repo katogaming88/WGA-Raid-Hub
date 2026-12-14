@@ -54,7 +54,7 @@ describe('wishlist_setup_status', () => {
       await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
       await tag(q, player, STAFF, 'bis');
-      await tag(q, player, ROBE, 'good');
+      await tag(q, player, ROBE, 'ok');
       const row = await statusFor(asUser, player);
       expect(row).toBeTruthy();
       expect(row.wishlist_count).toBe(2);

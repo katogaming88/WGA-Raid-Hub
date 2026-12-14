@@ -4,8 +4,8 @@ import { LogoMark } from '../components/Icon';
 import { ADDON_URL, SUPPORT_DISCORD_URL } from '../config';
 import { useSeasons } from '../calendar/useCalendar';
 import { currentSeason } from '../profile/profile';
-import { useNews } from '../news/useNews';
-import { newestEntry } from '../news/news';
+import { useNews, useNow } from '../news/useNews';
+import { newestPost, postDate } from '../news/news';
 import { isoDateShort } from '../lib/dates';
 import { useGuildCreationOpen } from './useGuildCreation';
 import './front.css';
@@ -188,7 +188,7 @@ function Banner() {
       </defs>
       <g mask="url(#front-banner-mask)">
         <path className="front-ring" d="M50 6 A44 44 0 1 1 11.9 28" strokeWidth="7" strokeLinecap="round" />
-        <polygon className="front-arrow" points="15.9,19.9 18.0,33.1 4.8,26.1" />
+        <polygon className="front-arrow" points="20.9,12.5 22.2,35.2 0.6,22.7" />
         <circle className="front-disc" cx="50" cy="50" r="33" />
         <polyline
           className="front-w"
@@ -237,12 +237,13 @@ function SeasonBox() {
 
 function NewsBox() {
   const news = useNews();
-  const entry = news.data ? newestEntry(news.data) : null;
-  if (!entry) return null;
+  const now = useNow();
+  const post = news.data ? newestPost(news.data, now) : null;
+  if (!post) return null;
   return (
-    <Link className="front-box" to="/news">
-      <span className="front-kicker">Latest news · {isoDateShort(entry.date)}</span>
-      <strong>{entry.title}</strong>
+    <Link className="front-box" to={`/news/${post.slug}`}>
+      <span className="front-kicker">Latest news · {isoDateShort(postDate(post))}</span>
+      <strong>{post.title}</strong>
       <span className="front-box-more">Read it</span>
     </Link>
   );

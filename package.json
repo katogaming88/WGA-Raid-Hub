@@ -9,6 +9,8 @@
     "stamp": "node scripts/ci/stamp-version.js",
     "preflight": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev/preflight.js",
     "migration:new": "node scripts/ci/migration-new.js",
+    "discord:register": "npx -y deno@2.9.6 run --allow-net=discord.com --allow-env=DISCORD_BOT_TOKEN,DISCORD_APPLICATION_ID scripts/discord/register-commands.ts",
+    "discord:emojis": "npx -y deno@2.9.6 run --allow-net=discord.com --allow-env=DISCORD_BOT_TOKEN --allow-read=app/public/spec-icons scripts/discord/upload-emojis.ts",
     "serve": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev/serve.js",
     "dev:login": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev/local-login.js",
     "dev:battlenet": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/dev/battlenet-provider.js",
@@ -32,15 +34,15 @@
     "db:rls": "psql \"postgres://postgres:postgres@127.0.0.1:54322/postgres?sslmode=disable\" -f docs/rls_policies.sql"
   },
   "devDependencies": {
-    "@axe-core/playwright": "^4.14.0",
-    "@supabase/supabase-js": "^2.118.0",
+    "@axe-core/playwright": "^4.14.1",
+    "@supabase/supabase-js": "^2.120.0",
     "acorn": "^8.19.0",
     "csv-parse": "^7.0.3",
     "eslint": "^8.57.0",
     "pg": "^8.23.1",
-    "playwright": "^1.64.1",
-    "prettier": "^3.9.10",
+    "playwright": "^1.66.0",
+    "prettier": "^3.10.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

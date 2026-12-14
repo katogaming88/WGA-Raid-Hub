@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { launchBrowser, openApp, startApp, storedSession } from './harness.js';
+import { asMember, launchBrowser, openApp, startApp, storedSession } from './harness.js';
 import {
   SCENARIO,
   SIGNUP_SEASON_APP_ROW,
@@ -17,11 +17,11 @@ const ROSTER_TABLES = {
   team_seasons: [SIGNUP_SEASON_APP_ROW]
 };
 
-const STATE = {
+const STATE = asMember({
   path: '/g/wga/t/phoenix/roster',
   sentinel: 'table.roster-table',
   tables: ROSTER_TABLES
-};
+});
 
 // The shape tests/behavior/roster.js describes, read from the new markup.
 function readTable(table) {
@@ -29,6 +29,9 @@ function readTable(table) {
     const groups = [];
     for (const body of root.querySelectorAll('tbody')) {
       const heading = body.querySelector('.role-row th');
+      // The rows below the role groups: Members with no character, and
+      // characters with no spec yet (#1724), which the current site hides.
+      if (!heading) continue;
       const group = {
         label: heading.querySelector('.role-name').textContent.trim(),
         count: Number(heading.querySelector('.role-count').textContent),
@@ -83,9 +86,12 @@ describe('Roster page (new app), checked against the current site', () => {
     // The current site still says "Roster (Tentative)"; the new app says "Projected Roster".
     const tab = opened.page.getByRole('tab', { name: `${SCENARIO.signupSeasonName} Projected Roster` });
     await tab.click();
-    const heading = opened.page.getByRole('main').getByRole('heading', { level: 2, name: EXPECTED_INCOMING.title });
+    // The new app counts who has signed up (#1342); the current site's
+    // "Pending Raiders" title is the same number.
+    const signedUp = EXPECTED_INCOMING.groups.reduce((n, g) => n + g.count, 0);
+    const heading = opened.page.getByRole('main').getByRole('heading', { level: 2, name: `${signedUp} signed up` });
     await expect(heading.count()).resolves.toBe(1);
-    const table = opened.page.getByRole('table', { name: 'Next season’s projected roster' });
+    const table = opened.page.getByRole('table', { name: 'Projected roster' });
     expect(await readTable(table)).toEqual({ groups: EXPECTED_INCOMING.groups });
   });
 });
@@ -98,6 +104,41 @@ describe('Roster page (new app) layout', () => {
       expect(await top('#roster-panel-current .roster-side')).toBe(
         await top('#roster-panel-current .roster-table-wrap')
       );
+    } finally {
+      await opened.context.close();
+    }
+  });
+});
+
+describe('Projected Roster (new app), officer checkboxes', () => {
+  it('centers each checkbox under its heading (#1872)', async () => {
+    const opened = await openApp(browser, server.port, {
+      ...STATE,
+      session: storedSession({ battlenet: 'Kato#1499', discord: 'Phoenix Officer' }),
+      who: 'officer',
+      tables: {
+        ...ROSTER_TABLES,
+        season_signups: SCENARIO.incoming.map((r) => ({
+          id: r.signup_id,
+          is_trial: null,
+          is_backup_tank: false,
+          is_backup_healer: false
+        }))
+      }
+    });
+    try {
+      await opened.page.getByRole('tab', { name: `${SCENARIO.signupSeasonName} Projected Roster` }).click();
+      const centers = await opened.page.getByRole('table', { name: 'Projected roster' }).evaluate((table) => {
+        const mid = (el) => {
+          const r = el.getBoundingClientRect();
+          return r.left + r.width / 2;
+        };
+        const heads = [...table.querySelectorAll('thead th.col-check')];
+        const box = table.querySelector('tbody td.col-check input');
+        const cell = box.closest('td');
+        return { head: mid(heads[0]), box: mid(box), cell: mid(cell) };
+      });
+      expect(Math.abs(centers.box - centers.head)).toBeLessThan(2);
     } finally {
       await opened.context.close();
     }
@@ -135,7 +176,8 @@ describe('Roster page (new app), spec icons', () => {
     try {
       const table = opened.page.getByRole('table', { name: 'Current roster' });
       await table.locator('img.spec-icon').first().waitFor();
-      const icons = await table.locator('tbody tr:not(.role-row)').evaluateAll((rows) =>
+      // A character with no spec yet (#1724) has no icon to show.
+      const icons = await table.locator('tbody tr:not(.role-row):not(.name-only-row)').evaluateAll((rows) =>
         rows.map((tr) => {
           const img = tr.querySelector('img.spec-icon');
           return img && img.complete && img.naturalWidth > 0 && img.getAttribute('alt') === '';
@@ -144,6 +186,52 @@ describe('Roster page (new app), spec icons', () => {
       expect(icons.length).toBeGreaterThan(0);
       expect(icons.every(Boolean)).toBe(true);
       expect(opened.unexpected).toEqual([]);
+    } finally {
+      await opened.context.close();
+    }
+  });
+});
+
+// #2046: only the first raider has a membership, so only their row has the
+// "..." menu; the cog still lines up down the table.
+export const MIXED_ACTIONS = {
+  ...ROSTER_TABLES,
+  team_settings: [{}],
+  players: SCENARIO.players.map((p, i) => (i === 0 ? { ...p, team_member_id: 900 } : p)),
+  team_members: [{ id: 900, person_id: 1900, archived_at: null }]
+};
+
+describe('Roster page (new app), row actions', () => {
+  it('puts the cog in one column, rightmost, whether or not a row has the "..." menu', async () => {
+    const opened = await openApp(browser, server.port, {
+      ...STATE,
+      tables: MIXED_ACTIONS,
+      session: storedSession({ battlenet: 'Kato#1499', discord: 'Phoenix Officer' }),
+      who: 'officer',
+      sentinel: 'table.roster-table .settings-row-button'
+    });
+    try {
+      const page = opened.page;
+      await expect(page.locator('table.roster-table .name-actions').count()).resolves.toBeGreaterThan(0);
+      const rights = await page
+        .locator('table.roster-table .settings-row-button')
+        .evaluateAll((els) => els.map((el) => Math.round(el.getBoundingClientRect().right)));
+      expect(rights.length).toBeGreaterThan(1);
+      expect(new Set(rights).size).toBe(1);
+      // The cog is always the rightmost button.
+      const order = await page
+        .locator('table.roster-table .row-actions')
+        .evaluateAll((els) =>
+          els
+            .filter((el) => el.querySelector('.name-actions') && el.querySelector('.settings-row-button'))
+            .map(
+              (el) =>
+                el.querySelector('.name-actions').getBoundingClientRect().right <=
+                el.querySelector('.settings-row-button').getBoundingClientRect().left
+            )
+        );
+      expect(order.length).toBeGreaterThan(0);
+      expect(order.every(Boolean)).toBe(true);
     } finally {
       await opened.context.close();
     }
@@ -206,7 +294,7 @@ describe('Roster page (new app), attendance and items awarded', () => {
     }
   });
 
-  it('are not shown to a visitor, who never reads them', async () => {
+  it('are not shown to a raider, who never reads them', async () => {
     const reads = [];
     const opened = await openApp(browser, server.port, { ...STATE, tables: OFFICER_TABLES });
     opened.page.on('request', (r) => reads.push(new URL(r.url()).pathname));

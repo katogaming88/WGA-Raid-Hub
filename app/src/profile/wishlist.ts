@@ -6,12 +6,12 @@
 // unmarked rather than kept as 2nd Choice. Kat amended that on 2026-10-18
 // (#1362): Sidegrade (`ok`) is back as a middle mark officers see but that is
 // never ranked, any number per slot, and so are notes on a marked item. Dungeon and crafted
-// items are offered for the seasons item_seasons lists them in, tagged, and
-// never ranked (#1166).
+// items are offered for their seasons (item_seasons for a dungeon item, #1166;
+// every season of its expansion for a crafted one, #1335), tagged, and never ranked.
 
 import type { CatalogItem, WishlistRow, ZoneRow } from './lootPriority';
 import type { SeasonWindow } from './profile';
-import { WISHLIST_SLOTS, itemLinkData, offRaid, type ItemLinkData } from './lootPriority';
+import { WISHLIST_SLOTS, itemLinkData, offRaid, secondaryLabel, type ItemLinkData } from './lootPriority';
 
 export type Mark = 'bis' | 'ok' | 'pass';
 export const MARKS: { mark: Mark; label: string }[] = [
@@ -29,6 +29,7 @@ export type EditorRow = {
   source: string;
   // Its Wowhead page: for a tier token, the piece it becomes for the wearer.
   link: ItemLinkData | null;
+  stats: string;
   mark: Mark | null;
   takenBy: string | null;
   // The raider's note on the mark, and the saved rows that carry the mark,
@@ -180,14 +181,14 @@ export const mainStatFor = (className: string | null, spec: string | null) =>
   (spec && SPEC_MAIN_STAT[spec]) || (className && CLASS_MAIN_STAT[className]) || null;
 
 // Whether a raid item drops in the season, by its raid: raid_zones.season
-// holds the season code (#933). With no raids set up for the season yet,
-// every raid item counts.
+// holds the season code (#933). A season with no raids set up yet has no raid
+// items, so an opened next season does not list the last season's.
 export function inSeasonZone(item: CatalogItem, seasonCode: string | null, zones: ZoneRow[]): boolean {
-  // A dungeon or crafted item is in season where item_seasons lists it (#1166).
+  // A dungeon or crafted item is in season where its `seasons` lists it: item_seasons
+  // for a dungeon item (#1166), every season of its expansion for a crafted one (#1335).
   if (offRaid(item)) return !!seasonCode && !!item.seasons?.includes(seasonCode);
   if (item.wcl_zone_id == null) return true;
-  const seasonZones = zones.filter((z) => z.season === seasonCode).map((z) => z.wcl_zone_id);
-  return seasonZones.length === 0 || seasonZones.includes(item.wcl_zone_id);
+  return zones.some((z) => z.season === seasonCode && z.wcl_zone_id === item.wcl_zone_id);
 }
 
 // The season the editor shows someone reading another raider's wishlist: the
@@ -374,9 +375,10 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
     tokens.filter((t) => t.class === wearer.className).map((t) => [t.token_item_id, byId.get(t.resolved_item_id)])
   );
 
-  const offered = new Map<string, { itemId: number; name: string; source: string; link: ItemLinkData | null }[]>(
-    WISHLIST_SLOTS.map((s) => [s, []])
-  );
+  const offered = new Map<
+    string,
+    { itemId: number; name: string; source: string; link: ItemLinkData | null; stats: string }[]
+  >(WISHLIST_SLOTS.map((s) => [s, []]));
   for (const item of catalog) {
     if (item.is_placeholder || resolvedIds.has(item.id) || !inSeasonZone(item, seasonCode, zones)) continue;
     for (const row of rowsFor(item, wearer.className)) {
@@ -385,7 +387,8 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
         itemId: item.id,
         name: tokenPiece.get(item.id)?.name ?? item.name,
         source: item.source ?? 'raid',
-        link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item)
+        link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item),
+        stats: secondaryLabel((tokenPiece.get(item.id) ?? item).secondary_stats)
       });
     }
   }
@@ -533,4 +536,22 @@ export function wishlistSummary(
     else if (marks(slot, 'pass') || (pair && marks(pair, 'pass')) || notFromRaid(slot, 'pass')) pass++;
   }
   return { bis, pass, total: WISHLIST_SLOTS.length };
+}
+
+// Where a wishlist stands (#1344): not started with no picks in the season at
+// all, done when every slot has a BiS pick or a Pass (so a deliberate Pass is
+// never flagged, #1032), partly done in between. Only Sidegrade marks count as
+// started but not as a slot done.
+export type WishlistProgress = { state: 'not-started' | 'partly' | 'done'; done: number; total: number };
+
+export function wishlistProgress(
+  rows: WishlistRow[],
+  catalog: CatalogItem[],
+  zones: ZoneRow[],
+  seasonCode: string | null
+): WishlistProgress {
+  const { bis, pass, total } = wishlistSummary(rows, catalog, zones, seasonCode);
+  const done = bis + pass;
+  const started = rows.some((r) => seasonCode === null || (r.season ?? null) === seasonCode);
+  return { state: done >= total ? 'done' : started ? 'partly' : 'not-started', done, total };
 }

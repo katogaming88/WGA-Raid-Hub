@@ -12,19 +12,478 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ## 2026-10-21 -- a BoE sold to a guild member, with the finder's cut on the auction house price (#1593)
 
-Shipped: 20261021135050_boe_member_sale.sql
+Shipped: 20261214172015_boe_member_sale.sql
 
-Guild policy lets a raider buy a BoE from the guild for 60% of what it would sell for on the auction house, rounded down to the nearest 1,000g, and the finder still gets their cut. Until this shipped `boe_record_sale` knew only auction house sales, so the first one went in as an auction house sale with a fee nobody paid.
+Guild rule: a raider may buy a BoE from the guild for 60% of what it would sell for on the auction house, rounded down to the nearest 1,000g, and the finder still gets their cut. Until this shipped `boe_record_sale` knew only auction house sales, so the first one went in as an auction house sale with a fee nobody paid.
 
 - **The finder's cut is figured on the auction house price** (Russell, 2026-10-21): the cut an auction house sale would have paid, still never more than what came in, so the guild bank takes the whole discount. An item that would sell for 190,000 goes for 114,000: 38,000 to the finder and 76,000 to the bank. Figuring it on what was paid (22,800 and 91,200) was the other choice.
-- **The rate is a setting**, `site_settings.boe_member_rate_pct`, default 60 (Russell, 2026-10-21), beside the floor and pivot and written by the same `set_boe_payout_settings`, which takes it as an optional third argument so the admin page keeps working before it has a field for it (#1595). Each guild member sale applies it and copies it into `boe_items.member_rate_pct`, the way a sale copies the floor and pivot. The auction house fee stays a constant: it is the game's number, and the rate is the guild's.
-- **The officer enters the auction house price and the hub figures what they pay** (Russell, 2026-10-21): the rate of that price, rounded down to the nearest 1,000g, the guild taking the rounding along with the discount. `boe_record_sale(id, sale_price, sold_at, buyer_name)`: given a buyer, `sale_price` is what the item would have sold for on the auction house, stored as `ah_price`, and the row's `sale_price` is `ah_price * rate / 100000 * 1000` in whole-number arithmetic; the fee is 0, and the finder gets `least(paid, greatest(floor, round(ah_price * floor / pivot)))`. A price whose figure rounds to nothing (under 1,667g at 60%) is refused. Without a buyer nothing changes, and both BoE pages keep calling it with the id and the price. The first build took both prices as typed, with what was paid only checked against the auction house price; the policy is a rate and a rounding, so the hub applies both and no second typed number is left to check. The thousand is a constant in the function, like the fee, and becomes a setting only if the rounding changes.
+- **The rate is a guild setting**, `guilds.boe_member_rate_pct`, default 60, beside the floor and pivot and written by the same `set_boe_payout_settings`, which takes it as an optional fourth argument after the guild so the admin page keeps working without a field for it. Each guild member sale applies the finding team's guild's rate and copies it into `boe_items.member_rate_pct`, the way a sale copies the floor and pivot. The auction house fee stays a constant: it is the game's number, and the rate is the guild's. First written in October as a `site_settings` column (PR #1598); ported in December after #1647 moved the floor and pivot onto `guilds`.
+- **The officer enters the auction house price and the hub figures what they pay** (Russell, 2026-10-21): the rate of that price, rounded down to the nearest 1,000g, the guild taking the rounding along with the discount. `boe_record_sale(id, sale_price, sold_at, buyer_name)`: given a buyer, `sale_price` is what the item would have sold for on the auction house, stored as `ah_price`, and the row's `sale_price` is `ah_price * rate / 100000 * 1000` in whole-number arithmetic; the fee is 0, and the finder gets `least(paid, greatest(floor, round(ah_price * floor / pivot)))`. A price whose figure rounds to nothing (under 1,667g at 60%) is refused. Without a buyer nothing changes, and the BoE pages keep calling it with the id and the price. The thousand is a constant in the function, like the fee, and becomes a setting only if the rounding changes.
 - **`sale_channel` is set on every sold or paid row**, `auction_house` or `guild_member`, and the migration names every earlier sale an auction house sale. There is no column default, which would have stamped found rows at insert. `boe_items_member_sale_shape` and `boe_items_member_cols_only_for_member` keep the buyer, the auction house price and the rate on guild member sales only, with no fee and `sale_price` equal to the figure above, so no guild member row can hold any other price, a hand correction included; a zero fee alone does not mark one, since an auction house sale under 10 gold rounds to a zero fee. `finder_payout + guild_cut + ah_fee = sale_price` still holds on every row.
 - **Undo Sale clears all four**, and the audit entry names the buyer, the rate and the auction house price.
 - **The buyer's name is read wherever the row is**: by the finder through their own-row read, by officers and BoE managers, and in the sold post to the BoE channel (#1594). No column-level rule hides it; a sale inside the guild is not private from the guild. The name is stored with each run of whitespace folded to one space, since a pasted tab or line break would split the audit line.
 - **A guild member sale recorded before this as an auction house sale** is corrected by hand through `boe_revert` (twice, when it is paid) and the new call, with the original sale date passed back in; each correction is recorded on #1593.
 
 [Full discussion -> #1593](https://github.com/katogaming88/WGA-Raid-Hub/issues/1593).
+
+---
+
+## 2026-12-04 -- The gear sync marks an equipped BiS wishlist item as received (#1934)
+
+Shipped: 20261204152653_gear_sync_marks_bis_received.sql
+
+- **No officer review** (Kat, 2026-12-04): the receipt is saved approved, with source `Gear sync`. The profile shows it as "Equipped, marked by the gear sync".
+- **A trigger on `player_equipped_gear`, not a call from the Edge Function.** The nightly sweep writes gear as the service role and an officer's sync with the officer's own token; the trigger covers both with no change to `blizzard-gear-sync`. It is security definer because `self_received_requests` takes no direct inserts. Officers who can write gear rows could already mark an item received with `direct_mark_received()`, so this opens nothing new.
+- **Items match by Blizzard id**; a tier token through the piece it becomes in the current season's `tier_token_map` rows. **Only this season's wishlist picks** (Kat, 2026-12-04): an old season's pick still worn is left alone.
+- **It only adds.** Taking an item off never removes a receipt. A pending or approved receipt for the item at the same or a higher track means nothing is added, so re-syncs add nothing and an upgrade adds one row. **A receipt an officer rejects or deletes comes back** at the next sync while the item is still worn (Kat, 2026-12-04).
+- **Every receipt is in the audit log** (Kat, 2026-12-04): an officer's Sync gear names the officer, the nightly sync is marked Automatic (#1608).
+- **Outside guild raids, like Mark Received**: a `self_received_requests` row, never guild loot or a loot count.
+- **Free** (Kat's default for base features): it keeps the wishlist honest, not a team-plan extra.
+
+[Full discussion -> #1934](https://github.com/katogaming88/WGA-Raid-Hub/issues/1934).
+
+---
+
+## 2026-11-30 -- Raid progression is site-wide: the season's raids from one list, a team's kills from its logs (#1531)
+
+Shipped: no migration
+
+- **The season's raids and bosses are `raid_zones` and `raid_encounters`, kept by migration** (Kat, 2026-11-22), as season dates are (#1189). No Staff page, and nothing filled in from Warcraft Logs: when a season's raids are known, a migration adds each raid (its Warcraft Logs zone id, name, season, mini-raid flag and order) and its bosses (encounter ids and order). Production already held MID2's The Venomous Abyss and its 10 bosses, written by the old sync. Tidebound Grotto is not on file yet (Warcraft Logs had no bosses for it); it needs that migration once it has.
+- **Both Warcraft Logs syncs read that list and never write it.** `wcl-progression-sync` used to take each team's typed list (`team_settings.config.raidProgression`), ask Warcraft Logs for each zone's bosses, and upsert `raid_zones` and `raid_encounters` from it; `wcl-sync` used the typed list to decide which reports were raid nights. Both now read the current season's raids from the tables.
+- **Only the current season's raids count** (Kat, 2026-11-30): last season's raid drops off the cards and the sync the day the new season starts, and its kills stay in `team_raid_progress`, `team_raid_fights` and `team_raid_kills`. The old earlier-tier reads, for a raid an officer had left on the list across a season change, are gone with the typed list.
+- **AOTC is the team's first Heroic (or Mythic) kill of the raid's last boss**, from its logs (Kat, 2026-11-30), not a typed date. A mini raid has none.
+- **The typed lists stay in the database until cutover** (Kat, 2026-11-30): the current site still reads them for its progression card, priority boss filter and audit. Nothing in the new app or the syncs reads them now; they are deleted at the switch.
+
+[Full discussion -> #1531](https://github.com/katogaming88/WGA-Raid-Hub/issues/1531).
+
+---
+
+## 2026-11-30 -- Each team sets how much each attendance mark counts (#1525)
+
+Shipped: 20261130105355_attendance_shares.sql
+
+- **One row per team, date and mark in `team_attendance_shares`**, a share from 0 to 1. Every save writes a full set of eight dated today in Eastern time; a second save the same day replaces it. Each team starts with a set dated 2000-01-01 holding the old fixed numbers (Present, Bench, Medical Leave, Extended Leave 100%, Late with notice 90%, Excused 80%, Late without notice 50%, No Show 0%), so nothing moves when this lands. A new team gets that set from a trigger on `teams`, whichever function makes it.
+- **The team picks what a change does** (Kat, 2026-11-22): `team_settings.config.attendanceShares`, `recount` (the default and the old behavior: every night by the newest set) or `from_change` (each night by the newest set dated on or before it). A config key beside `attendanceTentative` rather than a column, since that is where the attendance choices live.
+- **Switching to `from_change` moves no night** (Kat, 2026-11-30, on the fresh review): under `recount` every night already counted by the newest set, so on the switch that set is redated 2000-01-01 and the older sets are dropped. Otherwise a night from before an earlier change would fall back to the older numbers the moment the team switched. Switching back to `recount` recounts, which is what it means.
+- **A change counts from today, today's raid included** (Kat, 2026-11-30): a set is dated the day it is saved, and a night counts by a set dated on or before it. The Settings card says so.
+- **"Percentage", not "share", on the page** (Kat, 2026-11-30): the card is "How much each attendance mark counts", and each mark "counts as" a percentage. The table and functions keep `share` as their name.
+- **`attendance_share(team, status, date)` is the one rule in the database**; `commit_attendance_scores()` now asks it per night instead of a fixed `case`. The app has the same rule in `shareFor()` for My profile, the Roster and the close-season snapshot. Not on Roster and a blank status still count for nothing.
+- **Anyone reads the shares**, as anyone reads attendance: the public profile works its percentage out from them. Written only through `set_team_attendance_shares()`, by whoever can change the Tentative choice (`promote_assistants`, the team's officers) or a site admin.
+- **The current site keeps its fixed numbers** (it is frozen); only the scores it commits move, through the database.
+- **Team setup:** a new team's settings open on the shares, and the new-guild page links to them.
+
+[Full discussion -> #1525](https://github.com/katogaming88/WGA-Raid-Hub/issues/1525).
+
+---
+
+## 2026-11-30 -- Welcome back? on removal (#1500)
+
+Shipped: 20261130090255_welcome_back.sql
+
+- **The answer is on the person, per guild: a new table, `welcome_back`, keyed by (guild, person).** A character or membership row would lose it on an alt or a new team; the person carries every membership in the guild. A row exists only for someone marked No at least once, so a normal removal writes nothing.
+- **Asked inside `archive_team_member()`, not a second call**, so a removal can't land without its answer. Two new arguments, `p_welcome_back` (default true) and `p_why_not`, required when No. The defaults keep the current site's four-argument call working. A Yes never lifts an earlier No: only `set_welcome_back()` does.
+- **No locks Re-add in `restore_player()`**, so the current site's Re-add is refused too, not only the app's. The check runs after `restore_team_member()` has locked the membership, so a No committed by a removal at the same moment is seen (fresh review on PR #1973). `restore_team_member()` no longer runs from the site at all: EXECUTE is revoked from `authenticated`, since a direct call would skip the lock, and its callers are all database functions.
+- **Only a guild officer (Owner or Admin) or a site admin lifts a No** (Kat, 2026-11-30, on the review), with `set_welcome_back()`, optionally leaving a watch-closely note the Roster shows to officers. A No speaks for the whole guild, so one team's officers don't undo another team's call.
+- **An officer can mark someone not welcome back after the fact** (Kat, 2026-11-30): `mark_not_welcome_back()`, from the Archived tab, for anyone with a membership on the team, including people removed before this shipped. A No sent with a removal that has already happened is recorded too, rather than dropped with the rest of the repeat call. Both go through one internal helper, `record_not_welcome_back()`, which the site cannot call.
+- **The officer record is `officer_record` on the same row**: true when the person held an officer or team-leader membership in the guild at the moment of the No. It survives a flip to Yes; only a guild officer (`my_guild_officer_team_ids()`) or a site admin clears it, through `clear_officer_record()`. Giving an officer role is not refused: the Ranks page and the Team Owner picker warn and go ahead.
+- **No direct access to the table.** Read through `team_welcome_back(team)`, by membership on that team: the team's `edit_roster`, the guild's `view_every_team` or `change_team_owner`, or a site admin. That is the Archived tab's audience plus whoever picks a Team Owner. Raiders get "Not authorized".
+- **A guild-wide list, `guild_welcome_back(team)`** (Kat, 2026-11-30): everyone marked in the team's guild, whichever team they were on, with a name from their latest membership and every team they've been on. Same audience as `team_welcome_back()`. It sits under the Archived tab, which every team's officers already have, rather than on a page of its own. Read-only there; Welcome back and Clear stay on a team they were on, since both act on a membership.
+- **Audit entries** `Not Welcome Back`, `Welcome Back` (with the note) and `Officer Record Cleared`, written straight to `audit_log`: a guild officer clearing a record may hold no team permission `write_audit_log()` asks for.
+- **Not here:** a warning when a marked person signs up or claims a spot (left out on purpose by the issue), and the current site's remove box, which keeps defaulting to Yes.
+
+[Full discussion -> #1500](https://github.com/katogaming88/WGA-Raid-Hub/issues/1500).
+
+---
+
+## 2026-11-17 -- News posts in the database (#1523)
+
+Shipped: 20261117212811_news_posts.sql
+
+- **One table, `news_posts`, written with plain table writes under its rules**, not through functions: Staff (`is_site_admin()` today, Admins and Moderators once #1520 lands) insert, edit and delete; nothing else changes on a write. An insert must be signed as the caller (`written_by` = `my_person_id()`, its default), and no edit changes the author: UPDATE is granted on every column but `written_by`.
+- **A draft is `published_at` null.** Anyone, signed in or not, reads a post once its date is reached; only Staff read drafts and posts dated later (so the editor can schedule one for free). No separate status column. An add names its columns, so it never picks its own `id` or timestamps.
+- **`slug` is the post's address** (`/news/<slug>`), unique, lowercase words and hyphens, kept when the title is edited.
+- **Category is Feature, Fix, Change or Announcement.** Change is kept because five `news.json` entries use it.
+- **Pictures go in a public bucket, `news-pictures`**: anyone views by URL, Staff alone upload, replace or remove. 5 MB, PNG, JPEG, WebP or GIF.
+- **The 27 `news.json` entries are copied in by the migration**, published at their date's noon Eastern, oldest first so a later entry on the same day has the higher id. Body as written, first sentence as the summary, version and pin kept. `news.json` stays for the current site until cutover; a post written on the site does not show there.
+
+[Full discussion -> #1523](https://github.com/katogaming88/WGA-Raid-Hub/issues/1523).
+
+---
+
+## 2026-11-17 -- The Rotator roster status retires (#1352)
+
+Shipped: 20261117133959_retire_rotator.sql
+
+- **Rotator goes app-wide; Bench stays** (#1243 Option 2, 2026-09-27). The per-boss lineup (#1216) does what a week-long Rotator did, boss by boss. Removed: `players.is_rotator`, `officer_set_rotator_week()`, the `Rotator-In` answer on `raid_rsvps`, and the rotator tier and label in `generate_priority_order()`. Bench keeps its tier number (3), so the sort among full status, Trial and Bench is unchanged.
+- **Anyone marked Rotator moves to Bench first** (Kat, 2026-10-19). On production on 2026-11-17: four rows, three active on Immolation (Plumnoir-Area 52, Swipesyou-Moon Guard, Yoshpet-Tichondrius) and one archived on Phoenix (Khaosmagi-Thrall). No officer check: Immolation has stopped raiding for the season (Kat, 2026-11-17). As Bench they now sort with the bench in loot priority, can't answer a normal night themselves, and are left out of boss groups, as every benched raider is.
+- **A `Rotator-In` answer becomes `Attending`**: it meant an officer put the raider in for that night. Production had none on 2026-11-17, so this only guards the deploy.
+- **The current site and the new app ship in the same PR**, since both read `is_rotator` and a dropped column fails the whole roster read.
+
+[Full discussion -> #1352](https://github.com/katogaming88/WGA-Raid-Hub/issues/1352).
+
+---
+
+## 2026-11-17 -- A raid night's title (#1478)
+
+Shipped: 20261117091736_raid_night_titles.sql
+
+- **A weekly night's title is a column on `raid_schedule`; one date's title is its own table, `raid_night_titles`** (team, date, title). A normal Tuesday has no row of its own, so "Rename this night" needed somewhere to live. A third `raid_schedule_exceptions` type was the other shape on the issue, but the current site's Schedule tab lists every exception that is not `added` as a cancelled night, so a rename would have shown there as Cancelled.
+- **First match wins: the date's title, then the weekly night's, then a heading worked out where it is shown** (Kat, 2026-10-06). No default title is stored, so changing the team default difficulty still changes every untitled night. A rename never carries forward: the next week reads the weekly title again.
+- **A date's title covers every night on that date**, an extra night included, so an extra night is renamed the same way and `raid_schedule_exceptions` gets no title column.
+- **1 to 40 characters, trimmed**, on both. Reads and writes follow `raid_schedule`: anyone reads; the team's `edit_schedule` permission or a site admin writes.
+- **The Discord signup sheet is unchanged.** `raid_night_info()` does not return the title yet, and the sheet's heading stays "<team> -- Signup Sheet" with the date.
+
+[Full discussion -> #1478](https://github.com/katogaming88/WGA-Raid-Hub/issues/1478).
+
+---
+
+## 2026-11-12 -- Who tickets would add, and where the bot can make them (#1814)
+
+Shipped: 20261112115816_team_ticket_viewers.sql
+
+- **`team_ticket_viewers(team)` answers who the team's tickets would add, with a yes or no for a linked Discord.** The settings page (#1548) has to warn about anyone who can't be added, and an officer can't read `people.discord_id`. It follows `recruit-ticket`'s `viewerIds()`: current members only, Owner and officers, assistants and the guild's Owner and Admins as the team's three settings say, each person once in their first group. Names come from `team_member_name()` for someone on the team and `guild_person_name()` for a guild Owner or Admin who isn't, as on the Ranks and Members pages. Those fall back to the Discord name when nothing else is set; never a Discord id.
+- **Same gate as `team_recruiting_settings()`** (`edit_recruiting`, or a site admin), since only that page shows it.
+- **`discord-settings` marks each category with what the bot lacks to make ticket channels there** (no migration). `recruit-ticket` makes each ticket with its own overwrites, so the channel doesn't follow its category's, and Discord lets the bot grant only what it has. In the category: View Channel, Manage Channels, Send Messages, Embed Links, Attach Files (given to the applicant and the team's people) and Read Message History. Manage Permissions is checked on the bot's roles alone, server-wide, and shown as "Manage Roles (server setting)", its name under Server Settings › Roles: the ticket's own overwrites never grant it and only an Administrator can set it in one, so a category overwrite would show nothing missing while every #1545 sync was refused (fresh-agent review). Create Private Threads, for an officer thread, belongs to the officer channel and is not part of this.
+
+[Full discussion -> #1814](https://github.com/katogaming88/WGA-Raid-Hub/issues/1814).
+
+---
+
+## 2026-11-12 -- What the application form needs from the database (#1810)
+
+Shipped: 20261112105006_applicant_ticket_and_other_specs.sql
+
+- **The applicant reads their ticket through `my_applications()`, not the table.** It now returns `ticket_url`, the full `https://discord.com/channels/<server>/<channel>` link built from the record's `discord_channel_id` and the team's `team_discord_config.guild_id`, so neither id is opened to applicants on its own and `recruit_applications` keeps no read for signed-in users. The link is null until the ticket channel exists, once the application closes, and once the ticket is deleted: opened early or late, it lands on Discord's "no access" screen.
+- **Whether they joined the Discord is the latest of discord-join's two history rows** (`joined_discord` / `join_failed`), read inside the function, so the after-send page can say "Setting up your ticket..." or "we couldn't add you" without the applicant reading the history. `add_to_server` is the team's setting now, so the page knows whether to wait for the Discord step at all.
+- **`send_application()` takes `p_other_specs`**, defaulting to none, so a call with the old six arguments still works; the old six-argument function is dropped, since a second overload would make those calls ambiguous. Up to 4, each a spec of the character's own class in `classes_specs`, not the one it applies as, none twice.
+- **The M+ score, logs and Mythic kills are written by `character-stats`, with the service key, never by the browser** (an applicant could type any score). The form calls it once more after sending, with the application; the function checks it is the caller's own open application, sent with that Blizzard character, and fills only empty columns, so a number officers saw on the ticket card never moves and a source that was down can be filled by asking again. One logs average fits the record, so it is Mythic's when the character has Mythic logs, else Heroic's. No migration: the columns are #1539's.
+
+[Full discussion -> #1810](https://github.com/katogaming88/WGA-Raid-Hub/issues/1810).
+
+---
+
+## 2026-11-10 -- Find my ticket (#1542)
+
+Shipped: 20261110142922_discord_find_ticket.sql
+
+- **Kept per Discord server, not per team.** Teams share a server, and the issue asks for one Find my ticket message per server, so `discord_find_ticket` is keyed by `server_id`: the channel picked and the message the bot posted there, so it edits or removes that one instead of posting another. A column on `team_recruiting` would have let two teams in one server pick two channels.
+- **An Edge Function's own table.** Only `discord-settings` uses it, with the service key (the button's press reads the recruit records, not this), so the table grants only `service_role` and `claude_readers`. No SQL function: the setting needs a Discord post in the same step, which only the Edge Function can make.
+- **Setting it asks Edit recruiting, through the database.** The function calls `team_recruiting_settings()` with the caller's own token, which refuses anyone without `edit_recruiting` on the team (or a site admin), then takes the team's own server from `team_discord_config`. A channel is only taken while some team in that server uses private tickets.
+- **Only the guild that set it changes it** (Kat, 2026-11-10, from the fresh-agent review). The row keeps `guild_id`, the guild of the team that first set it; a team of another guild pointed at the same Discord server is refused, so it can't move the message into an announcements channel or delete it.
+- **Every set, move and removal writes an `audit_log` row** on the team (Kat, 2026-11-10), with the service key, since `write_audit_log()` doesn't take Edit recruiting (the same path #1764 tracks for the rest of discord-settings). Re-posting a message someone deleted by hand in the same channel writes none.
+
+[Full discussion -> #1542](https://github.com/katogaming88/WGA-Raid-Hub/issues/1542).
+
+---
+
+## 2026-11-09 -- Adding an applicant to the Discord server (#1540)
+
+Shipped: 20261109225537_recruit_discord_join_failed.sql
+
+- **Raid Hub runs its own Discord step, not Supabase's sign-in** (Kat, 2026-11-09). Discord adds someone to a server only with a `guilds.join` token from the bot's own app, and Supabase's Discord sign-in hands its token over once, may be another app, and refuses to re-link an account that already linked Discord. The `discord-join` Edge Function sends the applicant to Discord's consent screen for the bot's app after they send, then swaps the code, checks the Discord account is theirs, adds them, and drops the token. It is never stored.
+- **The code comes back through the site, not straight to the function.** Discord returns the applicant to the after-send page, which hands the code over signed in as them, so the function keeps its sign-in check. The state is an HMAC of the application and the person, so a code can't be put on someone else's application.
+- **A failed add is a history row, `discord_join_failed`, with the reason in `detail`.** No new column: the Recruits page reads it off the history, as it does the other events. The officers are told in their officer channel, and the applicant gets a single-use, week-long invite the bot makes to the server's welcome channel (Kat's pick over officers pasting a link). Already a member is `joined_discord` with detail `Already a member`.
+
+[Full discussion -> #1540](https://github.com/katogaming88/WGA-Raid-Hub/issues/1540).
+
+---
+
+## 2026-11-09 -- Recruit trials (#1793)
+
+Shipped: 20261109202717_recruit_trials.sql
+
+- **Start trial makes the membership, as the invite link does.** The person comes on as a raider, or back from the archive as one, and the character they applied with goes on the roster as a Trial: new, or back from the archive with the last stint's officer flags cleared, as the invite link and the signup add reset them. A character on the roster now, or one someone else holds, is refused. The character is linked to them only while it is still theirs; one that has moved to someone else goes on unlinked, as the signup add does (fresh-agent review). A ticket-only recruit with no Discord id has no person, so their character goes on unlinked, as an officer's hand add.
+- **It shares the signup add's pieces, not the function.** `add_signup_to_roster()` reads a signup and asks for a signed-in officer at every step (`restore_team_member()`, `hold_team_member()`, `write_audit_log()`), which the bot isn't. The trial functions write the same rows in the same lock order: the record, the team, the membership, then the character, as Archive Member takes them.
+- **The record keeps the roster row it made** (`trial_player_id`), so Joined and Not joining act on that row, not on a name that may have changed, **and the membership it made or brought back** (`trial_team_member_id`, null when they were already on the team).
+- **The dates are Eastern calendar dates**, like a roster join date: today to today plus the team's `trial_days`. Extend adds the team's current `trial_days` to the end date and needs a reason. Whether the bot also says it in the ticket is the bot's question (#1542), not a column.
+- **Not joining takes one of the roster's removal reasons**, so it reads like any other removal, and writes the removal in the acting officer's name, which the notes trigger would leave blank from the bot. The membership the trial made or brought back is archived too, with the same reason, when it is still a raider's with no other character on the team: being on a team is what makes someone a guild member (#1517), and they aren't joining. It goes before the character, as Archive Member does, so a waiting main swap reads Membership ended (CodeRabbit). A membership they had before applying stays, even with no character on the team (fresh-agent review).
+- **Joined is refused when an officer already took the trial character off the roster**; Not joining still closes the record then.
+- **The trial actions ask Edit roster as well as Edit recruiting**, as the signup add asks Edit roster as well as Manage signups (#1646). Officers have both by default; the Team Owner and site admins always do.
+
+[Full discussion -> #1793](https://github.com/katogaming88/WGA-Raid-Hub/issues/1793).
+
+---
+
+## 2026-11-09 -- Recruit records (#1539)
+
+Shipped: 20261109145938_recruit_records.sql
+
+- **The trial actions are their own issue, #1793** (Kat, 2026-11-09). Start trial puts the applicant on the roster, which wants the signup add's locking and restore path, and was too much to review beside the rest. This adds the trial columns #1793 fills.
+- **One table for the record, four beside it.** `recruit_applications` holds the application and where it stands; notes, history, the saved conversation and reminders sent are their own tables, so the record stays light and a long conversation doesn't ride along on every list read.
+- **The character's numbers are copied when sent**, as columns, so a later gear change doesn't rewrite what officers saw. Name, realm, class, spec and item level come from `characters`; #1538 fills the M+ score, logs and kills.
+- **Answers are a list on the record, each with the question's label and wording as sent**, so editing or deleting a question later never rewrites an old application. `{team}` and `{raid nights}` stay as written; the page fills them as it does on the form. A picture answer is its path, and must be one the applicant uploaded for that team.
+- **A recruiter's credit keeps the code and name**, not only the person: `guild_recruiters` rows go when the person does (#1537's review). The code is checked on the server against the guild's active recruiters.
+- **Whose turn it is follows the last-message times.** The bot sets `applicant_last_message_at` and `officers_last_message_at`; a trigger flips an open record between `waiting_on_officers` and `waiting_on_applicant`, so the two can't disagree.
+- **Who sees records is one function, `recruit_access()`**, built on #1535's ticket settings: `edit_recruiting` holders manage; assistants add notes when `visible_to_team_assistants`; the guild's Owner and Admins read when `visible_to_guild_admins`, as does anyone with `view_every_team`. `visible_to_team_officers` is left to the Discord ticket: the officers who could untick it are the ones it would hide records from. The `application-pictures` bucket's view rule now uses the same function.
+- **The bot calls service-role versions that take the acting person's Discord id**, and the database checks that person's rights as well as the bot (#1542), so an applicant pressing a button in their own ticket is refused even if the bot's check slips (CodeRabbit). They share their body with the site's functions, so history and audit rows are the same; a note's audit row names the record and where it came from, never the note. Plain bookkeeping (Discord ids, last-message times, history, the conversation, reminders sent) the bot writes straight into the tables.
+- **Your own record is never yours to manage.** Someone who can see a team's records (an Admin with See every team, a site admin, an officer) and applies to it sees it only as an applicant: not in the Recruits list, no notes, history or conversation, and no notes, declines or reopens on it, from the site or the bot (fresh-agent review). A recruiter can't credit themselves either.
+- **Attachments keep their name and type only** (Kat, 2026-11-09). Discord's links expire, and copying files to Storage would need a bucket and a cleanup job for little use.
+- **Everything is kept for now** (Kat, 2026-11-09), closed records and conversations included, until #1527's data deletion rules.
+- **An officer adds a ticket-only recruit by character**, with their Discord id if known (which gives them a `people` row, as `person_for_discord_id()` does elsewhere), so a later application of theirs shows as Applied before.
+
+[Full discussion -> #1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539).
+
+---
+
+## 2026-11-09 -- Application questions (#1536)
+
+Shipped: 20261109100209_application_questions.sql
+
+- **Starter questions are site-wide rows; a team stores only what it changed.** `application_starter_questions` is seeded by the migration with the issue's 12 questions, each with a fixed key, a group, a short name for the settings page (the mockup's), the wording, the answer type and its default on and required. `team_application_starters` holds a row only where a team's on or required differs from the default, so a team with no rows gets the defaults, and a starter question added or re-defaulted later reaches every team that never touched it, without a backfill. Teams never edit a starter's wording; they switch it off and write their own. (Reversed by #1826: a team rewords a starter in place.)
+- **A team's own questions are their own list, after the starters**, as the mockup's settings page shows them. Starter questions keep the site's order; the team orders its own. Up to 20, label up to 40 characters, wording up to 300, one line each. Answer types: short text (a limit up to 200), paragraph (up to 4,000), link, choice (2 to 10 options), yes/no, picture. `recruiter` (Who sent you?) is a starter-only type.
+- **Own questions keep their ids across saves.** `save_team_application_questions()` takes the whole list: an id changes that question in place, no id adds one, and one left out is deleted, so answers (#1539) can point at a question. Answers keep their own copy of the wording (#1539), so a later edit doesn't rewrite an old application.
+- **`{team}` and `{raid nights}` are left in the wording for the page to fill.** The nights come from `raid_schedule` through `team_recruiting_page()`, and the page shows them in the applicant's own time zone, which SQL can't know. #1539 decides what wording an answer keeps.
+- **The form is read by anyone signed in while the team takes applications** (applying needs a Battle.net sign-in), and by the team's officers any time so they can look at it. It returns only the questions that are on.
+- **Picture answers go straight to a private Storage bucket**, `application-pictures`, under `<team id>/<user id>/`, with Storage's own 5 MB and image-type limits, rather than through an Edge Function like officer bio photos: there is nothing to resize, and the rules on `storage.objects` are enforced by the database. The uploader, the team's `edit_recruiting` holders and site admins can view them. #1539 may widen who views them if it gives recruits their own permission.
+- Each save writes one `audit_log` row (the whole section before and after), none when nothing changed.
+
+[Full discussion -> #1536](https://github.com/katogaming88/WGA-Raid-Hub/issues/1536).
+
+---
+
+## 2026-11-08 -- Recruiters and their links (#1537)
+
+Shipped: 20261108171312_guild_recruiters.sql
+
+- **A table of its own, not a `guild_grants` row.** `guild_recruiters` holds the person, the guild, the code and whether they are switched on. A grant row would have had nowhere to keep the code, and deleting it on switch-off would lose the code that past links and past credit name.
+- **The code is a player-code-style `new_url_code()`**: 8 random characters, unique site-wide, never the recruiter's name, and fixed once issued. Switching off keeps the row and the code, so switching back on brings the same link back, and links already posted keep naming the same person.
+- **A new guild permission, `manage_recruiters`, on for Admins** (the Owner has every permission), rather than reusing `edit_guild_profile`, so a guild can give it to Team Leads. No site admin override, as with `set_guild_rank()`. The guild grid page doesn't list it yet; the Members tab issue (#1550) adds the row with the switch.
+- **Only people in the guild** (a guild rank, or a current team there) can be switched on, the same test as `set_guild_rank()`, now the helper `in_guild()`. **Leaving the guild switches a recruiter off** (Kat, 2026-11-08, from the fresh-agent review; CodeRabbit raised the gap): a trigger on `team_members` and `guild_ranks` turns `active` off when their last current team in the guild or their guild rank goes, logged as a switch-off with the reason. They can't be switched back on until they're back, and coming back doesn't switch them on: an Admin does, and gets the same code. `guild_recruiter_list()` also says whether each one is still `in_guild`, and both lookups check it too.
+- **Two lookups for anyone, signed out included**, since a link may be opened before signing in. `recruiter_for_code()` gives a name and whether they are on, and only for the guild in the link's address, so the same code credits its recruiter whichever of the guild's teams the person applies to. `guild_active_recruiters()` is the "Who sent you?" list. Names only, and only a public name (Kat, 2026-11-08, from the fresh-agent review): their Name on a current team, else their Discord display name, never the Discord username people search for to message someone. A recruiter with neither is left off the list and their link shows no name. The officers' list keeps the Members tab's full fallback; the list carries each code as the key the form sends back, which is already in the recruiter's public links, rather than a people id.
+- Each switch writes one guild-level `audit_log` row naming the person and the code; the same switch again writes none.
+- A new code that's already taken is retried up to 5 times, telling it apart from the same person switched on a moment ago by the failed constraint's name (fresh-agent review).
+
+[Full discussion -> #1537](https://github.com/katogaming88/WGA-Raid-Hub/issues/1537).
+
+---
+
+## 2026-11-08 -- Each team's recruiting settings and open spots (#1535)
+
+Shipped: 20261108130421_team_recruiting.sql
+
+- **Two tables, no direct access.** `team_recruiting` is one row per team, made with the team by a trigger and backfilled for every team, with recruiting off and the issue's defaults. `team_recruiting_spots` is the open spots list. Both revoke everything from `anon` and `authenticated`, like the Discord settings tables (#1712).
+- **The Discord part lives on `team_recruiting`, not `team_discord_config`.** A team has a `team_discord_config` row only once it picks a server, and a recruiting page should open before that.
+- **A spot's role is tank, healer, melee or ranged**, not tank/healer/DPS plus a melee-or-ranged column: the apply page filters by those four, so one column covers both. A spot with a spec takes the spec's role from `classes_specs`; an "Any" spot names its role. The same spec twice, or two "Any" rows for one role, is refused by two partial unique indexes.
+- **A new team permission, `edit_recruiting`, on for Officers.** The Team Owner has every permission; Assistants don't edit recruiting (#1517). The team grid on Settings > Ranks doesn't list it yet; #1548 adds the row, and then the Team Owner can hand it to Assistants.
+- **Writes are two functions.** `save_team_recruiting(team, changes)` takes an object of the fields to change, so each section of the page saves only its own; an unknown field is refused, and every limit is a named check constraint the page can map to a message. The two list columns check each item on its own (one level deep, no blank or null items, no `|`, `,`, `;` or `/` in a language) through an immutable helper, `text_items_match()`, since a check can't hold a subquery (CodeRabbit and the fresh-agent review). `set_team_recruiting_spots(team, spots)` replaces the whole list in order, and refuses a key it doesn't know, so a mistyped `spec_id` can't save an "Any" spot (fresh-agent review). Each writes one `audit_log` row (field by field from and to, or the list before and after), none when nothing changed.
+- **The apply pages read through `team_recruiting_page(guild, team)`, granted to `anon`** (#1286's rule for a public page showing guild data). It returns only what the pages show: the public settings, the spots, the team's active weekly raid nights and its boss progress, and none of the Discord settings. With a team, that team if it is taking applications or listed; without, the guild's listed teams, leaving out archived teams and teams kept off the guild's pages. Raid nights and progress come through it so the apply pages keep working when `raid_schedule` and `team_raid_progress` go to members only at cutover (#1699), without those tables staying open to anyone.
+- **Cross-field rules:** a `discord_ticket` team needs a ticket link while taking applications; a Discord `ticket` needs "add to the server" on; the officer thread alongside a ticket needs ticket mode; the reminder comes before the "No reply" close and the officer ping before the Team Owner ping, when both are set.
+- **WGA's teams:** Phoenix and Hellfire Rollers take the form with a private ticket (adding the applicant to the server); Immolation and Wrathless send people to their own ticket. All four stay off until the cutover turns them on, and their ticket links are filled in then.
+- **An unlisted team starts off the guild's apply page** (Kat, 2026-11-08, from the fresh-agent review): the row's `listed_on_guild_page` copies `not teams.unlisted`, at the backfill (Wrathless) and for each new team, so its officers' settings say what visitors see. `team_recruiting_page()` leaves unlisted teams out of the guild's list either way.
+- **Turning applications off changes only the row**, so open applications and trials (#1539) carry on.
+
+[Full discussion -> #1535](https://github.com/katogaming88/WGA-Raid-Hub/issues/1535).
+
+---
+
+## 2026-11-06 -- Changing a team rank and the Team Owner (#1651)
+
+Shipped: 20261106121137_team_ranks_and_owner.sql
+
+`team_members_guard_rank` refuses a rank written directly by a client and pointed at "the rank functions", which did not exist yet. Settings > Ranks and the guild's Teams list needed them.
+
+- **`set_team_rank(team, member, rank)`** follows #1517's grids. The Team Owner sets Officer, Assistant or Raider. Anyone whose rank has `promote_assistants` (Officers by default) moves someone between Raider and Assistant only, so an Officer cannot make or unmake an Officer. Team Owner is never a rank it sets or takes away.
+- **`change_team_owner(team, member)`** asks `change_team_owner` on the guild's grid (the guild Owner and Admins by default). The new Team Owner must be a current member who has signed in, as `transfer_guild_ownership()` requires; the old one becomes an Officer. An archived team is refused, by both this and `set_team_rank()`.
+- **A site admin gets no override on either.** The issue asks for a refusal for anyone the grids don't allow, and `admin_grant_team_role()` is still there for Staff.
+- **The handover is one statement.** Stepping down on its own fires `team_members_pass_ownership` at once, which hands the team to any other team leader, and the person picked would then hit `team_members_one_owner`. Row triggers that run after a statement wait for its end, so a data-modifying `with` steps the old owner down first and promotes the new one in the same statement; the trigger then finds an owner and does nothing. A test covers a second team leader being on the team. Making the trigger deferred would have done it too, but every RLS test runs in one rolled-back transaction, so a deferred trigger would never fire there.
+- **`team_member_ranks(team)`** is one read for both pages. Holding `change_team_owner` doesn't by itself let someone read `team_members`, and the page needs a name for someone with no Name yet: the name the Roster shows (a nickname, else the character, a current one ahead of an archived one), else their Discord name, which only a function can read. `team_member_name()` holds that order for the page and the Audit log, and no client can call it. It answers `promote_assistants` on the team or `change_team_owner` on its guild.
+- **Ranks are on their own Settings page, not the Roster** (Kat, 2026-11-06, after seeing them on the rows).
+- **The old roles follow by the existing trigger** (`team_members_keep_rank_and_role`), so the current site sees each change. An Assistant is still a `raider` there.
+- Each change writes a team-level `audit_log` row naming the person, since the Audit log fills its Target column only for characters. An unchanged rank writes none.
+- **Two handovers at the same moment:** the second gets a plain "someone else just changed" message instead of a raw unique-index error, and the data stays right.
+
+[Full discussion -> #1651](https://github.com/katogaming88/WGA-Raid-Hub/issues/1651).
+
+## 2026-11-01 -- Every Discord notice goes through a queue (#962)
+
+Shipped: 20261101202408_discord_post_queue.sql
+
+Until now the page that made a change called `discord-bot-webhook` straight after it, and the relay posted right away. A post that failed was lost, quiet hours on Settings › Discord could hold nothing, a request row could be replayed into repeated posts inside a minute, and the text came from what the page sent, with the row only proving the request was real (CodeRabbit on #1727).
+
+- **The write queues the notice, built from what it saved.** `set_own_rsvp()`, `submit_season_signup()`, `add_own_character()`, `submit_bis_link()`, `flag_bis_list_changed()`, `submit_self_received()` (a report held for review only) and `submit_mplus_exclusion()` each add a `discord_post_queue` row in the same transaction as the change, with the fields the message is built from. Nobody else can add one: `queue_discord_post()` is revoked from every site role and is not SECURITY DEFINER, so only those functions, running as the owner, reach it. The page calls for those notices are gone, and so are the relay's six actions and their row-from-the-last-minute check. A queued row carries the text as of the change, so a notice held by quiet hours still says what happened then and when.
+- **Enqueued in each function, not by triggers on the tables.** An officer changing a raider's RSVP, or a signup an officer adds, never posted, and a trigger cannot tell those writes from the raider's own.
+- **A row only when the team has a channel for that kind of post**, so teams without Discord leave nothing behind. The drain reads the channel and ping role again when it posts, so a kind turned off in the meantime is skipped.
+- **The drain is discord-bot-webhook's, called every minute by pg_cron** with the optional-rsvp-reminders secret the function and Vault already hold, so no new secret and no new function name (#998 is the first new name through the merge deploy). A notice posts up to about a minute after the change.
+- **Each row posts once.** `claim_discord_posts()` takes rows `for update skip locked` and marks them taken, so two runs never share one. A run that dies holding rows frees them after ten minutes; a run that dies between Discord's answer and marking the row could post it twice, which is rare enough to accept.
+- **The deploy window can post a notice twice.** Migrations apply before functions deploy, so for a few minutes after merge an open page on the old code still asks the relay to post while the save also queues the notice (fresh-agent review on #1729). Nothing is lost, and it ends once the functions and pages are live. Each Discord call also gives up after 10 seconds, so a hung call counts as a failed try instead of running the drain out of time and leaving its row to come back every ten minutes, never marked failed (same review).
+- **Quiet hours are checked in the claim**, in the team's own time zone, running past midnight when the end is earlier than the start.
+- **A failed try waits and tries again**: 1, 2, 4 then 8 minutes, five tries in all, then the row stays `failed` with `last_error`. A row whose own fields are short is `failed` at once, since no later try can fix it. Nothing reads the failures yet; #1711 (Discord activity) will.
+- **`submit_season_signup()` now refuses a blank character**, whose notice could not be built (CodeRabbit on #1729). The pages never send one.
+- **Two CodeRabbit notes declined (#1729).** A try is counted when the row is claimed, not when Discord fails, so a run that dies mid-post still uses up one of the five tries; counting only Discord's refusals would let such a row come back forever. Quiet hours are checked when the batch is claimed, not again before each post: a batch posts within seconds, so at worst a notice from the minute before quiet hours start posts a few seconds into them.
+- **`flag_bis_list_changed()` queues nothing when its flag is already waiting**, so a second click no longer pings the officers again.
+- **`my_recent_own_add()` is dropped.** It read an add back from the Audit Log for the relay's notice (#1674); `add_own_character()` queues that notice itself now.
+- **Kept for now, with no cleanup job:** posted and skipped rows stay. Only teams with channels add rows, and #1711 will want the history.
+
+[Full discussion -> #962](https://github.com/katogaming88/WGA-Raid-Hub/issues/962).
+
+## 2026-10-29 -- The guild's Members tab: list, change a rank, hand over the guild (#1650)
+
+Shipped: 20261029103849_guild_members_and_ranks.sql
+
+`guild_ranks` has no write rule for any client role, so the Members tab (merged as #1704) needed functions of its own.
+
+- **`guild_members(guild)`** lists everyone in the guild: anyone with a rank above Member there, or on a current team of it, since Member is automatic. A row left at `member` counts for nothing: the current site's Revoke Guild Officer leaves one behind, and counting it would keep someone who has left every team in the guild for good, able to be ranked or handed the guild (fresh-agent review). Each row has a name to show (their Name on a team in the guild, else their Discord name, else "Unnamed"), their rank, and whether it is the caller. It is for the Owner and anyone whose rank has `edit_guild_profile` (Admins by default), the same people the app lets onto Guild settings. There is no "manage members" permission on the grid, so it borrows that one, as the app's `manageMembers` already does.
+- **`set_guild_rank(guild, person, rank)`** and **`transfer_guild_ownership(guild, person)`** are the Owner's only, checked against the Owner's own `guild_ranks` row rather than the grid: #1517's grid has no line for them, and an Owner is the one rank that holds every permission. Making someone a Member deletes their row, a leftover one included; a rank of Owner is refused here and goes through the handover. The guild can only be handed to someone who has signed in, so it is never left with an Owner nobody can act as.
+- **A handover locks the Owner's row first**, so a rank change and a handover from the same Owner at the same moment run one after the other, and the second finds the caller no longer the Owner. The old Owner becomes an Admin before the new one is written, because a guild has one owner (`guild_ranks_one_owner`).
+- **The current site's guild officer grant follows by the existing trigger** (`guild_ranks_keep_grant`): an Owner or Admin holds it, nobody else does. Nothing new was needed for it.
+- Each change writes a guild-level `audit_log` row (no team, target the guild), as `set_boe_payout_settings()` does.
+
+[Full discussion -> #1650](https://github.com/katogaming88/WGA-Raid-Hub/issues/1650).
+
+## 2026-10-28 -- The new app asks the rank grids what to show: `my_permissions()` (#1649)
+
+Shipped: 20261028150447_my_permissions.sql
+
+The new app decided what to show from role names (`officer`, `team_leader`, the any-guild `guild_officer` flag). Since #1646 and #1647 the database asks each rank's permission instead, so the screens could show tools the database refuses, or hide ones it allows (an Assistant had no officer menu at all).
+
+- **One function, `my_permissions(team, guild)`**, returns the permissions the caller's rank has on that team and on its guild: `{"team": [...], "guild": [...]}`. It runs `has_team_permission()` and `has_guild_permission()` over every row of `rank_permissions`, so it can never disagree with the rules. Asking one permission at a time would have been about two dozen calls per page (Kat, 2026-10-28, chose the one function).
+- **Both arguments are optional.** A guild page names no team. When a team is named, its own guild is asked about, whatever guild is passed, so naming a team cannot borrow another guild's rank.
+- **Runs as the caller (not SECURITY DEFINER).** `has_team_permission()` and `has_guild_permission()` already take identity from `auth.uid()`, and `rank_permissions` is public. EXECUTE for `authenticated` only.
+- **Site admins are not in it**, matching the two functions it calls. The app adds Staff itself where the database lets them.
+- **Team settings stay the Team Owner's.** The grid has no "edit team settings" permission, so the app's Loot and Signup settings still ask whether the person leads the team.
+
+[Full discussion -> #1649](https://github.com/katogaming88/WGA-Raid-Hub/issues/1649).
+
+---
+
+## 2026-10-28 -- We Go Again's people get their new ranks: Kat is the guild's Owner, both site admins Admins (#1648)
+
+Shipped: 20261028115219_wga_new_ranks.sql
+
+#1517's cutover list for We Go Again, done now so the guild test's testers have their ranks.
+
+- **Already done by #1645:** each team's team leader is its Team Owner, officers are Officers, raiders are Raiders, nobody is an Assistant, and the two guild officers are Admins.
+- **Each team's one team leader is its Team Owner** (Kat, 2026-10-28: there should never be more than one). Production has exactly one on every team; Hellfire Rollers and Wrathless share theirs. Should a second appear, `team_members_keep_rank_and_role` makes them an Officer, so the migration does not check for one.
+- **Both of We Go Again's site admins become Admins**, named by their `site_admin` grant rather than by id: Rex, so he keeps recording BoE sales, and Kat, whose row then becomes **Owner**. Kat is named by her Discord id: this is a one-off for one guild. The migration stops if We Go Again has members and no Owner results.
+- **`boe_manager` grants stay until cutover** for the current site; the new app ignores them.
+- **The seed's Owner is Immolation's team leader**, a persona no test uses as an ungranted leader. The seed's site admin stays Staff with no guild rank, unlike Rex, so the tests keep a Staff who gets nothing from the guild.
+
+[Full discussion -> #1648](https://github.com/katogaming88/WGA-Raid-Hub/issues/1648).
+
+---
+
+## 2026-10-28 -- A guild rank only reads inside a team: "See every team (read-only)" on the guild grid, and the two per-person switches go (#1647, part 2)
+
+Shipped: 20261028000710_guild_officers_read_every_team.sql
+
+The second half of #1647. #1517 planned two per-person switches, "See every team, read-only" and "Officer on every team". Kat replaced them (2026-10-28): a guild officer reads every team, and anyone who also runs a team is promoted on it by its Team Owner.
+
+- **Read-only is a guild grid row, `view_every_team`** ("See every team (read-only)"), on for Admins in every guild, new and existing. The Owner has it, as every guild permission, and can switch it per rank like the rest of the grid. It reads what an Officer reads on every team in the guild and writes nothing. Two pieces carry it:
+  - `my_permission_team_ids()` answers the four read-only team permissions (`see_rsvps`, `view_reports`, `view_loot`, `view_team_audit_log`) as an Officer for it. Every rule and function asking those four only reads, and none is in `write_audit_log()`'s list.
+  - The officer reads that ask an edit permission take `my_guild_permission_team_ids('view_every_team')` (part 1's helper): memberships, people, characters, main swaps, removal reasons, boss groups, lineups, boss picks, raid night participation, signups, `incoming_roster`, `resolve_person()`, `also_on_teams()` and `earlier_characters()`. Officer notes and the priority list's two dismissal lists get a SELECT rule of their own, since their only rule was a write rule (fresh review).
+- **Left out of it on purpose:** invite links (the code is a key to join the team), the Battle.net and unnamed-member lookups (Assign tools), and BoE finds, which follow the guild's own BoE permissions (#1694).
+- **No guild rank writes inside a team.** 24 functions drop their separate guild officer arm. Of 21 rules, 12 drop it and 9 officer reads swap it for the grid row. Both were done by exact substitution from the generated definitions and `pg_policies`.
+- **The switch columns are dropped.** `guild_ranks.sees_every_team` and `officer_on_every_team` (#1645) were never set; #1646's `my_permission_team_ids()` read the second. A rank row is now only for owner, admin and team_lead.
+- **The current site: We Go Again's two guild officers lose their writes on other teams** (roster, attendance, schedule, bios, #607) and keep reading every team (Kat, 2026-10-28). Each keeps everything on the team they hold a rank on, and the current site's edit buttons on other teams fail until cutover. Its Grant and Revoke Guild Officer keep working as in #1645: an Admin reads every team.
+- **`is_guild_officer_of_team()` and `is_guild_officer_of()` are dropped**, since nothing asks them. `my_guild_officer_team_ids()` stays for the `guild_ranks` read rule.
+- **On the way there:** this PR first built the two switches, with today's guild officers given "Officer on every team". The tests showed that would also give them loot import, priority and approvals on every team, and Kat chose the read-only grid row instead.
+
+[Full discussion -> #1647](https://github.com/katogaming88/WGA-Raid-Hub/issues/1647).
+
+---
+
+## 2026-10-27 -- Guild-level checks ask the guild grid in their own guild; bio cards and BoE payout settings move to the guild (#1647, part 1)
+
+Shipped: 20261027222102_guild_checks_ask_permission.sql
+
+The first half of #1647. The team checks' guild officer arm becoming "Officer on every team" and "See every team, read-only" is part 2.
+
+- **Which permission each check asks:** `create_teams` for `create_team()`; `rename_archive_teams` for `update_team()`, `set_team_archived()` and `set_team_unlisted()` (unlisting goes with archiving); `edit_all_bios` / `edit_own_bio` for the bio cards; `record_boe` for listing, selling, retiring, editing, reverting and deleting a find, and for `resolve_boe_finder_discord_id()`; `pay_any_boe` for `can_settle_boe()` beside the team's own `pay_boe_cuts`; `edit_boe_settings` for the payout settings (until now site admins only); `view_guild_audit_log` for the audit log's guild arm, which also reads the guild's own rows (bio card and payout settings saves, no team, the guild as `target_id`; CodeRabbit). Each in the guild of the team or find it acts on, never "any guild".
+- **One lookup per query for the rules:** `my_guild_permission_team_ids('<permission>')`, every team in a guild where the caller has that permission, wrapped and constant-named like `my_permission_team_ids()`. The BoE read rules take `pay_any_boe` as well as `record_boe`, so whoever may pay a find can see it.
+- **BoE Manager counts as `record_boe` and `pay_any_boe` in its own guild until cutover**, inside `has_guild_permission()`, so the current site keeps working and nothing asks `is_boe_manager()` (any guild) any more. The `boe-sold-webhook` Edge Function asked it too; it now takes the caller's `my_guild_permission_team_ids('record_boe')` and checks the find's team once the row is read (fresh review). It reads the row as the caller rather than the service role, and posts only We Go Again's sales, because the one sold channel is We Go Again's; per-guild channels are #1695 (CodeRabbit). It stays for the current site's buttons, as `is_guild_officer()` does; `tests/rls/guild-officer-per-guild.test.js` fails if a rule, view or function calls either.
+- **We Go Again's guild officers gain BoE recording and the payout settings**, because they are Admins (#1645) and the default grid gives Admins both. On the current site the BoE buttons still follow `is_boe_manager()`, so nothing changes on screen.
+- **A card is someone's own by its `personId`.** The cards had no owner, and "edit own bio card" needs one. With `edit_own_bio` only, a save must bring back every card that is not the caller's (including any card with no `personId`) unchanged and in the same order, so they can add, edit, move among and remove only their own, and at most one card may be theirs (fresh review). The guild row is locked for the check. Nothing sets `personId` yet; the new app's editor will when Team Leads get their page.
+- **Bio cards and payout settings are columns on `guilds`** (`officer_bios`, `boe_payout_floor`, `boe_payout_pivot`), public like the rest of the row, written only by their two functions. Production has one guild, so the `site_settings` values became We Go Again's (the first guild) and the old columns were dropped. Both functions take the guild (left out, the only guild while there is one, as for the grants in #1324); the current site passes We Go Again's id. `boe_record_sale()` prices from the finding team's guild.
+- **The team functions and both settings writers write their own audit row**, because the caller need not be an officer of the team, which `write_audit_log()` asks.
+- **Not done here:** "Change a team's Team Owner" and "Edit guild profile" have no function yet; they come with their pages.
+
+[Full discussion -> #1647](https://github.com/katogaming88/WGA-Raid-Hub/issues/1647).
+
+---
+
+## 2026-10-27 -- Loot, priority, BoE, audit log and team-leader checks ask the team grid; team-leader-only becomes Team Owner (#1646, part 2)
+
+Shipped: 20261027204027_team_checks_ask_permission_loot.sql
+
+The second half of #1646. With it, no team-level check compares role names; the guild-level ones (BoE Manager grants, bio cards, `resolve_person()`'s BoE flag) are the next issue.
+
+- **Changing loot is `manage_loot`, reading it is `view_loot`.** Writing loot, priority, scoring, performance, gear and raid progress, acting on BiS, M+ and received-item requests (and the inbox note that tells the raider), loot responses and marking received ask `manage_loot`. Reading wishlists and the three request queues, the RCLC export, the drift check and the suggested order ask `view_loot`, the grid's "read-only" line, so an Assistant sees them and cannot act. The two dismissal tables have no public read and stay with `manage_loot`.
+- **Attendance reads the lineup.** Attendance is taken against the night's lineup (`wcl-sync`'s attendance pull reads `raid_night_lineups` and `raid_night_bosses`), so their read rules take `attendance` beside part 1's `edit_schedule`; on the default grid the two go together (CodeRabbit).
+- **The team's own BoE is `pay_boe_cuts`**, beside the BoE Manager and site admin arms; **the audit log is `view_team_audit_log`**; **the streamer list is `edit_roster`**, as it is the team's people.
+- **Team Owner, not team leader.** #1517 makes team settings and the grid "Team Owner only" and keeps them off the grid, so `my_leader_team_ids()` now returns the teams the caller owns and everything that asked it follows unchanged: `team_settings` writes, the team leaders' direct `team_members` writes, season start, granting and revoking roles, and archiving an officer. Production had one current team leader per team and #1645 made each the owner, so nobody's access moved. A second team leader is an Officer by rank (#1517: "Co-leads are Officers") until the owner steps down. The current site hands a team over that way (make someone team leader, then step down), so a new trigger, `team_members_pass_ownership()`, gives the team to the earliest other current team leader who has signed in (then any other) when its owner stops being one (another rank, archived, moved or deleted); with none, the team waits for a site admin as before, never left owned by nobody while a team leader is there (CodeRabbit). Two older tests that had one act after the owner was archived now have the owner act.
+- **The Edge Functions follow.** `wcl-sync` asks `attendance` for its attendance sync and `manage_loot` for scoring, performance and the season tab's log lookups; `blizzard-gear-sync` (gear) asks `manage_loot`. Both used to read the role (CodeRabbit caught the attendance sync).
+- **Snapshots:** the real owners have no account on a restored snapshot, so `snapshot-personas.js` makes each team's leader persona its owner and the real one an Officer, or nobody could try the owner's pages locally.
+
+[Full discussion -> #1646](https://github.com/katogaming88/WGA-Raid-Hub/issues/1646).
+
+---
+
+## 2026-10-27 -- Roster, schedule, attendance, signup and report checks ask the team grid's permission (#1646, part 1)
+
+Shipped: 20261027192144_team_checks_ask_permission.sql
+
+The first half of moving the "officer or team leader" checks onto #1645's ranks, so an Assistant can help run raids before cutover. Loot, priority, settings and the team-leader-only checks are part 2.
+
+- **Which permission each check asks:** `edit_roster` for players, names, officer notes, memberships, people and characters on the team, main swaps, removal reasons, invite links and the Battle.net and unnamed-member lookups; `edit_schedule` for the schedule, its exceptions and settings, lineups, boss picks and boss groups; `see_rsvps` for everyone's RSVPs; `attendance` for attendance, raid night participation, the rotator week and setting someone's RSVP (bench); `manage_signups` for season signups, and with `edit_roster` as well for adding one to the roster (the roster functions it calls ask that); `view_reports` for raid reports and kills.
+- **One lookup per query, as before.** The table rules call `my_permission_team_ids('<permission>')`, an array of the caller's teams with that permission, wrapped in `(select ...)` so it runs once per query like `my_officer_team_ids()` did (#1106). It takes only a constant name, which the rule-shape test allows. `has_team_permission()` now asks it, so the two cannot disagree.
+- **`write_audit_log()` lets in anyone with a team permission that changes something** (`edit_roster`, `edit_schedule`, `attendance`, `manage_signups`, `manage_loot`, `pay_boe_cuts`, `promote_assistants`), because every officer-side action logs through it. A read-only permission (RSVPs, reports, loot, the audit log) does not, so it cannot add rows that look like someone did something (CodeRabbit).
+- **Archiving an Assistant also asks `promote_assistants`**, because they come back a Raider, so it takes the rank away; on the default grid that is Officers and the Team Owner, not another Assistant (fresh-agent review). A guild officer of the team's guild still can, as before (CodeRabbit).
+- **Identity reads follow `edit_roster`:** `team_members`, `people` and `characters` on the team, and `resolve_person()`, which still shows the BoE Manager flag only to the callers who saw it before (the person, site admins, any officer or team leader, guild officers; CodeRabbit). A team whose grid turned `edit_roster` off for a rank would hide them from that rank's other pages; nothing can change a grid until the grid page exists.
+- **The guild officer and site admin arms are untouched** (the next issue), and so is the current site: an Assistant is a raider there, and Officers and Team Owners pass exactly what officers and team leaders did.
+
+[Full discussion -> #1646](https://github.com/katogaming88/WGA-Raid-Hub/issues/1646).
+
+---
+
+## 2026-10-27 -- Guild and team ranks, with each rank's permissions stored, kept in step with today's roles (#1645)
+
+Shipped: 20261027160445_guild_and_team_ranks.sql
+
+The database step of #1517's roles, before cutover so the guild test's officers can try them (Kat, 2026-10-24). Nothing asks the new checks yet; moving the existing "officer or team leader" checks over is the next two issues.
+
+- **Team rank is a column on `team_members`** (`rank`: owner, officer, assistant, raider), since each person holds one rank per team and the membership row is already that. One owner per team is a unique index over the current rows.
+- **Guild rank is its own table, `guild_ranks`** (owner, admin, team_lead, member), one row per person per guild, with the two per-person switches ("See every team, read-only", "Officer on every team") on the same row, both off. Member is automatic for anyone on a team in the guild, so a member has a row only to hold a switch. One owner per guild is a unique index.
+- **The grids are rows.** `rank_permissions` lists every permission on both grids with #1517's defaults; `guild_rank_permissions` and `team_rank_permissions` are each guild's and team's own copy, filled by a trigger when it is made and backfilled here. A row means the rank has the permission. Owners hold everything on their grid and have no rows, so the owner-only lines ("Promote and demote Admins", "Edit team settings and the grid") are not stored at all. A composite key on `(permission, scope)` keeps a team permission off the guild grid and back.
+- **Two checks, never null:** `has_team_permission(team_id, permission)` and `has_guild_permission(guild_id, permission)`. "Officer on every team" answers as an officer; "See every team" is stored only, for the read rules that come later. A name not on the grid is false even for an owner, so a misspelt check fails closed.
+- **Kept in step both ways until cutover**, because the current site writes `team_members.role` directly (Grant and Revoke Officer) and `guild_grants` through Grant and Revoke Guild Officer. Team: owner = `team_leader`, officer = `officer`, assistant and raider = `raider`; a `team_leader` on a team that already has an owner is an officer by rank and still a team leader on the current site (Phoenix's co-leader). A check constraint holds the pairs, and a write naming both is judged by it rather than quietly fixed. Bringing a member back takes the rank from the role the revive names, so a returning Assistant is a Raider. A client cannot write `rank` directly (a guard trigger, as for `archived_at`); the team leaders' direct `role` writes still work. Guild: owner and admin hold a `guild_officer` grant and nobody else does; revoking the owner's grant is refused. BoE Manager has no rank (it goes away at cutover), and Staff is `site_admin` unchanged.
+- **"Exactly one" is at most one, enforced; at least one by construction.** `create_team()` and `create_guild()` make their caller the owner, and every team on production has one team leader. Requiring one at commit would stop a site admin from removing a team leader on the current site, which has no way to hand a team over. We Go Again has no guild owner until the conversion issue picks one (Kat, per #1517).
+- **The backfill is only what keeps the two in step:** each team's earliest current team leader is its owner, the other roles keep their names, and each guild officer grant is an admin rank. It runs with the `updated_at` and person triggers off, so no membership looks edited (#272).
+
+[Full discussion -> #1517](https://github.com/katogaming88/WGA-Raid-Hub/issues/1517).
+
+---
+
+## 2026-10-27 -- A grant belongs to a guild, and a guild officer acts in their own guild (#1324)
+
+Shipped: 20261027135907_guild_officer_per_guild.sql
+
+Every guild officer check asked `is_guild_officer()`, "a guild officer in any guild", and Grant Guild Officer, Grant BoE Manager, Grant Site Admin and Add Team worked out the guild by assuming there was only one. With a second guild the four buttons stopped, for We Go Again too, and a We Go Again guild officer could add a player to the other guild's roster (measured 2026-09-23).
+
+- **A guild officer grant, a BoE manager grant and a new team name their guild.** `admin_grant_guild_officer()`, `admin_grant_boe_manager()`, their revokes and `admin_create_team()` take `guild_id`. Left out it is the only guild while there is one, so no caller had to change at once, and an error naming the problem once there are two. A person can hold the same grant in two guilds (the unique key was already per guild), so the duplicate check and the revoke are per guild too. The lists return each grant's `guild_id`, and the Site Admin page has a Guild picker on those three forms and a Guild column on both lists.
+- **A site admin is site-wide.** `is_site_admin()` reads no guild, so its grant takes none: the row names the first guild because the column needs one, and its duplicate check and revoke ignore it.
+- **A guild officer reaches the teams of their own guilds.** Rules ask `my_guild_officer_team_ids()`, the once-per-query array (#1106); functions ask `is_guild_officer_of_team(team_id)`, which is never null so a missing team cannot slip through an `if not (...)`. The 22 rules and 23 functions were rewritten by exact substitution of the one call, so nothing else in them changed. `people` and `characters` have no team: a guild officer reads a person on a team in their guild, the shape the officer branch already had. `resolve_person()` lists only those teams, and `incoming_roster` shows pending signups to the signup's own guild.
+- **Audit rows with no team are site admins' only.** Grants, boss caps and bio saves log with no team, which belongs to no guild. No page shows them to a guild officer (the officer tab filters to a team; the Admin page is site admins only). `write_audit_log()` no longer lets a guild officer write one; `set_encounter_cap()` and `set_guild_officer_bios()` write their own row, as `create_guild()` does.
+- **A boss's raider cap is Blizzard's, so only a site admin sets it** (Kat, 2026-10-27). It is the same for every guild (regular Mythic is 20; a flex fight allows more), so no guild should set the maximum; a guild officer could before. Whether a team brings the maximum on a flex fight is the team's own choice, which this does not touch.
+- **One check stays "any guild", because it is stored once for the whole site:** the guild officer bio cards (`set_guild_officer_bios()`, which #1647 moves to the guild). `is_guild_officer()` also stays for deciding what to show (the current site's menus, the bio photo upload). `tests/rls/guild-officer-per-guild.test.js` fails if any other rule, view or function calls it.
+- **Not in this change:** `is_boe_manager()` still asks any guild; BoE grants are now per guild, and the BoE checks follow in #1647. The guild-creation switch stays shut until the rest of the Multi-guild milestone is done.
+
+[Full discussion -> #1324](https://github.com/katogaming88/WGA-Raid-Hub/issues/1324).
+
+---
+
+## 2026-10-23 -- Add character: a member with no roster character adds their own; a main swap keeps an officer (#1463)
+
+Shipped: 20261026163945_add_own_character.sql
+
+Someone with a current membership on a team and no active character there had no way onto the roster but an officer: `request_main_swap()` refuses anyone without a character to swap from. Kat, 2026-10-23: a player joining partway through the season adds their own character, and an officer undoes a wrong one afterwards. This replaces the 2026-10-06 decision that a member's first character goes through an officer.
+
+- **`add_own_character(team_id, character_id, class_spec_id)`**, `SECURITY DEFINER`, for `authenticated`. The character has to be on the caller's account and the spec of its class. A new character starts as a trial joining that day; one they played on this team before keeps its own trial flag, join date and history, as a re-add does, while its backup flags and the wishlist and BiS exceptions an officer set for its last stint reset, as with the signup add and the invite link.
+- **Refused:** no membership on the team, an ended one (#1401), anyone with an active character there (a main swap), a character already on the roster, and a removed character someone else held there (its history is theirs, as #1433 holds for a swap).
+- **The membership is held first** (#1432), `for no key update` rather than the officers' share hold: it still waits behind Archive Member's `for update`, and also queues two of the caller's own adds (a double click, two tabs), which a share hold would let both through to add two characters.
+- **Officers are told in Discord**, the officer channel, through `discord-bot-webhook`'s `addCharacter` action, sent by the page once the add returns, as signup notices are. The Audit Log gets "Player Added", "<spec>, added by the member", written by the function itself since `write_audit_log()` is an officer's.
+- **Mistakes are undone after the fact** with Remove claim, Remove or Archive Member. Who may claim a Member is unchanged. A main swap keeps an officer's approval, since it archives a character and moves its attendance.
+
+[Full discussion -> #1463](https://github.com/katogaming88/WGA-Raid-Hub/issues/1463).
 
 ---
 
@@ -101,7 +560,7 @@ Every kill is kept (`team_raid_kills`) and each night says its difficulty, but a
 - **A night planned after the kill arrives skipped,** with the same audit entry.
 - **Logged with no actor,** through `log_killed_boss_skips()`, which the skip and the fill share. One `Skip Killed Boss` entry per boss per night, naming the night, the boss, the kill's date, its difficulty and its report. The audit log readers show a blank author for a null actor, so the action name is what says the sync did it.
 - **The lock comes first.** The skip takes the per-team lineup lock before it reads, so a night filled at the same moment is either seen by the skip or sees the kill, and the hourly fill now takes its team locks in team order, as the skip does. A test wraps the rule to refuse a read made without the team's lock; the race itself cannot be staged in one rolled-back transaction.
-- **Alt runs count, for now.** `team_raid_kills` keeps every kill the sync reads, alt runs included, as `team_raid_progress` always has, so an alt group's kill takes its boss off the team's later nights. Which reports are the team's is the next step (#1469 to #1472): a table of the reports the sync reads, with the title rule attendance uses as its verdict and an officer's override, read by the skip, the kills view and progress. A fix inside the sync was built and dropped in review: it deleted the kills it judged, which loses them if the judgment is overturned.
+- **Only the team's raids count** (#1471, `20261127194940_main_reports_only.sql`). `team_raid_kills` keeps every kill the sync reads, alt runs included; `kills_before_night()` counts only kills from reports whose `team_raid_reports.effective_kind` is `main`, so an alt group's kill takes nothing off. The first build counted every kill; a fix inside the sync was built and dropped in review then, since it deleted the kills it judged, which loses them if the judgment is overturned.
 - **No catch-up at deploy:** production held no lineup rows when this was built, so there was nothing planned for kills already stored to reach.
 - **Accepted, from the review:** a report that runs on into the next raid night dates its kills to the night it started, so a boss killed in the later night is taken off that night; a night whose difficulty an officer changes after the skip keeps the skip, or misses one, by the order things happened; a delete and re-fetch of `team_raid_kills` treats every kill as new, re-skipping bosses an officer put back; and the night's difficulty and start are read once per boss row, a few dozen lookups on the sync's three evenings a week.
 - **Not here:** re-checking filled nights when a night's difficulty changes, and the grid's greying.
@@ -805,7 +1264,7 @@ Step 2 of the plan in the 2026-09-14 entry below. Settled while building it:
 - **Nobody's access changes.** The read and write rules move across as they were: site admins read and write every grant, any officer or team leader reads the BoE manager grants (#766), and nobody else reads any. `is_site_admin()`, `is_guild_officer()`, `is_boe_manager()` and the nine `admin_*` functions keep their names, arguments, results and error wording.
 - **A grant has no account column; it reaches the account through the person.** The migration refuses to run if any grant's own `auth_user_id` differs from its person's, which is the check that "reads the person's account" answers exactly as "reads the grant's account" did. `link_auth_user_to_member()` no longer updates the three grant tables.
 - **The old names stay as read-only views until cutover**, readable only by the service role and the read-only database role. Nothing in either site reads them (the current site's admin page uses the `admin_*` functions); `boe-sold-webhook` reads `boe_managers` with the service role and moves off it when the views are dropped in step 6. Writes through them were not kept: only fixtures wrote the tables directly, and they now write `guild_grants`.
-- **Every grant sits on the one guild, and the checks still ask "in any guild".** Scoping a check to the guild being viewed is multi-tenancy (#1045). A new grant goes to `only_guild_id()`, which refuses once there is a second guild, as `admin_create_team()` does. This is the guild that the 2026-09-13 addresses entry said these grants would get here.
+- **Every grant sits on the one guild, and the checks still ask "in any guild".** Scoping a check to the guild being viewed is multi-tenancy (#1045; done in #1324, 2026-10-27). A new grant goes to `only_guild_id()`, which refuses once there is a second guild, as `admin_create_team()` does. This is the guild that the 2026-09-13 addresses entry said these grants would get here.
 - **One body per operation.** `admin_list_grants(type)`, `admin_grant(type, discord_id, label)` and `admin_revoke(type, discord_id, label)` hold the logic; the nine named functions are one-line wrappers, so the three copies cannot drift. The wrappers are what `authenticated` can execute; the shared bodies are not.
 - **Audit rows keep their action names** (`site_admin_granted`, `boe_manager_revoked`, ...) and target types. Their `target_id` is now a `guild_grants` id; older rows name the old table's id. Neither resolves to a name in the Admin tab's log, which reads the Discord id from `detail`.
 
@@ -1142,7 +1601,7 @@ The schema half of the address decision below (#1100). Settled while building it
 - **Retired keys are written by trigger on `guilds` and `teams`**, not by the admin functions, so a key changed from a migration or the service role is kept too. Changing a key back to one it used to have removes it from the retired list. A current key always wins over a retired one; among retired keys, the most recent wins.
 - **No new write path for keys.** Guilds have no client write access at all, and team keys are already set only through the site-admin functions `admin_create_team()` and `admin_update_team()`, so "only a site admin can set a readable key" held without adding anything.
 - **Key format**: lowercase letters, digits and single hyphens, 2 to 32 characters, as a CHECK on both tables. Random keys and codes are 8 characters from `[a-z0-9]`, from `pgcrypto`'s `gen_random_bytes`. A collision (odds about 1 in 2.8 trillion per pair) is not retried; the unique constraint turns it into an error.
-- **Guild-wide grants stay unscoped for now.** `guild_officers`, `boe_managers` and `site_admins` get a guild when #942's `guild_grants` replaces them; nothing needs a second guild before then. `admin_create_team()` refuses to guess once a second guild exists, and #1045 adds the argument.
+- **Guild-wide grants stay unscoped for now** (scoped in #1324, 2026-10-27). `guild_officers`, `boe_managers` and `site_admins` get a guild when #942's `guild_grants` replaces them; nothing needs a second guild before then. `admin_create_team()` refuses to guess once a second guild exists, and #1045 adds the argument.
 - **Still site-wide for now**, noted for #1045: `teams.name` is unique across all guilds, and a few current-site paths look a team up by slug alone (`?team=`, Edge Functions). Both are correct while there is one guild.
 
 ## 2026-09-13 -- one per-account preferences store instead of a table per flag (#940)
@@ -2754,3 +3213,1746 @@ Suggest order (`generate_priority_order()`) and the RCLootCouncil export (`build
 **Null for no list, and each caller keeps its own old rule.** The two functions disagreed before this change: Suggest order skipped OS and M+ rolls, while the export counted every award, OS included. Unifying them for teams with no list would have moved numbers nobody asked to move, against the "nothing changes until an officer saves" rule from part 1. So the helper answers null when there is no list, and each caller falls back to exactly what it did. Once a list is saved, both use Main spec only and agree. No team had saved a list when this shipped.
 
 [Full discussion -> #1561](https://github.com/katogaming88/WGA-Raid-Hub/issues/1561).
+
+## #1465 -- a season signup records who signed up and which of their characters
+
+Shipped: 20261023114714_season_signup_person.sql
+
+Decided with Kat 2026-09-28 (#1342) and 2026-10-23. A signup was a name typed on a sheet: `signup_name_realm` as text and the signer's account id. It now carries the person (`person_id`) and the saved character they picked (`character_id`), and `declare_season_signup()` is how the new app signs someone up. In the new app a signup goes straight onto the Projected Roster with no approval step (Kat); the current site keeps `submit_season_signup()`, the Signups tab and Pending Roster until cutover, so a declared signup is stored as `pending` and shows there like any other.
+
+**One signup per person per team per tier, while not rejected.** A partial unique index on `(person_id, team_id, season) where status <> 'rejected'`. It covers rows with a person, which is every declared signup. Rows the current site wrote have no person and are not filled in: two signers on Hellfire each have two `added` MID2 rows from June and July, and backfilling would break the rule. `declare_season_signup()` still finds such a row by the signer's account, so signing up again replaces it.
+
+**Signing up again replaces, unless it is already on the roster.** The replaced row goes back to `pending` with the new character, spec, off-specs and note; the officer's note and flags stay. A signup an officer has already put on the roster is refused rather than rewritten, since it is linked to a roster character. In practice that is only this tier's current-site rows.
+
+**For the coming tier only.** Signups are for the next tier and close before it starts (Kat, 2026-10-23), so the function refuses a tier whose `starts_at` is today or earlier (Eastern), even while its `team_seasons` switch is on. MID2's switch is still on for Phoenix and Hellfire.
+
+**Ownership is proved by the character row**, as in `request_main_swap()`: the character id must be one of the caller's saved characters, and the spec must be its class. When the signer already has a different character on the team's roster, the signup is stored as a main swap from it (`main_swap`, `swap_from_name_realm`, `swap_class_spec_id`), the shape `submit_season_signup()` writes, so the current site reads both alike.
+
+**`character_id` empties if the character row goes** (`on delete set null`), for example when the person chooses alts again (#1430); `signup_name_realm` stays the name of record. `person_id` empties the same way.
+
+**The officer's Trial and backup flags live on the signup** (`is_trial`, `is_backup_tank`, `is_backup_healer`), set on the Projected Roster (#1342) and applied when signups close (#1467). `is_trial` is null until an officer sets it. Officers write them through the table's existing officer update rule.
+
+**`add_signup_to_roster()` links a declared signup's character to the signer.** The signer is the signup's person when it has one, else the account as before. A new roster row from a declared signup that nobody holds takes the signer's membership; a row someone else holds is left alone. The add checks the character again rather than trusting the signup: it must still be the signup person's, under the roster row's own name. The signer can still retype `signup_name_realm` through `update_own_signup()`, and without that check a retyped name would hand an unclaimed row, with its loot and attendance, to the signer (found in the fresh-agent review). A typed signup's character still waits for a claim or the Battle.net link.
+
+[Full discussion -> #1465](https://github.com/katogaming88/WGA-Raid-Hub/issues/1465).
+
+## #1467 -- closing signups puts the declared mains on the roster and takes non-signers off
+
+Shipped: 20261023122233_season_signup_promotion.sql
+
+Decided 2026-10-06 (#1342): closing signups archives the rostered raiders who did not sign up, behind a confirm that says what will happen and lets the officer keep anyone by unticking them. Promotion ties to closing signups, not to `close_season()`. Only roster characters are archived, never the membership; a first main (#1463) brings them back with an officer's approval.
+
+**Two functions, a preview and the act.** `preview_signup_promotion()` lists by name who stays, joins, swaps (and from which character), starts a first main, is skipped and why, and which roster characters will be archived. `promote_season_signups()` takes back the preview's `expected` (an md5 of the plan) and the characters left ticked, and refuses with nothing changed when the plan reads differently now or a ticked character is not in it. Both read one plan, `signup_promotion_plan()`, so they cannot disagree.
+
+**Who goes where is decided from the roster now, not from what the signup recorded.** The signer is the signup's person, or the account for a current-site signup. A signup naming a character on the roster stays; a signer with one roster character swaps from it; with none, a first main if they are on the team, else a join. A signer with more than one roster character who names another is skipped, for the officer to settle by hand. A current-site signup whose signer has no linked character swaps from the character it named, only if that character is unlinked or theirs. Two signups that would use the same character (both swapping from it, or one swapping from a character another names) are both skipped as `character_taken` (fresh-agent review: a typed swap-from name could otherwise archive another raider's character they had signed up to keep).
+
+**Signed up** means a signup names the character, by name or as the one it swaps from (as Missing Signups matches today), or its person sent a signup. Rejected signups do not count; added ones count but are not promoted again.
+
+**Trial when unset.** `is_trial` null means a trial, `add_signup_to_roster()`'s own default. A character already on the roster keeps its flags, as an add always has.
+
+**`no_signup`, "Did not sign up"**, is the seventh removal reason, with the season's display name as the detail, in both checks, `archive_team_member()`, the current site's Remove list and the new app's.
+
+**Lock order:** the season's signups `FOR UPDATE`, then every membership on the team with an active character or a signup `FOR SHARE`, lowest id first, then every active character on the team `FOR NO KEY UPDATE`, lowest id first (#1607), then the plan, then the adds and archives, then the `team_seasons` row. Every membership is held before any character, the order `archive_team_member()` takes (#1432). Not closed: a signup committed in the same instant by a caller that read signups as open stays pending after they close; it shows on the Projected Roster.
+
+**Only the team leader and site admins** run either, as for opening signups.
+
+[Full discussion -> #1467](https://github.com/katogaming88/WGA-Raid-Hub/issues/1467).
+
+## #1342 part 1 -- every signup on the Projected Roster, and closing signups from two weeks out
+
+Shipped: 20261023131302_projected_roster_signups.sql
+
+Decided with Kat 2026-10-23.
+
+**The team sees its Projected Roster; officers get its controls.** In the new app a signup has no approval step, so it stays `pending` until signups close. The `incoming_roster` view listed only `approved` signups and would never have shown one. It now lists `pending` ones too, with a `status` column, but only to the team's own members, guild officers and site admins: who has signed up is the team's business, not anyone's (Kat). Approved ones stay public until cutover, so the current site's public roster, which filters to `approved`, shows what it did. At cutover they become members-only too.
+
+**Closing signups opens 14 days before the season starts (#648).** `promote_season_signups()` refuses before then, so picks made months early are not locked in while raiders still change their minds. From then on the team leader can close any time.
+
+**Signups also close by themselves when the season starts,** archiving everyone who did not sign up, as a leader closing with every tick left on would (Kat). That is #1608: it runs with nobody signed in, and it must not act on a season that started before it ships (Midnight Season 2's signups are still switched on for Phoenix and Hellfire).
+
+[Full discussion -> #1342](https://github.com/katogaming88/WGA-Raid-Hub/issues/1342).
+
+## #1609 -- a new main or swap fills in next season's wishlist before signups close
+
+Shipped: 20261023154954_signup_wishlist.sql
+
+Decided with Kat 2026-10-23: with signups closing as late as the season's start (#1608), someone signed up on a character that is not on the roster yet would start the season with no wishlist.
+
+**A table of its own, not a nullable `player_id`.** The signup's picks live in `signup_item_preferences`, keyed by the signup, with the same mark, slot and note columns as `item_preferences` and no season column (a signup is for one season). Letting `item_preferences.player_id` be null would have put rows with no roster character in front of every reader of that table: priority, the RCLootCouncil export, BiS demand, setup status, five current-site tabs and the new app. None of them should see a signup's picks before the season starts, and a separate table means none of them changed.
+
+**Who can edit.** The signer, by person or (for a current-site signup) by account, while the signup is pending or approved and its character is not on the team's roster; a character already there has its own wishlist. Writes need the team's wishlist switch for the season, refused out loud by a trigger as on `item_preferences`. Nobody else reads them, officers included: nothing uses a signup's picks until it is on the roster.
+
+**They move when the signup is added.** A trigger on `season_signups` moves the rows onto `approved_player_id` for the signup's season when the status becomes `added`, so every path that adds a signup carries them: the team leader closing signups, an officer's single add, and the automatic close (#1608). They move only when the character holds no wishlist for that season. The character can join the roster before signups close (an approved main swap, the invite link, an officer's add), and from then on the raider edits its own wishlist, which is newer, so the signup's picks are dropped instead of replacing it (fresh-agent review). They move only onto the character the signup names: on its team, on the roster, and held by the signer or by nobody yet. An officer can set any signup's `approved_player_id`, and must not rewrite another raider's wishlist, or an archived character's, that way (fresh-agent review and CodeRabbit). A swap's old character keeps its own. Turned down, or moved to a different character (the name key changes), the rows go; deleting the signup takes them by cascade.
+
+[Full discussion -> #1609](https://github.com/katogaming88/WGA-Raid-Hub/issues/1609).
+
+## #1608 -- signups close by themselves when the season starts
+
+Shipped: 20261023205911_season_start_closes_signups.sql
+
+Decided with Kat 2026-10-23.
+
+**What it does.** Every hour, `close_started_season_signups()` (pg_cron, `close-started-season-signups`, at 20 past) finds each team whose signups are still open for a season that has started (on or before today's Eastern date) and closes them as the team leader closing them with every tick left on would (#1467): the plan's stays, swaps, first mains and joins go on the roster with their Trial and backup flags, every character the plan lists to archive is archived as `no_signup` with the season's name, and `signups_open` goes off. A signup the plan skips stays pending for an officer. A team already closed is passed over, so a second run does nothing. One team failing is rolled back alone, with a warning, and tried again the next hour.
+
+**Nobody is signed in,** so the officer-only steps are done in the function itself, in the leader's lock order: signups, then memberships, then the `team_seasons` row (checked again there, in case the leader closed them meanwhile), then characters (#1432). Locking the `team_seasons` row first would deadlock with a leader closing by hand at the same moment (CodeRabbit). Not closed: the signup rows are what the two queue on (the membership locks are shared), so for a team with no signups a hand close in the same instant can still deadlock; Postgres stops one side, and the job retries the next hour (fresh-agent review). An archived signer is brought back as a raider before their add, as `restore_team_member()` does for an officer. Nobody can call it from the site; only the scheduler runs it.
+
+**`audit_log.automatic`.** Its audit rows carry no actor and `automatic = true`, and both Audit Log pages show "Automatic" as who made them. The flag, not a null `actor_id`, decides: 325 of production's 3,999 audit rows (2026-10-23) have no actor, and they are officers' changes from before actors were recorded.
+
+**No cutoff date.** A season already started when this ships closes on the first run. Kat closes Midnight Season 2's signups by hand before this merges (it would otherwise archive 13 raiders on Phoenix and Hellfire). The Discord notice to officers is its own issue.
+
+[Full discussion -> #1608](https://github.com/katogaming88/WGA-Raid-Hub/issues/1608).
+
+## #1616 -- a character re-added from a signup starts without last stint's exceptions
+
+Shipped: 20261023213820_signup_readd_resets_exceptions.sql
+
+Found by CodeRabbit on #1614. `add_signup_to_roster()` brought an archived character back with `wishlist_allowed` and `bis_allowed` still on from its last stint, so a returning raider could edit a closed wishlist or send a BiS link with no officer having allowed it this time. It now turns both off when it revives a character, as `team_invite_link_join()` already did; a character already on the roster keeps them. Every way a signup is added goes through this function: an officer's add, the team leader closing signups (#1467) and the automatic close (#1608).
+
+[Full discussion -> #1616](https://github.com/katogaming88/WGA-Raid-Hub/issues/1616).
+
+## #1622 -- a raider says on their signup whether they can backup tank or heal
+
+Shipped: 20261024110959_signup_backup_role_answers.sql
+
+Decided with Kat 2026-10-24.
+
+**What it does.** `declare_season_signup()` takes two more answers, "I can backup tank" and "I can backup heal", and writes them to `is_backup_tank` and `is_backup_healer`: the same flags the officer boxes on the Projected Roster set, and that closing signups carries onto the roster (#1467). They are written on a new signup and again on every change to one, so an officer's tick stands until the raider next changes their signup.
+
+**When an answer is stored as false.** When the picked character's class has no spec in `classes_specs` with that role: a Blood Death Knight who ticked backup tank and changes to a Demonology Warlock loses it. And when the main spec is that role, since a main tank is not a backup tank (my addition; Kat can strike it). The class is the character's, not anything the browser sends; for a character with no class on file it is the picked spec's.
+
+**Left alone.** `is_trial` and the officer's note. The current site's `submit_season_signup()` and `update_own_signup()` do not change. The old six-argument function is dropped, not kept beside the new one; only the new app, not yet shipping, calls it.
+
+[Full discussion -> #1622](https://github.com/katogaming88/WGA-Raid-Hub/issues/1622).
+
+## #1624 -- editing a signup shows the raider's backup tank and heal answers
+
+Shipped: 20261024114519_own_signup_backup_answers.sql
+
+Decided with Kat 2026-10-24.
+
+`get_own_signup()` also returns `is_backup_tank` and `is_backup_healer`. The new signup page fills its edit form from it, and without them an edit would show both ticks empty and saving would clear the answers the raider gave on their signup (#1622). Raiders have no read on `season_signups` itself, so this is the only way to them. The officer-only columns stay out. Its return shape changed, so it was dropped and created again with the same grants; the current site's signup page ignores the two extra columns. Kept as its own database PR ahead of the page (#1466), as #1622 was.
+
+[Full discussion -> #1624](https://github.com/katogaming88/WGA-Raid-Hub/issues/1624).
+
+## #1094 -- the equipped gear column says it holds Blizzard's item id
+
+Shipped: 20261024132254_equipped_gear_wow_item_id.sql
+
+Follows #1091 and #1092. Decided with Kat 2026-10-24 to keep this to the rename (the enchant, gem and embellishment details come with #1261).
+
+**The catalog keeps two item ids on purpose.** `items.id` is the site's own row, and `items.wow_item_id` is Blizzard's number for it. Measured on production 2026-09-13: of 323 catalog rows, 3 have no Blizzard id (`M+`, `Crafted` and `Catalyst`), because they name a loot source rather than a piece of gear, and 278 wishlist marks and 72 approved self-received items point at them. All 11 foreign keys onto `items` point at `id`.
+
+**What went wrong was a name.** Everywhere else a column named `item_id` holds an `items.id` and has a foreign key to it. `player_equipped_gear.item_id` held Blizzard's id, and the one reader written purely in SQL, `generate_priority_order()`, compared it with an `items.id`, so a raider wearing the item still counted as needing it (#1091). The column is now `wow_item_id`, and `tests/ci/item-id-space.test.js` fails any `item_id` column that neither points at `items.id` nor is listed as named for the id it holds (today `items.wow_item_id`, `boe_listings.boe_item_id` and `player_equipped_gear.wow_item_id`).
+
+**Look the item up when reading, never store it.** `generate_priority_order()` finds the target item's Blizzard id at the time it runs rather than the gear row storing a matching `items.id`. Measured 2026-09-13, only 413 of 939 equipped rows on production matched a catalog item (1,294 of 1,463 on 2026-10-24, as the catalog grew); a stored match would be empty for the rest and go stale as soon as an item was added to the catalog.
+
+**Alias every column a CTE projects when a correlated name could catch it.** An unaliased `wow_item_id` projected from a CTE and read downstream as `item_id` does not error: Postgres takes the bare name as the outer query's column, and `peg.item_id in (select item_id from ...)` matched every candidate (caught in #1092). After the rename an unaliased one errors instead, since the gear row has no `item_id` any more, but nothing in CI catches the shape in general.
+
+[Full discussion -> #1094](https://github.com/katogaming88/WGA-Raid-Hub/issues/1094).
+
+## #1643 -- guild officers add, rename, archive and unlist their guild's teams
+
+Shipped: 20261025104727_guild_officers_manage_teams.sql
+
+Decided with Kat 2026-10-24, as the database half of #1644's Teams page.
+
+**A guild officer of the team's own guild, not Staff.** `create_team()`, `update_team()`, `set_team_archived()` and `set_team_unlisted()` each check `is_guild_officer_of(guild)`: a `guild_officer` grant whose `guild_grants.guild_id` is the team's guild. `is_guild_officer()` answers "a guild officer anywhere" and would let one guild's officers run another's teams once there are two (#1324). Staff are left out on purpose (Kat: Staff will not have access to every guild and team in future); a site admin with no grant for the guild is refused. The current site's `admin_create_team()`, `admin_update_team()` and `admin_set_team_archived()` keep their site-admin check until the old site goes (#1105).
+
+**A new team starts the way a new guild's first team does.** `create_team()` takes only a name: the address comes from `new_url_code()`, the `team_settings` row is made empty, and the caller joins as `team_leader`. Like `create_guild()`, it needs the caller's Discord id, since `team_members` is keyed on it.
+
+**Unlisted is a flag the lists read, not a read rule.** `teams.unlisted` keeps a team off the switcher, the cold-landing picker and the guild's pages for anyone not on it (#1644 filters them), and `also_on_teams()` and `earlier_characters()` leave it out, so #1347's testers show nothing new on their real team, not even after they leave the Sandbox (caught in the fresh-agent review). The row stays readable to everyone: `resolve_address()` reads `teams` as the visitor, so hiding the row would also close the address, and an unlisted team has to open by its address. Team names were already public. Wrathless is unlisted here, matching the `hidden: true` the current site uses in `js/common.js`.
+
+**One function for the name and the address.** `update_team()` takes both, as `admin_update_team()` did, and says in words why a key is refused (the `teams_slug_format` shape, or another team's key) instead of surfacing the constraint. The existing `teams_retire_url_key` trigger keeps the old key resolving.
+
+[Full discussion -> #1643](https://github.com/katogaming88/WGA-Raid-Hub/issues/1643).
+
+## #1355 -- a member makes their own Name; officers see who Assign can reach; the invite link joins before a character
+
+Shipped: 20261026115908_own_member_and_assign_pool.sql
+
+Decided with Kat 2026-10-26.
+
+**A member can make their own Name.** `create_own_name()` lets someone already on a team, with no Name there, make one, claimed by them at once, so nobody waits on an officer who has not listed them. It needs a current membership: joining is the invite link's job or an officer's, so this cannot put a row on a team the caller is not on. Unlike `claim_name()`, it never creates a membership. A wrong or duplicate Name is fixed the way a wrong claim is, by an officer (rename, Remove claim, Delete). The unique indexes on `names` decide a race, and the refusal says which one it hit: a label the team already has ("claim it instead") or a second Name for the same person. A raider-typed label is held to one line of at most 40 characters, since anyone can read `names` (fresh-agent review).
+
+**Who Assign can reach, and their names.** `team_unnamed_members()` lists a team's current memberships with no Name, for an officer's Assign. Each row carries the Discord name and BattleTag from `auth.identities`, which only the sign-ins write, rather than user metadata the account holder can rewrite (Rex's finding 2 on #1355), plus their active roster character. A guild officer gets in only for a team in their own guild (`is_guild_officer_of()`, as #1643's functions check), since these are sign-in names; #1647 later moves every such check to guild ranks. Assign stays a plain officer write to `names`, as Remove claim is.
+
+**The invite link joins the team first.** `team_invite_link_join()` takes a null character: the person joins as a raider with no roster character, claims or makes their Name, then picks a character, which calls the same function again with it. With a character it does what it did before. The no-character join logs `Joined via Invite Link` against the membership, only when the membership was made or brought back, so the page's second step and a member reopening the link add nothing (fresh-agent review).
+
+[Full discussion -> #1355](https://github.com/katogaming88/WGA-Raid-Hub/issues/1355).
+
+## #1434 -- a character leaves the roster and comes back only through its functions
+
+Shipped: 20261026134825_players_archived_through_functions.sql
+
+**The same guard a membership has.** The officer write rule on `players` let an officer, a guild officer or a site admin change `archived_at` directly. A character brought back that way kept its membership archived, which breaks the rule that any officer action brings the person back (Option 2 on #1355), and one taken off that way recorded no reason. No page did either, but anything calling the API as an officer could. A trigger, `players_archived_at_through_functions`, now refuses a direct change from the site in either direction, as `team_members_archived_at_through_functions` does for `team_members.archived_at`. It tells a function from a direct write by who is running: `authenticated` is refused, a function running as its owner passes, and so does the service role (imports, scripts).
+
+**Three functions move to running as their owner.** `archive_player()` and `restore_player()` already checked their caller and only change how they run. `add_signup_to_roster()` had no check of its own and leaned on the `players` and `season_signups` rules, so it takes the narrower of them, the `season_signups` read and update rules: the team's officers and team leader, or a site admin. Not a guild officer: those rules never let one in, and including `is_guild_officer()` would have let any guild's officer add any team's signups (caught in the fresh-agent review). The check runs before the signup is locked, so a refused caller locks nothing and learns nothing about which signups exist. With nobody signed in it still runs, since the season-start job (`close_started_season_signups()`) and scripts call it that way; anon has no execute grant. A raider or another team's officer is now refused with "Not authorized" instead of finding no signup.
+
+**Tests that archived directly.** Four test files used an officer's direct write as the way to archive a character for some other check (removal reasons, a cancelled main swap, dropped priority ranks). They now archive through the functions, the database owner or the service role, so they test the same reactions.
+
+[Full discussion -> #1434](https://github.com/katogaming88/WGA-Raid-Hub/issues/1434).
+
+## #1674 -- the "Character Added to Roster" notice comes from the member's own Audit Log row
+
+Shipped: 20261027014831_my_recent_own_add.sql
+
+**Read as the member, not with the service role.** `discord-bot-webhook` builds the officers' notice of an Add character from the add's own Audit Log row instead of text the page sends, so nobody can post a made-up one. `audit_log` is readable by officers only, and the repo's rule for Edge Functions is that the service role never makes a read the caller could not make themselves (CodeRabbit on #1677; Kat chose to follow it). So `my_recent_own_add()` is a `SECURITY DEFINER` function the relay calls with the member's own token. It returns at most one row: the caller's (`auth.uid()`) newest `Player Added` row ending in ", added by the member" on the named team, with the Member name, character and spec label the notice shows. An officer's add of someone else, another team's add, and anyone else's add never come back. The row must also be about a character on the caller's own account: an officer can write any audit row through `write_audit_log()`, wording included, so the wording alone does not prove `add_own_character()` wrote it (CodeRabbit on #1677). The character must also be on the row's team: a guild officer can write `write_audit_log()` rows on any team, so without that check one could post a made-up notice about their own character from another team, with any spec text, to a team they are not on (fresh-agent review on #1677). A character or Member taken off the roster since the add is not announced (CodeRabbit on #1677). `write_audit_log()` itself is left alone; what is left, a made-up row about the officer's own character on its own team, only re-announces that character to that team's officers.
+
+**The five-minute window is in the function.** The page calls the relay right after `add_own_character()` returns, so seconds is the usual gap. Holding the window in the database, not as a parameter, means a caller cannot ask for an older add again and re-post it after the bot (which posts each audit id once, in memory) restarts.
+
+[Full discussion -> #1674](https://github.com/katogaming88/WGA-Raid-Hub/issues/1674).
+
+## #1618 -- a character brought back by an approved main swap starts without last stint's exceptions
+
+Shipped: 20261027124211_approved_swap_revive_resets_exceptions.sql
+
+Found by the fresh-agent migration review on #1617. `review_main_swap_request()` brought an archived character back with `wishlist_allowed` and `bis_allowed` still on from its last stint, so a raider swapping back to an old main could edit a closed wishlist or send a BiS link with no officer having allowed it this time; the officer approved a swap, not the exceptions. It now turns both off when an approved swap revives a character, as `add_signup_to_roster()` (#1616), `team_invite_link_join()` and `add_own_character()` (#1463) already do. A character already on the roster keeps whatever an officer set.
+
+**`restore_player()` keeps them.** An officer restoring a character is deliberately undoing an archive, so its exceptions coming back with it is what they asked for. That is the one way back onto the roster from the site that keeps them. The old sheet import (`scripts/import/tables/players.js`, service role) also brings a character back without touching them; it predates both flags being used and is not changed here.
+
+[Full discussion -> #1618](https://github.com/katogaming88/WGA-Raid-Hub/issues/1618).
+
+## #1712 -- a team's Discord settings: a row per kind of post, signup sheets and quiet hours, changed by its officers
+
+Shipped: 20261031095545_team_discord_settings.sql
+
+**Three tables, no direct access.** `team_discord_posts` holds one row per kind of post (officer requests, M+ requests, RSVP changes, with main swap requests and more joining the kind list later), each with its own channel, optional ping role and when it last posted. `team_discord_signup_sheets` holds any number of sheets per team. Both revoke everything from `anon` and `authenticated`: the six functions are the only way the site reads or writes them, and the posting function reads them with the service key. Both reference `team_discord_config`, so a team picks its server before anything else.
+
+**The officers pick the server, not site admins** (Kat, 2026-10-29). Only from servers they share with the bot: the function that reads Discord (#994's other half) records each server it finds the bot and the signed-in person both in, in `discord_server_access`, and `set_team_discord_server()` refuses a server not recorded for the caller in the last hour. CodeRabbit found the gap on PR #1715: the page lists only shared servers, but anyone with the permission could call the function from the browser console with another guild's server, and the bot, which sits in many guilds' servers, would post the team's applications and RSVPs there (Kat chose the recorded list, 2026-10-31). Channels and ping roles are only checked to look like Discord ids (17 to 20 digits); the posting function (#959) refuses one outside the team's server. A new team permission, `change_discord_settings`, gates all six, on for Officers by default.
+
+**Changing the server clears the posts and removes the sheets.** Channel ids are global in Discord, so a channel left over from the old server would keep the bot posting there.
+
+**A day on one sheet only, checked in the save.** The save takes the team's `team_discord_config` row lock, so two saves cannot both claim a day, and refuses a clash with the day named in the message and the other sheet's channel id in the error's detail, for the page to name the channel. No exclusion constraint: nothing else writes the table.
+
+**Quiet hours carry their own time zone.** A team has no time zone of its own (each `raid_schedule` row has one), so the start and end are stored with an IANA zone name, checked against `pg_timezone_names`.
+
+**The old bot keeps working.** Saving officer requests, M+ requests or RSVP changes also writes the old columns (`officer_channel_id`, `attendance_channel_id` and the three ping roles) until #959 and #960 move posting into the site. The old bot has no "off": turning officer requests off leaves its officer channel as it was, and RSVP changes with no channel fall back to the officer channel there. The three one-team-per-channel unique constraints are dropped, since teams in one server may share a channel now, and `officer_channel_id` may be empty for a team that has only picked its server. Today's rows were copied into `team_discord_posts`, so the page opens on what the bot posts now. From the fresh-agent review: the old bot fell back to the officer channel for RSVP changes and its signup sheet, so the backfill writes that channel into the empty RSVP and signup columns, and moving officer requests later moves nothing else. `old_bot` marks the teams the old bot served when this shipped, and the bot reads only those rows: a team that picks its first server on the new page is not picked up by the old bot, which would list it in slash commands and fall back to its officer channel. Changing an old-bot team's server takes it off the old bot, since its channels are cleared. The first pick's insert skips a row another officer made a moment before and changes that row instead, and removing a sheet takes the same team lock as a save.
+
+[Full discussion -> #1712](https://github.com/katogaming88/WGA-Raid-Hub/issues/1712).
+
+## #1717 -- a season can be on file before Blizzard dates it, and signups close any time
+
+Shipped: 20261031114741_undated_seasons.sql
+
+**Undated seasons, added an expansion at a time** (Kat, 2026-10-30, #1714). Blizzard dates a season about two weeks ahead, which left no window to collect signups early. `seasons.starts_at` may now be empty. An undated season also has no end (`seasons_window_check`), and `seasons_no_overlap` skips undated rows, so it is never the current season and matches no raid date. Dating one stays a short migration: the running season's end first, then the next season's start the day after, in that order. The other way round, the new start overlaps the open-ended running season and `seasons_no_overlap` refuses it (fresh-agent review).
+
+**`position` orders them.** Dated seasons sort by date; undated ones come after every dated one by `position`, so the next season is the first undated one. Existing rows are numbered by date, and a new row takes the next number from an identity unless its migration names one, so an expansion's seasons inserted in order land in order.
+
+**No undated season in this migration.** Midnight Season 3 goes in with #1714. Today's current site lists seasons newest date first, and an empty date sorts to the top of that list, so the row waits for the pages that know how to show it.
+
+**The eight functions that read `starts_at`.** Five were already right, because a comparison with an empty date is never true: `current_season`, `close_started_season_signups`, `fill_raid_night` and `declare_season_signup` skip it or take signups for it, and `team_season_start` returns no start. Three change. `close_season` refuses an undated season, which had slipped past "has not ended" for that same reason. `promote_season_signups` drops the 14-day rule (#648): a leader closes signups whenever they choose. `wishlist_setup_status` counts an undated next season's open wishlist, as it does a dated future one's, and sorts it last.
+
+**Tests that close "the running season".** Several test files ended the open-ended season with `where ends_at is null`, which now also matches an undated row. They name `starts_at is not null` too, as a migration dating the next season will.
+
+[Full discussion -> #1717](https://github.com/katogaming88/WGA-Raid-Hub/issues/1717).
+
+## #1714 -- Midnight Season 3 on file before Blizzard dates it
+
+Shipped: 20261031125349_midnight_season_3_undated.sql
+
+**One row, undated.** `MID3` goes in with no start, as #1717 allows, so teams can open signups for it now. It lands with the pages that know how to show an undated season: the current site and the new app list every started season plus only the next one, and the next one leads. The insert names no `position`, so the identity numbers it after every season on file.
+
+**Dating it later** is one migration in the order #1717's review found: end `MID2` the day before launch, then set `MID3`'s start, then its six track floors (docs/updating-fetch-items-for-new-tier.md).
+
+[Full discussion -> #1714](https://github.com/katogaming88/WGA-Raid-Hub/issues/1714).
+
+---
+
+## #959 -- the site's Discord notices post as the bot, from a function, and the VM bot stands down
+
+Shipped: no migration. `discord-bot-webhook` and `optional-rsvp-reminders`.
+
+**Supersedes the runtime paragraph of 2026-09-06 (#953).** That entry kept the bot on the VM because it needed a host that never exits. From here the notices don't: the relay posts each one itself with `DISCORD_BOT_TOKEN`, to the channel and ping role the team picked on Settings › Discord (#994, #1712). Kat removed the old VM bots from WGA's Discord on 2026-11-01, so nothing forwards to them any more and `BOT_WEBHOOK_URL` / `BOT_WEBHOOK_SECRET` are retired. The new bot shows offline in Discord's member list, since nothing holds a gateway connection for it; Settings › Discord says that is normal.
+
+**Who may ask, by caller class.** The relay stays `verify_jwt` off, so it carries its own gate:
+
+| Class | Actions | Gate |
+| --- | --- | --- |
+| The reminders job | `optionalReminder` (a DM) | `x-cron-secret` matching `OPTIONAL_RSVP_REMINDERS_SECRET`; an unset secret refuses |
+| Signed in | `signup`, `addCharacter`, `rsvp`, `signupSheetSync`, `verifyChannel` | a signed-in user's token; `verifyChannel` also needs Change Discord settings on the team |
+| Signed out | `selfreceived`, `bis`, `mplus` | none (these forms work signed out on the current site) |
+
+On top of that, every post about a character needs that character's row on that team from the last minute: `season_signups` for a signup (by `signup_name_realm`), `raid_rsvps` for an RSVP (by when it last changed), and `self_received_requests`, `bis_requests` or `mplus_exclusion_requests` for the three requests. A sign-in alone would let any account post a signup or an RSVP for any team (CodeRabbit on #1727); the row ties the post to that team and to something that really happened. For a signed-in action the row is the caller's own, read as the caller (their RSVP, or their signup through `get_own_signup()`), so the answer never reveals another person's activity; only the signed-out forms' proof is read with the service role.
+
+**The posting rule, as far as this goes.** Every post names `allowed_mentions` with `parse: []`, so text that says "@everyone" stays text, and only the team's own ping role may notify. The bot holds Mention Everyone (Kat, 2026-10-29), so that line is the only guard, and a test fails on any post without it. The 2026-09-06 rule's first line, "a post says what the database holds", holds for `addCharacter` (the Audit Log row) and for whether the others are real (their row); the text of those posts still comes from the caller, inside the minute the row proves. Reading every field back from its row, and posting each row once (today a row can be replayed inside its minute), are #962's outbox, next after this (Kat, 2026-11-01, on CodeRabbit's notes on #1727).
+
+**Each post stays inside its team's server.** The channel is fetched and must belong to `team_discord_config.guild_id`, and the ping role must be one of that server's roles, before anything is sent: ids are global in Discord and the bot sits in many guilds' servers, and the database only checks the ids' shape (#1712). A role from elsewhere is dropped and the notice posts without it; a channel from elsewhere is refused.
+
+**Left for later, on purpose.** Quiet hours don't hold posts yet: holding needs a queue, which is #962 (Kat, 2026-11-01). `signupSheetSync` answers OK and posts nothing until the sheet moves into a function (#960). A local stack posts every notice to `DISCORD_TEST_WEBHOOK_URL` marked `[local]`, never as the bot.
+
+[Full discussion -> #959](https://github.com/katogaming88/WGA-Raid-Hub/issues/959).
+
+---
+
+## #998 -- the bot's slash commands arrive at a function, and /nudge-missing's cooldown moves into the database
+
+Shipped: `20261102093745_discord_nudges_sent.sql`. `discord-interactions`.
+
+**Discord sends each command to a function now.** The Raid Hub bot's Interactions Endpoint URL points at `discord-interactions`, so a command arrives as a signed POST and nothing holds a gateway connection open. The function is deployed with `verify_jwt` off, since Discord carries no Supabase login; its gate is Discord's Ed25519 signature, checked against `DISCORD_PUBLIC_KEY` before anything is read. A bad or missing signature is a 401 with no body. A command that does work answers "thinking" at once and does the work after, under `waitUntil`, then edits that answer.
+
+**Commands register once for the whole bot, not per server** (Kat, 2026-11-02). The bot serves every guild using Raid Hub, so a server that adds it has the commands with nothing re-run. `npm run discord:register` replaces the set when `commands.ts` changes.
+
+**`/nudge-missing` asks for a team only when its server has more than one** (Kat, 2026-11-02). The choices are the teams whose `team_discord_config.guild_id` is the server the command was typed in, and a team id from another server is refused, whatever was typed. The old fixed list of every team would not survive a second guild.
+
+**Only the team's loot managers may nudge** (Kat, 2026-11-02, after CodeRabbit on #1743). Discord's "Manage Server" setting on the command is only a default a server admin can open to any role, so the function checks again: the caller's Discord account must belong to a Raid Hub person whose rank on that team holds `manage_loot` and `view_loot` (officers by default; owners hold every permission; the summary names who is missing loot setup, a `view_loot` read), read from `team_members` and `team_rank_permissions` the way `my_permission_team_ids()` reads them. Anyone else gets a refusal and nothing is read or sent.
+
+**`discord_nudges_sent` holds the cooldown.** One row per Discord id and category, overwritten on each DM. The VM bot kept a JSON file per process, so a raider on two teams could be nudged twice for the same thing; one table makes the 24-hour window hold across every team, on purpose. The row is written after the DM went out: the file was stamped before the send, so a DM that failed used up the day. Service role and `claude_readers` only, the `raid_rsvp_reminders_sent` shape, with the grants in the migration.
+
+**Left for later, on purpose.** The other nine commands move here in #961. The signup sheet's Refresh button comes with the sheet in #960: a button routes to the application that posted its message, and this bot has posted no sheet yet. `bot/` stays until #999.
+
+[Full discussion -> #998](https://github.com/katogaming88/WGA-Raid-Hub/issues/998).
+
+---
+
+## #1211 -- a main swap request tells the officers in Discord
+
+Shipped: `20261102223728_main_swap_officer_notice.sql`. `discord-bot-webhook`.
+
+**The request queues its own notice.** `request_main_swap()` adds an `officer_requests` row to `discord_post_queue` (#962) after the request is saved, the way `submit_self_received()` and `submit_mplus_exclusion()` do. The issue was written for the VM bot's `/mainswap` route and a call from the page; since #959 and #962 the write queues the notice and `discord-bot-webhook`'s drain posts it, so neither exists. The page changes nothing, and the request saves whatever Discord does.
+
+**Built from what was saved.** The payload holds the roster character the swap is from (the one the request's `from_player_id` names), the character asked for, the spec picked as "Spec Class", and the trimmed note. The post pings the ping role the team set for officer requests, like the other requests, and uses the same `allowed_mentions` guard, so an "@everyone" in a note stays text.
+
+**`mainswap` joins `discord_post_queue.action`'s check.** The constraint is dropped and added again with the new value.
+
+**Left for later, on purpose.** Approving or declining stays on the Roster page; a Discord button for it would be its own issue.
+
+[Full discussion -> #1211](https://github.com/katogaming88/WGA-Raid-Hub/issues/1211).
+
+## #960 -- the signup sheets are posted by discord-bot-webhook, on a 15-minute schedule
+
+Shipped: `20261103090746_signup_sheets_schedule.sql`. `discord-bot-webhook`, `discord-interactions`.
+
+**A schedule, no table change.** The bot process posted each raid night's sheet from a timer of its own. A pg_cron job, `discord-signup-sheets`, now calls `discord-bot-webhook`'s `signupSheets` action every 15 minutes with the same job secret as the post queue's drain. `raid_signup_sheets` and `claim_raid_signup_sheet()` keep the message ids as they did for the bot, and the table's comment names the functions now. A second race test pins what the claim function's comment says: two first-ever claims for one night leave one row.
+
+**What a sheet posts comes from Settings › Discord (#1712)**, not the old 48-hour setting. Each sheet covers its raid days and either keeps the next 1 to 4 raids posted or posts each raid a set number of hours before it starts. A raid counts as passed four hours after it starts; its sheet stays in the channel and stops being updated (Kat, 2026-11-03), and on a "keep raids posted" sheet the next raid goes up. Each run also edits every posted sheet of a raid not yet passed, so answers changed anywhere show within 15 minutes, not only those that send `signupSheetSync`.
+
+**A sheet the bot cannot edit is replaced.** Discord answers 403 to an edit of a message another application posted, which is every sheet the old bots left. The function forgets that message id, deletes the message where it may, and posts a fresh sheet, the path it takes for a night it never posted. No data fix. Teams set their sheets on the new Settings › Discord by hand; nothing is copied from the old settings (Kat, 2026-11-03).
+
+**Quiet hours hold a new sheet, not an edit.** A new sheet pings its role; an edit pings nobody.
+
+[Full discussion -> #960](https://github.com/katogaming88/WGA-Raid-Hub/issues/960).
+
+## #983 -- a raider sets their own RSVP from the Discord signup sheet
+
+Shipped: `20261104100028_discord_set_rsvp.sql`. `discord-interactions`, `discord-bot-webhook` (the sheet's dropdown).
+
+**A fourth way into `raid_rsvps`: `discord_set_rsvp()`.** The sheet's "Set your status" dropdown saves through it. It is `set_own_rsvp()` for the Discord account that pressed it: the same checks (an active roster character on the team, the bench only on optional nights, Attending only on optional nights), the same upsert, a null status that clears the answer, and the same `rsvp_changes` notice through `queue_discord_post()`. It finds the raider by `people.discord_id`, as `discord-interactions`' permission check does, since nobody signs in to a button press.
+
+**Service role only, and SECURITY INVOKER.** It takes the Discord id as an argument, so a signed-in raider holding it could change anyone's answer: it is revoked from `public`, `anon` and `authenticated`. SECURITY DEFINER functions take identity from `auth.uid()`, never a parameter, so this one runs with the caller's rights, which only the service role has. Discord's request signature, checked before anything else, is what stands in front of the service role, as for the other buttons.
+
+**The service role may call `queue_discord_post()` and `is_optional_raid_night()`.** `queue_discord_post()` was revoked from every role so only the writes that post could call it; this write runs as the service role, so the service role gets it. That adds nothing: the service role may insert into `discord_post_queue` directly.
+
+**A note is required for Late, Leaving Early, Tentative and Absent**, as on the site: the pop-up's text box is required, and `discord_set_rsvp()` refuses a missing or blank note itself (CodeRabbit on #1758), a check `set_own_rsvp()` leaves to the page. Attending and Clear save at once. A raid that has passed is refused before anything is saved: its sheet stays up but no longer changes.
+
+**Left for later, on purpose.** The sheet as a drawn picture is #983's second PR. Officers still change other raiders' answers on the site only.
+
+[Full discussion -> #983](https://github.com/katogaming88/WGA-Raid-Hub/issues/983).
+
+## #1724 -- a below-max-level character joins with its spec, and a raider sets a missing one once
+
+Shipped: `20261104105758_set_own_missing_spec.sql`. `battlenet-characters`.
+
+**The join reads the picked character in full.** `battlenet-characters` asked Blizzard for a character's spec only at max level, to keep the calls down for accounts with dozens of alts, so a level 84 Death Knight was saved with no spec and `team_invite_link_join()` put it on the roster with none. A save now reads each character it keeps below max level too, the picked ones and the raider's own roster characters (CodeRabbit on #1759): one call per character saved, so the extra calls stop at the characters a raider chose to keep. No change to `team_invite_link_join()`: it already takes the spec from the saved record.
+
+**`set_own_missing_spec()`: the raider sets the spec of their own character while it has none.** For a character still saved with no spec (Blizzard had none, or it joined before this fix). `SECURITY DEFINER`, identity from `auth.uid()` through `is_own_player()`, EXECUTE for `authenticated` only. The update itself is `where class_spec_id is null`, so once a spec is set it is locked like any other (Kat, 2026-11-01): only an officer changes it, in Player settings, except while signups are open, when the raider changes it through their signup as before. When the raider's own saved Battle.net character names the class, the spec has to be that class's; without one any spec is taken, and an officer fixes a wrong pick. It writes a "Spec Set by Raider" audit row.
+
+**The Roster lists a character with no spec** in a "No spec yet" row below the role groups, under its claimed Member's label, instead of hiding it and its Member both. A frontend change only; no read changes.
+
+[Full discussion -> #1724](https://github.com/katogaming88/WGA-Raid-Hub/issues/1724).
+
+## #1709 -- the weekly boss lineup post
+
+Shipped: `20261104132355_weekly_lineup_post.sql`. `discord-bot-webhook`, `discord-interactions`, `discord-settings`.
+
+**A fourth kind of post, with a schedule of its own.** `team_discord_posts` takes `weekly_lineup`, and only that kind carries `post_weekday` (0 is Sunday), `post_time` and `post_timezone`, all three or none, by a check. The team picks the time zone on the dialog, the way quiet hours do, since a team has no time zone of its own. `set_team_weekly_lineup_post()` sets it with `set_team_discord_post()`'s checks plus the day, time and a real zone; no channel turns it off and clears the three. The same values again change nothing and log nothing. `team_discord_settings()` lists it fourth.
+
+**`team_lineup_posts` keeps each week's message,** one row per team and week, keyed on the date the post was due in the team's zone, so later runs edit the message rather than post again. `content_key` is what the message shows (every boss and who is in for it), so a run tells an unchanged lineup apart without asking Discord, for a picture or a text post alike. A lineup emptied after the week posted takes the message down and keeps the row with no message, so the lineup coming back posts again without a ping (CodeRabbit on #1761). Service role and `claude_readers` only, with its own grants. The primary key settles two runs posting at once: the loser takes its message back down.
+
+**Posted by the signup sheets' 15-minute run,** not a schedule of its own: once the week's time has passed, the run posts the lineup for every raid night starting in the seven days after it, a drawn grid per night (Kat picked the look, 2026-11-04), pinging the role. Each later run edits the posted message, pinging nobody, only when the lineup it shows has changed, which the week's stored key tells without reading Discord. A week with no lineup saved posts nothing; a week whose nights have all started is not posted late; quiet hours hold the post. When the day or time moves after a week posted, the first post under the new schedule leaves out the nights the last one covered (the seven days from that post's date), so no night is posted and pinged twice and none is missed (Kat, 2026-11-04). A message an officer deletes by hand comes back only when the lineup next changes, since an unchanged week asks Discord nothing. `/officer post lineup` posts one night's now, for whoever holds Edit schedule, and is not recorded as the week's.
+
+[Full discussion -> #1709](https://github.com/katogaming88/WGA-Raid-Hub/issues/1709).
+
+## #1710 -- when RSVP changes post
+
+Shipped: `20261105075606_rsvp_post_timing.sql`. `discord-bot-webhook`.
+
+**The timing lives on the RSVP changes row of `team_discord_posts`,** in four columns of their own (`rsvp_when`, `rsvp_time`, `rsvp_timezone`, `rsvp_hours`), not in the weekly lineup's `post_*` columns: those stay the lineup's alone and keep their check. No `rsvp_when` means as it happens, as before. `daily` needs a time and a zone, `before_raid` needs 1 to 168 hours, and only the `rsvp_changes` kind may hold any of it. The check ignores the channel, since changing the server clears every channel and the timing is simply ignored while the post is off. `set_team_rsvp_post()` saves the channel, ping role and timing together; it calls `set_team_discord_post()` for the first two, so the checks, the old bot's columns and that audit row are unchanged, and writes its own audit row only when the timing changed. Off clears the timing.
+
+**The queue does not change.** `set_own_rsvp()` and `discord_set_rsvp()` still queue a row at once. The drain decides, from the row's `created_at`, the team's timing and the raid's start (`raid_night_info()`), when it is due: the next daily time after the change, or the raid start minus the hours. A change for a raid that starts before that time is due when it was made and posts on its own. A change not yet due is put back with its due time as `next_try_at`, and gives back the try its claim counted; one that is due joins the team's batch, one message with a field per raid night and a line per raider (a raider's last answer wins). A waiting change is looked at again at least hourly, so a raid moved earlier is noticed within the hour. Batches post before changes on their own, since within one run a change on its own for a night was made after any change waiting for the batch, so the newest answer posts last. A batch that failed and tries again can still post after a newer answer; we accept that, since Discord keeps both and the signup sheet shows the current one.
+
+**Changing the timing brings waiting changes forward.** `set_team_rsvp_post()` sets `next_try_at` to now on the team's waiting rows when the timing changes, so the next run decides them again. A row waiting after a failed try keeps its wait. Left alone, a team that moved to "as it happens" would see an old answer weeks later, with a ping (fresh review on #1763).
+
+**A batched post cannot be too long for Discord.** Discord refuses a whole message over 6000 characters, on every try, which would lose every change in it. A claim is at most 25 rows, so at most 25 lines; a note shows its first 100 characters and a name its first 64, which keeps the fullest claim under the limit. A night too long for one field carries on in another, "(continued)", so no raider is cut. The full note stays on the site.
+
+**`zonedTimeToUtc()` reads the offset again after correcting.** On a day the clocks change, its first guess could sit on the other side of the change from the answer, so a morning time came out an hour off (9 AM Pacific on the spring change day, 3 AM anywhere in the US). Evening raid times in US zones were not affected; a zone like Sydney's was. Fixed in the shared helper, so raid times and reminders get it too (CodeRabbit and the fresh review on #1763).
+
+**`set_team_discord_server()` clears the weekly lineup's day, time and zone.** Since #1709 it failed for any team with that post on, because it cleared the channel and the check refuses a lineup with no channel that still holds the three. It clears the RSVP timing too, and marks the team's waiting RSVP changes skipped, so they are never posted in the new server (Kat's OK to fix here, 2026-11-05; CodeRabbit and the second fresh review on #1763).
+
+**The rest of the queue's decision.** A failed batched post keeps every change for a later try. An added night can have no start time: before each raid has nothing to count back from, so it posts at once, and a daily post counts from the first moment of the raid's date, so earlier days wait for the batch and a sign-off on the day is never held back (CodeRabbit on #1763, narrowed).
+
+[Full discussion -> #1710](https://github.com/katogaming88/WGA-Raid-Hub/issues/1710).
+
+## #990 -- /officer missing-signups and its reminder cooldown
+
+Shipped: `20261104170614_nudges_signup_reminder.sql`. `discord-interactions`.
+
+**The reminder shares `discord_nudges_sent`, with a fourth category, `signup-reminder`.** The button DMs each raider at most once a day, the same one-row-per-Discord-id-and-category cooldown `/officer nudge-missing` keeps, so no second table. The category check is widened and nothing else changes: same columns, same service-role-only grants. As with the wishlist nudges the window is guild-wide, so a raider on two teams is reminded once a day, and a row is written only after the DM went out. A signup reminder does not use up a wishlist nudge, or the other way round, since the category is part of the key.
+
+**"Signed up" is read as the site's missing list reads it,** with no new view: a live (not rejected) `season_signups` row for the soonest season open for signups covers the character it names and, for a main swap, the one it replaces. The list is the team's unarchived `players`.
+
+[Full discussion -> #990](https://github.com/katogaming88/WGA-Raid-Hub/issues/990).
+
+## #1711 -- Discord activity: what the bot posted for the team
+
+Shipped: `20261105102909_discord_activity.sql`.
+
+**The log is `discord_post_queue`, read through one function.** `team_discord_activity()` gives a team's officers (Change Discord settings, or a site admin) the count, the last posted time and the newest rows, so the table stays service role only. It lists the queued notices only: signup sheets and the weekly lineup keep just a "last posted" time and are not in it (Kat, 2026-11-05).
+
+**No "bot last checked" line.** Nothing records when the bot last verified it can post everywhere, so the issue's third summary item waits for a check job to exist. The channel shown on a row is the one its kind posts to now, since a row does not keep the channel it used.
+
+[Full discussion -> #1711](https://github.com/katogaming88/WGA-Raid-Hub/issues/1711).
+
+## #1650 -- the Members tab as a table: teams, last sign-in, characters
+
+Shipped: `20261106101250_guild_members_teams_and_sign_in.sql`.
+
+**`guild_members()` grew three columns instead of a second function.** Each person comes back with their current teams in the guild and their rank on each (`teams`, jsonb), when they last signed in (`last_sign_in`, from `auth.users`) and their characters' names (`characters`, for the search box). The return type changed, so the function was dropped and made again with the same checks and grants; the first migration is untouched.
+
+**Who may see sign-in times.** The same people who already read the list: the Owner and anyone whose rank has `edit_guild_profile`. Search and the rank filter run in the browser over the whole list, since a guild is about a hundred people.
+
+[Full discussion -> #1650](https://github.com/katogaming88/WGA-Raid-Hub/issues/1650).
+
+## #1652 -- the guild's rank permissions grid
+
+Shipped: `20261106222127_guild_rank_permissions_grid.sql`.
+
+**The save sends changes, not the whole grid.** `set_guild_rank_permissions()` takes a list of `{rank, permission, on}`, so a permission the page doesn't show stays as it is. **Export guild data** is the first of those: its row stays in `rank_permissions`, but the page leaves it out until a guild export exists, because the switch would do nothing (Kat, 2026-11-06). One save is one transaction and one audit row, listing only what really changed as flat keys ("Admin record boe: Off"). The audit formatters spell those out, where a list would show only as a count or as `[object Object]`. The row has no team, so today only the Staff log in `js/admin.js` shows it, like `Guild Rank Changed`.
+
+**Member stops stacking under the higher ranks.** `has_guild_permission()` counted anyone on a team as a Member as well as their own rank, so a Member tick would have reached an Admin whose own box was off, and the grid would have shown the wrong answer. A person holds one guild rank (#1517), so Member now answers only for someone on a current team of the guild with no higher rank there. A leftover `member` row in `guild_ranks`, which the current site's Revoke Guild Officer leaves behind, no longer counts. Member holds nothing by default, so no one's access changed when this shipped.
+
+**Owner only, with no Staff override,** as with `set_guild_rank()` and `transfer_guild_ownership()`. Admins read the grid; the tables were already public reads.
+
+[Full discussion -> #1652](https://github.com/katogaming88/WGA-Raid-Hub/issues/1652).
+
+## #1653 -- the team's rank permissions grid
+
+Shipped: `20261107101124_team_rank_permissions_grid.sql`.
+
+**Same shape as the guild grid.** `set_team_rank_permissions()` takes a list of `{rank, permission, on}`, applies all of it or none, leaves unnamed permissions alone, and writes one `Team Permissions Changed` audit row (flat keys, only what really changed) on the team. Team Owner only, no Staff or guild override, and an archived team is refused. **Claim and edit own character** stays off the page: nothing asks `own_character` yet, so the switch would do nothing.
+
+**"Edit own wishlist" is now enforced.** Nothing read it before. The two wishlist triggers (`item_preferences`, `signup_item_preferences`) refuse a member whose rank has it off, ahead of the open-season check, so `players.wishlist_allowed` can't reopen a locked wishlist. A signer with no place on the team has no rank to ask and is left to the season check. The signup trigger asks `signup_wishlist_rank_locked()` (SECURITY DEFINER, like `signup_wishlist_open()`), because a raider cannot read their own `season_signups` row and a plain lookup would have skipped the lock (found in CodeRabbit's review). A save that sends a switch off then on logs nothing for it.
+
+[Full discussion -> #1653](https://github.com/katogaming88/WGA-Raid-Hub/issues/1653).
+
+## #1543 -- recruiting reminders: whose turn it is, and the trial heads-up
+
+Shipped: `20261111202918_recruit_reminders_cron.sql`.
+
+**A cron job only; the tables were already there.** `recruit_applications` already kept the last-message times and the applicant's time zone, `team_recruiting` the timings, and `recruit_reminders_sent` the once-each record (#1535, #1539). The migration schedules the `recruit-reminders` Edge Function every 15 minutes with the `optional_rsvp_reminders_secret` vault value, as `discord-signup-sheets` does, so no new secret is owed.
+
+**Whose turn is read from Discord, not heard.** With no gateway process (#997), each sweep reads every open ticket's newest 50 messages, ignores bots, and writes the last-message times onto the record; the record's trigger moves the status. Only the ticket channel is read, so an officer-only thread never counts. A team without a ticket gets only the officer-side pings, counted from the newest history row that isn't a reminder (status changes and notes both write one).
+
+**One reminder per turn, keyed on the turn.** `due_for` is the applicant's last message (or when they applied) for both sides' turn reminders, so more officer messages in the same turn don't send a second DM, and the applicant answering starts a new round. The trial heads-up is keyed on the trial's end, so an extension gets its own. A sweep that missed a step sends only the latest one due. A reminder is claimed before it goes and the claim is dropped only if Discord failed before anything went out, so nobody is pinged twice.
+
+**Times.** A trial "ends" at noon Eastern on its end date, the one zone the RSVP reminders also use. DMs wait out 1 to 9 AM in the applicant's time zone (Eastern when unknown). Closing at 5 days is #1544's.
+
+[Full discussion -> #1543](https://github.com/katogaming88/WGA-Raid-Hub/issues/1543).
+
+## #1544 -- closing, saving and deleting recruit tickets
+
+Shipped: `20261111212335_recruit_ticket_close.sql`.
+
+**The 15-minute sweep does it, in three steps written onto the record.** `ticket_closed_at` (the applicant can read but not post, the closing message is in, the officer thread is locked), `ticket_saved_at` (every message in the ticket and the thread saved to `recruit_messages`, 100 at a time) and `ticket_deleted_at` (`delete_closed_after_hours` after it was locked). Each step is written once done, so a failed one is tried again next sweep. "Locked right away" means by the next sweep, within 15 minutes, rather than from each button: one place closes every kind of close (a button, the site, a withdrawal, No reply).
+
+**Save first, delete second.** A ticket that hasn't saved is never deleted, and it is saved again just before the delete, so anything an officer wrote during the wait is kept. The delete is claimed on the record first (`ticket_deleted_at`, only while the record is still closed), so a reopen during the sweep keeps its ticket. A ticket deleted by hand is just missing: its officer thread still goes through every step. The close is written onto the record before the closing message posts, so a step tried again never posts it twice, and an officer thread archived after a quiet week is un-archived as it locks (fresh-agent review). A saved message keeps an embed's title and text, so the bot's card reads as the card rather than its mentions. An archived team's records stay out of the sweep, and so do a never-delete team's saved closed tickets. `ticket_save_failures` counts the sweeps in a row the save failed; at 3 the officer channel is told once. Attachments keep only their names and types, as #1539 chose, since Discord's links expire.
+
+**The officer thread's messages are marked.** `recruit_messages.in_officer_thread`, returned by `recruit_record()`, so the Recruits page (#1549) can show the ticket and the officer-only talk apart. `recruit_record()`'s earlier applications now carry their id, for the second part's link from a fresh ticket's card to the saved conversation.
+
+**No reply closes in the database, not the function.** `bot_close_no_reply()` checks again under the row lock that the record is still waiting on the applicant and that the team's `close_no_reply_after_hours` has passed since the officers' last saved message or a reopen, so an answer or a newer officer message saved by an overlapping sweep keeps it open (CodeRabbit). It has no actor (the audit row's actor is empty) and is the service role's only. The sweep decides when, from the officers' last message (or a reopen) plus `close_no_reply_after_hours`, and holds it 1 to 9 AM in the applicant's time zone like the other DMs, since it sends one.
+
+**A reopen before deletion is the sweep's to undo.** `recruit_reopen()` is unchanged: an open record with `ticket_closed_at` still set tells the sweep to let the applicant post again, open the thread and clear the steps. After deletion, the second part (no migration) gives the record a fresh ticket: each sweep finds open records with `ticket_deleted_at` set and calls `recruit-ticket` with the cron secret in place of a sign-in. `recruit-ticket` makes a new ticket despite the old ids, links the card's **Reopened** field to the record's own saved conversation, DMs "Your application to Phoenix is open again", and clears the four `ticket_*` columns as it saves the new ids. The fresh ticket is claimed first, as a `fresh_ticket` row in `recruit_reminders_sent` keyed on `ticket_deleted_at`, whose unique key lets only one call win: the sweep, a second sweep or the applicant's own call can't make two. `ticket_deleted_at` itself stays set until the new ids are saved, so every caller in the meantime still sees a reopen and meets the claim (CodeRabbit: clearing it as the claim let a second caller miss it). A Discord failure with nothing made hands the claim back; something made is saved as it's made (an officer thread's id the moment Discord creates it), and something made but not saved keeps the claim, so nothing is made twice. An applicant who has left the server hands it back, so each sweep checks again and makes the ticket once they rejoin, and the officers are told once (a `fresh_not_in_server` row, handed back if the notice didn't post). A team that has stopped making tickets clears `ticket_deleted_at`, so the sweep stops asking. The secret makes only a reopened record's ticket, its history row names no one, and an archived team's reopened records wait (fresh-agent review, standing in for a rate-limited CodeRabbit). For that call to reach it, `recruit-ticket` is deployed with `verify_jwt` off, like the cron-called functions; a signed-in call is still checked against the caller's own token. A new application from someone who applied before gets **Applied before** linking their latest earlier record with the team.
+
+[Full discussion -> #1544](https://github.com/katogaming88/WGA-Raid-Hub/issues/1544).
+
+## #1545 -- ticket access kept in step with Raid Hub
+
+Shipped: no migration; `recruit-ticket` and `recruit-reminders` only.
+
+**The sweep compares and fixes, every 15 minutes.** After closing tickets and making fresh ones, `recruit-reminders` calls `recruit-ticket` once with `{ action: 'sync' }` and the cron secret. For every open record whose ticket or thread isn't closed or deleted, `recruit-ticket` works out who should see it the same way it did when it made it (`viewerIds()`, the team's roles) and changes Discord to match. No trigger on roster or settings changes: a change shows within 15 minutes, and comparing rather than reacting also mends anything Discord dropped or someone edited by hand.
+
+**Only Raid Hub's own access is ever taken away.** On a ticket channel, Raid Hub's overwrites are the ones it gives people and roles, exactly `PEOPLE` allowed and nothing denied; only those are removed, and someone with any overwrite already isn't given a second, so a hand-made one stays as it is. The applicant's, the bot's and @everyone's are never touched. Recording which overwrites Raid Hub made would need a column; the exact allow is the record instead. In an officer thread, only people linked on Raid Hub are removed; anyone else an officer added stays.
+
+**Roles in officer threads go person by person.** Discord lets a role into a private thread only by mentioning it, and a mention can't be checked afterwards without remembering it. Instead the sweep reads the server's members once per run and adds each holder of a listed role as a thread member, with no ping. Reading the member list needs the bot's Server Members switch (a privileged intent) in the Developer Portal, which Kat chose to turn on (2026-11-12). If Discord won't list members, roles are left to the mention that made the thread, and nobody is removed from the threads of a team that lists roles, since a role holder can't be told apart.
+
+**An archived thread is brought back only when something changes.** Discord changes no members of an archived thread; one with nothing to change stays archived.
+
+[Full discussion -> #1545](https://github.com/katogaming88/WGA-Raid-Hub/issues/1545).
+
+## #1817 -- what the Recruits page reads from team_recruits()
+
+Shipped: `20261112175011_team_recruits_page_data.sql`.
+
+**One read, for everyone the page lets in.** `team_recruits()` now also returns the team's `min_item_level` and `needs` (its open spots, as `team_recruiting_spot_list()` gives them), so an assistant or a guild Admin who may see tickets is shown the low item level and "Not on your needs list" too. `team_recruiting_settings()` stays Edit recruiting only; nothing else of the settings is handed out.
+
+**`reminded` is this turn's reply reminder.** True while it's the applicant's turn and `recruit_reminders_sent` holds a `reply_reminder` for the turn the sweep keys it on (`due_for` = the applicant's last message, else `applied_at`). The "the officers replied" DM (`reply_dm`) doesn't count. Until the applicant writes, more officer messages are the same turn, so it stays true and the sweep sends no second reminder; only an applicant message starts a new turn, and it reads false until that turn's reminder goes. A record closed as No reply and reopened in the same turn still reads true, since the sweep won't remind that turn again (fresh-agent review): the Recruits page shouldn't imply a fresh reminder after a reopen.
+
+**`ticket_url` while the channel exists.** Built as `my_applications()` builds the applicant's (#1810), from `team_discord_config.guild_id`, which officers can't read, and the record's ticket channel. Unlike the applicant's, a closed record keeps its link until the bot deletes the channel, so officers can read the locked ticket. Every access level gets it: a link is useless to anyone not in the server.
+
+[Full discussion -> #1817](https://github.com/katogaming88/WGA-Raid-Hub/issues/1817).
+
+## #1550 -- a recruiter reads their own code and notes
+
+Shipped: `20261113103247_my_recruiter_code.sql`.
+
+**Their own code, with no permission.** `guild_recruiter_list()` is the Members tab's read and needs `manage_recruiters`, which a recruiter who is not an Admin doesn't have, so the My recruits page had no way to show them their links. `my_recruiter_code(guild_id)` returns only the caller's own code, and only while they are switched on and still in the guild (the test the apply form uses to credit a link); otherwise null. The page reads null as "not a recruiter" and hides itself and its sidebar item, so one call answers both. It takes a guild id, never a table or column, and reads no one else's row.
+
+**My recruits is one read.** `my_recruits()` gains `guild_id`, `class_name`, `spec_name` and the caller's own notes on each person (`recruit_notes` where they are the author), so the page doesn't call `recruit_record()` once per person. It never returns an officer's note, as before. Notes stay append-only: a recruiter adds another note rather than editing one, as `add_recruit_note()` has always worked.
+
+**Recruiter is a switch, not a rank.** A person holds one guild rank, and a recruiter may be an Admin or a Member, so the Members tab shows Recruiter as its own On/Off column beside the rank, calling the existing `set_guild_recruiter()`. No schema change.
+
+[Full discussion -> #1550](https://github.com/katogaming88/WGA-Raid-Hub/issues/1550).
+
+## #1826 -- officers reword a starter question in place
+
+Shipped: `20261114213909_reword_starter_questions.sql`.
+
+**Reverses #1536's "switch it off and write your own".** Rebuilding a starter as a team question lost its place, its group and, for Raid nights and Who sent you?, its choices and recruiter picker. `team_application_starters` gains `prompt`, the team's wording or null for the starter's. Only the wording: answer type, choices, group and place stay the starter's, so a reworded choice question keeps Every week / Most weeks / Not really. Same limits as a team's own question (one line, 1 to 300 characters).
+
+**Still only what differs is stored.** A row stays when on, required or the wording differs from the starter. The save trims the wording and stores the starter wording itself as null, so Reset (sending the starter wording, or null) leaves no row and a later change to the starter's wording reaches the team. A starter in `p_starters` without `prompt` keeps the team's current wording, so a caller that only flips on or required doesn't wipe it.
+
+**Sent applications keep what was asked.** `send_application()` already copies each question's `prompt` from `team_application_question_list()` into the answers, so it now copies the team's wording; a later reword or Reset doesn't touch it. The list also returns `starter_prompt` for the settings page (Reworded, Reset); `team_application_form()` leaves it out.
+
+[Full discussion -> #1826](https://github.com/katogaming88/WGA-Raid-Hub/issues/1826).
+
+## #1633 -- the roster audit's season settings
+
+Shipped: `20261114230843_audit_season_settings.sql`.
+
+**Reference rows per season, like `tier_token_map` and `season_track_floors`.** Four tables, added to by the migration that adds a season and never edited by a team, so a past week is checked against what was true that week: `season_enchant_slots` (with `counts_from` for a slot added mid-season), `season_enchants`, `season_gems` and `season_crests`. Anyone reads them; nothing writes them but migrations (`revoke all`, then `select`).
+
+**Enchants by Blizzard's enchantment id, not the scroll's item id.** The profile API reports an applied enchant by `enchantment_id`, which is what #1634 will store, and each rank has its own. Midnight's come from the game's SpellItemEnchantment table (the "Quality-12" names, both ranks): permanent ones only, so oils, whetstones, tool enchants and Illusory Adornments are left out and count as none. `top_rank` marks the higher rank; `tertiary` marks speed, leech or avoidance only (stamina alongside allowed, a proc ignored), which the Lenient rule takes at any rank. Weapon enchants are never tertiary.
+
+**Gems by Blizzard's item id, `wow_item_id`.** Gems aren't in the `items` catalog, so the column is named for the id space, like `player_equipped_gear.wow_item_id`. Each gem comes in two crafting ranks, both listed (CodeRabbit caught the lower ones missing). `top_rank` is the best there is: the higher rank of a Flawless gem or an Eversong Diamond. A Heliotrope is epic but never top: it's the PvP gem, weaker than a Diamond (+23 primary against +32), so the Strict rule flags it. A non-Flawless gem is never top, at either rank. The Diamonds and Heliotropes are the epic gems.
+
+**Crests: a cap that adds up, and one lift date.** `season_crest_cap(season, track, week)` returns `weekly_increase` for each week from `first_week` through that reset Tuesday (so a missed week carries over, as in game), 0 before it, and null for an uncapped crest or any week from `caps_lifted_on`. The Mistcrests' 100 a week is the game's currency table and the lift (2026-10-20 hotfix) is from the season's notes. The first week is 2026-08-11, the season's start: Blizzard's posts say Season 2 began August 18, but a raider's real totals on 2026-10-04 (Veteran 720, Myth 750, #1261) only fit a cap that started a week earlier (the fresh-agent review's catch). `uncapped_sources` holds Azta'rec (the Nemesis delve boss) on the Hero Mistcrest, the one source shown not counting toward a cap (CodeRabbit's find); the caps were lifted on 2026-10-20 anyway. `statistic_id` (62912 to 62916) is the character statistic that counts each crest earned this season, which is where #1636 reads them: the profile API has no currency read. `currency_id` (3442 to 3446) is the in-game currency, for the addon. Both change every season. `uncapped_sources` is free text for now; working out the cap the way #1261 describes (the total less what a one-off quest gave) needs a structured shape (a quest or achievement id and its crests), which replaces it if uncapped rewards come off the backburner.
+
+**Midnight Season 2's rows, not Season 3's.** The issue named Season 3, but Season 3 is undated and its crests and any new enchants aren't known yet; Season 2 is the season being raided. Season 3 gets rows in the migration that dates it.
+
+**OFF_HAND is listed; the audit decides whether it counts.** It takes a weapon enchant only when the item there is a weapon, which only the item says.
+
+[Full discussion -> #1633](https://github.com/katogaming88/WGA-Raid-Hub/issues/1633).
+
+## #1635 -- the roster audit's weekly row
+
+Shipped: `20261114234825_character_weeks.sql`.
+
+**One row per character per week, as #1261 decided (2026-10-24).** `character_weeks` is keyed on `name_realm_key`, generated from `name_realm` by the same formula `players` and `characters` use (so a sync can't save a key that matches no character, the fresh-agent review's catch), so a raider on two teams is one row and a roster character whose person never imported is still covered; and on `week_of`, the reset Tuesday (a check refuses any other day). The syncs update the current week's row; last week's stays as last written.
+
+**Lists as jsonb, counts as columns.** Raid kills, M+ runs, delves by tier, crests by track and the vault are jsonb (each checked to be an array or an object), since their shape follows the season and #1636 and #1637 fill them; the gear counts (missing enchants, empty sockets, epic gem, embellishments, sparks) are plain columns the Summary sorts and totals. Each part has its own `*_at`, so the page can say how fresh it is and a part never synced reads null rather than zero. Delves, like crests, are season running totals from the character statistics; a week's count is that row less the week before.
+
+**Who reads it.** `my_audit_character_keys()` (security definer, empty when signed out) lists the keys of active roster characters on any team the caller is an active member of, on any team their guild rank sees (`view_every_team`), and of their own characters, imported from Battle.net or a roster row of theirs. The rule is that list or a site admin. A character that leaves the roster drops out of its old team's audit; its owner still sees it. Membership comes from `team_members`, not the caller's own roster rows, so an officer with no character on the team still reads it.
+
+**US only, for now.** The Tuesday check and a key with no region fit a US guild; an EU guild (Wednesday reset, and realms like Stormrage in both regions) needs both changed.
+
+**Older weeks behind the team plan (#1642) are the page's job for now.** The rule lets anyone who reads a character read all its weeks. If #1642 wants the line held in the database, it adds it here, and a character on one team with the plan and one without needs a decision then.
+
+**Only the syncs write it.** `revoke all`, then `select` to authenticated and `select, insert, update` to service_role; no delete for anyone. Signed-out callers have no grant at all.
+
+[Full discussion -> #1635](https://github.com/katogaming88/WGA-Raid-Hub/issues/1635).
+
+## #1634 -- the gear sync keeps each slot's enchant, gems, embellishment and upgrade step
+
+Shipped: `20261115095516_equipped_gear_enchants_gems.sql`.
+
+**New columns on `player_equipped_gear`, current gear only.** `enchantment_id`, `gem_wow_item_ids`, `embellished`, `crafted`, `upgrade_rank` and `upgrade_max`, filled by `blizzard-gear-sync` from the same Character Equipment Summary reply it already read. Past weeks keep counts on `character_weeks` (#1261's decision), not each slot's history. Rows on file take the defaults until the next sync.
+
+**Only the permanent enchant.** The reply lists every enchant with its slot; the sync keeps the one in the PERMANENT slot, the key of `season_enchants`. Oils, whetstones and Illusory Adornments sit in a temporary slot and are dropped, so a weapon with only an oil reads as no enchant.
+
+**Sockets as an array, read from the item.** One entry per socket the item has, in order, null for an empty one, `[]` for none. A head, wrist or waist socket exists only when the item has one, so a raider who hasn't added a socket is never counted against. Named `gem_wow_item_ids` for its id space (`season_gems.wow_item_id`), outside `tests/ci/item-id-space.test.js`'s `item_id` rule.
+
+**Embellished and crafted are read from text.** The reply has no flag for either (checked live, 2026-11-15): an embellished item shows the equip limit "Unique-Equipped: Embellished (2)", and a crafted one carries the stats its crafter picked (`modified_crafting_stat`) or a "... Crafted" label.
+
+**The upgrade step comes from the track bonus id.** The reply has no upgrade field; `track_bonus_ids.rank` already says which step a bonus id is. `upgrade_max` is the end of the track's unbroken run of ranks from 1 in that bonus id's season, stored beside the rank so the page shows "4/6" without a lookup. Not simply the highest rank: Season 2's Myth has a lone rank 9 (13848, the last two Mythic bosses' special drop), which would have made every Myth item read x/9 (CodeRabbit's catch). That drop reads 9 of 6, as the game shows it, so the table checks only that both are set or both are null, not that the rank is at most the top. Both null when no track bonus id matched, including the item-level fallback, which can guess a track but not a step.
+
+[Full discussion -> #1634](https://github.com/katogaming88/WGA-Raid-Hub/issues/1634).
+
+## #1637 -- the Great Vault, worked out from the weekly row
+
+Shipped: `20261115112744_great_vault.sql`.
+
+**Worked out in the database, on every write.** A trigger on `character_weeks` fills `vault` and `vault_at` from the row whenever the sync writes it, through `season_vault(season, raid_kills, mplus_runs, delves)`. Each row (raid, dungeon, world) is a list of its three slots: `{needs, done}` plus the weakest reward among the runs the slot counts (`{track, rank, item_level}`), or `{left}` when it isn't filled. The page reads the stored row; the addon's exact vault (#1440) wins over it when it arrives.
+
+**Season settings, not code.** Four reference tables, added per season by migration like `season_crests`: `season_track_steps` (each step's item level, e.g. Hero 4/6 = 315), `season_vault_slots` (2/4/6 bosses, 1/4/8 keys, 2/4/8 delves), `season_vault_rewards` (a raid kill by difficulty, a key from a level up, a delve from a tier up) and `season_vault_raids` (the raids whose kills count). Season 2's rows come from Kat's in-game chart (2026-11-15). Guides disagreed: Method had Hero 3/6 and 4/6 both at 311; the chart has 4/6 at 315.
+
+**Raid kills by Blizzard journal id.** The profile API's ids aren't the WCL ids in `raid_encounters`, so the vault names its raids by journal instance id, and the sync now saves each kill's `instance_id` (#1636's rows from before it have none, and the Raid row reads unknown until the next raids read adds it). Both The Venomous Abyss and The Tidebound Grotto count (Kat). A boss with its own reward has a row with its `encounter_id`: Mythic kills of The Coiled Altar and Ula'tek offer Myth 9/6 (344) where other Mythic kills offer Myth 6/6 (334) (Kat: count it). A slot offers 344 only when every kill it counts is one of them.
+
+**World is delves only.** Prey hunts and other world activities aren't in Blizzard's API; the addon adds them (Kat). Heroic and Mythic 0 dungeons, which also fill Dungeon slots, aren't in it either, and the M+ profile lists only the best key per dungeon, so a row can show fewer slots than the game.
+
+**A week's delves are the row less exactly the week before's, both read.** With no row for the week before (a character's first synced week, or a skipped week), or when either week's statistics read never worked (`delves_at` null, so `delves` is the empty default), the World row is null (unknown): not two weeks' delves counted as one, nor every delve the character ever did (CodeRabbit's catch). Delves done after the last sync before the reset count in the next week.
+
+**A boss counts once a week**, at its best reward, however many difficulties it was killed on, as the game counts it (CodeRabbit's catch). And while any saved kill lacks its `instance_id` (saved before this migration), the Raid row is null rather than empty; the next raids read adds it.
+
+**Only the trigger calls `season_vault()`**, as service_role; it isn't granted to the site (a signed-out call with a huge delve count built millions of rows, the fresh-agent review's catch). A delve count or tier that isn't a whole number is skipped rather than failing the whole weekly write.
+
+**The addon's vault (#1440) needs its own column.** This trigger rewrites `vault` on every write, so "the addon's exact vault wins" means a separate column the page prefers.
+
+[Full discussion -> #1637](https://github.com/katogaming88/WGA-Raid-Hub/issues/1637).
+
+## #1638 -- team audit rules: how strict the enchant and gem check is, and an optional vault rule
+
+Shipped: `20261115124701_set_team_audit_rules.sql`.
+
+**On `team_settings.config`, not a table.** `enchantCheck` is `strict`, `lenient` or `casual`; `vaultRule` is the fewest slots each Great Vault row must have filled that week, `{raid, dungeon, world}` with 0 to 3 each, or null for no rule. One value per team, read like every other team setting (public read), so everyone on the team sees the rule in force.
+
+**A team that never saved is Lenient with no vault rule.** Readers default it; nothing is backfilled. All three rows at 0 is stored as null, so the audit shows and counts a vault rule only once one is set.
+
+**Officers, not only the Team Owner.** `set_team_setting()` follows `team_settings`' write rule (Team Owner), so the audit rules get their own SECURITY DEFINER function, `set_team_audit_rules()`, like `set_loot_responses()`. It asks `promote_assistants`, the permission that opens Settings in the new app (Officer by default). The issue also named the guild's officers; since #1647 (Kat, 2026-10-28) a guild officer reads every team but writes only on a team they hold a rank on, so this follows that.
+
+**Per team only.** #1261 called the vault rule "a team or guild setting". There is no guild-wide default yet; a guild that wants one rule sets it on each team.
+
+[Full discussion -> #1638](https://github.com/katogaming88/WGA-Raid-Hub/issues/1638).
+
+## #1639 -- the audit page's item level: the highest ever, kept by the database
+
+Shipped: `20261115174722_audit_item_level.sql`.
+
+**Two columns on `character_weeks`.** `item_level` is the equipped item level at the week's last read; `best_item_level` is the highest `item_level` the character has had in any week of the same season, and it starts over with each season (Kat, 2026-11-15, on the fresh review's catch: an item level squish at a new expansion would otherwise leave every mark stuck at the old scale). The default on the audit page is the highest ever (#1261, 2026-10-24), because some raiders log out in PvP gear and would otherwise show far below their real raid gear; a switch shows what they wear now.
+
+**A trigger keeps the mark, not the sync.** `character_weeks_keep_best_item_level()` runs before every insert or update and sets `best_item_level` to the greatest of the new read, the mark the row already had, and the best of the character's other weeks in the same season (`greatest()` ignores nulls; seasons by `current_season(week_of)`). The sync sends only what it read, a re-read in lower gear cannot lower the mark, and a week the sync skips leaves the mark on the last row, which is the one the page reads. No new access: the table's existing read rule and service_role-only writes cover both columns.
+
+**Null until the first read after this lands.** Nothing is backfilled; the page falls back to the gear it already has until a weekly read supplies a level.
+
+[Full discussion -> #1639](https://github.com/katogaming88/WGA-Raid-Hub/issues/1639).
+
+## #1641 -- boss and dungeon names for the audit's Raids and Dungeons tabs
+
+Shipped: `20261115231709_audit_boss_and_dungeon_names.sql`.
+
+**The weekly row stores ids, so the tabs need names.** `character_weeks` keeps each boss kill by Blizzard's journal encounter id and each M+ run by Blizzard's dungeon id (#1636). Two plain reference tables say what they are called, added by migration and read by anyone, like the other season settings. Neither is written from the site.
+
+**`season_raid_bosses`: the bosses of each season's counted raids, in the game's order.** Keyed by (season, encounter id), with a foreign key from (season, instance id) to `season_vault_raids`, so a boss can only belong to a raid the vault counts. The Raids tab's columns are these rows, so the list is a season setting, never hard-coded in the page. Midnight Season 2 holds The Venomous Abyss's eight bosses, The Tidebound Grotto's one and Kith'ix, ten in all. A boss place is unique within a season. Ids and names are from Blizzard's JournalEncounter table (wago.tools), checked against the ids the vault tests already use.
+
+**`mplus_dungeons`: every Mythic+ dungeon's name by the id the profile API uses (Blizzard's MapChallengeMode id), not per season.** A dungeon keeps its id from season to season, and the season's pool is simply the dungeons its runs name, so there is no pool to maintain and a rotation needs no migration. The 87 rows are every challenge mode in the table, old ones included.
+
+**Kith'ix counts for the vault (the fresh review's catch, Kat's answer 2026-11-16).** The Unbinding of Kith'ix is the tenth Season 2 boss, a raid of its own (journal instance 1324) that unlocks after Ula'tek, and production already held Heroic and Normal kills of it. #1637 left its raid out of `season_vault_raids`, so those kills filled no Raid slot. The migration adds instance 1324 to `season_vault_raids` as well as the boss here. No weekly row is rewritten: the vault trigger recomputes a row on its next write, and the sync writes the current week every run. Its Mythic reward follows the default rule (one difficulty up); no per-boss reward row is added for it.
+
+**No access beyond reading.** Each table grants select to anon, authenticated and service_role and nothing else (the new-table grants check), with a public read rule and one for the Claude readers; nothing writes them but migrations.
+
+[Full discussion -> #1641](https://github.com/katogaming88/WGA-Raid-Hub/issues/1641).
+
+## #1845 -- attendance refreshes from Warcraft Logs every hour, and commits when nothing needs a look
+
+Shipped: `20261116111721_attendance_scheduled_sync.sql`.
+
+**Officers no longer have to press Refresh.** A pg_cron job calls `wcl-sync` at minute 23 of every hour with the secret header the gear sync's job uses (`wcl_sync_secret` in Vault, `WCL_SYNC_SECRET` in the function's secrets). The function runs the same refresh the button runs for every team with a Warcraft Logs guild, one after another, on the service role. `wcl-sync`'s JWT gate is off (`config.toml`) so the job can reach it; an officer's call still has its JWT checked by PostgREST on every read.
+
+**What needs a look is the attendance rows themselves, not a second table.** Late? was already a row with a blank status and source `WCL (Late?)`. A rostered raider who is not in the log and has no status now gets the same, under a new source `WCL (Absent?)` (the source check gains it). Both clear the moment an officer picks a status, because the grid writes source `Officer`, and a run never touches an Officer row. `attendance_items_waiting(team)` counts them for the live season (from `team_season_start()`), excluded nights left out.
+
+**Someone in the log who is not on the roster goes in `attendance_log_names`, and never holds anything back** (Kat, 2026-11-16: pugs every night must not freeze priority). One row per team, night and lower-case first name (how the sync matches names). Read and written by the team's `attendance` permission, guild officers and site admins; the service role writes too. New table, own grants.
+
+**One copy of the score math: `commit_attendance_scores(team)`.** It was in both browsers (`executeCommitScores` on the current site, `commitScores` in the new app). Now both buttons and the hourly run call the function, so the schedule can only give what the button gives. Same rules: every non-excluded row with a weighted status, averaged per raider, score `least(round(avg * 10, 2), 10)` and percentage `round(avg * 100, 1)`, written for `current_season()`. SECURITY INVOKER, so the caller's own access to `scoring` decides, as the direct upsert did. An officer's commit writes its "Attendance Scores Committed" audit entry inside the function (moved from the two browsers, so the score and its entry land together); the hourly run has no signed-in user and writes none, its record is the last-run column. Exact numeric average, where the browsers summed floats; the two can differ only in a last digit that a float sum rounded the other way.
+
+**The hourly run commits only at zero waiting.** Otherwise it commits nothing, and the count is on the team's last-run record. Committing by hand stays. On the day this shipped, Hellfire Rollers had 20 old Late? rows and Immolation 7, so those two wait until an officer fills them in; Phoenix had none.
+
+**The last run is on `team_settings.attendance_sync_last_run`**, the gear sync's shape (#1174): started_at, finished_at, main_nights, excluded, waiting, committed, error. One team failing does not stop the next.
+
+**An officer's row stays an officer's row, in the database** (CodeRabbit on PR #1858). The sync skips officer rows it read when it started, but an officer could save one while a run was in progress and the run's upsert would then blank it. A trigger on `attendance` (`keep_officer_attendance()`) leaves any update that would turn a source `Officer` row into another source as it was. An officer changing their own status, or excluding the night, is unaffected; nothing on either site turns an officer row back into a sync row.
+
+**A run that can't read a report writes nothing for it.** If Warcraft Logs' list of who was in a report fails, the run stops before any attendance row, so the report stays new and the next hour tries again, rather than marking the whole roster Absent? and never reading it again. The not-on-roster names are saved before the attendance rows for the same reason.
+
+**What the fresh review caught.** The service role could not run `team_season_start()`, which the waiting count reads, so every hourly run would have recorded "permission denied" and never committed; the migration grants it. The refresh's reads of the team's saved reports, statuses and per-boss nights now page by id: unpaged they stopped at 1000 rows (team 1 already had 1785 attendance rows), and once the saved reports passed 1000 an old report would look new every hour. The commit skips rows whose player was deleted (`scoring` would refuse them and fail the whole commit), archived teams are not synced, and the current site's profile-page status edits now save source `Officer` like the grid, so the trigger protects them too.
+
+**`record_raid_night_participation()` admits the service role**, which is who the hourly run is (`auth.role() = 'service_role'` skips the signed-in and permission checks; the raider checks still run). EXECUTE granted to `service_role` alongside `authenticated`.
+
+[Full discussion -> #1845](https://github.com/katogaming88/WGA-Raid-Hub/issues/1845).
+
+## #1846 -- a Calendar RSVP fills in attendance on its own
+
+Shipped: `20261116193518_attendance_rsvp_fill.sql`.
+
+**Notice means an RSVP made before the raid started** (Kat, 2026-11-16). `attendance_rsvps_before_start(team, nights)` returns the team's `raid_rsvps` for those nights whose `updated_at` is before the night's start, read from `raid_night_info()` (the Calendar's own answer for a night, at the team's time zone). A cancelled night, or one off the schedule, has none that count. An RSVP changed after the start reads as no RSVP, so nobody marks themselves Absent the next morning to dodge a No Show. The start is today's schedule for that weekday: a schedule changed since the night would move it, which only matters for an RSVP made between the two start times. **A team with no weekly schedule gets no fill** (Kat, 2026-11-16, after the fresh review): on production only Immolation and the Sandbox had one, so Phoenix and Hellfire Rollers need a weekly schedule before their RSVPs count. Falling back to the log's start was offered and declined.
+
+**Its own gate, not the caller's RSVP access** (fresh review). SECURITY DEFINER: the service role, the team's `attendance` permission (what the Refresh button needs) or a site admin. Read as the caller, a rank with attendance but not RSVPs would refresh nights unfilled, and a saved report is never read again. It returns who, which night and which RSVP, never the raider's note. The sync also ignores a saved Tentative value `set_team_attendance_tentative()` would refuse, since `set_team_setting()` can write the key too.
+
+**Only a flag is filled in; the log wins.** In `wcl-sync`, after the log decides a raider's night: a Late? with RSVP Late becomes `Late (with notice)`, an Absent? with RSVP Absent becomes `Excused`, and an Absent? with RSVP Tentative becomes the team's choice. A raider the log already settled (present on time, bench, not yet on the roster) stays as the log says, and an officer's row is never touched (`keep_officer_attendance()` still applies). No RSVP and not in the log stays Absent?: it could be a wrong character name in the log (Kat).
+
+**A filled row has its own source, `Calendar (RSVP)`** (the source check gains it), so the grid says where the status came from. It has a status, so it never counts as waiting.
+
+**Tentative is the team's call** (Kat: "up to the guild/team"). `team_settings.config.attendanceTentative` holds the status a Tentative no-show becomes: Present, Bench, Late (with notice), Excused, Late (no notice) or No Show, or null for Needs a look, the default. The leave statuses are left out (leave is #1860). It picks an existing status rather than a new percentage, so the score math does not change. Saved by `set_team_attendance_tentative(team, status)`, gated like `set_team_audit_rules()`: `promote_assistants` (Officer by default, which opens Settings) or a site admin. Writes its own audit entry.
+
+[Full discussion -> #1846](https://github.com/katogaming88/WGA-Raid-Hub/issues/1846).
+
+## #1847 -- the bot posts each raid night's attendance problems to the officer channel
+
+Shipped: `20261116224851_attendance_officer_posts.sql`.
+
+**`team_attendance_posts` keeps each night's message,** one row per team and raid night, so later hourly runs edit it rather than post again (`team_lineup_posts`' shape). `content_key` is what the message lists, so an unchanged night asks Discord nothing; it reads `all set` once every item has a status. A night at `all set` that needs a look again within the week edits its own post (CodeRabbit on PR #1862). If the team picks another officer channel, a night with items left is posted there and the old post taken down. Service role and `claude_readers` only, with its own grants.
+
+**Only new nights post** (Kat, 2026-11-16: "old nights already waiting never post"). The run looks at nights with items from the last seven days and on or after 2026-11-17, the day this shipped, plus any night whose post still lists items. The backlog already waiting (100 or more items per team, Phoenix's Nov 12 night among them) never posts; without the ship-day floor the first run would have posted it (fresh review). A week rather than "the nights this run read first" so a night an officer refreshed by hand still posts.
+
+**Fixes edit the post down** (Kat). Each run edits a night's post to what is left, and to "all set" when nothing is. A post deleted in Discord is posted again the next time its list changes, while items are left. A night's first post is an insert, so two runs at once can't both keep a message: the loser takes its own back down.
+
+**The lines are the site's** (Kat): the Needs a look list's reason (#1846), the boss name from the night's lineup, and the not-on-roster names. Names are plain text, nothing is pinged, and the link is the new app's Manage attendance page (Kat).
+
+**No officer channel, a channel outside the team's server, or a local stack: no post.** A failed post is logged and tried again next hour; it never fails the attendance run.
+
+[Full discussion -> #1847](https://github.com/katogaming88/WGA-Raid-Hub/issues/1847).
+
+## #1484 -- officers see which Battle.net and Discord account each member connected
+
+Shipped: `20261117002741_team_member_accounts.sql`.
+
+**`team_member_accounts(team)` names the accounts,** one row per current team member: whether Battle.net and Discord are linked, the BattleTag and the Discord username. The names live in `auth.identities`, which no client role reads, so it is SECURITY DEFINER with `team_battlenet_connections()`' check: `edit_roster` on the team, or a site admin. A raider, another team's officer and a guild rank are refused.
+
+**The Discord username, not the display name.** The issue asked for the username, which stays put while display names change, so a wrong link is easier to spot. It is the sign-in's `full_name`, or `name` with Discord's `#0` taken off. `team_unnamed_members()` (#1355) keeps the display name first for Assign. Discord counts as linked by `team_members.discord_id`, as the Roster already read it, and the username is that same Discord account's (the sign-in matched on `provider_id`), so a person who later signed in with another Discord account never shows that one's name beside this link (fresh review). A link with no sign-in on record shows the logo lit with no name. Battle.net is the person's newest Battle.net sign-in.
+
+**`team_battlenet_connections()` stays** for the current site's roster tab; the new app reads only the new function.
+
+[Full discussion -> #1484](https://github.com/katogaming88/WGA-Raid-Hub/issues/1484).
+
+## #1825 -- the bot finishes or deletes a raid's Discord posts once it has passed
+
+Shipped: `20261117161755_finished_raid_posts.sql`.
+
+**One choice per team, on `team_discord_config.after_raid`:** `finish` (the default) or `delete`. It covers both the signup sheets and the weekly lineup post, as the issue asks, so it lives on the team's Discord row rather than on each sheet. A team that never chose gets `finish`, since it loses nothing; WGA's teams pick `delete` on the page. `set_team_discord_after_raid()` saves it with the other `set_team_discord_*` functions' check (`change_discord_settings` or a site admin) and one audit row per change.
+
+**`finished_at` on `raid_signup_sheets` and `team_lineup_posts` makes it happen once.** The scheduled sweep finishes a sheet 4 hours after its raid starts (`PASSED_AFTER_MS`, where the bot already stops updating it), and a week's lineup post once every raid night it covers is that far past, so a Tuesday-and-Thursday week keeps its post through Thursday. A finished week is never edited or posted again, even if the lineup changes after. A sheet whose raid was cancelled after it went up is finished two days after its date. `team_lineup_posts.covers_until` keeps where the week ended as it was posted (the next post's time then), so moving the posting time can't finish a week that is still up before its last raid (CodeRabbit on PR #1866); each edit of the week's post updates it with what the post shows.
+
+**Finish edits; delete deletes; neither pings.** Finishing replaces the message's text with "This raid has finished." (or "This week's raids have finished.") and takes the dropdown and buttons off; the roster picture and counts stay. A post the bot can no longer reach (403 or 404: deleted by hand, channel gone, permission lost) is let go and marked finished. Anything else is tried again next run, and the other posts carry on (CodeRabbit).
+
+**No Manage Messages warning.** The issue asked the page to say when Delete lacks the bot's Manage Messages. Discord lets a bot delete its own messages without it (it is needed only for other people's), so there is nothing to warn about; a channel the bot can't reach at all is already marked on the page.
+
+**Nothing backfilled.** Production had eight posted sheets and no lineup posts when this shipped (fresh review): team 5's 2026-11-17 sheet, finished on the first run after its raid, and seven of team 1's from the old bots (2026-09-07 to 10-31). The sweep reads only teams with a sheet set, so team 1's wait until it sets one. Then Delete takes them down where the bot has Manage Messages (deleting another application's message needs it; `syncSheet` already does the same for an old bot's sheet), and Finish lets them go, since no bot can edit another's message (403). Either way the channel stops showing them as live once Delete is picked.
+
+**Left as is (fresh review).** Finishing runs for teams that still have a sheet set or the weekly lineup post on: a team that removes its last sheet or turns the lineup post off leaves the posts already up as they are. A raid night added to a week after that week's post was finished shows in no weekly post; the night's own sheet still covers it.
+
+[Full discussion -> #1825](https://github.com/katogaming88/WGA-Raid-Hub/issues/1825).
+
+## #1681 -- each person's Boss Lineup cell style is remembered on their account
+
+Shipped: `20261118001559_account_preferences_lineup_cell_style.sql`.
+
+**A new key in `account_preferences`, `lineup_cell_style`,** not a table or a team setting. The Boss Lineup grid draws its cells two ways, Names and Solid bars, and the choice is a view setting for one person (an officer or a raider) that never changes anyone else's screen (#1681). Kat picked per account over per browser (2026-11-18) so it follows them to their phone; it is the store #940 built for exactly this.
+
+**Guild-wide (`team_id` null),** so someone reading two teams' lineups sees one look. **The value is held to `"names"` or `"bars"`** by the same `account_preferences_known_key` CHECK, so a typo fails at the write instead of quietly showing the default. No row means Names. The own-rows rule already covers it: anyone signed in sets their own row and reads only theirs.
+
+[Full discussion -> #1681](https://github.com/katogaming88/WGA-Raid-Hub/issues/1681).
+
+## #1580 -- a boss lineup records which character and spec each raider plays
+
+Shipped: `20261118100049_raid_night_lineups_character_spec.sql`.
+
+**Two nullable columns on both lineup tables, not a new table.** `raid_night_lineups` and `boss_groups` gain `character_id` (an alt from `characters`) and `class_spec_id` (a spec from `classes_specs`). Null means the raider's roster character in its usual spec, so every row already saved keeps its meaning and nothing is backfilled. `player_id` stays the person on the roster, which is what attendance and loot read, as the issue says.
+
+**The usual group carries picks too.** Kat's #1680 design saves a swap with the same "just this night / every night after" choice, and "every night after" saves the group, so a raider who always plays Destruction on one boss is filled that way each week. Every path that copies a group onto a night copies the picks: `fill_raid_night()`, `set_boss_group()`'s coming nights, and `set_raid_night_boss_skipped()` putting a boss back.
+
+**One spelling for "the main in its usual spec".** `lineup_picks_norm()` stores a pick naming the raider's own roster character, or the roster character's usual spec, as null. An alt's spec is always kept as picked: its "usual" is whatever Battle.net said at the raider's last save, so storing it as null would let the pick change spec on its own (fresh review). The rule exists so comparing a night with its group and a save with what it read stay exact. `check_lineup_picks()` refuses a pick for someone not in the lineup, two picks for one raider, a character that isn't one of the raider's own (through their membership's person), or a spec the character's class doesn't have.
+
+**Both save functions take the picks and what was read.** `set_raid_night_lineup()` and `set_boss_group()` were dropped and recreated with `p_picks` and `p_expected_picks`. The new app is their only caller and ships with this. A save made after someone else changed the picks is refused like one made after a change to who is in. The Boss groups page, which doesn't edit picks, sends each group's picks back unchanged.
+
+**A deleted alt takes its picks with it.** A `before delete` trigger on `characters` clears both columns wherever the alt was picked, so the raider goes back to their main in its usual spec. The foreign key's own `on delete set null` would have left the alt's spec on the main.
+
+**Held together under concurrent writes (CodeRabbit on PR #1874).**
+
+- A save locks the picked characters before checking them, so removing an alt waits for the save, or the save is refused if the removal came first.
+- The cleanup takes each team's lineup lock in team order before touching either table, the order the saves use, so the two can't deadlock.
+- An alt that moves to another person's list (`save_battlenet_characters()` keeps its id) is cleared the same way.
+- A spec is checked against the class of the row it is stored on, so a character with the roster row's own name can't carry another class's spec onto it.
+- One lock order everywhere: a team's lineup lock first, then any character. `save_battlenet_characters()`, the one writer of `characters`, now takes the lineup lock of every team its change reaches before removing or moving a character, so its cleanup never holds a character that a save, a fill or putting a boss back is waiting for.
+- A save naming an alt that is already gone asks for a reload.
+- Nothing that writes a lineup waits on a character while holding the lineup lock: the saves, a fill and putting a boss back take their character locks with `nowait`. If an alt is being removed at that moment, a save asks for a reload, putting a boss back asks to try again, and a fill leaves the night for the next fill. The removal waits only for the team locks it took before touching a character; its cleanup never waits for one, so a team that gained a pick of that character in the meantime and is busy stops the Battle.net save with a "try again". No two writes can wait on each other. A save that picks an alt also holds that raider's roster row (`for share nowait`), so a change of person either waits for the save, whose pick the cleanup then clears, or makes the save ask for a reload. The roster trigger takes the lineup lock only when the row has an alt picked, so claims and joins elsewhere never wait on the Boss lineup.
+- Both cleanup triggers run as their owner (`security definer`): the current site's Roster tab clears `players.team_member_id` with a direct update as the officer, and nobody may update the lineup tables directly, so a trigger running as the officer would change nothing (fresh review). A refusal names the raider whose pick it is.
+- A roster row that moves to another person (`add_signup_to_roster()`, `claim_character()`, the joins) drops its alt picks through a trigger on `players.team_member_id`; a spec pick on the row's own class stays.
+- `p_picks` defaults to null rather than an empty list. A save that leaves picks out, as a page loaded before this shipped would, is refused when the boss has picks; an explicit empty list clears them.
+
+**Teammates read a picked alt (Kat, 2026-11-18).** A new read rule on `characters` lets a raider read an alt picked in their own team's lineups or groups, so the team's read-only grid names it. No other alt becomes readable.
+
+**Left for later.** The Discord lineup post naming the character and spec is its own issue (Kat). Attendance still matches Warcraft Logs names to the roster character (#1242), so a raider who brings an alt can read as absent until that issue is done.
+
+[Full discussion -> #1580](https://github.com/katogaming88/WGA-Raid-Hub/issues/1580).
+
+## #1871 -- a character change at season signup keeps the raider's own Trial status
+
+Shipped: `20261118185319_promote_season_signups_swap_keeps_trial.sql`.
+
+**A blank Trial on a character change takes the old character's Trial status.** A signup's Trial is blank until an officer sets it, and both ways of closing signups (`promote_season_signups` by hand, `close_started_season_signups` when the season starts) read blank as Trial. So a raider who wasn't a Trial and signed up on another character went onto next season's roster as one, losing loot priority. Now blank on a swap reads the Trial status of `from_player_id` (the character being left), the way `review_main_swap_request` copies it on an approved main swap during the season. New people and first mains, with no character being left, still start as Trial, and an officer's tick or untick still wins. The Projected Roster's Trial box shows the same default for a row it labels "Changing from" (a signup naming the character it leaves); a current-site signup that left that name blank, from a raider with one character, still shows as new and ticked there, though the close keeps the old character's status.
+
+**The functions read it at close, not the signup at submit.** Copying the old character's status onto the signup when it is made would freeze it; an officer who promotes the raider out of Trial before signups close should see that carried over.
+
+[Full discussion -> #1871](https://github.com/katogaming88/WGA-Raid-Hub/issues/1871).
+
+## #1679 -- officers set the order a team pulls its bosses in
+
+Shipped: `20261118234427_team_boss_order.sql`.
+
+**A night's order stays on `raid_night_bosses.position`; a new table, `team_boss_order`, holds the team's order.** Each night already kept a pull order, filled once in the game's order. Officers now move bosses on Boss Lineup (Kat's #1680 board D), and the save asks, as the lineup's does: just that night, or that night and every night after. The second needs an order to fill later nights from, and no table was keyed by team and boss, so `team_boss_order` holds one row per team and boss. `fill_raid_night` fills in that order; a boss with no row (a new season's) comes after, in the game's order.
+
+**"Every night after" reorders every coming night already filled, including one set by hand for that night alone** (Kat, 2026-11-18). Unlike a group save, which leaves a night an officer saved alone, there is no per-night "set by hand" flag to check; the officer asked for every night, so every night follows.
+
+**Saved through one function, `set_raid_night_boss_order`**, which takes the whole night's order and the order it was read as, and refuses when someone else changed it meanwhile, like the lineup saves. No one on the site reads `team_boss_order` directly: each night's order is on `raid_night_bosses`, which the team already reads.
+
+[Full discussion -> #1679](https://github.com/katogaming88/WGA-Raid-Hub/issues/1679).
+
+## #1682 -- officers set what each boss needs
+
+Shipped: `20261119123705_team_boss_role_targets.sql`.
+
+**A boss's own targets live in a new table, `team_boss_role_targets`, one row per team and boss; `team_lineup_settings` stays the team's default.** Each of tanks, healers, melee and ranged is optional. A null tanks or healers means the team's target, so a boss that only wants a third tank still follows the team when the team changes its healers. A null melee or ranged means no target ("Any"), as today. A boss with nothing of its own has no row (a check refuses an all-null row).
+
+**Tanks and healers are an exact count, short or over; melee and ranged are a minimum** (Kat, 2026-11-19): a fight set to 3 healers flags a 4th, but one set to 6 ranged only flags 5 or fewer. A target of 0 still means the role isn't counted, as for the team's targets.
+
+**A standing setting, saved at once through `set_boss_role_targets`** (Kat, 2026-10-27): every - or + on Boss Lineup writes it, for every night, on any device (Kat, 2026-11-19), and it is never part of the lineup's Save. No stale check: the last press wins, as for the team's targets. Gated like `set_lineup_role_targets` (`edit_schedule` or site admin). The table is read by whoever reads the team's raid nights (`raid_night_bosses`' rules), not publicly like `team_lineup_settings`: since #1469 a new table is not public until #1286 sets the rule.
+
+[Full discussion -> #1682](https://github.com/katogaming88/WGA-Raid-Hub/issues/1682).
+
+## #1683 -- officers order raiders within each role section
+
+Shipped: `20261120093742_team_raider_order.sql`.
+
+**The order is a per-team table, `team_raider_order`, one row per team and raider, with a position within the raider's role.** The issue allowed a list of ids per section or a position per raider. A row per raider wins because a raider who joins later simply has no row and lists after the placed ones, A-Z, with nothing to repair; a list per section would need every join, leave and spec change to edit it. A section with no rows is A-Z, so "never ordered" needs no marker.
+
+**Saved through one function, `set_lineup_raider_order(team_id, role, player_ids)`, which takes the whole section in its new order.** Every raider has to be on the team and in that role, so the function cannot place a raider in a section they are not in. It deletes the section's rows and writes the new ones in one step, and an empty list is "Sort A-Z". One who is archived since just stops showing.
+
+**The row keeps the role it was placed in**, so a raider who later changes role is not read against their new role; the page ignores a place saved in another role, and the next save of either section clears it. Archived raiders are refused.
+
+**One order for the whole team, saved at once** (Kat, 2026-10-27): never part of the lineup's Save, and no stale check, so an officer on an old page can undo a move made a moment before. Two officers saving at the same moment queue on this function's own lock and the later whole list wins. Gated like the other lineup writes (`edit_schedule` or site admin); read by whoever reads the team's raid nights, like `team_boss_role_targets`.
+
+[Full discussion -> #1683](https://github.com/katogaming88/WGA-Raid-Hub/issues/1683).
+
+## #1688 -- a Heroic plan and a Mythic plan
+
+Shipped: `20261121160423_lineup_heroic_mythic_plans.sql`.
+
+**A `plan` column, `heroic` or `mythic`, on `boss_groups`, `raid_night_bosses`, `raid_night_lineups` and `raid_night_participation`, and in each of their keys** (Kat, 2026-11-21). A team keeps one usual group per boss per plan, and a night holds one lineup per boss per half. Normal nights use the Heroic plan: both take 10 to 30, and few teams plan Normal on its own. A column on the existing tables rather than new tables, so every reader, rule and trigger keeps working and only the keys widen.
+
+**A night copies the plan for its difficulty, read by `raid_night_plans()`:** Heroic the Heroic plan, Heroic into Mythic both (two lineups per boss, Kat's pick over planning the Mythic half only), anything else, a night with no difficulty included, the Mythic plan. It reads the night's own difficulty rather than `raid_night_info()`, which reports Heroic into Mythic as Mythic.
+
+**Every row already there became `mythic`, and `mythic` stays the default**, so nothing changes until an officer fills a Heroic plan, and a write that names no plan is the Mythic one, as before. The other plan starts empty (Kat's pick over copying the groups).
+
+**The pull order, role targets and raider order stay one per team, shared by both plans.** A night's pull order is shared by its halves: `set_raid_night_boss_order()` moves a boss on both.
+
+**A kill skips the boss on the half run at its difficulty only**, through `kills_before_night(..., plan)`. A Heroic into Mythic night used to check only Mythic kills; now a Heroic kill skips its Heroic half. A night with no difficulty set is still never skipped.
+
+**Who was actually in is kept per half:** on a Heroic into Mythic night `wcl-sync` sends a Mythic fight to the Mythic half and any other to the Heroic half; on a night with one half every pull of the boss counts toward it, as before (a Heroic farm pull on a Mythic night still counts). It judges lateness against a raider's first boss across both halves, the Heroic half first.
+
+[Full discussion -> #1688](https://github.com/katogaming88/WGA-Raid-Hub/issues/1688).
+
+### Part 2: a night gains a missing half (`20261122093224_lineup_fill_missing_half.sql`)
+
+**Each half is filled while it has no rows**, not the night as a whole. A team that fills its Heroic plan after its Mythic one, or moves a night to Heroic into Mythic, gets the Heroic half on nights already filled within the hour (the pg_cron fill), or at once from "Fill from the groups", instead of only by saving each boss by hand (the fresh-agent review on PR #1885). A half added beside one already there follows its pull order; a boss new to the night goes after the rest in the team's order. `fill_raid_night()` returns bosses, not rows, so a night with both halves isn't counted twice in "Filled 10 bosses" or the Plan Raid Night audit entry.
+
+**A pull-order save is one half's**, because Boss Lineup shows one half at a time: `set_raid_night_boss_order(..., p_plan)` takes that half's bosses, and they swap places among the places they hold, on both halves. A boss only on the other half keeps its place, and with "every night after" the team's order is the whole night's after the save, so it keeps its place on later nights too (CodeRabbit on PR #1887). Asking for every boss on the night, as before, would have refused a save from a half missing one of the other half's bosses as stale.
+
+**The site reads each half apart.** Boss groups and Boss lineup read one plan at a time; Attendance's "first boss" reason and the Boss lineups report key every row by its half, the Heroic half first, as the logs sync does.
+
+## #1560 -- who can open loot history and who can import
+
+Shipped: `20261122155302_loot_access_settings.sql`.
+
+**Two team settings in `team_settings.config`, saved by the team leader through `set_team_setting()`:** `lootHistoryAccess` (`team`, the default, or `officers`) and `lootImportAccess` (`officers`, the default, or `leader`). Every team, We Go Again's included, starts on today's access (Kat, 2026-11-22). Any other value reads as the default.
+
+**"Officers only" locks the Loot history page, not the loot rows** (Kat, 2026-11-22). The page reads through `team_loot_history()`, which refuses a caller `loot_history_open()` says no to: anyone without the team's `view_loot` or `manage_loot` (the app's `viewLoot` ability; a guild "See every team" reader holds `view_loot` already) or site admin. `rclc_loot` keeps its public read, because Home's Recent loot, profiles and the Priority page read the same rows; locking those would have meant reworking each for raiders. Someone technical can still count raw rows, as anyone can today. `team_loot_history()` is security invoker and returns no player column.
+
+**"Team leader only" is enforced on the rows.** The officers' write rule on `rclc_loot` covered every command; it is split into update and delete (unchanged, `manage_loot`) and an insert rule that asks `my_loot_import_team_ids()` (argument-free, so it runs once per query): `manage_loot` while the team allows officers, and the team leader and site admins always. `import_rclc_loot()` is security invoker and the only thing that adds loot rows, so an officer's import is refused as a whole (`42501`) without changing the function. Reassign and row fixes stay with officers. A row rule sees only the new row, so it couldn't stop an officer on two teams adding a row on one team and moving it into a leader-only one (CodeRabbit on PR #1898): `rclc_loot_team_id_fixed()`, a `BEFORE INSERT OR UPDATE` trigger (on an update it compares the old and new team; an insert is left to the insert rule), refuses a team change from anyone signed in but a site admin. Nothing moves loot between teams; Reassign changes the player.
+
+[Full discussion -> #1560](https://github.com/katogaming88/WGA-Raid-Hub/issues/1560).
+
+## #1442 -- the Sync app's loot upload
+
+Shipped: `20261124113716_upload_rclc_loot.sql`.
+
+**`upload_rclc_loot()` hands the entries to `import_rclc_loot()` rather than copying it.** The officer check, the team's import setting (#1560), the track parsing and the duplicate skip stay in one function, so the paste and the upload can't drift apart, and sending the same night twice adds nothing. Security invoker, like the import: the caller's own access decides, and a caller who may not import is refused up front, even when no entry is on the roster. That check names the team's import setting itself (`my_loot_import_team_ids()`), because the setting is otherwise checked only by the loot table's insert rule, which an upload with nothing to insert never reaches: an officer on a "Team leader only" team would have been told it worked (the fresh-agent review on PR #1913).
+
+**An entry whose player isn't on the team's roster is left out**, where the paste adds an archived stub for it. RCLootCouncil's saved history also holds raids from the officer's alts and other teams, and the Sync app sends all of it. "On the roster" means an unarchived character on the team, matched as the import matches (name and realm, ignoring case and spaces). The count comes back as `skipped_not_on_roster`.
+
+**Built before the Sync link (#1452)** (Kat, 2026-11-24). The function takes the caller from the session like every other write; how the Sync app's device key turns into that session is #1452's to settle.
+
+[Full discussion -> #1442](https://github.com/katogaming88/WGA-Raid-Hub/issues/1442).
+
+## #1443 -- raiders' droptimizer sims
+
+Shipped: `20261124123057_character_sims.sql`.
+
+**The page reads the report, not the database.** Raidbots (`/reports/<id>/data.json`) and QE Live (`getUpgradeReport.php`) both let a browser read a report (checked 2026-11-24), so the app fetches and parses it and sends the results to `save_character_sim()`. No Edge Function. The results are what the raider's browser sent; a raider could send made-up gains, the same trust as a pasted RCLootCouncil export.
+
+**One sim per character per difficulty, a new one replacing the old** (Kat, 2026-11-24): `unique (player_id, difficulty)` and an upsert, so what officers see is always the latest. A QE Live report covering two difficulties saves as two sims. #1888's named setups (single target, several targets) may widen the key.
+
+**Every result is kept** (Viserio's lesson): one row per slot a ring, trinket or weapon was simmed into, one per item level QE Live gives (as dropped and fully upgraded; "bonus roll" is the same as fully upgraded and is dropped), and a catalyst piece names the item it is made from (`catalyst_from`). The app shows each item at its highest item level, which is QE Live's fully upgraded gain (Kat, 2026-11-24), and its best slot. The gains show beside each item on the Wishlist tab, one per difficulty, rather than on a Sims tab of their own (Kat, 2026-11-24); a Loot council team, which has no Wishlist tab, keeps a Sims tab. Results are keyed by Wowhead item id, not `items.id`: a sim names items the hub may not know (crafted, last season's), and the item name Raidbots sends is kept for those.
+
+**When a sim goes out of date is `simStaleDays` in `team_settings.config`**, 14 until the team leader changes it on Settings > Loot, saved by `set_team_setting()` like the other loot settings. Nothing expires in the database; readers compare the sim's date.
+
+**Raiders and officers both write** (Kat, 2026-11-24): the character's own raider (`is_own_player()`), an officer with `manage_loot`, or a site admin, through the two SECURITY DEFINER functions. An officer can't add or remove a sim on the team leader's character; the leader manages their own (CodeRabbit on PR #1914, the repo's rule that an officer must not act on the team leader). Every change is logged through `write_audit_log()`; only when it refuses the caller (a raider with no officer permission, changing their own sim) is the row written directly, as `set_own_missing_spec()` does. The functions ask `write_audit_log()` rather than copying its permission list, so the two can't drift apart (CodeRabbit on PR #1914).
+
+**Anyone reads sims**, like the rest of a profile and unlike `item_preferences`: a sim is a public link on Raidbots or QE Live already.
+
+[Full discussion -> #1443](https://github.com/katogaming88/WGA-Raid-Hub/issues/1443).
+
+## #1916 -- one sim per spec
+
+Shipped: `20261125090858_character_sims_per_spec.sql`.
+
+**One sim per character, difficulty and spec** (Kat, 2026-11-24): `character_sims.class_spec_id` and `unique (player_id, difficulty, class_spec_id)`, so a raider who plays three specs keeps three Mythic sims, and a new one replaces only its own spec's. `save_character_sim()` and `delete_character_sim()` take the spec. The page reads it from the report (Raidbots' SimulationCraft profile `spec=` line, QE Live's `spec`) and turns away a report that names none. The function refuses a spec of another class than the character's roster spec, so a sim can't be filed under the wrong character's class. A character with no roster spec takes no sims until an officer sets one, since there is no class to check (CodeRabbit on PR #1920).
+
+**The report's character is checked in the database too** (Kat, 2026-11-25). The page sends the name and realm it read from the report, and `save_character_sim()` refuses them unless they are this character's, realm included, compared as the page compares (ignoring case, spaces, underscores, dashes and apostrophes). A report with no realm is refused, since a name alone could be another realm's character. The page reads the report, so this catches a page bug or a link pasted on the wrong profile, not someone forging what the page sends; only the database reading the report itself could, which #1443 chose against.
+
+**The roster spec's sim is the one that counts, and the page picks it.** The Priority page's gain and its sort, and the Missing sims tab, use the sim whose spec is `players.class_spec_id`; other specs' gains show greyed and named, never sorted by, since loot follows the spec a raider is on the roster as (Kat, 2026-11-24). Nothing in the database marks a sim as the main one, so when an officer changes a character's spec the new spec's sim counts from then on and the old one stays as an extra.
+
+**Sims saved before this are taken as the roster spec**, filled from `players.class_spec_id` in the migration; a sim whose character has no spec is removed. Production had none when this was written (2026-11-25), a day after #1443 shipped.
+
+[Full discussion -> #1916](https://github.com/katogaming88/WGA-Raid-Hub/issues/1916).
+
+## #1888 -- sim setups (part 1 of 2)
+
+Shipped: `20261125101552_sim_setups.sql`.
+
+**One sim per setup.** A team names its sim setups on Settings > Loot > Sims (Single target, Several targets), each a fight style, number of targets and fight length with a weight, and the gain officers see is the average by weight; a setup a raider hasn't added, or whose sim is out of date, counts as no gain (Kat, 2026-10-18). So `character_sims` gains `fight_length` (seconds) and its key becomes `unique nulls not distinct (player_id, difficulty, class_spec_id, fight_style, target_count, fight_length)`: a raider keeps one sim per setup, and a new sim replaces only the one run the same way. `delete_character_sim()` now takes the sim's id, since difficulty and spec no longer name one. **At most ten sims per character, difficulty and spec** (the fresh-agent review on PR #1921): with no limit, one raider could save sims at endless fight styles and target counts, each with up to 2000 results, and slow the team's Priority page, which reads them all. `save_character_sim()` refuses an eleventh setup, and the settings page allows ten setups. The audit text names each sim's setup in words (`sim_setup_label()`).
+
+**A QE Live sim counts as every setup** (Kat, 2026-11-25): healers can't choose a fight style or targets, so their sim has none (all null) and stands in for each setup, unweighted. Nulls count as equal in the key, so it stays one per character, difficulty and spec.
+
+**The settings are `team_settings.config` keys, not a table**: `simGainMode`, `simDifficulties`, `simUpgrade`, `simEquipped`, `simSetups`, `simChecks`, beside #1443's `simStaleDays`, saved by `set_team_setting()` (team leader or site admin) like the other loot settings. The page matches a sim to a setup when it reads it, so changing a setup needs no rewrite: a sim that no longer matches one stops counting until the raider adds one that does. A Raidbots sim saved before lengths were kept matches no setup until the raider adds it again (none on production).
+
+**The checks run on the page.** A team's "every sim must" switches (raid buffs on, no Power Infusion, default rotation, sockets added, the nightly SimulationCraft, high precision), its upgrade level per difficulty (fully upgraded or as it drops, read from the Raidbots report's title, Kat 2026-11-25), whether equipped gear is simmed as it is or fully upgraded (Kat, 2026-11-25), and its setups are all read from the Raidbots report by the page, which turns a sim away with the reason. QE Live reports carry none of these and always pass. A Raidbots report the page can't read is turned away rather than let through: one with no fight style, targets or length, or whose title doesn't name its upgrade level; and only a QE Live sim counts as every setup (the fresh-agent review on PR #1921). The database trusts the page here as it does for the gains (#1443): it can't read the report itself.
+
+[Full discussion -> #1888](https://github.com/katogaming88/WGA-Raid-Hub/issues/1888).
+
+## #1888 -- sims out of date (part 2 of 2)
+
+Shipped: `20261125172814_sim_gear_level.sql`.
+
+**A sim goes out of date when the raider's gear goes up** (Kat, 2026-10-18): N or more item levels (3 or 6, or never; 3 to start, as in the mockup) above their average equipped item level when the sim was added. So `character_sims` keeps `gear_item_level`, which `save_character_sim()` reads itself from the daily gear read (`player_equipped_gear`, shirt and tabard left out), not from the page. The page compares it with the same average today. A sim saved before this, or with no gear read, is never out of date by gear.
+
+**The rest is page-side, in `team_settings.config`**: `simStaleMode` (after `simStaleDays`, or on `simStaleWeekday` each week at the weekly reset's hour, 15:00 UTC), `simGearRise`, `simStaleThen` (grey out, today's behaviour and the default, or hide) and `simNeedEach`. **Hiding keeps the row** (Kat, 2026-11-25): a hidden sim counts as no sim and its gains disappear, but it stays until the raider adds a new one, and switching back to grey brings it back; no scheduled job. With `simNeedEach` off, an up-to-date sim for every setup at any needed difficulty on the Priority page keeps a raider off Missing sims.
+
+[Full discussion -> #1888](https://github.com/katogaming88/WGA-Raid-Hub/issues/1888).
+
+## #1470 -- every boss pull kept, and the progression card rebuilt from them
+
+Shipped: `20261126231830_team_raid_fights.sql`.
+
+**One row per Heroic and Mythic boss pull** in `team_raid_fights`, keyed `(team_id, report_code, fight_id)` with `(team_id, report_code)` a foreign key to `team_raid_reports` (#1469). Each row keeps the boss, the difficulty, the kill, the boss's health left (`bossPercentage`), the fight's own completion (`fightPercentage`), when the pull started and ended, and the phase it ended in. Pulls on Normal and Raid Finder are not kept, as the card has never counted them. The sync writes a raid's pulls from the start of the tier it is filed under, as the card counted them, so the table needs no window of its own. Measured 2026-10-06: about 1,800 pulls for Phoenix's whole report list, and no extra Warcraft Logs points (the ten fields fit at 25 reports a page).
+
+**`team_raid_progress` is rebuilt in SQL** by `rebuild_team_raid_progress(team_id)` from the fights of the team's main reports (`effective_kind`), instead of in the Edge Function. The card reads the same table, so no page changes; an alt run stops setting a boss's kill date, its pull count and the AOTC date. One function, so the sync and an officer's change to a report (#1472) move the card the same way. It touches only bosses the team has a fight on: a boss whose only pulls are alt runs keeps a row with no pulls, and one whose raid left the list goes on being rebuilt from its kept fights, to the same numbers. A boss with a progress row and no fights at all (a raid gone before this shipped) is left as it was.
+
+**A report deleted from Warcraft Logs stops counting** (Kat, 2026-11-27). The old count never saw it again; kept fights would count it for ever. `team_raid_reports.missing_since` marks it: each run the sync sets it on every report on file from where that run's reads begin that Warcraft Logs did not return, and clears it on a report that comes back. The rebuild leaves marked reports out, and their fights and rows stay on record. A run that reads no reports at all marks nothing, so a glitch that returns an empty list does not empty the card.
+
+**`team_raid_kills` stays a table**, filled by the sync as before: a planned night's `skipped_for_kill_id` names its rows (#1246). Whether it becomes a view over the fights is a later question.
+
+**Read rule: public**, as on `team_raid_progress`, until #1286 sets it at cutover.
+
+[Full discussion -> #1470](https://github.com/katogaming88/WGA-Raid-Hub/issues/1470).
+
+## #1938 -- a deleted report's kill stays, and a pull logged twice counts once
+
+Shipped: `20261127110424_deleted_report_kills_stay.sql`.
+
+**A kill stays on the card after its report is deleted from Warcraft Logs** (Kat, 2026-11-27), reversing #1470's call from earlier the same day. The kill happened; deleting a duplicate, or a log by accident, does not undo it. `rebuild_team_raid_progress()` now counts a report with `missing_since` set like any other. `missing_since` stays as the record of which reports are gone, for #1472 and #1473 to show.
+
+**The same pull in two reports counts once** (Kat, 2026-11-27: "verify that they are the same pulls, and not duplicate them"). Counting deleted reports means a deleted duplicate would double the pull count for good, and two raiders uploading the same night already doubled it. Two fights in two reports are the same pull when they are on the same boss and difficulty and their start-to-end times overlap for at least half of the shorter one: two logs of one pull overlap almost end to end, and a log that joined late sits inside the other. A log whose clock runs a few seconds off only touches the next pull in the other log, well under half, so that next pull is not taken for a copy (CodeRabbit on PR #1940, which also showed that pairing each fight with its best match broke across three logs). Copies are matched best copy first: only a fight being kept takes copies, one from each other report at most, so a fight that is itself a copy never takes a second pull with it (CodeRabbit again). That needs a loop, so `rebuild_team_raid_progress()` is plpgsql now. The copy kept is one that recorded the kill first, since a log that stopped early records the same pull as a wipe; then the one that saw the boss lowest, so the best attempt is the truest even when its log is gone (Kat, 2026-11-27, over a working link; the fresh-agent review on PR #1940 found a 12% wipe showing as 40% without it); then one from a report Warcraft Logs still returns; then the earliest report, so the card links to a log that still opens when the copies agree. Known gap: two loggers whose PC clocks differ by more than half a pull count it twice, and by more than the gap to the next pull can pair the wrong pulls of a night; matching on Warcraft Logs' own fight details is the next step if that turns up.
+
+**Only the card for now.** The killed-boss skip on the lineup already keeps its skip when a report goes missing; #1471 decides which kills count there and for attendance.
+
+[Full discussion -> #1938](https://github.com/katogaming88/WGA-Raid-Hub/issues/1938).
+
+## #1471 -- the killed-boss skip, this week's kills and attendance count only the team's raids
+
+Shipped: `20261127194940_main_reports_only.sql`.
+
+**One rule for which reports are the team's:** `team_raid_reports.effective_kind` (#1469), the officer's override, else the title rule's verdict. Three readers had their own answer: the skip and `team_raid_kills_this_week` counted every report in the team's Warcraft Logs guild, and attendance (`wcl-sync`) applied its own copy of the title rule.
+
+**`kills_before_night()` and the kills view count main reports only.** The skip and a newly planned night both read `kills_before_night()`, so both follow, and so does the skip's "every kill before the night arrived in this insert" check: a stored alt-run kill no longer stops the team's first real kill from taking its boss off a night. A kill needs its report's row, by a foreign key to `team_raid_reports` as on `team_raid_fights`. The sync writes the reports first, but it went on to save the kills when that write failed: such a kill would have counted for nothing in the trigger, and the next run, sending it again as a duplicate, would not fire it, so a night already planned kept the boss all lockout (fresh-agent review on PR #1943). With the key the kill is refused and comes in as new on the next run. Every kill on production had a `main` row when this shipped (100 of 100, 2026-11-27), so the key applies cleanly and nothing already skipped changes.
+
+**A deleted report still counts.** `missing_since` is not read: the kill happened, as on the progression card (#1938, Kat 2026-11-27).
+
+**Attendance reads the table, with the title rule as the fallback** for a report the progression sync has not read yet (uploaded since its last run). A report attendance has already filed keeps its rows; changing a filed report, and an officer's change taking effect at once, are #1472's.
+
+**Whoever can take a team's attendance reads its reports.** Attendance from logs runs on the caller's own sign-in, and a row hidden by the read rule looks the same as a report not read yet, so a caller with `attendance` but not `view_reports`, and not on the team, would have filed an alt run an officer marked by its title. A new read rule on `team_raid_reports` for the `attendance` permission closes that (CodeRabbit on PR #1943). The rows are what the attendance run already reads from Warcraft Logs: titles, dates and kill counts.
+
+[Full discussion -> #1471](https://github.com/katogaming88/WGA-Raid-Hub/issues/1471).
+
+## #1472 -- an officer marks a report as the team's raid or not, and it takes effect at once
+
+Shipped: `20261127204302_set_report_kind.sql`.
+
+**`set_report_kind(team_id, report_code, kind)` is the only writer of `kind_override`.** `main`, `alt`, or null to go back to the title rule's verdict. **The team's `attendance` permission and site admins** (Kat, 2026-11-27): the switch lives on Attendance Manage (#1473), and since #1653 access is the rank grid, not role names, so a guild officer needs the permission on the team's grid like anyone else (#1647). Each call writes a `Set Report Kind` audit entry with the report, its title, the old and new kind and any bosses put back.
+
+**A report made main** runs its kills through the killed-boss skip as if they had just arrived. The trigger's body moved into `skip_bosses_for_kills(kill ids)`, which the trigger and this share, so it is the same per-night rule (nights not yet started, the night's difficulty, not saved or skipped by an officer, only the first main kills before the night) and the same `Skip Killed Boss` entries.
+
+**A report made alt** reaches only bosses whose `skipped_for_kill_id` names one of its kills, on nights not yet started. A boss an officer put back, saved or skipped since names no kill and is left alone; a night under way keeps its plan, as the skip never touches one. If the team has another main kill of the boss before the night, the boss stays off and names that kill; otherwise it comes back from its group as Put back brings it.
+
+**A report flipped to alt and back to main skips a boss again** that an officer put back in between (Kat, 2026-11-27: kept and documented). Made main, its kills count as just arrived; a new kill never does this, since it arrives once. Flipping twice is rare, and a second Put back undoes it.
+
+**Asking for the override a report already has writes nothing**: no new setter, audit entry or rebuild (fresh-agent review on PR #1944). The audit entry keeps the old override too, so clearing a `main` override on a report whose title says main reads as that, not as main to main, and lists the bosses kept off by another kill.
+
+**No deadlock with the sync.** A kill insert holds a key share on its report row (the #1471 foreign key) before its trigger waits for the lineup lock; `set_report_kind()` takes the lineup lock and then reads the row `for no key update`, which does not wait on a key share (the fresh-agent review reproduced the deadlock with `for update`).
+
+**Progress is rebuilt in the same call** (`rebuild_team_raid_progress()`, #1470), so the card and its AOTC date move at once.
+
+**Attendance follows on its next sync**, which #1473 runs after the change: a night's attendance is built from who was in the log, which the database does not keep. A report made alt keeps the attendance rows it already has; its Exclude toggle stays the attendance lever.
+
+**Known race, self-healing:** the sync's own rebuild of the card does not take the lineup lock, so a sync rebuilding at the moment of a change can leave the card as it was until the sync's next run.
+
+**Not here:** a report renamed on Warcraft Logs with no override changes `kind` on the progression sync's next run. The card follows, since the sync rebuilds it; the lineup does not, since no kill arrives. An officer's override is the way to move the plan.
+
+[Full discussion -> #1472](https://github.com/katogaming88/WGA-Raid-Hub/issues/1472).
+
+## #1496 -- anyone can read the team's own raids' pulls through one function, and the pulls table closes
+
+Shipped: `20261127222542_team_raid_pulls.sql`.
+
+**`team_raid_fights` closes to the team** (Kat, 2026-11-27), reversing #1470's public read. It holds alt runs, so the public read put an alt run's pulls under the team's name. No page read it, so nothing breaks. It is read as `team_raid_reports` is: the team's raiders, the team's `view_reports` and `attendance` permissions, and site admins.
+
+**The public reads pulls through `team_raid_pulls(team_id, encounter_id)`**, `SECURITY DEFINER` like `team_invite_link_resolve()`, on `ANON_DEFINER_ALLOWLIST`. It returns one boss's pulls from the team's main reports only, so an alt run, or a report an officer marked as not the team's (#1472), never leaves through it. A view could not do this without skipping RLS (#503), and a read rule for the public could not tell a main report from an alt run, since the public cannot read `team_raid_reports`.
+
+**Its columns are the chart's** (Kat, 2026-11-22, on #1474): report and fight, the pull's start, the boss's health left, kill or not, and the last phase with whether it was an intermission; plus the difficulty and the raid night, which the chart is drawn and grouped by.
+
+**The chart counts the pulls the card counts.** #1938's matching (the same pull in two reports counts once) moved unchanged out of `rebuild_team_raid_progress()` into `team_main_pulls(team_id)`, which the rebuild and `team_raid_pulls()` both read. With a boss it matches only that boss's pulls, which `team_raid_pulls()` passes, so a public call does not grow with every season's pulls (fresh-agent review on PR #1946: about 680 ms at 9,000 pulls without it); the answer is the same, since the matching starts over for each boss and difficulty. Not callable from the site; the sync's service role gets EXECUTE on it, since the rebuild runs as its caller (CodeRabbit on PR #1946: without it the card stopped rebuilding, and a test now runs the rebuild as that role).
+
+[Full discussion -> #1496](https://github.com/katogaming88/WGA-Raid-Hub/issues/1496).
+
+## #1955 -- the progression card counts pulls up to the first kill
+
+Shipped: `20261128110238_pulls_to_first_kill.sql`.
+
+**A killed boss counts its pulls up to and including its first kill** (Kat, 2026-11-28). Farm pulls after the kill, wipes and re-kills alike, no longer add to `team_raid_progress.mythic_pulls` / `heroic_pulls`. Phoenix's Mythic Nek'zali read 5 pulls though it died on the third. A boss not killed yet still counts every pull. The pull chart (#1474) stops at the first kill the same way, so the card and the chart agree; `team_raid_pulls()` still returns every pull and the chart does the cut.
+
+**The first kill is the earliest by when the pull started**, the order the chart draws in. It was the earliest by report start then fight id, which differs only when two reports' pulls interleave.
+
+**The cut is in `rebuild_team_raid_progress()`, not `team_main_pulls()`**, so the copy matching (#1938) still sees every pull, and a later re-kill can still be matched as a copy of a pull in another log.
+
+**Every team's card is rebuilt when the migration applies**, not at its next sync, so no card shows the old count in between.
+
+[Full discussion -> #1955](https://github.com/katogaming88/WGA-Raid-Hub/issues/1955).
+
+## #1579 -- a loot import files each award under its own season, and leaves out non-gear and repeats
+
+Shipped: `20261128113438_import_loot_own_season.sql`.
+
+**Each award takes the season of its own date** (the Eastern date, through `current_season()`), not the season the page passes. On 2026-10-18 an export reaching back past this season filed 474 Season 1 awards and 89 from the previous expansion under Season 2. An award dated before the first season is left out. `p_season` stays in the signature, used only for an award whose date can't be read (it took today's season before), so the current site's import tab and `upload_rclc_loot()` keep working unchanged. An empty date counts as one that can't be read: `to_date('')` returns year 1 BC rather than failing, which would have filed the row as before the first season (fresh-agent review on PR #1957).
+
+**An unknown item is kept only from a boss on the raid boss list** (`raid_encounters`), comparing the names' letters and digits only: RCLootCouncil logs "Chimaerus the Undreamt God" where the list has "Chimaerus, the Undreamt God" (fresh-agent review on PR #1957). That keeps a new boss's loot whose items aren't loaded yet, and leaves out toys, decor, recipes and Mythic+ bonus rolls, which never resolve to an item. A known item is kept from any boss, as before.
+
+**An award on file before the import, with the same character and item within 5 minutes, is the same award**, whatever its RCLootCouncil id. Each officer's client makes its own id for one award, and the first history import's rows have none, so the id check alone let 124 repeats in. Real second copies exist, though: the fresh-agent review found 9 such pairs on prod (a disenchanter's two drops from one kill, a bonus roll beside a transmog pick, two Track Upgrade awards). So each award on file stands for one incoming row at most, taking its own RCLootCouncil id first, and rows the import itself adds are never matched. Two copies in one file both come in; the same two sent again from another client are both skipped; a third copy comes in. Only a resolved item is checked; an unknown raid-boss item still relies on the id. No index backs the check yet: re-importing about 1,000 rows against 1,100 on file took about 200 ms.
+
+**A left-out row makes no placeholder character.** The checks for season and boss come before the player lookup, so a last-expansion alt doesn't become an archived stub.
+
+**The result lists what was left out** (`skipped`: item, boss, player, date, reason), beside the counts. `skipped_duplicate` counts both kinds of repeat, so a caller reading the old keys sees the same meaning.
+
+[Full discussion -> #1579](https://github.com/katogaming88/WGA-Raid-Hub/issues/1579).
+
+## #1585 -- one rule for what counts as loot received, in the database too
+
+Shipped: `20261128123627_loot_counts_one_rule.sql`.
+
+**One rule everywhere** (Kat, 2026-11-22, on #1585). `loot_award_counts_as(team_id, response)` is the team's saved button list when it has one (`loot_response_counts_as()`, #1561) and otherwise today's rule, the same as the new app's `todaysCountsAs()`: Xmog and Pet hidden; Bonus Loot, Personal Loot and Disenchant not handed out; an OS or M+ roll off spec; anything else, and an award with no response (older imports), main spec. Before, a team with no saved list (every team today) got the database's older rule, so 33 disenchanted items counted as Katorri already having them and a bonus roll reset a raider's raid nights since last item.
+
+**Suggest order counts main spec only**, as it did with a list. **Raid nights since last item, Loot pace and BiS demand count main and off spec**, the rows the new app shows (`shownLoot()`), so an off-spec win still counts there as before and only the five responses drop out. Loot pace's Week 1 still starts at the first award logged, counted or not, so leaving out a first-night disenchant moves no week label (CodeRabbit on PR #1958). Phoenix's Season 2 Loot pace goes from 530 items to 268, exactly the 262 Disenchant, Bonus Loot, Personal Loot, Xmog and Pet rows.
+
+**The views ask the rule once per team and response, not once per award.** Every function pins `search_path`, and Postgres never inlines a function with a SET clause, so asking per award took Loot pace from about 4 ms to 380 ms on prod data. Each view takes the distinct (team, response) pairs in a `MATERIALIZED` CTE, asks the rule for those (a few dozen), and joins back: 6 to 13 ms. `MATERIALIZED` keeps the planner from pushing the call back down to the award rows.
+
+**`loot_response_counts_as()` is unchanged but now open to anon**, with the new function: the report views grant anon SELECT and run as their caller, so a signed-out read would otherwise fail. Both only read `team_settings`, which is public.
+
+**Not here:** the RCLootCouncil export (`build_rclc_export()`) keeps its own rule with no list (every award counts), as #1561 left it.
+
+[Full discussion -> #1585](https://github.com/katogaming88/WGA-Raid-Hub/issues/1585).
+
+## #1200 -- the Mythic list's same-item multipliers stop at 1.0
+
+Shipped: `20261128153219_generate_priority_order_cap_mythic_multipliers.sql`.
+
+**The Mythic list's three same-item multipliers are now 1.0 / 0.95 / 0.75** (no version of the item / has the Champion version / has the Heroic version), where they were 1.15 / 1.07 / 0.85. Nothing on the list goes above 1 now, so a score never passes 100 from these and the table reads easier. Only the gaps between the multipliers change who wins, so the numbers stay close to today's order: a Heroic copy costs 25% against no copy (about 26% before) and a Champion copy costs 5% (about 7% before). Close calls can flip: with every earlier sort key tied, a no-copy raider at 90 beat a Champion-copy raider at 96 (103.5 to 102.7) and now loses (90.0 to 91.2; CodeRabbit on PR #1959). Keeping Heroic at 0.85 would have been a change in who wins, not a cleanup: a raider with the Heroic version and a base score of 9.0 would have beaten one with no version at 7.5.
+
+**Nothing else moves.** The Heroic list's Champion step (0.90), the equipped-slot steps (0.92 / 0.96) and the wishlist steps were already at or below 1. The "No Version" label still shows. Saved priority lists keep their old scores until an officer runs Suggest order again.
+
+[Full discussion -> #1200](https://github.com/katogaming88/WGA-Raid-Hub/issues/1200).
+
+## #1201 -- 4 and 5 tier pieces tie on a tier token list
+
+Shipped: `20261128162416_generate_priority_order_tier_four_five_tie.sql`.
+
+**The tier step now orders raiders 1, 0, 3, 2, then 4 or 5 pieces tied**, where 5 used to come after 4. Both already have the 2-piece and 4-piece bonuses, and most raiders stop at 4 and wear something else in the fifth slot, so a 5-piece raider is no more done than a 4-piece one. When they tie, the next checks decide (loot already lined up, then the score): a 5-piece raider at 9.0 now goes before a 4-piece raider at 8.0, where before the 4-piece raider went first whatever the score.
+
+**Only the tier step moves.** It is still the third sort key on a tier token list, after roster status (full, trial, bench) and whether the raider marked the token BiS (fresh-agent review on PR #1960). Saved priority lists keep their old order until an officer runs Suggest order again.
+
+[Full discussion -> #1201](https://github.com/katogaming88/WGA-Raid-Hub/issues/1201).
+
+## #1607 -- a Remove made while signups are closing waits for the close
+
+Shipped: `20261129084012_promote_season_signups_holds_characters.sql`.
+
+**Closing signups now holds every active character on the team `FOR NO KEY UPDATE`**, lowest id first, right after the memberships and before the plan is read, in both `promote_season_signups()` and `close_started_season_signups()`. Before, both held the memberships `FOR SHARE`, the same hold a Remove (`archive_player()`) takes, so a Remove could land mid-close: on a character the plan keeps, the stays add (`add_signup_to_roster()`) brought it straight back, with the removal reason still on record and no error.
+
+**A Remove now waits.** A character ticked to archive is then already archived, so the Remove stops on "already archived"; a character that stays is then removed, as the officer meant. A Remove that got there first changes the plan, so a hand close refuses with "Read it again".
+
+**`NO KEY UPDATE`, not `UPDATE`** (fresh-agent review on PR #1961). It blocks a Remove's update of the character, which is all the fix needs, but not the key-share check every insert into a table pointing at `players` makes (attendance, loot, RSVPs, wishlists, lineups and the rest). With `FOR UPDATE` those writes waited on the close for the whole team, and a lineup save holding the `boss_lineup` advisory lock could deadlock against the close's alt clearing.
+
+**Order kept:** signups, memberships, characters, the plan, the adds and archives, `team_seasons` last. The membership is still held before its character, the order every archive path takes (#1432), and the characters sit before `team_seasons` in both functions, so a hand close and the automatic close still wait for each other instead of deadlocking.
+
+[Full discussion -> #1607](https://github.com/katogaming88/WGA-Raid-Hub/issues/1607).
+
+## #1933 -- every raid night shows the Boss Groups, however far out
+
+Shipped: `20261129153642_raid_night_from_groups.sql`.
+
+**A night nobody has filled shows the groups as they are now, and writes nothing.** A night gets its own lineup rows only when the hourly fill reaches it (a week ahead) or an officer edits it. The new app showed every other night as "not planned yet", so an officer who saved Boss Groups and opened a night two weeks out saw an empty lineup (an officer on Sandbox, 2026-11-26). `raid_night_from_groups()` returns what `fill_raid_night()` would write for one half of the night, and the app shows that when the night has no rows. Saving the groups changes those nights at once, since they are read from the groups each time; nights already filled follow as before (`confirmed_at` null).
+
+**The first edit fills the night first.** Every write to a night from the lineup page (a save for that night, a save for every night after, the pull order, a skip) calls `plan_raid_night()` before it, so what the officer saw is what gets saved and the stale checks compare against it. On a night already filled that call does nothing. The "This night isn't planned yet" page and its Fill from the groups button are gone.
+
+**A read function, not filling every night ahead.** Filling nights further out would still leave some night empty (an undated season has no end), and would write rows nobody asked for. Reading in the app alone was not possible: the team's pull order (`team_boss_order`) is not readable by the site. The function's selects mirror `fill_raid_night()`'s, so a change to how a night fills changes both; on Sandbox's prod-backup data, two weeks out, the two gave the same 10 bosses and 33 places. That includes the fill's re-rank when one half of the night is already filled: a boss on that half keeps its place and a new boss goes after (fresh-agent review). Who may read it is who reads the night's own rows: the team's Edit schedule and Attendance holders, guild See every team holders, site admins, and the team's raiders.
+
+**Not closed:** the fill skips a night for an hour when an alt in the groups is being removed at that instant (`for key share nowait`). A save landing in that instant finds the night still empty, so its stale check refuses it ("Reload to see their change"); a retry a moment later fills the night and saves. Rare, as it was for the old Fill button.
+
+[Full discussion -> #1933](https://github.com/katogaming88/WGA-Raid-Hub/issues/1933).
+
+## #1932 -- a team picks which RSVP answers its raiders can use
+
+Shipped: `20261130163153_rsvp_answers_per_team.sql`.
+
+**A list of what is turned off, in `team_settings.config`.** `rsvpOff` holds the answers a team has turned off (Late, Leaving Early, Tentative). A team that never saved one has none off, so no team changes until an officer unticks an answer. It sits beside `attendanceTentative` and is saved the same way (`set_team_rsvp_off()`, `promote_assistants` or a site admin), not in a new table: it is one short list per team, read with the rest of the team's settings, which anyone can read, so the Calendar can hide the answer without a new read path.
+
+**Present and Absent cannot be turned off.** `set_team_rsvp_off()` refuses anything but Late, Leaving Early and Tentative, so a raider can always say whether they are coming (Kat, 2026-11-30, from the issue).
+
+**The database refuses, not only the page.** `set_own_rsvp()`, `discord_set_rsvp()` and `officer_set_rsvp()` each refuse a turned-off answer through `rsvp_answer_off()`, so an old Discord sheet or an open Calendar tab cannot save one. An officer is refused too: a team that turned Tentative off should not get one back from an officer's change. Clearing an answer is always allowed.
+
+**Saved RSVPs are left alone.** Nothing rewrites `raid_rsvps`. A raider whose saved answer was turned off still has it, the Calendar shows it, and asks them to answer again; the Discord sheet keeps listing it under its name until it changes. Saving the setting also asks the bot to refresh the team's posted sheets (`signupSheetsRefresh`, the same team-members-only door as the per-night refresh), so the dropdown loses the answer at once; a failed call is ignored and the 15-minute run catches up.
+
+**Tentative's no-show setting (#1846) is hidden, not cleared.** With Tentative off, the setting page stops showing "Said Tentative, then wasn't in the log". Its saved value stays, so turning Tentative back on restores it.
+
+[Full discussion -> #1932](https://github.com/katogaming88/WGA-Raid-Hub/issues/1932).
+
+## #1529 -- M+ Groups
+
+Shipped: `20261130181613_mplus_groups.sql`.
+
+**A group and who is in it are two tables.** `mplus_groups` is one row per group (team, leader, start, dungeon, key range, places wanted, armor type, note). `mplus_group_members` is one row per group and character. The leader's own character is a member row, so "who is in it" is one list. A request is a member row too, with status `requested`; the leader's answer makes it `member` or `declined`. Keeping the declined row, not deleting it, is what lets the raider see the answer, and a declined raider may ask again.
+
+**The places wanted are stored; the places taken are counted.** `need_tank`, `need_healer` and `need_dps` hold what the leader still wanted beside themselves, at most 4 in all (five in a group). The page counts off the members who have taken each, so a member who leaves opens their place again and nothing has to be put back. A group is full at five members, checked under a row lock (`for update` on the group) so two accepts at once cannot make a sixth.
+
+**Six functions are the only writes.** Start, ask, answer, add, remove and delete, all SECURITY DEFINER and all taking who is acting from `auth.uid()` through `is_own_player()`. The tables grant `select` and nothing else. Anyone on the team can start a group or ask, bench and trial characters included; the leader (the owner of the leader's character) answers, adds and removes.
+
+**Who may delete.** The leader, an officer with `edit_schedule` on the team (the Calendar's own permission, so a team's grid decides it), or a site admin. The issue says "that team's officers"; tying it to the permission, not the rank, follows how the rest of the Calendar is governed (#1646). An officer may delete the team leader's group too: officers may change anyone's status, the limits being team settings and removing the leader from the team (Kat, 2026-11-30), and a group is neither. A delete by anyone but the leader is written to the audit log, so who cleared it is on record.
+
+**A season's dungeon list is a table** (Kat, 2026-11-30): `season_mplus_dungeons`, one row per season and dungeon, filled by the migration that adds a season (Midnight Season 2's eight here). `mplus_dungeons` holds all 87 dungeons ever, which cannot say which are in this season. The form offers the current season's, plus Any.
+
+**Past groups are kept.** Nothing deletes a group at its start; the page lists only those that have not started. A group is a few small rows, and keeping them leaves room for a history later.
+
+**Not here:** the Discord reminders, the new-group post and `/mplus start` and `/mplus find` are #1889.
+
+[Full discussion -> #1529](https://github.com/katogaming88/WGA-Raid-Hub/issues/1529).
+
+## #1935 -- a Recommended setup from Warcraft Logs, and the team plan
+
+Shipped: `20261130235020_team_plan_boss_setups.sql`.
+
+**The counts are world data, stored once.** `boss_setups` holds, for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged: one row per boss, role and count. Every team sees the same numbers, so there is no `team_id`. `wcl-sync` refreshes it once a day on the service role (about 260 points: 10 bosses, 20 pages of 50). A boss's rows are replaced only when Warcraft Logs returned kills for it, so a refused day keeps yesterday's.
+
+**Why the fastest 1,000, and Mythic only.** Checked against the live API (2026-11-30): `fightRankings` carries each kill's role counts, so no query per kill is needed, but it lists at most 20 pages and only by speed, execution or progress, never by date. "The latest 100 kills" was not available, and Kat picked the fastest 1,000. Flex raids cannot be filtered by size ("You cannot specify a size for a flexibly-sized raid zone"), so Heroic and Normal would mix 10- and 30-person kills; Kat chose Mythic only.
+
+**The team plan is a column a site admin sets.** `teams.team_plan` says whether a team is on the monthly team plan (#1259). Billing does not exist yet, so only `admin_set_team_plan()` writes it, for site admins, with an audit entry. Billing can set the same column later. `teams` has no client write rule, so a team cannot turn it on itself.
+
+**The plan is checked in the database, not the page.** No client role reads `boss_setups`. `team_boss_setups(team)` is the read: it refuses anyone who is not one of the team's raiders or officers or a site admin, and returns the counts only when the team is on the plan. Otherwise it returns `team_plan: false` and nothing else, which the tip shows as a greyed "Team plan" line.
+
+**A boss's rows are replaced in one call.** The daily job calls `replace_boss_setups(boss, rows)`, which deletes and inserts in one transaction (CodeRabbit, PR #1982). Two separate calls would leave a boss with no chart until the next day if the insert failed.
+
+[Full discussion -> #1935](https://github.com/katogaming88/WGA-Raid-Hub/issues/1935).
+
+## #1860 -- leave a raider sets, and attendance that fills it in
+
+Shipped: `20261201122119_team_leave.sql`.
+
+**No approval** (Kat, 2026-12-01). Leave tells the officers someone will be away; it is not a request. `set_team_leave()` saves it at once, for the raider themselves or, for anyone, someone with the team's `attendance` permission. The officer channel gets a post every time leave is set, changed or ended, whoever did it.
+
+**Extended Leave only.** Medical Leave and Extended Leave counted the same, and the reason says why, so the new app offers only Extended Leave. The database still accepts Medical Leave until the switch, because the old site still offers it; #1986 converts the old nights and removes it then.
+
+**A reason is required**, up to 500 characters. It can be private (surgery), so `team_leave` is read only by the raider and the people who may change it: the team's `attendance` permission and site admins (fresh review, PR #1987: reading by officers while Assistants could write let an Assistant overwrite leave they could not see). The audit log keeps the dates, not the reason, since more people read it.
+
+**A raider's own leave starts at most 7 days back** (Kat, 2026-12-01), so one save cannot turn a season of unreviewed Absent? nights into leave. Keeping the start of leave already running is allowed. An officer has no limit.
+
+**One row per membership.** Leave is per raider, not per character: it covers every character the membership has on the team. Setting leave again replaces the row; the audit log keeps what came before.
+
+**What fills in.** A night the log left as `WCL (Absent?)` with no status, or one a Calendar RSVP filled from it (anything but Late (with notice), which means they were in the log), becomes Extended Leave, with its own source, `Leave`. A raider in the log stays Present, a benched raider stays Bench, and an officer-set night is never touched. The hourly refresh does it for new nights; saving leave does it for nights already read, so leave that started last week fixes last week's flags. Changing the dates or ending leave puts back only the nights leave filled. New leave after one that already ended is a new period: the old one's nights stay Extended Leave (CodeRabbit, PR #1987).
+
+**Officers may act on the team leader's leave**, as on any other status of theirs (Kat's standing rule: only team settings and removing the leader are off-limits to officers).
+
+**Ending it** sets the end to yesterday, so tonight counts as normal, or drops leave that has not started.
+
+**Audit rows go straight into `audit_log`.** `write_audit_log()` refuses anyone without an officer permission, and a raider sets their own leave.
+
+[Full discussion -> #1860](https://github.com/katogaming88/WGA-Raid-Hub/issues/1860).
+
+## #1985 -- /raider leave in Discord
+
+Shipped: `20261201134210_discord_leave.sql`.
+
+**A pop-up and buttons** (Kat, 2026-12-01). `/raider leave` shows the raider their leave with Set leave, or Change dates and End leave now; Set leave and Change dates open a pop-up with From, Until and Why. The same rules as the site (#1860): no approval, the reason required, a raider's own start at most 7 days back, and the officer channel told each time.
+
+**The rules live in one place.** The bot runs on the service role with no signed-in user, so it can't call `set_team_leave()`, which takes the caller from `auth.uid()`. Rather than copy the rules, they moved into `save_team_leave()` and `stop_team_leave()`, which take an actor the caller has already checked. The site's functions check the signed-in caller and call them; the new `discord_set_leave()` and `discord_end_leave()` find the raider by Discord account, as `discord_set_rsvp()` does, and call them as that raider, never as a manager. The inner functions are callable by no client role.
+
+**The audit row names the raider's account** (`people.auth_user_id`), so a change from Discord reads the same as one from the site. Someone with a Discord account on their profile but no sign-in yet gets an audit row with no actor (one person on production, 2026-12-01); `team_leave.set_by` still names them.
+
+[Full discussion -> #1985](https://github.com/katogaming88/WGA-Raid-Hub/issues/1985).
+
+## #1441 -- Both priority tracks in one call for the Sync app
+
+Shipped: `20261201152634_rclc_sync_export.sql`.
+
+**A wrapper, not a new export.** `build_rclc_sync_export()` calls `build_rclc_export()` once per track and puts both under `tracks`, so the pasted `/rcpl import` string and the Sync app read the same rules and cannot drift, and the addon decodes each track the way it decodes a paste. The paste stays per track (#859); a file the Sync app writes has no paste limit.
+
+**`formatVersion` and `writtenAt`.** The version (1) lets the addon refuse a shape it does not know; the time lets it skip data it already has (addon #61). `writtenAt` is the transaction time.
+
+**Sims are a follow-up, #1991** (Kat, 2026-12-01). The Priority page works out a sim gain in the new app (setups weighted by the team's settings, out-of-date rules, upgrade level), so carrying it in this export is its own issue.
+
+[Full discussion -> #1441](https://github.com/katogaming88/WGA-Raid-Hub/issues/1441).
+
+## #1440 -- What only the game knows, on the weekly row
+
+Shipped: `20261201190602_game_data_upload.sql`.
+
+**One officer's Sync uploads the team's data** (#1439, Kat, 2026-10-04, amended the same day). Raiders install only the addon, which shares each character's weekly data with guildmates (addon #60). Any officer on the team may run the Sync app, and at least one per team should. When two uploads overlap, the newer data wins.
+
+**Who may upload: `manage_loot`** (Kat, 2026-12-01). It is the loot council, the same people who upload loot (#1442), so one Sync link covers both. A person's own characters always count. Roles are read on every call, so losing `manage_loot` stops the upload at once.
+
+**Five columns on `character_weeks`, not a new table.** `game_vault`, `game_crests`, `game_upgrade_caps`, `game_sparks` and `game_bonus_rolls`, each `{seen_at, relayed, uploaded_by, data}`, with `data` as the addon saved it. One store for the audit, as #1440 asked. Each part lands on the week the game saw it, and parts are merged one by one, the later `seen_at` winning (`game_part_newer()`), so an older copy arriving late never replaces a newer one.
+
+**Each part is filed under the week the game last read it** (Kat, 2026-12-01, from the fresh review on #1993). The addon moved its saved time only when a value changed, so 7 Myth crests on Tuesday and still 7 on Friday said "Tuesday", and this week's row got nothing. Addon 1.0.0-beta.8 (addon PR #94) also saves `checkedAt` on every scan; the upload reads it for crests, upgrade caps and sparks, and falls back to `seenAt` from an older addon. The vault's `seenAt` already moved on every scan. Bonus rolls are a season list, filed under the newest roll. The vault offer seen after a reset was earned the week before, which #1444 reads when it sets the game's vault over the worked-out one.
+
+**`relayed` marks data the uploader does not own.** It reached their game over guild sync, so it is only as trustworthy as that guildmate's addon (#1439). Vault and crests are low stakes; loot uploads stay officer-only. `uploaded_by` names whose Sync sent each part, in place of an audit row: uploads come on every logout, so an audit row each time would bury the officer actions the log is for (CodeRabbit on #1993).
+
+**Service role, person named by the caller.** The Sync app has a device key, not a session (#1452), so `upload_game_data()` takes the person the way `discord_set_leave()` takes a Discord account. It is not callable by any client role.
+
+**Bounds.** A part seen more than 60 days back or a day ahead is skipped (the addon drops guildmates' copies after 14 days), and an upload over 2 MB is refused.
+
+[Full discussion -> #1440](https://github.com/katogaming88/WGA-Raid-Hub/issues/1440), [#1439](https://github.com/katogaming88/WGA-Raid-Hub/issues/1439).
+
+## #1452 -- Linking the Sync app
+
+Shipped: `20261201195748_sync_link.sql`.
+
+**Approve in the browser, the way Viserio does it** (Kat, 2026-10-04). The Sync app opens `/sync/link` (renamed from `/bridge/link`, the app's old name; Kat, 2026-12-01) with the computer's name, a challenge and the local port it listens on. The officer approves there, and the page hands a one-time code back to the Sync app on `127.0.0.1` only. No password or copied key goes into the app.
+
+**PKCE-style challenge.** The challenge is the base64url SHA-256 of a secret the Sync app keeps. Trading the code for a device key takes the secret, so a code seen by anything else on the computer, or in the browser history, is useless alone.
+
+**A code works once, even with the wrong secret.** `redeem_sync_link_code()` marks the code used before it checks the secret, and returns the refusal rather than raising, since a raise would undo the mark. So a code cannot be guessed at. Codes last 5 minutes.
+
+**Only hashes are stored**, of codes and of device keys (`sha256()`, built into Postgres; no extension). A copy of the database does not give anyone a working key.
+
+**Teams come from current ranks on every call** (`sync_device_access()`): Manage loot or Team Owner, the rule #1440 set for uploads. An officer who is demoted or leaves loses access on their next call with nothing to revoke. A raider may link too; their key has no teams until uploads for one's own characters are wanted (#1439's Option 1).
+
+**Unlink** sets `unlinked_at` rather than deleting, so the key is refused and the row says when.
+
+**The `sync` Edge Function is the only door.** `verify_jwt` is off for it because the Sync app has no session; every action but `link` needs a key that `sync_device_access()` accepts. Uploads and the priority export become its actions in #1440's and #1441's follow-ups (Sync #2, #3, #4).
+
+[Full discussion -> #1452](https://github.com/katogaming88/WGA-Raid-Hub/issues/1452).
+
+## #1996 -- The Sync app asks for a team's priority data
+
+Shipped: `20261202103510_sync_export.sql`.
+
+**The service role runs the existing export as the officer** (Kat, 2026-12-02). `build_rclc_export()` checks the caller's `view_loot` by `auth.uid()`, and the Sync app has a device key, not a session (#1452). `sync_export(person, team)` checks the person has Manage loot or Team Owner on a live team, sets `auth.uid()` to that person's account for the one call, runs `build_rclc_sync_export()` for the current season, and puts the identity back. The other way, splitting the 250-line `build_rclc_export()` into a checked wrapper and an unchecked core, was turned down: it would have re-created a working function the Priority tab's Export button uses, with a much longer migration and review, to avoid setting an identity for one call.
+
+**SECURITY DEFINER, service role only.** The two export functions are executable by signed-in users only, and the service role is not one, so the call as the service role failed with permission denied (the first test run). Running as the function's owner fixes that without widening either export function's grants. It is safe because only the service role may execute `sync_export()` and it authorises the named person itself before doing anything.
+
+**One identity setting, the first in a production function.** `tests/rls/helpers.js` sets `request.jwt.claims` the same way. It is local to the transaction, restored before the function returns, and rolled back with the transaction if the call fails. The fresh-agent review looked hardest here (approve with notes, 2026-12-02) and found no leak. Two things it asked to be written down, now done: `auth.uid()` reads `request.jwt.claim.sub` before `request.jwt.claims`, so the function sets and restores both, and "runs as that person" means only `auth.uid()` changes. The export still runs as the function's owner, so row-level security does not apply inside it and `view_loot` is the gate.
+
+**Refusals look the same.** A raider, a team the person is not on, a team that does not exist, an archived team, an unknown person and missing arguments all raise "Not authorized". The Edge Function answers 403 first for a team the key does not list, and a database refusal after that (a rank that changed in between) answers 403 too; any other database failure is a 500. A rank with Manage loot but not View loot is still listed by `teams` but refused by `export` (403), because the export keeps `view_loot` as its one rule. The default grid gives officers both; if an owner splits them the Sync app shows the team and the refusal.
+
+**One team at a time** (Kat, 2026-12-02, [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3)). The main addon keeps one dataset and replaces it on each import, so the Sync app writes one team's data into the game, picked by the officer. This function serves any team the key may act for; which one goes into the game is the Sync app's choice.
+
+[Full discussion -> #1996](https://github.com/katogaming88/WGA-Raid-Hub/issues/1996).
+
+## #2006 -- The Sync app sends RCLootCouncil's loot history
+
+Shipped: `20261203171351_sync_upload_loot.sql`.
+
+**The same shape as `sync_export()`** (#1996). `upload_rclc_loot()` (#1442) checks the caller by `auth.uid()`, and the Sync app has a device key, not a session. `sync_upload_loot(person, team, rows)` checks the person has Manage loot or Team Owner on a live team, sets `auth.uid()` to that person's account for the one call, runs `upload_rclc_loot()`, and puts the identity back. SECURITY DEFINER and service role only for the same reason as there: `upload_rclc_loot()` is executable by signed-in users only.
+
+**No new import rules.** The Loot Import access setting, the roster filter and the duplicate checks are all `upload_rclc_loot()`'s and `import_rclc_loot()`'s, so the Loot Import tab and the Sync app cannot drift. The Edge Function answers 403 for a team the key does not list, and for a database refusal after that, which now also covers a team whose Loot Import is set to the leader only.
+
+**Today's season** goes in as the fallback. `import_rclc_loot()` files each entry by its own date (#1579), and the season passed is used only for an entry with no date.
+
+[Full discussion -> #2006](https://github.com/katogaming88/WGA-Raid-Hub/issues/2006).
+
+## #2000 -- WoW: Forever characters on `characters`
+
+Shipped: `20261203174909_forever_characters.sql`.
+
+**One table, a `game` column.** Battle.net lists a person's WoW: Forever characters from the same sign-in (the profile-forever namespace), and every place that reads a person's characters (the profile, signups, lineups, the join page) will want both games, so they share `characters` rather than a second table. `game` is `retail` or `forever` and defaults to `retail`, so the rows on file and every call that names no game stay as they were.
+
+**Forever has a surname where retail has a realm.** `surname` and `ruleset` are Forever only, `realm` and `realm_slug` retail only (now nullable), and a check holds each game to its own fields. The ruleset is kept as Battle.net names it (Normal, PvP, Roleplay, Roleplay PvP); it may be missing, since Blizzard has not documented the Forever API yet.
+
+**`blizzard_id` is unique per game.** The two games number characters separately, so a retail and a Forever character can share an id; uniqueness moved to `(game, blizzard_id)`, and `save_battlenet_characters()` keys its delete and upsert on the pair.
+
+**`name_realm` is "Name Surname" for Forever** (the issue left this to the PR). It is how the game and Viserio show a Forever character, and `name_realm_key` keeps its rule (spaces stripped, lowercased), which is how every roster read normalises `players.name_realm`, so a Forever roster row (#2001) will key the same way with nothing new. The other choice, keeping the two columns retail-only, would have left #2001 to invent a second key for Forever rosters. A retail key always holds a '-' and a Forever key never does, so keys from the two games cannot collide. Two Forever characters can share a first name (Kat has two); their surnames keep their names apart. Stripping the space does lose where the name ends, so "Katorri Lothian" and "Katorril Othian" share a key (the fresh-agent review reproduced it). That needs two such characters on one team; #2001, which brings Forever characters onto rosters, decides whether to guard it.
+
+**Lookups by Battle.net id name the game.** `team_invite_link_join()` reads the caller's character by id: it now asks for a retail one, since the join page offers only those until #2001 gives Forever teams their own way in. The app's and the Edge Functions' reads of `characters` ask for retail too until the app shows Forever characters (#2000's second pull request).
+
+[Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).
+
+## #2000 -- Functions that take a character id refuse a Forever one
+
+Shipped: `20261203204940_forever_characters_refused.sql`.
+
+The import now lists and saves WoW: Forever characters, so a person's saved characters can include one. Four functions take a saved character by id and put it somewhere retail: `add_own_character()` (a roster), `declare_season_signup()` (a season signup), `request_main_swap()` (a main swap) and `send_application()` (a recruit application, whose Discord ticket reads the character's realm). Each now reads the character as retail only, so a Forever id answers as "not on your account", the same as any id that is not the caller's. The app never offers a Forever character on those screens; the check is the database's own, as with `team_invite_link_join()` in the first pull request. #2001 gives Forever teams their own way in.
+
+`guild_members()` lists a Forever character as "Katorri Lothian (WoW: Forever)", after the retail ones, so a guild Admin never takes it for a retail character.
+
+**A save that did not read the Forever list keeps the saved Forever characters.** `save_battlenet_characters()` still replaces a person's characters in both games. The signup, application and join pages save without asking for Forever characters, and Blizzard's Forever list can fail (forum posts report 404s that come and go), so the `battlenet-characters` Edge Function sends the saved Forever characters back unchanged whenever it has no Forever list in hand. The cost: someone who deletes every Forever character in the game and whose Forever list then answers 404 keeps the old ones until a later read succeeds. A wrongly kept character is visible and harmless; a wrongly wiped one is lost. The app sends Forever picks only when it showed a Forever list, so a list that failed to load never reads as "keep none"; and picks sent when the list cannot be read on the save are refused, so a change is never dropped quietly (fresh-agent review of #2010).
+
+[Full discussion -> #2000](https://github.com/katogaming88/WGA-Raid-Hub/issues/2000).
+
+## #2001 -- We Go Forever: a Forever team with an open roster
+
+Shipped: `20261205112655_we_go_forever_team.sql`.
+
+**A team knows its game.** `teams` gets `game` (`retail` or `forever`, default `retail`), `ruleset` (Forever only; players group only within a ruleset, so only characters on it join; null means any) and `ingame_guild_name` (We Go Forever is a separate in-game guild from WGA's). No team region and no team clock: the guild already holds the region and both games' teams are US, and raid nights already carry their own time zone, Eastern by default, which is what Forever US runs on.
+
+**Open roster.** `open_roster` lets anyone with a current membership in the team's guild, or a guild rank above Member in it, add themselves (a Member rank alone can be left over from a past team, so it does not count; CodeRabbit on #2019) through `team_open_roster_join(team, blizzard_id)`: the invite link's join with the guild in place of a code. The character is read by Battle.net id from the caller's own saved characters, of the team's game and ruleset. They join as a raider, never on trial, since an open roster has no trial to pass, and an unclaimed trial row of the same name is taken off trial as it is claimed; officers remove a mistake with the roster's tools. The two-name key clash #2000 noted ("Katorri Lothian" and "Katorril Othian") is guarded as any taken name is: a second person gets "already claimed", and the same person's second such character lands on their first row. Rare enough to leave there. An invite link to an open-roster or Forever team is refused (`team_invite_link_join()` reads retail characters only and would skip the game and ruleset checks), so the team's own page is the one way in.
+
+**Run by the guild's Admins.** On an open-roster team, `my_permission_team_ids()` counts anyone holding the guild permission "Rename, archive and unlist teams" (Admins by default, and the Owner) at the team's Officer rank, asked live as "See every team, read-only" is, so a new Admin needs nothing done. In-game guild rank decides nothing (Kat, 2026-12-05). No team leader is made: a migration cannot sign in as anyone, and an Admin can name an owner later with Change team owner.
+
+**Attendance and loot off.** `attendance_and_loot` false keeps the team out of attendance: a trigger on `attendance` drops any new row for it, and any change to an older one, whichever path writes it (the RSVP and leave fills, Warcraft Logs, an officer). One guard in place of a check in each writer. It also drops the attendance moves in `review_main_swap_request()` and `add_signup_to_roster()`, so a team that already has attendance and is then switched off would leave an approved swap's old nights on the old character. We Go Forever never has attendance, so this waits for the day teams get the switch in their settings (fresh-agent review of #2019). Loot pages are hidden for the team in the app (#2001's second pull request); nothing writes loot for a team without Warcraft Logs or an upload.
+
+**Lineup picks keep to the team's game.** `check_lineup_picks()` takes a character of the team's own game only (the open note from #2010's fresh-agent review).
+
+**The team.** Made in WGA as `create_team()` makes one, listed at `/t/forever` (Kat), Normal ruleset (Kat), and off the recruiting page, since people join it directly. Its id comes from the sequence. Signups on its nights work as on retail; the raid on a night is picked in #2002 (Kat, 2026-12-05).
+
+[Full discussion -> #2001](https://github.com/katogaming88/WGA-Raid-Hub/issues/2001).
+
+
+## #2002 -- A WoW: Forever night names its raid, and its size follows
+
+Shipped: `20261205160029_forever_raids.sql`.
+
+**The raid list comes from the game's own files, read daily** (Kat, 2026-12-05). Blizzard's API has no Forever raid data: the Forever journal lists (`static-forever-us`) come back empty. wago.tools carries each WoW: Forever build's Map table (product `wowf`), whose raid rows (InstanceType 2) hold the name and MaxPlayers. The `forever-raids-sync` Edge Function reads the newest build once a day and upserts by map id into `forever_raids`, so a new raid shows up without a migration. The other choices were a list kept by migration, and the officer typing the raid. The migration carries the ten raids build 1.60.1.71309 lists, so nights can name one before the first sync. A raid with MaxPlayers 0 has no size in the files yet and is left out until it has one. The two raids Kat named as examples, Hyjal Summit and Barrow Deeps, are not in the files yet. Rows are never deleted, since nights point at them. A file that reads no raids saves nothing, so a change in the file's shape can't empty the list.
+
+**On the night, beside the difficulty.** `forever_raid_id` and `raid_size` go on `raid_schedule` and `raid_schedule_exceptions`, where a retail night keeps its difficulty. A night is picked when it is made, as its difficulty is. `raid_size` is null for the raid's own size, or lower when an officer brings fewer. `forever_raid_night_check` runs on every insert and update of both, so a night moved to another team is held to it too. It allows a raid only on a Forever team's night, a size only with a raid, and never a size above the raid's. A raid id not on the list gets a plain message, not a foreign key error. If the sync lowers a raid's size below a saved night's, that night keeps its size and can still be edited (its time, say); only a change to its raid or size is held to the new limit. Changing saved nights from the sync was the other choice, and would quietly drop players an officer had planned for (CodeRabbit on #2023).
+
+**Signups are not capped by the database.** A 41st Present on a 40-player night is allowed, and the app shows "41 of 40" for the officers to choose (Kat, 2026-12-05). The other choices were a waitlist, or refusing Present once the night is full.
+
+**No lineup yet** (Kat, 2026-12-05). The retail lineup is per boss, from Warcraft Logs' boss lists, which Forever doesn't have. A Forever night has a size and a Present count only for now.
+
+[Full discussion -> #2002](https://github.com/katogaming88/WGA-Raid-Hub/issues/2002).
+
+## #2022 -- A guild Admin running an open-roster team saves its officer bios and reads its boss setups
+
+Shipped: `20261205180017_admin_runs_open_roster_team.sql`.
+
+**Both gates ask the team's permissions** (Kat, 2026-12-05: guild Admins running the team should be able to do both). #2001 lets a guild Admin run We Go Forever at the Officer rank without being on it, but `set_team_officer_bios()` still asked `my_team_role()` for an officer spot and `team_boss_setups()` asked `my_officer_team_ids()`, so the Admin saw the Edit button and got "Not authorized", and the calendar tip hid its boss-setup bars. They now ask `has_team_permission()`, as everything has since #1647.
+
+**Which permission.** The bios take `promote_assistants`, the one behind the app's Edit button (`manageTeam`), so the app and the database name the same people. The setups take `edit_schedule`, beside the team's active players and site admins: the tip sits on the calendar, which `edit_schedule` runs. A team that takes either permission off its officers takes this with it, which is what the grid is for. Assistants hold `edit_schedule` by default too, so an Assistant who isn't an active player can now read the setups, which the old gate didn't allow; it is a read-only tip every active raider already sees, and production has no Assistants yet.
+
+**`my_team_role()` is now called by no function**, only the `incoming_roster` view. The T6 invariant (no bare comparison of it) stays as a guard for the next one; its "at least one coalesced call" check became a check on a sample string, so the pattern still can't pass by matching nothing.
+
+[Full discussion -> #2022](https://github.com/katogaming88/WGA-Raid-Hub/issues/2022).
+
+## #2008 -- One unreadable RCLootCouncil entry no longer blocks the rest of an upload
+
+Shipped: `20261205203254_skip_unreadable_rclc_entry.sql`.
+
+**Left out on its own, reason `unreadable`.** `import_rclc_loot()` cast parts of an entry to integer, so one bad value failed the whole call: nothing from the night went in, nothing said which entry it was, and the Sync app would resend the same file every 15 minutes and fail every time. Now an itemID too big for an integer, or an itemString whose bonus count isn't a whole number that fits one, is left out with the other skipped entries and counted in a new `skipped_unreadable`. The Loot Import paste, `upload_rclc_loot()` and `sync_upload_loot()` all get it, since they run this function.
+
+**Two more casts made safe rather than refused.** A bonus id too big for an integer can't be a track id, so it is ignored, as a non-number one already was. A bonus count larger than the parts after it was compared as `14 + count`, which overflowed for a huge count; it is now compared as the parts left over.
+
+**Checked before any cast, by `case`.** SQL doesn't promise to read the two sides of an `and` in order, so each check is a `case` that only casts after the text has passed.
+
+**Digits are `[0-9]`, and a number is length-capped before its cast** (fresh-agent review). Under an ICU locale `\d` also matches other scripts' digits, such as a full-width `１`, which then fail the cast; and `numeric` refuses a string past 131072 digits. A full-width item id is now no id at all, so the item is found by its name, as any non-number id already was.
+
+**A bonus count of `-1`, or with a space in it, is now `unreadable` too.** Before, it went in with its track taken from the instance. A real link's count is a plain number, so this only catches damaged links.
+
+Found by the fresh-agent review of #2007. Real game links don't produce these; a hand-edited or damaged saved file can.
+
+[Full discussion -> #2008](https://github.com/katogaming88/WGA-Raid-Hub/issues/2008).
+
+## #2029 -- The Sandbox team gets 20 fake raiders
+
+Shipped: `20261205213859_sandbox_fake_raiders.sql`.
+
+**By migration, the one exception to #1347** (Kat, 2026-12-05). #1347 decided the Sandbox is made and filled through the site. A Member added by hand there is a name with no character, so loot priority, the lineup grid and wishlists would stay empty; the guild test and the video tour (#1697) need those pages full.
+
+**Unclaimed characters on a made-up realm.** Each of the 20 is a `players` row with a spec and no `team_member_id`, as Immolation's unclaimed characters are: 2 tanks, 4 healers, 7 melee, 7 ranged. The realm `Sandbox` does not exist, so no name can match a real character. The morning gear read leaves the realm out altogether (`realCharacters()` in `blizzard-gear-sync`, Kat): the read's record is one for the whole site, so 20 Blizzard 404s would have made every team's Priority page say about "21 raiders could not be read". Warcraft Logs is kept out only because the Sandbox has no Warcraft Logs guild linked: `wcl-sync` matches report names to the roster by first name, so linking one would let a real Starfall match the fake one. They joined on Season MID2's first day (2026-08-11), so the Roster's joined-recently checks don't list all 20. **Wishlists too** (Kat, 2026-12-05). Loot priority lists only raiders with wishlist rows, so each gets five BiS picks from the current season's raid in five different slots: armor of their own type, or a neck, ring, cloak or trinket, chosen by a hash of name and item so every run picks the same. A raider who already has a wishlist row this season is left alone.
+
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and `on conflict do nothing` (no target, so both unique keys, `name_realm` and `name_realm_key`, are covered) makes a second run add nothing. Taking them off later is another migration (or archiving them on the Roster).
+
+[Full discussion -> #2029](https://github.com/katogaming88/WGA-Raid-Hub/issues/2029).
+
+## #2031 -- The Sandbox's fake raiders wear gear, some with missing or low enchants and gems
+
+Shipped: `20261205223645_sandbox_fake_gear.sql`.
+
+**Copied from real raiders, then set on purpose** (Kat, 2026-12-05: examples of missing enchants and low enchants and gems). Each fake raider #2029 added takes the equipped gear of real raiders of the same class on other teams, the same spec first and then the one with the most enchanted pieces, so items, item levels, tracks, bonus ids and crafted pieces are real ones. Three specs have no real match (Brewmaster, Fury, Affliction) and take another spec of the class. Every enchant and gem is then brought up to the season's best: one that already is stays (a death knight runeforge counts, as the audit counts it), any other becomes the top-rank enchant real raiders of the class wear most on that slot (so a mage doesn't wear the strength weapon enchant), a gem below the top rank becomes the most worn top-rank one, and a raider with no epic gem gets one. Then a fixed list puts the problems on named raiders: missing enchants (one slot, two, or all of Brightoath's), enchants below the top rank, an old-expansion enchant (7364 on a chest, 6643 on a weapon, neither a death knight runeforge), plain gems below the top rank (the epic one stays, so only Quietstep has none), an empty socket (the last socket, so the epic gem stays), and no epic gem. A low enchant is the lower rank of the same enchant. Six stay clean.
+
+**Nothing marked received, no slot empty.** A piece on the fake raider's own wishlist, or a tier piece of a wishlisted token, is never copied, since `mark_equipped_bis_received()` would otherwise file it as received from the gear sync. That slot comes from the next raider of the class instead, or, where every one of them wears the wishlisted piece (a tier piece, mostly), from a raider of the same armor type. Slots go in groups (both weapons, both rings, both trinkets) so a pair never comes from two people. The tier piece count is then counted from what they wear, as the priority page counts it, not copied, since a copied count would include pieces left out.
+
+**It stays.** The gear read leaves the realm Sandbox out since #2029, so nothing overwrites or removes it. Only a fake raider with no gear is given any, so a second run changes nothing, and nothing happens without a Sandbox team.
+
+[Full discussion -> #2031](https://github.com/katogaming88/WGA-Raid-Hub/issues/2031).
+
+## #2058 -- A night's save is that night's only; the team's pull order is saved on its own
+
+Shipped: `20261208003227_default_pull_order.sql`.
+
+**One place for the default** (Kat, 2026-12-06). Tonight's lineup lost its "every night after" choice, which was the only thing that wrote `team_boss_order`. `set_team_boss_order()` writes it from the Default lineup tab, and `team_pull_order()` reads it there; the table stays closed to the site. `set_raid_night_boss_order()` dropped `p_every_night`.
+
+**A saved night keeps its order** (Kat, 2026-12-08), reversing #1679's "every night means every one". A new team order moves coming nights already filled unless an officer saved something there. A saved lineup shows as `confirmed_at`; a saved pull order showed nowhere, so `raid_night_bosses.order_saved_at` records it. The migration fills it for coming nights from the audit log's one-night order saves, so a night ordered by hand before it is kept too (fresh review on PR #2085). Skipping and un-skipping a night's only saved boss clears `confirmed_at`, and the night follows the team order again: that lineup was already reset.
+
+[Full discussion -> #2058](https://github.com/katogaming88/WGA-Raid-Hub/issues/2058).
+
+## #2056 -- An officer's RSVP change posts to the RSVP changes channel
+
+Shipped: `20261208132110_officer_rsvp_posts.sql`.
+
+**Officers' changes post too** (Kat, 2026-12-06: any update to why someone is absent should post). `officer_set_rsvp()` now queues an `rsvp` post on `rsvp_changes`, the same post a raider's own change queues, so it follows the team's channel, ping and timing. Its payload adds `setBy`: the officer's name on the guild (`guild_person_public_name()`), else their Discord name, else "An officer" (a site admin with neither). A raider's own payload is unchanged, so their posts look as before.
+
+**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed, `optional` (whether the night is optional) and `bench` (whether the raider is on the bench), so the post says where the Calendar now shows them: "back to Present", "back to no answer" on an optional night (as #1922 words a raider's own clear), or "back to Bench" for a bench raider on a normal night (fresh review on PR #2091). A clear with no answer set posts nothing. A raider clearing their own answer still posts nothing; that is #1922.
+
+**Calendar RSVPs only.** An attendance mark (Excused, Absent after a raid) does not post; the issue's open question stands as written.
+
+[Full discussion -> #2056](https://github.com/katogaming88/WGA-Raid-Hub/issues/2056).
+
+## #2086 -- On The Coiled Altar and Ula'tek items, only the 9/6 copy takes a raider off the Mythic list
+
+Shipped: `20261208203017_items_drops_myth_top.sql`.
+
+**The rule** (Kat, 2026-12-08). A Mythic kill of The Coiled Altar or Ula'tek drops its items at Myth 9/6 (344); a bonus roll gives a lower, regular Mythic copy. Having the regular copy no longer takes a raider off that item's Mythic priority list, in Suggest order or in the RCLootCouncil export. It counts as Heroic: off the Heroic list, and "Has Heroic" on the Mythic one. Only the 9/6 copy takes them off the Mythic list. Every other item works as before.
+
+**Which items:** `items.drops_myth_top`, set by the migration for the two bosses' Midnight Season 2 items, and by a later season's catalog migration where it applies. A column on the item, not the boss, since `season_vault_rewards` names bosses by Blizzard journal id and `raid_encounters` by Warcraft Logs id, and nothing joins the two.
+
+**How a 9/6 copy is known**, since `rclc_loot` and Mark Received hold only the track:
+- A Mythic loot award that is not a bonus roll. A bonus roll (response "Bonus Loot") is the regular copy: on these items it counts as Heroic in both Suggest order and the export, whatever the team's button list says. The importer keeps no copy rank, so the response is the only sign; an off-spec award still counts as it did before. A bonus roll on a Mythic kill can be the 9/6 copy (Kat, 2026-12-08); #2098, below, tells those apart.
+- Mark Received gets a "Mythic 9/6" choice on these items (Kat, 2026-12-08, over counting every Mythic Mark Received as the regular copy): `self_received_requests.myth_top`, through a new `p_myth_top` argument on `submit_self_received()`. `direct_mark_received()` is the frozen current site's and is unchanged.
+- Gear worn at or above the season's Myth 9 step (`season_track_steps`): Suggest order reads it directly, and the gear sync's trigger files it as a 9/6 receipt, which a regular one no longer blocks.
+
+**Not here:** the officer reports `priority_order_live_first_prios` and `priority_order_stale_after_heroic` still match on the track alone.
+
+[Full discussion -> #2086](https://github.com/katogaming88/WGA-Raid-Hub/issues/2086).
+
+## #2098 -- A bonus roll on a Mythic Coiled Altar or Ula'tek kill is the 9/6 copy
+
+Shipped: `20261209001150_rclc_loot_from_mythic_kill.sql`.
+
+**The rule** (Kat, 2026-12-08: a bonus roll on a Mythic kill can give the 9/6 copy). On an item with `items.drops_myth_top`, a Mythic bonus roll is the 9/6 copy when the team killed that item's boss on Mythic on the award's raid night and not on Heroic; otherwise it stays the regular copy (#2086). The 9/6 one takes the raider off the Mythic list in Suggest order, the RCLootCouncil export and the new app's Loot priority, whatever the team's button list says, as the regular one already counted as Heroic whatever the list.
+
+**How:** `from_mythic_kill(rclc_loot)`, a SQL function on the award row, so PostgREST also serves it as a computed column the app selects. The award keeps only its track and response, so the kill is the only sign. The raid night is the award's Eastern date six hours back, so an award just after midnight belongs to the night before; the boss is the item's own (`item_bosses`), since `rclc_loot.boss` can read "Unknown". Only the team's main reports count, as for every other reader of `team_raid_kills` (#1471): an alt group's kill says nothing about the team's award. It runs as its owner behind a `view_loot` check on the award's team (CodeRabbit on PR #2103): with the caller's rights, a member who sees the loot but not the reports would get a different export from an officer. Anyone without `view_loot` there gets false. It reads the stored award by `id` rather than trusting the row handed in, so a made-up row cannot probe the team's kills. The permission check comes last, after the cheap tests (a Mythic bonus roll on a 9/6 item, then the kill): the app selects the column on every award of the season, and a check per row ran about 7 s for 3000 rows, close to the request timeout (fresh review on PR #2103).
+
+**Not done:** an award imported without a readable date carries the import time, and the rule reads that as the raid night. RCLootCouncil always writes the date, and telling the two apart needs a new column, so it waits for a real case; the gear sync still catches a worn 9/6 copy.
+
+**A night with both kills stays regular.** A team that runs the boss on Heroic and then Mythic the same night has bonus rolls of both kinds, and nothing on the award says which kill it came from. The gear sync still files a worn 9/6 copy.
+
+**Not here:** the importer still keeps no copy rank (`rclc_loot` has no column for it); this reads the kills at the time of each query, so a kill the progression sync brings in later counts at once.
+
+[Full discussion -> #2098](https://github.com/katogaming88/WGA-Raid-Hub/issues/2098).
+
+
+## #2065 -- The Sandbox gets three test recruits
+
+Shipped: `20261209131902_sandbox_test_recruits.sql`.
+
+**By migration, like the fake raiders (#2029)** (Kat, 2026-12-09). Recruiting on the Sandbox was empty until someone applied on the public page, so testers and the video tours (#1697, #2055) had no Recruits list, recruit page, trial or note to try.
+
+**Three, one at each stage** (Kat): waiting on the officers, on trial, and joined. Each is a `recruit_applications` record with no person, as an officer-added record with no Discord id is, on the made-up realm `Sandbox` (`Testrecruit-Sandbox`, `Trialtest-Sandbox`, `Joinedtest-Sandbox`), with form answers, an `applied` event, a trial or `joined` event where it has one, and a note saying it is a test. The `team_recruiting` row the Sandbox already has is what each record hangs on.
+
+**Safe anywhere.** It adds nothing where there is no team with slug `sandbox` (the local seed, CI), and a second run adds nothing, since a recruit is skipped when a record with its name is already on the team. Taking them off later is another migration.
+
+**The Discord account is not here.** The repo is public, so the spare account's id is never in a migration. After the migration is on the Sandbox, Kat links it to the first recruit by hand in the SQL editor, with the real id in place of the placeholder:
+
+```sql
+with p as (
+  insert into public.people (discord_id) values ('<spare discord id>')
+  on conflict (discord_id) do update set discord_id = excluded.discord_id
+  returning id
+)
+update public.recruit_applications a set person_id = p.id
+  from p
+ where a.name_realm = 'Testrecruit-Sandbox' and a.team_id = (select id from public.teams where slug = 'sandbox');
+```
+
+Check first that the id is not already on Kat's own `people` row (`select id, auth_user_id from public.people where discord_id = '<spare discord id>'`): if it is, her website sign-in is tied to it, and unlinking is her call.
+
+[Full discussion -> #2065](https://github.com/katogaming88/WGA-Raid-Hub/issues/2065).
+
+## #2109 -- A recruiter gets a link for unlisted teams too
+
+Shipped: `20261209172115_recruiter_teams_with_unlisted.sql`.
+
+- **My recruits reads its teams from `my_recruiter_teams()`, not the guild apply page's list** (Kat, 2026-12-09). The guild apply page leaves unlisted teams out so visitors don't see them, and My recruits had inherited that, so the Sandbox (unlisted, taking applications) had no link. A recruiter's link is a direct way in, which is how an unlisted team recruits. The guild apply page and "Not sure yet" still hide unlisted teams.
+- **Only an active recruiter of the guild gets the list**, by the same test as `my_recruiter_code()`; anyone else gets an empty list rather than an error, so the page needs no second branch. Team names are already public (#1643), so this is about who is offered a link, not about hiding names.
+- **A team taking applications but not shown on the guild page also gets a recruiter link.** The old list needed both; its link opens all the same, so a recruiter can send people there.
+
+## #2082 -- Guild members named by BattleTag
+
+Shipped: `20261209182747_guild_members_battletag.sql`.
+
+- **`guild_members()` returns `battletag`, `discord_name` and `main`, and the page picks the name** (BattleTag, else Discord name, else the existing `display_name`). Discord names change often and some are only emoji, so a row could not be told apart. `display_name` is kept as it was so nothing else that reads it moves. The page sorts within a rank by the name it shows.
+- **The main is one on a current, unarchived team in the guild** (the roster character linked by `players.team_member_id`, which is how every current join records it, else the legacy imported `team_members.name_realm`, which nothing writes any more and had drifted to an older character for some officers; the first by name when there are several): a main on an archived team is not theirs here any more.
+- **`team_member_ranks()` gains `battletag`** so the Team Owner picker names people the same way. Its readers are unchanged (`promote_assistants` on the team, or `change_team_owner` on the guild). By default those are the team's officers, who hold `edit_roster` and already see its BattleTags through `team_member_accounts()`, and the guild's Owner and Admins, who see them on the Members list. A team that hands `promote_assistants` to a rank without `edit_roster` lets that rank see its own team's BattleTags too.
+- **New: the Members list shows BattleTags and Discord names to whoever can open it**: `edit_guild_profile` (the Owner and Admins by default). Before, a guild Owner or Admin not on a team could not read that team's BattleTags (guild ranks never get `edit_roster`, which `team_member_accounts()` asks), and a member with a Name had no Discord name shown. Now they see both for everyone in the guild, and `team_member_ranks()` shows any team's BattleTags to anyone with `change_team_owner` on the guild. Accepted: these are the people who run the guild and already pick each team's owner; telling people apart is what they need the list for.
+
+
+## #2050 -- An expired invite link is removed after 14 days
+
+Shipped: `20261210140856_expired_invite_links_removed.sql`.
+
+- **A daily pg_cron job deletes invite links that expired more than 14 days ago** (Kat, 2026-12-06). Before, an expired link stayed in General settings forever. The job calls `remove_expired_invite_links()`, a plain SQL function granted to no app role, so nothing in the app can call it.
+- **No audit_log row for a removal**: nobody acted, and the link was already dead for 14 days. `team_invite_link_revoke()`, which an officer calls, still writes one.
+- **Resetting the link before day 14 keeps it**: a reset gives it a new expiry ahead, so the job's cutoff never matches.
+- **The officers' notice needs no new data.** Guild home's "Needs your attention" counts the team's link with `expires_at` in the past, a read that whoever has `edit_roster` already has. Site only, no Discord post (Kat, 2026-12-06).
+
+[Full discussion -> #2050](https://github.com/katogaming88/WGA-Raid-Hub/issues/2050).
+
+## #2118 -- The Sandbox gets fake loot this season
+
+Shipped: `20261210174724_sandbox_fake_loot.sql`.
+
+**By migration, as #2029 and #2031 were** (Kat, 2026-12-10). The Sandbox had wishlists but no loot, so Team home said "Items this season 0", My profile's Loot tab "Nothing received" and Loot priority "No priority lists saved". The raiders' video tour (#1697) records those pages.
+
+**Who gets loot.** Only the 20 fake raiders (realm `Sandbox`) and Kat's own Sandbox character, `Katorrí-Stormrage`, which the tour signs in as. The real testers on the Sandbox get none and are on no list.
+
+**What they get** (Kat, 2026-12-10: Heroic and Mythic, and more than BiS).
+- **Nights:** awarded at 9:45 PM Eastern on the Sandbox's raid nights from 2026-11-10 to 2026-12-08. Tuesdays are Heroic (`Hero` track) and Thursdays Mythic (`Myth`), as its schedule has them.
+- **BiS:** one to four of their own BiS picks that a boss drops (`item_bosses`), response `BiS`. Tier pieces (bought with tokens) and dungeon items on wishlists are left out.
+- **Other drops:** zero to two boss drops of their armor type from this season's raid that aren't on their wishlist, response `Upgrade` or `OS/M+`. `OS/M+` is the response the off-spec rule knows; `Offspec/Greed` matches no rule.
+- **Picked by hash:** a hash of name and item picks which items, how many and which night. The counts differ from raider to raider, so the loot fairness report has a spread.
+- **Priority lists, Heroic and Mythic:** every boss drop two or more of them still want on that track gets a list, ranked in an order a hash picks.
+  - A wish is any status but pass, as the priority generator lists them (fresh review on PR #2119).
+  - A received or worn copy counts as owned, as the generator counts it. Any copy takes a raider off the item's Heroic list; only a Mythic one takes them off the Mythic list. One gap: the generator treats a worn Mythic copy below 9/6 of a `drops_myth_top` item as Heroic, and this migration doesn't.
+  - A wish in two slots (a ring or trinket) counts once (CodeRabbit on PR #2119).
+  - **The lists read as out of date on the current site.** The order is a hash, not the generator's, since `generate_priority_order()` needs a signed-in officer. `check_priority_order_drift()` therefore flags most Sandbox lists, and Sandbox officers see the warning badge until they regenerate a list.
+
+**Safe anywhere.**
+- Only We Go Again's Sandbox, so nothing is added where there is none (the local seed, CI).
+- Loot is keyed `sandbox-fake:<character>:<item>` in `dedupe_key`.
+- `on conflict do nothing`, with no target, covers both of `priority_order`'s unique keys, so a second run adds nothing.
+- The Sandbox has no Warcraft Logs guild and no RCLootCouncil imports, so nothing overwrites it.
+
+Raid progression still shows 0/10, since kills come from Warcraft Logs. Taking the loot off later is another migration.
+
+[Full discussion -> #2118](https://github.com/katogaming88/WGA-Raid-Hub/issues/2118).
+
+## #1514 -- A team's Viserio connection: the key, member links and roster queue (part 1 of 3)
+
+Shipped: `20261210185200_viserio_link_tables.sql`.
+
+**Sending to Viserio, one way.** Teams that plan cooldowns in Viserio enter the roster and lineups twice. #1514 sends them from the Raid Hub through Viserio's API, with the team's own key. Nothing comes back the other way. The roster goes right away on every change (Kat, 2026-12-10). Lineups go only when an officer presses Send to Viserio. It's free for every team for now (Kat, 2026-12-10). It ships in three parts:
+1. This database part.
+2. The `viserio` Edge Function and the settings page.
+3. The Send to Viserio button.
+
+**The key is the group's secret** (Viserio's API terms). `team_viserio_keys` has every privilege revoked from the site's roles and RLS on with no rule. Only the service role reads or writes it. The Edge Function checks a key against Viserio (`GET /v1/groups`) before saving it, along with the group it belongs to. The site sees only the last four characters, through `team_viserio_settings()`.
+- The key itself is encrypted in Supabase Vault, not in the table (CodeRabbit on PR #2121). A database dump or a stray read of the table shows the Vault secret's id and the last four characters, never the key. Vault's encryption key is kept outside the database, and the cron jobs already keep their secrets there, so prod needs no new setting.
+- `save_team_viserio_key()` writes or replaces the secret and the row, and `team_viserio_api_key()` reads the key back (part 2a replaced it with `viserio_connection()`, which reads the key and its group together). Both are for the service role only. They have no `auth.uid()` to check: the Edge Function checks the caller's permission before it calls them.
+- Removing the row, or the team, removes the Vault secret (`delete_team_viserio_secret()` trigger).
+- The nightly backup holds the public schema, not Vault. After a restore the row can point at a secret that no longer exists, and `vault.update_secret` would then do nothing without an error. So saving checks the secret is there, and otherwise makes a new one, first removing any stray secret under the same name (the fresh-agent review).
+- A key for a different Viserio group drops the old group's member links, clears the queued member ids and resets the last send: the old ids mean nothing in the new group (the fresh-agent review).
+- Nothing is written to the audit log yet. `write_audit_log()` takes the person from `auth.uid()`, which the service role doesn't have, so part 2's Edge Function writes those rows when an officer adds or removes the key or fixes a match.
+
+**A new permission, `change_viserio_settings`,** on for Officers, like `change_discord_settings`. It covers adding or removing the key and fixing a wrong member match. Who may press Send to Viserio is part 3's call.
+
+**Member links keep only what the pairing needs.**
+- Each row holds Viserio's member id and name, and how it was matched: same character, picked by an officer, or added by us. No battletag.
+- Viserio asks that API data not be kept past 30 days unless fetched again. `fetched_at` is when Viserio last confirmed the member, and the daily `remove-stale-viserio-links` job (09:45 UTC) removes older links.
+- A Member removed outright leaves the queue holding their Viserio id, and the link's `fetched_at` with it. The same daily job clears that id, and the change stays queued (CodeRabbit on PR #2121).
+- The job clears links and queued ids past 29 days, not 30. It runs once a day, so a 30-day cutoff could keep something nearly 31 days.
+- A queued removal whose id was cleared can still reach Viserio. The queue keeps the removed Member's characters (`removed_characters`, name-realm), which is our own data and not covered by the limit. Part 2 fetches Viserio's roster again and finds them by character.
+- Removing the key removes every link and the queue (`on delete cascade`).
+- Boss lists and in/bench don't need links: Viserio takes a character's `name-realm` there. Only roster updates and removals need its member id.
+
+**"Right away" is a queue, not a call from the trigger.** `queue_viserio_roster_change()` runs on `team_members` (added, removed, archived, rank, role, person) and on `players` (name, spec, nickname, trial, archived, which Member). It queues the Member only for a team with a key, once per Member however many rows change in the same save. A character moved from one Member to another queues both (CodeRabbit on PR #2121). A Name's label (`names`) changing queues its Member too, since `team_member_name()` reads it first (the fresh-agent review).
+- The Edge Function empties the queue. Part 2 adds the call that wakes it after each change.
+- The delete trigger runs before the delete, so it can still read the link that goes with the Member and keep their Viserio id for the removal.
+- It hands the row back, since a before-delete trigger that returns nothing cancels the delete. The rls test caught that.
+
+## #1514 -- Sending the roster to Viserio (part 2a of 3)
+
+Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
+
+**"Right away" is a job every minute, not a call per change.** `send-viserio-roster` runs every minute, and it calls the function only while `viserio_roster_queue` holds anything. One save often changes several rows (a Member, their character, their Name), and the queue merges them into one row per Member. A trigger calling out on every row would send the same person several times, and a call that failed would need its own retry. A minute's wait is "right away" for a cooldown planner. The call carries the `optional_rsvp_reminders_secret` Vault value, as recruit-reminders does, so prod needs no new secret.
+
+**What the function sends.** `viserio_pending()` gives each queued Member as the function sends them. It is for the service role only, since the function checks the caller itself.
+- Name: their roster name (`team_member_name()`), cut to Viserio's 20 characters.
+- Rank: Officer for an Owner or Officer, Trial for a trial, otherwise Raider. It is sent only when Viserio's base rank differs, so a team that gave someone its own Viserio rank on the same base keeps it.
+- Main role, from the first character's spec.
+- Characters: the first is their main. Characters merge in Viserio, so any the team added in Viserio itself are left alone.
+- No battletag, per Viserio's terms.
+
+**Matching.** A Member with no link is matched to a Viserio member who has one of their characters and isn't paired with anyone else. Viserio's playerId is lower-case `name-realm`. Both sides drop spaces, apostrophes and dashes before comparing, since each writes realms differently. Accents are kept: Katorri and Katorrí are two different characters on one realm (Kat's test group has both kinds). A Member nobody matches is added, with an `Idempotency-Key` so a retried add can't make two. A Member removed outright is found by their link, or by a character they had (`removed_characters`), and taken off. A Member with no characters is skipped, since Viserio lists a member only once they have one.
+
+**Failures.**
+- A refused key, sharing switched off, a rate limit or Viserio being down stop that team's send. The reason goes in `last_error` and the queue waits for the next minute.
+- A character Viserio doesn't track is refused with a 400. The Member is named in `last_error` and leaves the queue, and their next change tries again. Otherwise one unknown character would retry every minute forever.
+- A row is taken off the queue only at the time it was queued, so a change made during the send stays queued.
+- A removal Viserio refuses stays queued, and the person is named in `last_error`. A member Viserio dropped between the roster read and the update is added again in the same send (CodeRabbit on PR #2122).
+- Viserio's `Retry-After` is kept in `team_viserio_keys.blocked_until`. Its terms warn that ignoring it gets the caller blocked. No send or officer action calls the group before then; the cron keeps waking, but skips the team (CodeRabbit on PR #2122).
+
+**One send per team at a time.** The every-minute job and an officer's action are separate function calls and can overlap. Without a claim, an older send could overwrite a newer name in Viserio after the newer send had already cleared the queue. `viserio_claim_send()` sets `team_viserio_keys.sending_until` five minutes ahead, only when no other send holds the team and no `Retry-After` is pending. Finishing frees it, and a send that dies frees itself after the five minutes. A call that finds the team held leaves the queue for the next minute. `viserio_connection()` reads the key and its group together, so a key saved mid-send can't be paired with the old group (CodeRabbit on PR #2122).
+- The claim has an id (`send_claim`), and only the send holding it records its outcome and frees it. A late finish can't free a newer send's hold.
+- Removing or replacing the key waits while a send holds the team ("A send to Viserio is running"), so no send outlives its key. Edge Functions stop within minutes, under the five-minute hold.
+- `viserio_finish_send()` and `viserio_block()` keep the later of two waits (`greatest`), so two 429s arriving together can't shorten one. Saving a key goes through `viserio_replace_key()`, which locks the team's row, refuses while a send holds it, then saves and queues every Member in that one step. A send can't claim the team between the check and the save. A send's three minutes are counted from just before it asks for the claim, so a slow answer only shortens them, and every Viserio call checks them, setup and the add after a 404 included (each call times out at 20 seconds). So it always ends inside its five-minute hold; whatever is left waits for the next minute (CodeRabbit's second follow-up on PR #2122).
+- A Viserio call with no answer (cut off at 20 seconds) makes the team wait two minutes. A cut-off write may still land in Viserio later, so it lands before the next send, which puts current data over it. Viserio documents no cancellation or ordering for writes, so waiting is the only guard on our side.
+  - Known limit, accepted (Kat, 2026-12-11): a cut-off write that Viserio holds for more than two minutes and then applies could overwrite a newer send's data for that Member. Viserio would show the stale entry until that Member's next roster change re-sends it. Reading the roster back after every send would rule it out, but that is a lot of code for a rare case with a small cost (CodeRabbit's fourth follow-up on PR #2122).
+- The database writes during a send (link refresh, links, queue) don't each re-check the claim. With the window counted from before the claim, a send's last Viserio call ends by about 3 min 20 s, more than a minute and a half before its 5-minute hold runs out, and those writes are single-row writes. A claim check on every write would be a lot of code for a case the timing already rules out (CodeRabbit's third follow-up on PR #2122, declined).
+- A failure never clears a wait Viserio asked for. A new key waits it out too. A 429 on a team's very first key can't be kept, since there is no row yet: the officer is told Viserio is busy, and nothing retries on its own (CodeRabbit's follow-up on PR #2122).
+
+**Archived Members are taken off too.** Archiving a Member archives their characters, and a Member with no link is found in Viserio by character. So `viserio_pending()` also gives the archived characters (`former_characters`), used only to find someone to remove and never sent (CodeRabbit on PR #2122).
+
+**The first send.** `viserio_queue_team()` queues every current Member when an officer saves the key, and the function sends them at once, so the officer sees the matches straight away.
+
+**Audit log.** The function writes "Viserio Key Added", "Viserio Key Removed" and "Viserio Match Changed" itself, with the caller's user id. `write_audit_log()` takes the actor from `auth.uid()`, which the service role doesn't have. No Viserio name goes in a row (CodeRabbit on PR #2122): audit rows outlive the key, and Viserio's terms want its data gone when access ends.
+
+**Officer actions read the key with the service role.** CodeRabbit asked for officer actions to read only what the caller could read. That would mean the key could never be used, since no site role may read it by design (Viserio's terms make it the group's secret). The function checks the officer first with `team_viserio_settings()` on their own token, then uses the key without ever returning it, the same as `discord-settings` keeps the bot token.
+
+**Fresh-agent review.**
+- A queued Viserio id that an officer has since paired with another Member is never used to update or remove that entry. The Member it left is queued again and matched or added on the same send.
+- One team's failure no longer stops the other teams' sends.
+- The Viserio group's GM is never sent a lower rank.
+- "Viserio Key Added" no longer stores the Viserio group's name.
+- A key whose Vault secret is gone (after a restore) now says "Save it again" instead of failing silently every minute.
+- `team_viserio_api_key()` is dropped, since nothing calls it now.
+
+**Not settled yet, to check with Phoenix's key before go-live.**
+- ~~Whether the key goes as `Bearer <key>` or bare~~: `Bearer` works, checked with Kat's test group's key on 2026-12-11.
+- Realms: Viserio writes Area 52 as `fxhp-area52` (seen on Kat's test group on 2026-12-11), and the Raid Hub holds both `Area 52` and `Area52`. Dropping spaces before comparing matches all three. Still open: whether an add or update that sends `Area 52` is accepted. That's a write, so it gets checked on the test group once the settings page exists.
+- Check that Viserio's `playerId` keeps a name's accents (`katorrí-stormrage`). Kat's test group has no accented character to see it on yet. 24 Raid Hub characters have one, Spoonsakimbö-Area 52 among them.
+
+
+## #1514 -- Send to Viserio on Boss Lineup (part 3 of 3)
+
+Shipped: `20261211151922_viserio_lineup_setups.sql`, with the `viserio` Edge Function's `lineup` action.
+
+**Where a lineup goes is the team's choice** (Kat, 2026-12-11: "some teams use Viserio's weekly resets, and others don't"). Viserio's API can't make a week plan (a reset), so a lineup always goes into the newest week plan the team has published there, as a setup. `team_viserio_keys.lineup_setups` says which:
+- `'night'` (the default): one setup per raid night, named like "Tue Dec 15 Heroic", for teams that make a new week plan every week.
+- `'difficulty'`: "WGA Raid Hub Heroic" and "WGA Raid Hub Mythic", for teams that keep one plan.
+- Either way the setup is found by name and overwritten on the next send. Only a setup a send made is overwritten: `viserio_lineup_setups` keeps their ids (CodeRabbit on PR #2126). If the team already has a setup under that name, the send is refused and asks them to rename it in Viserio. Each send confirms the row again (`fetched_at`), and the daily `remove-stale-viserio-links` job removes rows past 29 days, as for member links. A team that keeps one plan and sends less than monthly then sees that refusal once and renames the old setup. A key swapped to a different Viserio group leaves the old group's rows until the daily job clears them: harmless, because a send only looks up setup ids listed in the new group's own week plan, so an old group's id never matches. A week plan already holding 7 setups (Viserio's limit) is refused with a message instead of a call.
+- It lives on the key's row, so removing the key removes it, and replacing the key for the same team keeps it (the save is an upsert of named columns).
+- `set_viserio_lineup_setups()` changes it: `change_viserio_settings` or a site admin, and it writes an audit row. `team_viserio_settings()` now returns it.
+
+**Who may press Send to Viserio:** whoever may save the night's lineup (`edit_schedule`, as `set_raid_night_lineup()`), or a site admin. No new permission: sending is the same lineup they could save. `team_sends_lineups_to_viserio()` answers whether Boss Lineup shows the button. It returns false, not an error, for anyone else, so the page can ask. It says nothing about the key.
+
+**What is sent: the saved lineup only** (Kat, 2026-10-27). The function reads `raid_night_bosses` and `raid_night_lineups` for that night and half with the service role, after the caller check. A night never saved is refused. The button is disabled while the page has unsaved changes.
+- In/benched first, then each boss's list, as Viserio requires. Only players whose state differs are written, which keeps the calls (and Viserio's hourly budget) down.
+- A player is named by the character they play on the boss (an alt picked under #1580 included), in the spelling Viserio's roster uses (`charKey()`). The spec goes with them: a picked spec, else the alt's, else their roster spec.
+- Bosses are matched by name (accents, case and punctuation dropped). A skipped boss gets an empty list, so one dropped since the last send keeps no old players. A boss Viserio's setup doesn't have is listed back to the officer, and the rest still go.
+- Nothing else is kept from Viserio. The send writes the setup's id and an audit row ('Viserio Lineup Sent'). A refusal shows beside the button and never touches the saved lineup.
+- A 429, or a 503 with a Retry-After, sets the team's wait (`viserio_block()`), shared with the roster send. A lineup send doesn't take the roster's claim: the two write different things in Viserio.
+
+## #1485 -- Every character on a roster belongs to a Member
+
+Shipped: `20261212230652_unclaimed_characters_get_members.sql`.
+
+**Why.** The current site lets an officer add a character nobody has claimed (`players.team_member_id` null). Immolation built most of its roster that way, and the Sandbox's 20 fake raiders are made the same way. The new site is built around Members (#1355), and on its Roster such a character had no "..." menu, so nobody could claim, assign or remove it.
+
+**The shape.** `players.name_id` points at an unclaimed Member (a bare `names` row) carrying the character. The foreign key is on `(name_id, team_id)`, against a new `names (id, team_id)` unique key, so a character can only sit under a Member of its own team. `name_id` counts only while the character is unclaimed. Once `team_member_id` is set, the membership owns the character and `name_id` is cleared. Two checks hold the rule. `players_active_character_has_member`: an active character has a membership or a Member. `players_member_or_name`: never both. An archived character is exempt. When an unclaimed Member's last active character is archived, the Member is deleted (`players_archive_drops_member`; Kat, 2026-12-13, after the fresh-agent review found anyone could otherwise claim it and take the archived character's history). Re-adding the character makes a new Member, by the same name when it is free.
+
+**Decided with Kat (2026-10-07, 2026-12-12):**
+- Whoever claims or is assigned the Member gets its characters, archived ones included, so attendance and loot history come along (`names_hand_over_characters`).
+- A raider who claims the character itself (Battle.net import, or Claim on the current site) gets its Member too, which brings any other character under it. If they already hold a Member on that team, the old Member's other characters, archived ones too, are the same person's, so they go to that membership as well, and the emptied Member is deleted (`players_claim_takes_member`).
+- A Member carrying an active character can't be deleted (`names_keep_carrying_member`), and the new Roster hides Delete on it. The officer removes the character from the roster first. Deleting a whole team still cascades.
+- Converted now, not at the switch. The migration gives each of today's unclaimed active characters a Member (23 on production when the issue was filed, plus the Sandbox's 20). From then on `players_unclaimed_get_member` gives one to every unclaimed character as it is made, unlinked, re-added or moved to another team. The current site keeps making these until the switch, and that site never reads `names`.
+
+**The Member's name** is the character's first name. If another Member on the team already has it, the whole name-realm is used, then that with a number after it (`free_name_label`). Officers can rename it with Edit.
+
+**The trigger functions are security definer.** An officer adding a character on the current site has no write of their own on `names`, and a trigger function is never called directly. Execute is revoked from every site role.
+
+**CodeRabbit on PR #2136.**
+- A character put under a Member someone has already claimed is refused (the fresh-agent review: following it would skip the triggers that watch `team_member_id`), and so is a Member from another team, in words.
+- `add_signup_to_roster()` inserts with `on conflict do update`, and the checks run on the inserted row before the conflict is found. So an insert that meets a character already on the team makes no Member: it borrows that row's owner, or, when that row is archived with neither, is marked archived. The row being updated then keeps its owner or gets one Member on that update (the second fresh review found re-adding a removed unclaimed character made two).
+- Two characters added at once can pick the same name. The second waits on the first and then picks again, up to five tries.
+- Two claims by one raider at the same moment: the second waits on the first's Member, then takes the "already holds a Member" path.
+- `link_battlenet_roster_characters()`: an earlier character in the same import can bring a later one along with its Member. A later link that changes nothing now checks whether the character is already the caller's before reporting `claimed_by_someone_else`.
+- The trigger runs on every write to `players`, not only when the four columns it reads change.
+- Not changed: lock order between `claim_name()` and claiming a character. Two people claiming the same Member and its character at the same moment can't both win. Postgres picks the loser through deadlock detection, so that claim fails with a different message than "not available". Making the order match would mean `claim_character()` and the import locking the Member before the character, for a race that ends the same way either way.
+
+**Fresh-agent review on PR #2136.**
+- `recruit_trial_start()` compared `excluded.team_member_id` with the row it met. An insert with no membership now borrows that row's owner (above), so the comparison always matched and could bring back someone else's archived character. It now compares against the membership it meant to give. Every other `excluded.team_member_id` reader inserts with a membership.
+- `docs/backup-restore.md` and `docs/RLS.md` cover the new key and triggers.
+- Not done: audit rows for characters moved by a Member claim, or a Member deleted by a character claim.
+
+**CodeRabbit's second pass on PR #2136.**
+
+- A manual add and a signup add of the same new character at once could each make a Member, leaving one empty. The insert path now takes a transaction advisory lock on team plus character name before it looks for the row, so the second add waits and borrows the first's Member.
+- A single write that moved a character to another team and linked it there ran the claim handover against the old team's Member. That handover now runs only when the team stays the same. After a move, the old team's Member and its other characters are left as they were.
+- The signup re-add test now goes through `add_signup_to_roster()` as an officer.
+- Declined: lock order between removing a Member's last character and claiming that Member, and between removing one character and restoring another under the same Member. Each needs two people acting on the same unclaimed Member at the same instant. The worst case is one request failing with an error and nothing changed, and a retry works. Locking the Member first on restore would itself deadlock against the archive's foreign-key cascade.
+- Declined for now: an audit row for the Member deleted with its last character. `archive_player()`, the removal it rides on, writes no audit row either, and `write_audit_log()` needs a signed-in caller, which system cleanup does not have.
+
+**The local seed** needs no change: its six characters were all unclaimed, so each now gets its Member on `supabase db reset`.
+
+**Not done: a rule that stops anyone adding an unclaimed character.** The issue said "possibly". A character with no owner is now always under a Member, so the new Roster can always act on it.
+
+---
+
+## #1553 -- Wishlist marks are BiS, Sidegrade or Pass, and only BiS is ranked
+
+Shipped: `20261213100616_wishlist_bis_sidegrade_pass.sql`.
+
+**Decided by Kat on 2026-10-18** (the #1362 session), amending the 2026-09-14 BiS-or-Pass decision (#1032, #1033): "If people think they would use an item, they should mark it on their wishlist." Sidegrade is an info-only middle mark. Officers see it, and it never gets a priority number.
+
+- **Every 2nd Choice (`good`) and Catalyst Only (`catalyst`) mark became Sidegrade (`ok`)**, on roster wishlists and on signups' wishlists. The status checks now allow only `bis`, `ok` and `pass`. This replaces the 09-14 plan to delete those rows. The unique key covers item and slot whatever the mark, so no raider ended up with two rows to choose between.
+- **`generate_priority_order()` ranks only BiS marks.** The 0.90, 0.60 and 0.75 multipliers and the wishlist sort step are gone. Saved priority lists were not touched; an officer's next Suggest order follows the new rule.
+- **`build_rclc_export()` adds `<track>_sidegrade`** per item: the raiders who marked it Sidegrade and are not ranked on it on that track, by `Name-Realm`. An item with only Sidegrade raiders is listed too. The received-item rule matches the ranked list: a Mythic recipient drops off both tracks, a Heroic recipient off Heroic. `H`, `H_status`, `M` and `M_status` are unchanged, so an addon without the matching change still imports the string and ignores the new key. A Sidegrade mark still shows in `<track>_status` beside a rank saved before this change.
+- **`statusLabels` is `bis` and `ok`**, with the team's own names on top. A `good` label a team saved earlier is dropped.
+- **Merged before cutover, not at it** (Kat, 2026-12-13). The current site's wishlist, profile and label settings lost the 2nd Choice and Catalyst Only options in the same change, and its new-row default is now Sidegrade, so nothing there tries to save a mark the database refuses.
+
+[Full discussion -> #1553](https://github.com/katogaming88/WGA-Raid-Hub/issues/1553).
+
+---
+
+## #1554 -- Scores are stored out of 100
+
+Shipped: `20261213140623_scores_out_of_100.sql`.
+
+**Decided by Kat on 2026-10-18** (the #1362 session): "going forward, scores should be based on 100 instead of 10". An 84th-percentile parse is stored and shown as 84, not 8.4.
+
+- **Every `scoring` row's five scores were multiplied by 10**, which keeps their precision (8.44 became 84.4). **Except `performance_score` above 10**: the season-start seed from Warcraft Logs (`wcl-sync`'s `fetchSeasonPerf`, from both sites) always wrote the raw percent there, so those rows were already out of 100. Production had 9, all in MID2. A real out-of-10 score is never above 10, so the rule can't misread one. A seeded percent of 10 or less would be scaled by mistake; production had none.
+- **`commit_attendance_scores()`** writes the attendance share times 100, capped at 100, to one decimal (it was times 10 to two).
+- **`wcl-sync`** stores the Warcraft Logs percent average to one decimal (`calcScore()`), no longer divided by 10.
+- **`generate_priority_order()`**: its multipliers are ratios, so `weighted_total` scales with the scores. Its two roundings went from one decimal to whole numbers, the same precision, so every order comes out as before. The 9 seeded rows above all belong to archived raiders, whom Suggest order never ranks. The fresh-agent review ran all 334 item and track orders on production data with the old function and the new one: the same raider at every position, each total 10 times the old one.
+- **The sheet import** (`scripts/import/tables/scoring.js`, #320) still reads the sheet's out-of-10 scores as they are. It was a one-time import, so it is left as it is with a note.
+- **The new app** reads the stored value with no conversion, and its Scoring tab's colors moved to 70 and 50.
+- **Merged before the switch** (Kat, 2026-12-13). The current site still reads and writes scores out of 10 and was left as it is: it shows them 10 times too big, and its Scoring tab refuses a typed score over 10. Nobody uses it officially.
+
+[Full discussion -> #1554](https://github.com/katogaming88/WGA-Raid-Hub/issues/1554).
+
+---
+
+## #1986 -- Medical Leave becomes Extended Leave
+
+Shipped: `20261213154455_medical_leave_becomes_extended.sql`.
+
+**Decided by Kat on 2026-12-01.** The two marks counted the same, and since #1860 the new app offers only Extended Leave: a raider says why they are away in their own words.
+
+- **Every Medical Leave night became Extended Leave** (production had 8, all on Phoenix). No attendance percentage changes.
+- **Saved shares for Medical Leave were deleted**, so an older set in the history reads without it. Both status checks refuse it, `set_team_attendance_shares()` asks for seven marks, and a new team is seeded with seven.
+- **`attendance_skip_when_off` is turned off for the rewrite** and back on in the same transaction. It drops writes for a team with attendance turned off, which would have left that team's old nights behind and failed the new check.
+- **Merged before the switch** (Kat, 2026-12-13). The current site still offers Medical Leave and was left as it is; choosing it there is refused. Nobody uses it officially.
+
+[Full discussion -> #1986](https://github.com/katogaming88/WGA-Raid-Hub/issues/1986).
+
+---
+
+## #2021 -- Team feature switches in the new app
+
+Shipped: `20261213171421_team_feature_switches.sql`.
+
+**Decided by Kat on 2026-12-13.** The new app keeps five team switches, read from the same `team_settings.config.features` keys the current site saves, so Immolation's choices carry over unchanged: Loot, Attendance, Bench and lineups (`bench`), Received item requests (`requests`) and M+ (`mplus`, now M+ groups and exclusion requests). Priority, BiS, Scoring and Fairness are not separate switches there: the Loot switch and Settings > Loot's loot system cover them. Their keys are kept as saved.
+
+- **One system, not two.** `teams.attendance_and_loot` (#2001) is dropped. We Go Forever, the one team with it off, got `loot` and `attendance` off in `config.features`, and `skip_attendance_when_off()` reads the Attendance switch instead.
+- **A move still goes through.** The trigger used to drop every change to a switched-off team's rows, including an approved main swap or `add_signup_to_roster()` moving a raider's old nights to their new character. That was safe while only We Go Forever, with no nights, had it off (the #2019 review). Immolation has 371 old nights and Attendance off, so an update that changes only `player_id` now goes through.
+- **Immolation's attendance writes are now dropped** by the database, not just hidden on the current site. Its last night is 2026-10-20 and the switch has been off since, so nothing it records changes.
+- **BoE sales is a guild page**, so its switch is the guild's: `guilds.boe_sales`, default on, saved by `set_guild_boe_sales()` for `edit_boe_settings`. The current site's per-team `boe` key is left as it is.
+
+[Full discussion -> #2021](https://github.com/katogaming88/WGA-Raid-Hub/issues/2021).
+
+---
+
+## #1335 -- Crafted items belong to the expansion, not a season
+
+Shipped: `20261213181529_crafted_items_per_expansion.sql`.
+
+**Why.** #1166 linked crafted items to a season in `item_seasons`, the way it links M+ dungeon items. Crafted gear stays the same for the whole expansion, so that list would have to be re-loaded and re-linked every season.
+
+- **`seasons.expansion`** names the expansion a season belongs to (Midnight for MID1 to MID3). It is null for a season a test makes; the migration that adds a real season sets it.
+- **`items.expansion`** names a crafted item's expansion. A check holds that every crafted item has one and no other item does.
+- **A crafted item is in season for every season of its expansion.** The new app works that out when it reads the catalog. `item_seasons` keeps the dungeon items, which do change each season.
+- **The 97 crafted items on production** (all linked to MID2) took Midnight, and their `item_seasons` rows were deleted. They are now offered in MID3 too, with no new load.
+- **`scripts/dungeon-items-sql.js`**: a crafted list sets the season's expansion on new items and links no season. A season with no expansion stops the run. New crafted items in a later season are added the same way.
+
+[Full discussion -> #1335](https://github.com/katogaming88/WGA-Raid-Hub/issues/1335).

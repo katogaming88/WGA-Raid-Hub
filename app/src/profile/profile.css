@@ -111,6 +111,8 @@
   flex-direction: column;
   gap: 18px;
   min-width: 0;
+  /* The gear card stacks by this column's width, not the screen's (#1907). */
+  container-type: inline-size;
 }
 
 .profile-side {
@@ -381,6 +383,17 @@
   color: var(--text-muted);
 }
 
+.wishlist-block {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.wishlist-status {
+  margin: 0;
+  color: var(--text-muted);
+}
+
 .wishlist-summary .num {
   color: var(--text);
   font-weight: 650;
@@ -479,7 +492,9 @@
   grid-column: 1 / -1;
 }
 
-@media (max-width: 760px) {
+/* Two columns need about 760px: the fixed slot, level and track widths
+   above plus room for an item name, twice. */
+@container (max-width: 760px) {
   .gear-columns {
     grid-template-columns: 1fr;
   }
@@ -562,6 +577,7 @@
 }
 
 .wishlist-slot {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -588,7 +604,11 @@
   color: var(--text-muted);
 }
 
+/* One grid for the slot's rows, so the Crafted and M+ tags (#2045) start in
+   one column after the longest name, centered on the name's line. */
 .wishlist-items {
+  display: grid;
+  grid-template-columns: minmax(0, max-content) auto 1fr;
   margin: 0;
   padding: 0;
   border-top: 1px solid var(--border);
@@ -596,23 +616,119 @@
 }
 
 .wishlist-item {
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 0 var(--space-3);
+  padding: 6px 0;
+}
+
+.wishlist-item-name > .item-link {
+  grid-column: 1;
+  grid-row: 1;
+}
+
+.wishlist-item .source-tag {
+  grid-column: 2;
+  grid-row: 1;
+  justify-self: start;
+  margin-left: 0;
+}
+
+.wishlist-item .item-stats {
+  grid-column: 1 / 3;
+  grid-row: 2;
+}
+
+.wishlist-item-end {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
+  justify-content: flex-end;
   gap: var(--space-1) var(--space-3);
-  padding: 6px 0;
+  grid-column: 3;
+  grid-row: 1 / span 2;
+}
+
+.wishlist-item > :not(.wishlist-item-name, .wishlist-item-end) {
+  grid-column: 1 / -1;
+}
+
+/* Too narrow for a tag column (a phone; .wishlist-slot is the container):
+   the row flows as before, the tag right after the name and centered on its
+   line. */
+@container (max-width: 560px) {
+  .wishlist-items {
+    display: block;
+  }
+
+  .wishlist-item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+  }
+
+  .wishlist-item .wishlist-item-name {
+    display: block;
+    min-width: 0;
+  }
+
+  .wishlist-item .source-tag {
+    display: inline-block;
+    margin-left: var(--space-2);
+    vertical-align: middle;
+  }
+
+  .wishlist-item-end {
+    margin-left: auto;
+  }
 }
 
 .wishlist-item + .wishlist-item {
   border-top: 1px solid var(--border);
 }
 
+/* The name, its tag and its stats are the row's own grid items. */
 .wishlist-item-name {
-  min-width: 0;
+  display: contents;
   color: var(--epic);
   font-weight: 500;
   overflow-wrap: anywhere;
+}
+
+/* Each item's sim gains (#1443), pushed right, before the mark buttons. */
+.wishlist-gains {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 0 var(--space-3);
+  margin-left: auto;
+  font-size: var(--text-sm);
+}
+
+/* One spec's icon and gains (#1916), kept together on a line. */
+.wishlist-gain-spec {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.wishlist-gain-spec .sim-spec-icon,
+.wishlist-gain-spec .sim-spec-name {
+  margin-right: 0;
+}
+
+.wishlist-gain abbr {
+  color: var(--text-muted);
+  text-decoration: none;
+}
+
+.wishlist-gain.is-down,
+.wishlist-gain.is-stale,
+.wishlist-gain.is-other {
+  color: var(--text-muted);
 }
 
 .source-tag {
@@ -755,4 +871,19 @@
 
 .report-item {
   font-weight: 600;
+}
+
+/* My profile's switch between the roster character and the one signed up
+   with for next season (#1609), as Boss Groups picks a raid. */
+.profile-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.profile-switch .button.is-chosen {
+  border-color: var(--brand);
+  background: var(--brand-soft);
+  color: var(--text);
 }

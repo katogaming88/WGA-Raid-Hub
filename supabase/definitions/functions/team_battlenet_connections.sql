@@ -10,9 +10,8 @@ CREATE OR REPLACE FUNCTION public.team_battlenet_connections(p_team_id integer)
 AS $function$
 begin
   if not (
-    coalesce(public.my_team_role(p_team_id) = any (array['officer', 'team_leader']), false)
+    public.has_team_permission(p_team_id, 'edit_roster')
     or public.is_site_admin()
-    or public.is_guild_officer()
   ) then
     raise exception 'Not authorized';
   end if;

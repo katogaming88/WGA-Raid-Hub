@@ -94,10 +94,30 @@ describe('next raid', () => {
 describe('team progress', () => {
   const raid = {
     name: 'Halls of the Fallen Choir',
+    isMiniRaid: false,
     wclZoneId: 1,
-    bosses: [{ name: 'Warden of Ash', mythicDate: '2026-04-02' }, { name: 'Choirmaster' }, { name: 'Hollow King' }]
+    bosses: [
+      { name: 'Warden of Ash', wclEncounterId: 101 },
+      { name: 'Choirmaster', wclEncounterId: 102 },
+      { name: 'Hollow King', wclEncounterId: 103 }
+    ]
+  };
+  const mythicKill = {
+    encounter_id: 1,
+    mythic_date: '2026-04-02',
+    mythic_pulls: 12,
+    mythic_best_pct: null,
+    mythic_report_code: null,
+    mythic_fight_id: null,
+    heroic_date: '2026-03-10',
+    heroic_pulls: 4,
+    heroic_best_pct: null,
+    heroic_report_code: null,
+    heroic_fight_id: null,
+    raid_encounters: { name: 'Warden of Ash', wcl_encounter_id: 101, raid_zones: { wcl_zone_id: 1 } }
   };
   const heroicKill = {
+    encounter_id: 3,
     mythic_date: null,
     mythic_pulls: null,
     mythic_best_pct: null,
@@ -108,11 +128,11 @@ describe('team progress', () => {
     heroic_best_pct: null,
     heroic_report_code: null,
     heroic_fight_id: null,
-    raid_encounters: { name: 'Choirmaster', wcl_encounter_id: null, raid_zones: { wcl_zone_id: 1 } }
+    raid_encounters: { name: 'Choirmaster', wcl_encounter_id: 102, raid_zones: { wcl_zone_id: 1 } }
   };
 
   it('counts a Mythic kill as a Heroic one too', () => {
-    expect(teamProgress([raid], [heroicKill])).toEqual({
+    expect(teamProgress([raid], [mythicKill, heroicKill])).toEqual({
       text: '2/3 Heroic, 1/3 Mythic',
       pips: [
         { name: 'Warden of Ash', kill: 'mythic' },
@@ -123,7 +143,12 @@ describe('team progress', () => {
   });
 
   it('follows the first full raid, not a mini-raid listed before it', () => {
-    const mini = { name: 'Side Wing', isMiniRaid: true, bosses: [{ name: 'Gatekeeper' }] };
+    const mini = {
+      name: 'Side Wing',
+      isMiniRaid: true,
+      wclZoneId: 2,
+      bosses: [{ name: 'Gatekeeper', wclEncounterId: 201 }]
+    };
     expect(teamProgress([mini, raid], [])?.pips).toHaveLength(3);
   });
 
@@ -134,8 +159,8 @@ describe('team progress', () => {
 
 describe('team cards', () => {
   const teams = [
-    { id: 1, key: 'phoenix', name: 'Phoenix' },
-    { id: 4, key: 'wrathless', name: 'Wrathless' }
+    { id: 1, key: 'phoenix', name: 'Phoenix', game: 'retail' as const },
+    { id: 4, key: 'wrathless', name: 'Wrathless', game: 'retail' as const }
   ];
   const data: TeamData = {
     settings: [
@@ -164,6 +189,26 @@ describe('team cards', () => {
       ['Wrathless', true, false, null, 1]
     ]);
     expect(cards[1]?.schedule).toBe('No raid nights set');
+    expect(cards[1]?.progress).toBeNull();
+  });
+
+  it('shows no progress on a team that is not retail (#2049), and keeps it on a retail one', () => {
+    const wholeRaid = {
+      name: 'Hall',
+      isMiniRaid: false,
+      wclZoneId: 1,
+      bosses: [{ name: 'Warden of Ash', wclEncounterId: 101 }]
+    };
+    const withRaid: TeamData = {
+      ...data,
+      settings: [
+        { team_id: 1, logs: null, raids: [wholeRaid] },
+        { team_id: 4, logs: null, raids: [wholeRaid] }
+      ]
+    };
+    const both = [teams[0]!, { ...teams[1]!, game: 'forever' as const }];
+    const cards = teamCards(both, withRaid, new Set(), new Date(2026, 4, 13));
+    expect(cards[0]?.progress?.text).toBe('0/1 Heroic');
     expect(cards[1]?.progress).toBeNull();
   });
 });
@@ -203,15 +248,15 @@ describe('guild officers', () => {
 
 describe('needs your attention', () => {
   const teams = [
-    { id: 1, key: 'phoenix', name: 'Phoenix' },
-    { id: 2, key: 'hellfire', name: 'Hellfire Rollers' }
+    { id: 1, key: 'phoenix', name: 'Phoenix', game: 'retail' as const },
+    { id: 2, key: 'hellfire', name: 'Hellfire Rollers', game: 'retail' as const }
   ];
 
   it('lists only what is waiting, with the teams it waits on', () => {
     const rows = attentionRows(
       [
-        { team_id: 1, reviews: 3, signups: 0, boe: 1 },
-        { team_id: 2, reviews: 1, signups: 0, boe: 0 }
+        { team_id: 1, reviews: 3, signups: 0, boe: 1, invite: 0 },
+        { team_id: 2, reviews: 1, signups: 0, boe: 0, invite: 0 }
       ],
       teams
     );
@@ -229,7 +274,18 @@ describe('needs your attention', () => {
     ]);
   });
 
+  it('lists an expired invite link (#2050)', () => {
+    expect(attentionRows([{ team_id: 2, reviews: 0, signups: 0, boe: 0, invite: 1 }], teams)).toEqual([
+      {
+        kind: 'invite',
+        label: 'Invite link expired',
+        total: 1,
+        teams: [{ key: 'hellfire', name: 'Hellfire Rollers', count: 1 }]
+      }
+    ]);
+  });
+
   it('is empty when nothing is waiting', () => {
-    expect(attentionRows([{ team_id: 1, reviews: 0, signups: 0, boe: 0 }], teams)).toEqual([]);
+    expect(attentionRows([{ team_id: 1, reviews: 0, signups: 0, boe: 0, invite: 0 }], teams)).toEqual([]);
   });
 });

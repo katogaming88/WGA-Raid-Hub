@@ -16,7 +16,6 @@ const player = (id: number, nameRealm: string, klass: string, spec: string, role
     nickname: null,
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: klass, spec, role }
   }) satisfies PlayerRow;
@@ -86,6 +85,27 @@ describe('slotsOf', () => {
   });
 });
 
+describe('a Heroic into Mythic night (#1688)', () => {
+  it('counts each half of a boss as its own pull, planned and played apart', () => {
+    const data = {
+      nightBosses: [
+        { raid_date: '2026-08-05', encounter_id: 10, plan: 'heroic', position: 1, skipped: false },
+        { raid_date: '2026-08-05', encounter_id: 10, plan: 'mythic', position: 1, skipped: false }
+      ],
+      planned: [
+        { raid_date: '2026-08-05', encounter_id: 10, plan: 'heroic', player_id: 1 },
+        { raid_date: '2026-08-05', encounter_id: 10, plan: 'mythic', player_id: 2 }
+      ],
+      played: [{ raid_date: '2026-08-05', encounter_id: 10, plan: 'mythic', player_id: 2 }],
+      kills: [{ raid_date: '2026-08-05', encounter_id: 10 }]
+    };
+    // The Heroic half had nobody recorded on a logged night, so it wasn't pulled.
+    expect(slotsOf(data, TODAY).map((s) => [s.bossId, [...s.planned], [...(s.played ?? [])], s.killed])).toEqual([
+      [10, [2], [2], true]
+    ]);
+  });
+});
+
 describe('raiderLineups', () => {
   const raiders = raiderLineups(slotsOf(DATA, TODAY), GROUPS, new Map([[2, 20]]));
   const of = (id: number) => raiders.find((r) => r.playerId === id)!;
@@ -120,6 +140,14 @@ describe('raiderLineups', () => {
     expect(solo[0]!.neverIn).toEqual([10, 20]);
     // With no log at all, Aug 7's boss 20 counts from its plan too: six pulls.
     expect(solo[0]!.longestSitOut).toBe(6);
+  });
+
+  it('lists the bosses they sat out, most slots first', () => {
+    expect(of(2).satOutOn).toEqual([
+      { bossId: 10, count: 2 },
+      { bossId: 20, count: 1 }
+    ]);
+    expect(of(3).satOutOn).toEqual([{ bossId: 10, count: 1 }]);
   });
 
   it('gives each role’s sit-out spread', () => {
@@ -270,5 +298,23 @@ describe('Boss lineups page', () => {
   it('says so when the season has no lineups yet', async () => {
     renderApp('/g/wga/t/phoenix/officer/reports/boss-lineups', handlers({ ...TABLES, raid_night_bosses: [] }));
     expect(await screen.findByText(/No boss lineups planned for Midnight Season 2 yet/)).toBeInTheDocument();
+  });
+});
+
+describe('Bench fairness page, with boss lineups (#1247)', () => {
+  const BENCH = '/g/wga/t/phoenix/officer/reports/bench-fairness';
+
+  it('counts boss slots sat out, and the bosses they sat most, in place of nights benched', async () => {
+    renderApp(BENCH, handlers({ ...TABLES, attendance: [] }));
+    const melee = await screen.findByRole('region', { name: 'Melee' });
+    const zuggz = within(melee).getByText('Zuggz').closest('li')!;
+    expect(zuggz).toHaveTextContent('Boss slots sat out: 3 (of 5, mostly Imperator Averzian, Vorasius)');
+    expect(screen.queryByText(/nights benched/i, { selector: '.fairness-legend' })).toBeNull();
+  });
+
+  it('falls back to nights benched until boss lineups are planned', async () => {
+    renderApp(BENCH, handlers({ ...TABLES, attendance: [], raid_night_bosses: [] }));
+    const melee = await screen.findByRole('region', { name: 'Melee' });
+    expect(within(melee).getByText('Zuggz').closest('li')).toHaveTextContent('Nights benched');
   });
 });

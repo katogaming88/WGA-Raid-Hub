@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useLocation } from 'react-router';
 import { useAccess } from '../auth/access';
 import { BATTLENET, useSession } from '../auth/session';
 import { Dialog } from '../components/Dialog';
@@ -13,16 +14,18 @@ import {
   savedAlts,
   type AccountCharacter,
   type CharactersAnswer,
+  type ForeverAccountCharacter,
   type PickerRow
 } from './characters';
 import { CharacterIcon } from './CharacterIcon';
 import { refusalStatus, useBattlenetCharacters } from './useCharacters';
 import './characters.css';
 
-// Choose alts (#942 step 5b). Opens from the profile's "Choose alts", and once
-// on its own when the person comes back from connecting Battle.net (or from
-// the Battle.net trip "Choose alts" makes for a fresh token). Computer-only
-// (Kat, 2026-09-15), so it never opens on a phone or tablet.
+// Import your characters (#942 step 5b; "Choose alts" until #1466). Opens from
+// the profile's "Import characters" and the signup's, and once on its own when
+// the person comes back from connecting Battle.net (or from the Battle.net
+// trip the import makes for a fresh token). Computer-only (Kat, 2026-09-15),
+// so it never opens on a phone or tablet.
 
 const AltsPickerContext = createContext<(() => void) | null>(null);
 
@@ -32,7 +35,12 @@ export const useOpenAltsPicker = () => useContext(AltsPickerContext);
 export function AltsPickerProvider({ children }: { children: ReactNode }) {
   const { user, openAltsOnReturn, clearOpenAltsOnReturn } = useSession();
   const touch = useTouchScreen();
-  const [open, setOpen] = useState(() => openAltsOnReturn && !!user?.hasBattlenet && !!user.hasDiscord && !touch);
+  // The join page has its own Member and character steps (#1753), so coming
+  // back from Battle.net there must not cover them with this window.
+  const onJoinPage = useLocation().pathname.startsWith('/join/');
+  const [open, setOpen] = useState(
+    () => openAltsOnReturn && !!user?.hasBattlenet && !!user.hasDiscord && !touch && !onJoinPage
+  );
 
   // Only once: a later remount (another guild's pages) does not open it again.
   useEffect(() => {
@@ -68,9 +76,10 @@ function AltsPicker({ onClose }: { onClose: () => void }) {
 
   if (!user?.hasBattlenet) {
     return (
-      <Dialog title="Choose your alts" onClose={onClose} busy={leaving}>
+      <Dialog title="Import your characters" onClose={onClose} busy={leaving}>
         <p>
-          Your alts come from your Battle.net account. Connect Battle.net first, and the list opens when you’re back.
+          Your characters come from your Battle.net account. Connect Battle.net first, and the list opens when you’re
+          back.
         </p>
         <div className="dialog-actions">
           <button type="button" className="button" onClick={onClose} disabled={leaving}>
@@ -86,7 +95,7 @@ function AltsPicker({ onClose }: { onClose: () => void }) {
 
   if (!battlenetToken) {
     return (
-      <Dialog title="Choose your alts" onClose={onClose} busy={leaving}>
+      <Dialog title="Import your characters" onClose={onClose} busy={leaving}>
         <p>
           Battle.net needs to confirm it’s you before WGA Raid Hub can read your characters. You’ll come straight back
           here.
@@ -134,6 +143,7 @@ function PickerList({
   const save = useBattlenetCharacters();
   const [answer, setAnswer] = useState<CharactersAnswer | null>(null);
   const [picked, setPicked] = useState<Set<number>>(new Set());
+  const [pickedForever, setPickedForever] = useState<Set<number>>(new Set());
   const saveButton = useRef<HTMLButtonElement>(null);
   const started = useRef(false);
 
@@ -145,11 +155,12 @@ function PickerList({
   const load = useCallback(
     () =>
       read(
-        { token },
+        { token, forever: true },
         {
           onSuccess: (result) => {
             setAnswer(result);
             setPicked(savedAlts(pickerRows(result, new Map())));
+            setPickedForever(new Set(result.forever.filter((c) => c.saved).map((c) => c.blizzard_id)));
           }
         }
       ),
@@ -166,10 +177,15 @@ function PickerList({
 
   const onSave = () =>
     save.mutate(
-      { token, save: [...picked] },
+      // Forever picks only when a Forever list was shown: with none (no Forever
+      // characters, or Blizzard failed to list them), an empty pick would clear
+      // the saved ones (fresh-agent review of #2010). Left out, they are kept.
+      answer && answer.forever.length > 0
+        ? { token, save: [...picked], forever: true, saveForever: [...pickedForever] }
+        : { token, save: [...picked] },
       {
         onSuccess: () => {
-          announce('success', picked.size ? 'Alts saved.' : 'Alts cleared.');
+          announce('success', 'Characters saved.');
           onClose();
         }
       }
@@ -242,9 +258,24 @@ function PickerList({
             </table>
           </div>
         )}
+        {answer.forever.length > 0 && (
+          <ForeverTable
+            characters={answer.forever}
+            picked={pickedForever}
+            disabled={busy}
+            onChange={(id, alt) =>
+              setPickedForever((current) => {
+                const next = new Set(current);
+                if (alt) next.add(id);
+                else next.delete(id);
+                return next;
+              })
+            }
+          />
+        )}
         {save.isError && (
           <p className="picker-error" role="alert">
-            Could not save your alts: {save.error.message}
+            Could not save your characters: {save.error.message}
           </p>
         )}
       </>
@@ -252,14 +283,18 @@ function PickerList({
   }
 
   return (
-    <Dialog title="Choose your alts" onClose={onClose} busy={busy} wide initialFocus={saveButton}>
-      <p className="picker-intro">From your Battle.net account. Pick the characters you want listed under your name.</p>
+    <Dialog title="Import your characters" onClose={onClose} busy={busy} wide initialFocus={saveButton}>
+      <p className="picker-intro">
+        From your Battle.net account. Characters on a roster as yours are saved for you; choose which others to list as
+        your alts.
+      </p>
       {body}
       <div className="picker-footer">
         <span className="text-muted picker-count" aria-live="polite">
-          {answer && rows.length > 0 && (
+          {answer && rows.length + answer.forever.length > 0 && (
             <>
-              <span className="num">{picked.size}</span> {picked.size === 1 ? 'alt' : 'alts'} selected
+              <span className="num">{picked.size + pickedForever.size}</span>{' '}
+              {picked.size + pickedForever.size === 1 ? 'alt' : 'alts'} selected
             </>
           )}
         </span>
@@ -272,9 +307,9 @@ function PickerList({
             type="button"
             className="button button-primary"
             onClick={onSave}
-            disabled={busy || !answer || rows.length === 0}
+            disabled={busy || !answer || rows.length + answer.forever.length === 0}
           >
-            {save.isPending ? 'Saving…' : 'Save alts'}
+            {save.isPending ? 'Saving…' : 'Save characters'}
           </button>
         </span>
       </div>
@@ -370,26 +405,7 @@ function PickerTableRow({
           <span className="visually-hidden">Not on a roster</span>
         </td>
         <td>
-          <div className="picker-choice" role="group" aria-label={`Show ${character.name} as`}>
-            <button
-              type="button"
-              className="picker-choice-option picker-choice-alt"
-              aria-pressed={alt}
-              disabled={disabled}
-              onClick={() => onChange(true)}
-            >
-              Alt
-            </button>
-            <button
-              type="button"
-              className="picker-choice-option"
-              aria-pressed={!alt}
-              disabled={disabled}
-              onClick={() => onChange(false)}
-            >
-              Skip
-            </button>
-          </div>
+          <AltChoice label={character.name} alt={alt} disabled={disabled} onChange={onChange} />
         </td>
       </tr>
     );
@@ -415,5 +431,111 @@ function PickerTableRow({
       </td>
       <td className="picker-note">{note}</td>
     </tr>
+  );
+}
+
+function AltChoice({
+  label,
+  alt,
+  disabled,
+  onChange
+}: {
+  label: string;
+  alt: boolean;
+  disabled: boolean;
+  onChange: (alt: boolean) => void;
+}) {
+  return (
+    <div className="picker-choice" role="group" aria-label={`Show ${label} as`}>
+      <button
+        type="button"
+        className="picker-choice-option picker-choice-alt"
+        aria-pressed={alt}
+        disabled={disabled}
+        onClick={() => onChange(true)}
+      >
+        Alt
+      </button>
+      <button
+        type="button"
+        className="picker-choice-option"
+        aria-pressed={!alt}
+        disabled={disabled}
+        onClick={() => onChange(false)}
+      >
+        Skip
+      </button>
+    </div>
+  );
+}
+
+// WoW: Forever characters (#2000), every level, under their own heading so
+// none is taken for a retail one. Blizzard shares no spec or gear for them, and
+// none is on a roster yet (#2001), so the level stands in for the item level.
+function ForeverTable({
+  characters,
+  picked,
+  disabled,
+  onChange
+}: {
+  characters: ForeverAccountCharacter[];
+  picked: Set<number>;
+  disabled: boolean;
+  onChange: (id: number, alt: boolean) => void;
+}) {
+  return (
+    <>
+      <p className="picker-found picker-forever-found text-muted">
+        <span className="num">{characters.length}</span> WoW: Forever{' '}
+        {characters.length === 1 ? 'character' : 'characters'}
+      </p>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="picker-table-wrap" tabIndex={0} role="region" aria-label="Your WoW: Forever characters">
+        <table className="picker-table">
+          <thead>
+            <tr>
+              <th scope="col">Character</th>
+              <th scope="col" className="col-num">
+                Level
+              </th>
+              <th scope="col">Show as</th>
+            </tr>
+          </thead>
+          <tbody>
+            {characters.map((c) => {
+              const fullName = `${c.name} ${c.surname}`;
+              return (
+                <tr key={c.blizzard_id}>
+                  <th scope="row" className="picker-character">
+                    <CharacterIcon className={c.class_name} spec={null} />
+                    <span className="character-text">
+                      <span
+                        className="character-name"
+                        style={{ color: c.class_name ? classColor(c.class_name) : undefined }}
+                      >
+                        {fullName}
+                      </span>
+                      <span className="character-sub">
+                        <span className="character-forever">WoW: Forever</span>
+                        {c.ruleset && ` · ${c.ruleset}`}
+                      </span>
+                    </span>
+                  </th>
+                  <td className="col-num num">{c.level}</td>
+                  <td>
+                    <AltChoice
+                      label={fullName}
+                      alt={picked.has(c.blizzard_id)}
+                      disabled={disabled}
+                      onChange={(alt) => onChange(c.blizzard_id, alt)}
+                    />
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }

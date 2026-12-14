@@ -75,7 +75,7 @@
 
 .roster-table thead th {
   height: 34px;
-  padding: 0 var(--space-3);
+  padding: 0 10px;
   border-bottom: 1px solid var(--border);
   color: var(--text-dim);
   font-size: var(--text-xs);
@@ -111,8 +111,9 @@
 
 .roster-table tbody tr:not(.role-row) > * {
   height: 34px;
-  /* 12px, so an officer's two extra columns still fit beside the summary. */
-  padding: 0 var(--space-3);
+  /* 10px, so an officer's two extra columns and the row's two buttons still
+     fit beside the summary at 1280px (#1971). */
+  padding: 0 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
   white-space: nowrap;
@@ -120,6 +121,10 @@
 
 .roster-table tbody tr:not(.role-row) > .col-num {
   text-align: right;
+}
+
+.roster-table tbody tr:not(.role-row) > .col-check {
+  text-align: center;
 }
 
 .roster-table tbody tr:not(.role-row):hover > * {
@@ -145,6 +150,64 @@
 
 /* A name that opens a profile keeps its class color and gets an underline, so
    it reads as a link without relying on color. */
+/* "2 alts" after a raider's name, officers only: a button that shows or
+   hides just that raider's alts (#2079). */
+.alt-count {
+  margin-left: var(--space-2);
+  color: var(--brand);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+button.alt-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+button.alt-count:hover {
+  text-decoration: underline;
+}
+
+/* An alt under its raider (#942 step 5b): indented, with an elbow from the
+   raider above, and its icon spaced and level with the name as on a raider's
+   row (#2051). The row rules above set every cell's padding, so these name
+   the table too. */
+.roster-table tbody tr.alt-row > * {
+  padding-block: 4px;
+  background: color-mix(in srgb, var(--raised) 45%, var(--panel));
+}
+
+.roster-table tbody tr.alt-row > .raider-cell {
+  position: relative;
+  padding-left: 30px;
+}
+
+.roster-table tbody tr.alt-row > .raider-cell::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 14px;
+  width: 9px;
+  height: 50%;
+  border-bottom: 1px solid var(--border-strong);
+  border-left: 1px solid var(--border-strong);
+  border-bottom-left-radius: 4px;
+}
+
+.alt-row .character-icon {
+  margin-right: var(--space-2);
+  vertical-align: -5px;
+}
+
+.alt-row .raider-name {
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
 a.raider-name {
   text-decoration: underline;
   text-decoration-color: var(--border-strong);
@@ -308,15 +371,48 @@ a.raider-name:hover {
   }
 }
 
-/* A row's Name actions (#1355): Claim on a bare row, officer actions on a
-   claimed or bare one, inline in the status cell rather than a separate
-   section. */
+/* A row's Name actions (#1355): the "..." menu ends the status line, after the
+   gear where there is one, so the menus line up down the column (#1971). Its
+   parts sit in that line directly, so a failed save can drop below it. */
 .name-actions {
-  display: flex;
+  display: contents;
+}
+
+/* The "..." menu and, for officers, the cog at the row's right end, each in
+   its own column on every row (#2046). The cog is always the rightmost
+   button; each slot keeps its width on a row without that button, so nothing
+   moves. The two buttons touch; each has room around its own icon. */
+.row-actions {
+  display: grid;
+  grid-template-columns: minmax(var(--row-button-width), auto);
   align-items: center;
+  margin-left: auto;
+  --row-button-width: 32px;
+}
+
+.row-actions[data-officer] {
+  grid-template-columns: minmax(var(--row-button-width), auto) minmax(var(--row-button-width), auto);
+}
+
+.row-actions .name-actions {
+  grid-column: 1;
+  justify-self: end;
+}
+
+.row-actions .settings-row-button {
+  grid-column: 2;
+}
+
+.status-line:has(.form-error) {
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-1);
+}
+
+/* No width of its own, so a long message never widens the column. */
+.status-line .form-error {
+  width: 0;
+  min-width: 100%;
+  margin: 0;
+  white-space: normal;
 }
 
 .unclaimed-row .raider-name {
@@ -337,6 +433,35 @@ a.raider-name:hover {
   margin-bottom: 0;
 }
 
+/* Assign's list of people who joined with no Member (#1355): one per line,
+   the whole line a target for the radio. */
+.assign-options {
+  border: 0;
+  padding: 0;
+}
+
+.assign-option {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
+/* A member with no Member of their own makes one (#1355). Spaced like Needs a
+   look: .card carries no padding of its own. */
+.own-name-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+}
+
+.own-name-card p,
+.own-name-card .create-name-form {
+  margin: 0;
+}
+
 .archive-reason-form .field {
   margin-bottom: var(--space-2);
 }
@@ -350,13 +475,19 @@ a.raider-name:hover {
   white-space: nowrap;
 }
 
-.settings-row-button {
-  margin-left: auto;
+/* Archived rows run several lines (reason, detail, not welcome back), so
+   they get room above and below; the roster's one-line rows have none. */
+.roster-table.archived-table tbody tr:not(.role-row) > * {
+  padding-top: var(--space-3);
+  padding-bottom: var(--space-3);
 }
 
-/* Archived tab (#1360 part 3): the reason tag, then the officer's words. */
-.archived-why {
+/* Archived tab (#1360 part 3): the reason tag, then the officer's words,
+   which wrap (#1500: a why-not runs long) rather than widen the table. */
+.roster-table tbody tr > td.archived-why {
+  min-width: 16rem;
   max-width: 28rem;
+  white-space: normal;
 }
 
 .archived-detail {
@@ -365,8 +496,48 @@ a.raider-name:hover {
   color: var(--text-muted);
 }
 
-/* Accounts under a member's name (#1360 part 4): the real logos, lit when
-   connected, grey with "Not linked" when not. */
+/* Not welcome back (#1500): the one red tag, then the why-not. */
+.not-welcome {
+  display: block;
+  margin-top: var(--space-2);
+}
+
+/* Doubled class: profile.css also styles .status-tag and can load after this. */
+.status-tag.not-welcome-tag {
+  border-color: var(--bad);
+  color: var(--bad);
+}
+
+/* The remove box's Welcome back? Yes/No, native radios on one line. */
+.welcome-back-field {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.welcome-back-field legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.welcome-back-field label {
+  cursor: pointer;
+}
+
+/* Officers: the watch-closely note under a raider let back in (#1500). */
+.watch-note {
+  display: block;
+  margin-top: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--warn);
+}
+
+/* Accounts under a member's name (#1360 part 4): the real logos, lit with the
+   account's name when connected (#1484), grey with "Not linked" when not. */
 .accounts-line {
   display: flex;
   flex-wrap: wrap;
@@ -383,11 +554,17 @@ a.raider-name:hover {
   gap: var(--space-1);
 }
 
-.account-battlenet.linked {
+/* A connected account's name reads in the line's own text color; only the
+   logo carries the brand color, which is too faint for small text (#1484). */
+.account.linked {
+  color: var(--text-muted);
+}
+
+.account-battlenet.linked svg {
   color: #148eff;
 }
 
-.account-discord.linked {
+.account-discord.linked svg {
   color: #5865f2;
 }
 
@@ -409,4 +586,68 @@ a.raider-name:hover {
 
 .quick-claim svg {
   color: #148eff;
+}
+
+/* Projected Roster (#1342): how each signup reads, and the officer ticks. */
+.signup-tag {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 7px;
+  margin-left: var(--space-2);
+  border-radius: var(--radius-sm);
+  border: 1px solid currentColor;
+  font-size: var(--text-xs);
+  font-weight: 600;
+  vertical-align: middle;
+}
+
+.signup-tag-new {
+  color: var(--good);
+}
+
+.signup-tag-swap {
+  color: var(--brand);
+}
+
+.roster-table .col-check {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.roster-table .col-check input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+}
+
+.roster-table .col-actions {
+  text-align: right;
+  width: 1%;
+}
+
+/* The guild-wide not-welcome-back list under the Archived tab (#1500). */
+.guild-not-welcome {
+  margin-top: var(--space-6);
+}
+
+.guild-not-welcome h3 {
+  margin: 0 0 var(--space-1);
+}
+
+/* Re-add, with Mark not welcome back under it (#1500). */
+.archived-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-2);
+  white-space: nowrap;
+}
+
+.archived-locked {
+  display: block;
+  white-space: normal;
+  text-align: right;
+  max-width: 12rem;
+  font-size: var(--text-xs);
 }

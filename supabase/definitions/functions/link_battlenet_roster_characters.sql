@@ -73,6 +73,11 @@ begin
     update players set team_member_id = v_member_id
      where id = v_row.id and team_member_id is null;
 
+    if not found then
+      -- An earlier character in this import may have brought this one along
+      -- with its Member (#1485): it is the caller's now, not someone else's.
+      perform 1 from players p where p.id = v_row.id and p.team_member_id = v_member_id;
+    end if;
     outcome := case when found then 'linked' else 'claimed_by_someone_else' end;
     return next;
   end loop;

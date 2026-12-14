@@ -19,7 +19,7 @@ Officer-only annotations on a roster slot (#925): the private officer note, and 
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| player_officer_notes_archived_reason_check | CHECK | CHECK (((archived_reason IS NULL) OR (archived_reason = ANY (ARRAY['schedule_conflict'::text, 'performance'::text, 'drama'::text, 'moved_guilds'::text, 'switching_mains'::text, 'other'::text])))) |
+| player_officer_notes_archived_reason_check | CHECK | CHECK (((archived_reason IS NULL) OR (archived_reason = ANY (ARRAY['schedule_conflict'::text, 'performance'::text, 'drama'::text, 'moved_guilds'::text, 'switching_mains'::text, 'other'::text, 'no_signup'::text])))) |
 | player_officer_notes_player_id_fkey | FOREIGN KEY | FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE |
 | player_officer_notes_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
 | player_officer_notes_pkey | PRIMARY KEY | PRIMARY KEY (player_id) |
@@ -76,10 +76,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.teams" {
   integer id
@@ -88,6 +88,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 ```
 

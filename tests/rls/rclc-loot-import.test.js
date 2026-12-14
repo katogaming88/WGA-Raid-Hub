@@ -11,7 +11,15 @@
 // tests/rls/promotion.test.js uses, since writes never commit across
 // separate pool connections here.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn as withSharedTxn, seedPlayer, OFFICER_T1, TEAM_LEADER_T1, RAIDER_T1 } from './helpers.js';
+import {
+  pool,
+  withTxn as withSharedTxn,
+  seedPlayer,
+  OFFICER_T1,
+  OFFICER_T2,
+  TEAM_LEADER_T1,
+  RAIDER_T1
+} from './helpers.js';
 
 // Seeded rows this file leans on (supabase/seed.sql): item 1 is
 // 'Seed Test Staff' (wow_item_id 100001). The player the rows name is the
@@ -38,11 +46,20 @@ function row(overrides) {
 // (authenticated), then restores postgres. The character the rows name is
 // minted first, as postgres, so the import resolves it by name.
 async function withTxn(fn) {
-  return withSharedTxn(async ({ q, asUser }) => {
+  return withSharedTxn(async ({ q, asUser, asAnon }) => {
     await seedPlayer(q, { teamId: 1, nameRealm: IMPORT_PLAYER_NAME });
-    return fn(q, asUser);
+    return fn(q, asUser, asAnon);
   });
 }
+
+// A boss on the raid boss list, for an unknown item that is still raid gear.
+const RAID_BOSS = 'Nek’zali the Soulcoiler';
+const seedBoss = async (q) => {
+  await q(`insert into public.raid_zones (id, wcl_zone_id, name, season, sort_index)
+           values (9300, 99300, 'Import Test Raid', 'MID2', 0)`);
+  await q(`insert into public.raid_encounters (id, zone_id, wcl_encounter_id, name, sort_index)
+           values (9301, 9300, 3901, 'Nek''zali the Soulcoiler', 0)`);
+};
 
 const importAs = (asRole, uid, rows) =>
   asRole(uid, 'select public.import_rclc_loot(1, $1, $2::jsonb) as result', ['MID1', JSON.stringify(rows)]);
@@ -221,10 +238,11 @@ describe('import_rclc_loot general behavior', () => {
     });
   });
 
-  it('counts an unresolvable item without failing the row', async () => {
+  it('counts an unresolvable item from a raid boss without failing the row', async () => {
     await withTxn(async (q, asRole) => {
+      await seedBoss(q);
       const res = await importAs(asRole, OFFICER_T1, [
-        row({ id: 'unresolved-1', itemID: 999999999, itemName: 'Not A Real Item' })
+        row({ id: 'unresolved-1', itemID: 999999999, itemName: 'Not A Real Item', boss: RAID_BOSS })
       ]);
       expect(res.rows[0].result.inserted).toBe(1);
       expect(res.rows[0].result.unresolved_item).toBe(1);
@@ -243,9 +261,177 @@ describe('import_rclc_loot general behavior', () => {
     });
   });
 
+  it('files each award under the season of its own date, and leaves out one from before the first season (#1579)', async () => {
+    await withTxn(async (q, asRole) => {
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'season-old', date: '2025/12/01', player: 'Lastexpansion-Illidan' }),
+        row({ id: 'season-1', date: '2026/06/22' }),
+        row({ id: 'season-2', date: '2026/09/01' })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 2, skipped_before_seasons: 1 });
+      expect(result.skipped).toEqual([
+        {
+          item: 'Seed Test Staff',
+          boss: 'Some Boss',
+          player: 'Lastexpansion-Illidan',
+          date: '2025-12-01',
+          reason: 'before_seasons'
+        }
+      ]);
+      const seasons = await q(
+        `select rclc_id, season from public.rclc_loot where rclc_id like 'season-%' order by rclc_id`
+      );
+      expect(seasons.rows).toEqual([
+        { rclc_id: 'season-1', season: 'MID1' },
+        { rclc_id: 'season-2', season: 'MID2' }
+      ]);
+      // A row left out never makes a placeholder character.
+      const stub = await q(`select 1 from public.players where name_realm = 'Lastexpansion-Illidan'`);
+      expect(stub.rows).toHaveLength(0);
+    });
+  });
+
+  it('files an award whose date cannot be read under the season the page passed', async () => {
+    await withTxn(async (q, asRole) => {
+      // Unreadable, and empty, which the current site sends for an entry with no date.
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'no-date', date: 'yesterday' }),
+        row({ id: 'empty-date', date: '', time: '22:30:00' })
+      ]);
+      expect(res.rows[0].result).toMatchObject({ inserted: 2, skipped_before_seasons: 0 });
+      const season = await q(
+        `select rclc_id, season from public.rclc_loot where rclc_id in ('no-date', 'empty-date') order by rclc_id`
+      );
+      expect(season.rows).toEqual([
+        { rclc_id: 'empty-date', season: 'MID1' },
+        { rclc_id: 'no-date', season: 'MID1' }
+      ]);
+    });
+  });
+
+  it('leaves out an unknown item from a boss off the raid list, and keeps a known item from anywhere (#1579)', async () => {
+    await withTxn(async (q, asRole) => {
+      await seedBoss(q);
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'toy', itemID: 999999991, itemName: 'Cosmic Ritual Stone', boss: 'Scourgelord Tyrannus' }),
+        row({ id: 'no-boss', itemID: 999999992, itemName: 'Plans: Blood Knight’s Impetus', boss: '' }),
+        row({ id: 'new-boss-item', itemID: 999999993, itemName: 'Not Loaded Yet', boss: RAID_BOSS }),
+        row({ id: 'known-item', boss: 'Scourgelord Tyrannus' })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 2, skipped_not_raid_gear: 2, unresolved_item: 1 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
+        ['Cosmic Ritual Stone', 'not_raid_gear'],
+        ['Plans: Blood Knight’s Impetus', 'not_raid_gear']
+      ]);
+      const kept = await q(`select rclc_id from public.rclc_loot where rclc_id in ('new-boss-item', 'known-item')`);
+      expect(kept.rows).toHaveLength(2);
+    });
+  });
+
+  it('keeps two real copies of one item to one raider, and skips both when another client sends them again', async () => {
+    await withTxn(async (q, asRole) => {
+      // The disenchanter's two drops from one kill, a minute apart.
+      const first = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'de-1', time: '22:00:00', response: 'Disenchant' }),
+        row({ id: 'de-2', time: '22:01:00', response: 'Disenchant' })
+      ]);
+      expect(first.rows[0].result).toMatchObject({ inserted: 2, skipped_duplicate: 0 });
+      // The same two from another officer's client: other ids, same awards.
+      const again = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'other-de-1', time: '22:00:00', response: 'Disenchant' }),
+        row({ id: 'other-de-2', time: '22:01:00', response: 'Disenchant' })
+      ]);
+      expect(again.rows[0].result).toMatchObject({ inserted: 0, skipped_duplicate: 2 });
+      // A third copy, which neither award on file stands for, comes in.
+      const third = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'other-de-1', time: '22:00:00' }),
+        row({ id: 'other-de-2', time: '22:01:00' }),
+        row({ id: 'other-de-3', time: '22:02:00' })
+      ]);
+      expect(third.rows[0].result).toMatchObject({ inserted: 1, skipped_duplicate: 2 });
+    });
+  });
+
+  it('matches a boss on its letters and digits, so RCLootCouncil’s spelling finds the list’s', async () => {
+    await withTxn(async (q, asRole) => {
+      await q(`insert into public.raid_zones (id, wcl_zone_id, name, season, sort_index)
+               values (9310, 99310, 'Comma Raid', 'MID1', 0)`);
+      await q(`insert into public.raid_encounters (id, zone_id, wcl_encounter_id, name, sort_index)
+               values (9311, 9310, 3911, 'Chimaerus, the Undreamt God', 0)`);
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'comma-boss', itemID: 999999994, itemName: 'Not Loaded Yet', boss: 'Chimaerus the Undreamt God' })
+      ]);
+      expect(res.rows[0].result).toMatchObject({ inserted: 1, skipped_not_raid_gear: 0, unresolved_item: 1 });
+    });
+  });
+
+  it('writes each award’s own season on its audit log entry', async () => {
+    await withTxn(async (q, asRole) => {
+      await importAs(asRole, OFFICER_T1, [
+        row({ id: 'audit-1', date: '2026/06/22', itemName: 'Audit One' }),
+        row({ id: 'audit-2', date: '2026/09/01', itemName: 'Audit Two' })
+      ]);
+      const audit = await q(
+        `select detail->>'summary' as summary, detail->>'season' as season from public.audit_log
+          where team_id = 1 and action = 'Loot Imported (RCLC)' and detail->>'summary' like '%Audit%'
+          order by detail->>'summary'`
+      );
+      expect(audit.rows).toEqual([
+        { summary: 'Hero - Audit One', season: 'MID1' },
+        { summary: 'Hero - Audit Two', season: 'MID2' }
+      ]);
+    });
+  });
+
+  it('leaves out an award already on file under another id or none, by character, item and time (#1579)', async () => {
+    await withTxn(async (q, asRole) => {
+      // The first history import's copy: no RCLootCouncil id.
+      await q(
+        `insert into public.rclc_loot (team_id, player_id, item_id, season, awarded_at)
+         select 1, p.id, i.id, 'MID1', ('2026-06-22 22:00'::timestamp at time zone 'America/New_York')
+           from public.players p, public.items i
+          where p.team_id = 1 and p.name_realm = $1 and i.wow_item_id = $2`,
+        [IMPORT_PLAYER_NAME, SEED_ITEM_WOW_ID]
+      );
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'other-client', time: '22:03:00' }),
+        row({ id: 'later-drop', time: '22:10:00' })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 1, skipped_duplicate: 1 });
+      expect(result.skipped).toEqual([
+        {
+          item: 'Seed Test Staff',
+          boss: 'Some Boss',
+          player: IMPORT_PLAYER_NAME,
+          date: '2026-06-22',
+          reason: 'already_on_file'
+        }
+      ]);
+      const ids = await q(`select rclc_id from public.rclc_loot where rclc_id in ('other-client', 'later-drop')`);
+      expect(ids.rows.map((r) => r.rclc_id)).toEqual(['later-drop']);
+    });
+  });
+
   it('rejects a raider (not officer/team leader)', async () => {
     await withTxn(async (q, asRole) => {
       await expect(importAs(asRole, RAIDER_T1, [row({ id: 'raider-blocked' })])).rejects.toThrow(/not authorized/i);
+    });
+  });
+
+  it('refuses another team’s officer and a signed-out caller, and saves neither', async () => {
+    await withTxn(async (q, asRole, asAnon) => {
+      await expect(importAs(asRole, OFFICER_T2, [row({ id: 'other-team' })])).rejects.toThrow(/not authorized/i);
+      await expect(
+        asAnon('select public.import_rclc_loot(1, $1, $2::jsonb) as result', [
+          'MID1',
+          JSON.stringify([row({ id: 'signed-out' })])
+        ])
+      ).rejects.toThrow(/permission denied/i);
+      const saved = await q(`select rclc_id from public.rclc_loot where rclc_id in ('other-team', 'signed-out')`);
+      expect(saved.rows).toEqual([]);
     });
   });
 
@@ -253,6 +439,68 @@ describe('import_rclc_loot general behavior', () => {
     await withTxn(async (q, asRole) => {
       const res = await importAs(asRole, TEAM_LEADER_T1, [row({ id: 'leader-ok' })]);
       expect(res.rows[0].result.inserted).toBe(1);
+    });
+  });
+});
+
+// #2008: an entry that can't be read is left out on its own, and the rest of
+// the upload still goes in.
+describe('import_rclc_loot unreadable entries (#2008)', () => {
+  // An itemString with the given bonus count (its 14th part) and bonus ids.
+  const itemString = (count, ...bonus) =>
+    ['item', SEED_ITEM_WOW_ID, 0, 0, 0, 0, 0, 0, 0, 80, 0, 0, 3, count, ...bonus].join(':');
+
+  it('leaves out an itemID too big for an integer, and adds the rest', async () => {
+    await withTxn(async (q, asRole) => {
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'huge-id', itemID: '99999999999', itemName: 'Broken' }),
+        row({ id: 'endless-id', itemID: '9'.repeat(140000), itemName: 'Endless' }),
+        // A full-width digit is no item id: found by its name, as any other.
+        row({ id: 'wide-id', itemID: '１00001', time: '23:00:00' }),
+        row({ id: 'fine-1' })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 2, skipped_unreadable: 2, skipped_duplicate: 0 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
+        ['Broken', 'unreadable'],
+        ['Endless', 'unreadable']
+      ]);
+      const kept = await q(`select rclc_id from public.rclc_loot where rclc_id in ('huge-id', 'fine-1')`);
+      expect(kept.rows).toEqual([{ rclc_id: 'fine-1' }]);
+    });
+  });
+
+  it('leaves out a bonus count that is not a whole number or too big, and reads the odd but readable ones', async () => {
+    await withTxn(async (q, asRole) => {
+      const res = await importAs(asRole, OFFICER_T1, [
+        row({ id: 'word-count', itemName: 'Word count', itemString: itemString('x', 12841) }),
+        row({ id: 'huge-count', itemName: 'Huge count', itemString: itemString('99999999999', 12841) }),
+        // A full-width digit, and more digits than numeric takes (fresh-agent review).
+        row({ id: 'wide-count', itemName: 'Wide count', itemString: itemString('１', 12841) }),
+        row({ id: 'endless-count', itemName: 'Endless count', itemString: itemString('9'.repeat(140000), 12841) }),
+        // A count far past the parts that follow, and a bonus id too big for
+        // an integer: read, the track from the instance or the other bonus id.
+        row({ id: 'long-count', itemString: itemString(2147483647, 12841) }),
+        row({ id: 'huge-bonus', itemString: itemString(2, '99999999999', 12849) }),
+        // A full-width bonus id is no track id either: ignored.
+        row({ id: 'wide-bonus', itemString: itemString(2, '１', 12849) })
+      ]);
+      const result = res.rows[0].result;
+      expect(result).toMatchObject({ inserted: 3, skipped_unreadable: 4 });
+      expect(result.skipped.map((s) => [s.item, s.reason])).toEqual([
+        ['Word count', 'unreadable'],
+        ['Huge count', 'unreadable'],
+        ['Wide count', 'unreadable'],
+        ['Endless count', 'unreadable']
+      ]);
+      const kept = await q(
+        `select rclc_id, track from public.rclc_loot where rclc_id in ('long-count', 'huge-bonus', 'wide-bonus') order by rclc_id`
+      );
+      expect(kept.rows).toEqual([
+        { rclc_id: 'huge-bonus', track: 'Myth' },
+        { rclc_id: 'long-count', track: 'Hero' },
+        { rclc_id: 'wide-bonus', track: 'Myth' }
+      ]);
     });
   });
 });

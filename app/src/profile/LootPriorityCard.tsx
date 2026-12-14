@@ -4,7 +4,7 @@ import { ItemLink } from '../components/ItemLink';
 import { bothQueries } from '../data/query';
 import { latestSelfReceivedUpdate, lootPriority, sourceTag, type PriorityRow, type Standing } from './lootPriority';
 import { MarkReceivedButton } from './ProfileForms';
-import { wishlistSummary } from './wishlist';
+import { wishlistProgress, wishlistSummary } from './wishlist';
 import { timeAgoLabel, type LootRow, type SeasonWindow } from './profile';
 import {
   useCatalog,
@@ -14,7 +14,9 @@ import {
   useSelfReceived,
   useTierTokens,
   useWishlist,
-  type ProfilePlayer
+  useWishlistOf,
+  type ProfilePlayer,
+  type WishlistOwner
 } from './useProfile';
 
 // A read that may be switched off (nothing to ask yet) counts as an empty
@@ -191,14 +193,20 @@ function PriorityTable({
 export function WishlistSummaryCard({
   player,
   season,
+  owner,
   seasonOf
 }: {
   player: ProfilePlayer;
   season: UseQueryResult<SeasonWindow>;
+  // A signup's picks in place of the character's (#1609).
+  owner?: WishlistOwner;
   seasonOf?: { reads: UseQueryResult<unknown>; code: string | null; name: string | null };
 }) {
   const reads = bothQueries(
-    bothQueries(bothQueries(season, useWishlist(player.id)), bothQueries(useCatalog(), useRaidZones())),
+    bothQueries(
+      bothQueries(season, useWishlistOf(owner ?? { playerId: player.id })),
+      bothQueries(useCatalog(), useRaidZones())
+    ),
     // The Overview has nothing more to wait for.
     seasonOf ? seasonOf.reads : season
   );
@@ -212,17 +220,28 @@ export function WishlistSummaryCard({
           const code = seasonOf ? seasonOf.code : s.code;
           const name = seasonOf ? seasonOf.name : s.name;
           const summary = wishlistSummary(w, c, z, code);
+          const progress = wishlistProgress(w, c, z, code);
           return (
-            <p className="wishlist-summary">
-              {code && <>{name}: </>}
-              <span className="num wishlist-bis">{summary.bis}</span> of {summary.total} slots have a BiS pick
-              {summary.pass > 0 && (
-                <>
-                  , <span className="num wishlist-pass">{summary.pass}</span> passed
-                </>
-              )}
-              .
-            </p>
+            <div className="wishlist-block">
+              <p className="wishlist-summary">
+                {code && <>{name}: </>}
+                <span className="num wishlist-bis">{summary.bis}</span> of {summary.total} slots have a BiS pick
+                {summary.pass > 0 && (
+                  <>
+                    , <span className="num wishlist-pass">{summary.pass}</span> passed
+                  </>
+                )}
+                .
+              </p>
+              {/* Where it stands, the officers' report read for this raider (#1344). */}
+              <p className="wishlist-status">
+                {progress.state === 'not-started'
+                  ? 'Not started: pick a BiS item or a Pass for each slot.'
+                  : progress.state === 'done'
+                    ? 'Done: every slot has a BiS pick or a Pass.'
+                    : `Partly done: ${progress.done} of ${progress.total} slots, counting Passes.`}
+              </p>
+            </div>
           );
         }}
       </DataState>

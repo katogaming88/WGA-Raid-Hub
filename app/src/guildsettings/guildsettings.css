@@ -1,0 +1,193 @@
+/* Guild settings (#1644). */
+
+.guildsettings-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.guildsettings-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.guildsettings-row {
+  padding: var(--space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+/* An archived team is kept, greyed out. Muted text rather than a fade, so it
+   stays readable. */
+.guildsettings-row[data-archived='true'] .guildsettings-name {
+  color: var(--text-muted);
+}
+
+.guildsettings-team {
+  min-width: 200px;
+  flex: 1;
+}
+
+.guildsettings-name {
+  font-weight: 600;
+}
+
+.guildsettings-switch {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* The Members directory (#1650, #2083): names in columns under each guild
+   rank, one column on a phone. */
+.members-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.members-count {
+  flex: 1 1 100%;
+  margin: 0;
+}
+
+.members-controls .field {
+  margin: 0;
+  flex: 1 1 160px;
+  min-width: 0;
+}
+
+.members-group-title {
+  font-size: var(--text-md);
+  font-weight: 600;
+  margin: var(--space-4) 0 var(--space-1);
+}
+
+.members-dir {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: var(--space-2);
+}
+
+/* A box per person (Kat 2026-12-10), in the same columns. */
+.members-dir > li {
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+}
+
+.members-person {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* The settings icon sits at the right of the box. */
+.members-person .menu {
+  margin-left: auto;
+  margin-right: calc(-1 * var(--space-2));
+}
+
+.members-empty {
+  margin: var(--space-2) 0 0;
+}
+
+.members-ownership {
+  margin-top: var(--space-4);
+}
+
+/* The rank permissions grid (#1652). Fits a phone without sideways scrolling:
+   the label column takes what the four rank columns leave. */
+.rank-grid {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.rank-grid th,
+.rank-grid td {
+  border-bottom: 1px solid var(--border);
+}
+
+.rank-grid thead th {
+  text-align: left;
+  color: var(--text-muted);
+  font-weight: 500;
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+}
+
+.rank-grid thead .rank-grid-col {
+  width: 96px;
+  padding-right: 0;
+  text-align: center;
+}
+
+.rank-grid-group {
+  padding: var(--space-3) 0 var(--space-1);
+  text-align: left;
+  font-weight: 600;
+}
+
+.rank-grid-row {
+  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  text-align: left;
+  font-weight: 400;
+}
+
+.rank-grid-hint {
+  display: block;
+}
+
+.rank-grid-cell {
+  text-align: center;
+}
+
+.rank-grid-check {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+}
+
+.rank-grid-check:has(input:disabled) {
+  cursor: default;
+}
+
+.rank-grid-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.rank-grid-status {
+  margin-right: auto;
+}
+
+@media (max-width: 600px) {
+  .rank-grid thead .rank-grid-col {
+    width: 52px;
+  }
+}
+
+/* #2082, #2083: the line under a member's name. */
+.members-detail {
+  display: block;
+  font-size: var(--text-sm);
+}

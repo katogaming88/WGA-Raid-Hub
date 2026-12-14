@@ -1,3 +1,4 @@
+import type { Ability } from '../auth/access';
 import type { IconName } from '../components/Icon';
 
 // `end`: current only on its exact address. Home needs it, since every team
@@ -7,7 +8,7 @@ import type { IconName } from '../components/Icon';
 // `pages`: the item is a group that opens to show these links (the Officer menu, #869).
 // `tabs`: the page is one of several reports shown as tabs on one page; the
 // item stays current on any of them.
-export type NavPage = { label: string; to: string; danger?: boolean; tabs?: NavPage[] };
+export type NavPage = { label: string; to: string; danger?: boolean; tabs?: NavPage[]; count?: number };
 export type NavItem = {
   label: string;
   icon: IconName;
@@ -15,7 +16,11 @@ export type NavItem = {
   end?: boolean;
   mark?: boolean;
   live?: number;
+  // A count behind a group, shown while it is shut (Recruiting's waiting).
+  count?: number;
   pages?: NavPage[];
+  // Links always shown indented under the item, which stays a link itself.
+  under?: NavPage[];
 };
 export type NavGroup = { heading: string; items: NavItem[] };
 
@@ -25,25 +30,91 @@ export type NavGroup = { heading: string; items: NavItem[] };
 // officer tools sit under /officer/ (#1100).
 export function navGroups(
   base: { team: string; guild: string },
-  show: { officer: boolean; siteAdmin?: boolean; newsUnread?: boolean; liveCount?: number; council?: boolean }
+  show: {
+    // What the signed-in person's rank may do here (#1649): the Officer menu
+    // keeps only the pages its rank has the permission for.
+    can: (ability: Ability) => boolean;
+    guildSettings?: boolean;
+    // Left out on the preview for anyone limited to the test team (#1676).
+    hideBoe?: boolean;
+    siteAdmin?: boolean;
+    newsUnread?: boolean;
+    liveCount?: number;
+    council?: boolean;
+    // Recruits waiting on officers (#1549), on the Recruits page and its group.
+    recruitsWaiting?: number;
+    // Attendance items needing an officer's look (#1846), on Manage and its group.
+    attendanceWaiting?: number;
+    // Main swap requests waiting on officers (#1908), on Roster.
+    swapsWaiting?: number;
+    // Someone with no team and no guild rank here (#1546): the apply pages
+    // are all the guild offers them, so the rest of the menu is left out.
+    visitor?: boolean;
+    // The person has sent an application (#1547): My applications, under You.
+    applied?: boolean;
+    // The person is a recruiter in this guild (#1550): My recruits, under You.
+    recruiter?: boolean;
+    // Their people waiting on officers, the count beside it.
+    myRecruitsWaiting?: number;
+    // A page the team switched off (#2021), by its path below the team: left
+    // out with its tabs.
+    pageOff?: (path: string) => boolean;
+    // A WoW: Forever team plans no boss lineup (#2052).
+    forever?: boolean;
+  }
 ): NavGroup[] {
+  // Default lineup sits under Calendar (#2052, #2093) for whoever may see it.
+  const underCalendar =
+    show.can('viewGroups') && !show.forever
+      ? [{ label: 'Default lineup', to: `${base.team}/officer/groups` }]
+      : undefined;
   const groups: NavGroup[] = [
     {
       heading: 'Guild',
       items: [
         { label: 'Guild home', icon: 'home', to: base.guild, end: true },
-        { label: 'BoE sales', icon: 'coin', to: `${base.guild}/boe` },
+        // The public apply pages (#1546); the label may become "Apply" (Kat's call).
+        { label: 'Join us', icon: 'user', to: `${base.guild}/apply` },
+        ...(show.hideBoe ? [] : [{ label: 'BoE sales', icon: 'coin' as const, to: `${base.guild}/boe` }]),
         { label: 'Streams', icon: 'tv', to: `${base.guild}/streams`, live: show.liveCount ?? 0 },
-        { label: 'Guild officers', icon: 'shield', to: `${base.guild}/officers` }
+        { label: 'Guild officers', icon: 'shield', to: `${base.guild}/officers` },
+        // For guild officers only (#1644). Each tab of it has its own address.
+        ...(show.guildSettings
+          ? [{ label: 'Guild settings', icon: 'gear' as const, to: `${base.guild}/settings` }]
+          : [])
       ]
     },
-    { heading: 'You', items: [{ label: 'My profile', icon: 'user', to: `${base.team}/me` }] },
+    {
+      heading: 'You',
+      items: [
+        { label: 'My profile', icon: 'user', to: `${base.team}/me` },
+        ...(show.applied
+          ? [{ label: 'My applications', icon: 'list' as const, to: `${base.guild}/applications` }]
+          : []),
+        ...(show.recruiter
+          ? [
+              {
+                label: 'My recruits',
+                icon: 'user' as const,
+                to: `${base.guild}/me/recruits`,
+                count: show.myRecruitsWaiting ?? 0
+              }
+            ]
+          : [])
+      ]
+    },
     {
       heading: 'Team',
       items: [
         { label: 'Home', icon: 'home', to: base.team, end: true },
-        { label: 'Roster', icon: 'roster', to: `${base.team}/roster` },
-        { label: 'Calendar', icon: 'calendar', to: `${base.team}/calendar` },
+        { label: 'Roster', icon: 'roster', to: `${base.team}/roster`, count: show.swapsWaiting ?? 0 },
+        { label: 'Audit', icon: 'chart', to: `${base.team}/audit` },
+        {
+          label: 'Calendar',
+          icon: 'calendar',
+          to: `${base.team}/calendar`,
+          ...(underCalendar && { under: underCalendar })
+        },
         { label: 'Loot history', icon: 'loot', to: `${base.team}/loot` },
         { label: 'History', icon: 'clock', to: `${base.team}/history` },
         { label: 'Team officers', icon: 'shield', to: `${base.team}/officers` }
@@ -51,7 +122,13 @@ export function navGroups(
     },
     {
       heading: 'Officer',
-      items: officerMenu(`${base.team}/officer`, show.council ?? false)
+      items: officerMenu(
+        `${base.team}/officer`,
+        show.council ?? false,
+        show.can,
+        show.recruitsWaiting ?? 0,
+        show.attendanceWaiting ?? 0
+      )
     },
     {
       heading: 'Site',
@@ -66,8 +143,36 @@ export function navGroups(
       ]
     }
   ];
-  // The Officer group is only for people who can open those pages.
-  return show.officer ? groups : groups.filter((g) => g.heading !== 'Officer');
+  if (show.visitor) {
+    return groups
+      .filter((g) => g.heading === 'Guild' || g.heading === 'Site' || (g.heading === 'You' && show.applied))
+      .map((g) =>
+        g.heading === 'Guild'
+          ? { ...g, items: g.items.filter((i) => i.label === 'Join us') }
+          : g.heading === 'You'
+            ? { ...g, items: g.items.filter((i) => i.label === 'My applications') }
+            : g
+      );
+  }
+  // The Officer group is only for people who can open one of those pages.
+  return (show.pageOff ? withoutPages(groups, base.team, show.pageOff) : groups).filter(
+    (g) => g.heading !== 'Officer' || g.items.length > 0
+  );
+}
+
+function withoutPages(groups: NavGroup[], team: string, off: (path: string) => boolean): NavGroup[] {
+  const shown = (p: { to: string }) => !p.to.startsWith(`${team}/`) || !off(p.to.slice(team.length + 1));
+  return groups.map((g) => ({
+    ...g,
+    items: g.items
+      .filter(shown)
+      .map((i) => {
+        if (!i.pages) return i;
+        const pages = i.pages.filter(shown).map((p) => (p.tabs ? { ...p, tabs: p.tabs.filter(shown) } : p));
+        return { ...i, pages, to: pages[0]?.to ?? i.to };
+      })
+      .filter((i) => !i.pages || i.pages.length > 0)
+  }));
 }
 
 const REPORT_TABS = {
@@ -77,6 +182,7 @@ const REPORT_TABS = {
     ['BiS demand', 'bis-demand'],
     ['Loot pace', 'loot-pace'],
     ['Priority order health', 'priority-health'],
+    ['Wishlist completeness', 'wishlist-completeness'],
     ['Tier sets', 'tier-sets']
   ],
   bench: [
@@ -90,7 +196,7 @@ export const REPORT_KINDS = Object.keys(REPORT_TABS) as ReportKind[];
 
 // Reports read from wishlists and priority orders, left out for a Loot
 // council team (#1563), which uses neither.
-const WISHLIST_REPORTS: string[] = ['bis-demand', 'priority-health'];
+const WISHLIST_REPORTS: string[] = ['bis-demand', 'priority-health', 'wishlist-completeness'];
 
 export function reportTabs(o: string, kind: ReportKind, council = false): NavPage[] {
   return REPORT_TABS[kind]
@@ -105,7 +211,64 @@ export const pageHolds = (page: NavPage, pathname: string) =>
 // The officer menu from the #869 decision: similar pages in one group, one
 // group open at a time. Anything that changes the team as a whole is a setting.
 // A Loot council team (#1563) has no Priority page.
-function officerMenu(o: string, council: boolean): NavItem[] {
+function officerMenu(
+  o: string,
+  council: boolean,
+  can: (ability: Ability) => boolean,
+  recruitsWaiting: number,
+  attendanceWaiting: number
+): NavItem[] {
+  const allowed = (page: NavPage) => canAny(can, officerAbility(page.to));
+  return allMenu(o, council, recruitsWaiting, attendanceWaiting)
+    .map((item) => {
+      const pages = (item.pages ?? []).filter(allowed);
+      return { ...item, pages, to: pages[0]?.to ?? item.to };
+    })
+    .filter((item) => item.pages.length > 0);
+}
+
+// What each officer page needs, by its path below the team (#1649). A page
+// the rank has no permission for is left out of the menu and closed on its
+// address; the database refuses it either way. Settings have no permission of
+// their own on the grid, so they ask 'manageTeam'. A page listing several opens
+// for any of them: General holds the team basics, the invite link and the
+// ranks, each section shown to whoever may use it (#1735).
+const OFFICER_ABILITY: Record<string, Ability | readonly Ability[]> = {
+  'officer/priority': 'viewLoot',
+  'officer/reviews': 'viewLoot',
+  'officer/import': 'manageLoot',
+  'officer/reassign': 'manageLoot',
+  // A wishlist read the rank's loot permission lets through (#1344): without
+  // it every raider would read as not started.
+  'officer/reports/wishlist-completeness': 'viewLoot',
+  'officer/attendance': 'viewAttendance',
+  'officer/attendance/scores': 'viewAttendance',
+  'officer/groups': 'viewGroups',
+  'officer/settings': ['manageTeam', 'editRoster', 'promoteAssistants'],
+  'officer/settings/ranks': 'promoteAssistants',
+  'officer/settings/rank-permissions': 'promoteAssistants',
+  'officer/settings/audit-log': 'viewAuditLog',
+  'officer/settings/discord': 'manageDiscord',
+  'officer/settings/viserio': 'manageViserio',
+  'officer/recruiting': 'seeRecruits',
+  'officer/recruiting/settings': 'editRecruiting'
+};
+
+export function officerAbility(path: string): Ability | readonly Ability[] {
+  const key = /(?:\/t\/[^/]+\/|^\/?)(officer\/.*)$/.exec(path)?.[1] ?? path;
+  return OFFICER_ABILITY[key] ?? (key.startsWith('officer/reports/') ? 'viewReports' : 'manageTeam');
+}
+
+// Whether someone may open a page needing one ability, or any of several.
+export const canAny = (can: (ability: Ability) => boolean, need: Ability | readonly Ability[]) =>
+  typeof need === 'string' ? can(need) : need.some(can);
+
+function allMenu(
+  o: string,
+  council: boolean,
+  recruitsWaiting: number,
+  attendanceWaiting: number
+): (NavItem & { pages: NavPage[] })[] {
   return [
     {
       label: 'Loot',
@@ -122,10 +285,10 @@ function officerMenu(o: string, council: boolean): NavItem[] {
       label: 'Attendance',
       icon: 'chart',
       to: `${o}/attendance`,
+      count: attendanceWaiting,
       pages: [
-        { label: 'Manage', to: `${o}/attendance` },
-        { label: 'Scores', to: `${o}/attendance/scores` },
-        { label: 'Boss groups', to: `${o}/groups` }
+        { label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting },
+        { label: 'Scores', to: `${o}/attendance/scores` }
       ]
     },
     {
@@ -137,8 +300,19 @@ function officerMenu(o: string, council: boolean): NavItem[] {
       pages: [
         { label: 'Loot', to: `${o}/reports/loot-fairness`, tabs: reportTabs(o, 'loot', council) },
         { label: 'Bench and lineups', to: `${o}/reports/bench-fairness`, tabs: reportTabs(o, 'bench') },
+        { label: 'Unclaimed', to: `${o}/reports/unclaimed` },
         // A placeholder until #1503 decides what it shows (Kat, 2026-10-11).
         { label: 'Performance trends', to: `${o}/reports/performance` }
+      ]
+    },
+    {
+      label: 'Recruiting',
+      icon: 'mail',
+      to: `${o}/recruiting/settings`,
+      count: recruitsWaiting,
+      pages: [
+        { label: 'Recruits', to: `${o}/recruiting`, count: recruitsWaiting },
+        { label: 'Settings', to: `${o}/recruiting/settings` }
       ]
     },
     {
@@ -146,12 +320,24 @@ function officerMenu(o: string, council: boolean): NavItem[] {
       icon: 'gear',
       to: `${o}/settings`,
       pages: [
-        { label: 'General', to: `${o}/settings` },
+        // #1735: team setup on General (with the invite link and ranks), then
+        // Discord and Loot, and everything about seasons on Season.
+        {
+          label: 'General',
+          to: `${o}/settings`,
+          tabs: GENERAL_SETTINGS_TABS.map((t) => ({ label: t.label, to: `${o}/${t.to.replace(/^officer\//, '')}` }))
+        },
+        { label: 'Discord', to: `${o}/settings/discord` },
+        { label: 'Viserio', to: `${o}/settings/viserio` },
+        {
+          label: 'Loot',
+          to: `${o}/settings/loot`,
+          tabs: [
+            { label: 'Loot', to: `${o}/settings/loot` },
+            { label: 'Sims', to: `${o}/settings/loot/sims` }
+          ]
+        },
         { label: 'Season', to: `${o}/settings/season` },
-        { label: 'Raid progression', to: `${o}/settings/progression` },
-        { label: 'Loot', to: `${o}/settings/loot` },
-        { label: 'Signups', to: `${o}/settings/signups` },
-        { label: 'Invite link', to: `${o}/invite` },
         { label: 'Audit log', to: `${o}/settings/audit-log` },
         { label: 'Danger zone', to: `${o}/settings/danger`, danger: true }
       ]
@@ -163,7 +349,16 @@ function officerMenu(o: string, council: boolean): NavItem[] {
 // the page titles come from one list.
 export const TEAM_PAGES: Record<string, string> = {
   roster: 'Roster',
+  audit: 'Audit',
+  'audit/gear': 'Audit: gear',
+  'audit/upgrades': 'Audit: upgrades',
+  'audit/enchants': 'Audit: enchants and gems',
+  'audit/vault': 'Audit: Great Vault',
+  'audit/raids': 'Audit: raids',
+  'audit/dungeons': 'Audit: dungeons',
+  'audit/crests': 'Audit: crests',
   calendar: 'Calendar',
+  'calendar/mplus': 'M+ groups',
   loot: 'Loot history',
   me: 'My profile',
   // Linked from Guild home's team cards; the page itself is still to come.
@@ -174,7 +369,7 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reassign': 'Reassign loot',
   'officer/attendance': 'Manage attendance',
   'officer/attendance/scores': 'Attendance scores',
-  'officer/groups': 'Boss groups',
+  'officer/groups': 'Default lineup',
   'officer/reports/loot-fairness': 'Loot fairness',
   'officer/reports/bench-fairness': 'Bench fairness',
   'officer/reports/boss-lineups': 'Boss lineups',
@@ -182,14 +377,20 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reports/bis-demand': 'BiS demand',
   'officer/reports/loot-pace': 'Loot pace',
   'officer/reports/priority-health': 'Priority order health',
+  'officer/reports/wishlist-completeness': 'Wishlist completeness',
+  'officer/reports/unclaimed': 'Unclaimed',
   'officer/reports/tier-sets': 'Tier sets',
   'officer/reports/performance': 'Performance trends',
+  'officer/recruiting': 'Recruits',
+  'officer/recruiting/settings': 'Recruiting settings',
   'officer/settings': 'General settings',
+  'officer/settings/ranks': 'Ranks',
+  'officer/settings/rank-permissions': 'Rank permissions',
   'officer/settings/season': 'Season settings',
-  'officer/settings/progression': 'Raid progression',
   'officer/settings/loot': 'Loot settings',
-  'officer/settings/signups': 'Signup settings',
-  'officer/invite': 'Invite link',
+  'officer/settings/loot/sims': 'Sim settings',
+  'officer/settings/discord': 'Discord settings',
+  'officer/settings/viserio': 'Viserio settings',
   'officer/settings/audit-log': 'Audit log',
   'officer/settings/danger': 'Danger zone',
   history: 'History',
@@ -197,10 +398,32 @@ export const TEAM_PAGES: Record<string, string> = {
 };
 
 export const GUILD_PAGES: Record<string, string> = {
+  apply: 'Join us',
+  applications: 'My applications',
+  'me/recruits': 'My recruits',
   boe: 'BoE sales',
   streams: 'Streams',
-  officers: 'Guild officers'
+  officers: 'Guild officers',
+  'settings/teams': 'Guild settings',
+  'settings/members': 'Guild settings',
+  'settings/rank-permissions': 'Guild settings'
 };
+
+// The tabs of Settings > General (#1824), one address each (under officer/), shown to those who can open
+// them. The first tab opens for any of its abilities.
+export const GENERAL_SETTINGS_TABS: { label: string; to: string; abilities: readonly Ability[] }[] = [
+  { label: 'General', to: 'officer/settings', abilities: ['manageTeam', 'editRoster'] },
+  { label: 'Ranks', to: 'officer/settings/ranks', abilities: ['promoteAssistants'] },
+  { label: 'Rank Permissions', to: 'officer/settings/rank-permissions', abilities: ['promoteAssistants'] }
+];
+
+// The tabs of Guild settings (#1644), one address each, shown to those who can
+// open them: the guild grid can leave a rank with some and not others (#1652).
+export const GUILD_SETTINGS_TABS: (NavPage & { ability: Ability })[] = [
+  { label: 'Teams', to: 'settings/teams', ability: 'manageTeams' },
+  { label: 'Members', to: 'settings/members', ability: 'manageMembers' },
+  { label: 'Rank permissions', to: 'settings/rank-permissions', ability: 'manageMembers' }
+];
 
 // Pages about the site itself, at /<path> with no guild in the address (#1482).
 // Their old /g/<guild>/<path> addresses forward here.

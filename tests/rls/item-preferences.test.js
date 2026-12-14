@@ -260,13 +260,11 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       );
       const id = inserted.rows[0].id;
 
-      await asUser(
-        RAIDER_T1,
-        "update public.item_preferences set status = 'good', note = 'edited by me' where id = $1",
-        [id]
-      );
+      await asUser(RAIDER_T1, "update public.item_preferences set status = 'ok', note = 'edited by me' where id = $1", [
+        id
+      ]);
       const after = (await q('select status, note from public.item_preferences where id = $1', [id])).rows[0];
-      expect(after).toMatchObject({ status: 'good', note: 'edited by me' });
+      expect(after).toMatchObject({ status: 'ok', note: 'edited by me' });
     });
   });
 });
@@ -282,7 +280,7 @@ describe('the slot-override unique index allows the same placeholder item once p
       );
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, slot) values (1, $1, 1, 'good', 'Ring')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, slot) values (1, $1, 1, 'ok', 'Ring')",
         [pid]
       );
       const rows = (
@@ -290,7 +288,7 @@ describe('the slot-override unique index allows the same placeholder item once p
       ).rows;
       expect(rows).toEqual([
         { slot: 'Neck', status: 'bis' },
-        { slot: 'Ring', status: 'good' }
+        { slot: 'Ring', status: 'ok' }
       ]);
 
       await expect(

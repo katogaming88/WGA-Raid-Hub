@@ -4,7 +4,7 @@
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer | nextval('items_id_seq'::regclass) | false | [public.item_bosses](public.item_bosses.md) [public.rclc_loot](public.rclc_loot.md) [public.priority_order](public.priority_order.md) [public.self_received_requests](public.self_received_requests.md) [public.item_preferences](public.item_preferences.md) [public.tier_token_map](public.tier_token_map.md) [public.boe_items](public.boe_items.md) [public.priority_order_confirmed_empty](public.priority_order_confirmed_empty.md) [public.priority_stale_dismissals](public.priority_stale_dismissals.md) [public.item_seasons](public.item_seasons.md) |  |  |
+| id | integer | nextval('items_id_seq'::regclass) | false | [public.item_bosses](public.item_bosses.md) [public.rclc_loot](public.rclc_loot.md) [public.priority_order](public.priority_order.md) [public.self_received_requests](public.self_received_requests.md) [public.item_preferences](public.item_preferences.md) [public.tier_token_map](public.tier_token_map.md) [public.boe_items](public.boe_items.md) [public.priority_order_confirmed_empty](public.priority_order_confirmed_empty.md) [public.priority_stale_dismissals](public.priority_stale_dismissals.md) [public.item_seasons](public.item_seasons.md) [public.signup_item_preferences](public.signup_item_preferences.md) |  |  |
 | wow_item_id | integer |  | true |  |  |  |
 | name | text |  | false |  |  |  |
 | slot | text |  | false |  |  |  |
@@ -19,12 +19,15 @@
 | weapon_subtype | text |  | true |  |  |  |
 | is_boe | boolean | false | false |  |  |  |
 | source | text | 'raid'::text | false |  |  | Where the item comes from: raid, dungeon (an M+ pool) or crafted. Only raid items are ranked or exported to RCLootCouncil (#1166). |
+| drops_myth_top | boolean | false | false |  |  | True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog. |
+| expansion | text |  | true |  |  | Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | items_armor_type_check | CHECK | CHECK ((armor_type = ANY (ARRAY['Plate'::text, 'Mail'::text, 'Leather'::text, 'Cloth'::text]))) |
+| items_expansion_crafted_only | CHECK | CHECK (((source = 'crafted'::text) = (expansion IS NOT NULL))) |
 | items_source_check | CHECK | CHECK ((source = ANY (ARRAY['raid'::text, 'dungeon'::text, 'crafted'::text]))) |
 | items_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 
@@ -52,6 +55,7 @@ erDiagram
 "public.priority_order_confirmed_empty" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
 "public.priority_stale_dismissals" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
 "public.item_seasons" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
+"public.signup_item_preferences" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
 
 "public.items" {
   integer id
@@ -69,6 +73,8 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
+  text expansion
 }
 "public.item_bosses" {
   integer item_id FK
@@ -110,6 +116,7 @@ erDiagram
   text slot
   timestamp_with_time_zone updated_at
   text officer_notes
+  boolean myth_top
 }
 "public.item_preferences" {
   integer id
@@ -183,6 +190,17 @@ erDiagram
 "public.item_seasons" {
   integer item_id FK
   text season FK
+}
+"public.signup_item_preferences" {
+  integer id
+  integer signup_id FK
+  integer item_id FK
+  text status
+  text slot
+  text note
+  boolean synced_bis
+  timestamp_with_time_zone created_at
+  timestamp_with_time_zone updated_at
 }
 ```
 

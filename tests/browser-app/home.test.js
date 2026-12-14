@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
-import { launchBrowser, openApp, startApp, storedSession } from './harness.js';
+import { asMember, launchBrowser, openApp, startApp, storedSession } from './harness.js';
 import {
   SCENARIO,
   SEASON,
@@ -10,6 +10,7 @@ import {
   SEARCH,
   NO_MATCH,
   PROGRESSION,
+  PROGRESSION_SEASON_RAIDS,
   EXPECTED_PROGRESSION,
   CALENDAR,
   EXPECTED_CALENDAR,
@@ -25,7 +26,7 @@ import {
 // behavior recorded from the current site's landing view
 // (tests/browser/home-recorded.test.js, #1102 step 1).
 
-const STATE = {
+const STATE = asMember({
   path: '/g/wga/t/phoenix',
   sentinel: '.home-loot-table tbody tr',
   tables: {
@@ -34,7 +35,7 @@ const STATE = {
     seasons: [{ code: SEASON.code, display_name: SEASON.name, starts_at: SEASON.start || '2026-01-01', ends_at: null }],
     team_settings: [{}]
   }
-};
+});
 
 // The shapes tests/behavior/home.js describes, read from the new markup.
 const readStats = (page) =>
@@ -137,6 +138,21 @@ describe('Home page (new app), for a team with no loot yet', () => {
 // ---------------------------------------------------------------------------
 // Raid progression, the calendar and the live stream widget.
 
+// The new app no longer reads a typed kill date (#1531): Warden of Ash's
+// Mythic kill, typed on the current site, is not one here.
+const EXPECTED_SEASON_PROGRESSION = EXPECTED_PROGRESSION.map((raid, i) =>
+  i !== 0
+    ? raid
+    : {
+        ...raid,
+        score: { ...raid.score, mythic: 1 },
+        bar: { pct: 25, difficulty: 'mythic' },
+        bosses: raid.bosses.map((boss) =>
+          boss.name === 'Warden of Ash' ? { ...boss, mythic: { date: null, pulls: 12, best: null, link: null } } : boss
+        )
+      }
+);
+
 const BLOCKS = {
   ...STATE,
   sentinel: '.home-progression .raid',
@@ -144,7 +160,8 @@ const BLOCKS = {
   tables: {
     ...STATE.tables,
     seasons: [{ code: SEASON.code, display_name: SEASON.name, starts_at: SEASON.start || '2026-01-01', ends_at: null }],
-    team_settings: [{ raids: PROGRESSION.raids }],
+    // The season's raids, from the site-wide list (#1531), not a team's typed one.
+    raid_zones: PROGRESSION_SEASON_RAIDS,
     team_raid_progress: PROGRESSION.rows,
     raid_schedule: CALENDAR.schedule,
     raid_schedule_exceptions: CALENDAR.exceptions,
@@ -233,8 +250,8 @@ describe('Home page (new app): raid progression, calendar and streams, checked a
     if (opened) await opened.context.close();
   });
 
-  it('shows each raid’s progress, matching bosses by encounter id or name', async () => {
-    expect(await readProgression(opened.page)).toEqual(EXPECTED_PROGRESSION);
+  it('shows each of the season’s raids, with kills from the logs alone', async () => {
+    expect(await readProgression(opened.page)).toEqual(EXPECTED_SEASON_PROGRESSION);
     expect(opened.pageErrors).toEqual([]);
     expect(opened.unexpected).toEqual([]);
   });

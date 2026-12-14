@@ -1,3 +1,4 @@
+import { calendarDay } from '../lib/dates';
 import { firstName, type PlayerRow } from '../roster/roster';
 
 // Manage (#1103 row 1), ported from js/tabs/tab-attendance.js and
@@ -17,7 +18,6 @@ export const ATTENDANCE_STATUSES = [
   'Late (no notice)',
   'No Show',
   'Extended Leave',
-  'Medical Leave',
   'Not on Roster'
 ] as const;
 
@@ -29,7 +29,34 @@ export type FullAttendanceRow = {
   report_excluded: boolean;
   report_title: string | null;
   source: string | null;
+  // The Warcraft Logs report this row was synced from (#1473).
+  report_id?: string | null;
 };
+
+// One team_raid_reports row (#1469): a report the progression sync has seen,
+// with the title rule's verdict in kind, an officer's choice in kind_override
+// (#1472) and the one that counts in effective_kind.
+export type ReportKind = 'main' | 'alt';
+export type ReportRow = {
+  report_code: string;
+  title: string | null;
+  raid_date: string;
+  boss_pulls: number;
+  boss_kills: number;
+  kind: string;
+  kind_override: string | null;
+  kind_override_by: number | null;
+  kind_override_at: string | null;
+  effective_kind: string | null;
+};
+
+// What the report counts as: the generated column is nullable in the types
+// only, so anything but "alt" reads as the team's raid.
+export const effectiveKind = (r: ReportRow): ReportKind => ((r.effective_kind ?? r.kind) === 'alt' ? 'alt' : 'main');
+
+export const reportUrl = (code: string) => `https://www.warcraftlogs.com/reports/${encodeURIComponent(code)}`;
+export const kindName = (kind: ReportKind) => (kind === 'main' ? 'Team raid' : 'Alt run');
+export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 export type NightPlayer = { playerId: number; name: string; status: string | null; source: string | null };
 export type Night = { date: string; title: string; excluded: boolean; players: NightPlayer[] };
@@ -71,41 +98,108 @@ export function buildGrid(rows: FullAttendanceRow[], roster: PlayerRow[]): Night
   });
 }
 
-function nameOf(player: PlayerRow): string {
-  return player.nickname?.trim() || firstName(player.name_realm);
+// #1846: what the hourly refresh left for an officer. A night's row with no
+// status under a Late? or Absent? flag, this season, on a night not excluded:
+// the rows attendance_items_waiting() counts, so the list and the count agree.
+export const LATE_FLAG = 'WCL (Late?)';
+export const ABSENT_FLAG = 'WCL (Absent?)';
+
+export type LookItem = {
+  playerId: number;
+  name: string;
+  className: string;
+  date: string;
+  kind: 'Late?' | 'Absent?';
+  reason: string;
+};
+
+// What the reason line can name: the first boss a late raider was lined up
+// for, and a Calendar RSVP made before the start (attendance_rsvps_before_start),
+// both keyed `${playerId}|${date}`.
+export type LookContext = { firstBoss: Map<string, string>; rsvps: Map<string, string> };
+
+export function needsALook(
+  rows: FullAttendanceRow[],
+  roster: PlayerRow[],
+  seasonStart: string | null,
+  context: LookContext
+): LookItem[] {
+  const byId = new Map(roster.map((p) => [p.id, p]));
+  const items: LookItem[] = [];
+  for (const row of rows) {
+    if (row.status !== null || row.report_excluded || row.player_id === null) continue;
+    if (row.source !== LATE_FLAG && row.source !== ABSENT_FLAG) continue;
+    if (seasonStart && row.raid_date < seasonStart) continue;
+    const player = byId.get(row.player_id);
+    if (!player) continue;
+    const key = `${player.id}|${row.raid_date}`;
+    let reason: string;
+    if (row.source === LATE_FLAG) {
+      const boss = context.firstBoss.get(key);
+      reason = boss ? `Missed ${boss}, the first boss they were in the lineup for.` : 'Missed the first pull.';
+    } else {
+      reason =
+        context.rsvps.get(key) === 'Tentative'
+          ? 'Said Tentative in the Calendar, not in the log.'
+          : 'On the roster, not in the log.';
+    }
+    items.push({
+      playerId: player.id,
+      name: nameOf(player),
+      className: player.classes_specs?.class ?? '',
+      date: row.raid_date,
+      kind: row.source === LATE_FLAG ? 'Late?' : 'Absent?',
+      reason
+    });
+  }
+  return items.sort((a, b) => (a.date === b.date ? a.name.localeCompare(b.name) : a.date < b.date ? -1 : 1));
 }
 
-export type ScoreRow = { player_id: number; season: string; attendance_score: number; attendance_pct: number };
-
-// executeCommitScores()'s aggregation: each player's own recorded, non-excluded
-// nights average their status weight, written as both a 0-10 score and a
-// percentage. A player with zero eligible nights gets no row at all (nothing
-// to score), same as the current tab.
-export function commitScores(
-  rows: FullAttendanceRow[],
-  weights: Record<string, number>,
-  season: string
-): { rows: ScoreRow[]; totalNights: number } {
-  const byPlayer = new Map<number, { sum: number; nights: number }>();
-  const nightSet = new Set<string>();
-  for (const row of rows) {
-    if (row.report_excluded || row.player_id === null) continue;
-    const weight = row.status ? weights[row.status] : undefined;
-    if (weight === undefined) continue;
-    const agg = byPlayer.get(row.player_id) ?? { sum: 0, nights: 0 };
-    agg.sum += weight;
-    agg.nights += 1;
-    byPlayer.set(row.player_id, agg);
-    nightSet.add(row.raid_date);
+// The first boss, in pull order and not skipped, each raider was lined up for
+// on each night: the same reference the sync's Late? check uses.
+export function firstLineupBoss(
+  bosses: { raid_date: string; encounter_id: number; plan?: string; position: number; skipped: boolean }[],
+  places: { raid_date: string; encounter_id: number; plan?: string; player_id: number }[],
+  bossName: (encounterId: number) => string | undefined
+): Map<string, string> {
+  // Each half of a Heroic into Mythic night apart (#1688), the Heroic half
+  // first, as the logs sync judges lateness.
+  const half = (r: { raid_date: string; encounter_id: number; plan?: string }) =>
+    `${r.raid_date}|${r.encounter_id}|${r.plan ?? 'mythic'}`;
+  const order = new Map<string, number>();
+  for (const b of bosses) if (!b.skipped) order.set(half(b), b.position + (b.plan === 'heroic' ? 0 : 1000));
+  const best = new Map<string, { position: number; encounterId: number }>();
+  for (const p of places) {
+    const position = order.get(half(p));
+    if (position === undefined) continue;
+    const key = `${p.player_id}|${p.raid_date}`;
+    const seen = best.get(key);
+    if (!seen || position < seen.position) best.set(key, { position, encounterId: p.encounter_id });
   }
-  const scoreRows = [...byPlayer.entries()].map(([playerId, agg]) => {
-    const ratio = agg.sum / agg.nights;
-    return {
-      player_id: playerId,
-      season,
-      attendance_score: Math.min(Math.round(ratio * 10 * 100) / 100, 10),
-      attendance_pct: Math.round(ratio * 1000) / 10
-    };
-  });
-  return { rows: scoreRows, totalNights: nightSet.size };
+  const names = new Map<string, string>();
+  for (const [key, { encounterId }] of best) {
+    const name = bossName(encounterId);
+    if (name) names.set(key, name);
+  }
+  return names;
+}
+
+// "Tue Nov 10" for a night's YYYY-MM-DD, read as a calendar day (no time zone shift).
+export function nightLabel(date: string): string {
+  const [y, m, d] = date.split('-').map(Number);
+  return calendarDay(new Date(y!, m! - 1, d!), 'short').replace(',', '');
+}
+
+// The last hourly run, as team_settings.attendance_sync_last_run saves it.
+export type LastRun = {
+  started_at: string;
+  finished_at: string;
+  main_nights: number;
+  waiting: number | null;
+  committed: number | null;
+  error: string | null;
+};
+
+function nameOf(player: PlayerRow): string {
+  return player.nickname?.trim() || firstName(player.name_realm);
 }

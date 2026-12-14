@@ -71,7 +71,14 @@ export type CharacterHit = {
   teams: Team | null;
   team_members: { role: string; discord_id: string | null; archived_at: string | null } | null;
 };
-export type TeamHit = { id: number; name: string; slug: string; archived_at: string | null; guilds: Guild | null };
+export type TeamHit = {
+  id: number;
+  name: string;
+  slug: string;
+  archived_at: string | null;
+  team_plan: boolean;
+  guilds: Guild | null;
+};
 export type GuildHit = { id: number; name: string; url_key: string; realm: string | null; region: string | null };
 export type LookupResult = { characters: CharacterHit[]; teams: TeamHit[]; guilds: GuildHit[] };
 
@@ -92,15 +99,17 @@ export function useLookup(text: string) {
       const [characters, teams, guilds] = await Promise.all([
         client
           .from('players')
+          // The character's own team: team_raider_order (#1683) links players
+          // and teams too, so PostgREST needs the link named.
           .select(
-            'id, name_realm, url_code, archived_at, teams(name, slug, archived_at, guilds(name, url_key)), team_members(role, discord_id, archived_at)'
+            'id, name_realm, url_code, archived_at, teams!players_team_id_fkey(name, slug, archived_at, guilds(name, url_key)), team_members(role, discord_id, archived_at)'
           )
           .ilike('name_realm', pattern)
           .order('name_realm')
           .limit(LIMIT),
         client
           .from('teams')
-          .select('id, name, slug, archived_at, guilds(name, url_key)')
+          .select('id, name, slug, archived_at, team_plan, guilds(name, url_key)')
           .ilike('name', pattern)
           .order('name')
           .limit(LIMIT),
@@ -127,3 +136,12 @@ export function useLookup(text: string) {
 }
 
 export { LIMIT as LOOKUP_LIMIT };
+
+// The team plan (#1935): until billing exists (#1259), a site admin turns it
+// on per team. Refreshes the lookup so the box shows what was saved.
+export function useSetTeamPlan() {
+  return useSupabaseMutation<void, { teamId: number; on: boolean }>(
+    (client, v) => client.rpc('admin_set_team_plan', { p_team_id: v.teamId, p_on: v.on }),
+    { key: ['set-team-plan'], refreshes: [['site-lookup']] }
+  );
+}

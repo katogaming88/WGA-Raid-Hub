@@ -16,11 +16,13 @@
 | slot | text |  | true |  |  | The slot row the raider reported the item for (#386). Read by the duplicate guard (#757) and the profile's own-row matching. Null on rows predating #386. |
 | updated_at | timestamp with time zone |  | true |  |  |  |
 | officer_notes | text |  | true |  |  |  |
+| myth_top | boolean | false | false |  |  | The Mythic copy received is the 9/6 one (#2086), on an item with items.drops_myth_top. False is the regular Mythic version. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| self_received_requests_myth_top_check | CHECK | CHECK (((NOT myth_top) OR (NOT (track IS DISTINCT FROM 'Myth'::text)))) |
 | self_received_requests_status_check | CHECK | CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'rejected'::text]))) |
 | self_received_requests_track_check | CHECK | CHECK ((track = ANY (ARRAY['Champion'::text, 'Hero'::text, 'Myth'::text]))) |
 | self_received_requests_self_item_id_fkey | FOREIGN KEY | FOREIGN KEY (self_item_id) REFERENCES items(id) ON DELETE SET NULL |
@@ -64,6 +66,7 @@ erDiagram
   text slot
   timestamp_with_time_zone updated_at
   text officer_notes
+  boolean myth_top
 }
 "public.teams" {
   integer id
@@ -72,6 +75,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.players" {
   integer id
@@ -95,10 +104,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.items" {
   integer id
@@ -116,6 +125,8 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
+  text expansion
 }
 ```
 

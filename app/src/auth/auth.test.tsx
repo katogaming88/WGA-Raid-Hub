@@ -45,21 +45,14 @@ const sidebar = () => screen.getByRole('complementary', { name: 'Site' });
 
 describe('signed out', () => {
   it('offers Battle.net first and Discord second, and Battle.net starts an OAuth sign-in back to this page', async () => {
-    const { client } = renderApp('/g/wga/t/phoenix/roster');
-    await screen.findByRole('heading', { level: 1, name: 'Roster' });
+    const { client } = renderApp('/news');
+    await screen.findByRole('heading', { level: 1, name: 'News' });
     await userEvent.click(within(sidebar()).getByRole('button', { name: 'Sign in with Battle.net' }));
     expect(within(sidebar()).getByRole('button', { name: 'Sign in with Discord' })).toBeInTheDocument();
     expect(client.authCalls[0]).toEqual([
       'signInWithOAuth',
       { provider: 'custom:battlenet', options: { redirectTo: 'http://localhost:3000/' } }
     ]);
-  });
-
-  it('hides the Officer group and closes officer pages with a sign-in message', async () => {
-    renderApp('/g/wga/t/phoenix/officer/priority');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Loot priority' })).toBeInTheDocument();
-    expect(screen.getByText('Sign in to see this page. It is for officers.')).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Officer' })).not.toBeInTheDocument();
   });
 });
 
@@ -77,7 +70,7 @@ describe('signed in', () => {
   });
 
   it('opens officer pages and the Officer group for an officer of this team', async () => {
-    renderApp('/g/wga/t/phoenix/officer/import', signedIn(OFFICER, person('officer')));
+    renderApp('/g/wga/t/phoenix/officer/reports/performance', signedIn(OFFICER, person('officer')));
     expect(
       await screen.findByText('Not built yet. This page arrives in a later part of the rebuild.')
     ).toBeInTheDocument();
@@ -106,9 +99,59 @@ describe('signed in', () => {
     expect(screen.getByRole('button', { name: 'Loot' })).toHaveAttribute('aria-expanded', 'false');
   });
 
+  it('gives a guild Admin on another team Attendance, read-only (#1703)', async () => {
+    const base = signedIn(OFFICER, person('raider'));
+    const admin: FakeHandlers = {
+      ...base,
+      rpc: (name, args) =>
+        name === 'my_permissions' ? { data: { team: [], guild: ['view_every_team'] } } : base.rpc!(name, args)
+    };
+    renderApp('/g/wga/t/phoenix/officer/attendance', admin);
+    await screen.findByRole('heading', { level: 1, name: 'Manage attendance' });
+    expect(screen.getByRole('link', { name: 'Scores' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Refresh from WCL' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Commit Attendance Scores' })).not.toBeInTheDocument();
+  });
+
   it('keeps officer pages closed to a raider, naming the team', async () => {
     renderApp('/g/wga/t/phoenix/officer/priority', signedIn(OFFICER, person('raider')));
     expect(await screen.findByText('This page is for officers of Phoenix.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Officer' })).not.toBeInTheDocument();
+  });
+
+  it('shows each rank only the officer pages its permissions allow (#1649)', async () => {
+    const menu = () => screen.getAllByRole('button').map((b) => b.textContent);
+    // An Officer holds every team permission: all four groups.
+    const officer = renderApp('/g/wga/t/phoenix/roster', signedIn(OFFICER, person('officer')));
+    await screen.findByRole('heading', { name: 'Officer' });
+    expect(menu()).toEqual(expect.arrayContaining(['Loot', 'Attendance', 'Reports', 'Settings']));
+    officer.view.unmount();
+
+    // An Assistant has the roster, calendar, attendance and report tools and no
+    // loot import.
+    const assistant = renderApp('/g/wga/t/phoenix/officer/attendance', signedIn(OFFICER, person('assistant')));
+    await screen.findByRole('heading', { name: 'Officer' });
+    expect(menu()).toEqual(expect.arrayContaining(['Attendance', 'Reports']));
+    // Settings keeps only General, for its Invite link (edit_roster, #1735), none of the team's own settings.
+    await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByRole('link', { name: 'General' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Season' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Danger zone' })).not.toBeInTheDocument();
+    // Loot keeps Priority and Reviews (view_loot) but not Import or Reassign.
+    await userEvent.click(screen.getByRole('button', { name: 'Loot' }));
+    expect(screen.getByRole('link', { name: 'Priority' })).toBeVisible();
+    expect(screen.queryByRole('link', { name: 'Import' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Reassign' })).not.toBeInTheDocument();
+    assistant.view.unmount();
+
+    // The Import page itself is closed to the Assistant.
+    const closed = renderApp('/g/wga/t/phoenix/officer/import', signedIn(OFFICER, person('assistant')));
+    expect(await screen.findByText('This page is for officers of Phoenix.')).toBeInTheDocument();
+    closed.view.unmount();
+
+    // A Raider has none of it.
+    renderApp('/g/wga/t/phoenix/roster', signedIn(OFFICER, person('raider')));
+    await screen.findByRole('heading', { level: 1, name: 'Roster' });
     expect(screen.queryByRole('heading', { name: 'Officer' })).not.toBeInTheDocument();
   });
 
@@ -146,7 +189,8 @@ describe('keeping both logins on one account', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Connect Discord' }));
     expect(client.authCalls[0]).toEqual([
       'linkIdentity',
-      { provider: 'discord', options: { redirectTo: 'http://localhost:3000/' } }
+      // prompt=none, or Discord asks to authorize the app on every sign-in.
+      { provider: 'discord', options: { redirectTo: 'http://localhost:3000/', queryParams: { prompt: 'none' } } }
     ]);
   });
 
@@ -328,24 +372,36 @@ describe('session and access helpers', () => {
       false
     );
     expect(access.teams.map((t) => t.teamId)).toEqual([2, 3]);
-    expect(can(access, 'actAsOfficer', 1)).toBe(false);
-    expect(can(access, 'actAsOfficer', 2)).toBe(true);
   });
 
-  it('answers each ability from the right grant', () => {
+  it('answers each ability from the permissions on the open team and guild', () => {
     const on = (patch: Partial<Access>): Access => ({ ...NO_ACCESS, ...patch });
-    const team = (role: 'raider' | 'officer' | 'team_leader') =>
-      on({ teams: [{ teamId: 1, teamMemberId: 1, role, characters: [] }] });
+    const grid = (team: string[], guild: string[] = []) => ({ team: new Set(team), guild: new Set(guild) });
+    const officer = grid(['edit_roster', 'manage_loot', 'view_loot', 'view_reports', 'promote_assistants']);
+    const assistant = grid(['edit_roster', 'attendance', 'view_reports']);
+    const raider = grid(['own_character', 'edit_own_wishlist']);
 
-    expect(can(team('officer'), 'actAsOfficer', 1)).toBe(true);
-    expect(can(team('officer'), 'actAsOfficer', 2)).toBe(false);
-    expect(can(team('officer'), 'leadTeam', 1)).toBe(false);
-    expect(can(team('team_leader'), 'leadTeam', 1)).toBe(true);
-    expect(can(team('raider'), 'viewOfficerTools', 1)).toBe(false);
-    expect(can(on({ guildOfficer: true }), 'viewOfficerTools', 2)).toBe(true);
-    expect(can(on({ guildOfficer: true }), 'actAsOfficer', 2)).toBe(false);
-    expect(can(on({ siteAdmin: true }), 'actAsOfficer', 2)).toBe(true);
-    expect(can(on({ boeManager: true }), 'manageBoe')).toBe(true);
-    expect(can(null, 'adminSite')).toBe(false);
+    // An Officer, an Assistant and a Raider on the same team.
+    expect(can(NO_ACCESS, 'manageLoot', officer)).toBe(true);
+    expect(can(NO_ACCESS, 'manageLoot', assistant)).toBe(false);
+    expect(can(NO_ACCESS, 'editRoster', assistant)).toBe(true);
+    expect(can(NO_ACCESS, 'viewReports', assistant)).toBe(true);
+    expect(can(NO_ACCESS, 'viewOfficerTools', assistant)).toBe(true);
+    expect(can(NO_ACCESS, 'manageTeam', assistant)).toBe(false);
+    expect(can(NO_ACCESS, 'viewOfficerTools', raider)).toBe(false);
+    expect(can(NO_ACCESS, 'editRoster', raider)).toBe(false);
+    // The guild grid answers guild abilities; a team rank does not.
+    expect(can(NO_ACCESS, 'manageTeams', grid([], ['create_teams']))).toBe(true);
+    expect(can(NO_ACCESS, 'manageTeams', officer)).toBe(false);
+    expect(can(NO_ACCESS, 'manageBoe', grid([], ['pay_any_boe']))).toBe(true);
+    expect(can(NO_ACCESS, 'editGuildOfficers', grid([], ['edit_own_bio']))).toBe(true);
+    // Owner-only settings and Staff.
+    const owner = on({ teams: [{ teamId: 1, teamMemberId: 1, role: 'team_leader', characters: [] }] });
+    expect(can(owner, 'leadTeam', raider, 1)).toBe(true);
+    expect(can(owner, 'leadTeam', raider, 2)).toBe(false);
+    expect(can(on({ siteAdmin: true }), 'manageLoot', raider)).toBe(true);
+    expect(can(on({ siteAdmin: true }), 'manageTeams', raider)).toBe(false);
+    expect(can(null, 'adminSite', null)).toBe(false);
+    expect(can(NO_ACCESS, 'viewOfficerTools', null)).toBe(false);
   });
 });

@@ -17,7 +17,6 @@ const dk = (id: number, name: string, spec: string): PlayerRow => ({
   nickname: null,
   is_trial: false,
   is_bench: false,
-  is_rotator: false,
   tier_pieces_equipped: null,
   classes_specs: { class: 'Death Knight', spec, role: 'Tank' }
 });
@@ -36,8 +35,8 @@ const RAID: LineupRaid = {
   name: 'R',
   cap: 1,
   bosses: [
-    { id: 1, name: 'A', short: 'A', skipped: false, confirmed: false, cap: 1 },
-    { id: 2, name: 'B', short: 'B', skipped: false, confirmed: false, cap: 1 }
+    { id: 1, name: 'A', short: 'A', skipped: false, confirmed: false, cap: 1, base: 1, art: '' },
+    { id: 2, name: 'B', short: 'B', skipped: false, confirmed: false, cap: 1, base: 1, art: '' }
   ]
 };
 

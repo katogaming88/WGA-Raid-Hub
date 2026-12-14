@@ -3,7 +3,9 @@
 // made in game by scripts/wow/WGA_LootDump) into one SQL file that adds those
 // items to the catalog as source 'dungeon' (#1166), with the season each is offered
 // in. A list from /wgacrafts (same addon) works the same with a "-- source: crafted"
-// line under the season line. Requires Node 18+.
+// line under the season line, except that a crafted item belongs to the season's
+// expansion (#1335): it is offered in every season of it, so the crafted list
+// is loaded once per expansion, not each season. Requires Node 18+.
 //
 // The game already gives the item id, name, slot and armor or weapon type, so
 // the only lookup is each item's icon (plus quality and item level, for the
@@ -97,6 +99,8 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
     (i) =>
       `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])})`
   );
+  const crafted = source === 'crafted';
+  const expansion = `(select expansion from public.seasons where code = ${sqlString(season)})`;
   return [
     `-- ${source} items for season ${season} (#1166): ${items.length} rows.`,
     '-- Made by scripts/dungeon-items-sql.js. Items already in the catalog are kept and only get the season.',
@@ -106,8 +110,17 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
     rows.join(',\n') + ';',
     // A unique index on wow_item_id and one on lower(name) both guard the
     // catalog, so a clash on either is skipped here and caught below.
-    'insert into public.items (wow_item_id, name, slot, armor_type, icon, source)',
-    `select wow_item_id, name, slot, armor_type, icon, ${sqlString(source)} from incoming`,
+    // A crafted item takes the season's expansion (#1335); a season with none stops the run.
+    ...(crafted
+      ? [
+          'do $$',
+          'begin',
+          `  if ${expansion} is null then raise exception 'Season ${season} has no expansion set'; end if;`,
+          'end $$;'
+        ]
+      : []),
+    'insert into public.items (wow_item_id, name, slot, armor_type, icon, source, expansion)',
+    `select wow_item_id, name, slot, armor_type, icon, ${sqlString(source)}, ${crafted ? expansion : 'null'} from incoming`,
     'on conflict do nothing;',
     // Stop, and undo everything, if any listed item is not in the catalog as
     // a dungeon or crafted item: a name clash with another item would
@@ -116,12 +129,19 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
     'declare bad text;',
     'begin',
     "  select string_agg(n.wow_item_id || ' ' || n.name, '; ') into bad from incoming n",
-    "  where not exists (select 1 from public.items i where i.wow_item_id = n.wow_item_id and i.source <> 'raid');",
-    "  if bad is not null then raise exception 'Not in the catalog as a dungeon item (name clash?): %', bad; end if;",
+    // The list's own source (#1335): a crafted list naming a dungeon item, or the
+    // other way round, would leave it with no season and no expansion.
+    `  where not exists (select 1 from public.items i where i.wow_item_id = n.wow_item_id and i.source = ${sqlString(source)});`,
+    `  if bad is not null then raise exception 'Not in the catalog as a ${source} item (name clash?): %', bad; end if;`,
     'end $$;',
-    'insert into public.item_seasons (item_id, season)',
-    `select i.id, ${sqlString(season)} from incoming n join public.items i on i.wow_item_id = n.wow_item_id`,
-    'on conflict do nothing;',
+    // A dungeon item gets the season; a crafted one already has its expansion.
+    ...(crafted
+      ? []
+      : [
+          'insert into public.item_seasons (item_id, season)',
+          `select i.id, ${sqlString(season)} from incoming n join public.items i on i.wow_item_id = n.wow_item_id`,
+          'on conflict do nothing;'
+        ]),
     'commit;',
     ''
   ].join('\n');

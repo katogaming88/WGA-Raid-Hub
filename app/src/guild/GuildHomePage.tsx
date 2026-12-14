@@ -1,13 +1,13 @@
 import { useId, useMemo } from 'react';
 import { Link } from 'react-router';
 import { DataState } from '../components/DataState';
-import { can, teamRole, useAccess, type Access } from '../auth/access';
+import { usePermissionTeams, useAccess, type Access } from '../auth/access';
 import { useAddress, useGuildDetails } from '../data/address';
 import { useGuildStreamers } from '../streams/StreamWidget';
 import { embedParent, embedSrc } from '../streams/streams';
 import { classColor } from '../roster/roster';
-import { newsShortDate, sortNews } from '../news/news';
-import { useNews } from '../news/useNews';
+import { livePosts, newsShortDate, postDate } from '../news/news';
+import { useNews, useNow } from '../news/useNews';
 import {
   attentionRows,
   guildIntro,
@@ -219,15 +219,20 @@ function LiveCard({ stream }: { stream: GuildStream }) {
 function Attention({ teams }: { teams: TeamInput[] }) {
   const { guild } = useAddress();
   const access = useAccess();
+  const loot = usePermissionTeams('manage_loot');
+  const signups = usePermissionTeams('manage_signups');
+  const roster = usePermissionTeams('edit_roster');
   const titleId = useId();
   const staffed = useMemo(
     () =>
-      teams.filter((t) => {
-        if (!access.data) return false;
-        const role = teamRole(access.data, t.id);
-        return role === 'officer' || role === 'team_leader' || can(access.data, 'adminSite');
-      }),
-    [teams, access.data]
+      teams.filter(
+        (t) =>
+          access.data?.siteAdmin === true ||
+          (loot.data?.has(t.id) ?? false) ||
+          (signups.data?.has(t.id) ?? false) ||
+          (roster.data?.has(t.id) ?? false)
+      ),
+    [teams, access.data, loot.data, signups.data, roster.data]
   );
   const ids = useMemo(() => staffed.map((t) => t.id), [staffed]);
   const counts = useAttention(ids);
@@ -238,7 +243,9 @@ function Attention({ teams }: { teams: TeamInput[] }) {
       ? `/g/${guild.key}/t/${key}/officer/reviews`
       : kind === 'signups'
         ? `/g/${guild.key}/t/${key}/roster`
-        : `/g/${guild.key}/boe`;
+        : kind === 'invite'
+          ? `/g/${guild.key}/t/${key}/officer/settings#invite-link`
+          : `/g/${guild.key}/boe`;
 
   return (
     <section className="card guild-side-card guild-attention" aria-labelledby={titleId}>
@@ -278,6 +285,7 @@ function Attention({ teams }: { teams: TeamInput[] }) {
 function News() {
   const titleId = useId();
   const news = useNews();
+  const now = useNow();
   return (
     <section className="card guild-side-card" aria-labelledby={titleId}>
       <div className="guild-section-head">
@@ -288,15 +296,18 @@ function News() {
       </div>
       <DataState query={news} label="the news">
         {(all) => {
-          const entries = sortNews(all).slice(0, 3);
-          if (!entries.length) return <p className="text-muted guild-empty">No news yet.</p>;
+          // The three newest that are out, each a link to its own page (#1230).
+          const posts = livePosts(all, now).slice(0, 3);
+          if (!posts.length) return <p className="text-muted guild-empty">No news yet.</p>;
           return (
             <ul className="guild-news">
-              {entries.map((entry) => (
-                <li key={entry.version}>
-                  <span className="guild-news-title">{entry.title}</span>
-                  <time className="text-dim guild-news-date" dateTime={entry.date}>
-                    {newsShortDate(entry.date)}
+              {posts.map((post) => (
+                <li key={post.id}>
+                  <Link className="guild-news-title" to={`/news/${post.slug}`}>
+                    {post.title}
+                  </Link>
+                  <time className="text-dim guild-news-date" dateTime={postDate(post)}>
+                    {newsShortDate(postDate(post))}
                   </time>
                 </li>
               ))}
@@ -311,7 +322,8 @@ function News() {
 // Nothing to say is better than an empty heading, so no officers (or a failed
 // read) leaves the section out, as today.
 function Officers() {
-  const bios = useGuildOfficers();
+  const { guild } = useAddress();
+  const bios = useGuildOfficers(guild.id);
   const titleId = useId();
   if (!bios.isSuccess) return null;
   const list = officers(bios.data);

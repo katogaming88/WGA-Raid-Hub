@@ -18,8 +18,8 @@
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
-| attendance_source_check | CHECK | CHECK ((source = ANY (ARRAY['WCL'::text, 'Officer'::text, 'Auto (Bench)'::text, 'WCL (Late?)'::text]))) |
-| attendance_status_check | CHECK | CHECK ((status = ANY (ARRAY['Present'::text, 'Bench'::text, 'Medical Leave'::text, 'Excused'::text, 'Extended Leave'::text, 'Late (with notice)'::text, 'Late (no notice)'::text, 'No Show'::text, 'Not on Roster'::text]))) |
+| attendance_source_check | CHECK | CHECK ((source = ANY (ARRAY['WCL'::text, 'Officer'::text, 'Auto (Bench)'::text, 'WCL (Late?)'::text, 'WCL (Absent?)'::text, 'Calendar (RSVP)'::text, 'Leave'::text]))) |
+| attendance_status_check | CHECK | CHECK ((status = ANY (ARRAY['Present'::text, 'Bench'::text, 'Excused'::text, 'Extended Leave'::text, 'Late (with notice)'::text, 'Late (no notice)'::text, 'No Show'::text, 'Not on Roster'::text]))) |
 | attendance_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 | attendance_team_id_player_id_raid_date_key | UNIQUE | UNIQUE (team_id, player_id, raid_date) |
 | attendance_player_id_fkey | FOREIGN KEY | FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE SET NULL |
@@ -37,6 +37,8 @@
 | Name | Definition |
 | ---- | ---------- |
 | trg_attendance_team_id_check | CREATE TRIGGER trg_attendance_team_id_check BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION check_team_id_matches_player() |
+| trg_keep_officer_attendance | CREATE TRIGGER trg_keep_officer_attendance BEFORE UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION keep_officer_attendance() |
+| attendance_skip_when_off | CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off() |
 
 ## Relations
 
@@ -64,6 +66,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.players" {
   integer id
@@ -87,10 +95,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 ```
 

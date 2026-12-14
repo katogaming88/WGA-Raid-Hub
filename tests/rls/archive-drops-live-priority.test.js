@@ -12,7 +12,7 @@
 // before the removal cannot save the raider back onto a live list, and the
 // RCLootCouncil export leaves out an archived raider whatever the table holds.
 import { describe, it, expect } from 'vitest';
-import { withTxn, seedTeam, seedPlayer, seedSeason, GUILD_OFFICER } from './helpers.js';
+import { withTxn, seedTeam, seedPlayer, seedSeason, SITE_ADMIN } from './helpers.js';
 
 async function liveSeason(q) {
   return (await q('select public.current_season() as code')).rows[0].code;
@@ -54,18 +54,20 @@ describe('archiving a raider drops their live priority ranks', () => {
 
   // The priority write rule leaves guild officers out on purpose (#607), so a
   // delete made with their own rights would match nothing and say nothing.
-  it("a guild officer's archive_player() removes them too", async () => {
+  it("a site admin's archive_player() removes them too", async () => {
     await withTxn(async ({ q, asUser }) => {
       const { leaving } = await fixture(q);
-      await asUser(GUILD_OFFICER, "select public.archive_player($1, 'other', 'left the guild')", [leaving]);
+      await asUser(SITE_ADMIN, "select public.archive_player($1, 'other', 'left the guild')", [leaving]);
       expect(await ranksHeldBy(q, leaving)).toEqual([]);
     });
   });
 
-  it("an officer's direct update of archived_at removes them", async () => {
-    await withTxn(async ({ q, asUser }) => {
-      const { team, leaving } = await fixture(q);
-      const res = await asUser(team.officer.uid, 'update public.players set archived_at = now() where id = $1', [
+  // The site can no longer write archived_at directly (#1434); a script on
+  // the service role still can, and the trigger answers it the same way.
+  it('a direct update of archived_at by the service role removes them', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const { leaving } = await fixture(q);
+      const res = await asRole('service_role', null)('update public.players set archived_at = now() where id = $1', [
         leaving
       ]);
       expect(res.rowCount).toBe(1);
@@ -97,7 +99,7 @@ describe('archiving a raider drops their live priority ranks', () => {
   });
 
   it('un-archiving, re-archiving and other updates remove nothing', async () => {
-    await withTxn(async ({ q, asUser }) => {
+    await withTxn(async ({ q, asUser, asRole }) => {
       const { team, staying, season } = await fixture(q);
       const away = await seedPlayer(q, { teamId: team.teamId, archivedAt: new Date('2026-09-05T16:28:00Z') });
       await q(
@@ -105,10 +107,11 @@ describe('archiving a raider drops their live priority ranks', () => {
          values ($1, $2, 2, 'Hero', 2, $3)`,
         [team.teamId, season, away]
       );
-      const officer = (text, params) => asUser(team.officer.uid, text, params);
-      await officer('update public.players set archived_at = now() where id = $1', [away]);
-      await officer('update public.players set archived_at = null where id = $1', [away]);
-      await officer("update public.players set nickname = 'Stays' where id = $1", [staying]);
+      // archived_at through the service role, the one direct path left (#1434).
+      const service = asRole('service_role', null);
+      await service('update public.players set archived_at = now() where id = $1', [away]);
+      await service('update public.players set archived_at = null where id = $1', [away]);
+      await asUser(team.officer.uid, "update public.players set nickname = 'Stays' where id = $1", [staying]);
       expect(await ranksHeldBy(q, away)).toEqual([{ season, item_id: 2, track: 'Hero', rank: 2 }]);
       expect(await ranksHeldBy(q, staying)).toEqual([{ season, item_id: 1, track: 'Myth', rank: 2 }]);
     });

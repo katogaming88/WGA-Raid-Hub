@@ -2,7 +2,7 @@
 
 ## Description
 
-Per team and boss, the first kill on each difficulty, the pull count and the best attempt so far (#285, #629), rebuilt on each wcl-progression-sync run from the reports since the start of the tier the boss's raid is filed under (#1469). Every kill, by week, is in team_raid_kills.
+Per team and boss, the first kill on each difficulty, the pull count and the best attempt so far (#285, #629), rebuilt by rebuild_team_raid_progress() from the fights of the team's main reports in team_raid_fights (#1470). Every kill, by week, is in team_raid_kills.
 
 ## Columns
 
@@ -13,12 +13,12 @@ Per team and boss, the first kill on each difficulty, the pull count and the bes
 | encounter_id | integer |  | false |  | [public.raid_encounters](public.raid_encounters.md) |  |
 | mythic_date | date |  | true |  |  |  |
 | heroic_date | date |  | true |  |  |  |
-| mythic_pulls | integer |  | true |  |  |  |
+| mythic_pulls | integer |  | true |  |  | Mythic pulls of this boss from the team's main reports, each pull once; once the boss is killed, only the pulls up to the first kill (#1955). |
 | mythic_best_pct | numeric(5,2) |  | true |  |  |  |
 | mythic_report_code | text |  | true |  |  |  |
 | mythic_fight_id | integer |  | true |  |  |  |
 | updated_at | timestamp with time zone |  | true |  |  |  |
-| heroic_pulls | integer |  | true |  |  |  |
+| heroic_pulls | integer |  | true |  |  | Heroic pulls of this boss from the team's main reports, each pull once; once the boss is killed, only the pulls up to the first kill (#1955). |
 | heroic_best_pct | numeric(5,2) |  | true |  |  |  |
 | heroic_report_code | text |  | true |  |  |  |
 | heroic_fight_id | integer |  | true |  |  |  |
@@ -76,6 +76,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.raid_encounters" {
   integer id

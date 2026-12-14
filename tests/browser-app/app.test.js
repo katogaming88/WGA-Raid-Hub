@@ -1,10 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { AxeBuilder } from '@axe-core/playwright';
 import { GUIDES } from '../../app/src/help/guide.ts';
-import { DIST, launchBrowser, openApp, startApp, storedSession, NARROW, PEOPLE } from './harness.js';
+import { DIST, launchBrowser, openApp, asMember, startApp, storedSession, NARROW, PEOPLE } from './harness.js';
 import { GUILD_TABLES, GUILD_TEAMS, WAITING } from './guild-fixtures.js';
 import { OFFICER_BIOS } from '../behavior/guild.js';
-import { ENTRIES as NEWS_ENTRIES } from '../behavior/news.js';
+import {
+  POSTS as NEWS_POSTS,
+  STAFF as NEWS_STAFF,
+  READER_POSTS as NEWS_READER_POSTS,
+  newsJsonRows
+} from './news-fixtures.js';
 import { SCENARIO, SIGNUP_SEASON_APP_ROW } from '../behavior/roster.js';
 import {
   ATTENDANCE,
@@ -21,14 +26,24 @@ import {
   WISHLIST
 } from '../behavior/profile.js';
 import * as WISHLIST_EDITOR from '../behavior/wishlist.js';
+import * as AUDIT from '../behavior/audit.js';
 import {
   PLAYERS as CAL_PLAYERS,
   SCHEDULE as CAL_SCHEDULE,
   RSVPS as CAL_RSVPS,
   NIGHT as CAL_NIGHT,
-  TODAY as CAL_TODAY
+  TODAY as CAL_TODAY,
+  VIEWER as CAL_VIEWER
 } from '../behavior/calendar.js';
-import { SCENARIO as HOME, SEASON as HOME_SEASON, PROGRESSION, CALENDAR, STREAMS, TODAY } from '../behavior/home.js';
+import {
+  SCENARIO as HOME,
+  SEASON as HOME_SEASON,
+  PROGRESSION,
+  PROGRESSION_SEASON_RAIDS,
+  CALENDAR,
+  STREAMS,
+  TODAY
+} from '../behavior/home.js';
 import { TEAMS as STREAM_TEAMS, STREAMS as DIRECTORY, NOBODY_LIVE as DIRECTORY_OFFLINE } from '../behavior/streams.js';
 
 // The new app in a real browser (#1101 part 4): the shell's accessibility
@@ -117,7 +132,10 @@ const wishlistEditorState = (label, extra = {}) =>
         { code: SEASON.code, display_name: SEASON.name, starts_at: SEASON.start || '2026-01-01', ends_at: null }
       ],
       team_settings: [{ open: 'true', view: null }],
-      items: WISHLIST_EDITOR.ITEMS,
+      // With stats on the line under each name; a trinket has none (#2063).
+      items: WISHLIST_EDITOR.ITEMS.map((i) =>
+        i.slot === 'Trinket' ? i : { ...i, secondary_stats: ['CRIT_RATING', 'HASTE_RATING'] }
+      ),
       raid_zones: WISHLIST_EDITOR.RAID_ZONES,
       item_preferences: WISHLIST_EDITOR.WISHLIST,
       tier_token_map: WISHLIST_EDITOR.TIER_TOKEN_MAP,
@@ -125,24 +143,60 @@ const wishlistEditorState = (label, extra = {}) =>
     }
   });
 
-const TWO_SEASONS_OPEN = {
-  sentinel: 'main select#wishlist-season',
-  tables: {
-    seasons: [
-      { code: SEASON.code, display_name: SEASON.name, starts_at: SEASON.start || '2026-01-01', ends_at: null },
-      {
-        code: WISHLIST_EDITOR.NEXT_SEASON.code,
-        display_name: WISHLIST_EDITOR.NEXT_SEASON.name,
-        starts_at: WISHLIST_EDITOR.NEXT_SEASON.start,
-        ends_at: WISHLIST_EDITOR.NEXT_SEASON.end
-      }
-    ],
-    team_seasons: [SEASON.code, WISHLIST_EDITOR.NEXT_SEASON.code].map((code) => ({
-      season_code: code,
-      wishlist_open: true
-    }))
+// #2045: rings with a Crafted and an M+ tag, the tags in one column after
+// the longest name.
+const ring = WISHLIST_EDITOR.ITEMS.find((i) => i.slot === 'Finger');
+const TAGGED_RINGS = [
+  ...WISHLIST_EDITOR.ITEMS,
+  {
+    ...ring,
+    id: 1090,
+    wow_item_id: 213090,
+    name: 'Crafted Loop',
+    source: 'crafted',
+    item_seasons: [{ season: SEASON.code }]
+  },
+  {
+    ...ring,
+    id: 1091,
+    wow_item_id: 213091,
+    name: "Overseer's Ring of the Long Watch",
+    source: 'dungeon',
+    item_seasons: [{ season: SEASON.code }]
   }
-};
+].map((i) => (i.slot === 'Trinket' ? i : { ...i, secondary_stats: ['CRIT_RATING', 'HASTE_RATING'] }));
+
+// #1443: a raider's Mythic sim from today and an out-of-date Heroic one, both
+// naming the two rings the wishlist editor offers (Finger 1 and 2).
+const SIMS = [
+  { difficulty: 'mythic', simmed_at: new Date().toISOString(), source: 'raidbots' },
+  { difficulty: 'heroic', simmed_at: '2026-01-01T00:00:00Z', source: 'qe_live' },
+  // #1916: another spec's sim, its gains greyed and named.
+  { difficulty: 'mythic', simmed_at: new Date().toISOString(), source: 'raidbots', spec: 'Unholy' }
+].map(({ spec = 'Frost', ...sim }, i) => ({
+  class_spec_id: spec === 'Frost' ? 2 : 3,
+  classes_specs: { spec, class: 'Death Knight' },
+  id: i + 1,
+  report_id: `report${i}`,
+  fight_style: sim.source === 'raidbots' ? 'Patchwerk' : null,
+  target_count: sim.source === 'raidbots' ? 1 : null,
+  fight_length: sim.source === 'raidbots' ? 300 : null,
+  ...sim,
+  character_sim_results: [
+    [213008, 'Band of the Hollow Choir', 1.98],
+    [213009, 'Signet of Coiled Ash', -0.4]
+  ].map(([wow, name, pct], j) => ({
+    id: 10 * i + j,
+    wow_item_id: wow,
+    item_name: name,
+    slot: sim.source === 'raidbots' ? 'finger1' : null,
+    item_level: 334,
+    pct_gain: spec === 'Frost' ? pct : pct + 1.5,
+    dps_gain: null,
+    encounter_id: null,
+    catalyst_from: null
+  }))
+}));
 
 const OFFICER = storedSession({ battlenet: 'Kato#1499', discord: 'Phoenix Officer' });
 
@@ -252,8 +306,9 @@ const needsALook = () => {
   };
 };
 
-// The accounts line and quick Claim (#1360 part 4): every member but one has
-// Battle.net, every other one Discord, and two bare Names offer Claim.
+// The accounts line and quick Claim (#1360 part 4, #1484): every member but
+// one has Battle.net, every other one Discord, with their account names, and
+// two bare Names offer Claim.
 const ACCOUNTS = {
   path: '/g/wga/t/phoenix/roster',
   sentinel: 'table.roster-table .accounts-line',
@@ -267,9 +322,13 @@ const ACCOUNTS = {
     }))
   },
   rpc: {
-    team_battlenet_connections: rosterWithNames()
-      .team_members.slice(1)
-      .map((m) => ({ team_member_id: m.id }))
+    team_member_accounts: rosterWithNames().team_members.map((m, i) => ({
+      team_member_id: m.id,
+      battlenet: i > 0,
+      battletag: i > 0 ? `Raider${m.id}#1${m.id}` : null,
+      discord: i % 2 === 0,
+      discord_username: i % 2 === 0 ? `raider${m.id}` : null
+    }))
   }
 };
 
@@ -333,7 +392,34 @@ const PICKER_ANSWER = {
       team_id: 2,
       name_realm: 'Holygrihz-Illidan',
       outcome: 'claimed_by_someone_else'
-    })
+    }),
+    // WoW: Forever (#2000): its own section; 102 is also a retail id.
+    {
+      game: 'forever',
+      blizzard_id: 102,
+      name: 'Katorrí',
+      surname: 'Lothian',
+      ruleset: 'Normal',
+      class_name: 'Warlock',
+      level: 24,
+      spec_name: null,
+      item_level: null,
+      saved: true,
+      roster: null
+    },
+    {
+      game: 'forever',
+      blizzard_id: 301,
+      name: 'Katorrí',
+      surname: 'Vale',
+      ruleset: 'PvP',
+      class_name: 'Priest',
+      level: 1,
+      spec_name: null,
+      item_level: null,
+      saved: false,
+      roster: null
+    }
   ],
   roster: []
 };
@@ -435,7 +521,8 @@ const HOME_TABLES = {
       ends_at: null
     }
   ],
-  team_settings: [{ raids: PROGRESSION.raids }],
+  // The season's raids (#1531).
+  raid_zones: PROGRESSION_SEASON_RAIDS,
   team_raid_progress: PROGRESSION.rows,
   raid_schedule: CALENDAR.schedule,
   raid_schedule_exceptions: CALENDAR.exceptions,
@@ -444,6 +531,90 @@ const HOME_TABLES = {
 // Every block has landed, not just the first.
 const HOME_SENTINEL =
   'main:has(.home-loot-table):has(.home-progression .raid):has(.home-calendar a):has(.stream-widget)';
+
+// The boss pull chart (#1474): a boss with seven raid nights of Mythic pulls
+// ending in a kill, and a few Heroic ones.
+const PULL_NIGHTS = [
+  ['2026-10-22', 14, 81],
+  ['2026-10-27', 36, 67.2],
+  ['2026-10-29', 35, 55],
+  ['2026-11-03', 28, 44],
+  ['2026-11-05', 23, 31],
+  ['2026-11-12', 24, 14],
+  ['2026-11-17', 29, 0]
+];
+const PULLS = PULL_NIGHTS.flatMap(([date, count, best], night) =>
+  Array.from({ length: count }, (_, i) => {
+    const kill = best === 0 && i === count - 1;
+    const health = kill
+      ? 0
+      : i === 3
+        ? best
+        : Math.min(100, best + 6 + (((i * 37 + night * 11) % 60) * (100 - best)) / 100);
+    return {
+      report_code: 'Rpt' + night,
+      fight_id: i + 1,
+      difficulty: 'mythic',
+      raid_date: date,
+      started_at: date + 'T20:' + String(i).padStart(2, '0') + ':00Z',
+      boss_percentage: Math.round(health * 10) / 10,
+      kill,
+      last_phase: health > 75 ? 1 : health > 35 ? 2 : 3,
+      last_phase_is_intermission: false
+    };
+  })
+).concat([
+  {
+    report_code: 'RptH',
+    fight_id: 1,
+    difficulty: 'heroic',
+    raid_date: '2026-10-01',
+    started_at: '2026-10-01T20:00:00Z',
+    boss_percentage: 12,
+    kill: false,
+    last_phase: 2,
+    last_phase_is_intermission: false
+  }
+]);
+const PULLS_PAGE = {
+  path: '/g/wga/t/phoenix/progression/7',
+  sentinel: 'main .pulls-table',
+  tables: {
+    // The season's raid (#1531).
+    raid_zones: [
+      {
+        name: 'The Venomous Abyss',
+        is_mini_raid: false,
+        wcl_zone_id: 42,
+        sort_index: 0,
+        raid_encounters: ['The Twin Fangs', 'The Coiled Altar', 'Ula’tek'].map((name, i) => ({
+          name,
+          wcl_encounter_id: 6 + i,
+          sort_index: i
+        }))
+      }
+    ],
+    team_raid_progress: [6, 7, 8].map((id, i) => ({
+      encounter_id: id,
+      mythic_date: null,
+      mythic_pulls: 1,
+      mythic_best_pct: null,
+      mythic_report_code: null,
+      mythic_fight_id: null,
+      heroic_date: null,
+      heroic_pulls: null,
+      heroic_best_pct: null,
+      heroic_report_code: null,
+      heroic_fight_id: null,
+      raid_encounters: {
+        name: ['The Twin Fangs', 'The Coiled Altar', 'Ula’tek'][i],
+        wcl_encounter_id: id,
+        raid_zones: { wcl_zone_id: 42 }
+      }
+    }))
+  },
+  rpc: { current_season: 'MID2', team_raid_pulls: PULLS }
+};
 
 // The Calendar (tests/behavior/calendar.js): a month with answers, and a
 // night with someone out and someone late, seen by an officer.
@@ -523,18 +694,78 @@ const placed = (encounter_id, ids) => ids.map((player_id) => ({ encounter_id, pl
 const CAL_LINEUP = {
   ...CAL_OFFICER,
   path: `/g/wga/t/phoenix/calendar?date=${CAL_NIGHT}&view=lineup`,
-  sentinel: 'main:has(.lineup-toggle)',
+  sentinel: 'main:has(.blg-cell)',
   tables: {
     ...CAL_TABLES,
     seasons: [{ code: 'S1', display_name: 'Season One', starts_at: '2026-01-01', ends_at: null }],
     raid_encounters: [
-      { id: 101, name: "Nek'zali the Soulcoiler", sort_index: 1, zone: LINEUP_ZONE },
-      { id: 102, name: 'Sszorak', sort_index: 2, zone: LINEUP_ZONE },
-      { id: 103, name: 'Nymrissa Wavecaller', sort_index: 1, zone: LINEUP_MINI }
+      { id: 101, name: "Nek'zali the Soulcoiler", sort_index: 1, wcl_encounter_id: 3101, zone: LINEUP_ZONE },
+      { id: 102, name: 'Sszorak', sort_index: 2, wcl_encounter_id: 3102, zone: LINEUP_ZONE },
+      { id: 103, name: 'Nymrissa Wavecaller', sort_index: 1, wcl_encounter_id: 3103, zone: LINEUP_MINI }
     ],
     raid_night_bosses: [lineupBoss(101, 1), lineupBoss(102, 2), lineupBoss(103, 3)],
     raid_night_lineups: [...placed(101, [1, 2, 3, 4, 6]), ...placed(102, [2, 3, 4]), ...placed(103, [1, 2, 3, 4])],
     boss_groups: [...placed(101, [1, 2, 3, 4, 6]), ...placed(102, [1, 2, 3, 4]), ...placed(103, [1, 2, 3, 4])]
+  }
+};
+
+// The same night with a spec list, and one raider on another spec for the
+// first boss (#1580): Aur, a Protection Warrior, on Arms.
+const CAL_LINEUP_PICKED = {
+  ...CAL_LINEUP,
+  tables: {
+    ...CAL_LINEUP.tables,
+    classes_specs: [
+      { id: 901, class: 'Warrior', spec: 'Protection', role: 'Tank' },
+      { id: 902, class: 'Warrior', spec: 'Fury', role: 'Melee' },
+      { id: 903, class: 'Warrior', spec: 'Arms', role: 'Melee' }
+    ],
+    raid_night_lineups: CAL_LINEUP.tables.raid_night_lineups.map((r, i) => (i === 0 ? { ...r, class_spec_id: 903 } : r))
+  }
+};
+
+// The same night with a boss that wants its own numbers (#1682): Sszorak
+// wants 3 tanks and 2 melee.
+const CAL_LINEUP_WANTS = {
+  ...CAL_LINEUP,
+  tables: {
+    ...CAL_LINEUP.tables,
+    team_boss_role_targets: [{ encounter_id: 102, tanks: 3, healers: null, melee: 2, ranged: null }]
+  }
+};
+
+// The same night on a team with a Viserio key (#1514): Send to Viserio
+// beside Save.
+const CAL_LINEUP_VISERIO = {
+  ...CAL_LINEUP,
+  rpc: { ...CAL_LINEUP.rpc, team_sends_lineups_to_viserio: true },
+  sentinel: 'main:has(.blg-cell) .lineup-actions:has-text("Send to Viserio")'
+};
+
+// The same night as a raider on the team sees it (#1681): the grid, read-only.
+const CAL_LINEUP_RAIDER = {
+  ...CAL_LINEUP,
+  who: undefined,
+  sentinel: 'main:has(span.blg-cell)',
+  // A raider reads the night's answers through this function, not the table.
+  rpc: { team_rsvp_answers: [] },
+  person: {
+    discordId: CAL_VIEWER.discordId,
+    person: {
+      site_admin: false,
+      guild_officer: false,
+      boe_manager: false,
+      teams: [
+        {
+          team_id: 1,
+          team_member_id: CAL_VIEWER.teamMemberId,
+          role: 'raider',
+          characters: [
+            { player_id: CAL_VIEWER.playerId, name_realm: CAL_VIEWER.nameRealm, url_code: null, archived_at: null }
+          ]
+        }
+      ]
+    }
   }
 };
 
@@ -546,32 +777,77 @@ const CAL_OWN_BOSSES = {
   sentinel: 'main:has(.your-boss)'
 };
 
-// The Boss groups page (#1216): the same raids and groups, with one cell
-// changed and not saved yet in the clicked state.
+// Usual groups (#1216; a night's tab since #2018): the same raids and groups,
+// with one cell changed and not saved yet in the clicked state.
 const BOSS_GROUPS = {
   ...CAL_LINEUP,
-  path: '/g/wga/t/phoenix/officer/groups',
-  sentinel: 'main:has(.lineup-toggle)'
+  path: `/g/wga/t/phoenix/calendar?date=${CAL_NIGHT}&view=groups`,
+  sentinel: 'main:has(.blg-cell)'
 };
 
-// A guild officer, for the Boss groups page's guild-wide "Edit cap" control
-// (#1244): raid_encounters has no team of its own, so this is not a plain
-// team officer ability.
-const GUILD_OFFICER_PERSON = {
+// A site admin, for the Boss groups page's "Edit cap" control (#1244): the
+// cap is Blizzard's, the same for every guild, so no guild role edits it
+// (#1324).
+const CAP_EDITOR_PERSON = {
   discordId: 'discord-officer-1',
   person: {
-    site_admin: false,
-    guild_officer: true,
+    site_admin: true,
+    guild_officer: false,
     boe_manager: false,
     teams: [{ team_id: 1, team_member_id: 1, role: 'officer', characters: [] }]
   }
 };
-const BOSS_GROUPS_GUILD_OFFICER = { ...BOSS_GROUPS, person: GUILD_OFFICER_PERSON };
+const BOSS_GROUPS_CAP_EDITOR = { ...BOSS_GROUPS, person: CAP_EDITOR_PERSON };
 
 // Attendance Manage (#1354, #1103 row 1): two raid nights, a WCL late flag
 // with no status yet, so every grid state is on the page axe measures.
+// Reports the progression sync has read (#1473): one the title rule left in,
+// an alt run, and one an officer put back in.
+const ATTENDANCE_REPORTS = [
+  {
+    report_code: 'aBcD1234',
+    title: 'Phoenix Mythic Thursday',
+    raid_date: '2026-05-14',
+    started_at: '2026-05-15T00:30:00Z',
+    boss_pulls: 14,
+    boss_kills: 3,
+    kind: 'main',
+    kind_override: null,
+    kind_override_by: null,
+    kind_override_at: null,
+    effective_kind: 'main'
+  },
+  {
+    report_code: 'eFgH5678',
+    title: 'Alt practice',
+    raid_date: '2026-05-12',
+    started_at: '2026-05-13T00:30:00Z',
+    boss_pulls: 4,
+    boss_kills: 0,
+    kind: 'alt',
+    kind_override: null,
+    kind_override_by: null,
+    kind_override_at: null,
+    effective_kind: 'alt'
+  },
+  {
+    report_code: 'iJkL9012',
+    title: 'Alt-run Tuesday with a long title that has to wrap on a phone without spilling out',
+    raid_date: '2026-05-07',
+    started_at: '2026-05-08T00:30:00Z',
+    boss_pulls: 9,
+    boss_kills: 2,
+    kind: 'alt',
+    kind_override: 'main',
+    kind_override_by: 5,
+    kind_override_at: '2026-05-08T15:00:00Z',
+    effective_kind: 'main'
+  }
+];
 const ATTENDANCE_TABLES = {
   players: SCENARIO.players,
+  team_raid_reports: ATTENDANCE_REPORTS,
+  team_members: [{ id: 5, team_id: 1, person_id: 5, name_realm: 'Katorri-Stormrage' }],
   seasons: [{ code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-01-01', ends_at: null }],
   attendance: [
     {
@@ -735,7 +1011,11 @@ const priorityItem = (id, name, slot) => ({
   wcl_zone_id: 100,
   is_placeholder: false,
   source: 'raid',
-  item_seasons: []
+  item_seasons: [],
+  // The last one has none: its name is plain text (#2062).
+  wow_item_id: id === 3 ? null : 5000 + id,
+  icon: id === 3 ? null : 'inv_misc_cape_18',
+  secondary_stats: id === 3 ? [] : ['CRIT_RATING', 'HASTE_RATING']
 });
 const PRIORITY = {
   session: OFFICER,
@@ -746,14 +1026,16 @@ const PRIORITY = {
     build_rclc_export: { players: {}, priority: {} },
     generate_priority_order: PRIORITY_IDS.slice(0, 4)
       .reverse()
-      .map((player_id, i) => ({ player_id, weighted_total: 8 - i / 2, status_label: i ? '' : 'Has Champion' }))
+      .map((player_id, i) => ({ player_id, weighted_total: 80 - i * 5, status_label: i ? '' : 'Has Champion' }))
   },
   tables: {
     players: REPORT_TABLES.players,
     seasons: [{ code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-07-18', ends_at: null }],
-    team_settings: [{ team_id: 1, view: null, raidProgression: [] }],
+    team_settings: [{ team_id: 1, view: null }],
     team_seasons: [],
-    raid_zones: [{ wcl_zone_id: 100, season: 'MID2' }],
+    raid_zones: [
+      { wcl_zone_id: 100, season: 'MID2', name: 'Raid', is_mini_raid: false, sort_index: 0, raid_encounters: [] }
+    ],
     items: [
       priorityItem(1, 'Silken Voodoo Drape', 'Back'),
       priorityItem(2, 'Drape of the Dreadful Rite', 'Back'),
@@ -809,6 +1091,53 @@ const PRIORITY_FLAGGED = {
   }
 };
 
+// #1443 part 2: sims for the first two raiders, one current and one out of
+// date, so the gains show beside the marks and Missing sims lists the rest.
+// The first also has an Arms sim (#1916), shown greyed and never counted.
+const PRIORITY_SIMS = {
+  ...PRIORITY,
+  tables: {
+    ...PRIORITY.tables,
+    items: PRIORITY.tables.items.map((i) => ({ ...i, wow_item_id: 9000 + i.id })),
+    character_sims: [
+      {
+        id: 1,
+        player_id: PRIORITY_IDS[0],
+        difficulty: 'heroic',
+        classes_specs: { spec: 'Protection', class: 'Warrior' },
+        simmed_at: new Date().toISOString()
+      },
+      {
+        id: 2,
+        player_id: PRIORITY_IDS[1],
+        difficulty: 'heroic',
+        classes_specs: { spec: 'Holy', class: 'Paladin' },
+        simmed_at: '2026-01-01T00:00:00Z'
+      },
+      // #1916: the first raider's other spec, shown greyed beside their gain.
+      {
+        id: 3,
+        player_id: PRIORITY_IDS[0],
+        difficulty: 'heroic',
+        classes_specs: { spec: 'Arms', class: 'Warrior' },
+        simmed_at: new Date().toISOString()
+      }
+    ],
+    character_sim_results: [1, 2, 3].map((sim_id) => ({
+      id: sim_id,
+      sim_id,
+      wow_item_id: 9001,
+      item_name: null,
+      slot: null,
+      item_level: 334,
+      pct_gain: [2.5, 1.1, 4.1][sim_id - 1],
+      dps_gain: null,
+      encounter_id: null,
+      catalyst_from: null
+    }))
+  }
+};
+
 // Part 5: saved scores for a few raiders, one with none, so the Scoring
 // table's every kind of row is on the page axe measures.
 const PRIORITY_SCORING = {
@@ -822,12 +1151,12 @@ const PRIORITY_SCORING = {
       recent_score: 8.6 - i * 1.5,
       trend_score: 8 - i,
       best_score: 9.4 - i,
-      performance_score: 8.6 - i * 1.5
+      performance_score: 86 - i * 15
     }))
   }
 };
 
-// Officer Settings (#1357, #1103 row 1): General, Season, Raid progression and
+// Officer Settings (#1357, #1103 row 1): General, Season and
 // Danger zone, so every card state (a saved value, a closed tier's WCL
 // Performance Baseline row, a raid/boss row, and the Archive season control)
 // is on the page axe measures.
@@ -845,14 +1174,26 @@ const SETTINGS_GENERAL_TABLES = {
       signupSheetLeadHours: 48
     }
   ],
-  raid_zones: [{ season: 'MID1' }, { season: 'MID2' }]
+  raid_zones: [
+    { season: 'MID1', raid_encounters: [] },
+    { season: 'MID2', raid_encounters: [] }
+  ],
+  team_invite_links: [{ team_id: 1, code: 'phoenix-abc123', expires_at: null }]
 };
+// General holds the invite link (#1735, #1824).
 const SETTINGS_GENERAL = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings',
-  sentinel: 'main:has(.settings-cards)',
-  tables: SETTINGS_GENERAL_TABLES
+  sentinel: 'main:has(.settings-cards) .invite-link-section',
+  tables: SETTINGS_GENERAL_TABLES,
+  rpc: {
+    team_member_ranks: [
+      { team_member_id: 1, display_name: 'Olive', rank: 'owner', signed_in: true, is_you: true },
+      { team_member_id: 2, display_name: 'Raz', rank: 'officer', signed_in: true, is_you: false },
+      { team_member_id: 3, display_name: 'Listed', rank: 'raider', signed_in: false, is_you: false }
+    ]
+  }
 };
 
 const SETTINGS_HISTORY = [
@@ -880,28 +1221,6 @@ const SETTINGS_SEASON = {
   path: '/g/wga/t/phoenix/officer/settings/season',
   sentinel: 'main:has(.settings-history-list)',
   tables: { team_settings: [{ team_id: 1, history: SETTINGS_HISTORY }], player_wcl_season_perf: [] }
-};
-
-const SETTINGS_PROGRESSION = {
-  session: OFFICER,
-  who: 'officer',
-  path: '/g/wga/t/phoenix/officer/settings/progression',
-  sentinel: 'main:has(.settings-raid-list)',
-  tables: {
-    team_settings: [
-      {
-        team_id: 1,
-        raidProgression: [
-          {
-            name: 'Test Raid',
-            isMiniRaid: false,
-            aotcDate: '2026-05-01',
-            bosses: [{ name: 'First Boss', mythicDate: '2026-04-20' }]
-          }
-        ]
-      }
-    ]
-  }
 };
 
 // Settings > Loot (#1560): an officer sees it read-only; the team leader
@@ -950,6 +1269,26 @@ const SETTINGS_LOOT = {
     }))
   }
 };
+// Settings > Loot > Sims (#1888): two weighted setups, the team leader's view.
+const SETTINGS_SIMS = {
+  ...SETTINGS_LOOT,
+  path: '/g/wga/t/phoenix/officer/settings/loot/sims',
+  sentinel: 'main .sims-setups',
+  tables: {
+    team_settings: [
+      {
+        team_id: 1,
+        config: {
+          simSetups: [
+            { id: 'st', name: 'Single target', fightStyle: 'Patchwerk', targets: 1, minutes: 5, weight: 70 },
+            { id: 'aoe', name: 'Several targets', fightStyle: 'Patchwerk', targets: 3, minutes: 5, weight: 30 }
+          ],
+          simChecks: { buffs: true, noPowerInfusion: true, defaultRotation: true, highPrecision: true }
+        }
+      }
+    ]
+  }
+};
 const SETTINGS_LOOT_LEADER = {
   ...SETTINGS_LOOT,
   sentinel: 'main:has(.loot-systems) button:text("Save")',
@@ -957,6 +1296,185 @@ const SETTINGS_LOOT_LEADER = {
     discordId: PEOPLE.officer.discordId,
     person: { ...PEOPLE.officer.person, teams: [{ ...PEOPLE.officer.person.teams[0], role: 'team_leader' }] }
   }
+};
+
+// Settings > Signups (#1342): the team leader with signups open for a season
+// starting in five days, so Close is live; the close confirm open over it.
+const dayFromNow = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+const SETTINGS_SIGNUPS = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/settings/season',
+  sentinel: 'main:has(.signup-settings-row) button:text("Close signups")',
+  person: SETTINGS_LOOT_LEADER.person,
+  tables: {
+    seasons: [
+      { code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-04-01', ends_at: dayFromNow(4) },
+      { code: 'MID3', display_name: 'Midnight Season 3', starts_at: dayFromNow(5), ends_at: null }
+    ],
+    team_seasons: [{ team_id: 1, season_code: 'MID3', signups_open: true }]
+  },
+  rpc: {
+    preview_signup_promotion: {
+      expected: 'abc123',
+      stays: [{ signup_id: 1, player_id: 1, name_realm: 'Katorrí-Stormrage' }],
+      joins: [{ signup_id: 2, name_realm: 'Brellik-Illidan' }],
+      swaps: [
+        { signup_id: 3, name_realm: 'Sorrelwind-Illidan', from_player_id: 7, from_name_realm: 'Sorrelmoon-Illidan' }
+      ],
+      first_mains: [{ signup_id: 5, name_realm: 'Yzuri-Illidan' }],
+      archives: [
+        { player_id: 8, name_realm: 'Quietone-Illidan' },
+        { player_id: 9, name_realm: 'Gonefishing-Illidan' }
+      ],
+      skipped: [{ signup_id: 4, name_realm: 'Twomains-Illidan', reason: 'several_characters' }]
+    }
+  }
+};
+const SETTINGS_SIGNUPS_CLOSE = {
+  ...SETTINGS_SIGNUPS,
+  click: 'button:text("Close signups")',
+  afterClick: 'role=dialog >> .close-signups-archive'
+};
+
+// Settings > Discord (#994): the server read from Discord, RSVP changes in a
+// channel the bot can't post in, and a signup sheet; then the RSVP dialog
+// with its problem, and the sheet dialog with another sheet's days taken.
+const SETTINGS_DISCORD = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/settings/discord',
+  sentinel: 'main:has(.discord-rows) button:text("Add a raid night post")',
+  rpc: {
+    team_discord_settings: {
+      server_id: '100000000000000001',
+      after_raid: 'delete',
+      quiet_hours: { start: '00:00:00', end: '08:00:00', timezone: 'America/New_York' },
+      posts: [
+        { kind: 'officer_requests', channel_id: '201', ping_role_id: '301', last_posted_at: null },
+        { kind: 'mplus_requests', channel_id: '201', ping_role_id: '301', last_posted_at: null },
+        { kind: 'rsvp_changes', channel_id: '202', ping_role_id: null, last_posted_at: null }
+      ],
+      sheets: [
+        {
+          id: 9,
+          channel_id: '203',
+          raid_days: [2],
+          keep_raids_posted: 2,
+          hours_before: null,
+          ping_role_id: null,
+          last_posted_at: null
+        }
+      ]
+    },
+    team_discord_activity: {
+      total: 2,
+      last_posted_at: '2026-11-05T12:00:00Z',
+      rows: [
+        {
+          id: 2,
+          kind: 'rsvp_changes',
+          action: 'rsvp',
+          status: 'failed',
+          attempts: 5,
+          at: '2026-11-05T14:00:00Z',
+          error: "Channel not found, or the bot can't see it",
+          channel_id: '202'
+        },
+        {
+          id: 1,
+          kind: 'officer_requests',
+          action: 'signup',
+          status: 'posted',
+          attempts: 1,
+          at: '2026-11-05T12:00:00Z',
+          error: null,
+          channel_id: '201'
+        }
+      ]
+    }
+  },
+  functionAnswers: {
+    'discord-settings': {
+      success: true,
+      hasDiscord: true,
+      servers: [{ id: '100000000000000001', name: 'We Go Again' }],
+      server: {
+        id: '100000000000000001',
+        name: 'We Go Again',
+        botIn: true,
+        channels: [
+          { id: '201', name: 'phoenix-officers', category: 'OFFICERS', missing: [] },
+          { id: '202', name: 'phoenix-attendance', category: 'OFFICERS', missing: ['View Channel', 'Send Messages'] },
+          { id: '203', name: 'tuesday-raids', category: 'RAIDS', missing: [] },
+          { id: '204', name: 'thursday-raids', category: 'RAIDS', missing: [] }
+        ],
+        roles: [
+          { id: '301', name: 'Phoenix Officer' },
+          { id: '302', name: 'Phoenix Raider' }
+        ]
+      }
+    }
+  }
+};
+const SETTINGS_DISCORD_POST = {
+  ...SETTINGS_DISCORD,
+  click: 'button.discord-row:has-text("RSVP changes")',
+  afterClick: 'role=dialog >> .discord-problem'
+};
+const SETTINGS_DISCORD_SHEET = {
+  ...SETTINGS_DISCORD,
+  click: 'button:text("Add a raid night post")',
+  afterClick: 'role=dialog >> .discord-days'
+};
+
+// Settings > Viserio (#1514): a connected team with a problem and two Members
+// waiting, one matched by character, one by an officer, one not matched yet;
+// then the dialog that picks a Member's Viserio member.
+const SETTINGS_VISERIO = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/settings/viserio',
+  sentinel: 'main:has(.discord-rows) button:text("Remove key")',
+  rpc: {
+    team_viserio_settings: {
+      connected: true,
+      key_hint: 'a1b2',
+      group_name: 'We Go Again',
+      added_at: '2026-12-10T12:00:00Z',
+      last_sent_at: '2026-12-11T13:00:00Z',
+      last_error: 'Viserio is busy. The roster goes as soon as it answers again.',
+      last_error_at: '2026-12-11T13:05:00Z',
+      lineup_setups: 'night',
+      waiting: 2,
+      members: [
+        { team_member_id: 2, name: 'Aurelith', viserio_member_id: 'v2', viserio_name: 'Aure', matched_by: 'officer' },
+        {
+          team_member_id: 1,
+          name: 'Katorri',
+          viserio_member_id: 'v1',
+          viserio_name: 'Katorri',
+          matched_by: 'character'
+        },
+        { team_member_id: 3, name: 'Torbjorn', viserio_member_id: null, viserio_name: null, matched_by: null }
+      ]
+    }
+  },
+  functionAnswers: {
+    viserio: {
+      success: true,
+      members: [
+        { memberId: 'v1', displayName: 'Katorri', characters: ['katorri-stormrage', 'katorrí-stormrage'] },
+        { memberId: 'v2', displayName: 'Aure', characters: ['aurelith-illidan'] },
+        { memberId: 'v3', displayName: 'Torb', characters: ['torbjorn-area52'] }
+      ]
+    }
+  }
+};
+const SETTINGS_VISERIO_MATCH = {
+  ...SETTINGS_VISERIO,
+  click: 'button.discord-row:has-text("Torbjorn")',
+  afterClick: 'role=dialog >> select'
 };
 
 const SETTINGS_DANGER = {
@@ -977,7 +1495,6 @@ const SETTINGS_DANGER = {
         nickname: null,
         is_trial: false,
         is_bench: false,
-        is_rotator: false,
         tier_pieces_equipped: null,
         join_date: '2025-01-01',
         classes_specs: { class: 'Warrior', spec: 'Protection', role: 'Tank' }
@@ -995,6 +1512,88 @@ const SETTINGS_DANGER = {
       }
     ]
   }
+};
+
+// Import loot (#1363): the paste form under the current season, and one past
+// import of two awards to one raider.
+const IMPORT_LOOT = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/import',
+  sentinel: 'main:has(.loot-import-list)',
+  rpc: { resolve_actor_name: 'Aurelith' },
+  tables: {
+    seasons: [{ code: 'MID1', display_name: 'Midnight Season 1', starts_at: '2026-01-01', ends_at: null }],
+    audit_log: [1, 2].map((id) => ({
+      id,
+      actor_id: 'actor-1',
+      action: 'Loot Imported (RCLC)',
+      target_type: 'players',
+      target_id: 5,
+      detail: { summary: `Hero - Item ${id}`, season: 'MID1' },
+      created_at: '2026-09-02T02:00:00Z'
+    })),
+    players: [{ id: 5, name_realm: 'Torbjorn-Illidan' }]
+  }
+};
+
+// Reviews (#1363): one item waiting, one approved and one rejected with a
+// reason, so both decision colors are measured in each theme.
+const LOOT_REVIEWS = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/reviews',
+  sentinel: 'main:has(.loot-review-rejected)',
+  tables: {
+    self_received_requests: [
+      ['pending', null],
+      ['approved', null],
+      ['rejected', 'Not on your wishlist']
+    ].map(([status, officer_notes], i) => ({
+      id: i + 1,
+      status,
+      track: 'Hero',
+      source: 'Great Vault',
+      note: i === 0 ? 'From the vault this week' : null,
+      officer_notes,
+      slot: null,
+      submitted_at: '2026-10-20T02:00:00Z',
+      player_id: 5,
+      players: { name_realm: 'Torbjorn-Illidan', team_id: 1, archived_at: null, classes_specs: { class: 'Warrior' } },
+      items: { name: `Item ${i + 1}`, slot: 'Waist', wow_item_id: null, is_ptr: null, icon: null }
+    }))
+  }
+};
+
+// Reassign (#1363): the search, a raider button in class color, and two past
+// reassignments. A raider's loot needs a click, which reassign.test.tsx covers.
+const LOOT_REASSIGN = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/g/wga/t/phoenix/officer/reassign',
+  sentinel: 'main .loot-reassign-move',
+  tables: {
+    players: [
+      {
+        id: 5,
+        name_realm: 'Torbjorn-Illidan',
+        nickname: null,
+        classes_specs: { class: 'Warrior', spec: 'Arms', role: 'Melee' }
+      }
+    ],
+    rclc_loot: [],
+    audit_log: [1, 2].map((id) => ({
+      id,
+      actor_id: 'actor-1',
+      action: 'Loot Reassigned',
+      target_type: 'players',
+      target_id: 5,
+      detail: 'Item ' + id + ': Brakkus -> Torbjorn',
+      created_at: '2026-10-02T02:00:00Z'
+    })),
+    items: [{ name: 'Item 1', wow_item_id: null, is_ptr: false, icon: null }]
+  },
+  rpc: { resolve_actor_name: 'Aurelith' }
 };
 
 // Audit log (#1358, #1103 row 1): one entry with no target (Trial Thresholds
@@ -1045,7 +1644,20 @@ const CRASH = {
   sentinel: 'text=Something went wrong on this page',
   tables: { players: [null] }
 };
-const NEWS = { path: '/news', sentinel: 'main:has(.news-entry)', news: NEWS_ENTRIES };
+const NEWS = { path: '/news', sentinel: 'main:has(.news-month)', tables: { news_posts: NEWS_READER_POSTS } };
+const NEWS_POST = {
+  path: '/news/raid-calendar',
+  sentinel: '.news-post-title',
+  tables: { news_posts: NEWS_READER_POSTS }
+};
+// Staff see the drafts and the editor (#1230).
+const NEWS_STAFF_PAGE = { ...NEWS, ...NEWS_STAFF, tables: { news_posts: NEWS_POSTS } };
+const NEWS_EDITOR = {
+  ...NEWS_STAFF,
+  path: '/news/raid-calendar/edit',
+  sentinel: '.news-editor',
+  tables: { news_posts: NEWS_POSTS }
+};
 
 // The Streams page (#1102): the live players and the offline directory, which
 // between them carry every stream card state axe should measure (#796).
@@ -1056,7 +1668,7 @@ const STREAMS_PAGE = {
   tables: { streamers: DIRECTORY }
 };
 
-const HELP = { path: '/help', sentinel: 'main:has(.help-topic)' };
+const HELP = { path: '/help', sentinel: 'main:has(.help-week)' };
 const HELP_GUIDE = { path: '/help/wishlist', sentinel: '.dialog-side img' };
 const ABOUT = { path: '/about', sentinel: 'main:has(.about-card)' };
 
@@ -1077,7 +1689,7 @@ const NEW_GUILD = {
 const GUILD_OFFICERS = {
   path: '/g/wga/officers',
   sentinel: 'main:has(.bio-card)',
-  tables: { site_settings: [{ guild_officer_bios: OFFICER_BIOS }] }
+  tables: { guilds: [{ officer_bios: OFFICER_BIOS }] }
 };
 const TEAM_OFFICERS = {
   path: '/g/wga/t/phoenix/officers',
@@ -1105,6 +1717,86 @@ const GUILD_OFFICERS_EDITING = {
   afterClick: '.bios-save-bar'
 };
 
+// Guild settings (#1644): the Teams tab, for a guild officer, with an unlisted
+// team and an archived one.
+const GUILD_SETTINGS = {
+  path: '/g/wga/settings/teams',
+  sentinel: 'main .guildsettings-row',
+  session: OFFICER,
+  person: {
+    discordId: 'discord-officer-1',
+    person: { site_admin: false, guild_officer: true, boe_manager: false, teams: [] }
+  },
+  teams: [
+    { id: 1, name: 'Phoenix', slug: 'phoenix', archived_at: null, unlisted: false },
+    { id: 2, name: 'Hellfire Rollers', slug: 'hellfire', archived_at: null, unlisted: false },
+    { id: 3, name: 'Sandbox', slug: 'sandbox', archived_at: null, unlisted: true },
+    { id: 9, name: 'Old Team', slug: 'old-team', archived_at: '2026-01-01T00:00:00Z', unlisted: false }
+  ]
+};
+
+// Guild settings, Members tab (#1650): the Owner, with an Admin and a Member.
+const GUILD_MEMBERS = {
+  ...GUILD_SETTINGS,
+  path: '/g/wga/settings/members',
+  sentinel: 'main .members-dir li',
+  rpc: {
+    guild_members: [
+      {
+        person_id: 1,
+        display_name: 'Katorri',
+        rank: 'owner',
+        is_you: true,
+        teams: [],
+        last_sign_in: null,
+        characters: []
+      },
+      {
+        person_id: 2,
+        display_name: 'Rex',
+        rank: 'admin',
+        is_you: false,
+        teams: [],
+        last_sign_in: null,
+        characters: []
+      },
+      {
+        person_id: 3,
+        display_name: 'Mira',
+        rank: 'member',
+        is_you: false,
+        teams: [],
+        last_sign_in: null,
+        characters: []
+      }
+    ]
+  }
+};
+
+// Guild settings, Rank permissions (#1652): the Owner, then an Admin who reads it.
+const GUILD_GRID = {
+  ...GUILD_MEMBERS,
+  path: '/g/wga/settings/rank-permissions',
+  sentinel: 'main .rank-grid input',
+  tables: {
+    guild_rank_permissions: [
+      { rank: 'team_lead', permission: 'create_teams' },
+      { rank: 'admin', permission: 'create_teams' },
+      { rank: 'admin', permission: 'record_boe' }
+    ],
+    rank_permissions: [
+      { permission: 'create_teams', default_ranks: ['team_lead', 'admin'] },
+      { permission: 'record_boe', default_ranks: ['admin'] }
+    ]
+  }
+};
+const GUILD_GRID_ADMIN = {
+  ...GUILD_GRID,
+  rpc: {
+    guild_members: GUILD_MEMBERS.rpc.guild_members.map((m) => ({ ...m, is_you: m.person_id === 2 }))
+  }
+};
+
 // History (#1102): a season with a roster to show behind the toggle.
 const HISTORY_ENTRY = {
   name: 'Season One',
@@ -1124,6 +1816,33 @@ const HISTORY = {
   path: '/g/wga/t/phoenix/history',
   sentinel: 'main:has(.history-season)',
   tables: { team_settings: [{ team_id: 1, history: [HISTORY_ENTRY] }] }
+};
+
+// Loot history (#814): opens on every item and its count.
+const LOOT_HISTORY = {
+  path: '/g/wga/t/phoenix/loot',
+  sentinel: 'main:has(.loot-history-count)',
+  rpc: {
+    team_loot_history: [
+      {
+        id: 1,
+        team_id: 1,
+        track: 'Myth',
+        season: 'MID2',
+        awarded_at: '2026-11-10T02:00:00Z',
+        boss: 'Warden',
+        response: 'BiS',
+        item_id: 10,
+        item_name: 'Venomwoven Effigy',
+        slot: 'Head',
+        armor_type: 'Cloth',
+        wow_item_id: null,
+        is_ptr: false,
+        icon: null
+      }
+    ]
+  },
+  tables: { tier_token_map: [{ token_item_id: 10 }] }
 };
 
 // Sign Up (#1102): signed in, one season open, no existing signup -- the
@@ -1149,10 +1868,43 @@ const SIGNUP_BASE = {
         signups_open: true,
         seasons: { starts_at: '2099-01-01', display_name: 'Midnight Season 3' }
       }
-    ]
+    ],
+    // The import's saved characters (#1466), one leveling without a spec.
+    characters: [
+      {
+        id: 11,
+        person_id: 42,
+        name: 'Katorrí',
+        realm: 'Stormrage',
+        class_name: 'Warlock',
+        spec_name: 'Demonology',
+        item_level: 640
+      },
+      {
+        id: 12,
+        person_id: 42,
+        name: 'Grihz',
+        realm: 'Illidan',
+        class_name: 'Shaman',
+        spec_name: null,
+        item_level: null
+      }
+    ],
+    classes_specs: [{ id: 32, class: 'Warlock', spec: 'Demonology', role: 'Ranged' }]
   }
 };
-const SIGNUP = { ...SIGNUP_BASE, sentinel: 'main:has(.signup-card)', rpc: { get_own_signup: [] } };
+const SIGNUP = {
+  ...SIGNUP_BASE,
+  sentinel: 'main:has(.signup-bnet-list)',
+  rpc: { get_own_signup: [], my_person_id: 42 }
+};
+// No characters imported yet: the form offers the import instead (#1466).
+const SIGNUP_NO_CHARACTERS = {
+  ...SIGNUP_BASE,
+  tables: { ...SIGNUP_BASE.tables, characters: [] },
+  sentinel: 'main:has(.signup-bnet-picker)',
+  rpc: { get_own_signup: [], my_person_id: 42 }
+};
 const SIGNUP_SUMMARY = {
   ...SIGNUP_BASE,
   sentinel: 'main:has(.signup-summary)',
@@ -1171,9 +1923,12 @@ const SIGNUP_SUMMARY = {
         player_note: null,
         status: 'pending',
         season: 'MID3',
-        submitted_at: '2026-09-01T00:00:00Z'
+        submitted_at: '2026-09-01T00:00:00Z',
+        is_backup_tank: false,
+        is_backup_healer: false
       }
-    ]
+    ],
+    my_person_id: 42
   }
 };
 
@@ -1195,9 +1950,207 @@ const SITE_ADMIN = {
   tables: { site_settings: [{ maintenance_mode: false, maintenance_message: null, guild_creation_open: false }] }
 };
 
+// #1355: someone on Phoenix with no Member and no character yet.
+const NO_MEMBER = {
+  discordId: 'discord-raider-60',
+  person: {
+    site_admin: false,
+    guild_officer: false,
+    boe_manager: false,
+    teams: [{ team_id: 1, team_member_id: 60, role: 'raider', characters: [] }]
+  }
+};
+// The invite link's "Which Member is you?" step, two officer-made Members bare.
+const JOIN_MEMBER_STEP = {
+  path: '/join/phoenix-abc',
+  sentinel: 'main:has(.join-members)',
+  session: OFFICER,
+  person: NO_MEMBER,
+  tables: { names: rosterWithNames().names },
+  rpc: {
+    team_invite_link_resolve: [
+      { team_id: 1, team_name: 'Phoenix', team_slug: 'phoenix', guild_id: 1, guild_name: 'We Go Again' }
+    ]
+  }
+};
+// The Sync app's link page (#1452): an officer approving the Sync app on KATO.
+const SYNC_LINK = {
+  path: '/sync/link?device=KATO&system=Windows&challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&port=51234',
+  sentinel: 'main .sync-actions',
+  session: OFFICER
+};
+// The Roster for that person: Add me to the roster above the table.
+const TEAM_OWNER_DIALOG = {
+  ...GUILD_SETTINGS,
+  rpc: {
+    team_member_ranks: [
+      { team_member_id: 1, display_name: 'Olive', rank: 'owner', signed_in: true },
+      { team_member_id: 2, display_name: 'Raz', rank: 'officer', signed_in: true },
+      { team_member_id: 3, display_name: 'Listed', rank: 'raider', signed_in: false }
+    ]
+  },
+  click: 'role=button[name="Change Team Owner of Phoenix"]',
+  afterClick: '[role="dialog"] select'
+};
+// Settings > General's Ranks (#1651, #1735): the viewer owns the team, so every other row gets a box.
+const RANKS_PAGE = {
+  path: '/g/wga/t/phoenix/officer/settings/ranks',
+  sentinel: 'main .ranks-select',
+  session: OFFICER,
+  who: 'officer',
+  tables: {
+    team_invite_links: [],
+    team_rank_permissions: [
+      { rank: 'raider', permission: 'own_character' },
+      { rank: 'assistant', permission: 'own_character' },
+      { rank: 'assistant', permission: 'edit_roster' },
+      { rank: 'officer', permission: 'own_character' },
+      { rank: 'officer', permission: 'edit_roster' },
+      { rank: 'officer', permission: 'manage_loot' },
+      { rank: 'raider', permission: 'edit_own_wishlist' },
+      { rank: 'assistant', permission: 'edit_own_wishlist' },
+      { rank: 'officer', permission: 'edit_own_wishlist' }
+    ],
+    // The grid's defaults (#1653).
+    rank_permissions: [
+      { permission: 'edit_own_wishlist', default_ranks: ['raider', 'assistant', 'officer'] },
+      { permission: 'edit_roster', default_ranks: ['assistant', 'officer'] },
+      { permission: 'manage_loot', default_ranks: ['officer'] }
+    ]
+  },
+  rpc: {
+    team_member_ranks: [
+      { team_member_id: 1, display_name: 'Olive', rank: 'owner', signed_in: true, is_you: true },
+      { team_member_id: 2, display_name: 'Raz', rank: 'officer', signed_in: true, is_you: false },
+      { team_member_id: 3, display_name: 'Listed', rank: 'raider', signed_in: false, is_you: false }
+    ]
+  }
+};
+const ROSTER_OWN_NAME = {
+  path: '/g/wga/t/phoenix/roster',
+  sentinel: '.own-name-card',
+  session: OFFICER,
+  person: NO_MEMBER,
+  tables: rosterWithNames()
+};
+
+// Someone on the team with a Member and no roster character (#1464): their
+// Name, the characters they imported, and the way onto the roster.
+const PROFILE_NO_CHARACTER = {
+  path: '/g/wga/t/phoenix/me',
+  sentinel: 'main .characters-card',
+  session: OFFICER,
+  person: NO_MEMBER,
+  rpc: { my_person_id: 70 },
+  tables: {
+    names: [{ id: 1, label: 'Wren', team_member_id: 60, role: null }],
+    characters: ALT_CHARACTERS,
+    classes_specs: SPECS
+  }
+};
+
+// The audit page (#1639): everyone on the team, and one raider opened; and
+// My profile's own week, for Torbjorn with Katorri's numbers.
+const AUDIT_PAGE = {
+  path: '/g/wga/t/phoenix/audit',
+  sentinel: 'table.audit-table',
+  clock: AUDIT.CLOCK,
+  rpc: AUDIT.CREST_CAPS,
+  tables: {
+    ...AUDIT.REFERENCE,
+    players: AUDIT.PLAYERS,
+    player_equipped_gear: AUDIT.GEAR,
+    character_weeks: AUDIT.WEEKS
+  }
+};
+const AUDIT_TABS = [
+  ['gear', 'Gear'],
+  ['upgrades', 'Upgrades'],
+  ['enchants', 'Enchants & gems'],
+  ['vault', 'Great Vault'],
+  ['raids', 'Raids'],
+  ['dungeons', 'Dungeons'],
+  ['crests', 'Crests']
+].flatMap(([path, name]) => {
+  const base = { ...AUDIT_PAGE, path: `/g/wga/t/phoenix/audit/${path}` };
+  return [
+    { ...base, label: `audit, ${name}` },
+    { ...base, label: `audit, ${name}, light`, colorScheme: 'light' },
+    { ...base, label: `audit, ${name}, on a phone`, viewport: NARROW }
+  ];
+});
+const AUDIT_OPENED = {
+  ...AUDIT_PAGE,
+  click: 'role=button[name="Open Katorri"]',
+  afterClick: '.audit-opened .audit-crests'
+};
+const OWN_AUDIT = (() => {
+  const me = VIEWERS.torbjorn.player;
+  const base = profileState('', 'torbjorn', 'torbjorn');
+  const key = me.name_realm.toLowerCase();
+  return {
+    ...base,
+    sentinel: '.audit-own .audit-vault',
+    clock: AUDIT.CLOCK,
+    rpc: AUDIT.CREST_CAPS,
+    tables: {
+      ...base.tables,
+      ...AUDIT.REFERENCE,
+      players: [{ ...me, name_realm_key: key }],
+      player_equipped_gear: AUDIT.GEAR.filter((g) => g.player_id === 1).map((g) => ({ ...g, player_id: me.id })),
+      character_weeks: AUDIT.WEEKS.filter((w) => w.name_realm_key === 'katorri-stormrage').map((w) => ({
+        ...w,
+        name_realm_key: key
+      }))
+    }
+  };
+})();
+
 const STATES = [
+  { label: 'audit', ...AUDIT_PAGE },
+  { label: 'audit, light', ...AUDIT_PAGE, colorScheme: 'light' },
+  { label: 'audit, on a phone', ...AUDIT_PAGE, viewport: NARROW },
+  ...AUDIT_TABS,
+  { label: 'audit, a raider opened', ...AUDIT_OPENED },
+  { label: 'audit, a raider opened, light', ...AUDIT_OPENED, colorScheme: 'light' },
+  { label: 'audit, a raider opened, on a phone', ...AUDIT_OPENED, viewport: NARROW },
+  { ...OWN_AUDIT, label: 'my profile, your week' },
+  { ...OWN_AUDIT, label: 'my profile, your week, light', colorScheme: 'light' },
+  { ...OWN_AUDIT, label: 'my profile, your week, on a phone', viewport: NARROW },
+  { label: 'my profile, no roster character', ...PROFILE_NO_CHARACTER },
+  { label: 'my profile, no roster character, light', ...PROFILE_NO_CHARACTER, colorScheme: 'light' },
+  { label: 'my profile, no roster character, on a phone', ...PROFILE_NO_CHARACTER, viewport: NARROW },
+  {
+    label: 'my profile, add character to roster',
+    ...PROFILE_NO_CHARACTER,
+    click: 'main .character-ask >> nth=0',
+    afterClick: '[role="dialog"]'
+  },
+  { label: 'sync link, approve', ...SYNC_LINK },
+  { label: 'sync link, approve, light', ...SYNC_LINK, colorScheme: 'light' },
+  { label: 'sync link, approve, on a phone', ...SYNC_LINK, viewport: NARROW },
+  { label: 'join, which Member is you', ...JOIN_MEMBER_STEP },
+  { label: 'join, which Member is you, light', ...JOIN_MEMBER_STEP, colorScheme: 'light' },
+  { label: 'join, which Member is you, on a phone', ...JOIN_MEMBER_STEP, viewport: NARROW },
+  { label: 'roster, no Member yet', ...ROSTER_OWN_NAME },
+  { label: 'roster, no Member yet, light', ...ROSTER_OWN_NAME, colorScheme: 'light' },
+  { label: 'roster, no Member yet, on a phone', ...ROSTER_OWN_NAME, viewport: NARROW },
   { label: 'help', ...HELP },
   { label: 'help, light', ...HELP, colorScheme: 'light' },
+  { label: 'help, on a phone', ...HELP, viewport: NARROW },
+  {
+    label: 'help, officer jobs shown',
+    ...HELP,
+    click: 'role=checkbox[name="Show officer jobs"]',
+    afterClick: '.help-week-part h4'
+  },
+  {
+    label: 'help, officer jobs shown, light',
+    ...HELP,
+    colorScheme: 'light',
+    click: 'role=checkbox[name="Show officer jobs"]',
+    afterClick: '.help-week-part h4'
+  },
   { label: 'help, a guide open', ...HELP_GUIDE },
   { label: 'help, a guide open, light', ...HELP_GUIDE, colorScheme: 'light' },
   { label: 'help, a guide open, on a phone', ...HELP_GUIDE, viewport: NARROW },
@@ -1219,13 +2172,62 @@ const STATES = [
   { label: 'team officers, officer editing', ...TEAM_OFFICERS_EDITING },
   { label: 'team officers, officer editing, light', ...TEAM_OFFICERS_EDITING, colorScheme: 'light' },
   { label: 'guild officers, guild officer editing', ...GUILD_OFFICERS_EDITING },
+  { label: 'guild settings, teams', ...GUILD_SETTINGS },
+  { label: 'guild settings, teams, light', ...GUILD_SETTINGS, colorScheme: 'light' },
+  { label: 'guild settings, teams, on a phone', ...GUILD_SETTINGS, viewport: NARROW },
+  { label: 'guild settings, change team owner', ...TEAM_OWNER_DIALOG },
+  { label: 'guild settings, change team owner, light', ...TEAM_OWNER_DIALOG, colorScheme: 'light' },
+  { label: 'guild settings, change team owner, on a phone', ...TEAM_OWNER_DIALOG, viewport: NARROW },
+  { label: 'settings, ranks', ...RANKS_PAGE },
+  { label: 'settings, ranks, light', ...RANKS_PAGE, colorScheme: 'light' },
+  { label: 'settings, ranks, on a phone', ...RANKS_PAGE, viewport: NARROW },
+  {
+    label: 'guild settings, archive dialog',
+    ...GUILD_SETTINGS,
+    click: 'role=button[name="Archive Phoenix"]',
+    afterClick: '[role=dialog]'
+  },
+  {
+    label: 'guild settings, new team dialog',
+    ...GUILD_SETTINGS,
+    click: 'role=button[name="New team"]',
+    afterClick: '[role=dialog]'
+  },
+  { label: 'guild settings, members', ...GUILD_MEMBERS },
+  { label: 'guild settings, members, light', ...GUILD_MEMBERS, colorScheme: 'light' },
+  { label: 'guild settings, members, on a phone', ...GUILD_MEMBERS, viewport: NARROW },
+  {
+    label: "guild settings, a member's settings menu",
+    ...GUILD_MEMBERS,
+    click: '.members-person:has-text("Mira") .icon-button',
+    afterClick: '[role=menu]'
+  },
+  {
+    label: 'guild settings, hand over ownership dialog',
+    ...GUILD_MEMBERS,
+    click: 'role=button[name="Hand over ownership…"]',
+    afterClick: '[role=dialog]'
+  },
+  { label: 'guild settings, rank permissions', ...GUILD_GRID },
+  { label: 'guild settings, rank permissions, light', ...GUILD_GRID, colorScheme: 'light' },
+  { label: 'guild settings, rank permissions, on a phone', ...GUILD_GRID, viewport: NARROW },
+  { label: 'guild settings, rank permissions, an Admin reading', ...GUILD_GRID_ADMIN },
   { label: 'history', ...HISTORY },
   { label: 'history, light', ...HISTORY, colorScheme: 'light' },
+  { label: 'loot history', ...LOOT_HISTORY },
+  { label: 'loot history, light', ...LOOT_HISTORY, colorScheme: 'light' },
+  { label: 'loot history, on a phone', ...LOOT_HISTORY, viewport: NARROW },
   { label: 'signup', ...SIGNUP },
   { label: 'signup, light', ...SIGNUP, colorScheme: 'light' },
   { label: 'signup summary', ...SIGNUP_SUMMARY },
+  { label: 'signup, no characters imported', ...SIGNUP_NO_CHARACTERS },
   { label: 'news', ...NEWS },
   { label: 'news, light', ...NEWS, colorScheme: 'light' },
+  { label: 'news, Staff', ...NEWS_STAFF_PAGE },
+  { label: 'news post', ...NEWS_POST },
+  { label: 'news post, light', ...NEWS_POST, colorScheme: 'light' },
+  { label: 'news editor', ...NEWS_EDITOR },
+  { label: 'news editor, light', ...NEWS_EDITOR, colorScheme: 'light' },
   { label: 'streams', ...STREAMS_PAGE },
   { label: 'streams, light', ...STREAMS_PAGE, colorScheme: 'light' },
   {
@@ -1234,14 +2236,14 @@ const STATES = [
     sentinel: 'main:has(.stream-directory)',
     tables: { streamers: DIRECTORY_OFFLINE }
   },
-  { label: 'guild home, signed out', ...GUILD },
-  { label: 'guild home, signed out, light', ...GUILD, colorScheme: 'light' },
+  { label: 'guild home, member', ...GUILD },
+  { label: 'guild home, member, light', ...GUILD, colorScheme: 'light' },
   { label: 'guild home, officer', ...GUILD_OFFICER },
   { label: 'guild home, officer, light', ...GUILD_OFFICER, colorScheme: 'light' },
   { label: 'calendar month, officer', ...CAL_MONTH },
   { label: 'calendar month, officer, light', ...CAL_MONTH, colorScheme: 'light' },
   {
-    label: 'calendar month, signed out',
+    label: 'calendar month, member',
     path: '/g/wga/t/phoenix/calendar',
     sentinel: 'main:has(.night-chip[data-date])',
     clock: CAL_TODAY,
@@ -1251,11 +2253,60 @@ const STATES = [
   { label: 'calendar night, officer, light', ...CAL_NIGHT_PAGE, colorScheme: 'light' },
   { label: 'calendar boss lineup, officer', ...CAL_LINEUP },
   { label: 'calendar boss lineup, officer, light', ...CAL_LINEUP, colorScheme: 'light' },
+  { label: 'calendar boss lineup, officer, Send to Viserio', ...CAL_LINEUP_VISERIO },
+  { label: 'calendar boss lineup, officer, Send to Viserio, light', ...CAL_LINEUP_VISERIO, colorScheme: 'light' },
+  {
+    label: 'calendar boss lineup, officer, solid bars',
+    ...CAL_LINEUP,
+    click: 'role=radio[name="Solid bars"]'
+  },
+  {
+    label: 'calendar boss lineup, officer, solid bars, light',
+    ...CAL_LINEUP,
+    colorScheme: 'light',
+    click: 'role=radio[name="Solid bars"]'
+  },
+  // #1679: a boss moved by its arrows, which stay shown while focused.
+  {
+    label: 'calendar boss lineup, officer, moving a boss',
+    ...CAL_LINEUP,
+    click: 'role=button[name="Move Sszorak earlier"]'
+  },
+  {
+    label: 'calendar boss lineup, officer, moving a boss, light',
+    ...CAL_LINEUP,
+    colorScheme: 'light',
+    click: 'role=button[name="Move Sszorak earlier"]'
+  },
+  // #1682: what a boss needs, its panel and the blue line under its count.
+  {
+    label: 'calendar boss lineup, officer, what a boss needs',
+    ...CAL_LINEUP_WANTS,
+    click: 'role=button[name="What Sszorak needs"]'
+  },
+  {
+    label: 'calendar boss lineup, officer, what a boss needs, light',
+    ...CAL_LINEUP_WANTS,
+    colorScheme: 'light',
+    click: 'role=button[name="What Sszorak needs"]'
+  },
+  // #1580: the character and spec picker, and a saved pick on the grid.
+  { label: 'calendar boss lineup, officer, picking a spec', ...CAL_LINEUP, click: '.blg-swap >> nth=0' },
+  {
+    label: 'calendar boss lineup, officer, picking a spec, light',
+    ...CAL_LINEUP,
+    colorScheme: 'light',
+    click: '.blg-swap >> nth=0'
+  },
+  { label: 'calendar boss lineup, officer, a saved pick', ...CAL_LINEUP_PICKED },
+  { label: 'calendar boss lineup, officer, a saved pick, light', ...CAL_LINEUP_PICKED, colorScheme: 'light' },
+  { label: 'calendar boss lineup, raider', ...CAL_LINEUP_RAIDER },
+  { label: 'calendar boss lineup, raider, light', ...CAL_LINEUP_RAIDER, colorScheme: 'light' },
   { label: 'calendar night, your bosses', ...CAL_OWN_BOSSES },
   { label: 'calendar night, your bosses, light', ...CAL_OWN_BOSSES, colorScheme: 'light' },
   { label: 'boss groups, officer', ...BOSS_GROUPS },
   { label: 'boss groups, officer, light', ...BOSS_GROUPS, colorScheme: 'light' },
-  { label: 'boss groups, officer, a change not saved yet', ...BOSS_GROUPS, click: '.lineup-toggle:not(.is-in)' },
+  { label: 'boss groups, officer, a change not saved yet', ...BOSS_GROUPS, click: '.blg-cell[data-in="false"]' },
   {
     label: 'boss groups, officer, none set yet',
     ...BOSS_GROUPS,
@@ -1268,8 +2319,8 @@ const STATES = [
     click: 'role=button[name="Edit"]'
   },
   {
-    label: 'boss groups, guild officer, editing a boss cap',
-    ...BOSS_GROUPS_GUILD_OFFICER,
+    label: 'boss groups, site admin, editing a boss cap',
+    ...BOSS_GROUPS_CAP_EDITOR,
     click: 'role=button[name="Edit cap"]'
   },
   { label: 'loot priority, an item open', ...PRIORITY },
@@ -1301,6 +2352,14 @@ const STATES = [
     colorScheme: 'light',
     click: 'role=button[name="Suggest order"]',
     afterClick: 'main .priority-was'
+  },
+  { label: 'loot priority, with sims', ...PRIORITY_SIMS, sentinel: 'main .priority-gain' },
+  { label: 'loot priority, with sims, light', ...PRIORITY_SIMS, colorScheme: 'light', sentinel: 'main .priority-gain' },
+  {
+    label: 'loot priority, Missing sims',
+    ...PRIORITY_SIMS,
+    path: '/g/wga/t/phoenix/officer/priority?tab=sims',
+    sentinel: 'main .priority-missing-list'
   },
   {
     label: 'loot priority, Unmanaged',
@@ -1393,6 +2452,27 @@ const STATES = [
     colorScheme: 'light'
   },
   { label: 'tier sets', ...TABLE_REPORT, path: '/g/wga/t/phoenix/officer/reports/tier-sets' },
+  // #1344: nobody on this roster is claimed, and no wishlist is started.
+  { label: 'unclaimed', ...TABLE_REPORT, path: '/g/wga/t/phoenix/officer/reports/unclaimed' },
+  {
+    label: 'unclaimed, light',
+    ...TABLE_REPORT,
+    path: '/g/wga/t/phoenix/officer/reports/unclaimed',
+    colorScheme: 'light'
+  },
+  {
+    label: 'wishlist completeness',
+    ...TABLE_REPORT,
+    tables: { ...TABLE_REPORT.tables, items: [], raid_zones: [], item_preferences: [] },
+    path: '/g/wga/t/phoenix/officer/reports/wishlist-completeness'
+  },
+  {
+    label: 'wishlist completeness, light',
+    ...TABLE_REPORT,
+    tables: { ...TABLE_REPORT.tables, items: [], raid_zones: [], item_preferences: [] },
+    path: '/g/wga/t/phoenix/officer/reports/wishlist-completeness',
+    colorScheme: 'light'
+  },
   { label: 'BiS demand', ...TABLE_REPORT, path: '/g/wga/t/phoenix/officer/reports/bis-demand' },
   {
     label: 'BiS demand, light',
@@ -1434,6 +2514,13 @@ const STATES = [
   },
   { label: 'attendance manage, officer', ...ATTENDANCE_MANAGE },
   { label: 'attendance manage, officer, light', ...ATTENDANCE_MANAGE, colorScheme: 'light' },
+  { label: 'attendance manage, officer, on a phone', ...ATTENDANCE_MANAGE, viewport: NARROW },
+  {
+    label: 'attendance manage, officer, no reports yet',
+    ...ATTENDANCE_MANAGE,
+    sentinel: 'text=No reports yet',
+    tables: { ...ATTENDANCE_TABLES, team_raid_reports: [] }
+  },
   {
     label: 'attendance manage, officer, no nights recorded yet',
     ...ATTENDANCE_MANAGE,
@@ -1443,7 +2530,8 @@ const STATES = [
   {
     label: 'attendance manage, officer, committing scores',
     ...ATTENDANCE_MANAGE,
-    click: 'role=button[name="Commit Attendance Scores"]'
+    // "Commit anyway" while anything needs a look (#1846).
+    click: 'role=button[name=/^Commit/]'
   },
   { label: 'settings general, officer', ...SETTINGS_GENERAL },
   { label: 'settings general, officer, light', ...SETTINGS_GENERAL, colorScheme: 'light' },
@@ -1454,16 +2542,40 @@ const STATES = [
     ...SETTINGS_SEASON,
     click: 'role=button[name="View Roster"]'
   },
-  { label: 'settings progression, officer', ...SETTINGS_PROGRESSION },
-  { label: 'settings progression, officer, light', ...SETTINGS_PROGRESSION, colorScheme: 'light' },
   { label: 'settings loot, officer', ...SETTINGS_LOOT },
   { label: 'settings loot, officer, light', ...SETTINGS_LOOT, colorScheme: 'light' },
   { label: 'settings loot, team leader', ...SETTINGS_LOOT_LEADER },
   { label: 'settings loot, team leader, light', ...SETTINGS_LOOT_LEADER, colorScheme: 'light' },
+  { label: 'settings sims, officer', ...SETTINGS_SIMS },
+  { label: 'settings sims, team leader', ...SETTINGS_SIMS, person: SETTINGS_LOOT_LEADER.person },
+  {
+    label: 'settings sims, team leader, light',
+    ...SETTINGS_SIMS,
+    person: SETTINGS_LOOT_LEADER.person,
+    colorScheme: 'light'
+  },
+  { label: 'settings signups, team leader', ...SETTINGS_SIGNUPS },
+  { label: 'settings signups, close confirm', ...SETTINGS_SIGNUPS_CLOSE },
+  { label: 'settings signups, close confirm, light', ...SETTINGS_SIGNUPS_CLOSE, colorScheme: 'light' },
+  { label: 'settings discord, officer', ...SETTINGS_DISCORD },
+  { label: 'settings discord, officer, light', ...SETTINGS_DISCORD, colorScheme: 'light' },
+  { label: 'settings discord, post dialog', ...SETTINGS_DISCORD_POST },
+  { label: 'settings discord, post dialog, light', ...SETTINGS_DISCORD_POST, colorScheme: 'light' },
+  { label: 'settings discord, sheet dialog', ...SETTINGS_DISCORD_SHEET },
+  { label: 'settings viserio, officer', ...SETTINGS_VISERIO },
+  { label: 'settings viserio, officer, light', ...SETTINGS_VISERIO, colorScheme: 'light' },
+  { label: 'settings viserio, match dialog', ...SETTINGS_VISERIO_MATCH },
+  { label: 'settings viserio, match dialog, light', ...SETTINGS_VISERIO_MATCH, colorScheme: 'light' },
   { label: 'settings danger zone, officer', ...SETTINGS_DANGER },
   { label: 'settings danger zone, officer, light', ...SETTINGS_DANGER, colorScheme: 'light' },
   { label: 'site admin, staff', ...SITE_ADMIN },
   { label: 'site admin, staff, light', ...SITE_ADMIN, colorScheme: 'light' },
+  { label: 'import loot, officer', ...IMPORT_LOOT },
+  { label: 'import loot, officer, light', ...IMPORT_LOOT, colorScheme: 'light' },
+  { label: 'loot reviews, officer', ...LOOT_REVIEWS },
+  { label: 'loot reviews, officer, light', ...LOOT_REVIEWS, colorScheme: 'light' },
+  { label: 'loot reassign, officer', ...LOOT_REASSIGN },
+  { label: 'loot reassign, officer, light', ...LOOT_REASSIGN, colorScheme: 'light' },
   { label: 'settings audit log, officer', ...SETTINGS_AUDIT_LOG },
   { label: 'settings audit log, officer, light', ...SETTINGS_AUDIT_LOG, colorScheme: 'light' },
   {
@@ -1489,14 +2601,17 @@ const STATES = [
     afterClick: '[role="dialog"]'
   },
   {
-    label: 'home, signed out',
+    label: 'home, member',
     path: '/g/wga/t/phoenix',
     sentinel: HOME_SENTINEL,
     tables: HOME_TABLES,
     clock: TODAY
   },
+  { label: 'boss pull chart', ...PULLS_PAGE },
+  { label: 'boss pull chart, light', ...PULLS_PAGE, colorScheme: 'light' },
+  { label: 'boss pull chart, on a phone', ...PULLS_PAGE, viewport: NARROW },
   {
-    label: 'home, signed out, light',
+    label: 'home, member, light',
     path: '/g/wga/t/phoenix',
     sentinel: HOME_SENTINEL,
     tables: HOME_TABLES,
@@ -1504,20 +2619,15 @@ const STATES = [
     colorScheme: 'light'
   },
   {
-    label: 'officer page, signed out',
-    path: '/g/wga/t/phoenix/officer/priority',
-    sentinel: 'text=Sign in to see this page'
-  },
-  {
     label: 'officer page, officer',
-    path: '/g/wga/t/phoenix/officer/import',
+    path: '/g/wga/t/phoenix/officer/reports/performance',
     session: OFFICER,
     who: 'officer',
     sentinel: 'text=Not built yet'
   },
   {
     label: 'officer page, officer, light',
-    path: '/g/wga/t/phoenix/officer/import',
+    path: '/g/wga/t/phoenix/officer/reports/performance',
     session: OFFICER,
     who: 'officer',
     sentinel: 'text=Not built yet',
@@ -1553,10 +2663,10 @@ const STATES = [
     click: 'role=button[name="Show alts"]'
   },
   {
-    label: 'BoE sales, signed out',
+    label: 'BoE sales, member',
     path: '/g/wga/boe',
     sentinel: 'text=Report a BoE',
-    tables: { items: [], raid_zones: [] }
+    tables: { items: [], raid_zones: [], boe_listings: [] }
   },
   boeState('BoE sales, raider', 'raider', false),
   boeState('BoE sales, BoE manager', 'officer', true),
@@ -1599,6 +2709,23 @@ const STATES = [
     click: 'role=tab[name="Midnight Season 4 Projected Roster"]'
   },
   {
+    label: 'roster, officer, next season tab with Trial and backup ticks',
+    path: '/g/wga/t/phoenix/roster',
+    sentinel: 'table.roster-table',
+    session: OFFICER,
+    who: 'officer',
+    tables: {
+      ...ROSTER,
+      season_signups: SCENARIO.incoming.map((r) => ({
+        id: r.signup_id,
+        is_trial: null,
+        is_backup_tank: false,
+        is_backup_healer: false
+      }))
+    },
+    click: 'role=tab[name="Midnight Season 4 Projected Roster"]'
+  },
+  {
     label: 'roster, officer, Names',
     path: '/g/wga/t/phoenix/roster',
     sentinel: 'table.roster-table .name-only-row',
@@ -1630,6 +2757,30 @@ const STATES = [
       players: [{ ...VIEWERS.torbjorn.player, team_members: { person_id: 70 } }],
       characters: ALT_CHARACTERS,
       classes_specs: SPECS
+    }
+  }),
+  // A saved WoW: Forever alt (#2000): its mark, and no ask to raid on it.
+  profileState('my profile, a WoW: Forever alt', 'torbjorn', 'torbjorn', {
+    sentinel: 'main .character-forever',
+    tables: {
+      ...profileState('', 'torbjorn', 'torbjorn').tables,
+      players: [{ ...VIEWERS.torbjorn.player, team_members: { person_id: 70 } }],
+      characters: [
+        ...ALT_CHARACTERS,
+        {
+          id: 90,
+          person_id: 70,
+          game: 'forever',
+          name: 'Katorrí',
+          realm: null,
+          surname: 'Lothian',
+          ruleset: 'Normal',
+          class_name: 'Warlock',
+          spec_name: null,
+          level: 24,
+          item_level: null
+        }
+      ]
     }
   }),
   profileState('my profile, a main swap waiting for an officer', 'torbjorn', 'torbjorn', {
@@ -1688,17 +2839,38 @@ const STATES = [
     sentinel: 'main .wishlist-summary',
     colorScheme: 'light'
   }),
+  // #1443: sims sit on the Wishlist tab, each item's gain beside its marks
+  // (one sim up to date, one greyed out of date); a Loot council team, with no
+  // Wishlist tab, gets a Sims tab listing each sim's upgrades.
+  wishlistEditorState('my profile, wishlist tab with sims', {
+    sentinel: 'main .wishlist-gains',
+    tables: { character_sims: SIMS }
+  }),
+  wishlistEditorState('my profile, wishlist tab with sims, light', {
+    sentinel: 'main .wishlist-gains',
+    colorScheme: 'light',
+    tables: { character_sims: SIMS }
+  }),
+  profileState('my profile, a Loot council team, sims tab', 'torbjorn', 'torbjorn', {
+    path: '/g/wga/t/phoenix/me/sims',
+    sentinel: 'main .sims-table',
+    tables: {
+      ...profileState('', 'torbjorn', 'torbjorn').tables,
+      team_settings: [{ lootSystem: 'council' }],
+      character_sims: SIMS
+    }
+  }),
   wishlistEditorState('my profile, wishlist editor, a slot open'),
   wishlistEditorState('my profile, wishlist editor, a slot open, light', { colorScheme: 'light' }),
   wishlistEditorState('my profile, wishlist editor, on a phone', { touch: true, viewport: NARROW }),
+  ...['', ', on a phone'].map((where) =>
+    wishlistEditorState(`my profile, wishlist editor, Crafted and M+ tags${where}`, {
+      ...(where && { viewport: NARROW }),
+      tables: { items: TAGGED_RINGS }
+    })
+  ),
   wishlistEditorState('my profile, wishlist editor, closed', {
     tables: { team_settings: [{ open: 'false', view: null }] }
-  }),
-  // The season picker (#936), there once two seasons are open.
-  wishlistEditorState('my profile, wishlist editor, two seasons open', TWO_SEASONS_OPEN),
-  wishlistEditorState('my profile, wishlist editor, two seasons open, light', {
-    ...TWO_SEASONS_OPEN,
-    colorScheme: 'light'
   }),
   // The profile's two forms, open (#868 part 4).
   profileState('my profile, Mark received dialog', 'torbjorn', 'torbjorn', {
@@ -1708,6 +2880,7 @@ const STATES = [
   profileState('my profile, M+ exclusion request dialog, light', 'dodgey', 'dodgey', {
     sentinel: 'main .mplus-request',
     click: 'main .mplus-request',
+    hideStreams: true,
     colorScheme: 'light',
     tables: {
       ...profileState('', 'dodgey', 'dodgey').tables,
@@ -1719,8 +2892,7 @@ const STATES = [
   }),
   profileState('officer opening a profile with a refused M+ request', 'officer', 'dodgey', {
     sentinel: 'main .mplus-status'
-  }),
-  { label: 'my profile, signed out', path: '/g/wga/t/phoenix/me', sentinel: 'text=Sign in to see your profile' }
+  })
 ];
 
 let server;
@@ -1745,7 +2917,7 @@ async function axe(page) {
   return results.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 }
 
-describe.each(STATES)('$label', (state) => {
+describe.each(STATES.map(asMember))('$label', (state) => {
   it('has no WCAG 2.1 AA violations, makes no unexpected requests, and throws nothing', async () => {
     const { context, page, unexpected, pageErrors } = await openApp(browser, server.port, state);
     try {
@@ -1768,15 +2940,42 @@ describe.each(STATES)('$label', (state) => {
   });
 });
 
+describe('roster alt rows', () => {
+  it('indents an alt under its raider and spaces its icon from its name (#2051)', async () => {
+    const state = STATES.find((x) => x.label === 'roster, officer, alts showing');
+    const { context, page } = await openApp(browser, server.port, asMember(state));
+    try {
+      const alt = page.locator('table.roster-table tr.alt-row').first();
+      await alt.waitFor();
+      const gap = await alt.evaluate((tr) => {
+        const box = (sel) => tr.querySelector(sel).getBoundingClientRect();
+        const raider = tr.previousElementSibling.querySelector('.raider-name').getBoundingClientRect();
+        return {
+          indent: Math.round(box('.raider-name').left - raider.left),
+          iconToName: Math.round(box('.raider-name').left - box('.character-icon').right)
+        };
+      });
+      expect(gap.indent).toBeGreaterThan(10);
+      expect(gap.iconToName).toBeGreaterThanOrEqual(6);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('narrow-screen drawer', () => {
   it('opens as a dialog-like panel with no violations and returns focus on Escape', async () => {
-    const { context, page } = await openApp(browser, server.port, {
-      path: '/g/wga/t/phoenix',
-      sentinel: HOME_SENTINEL,
-      tables: HOME_TABLES,
-      clock: TODAY,
-      viewport: NARROW
-    });
+    const { context, page } = await openApp(
+      browser,
+      server.port,
+      asMember({
+        path: '/g/wga/t/phoenix',
+        sentinel: HOME_SENTINEL,
+        tables: HOME_TABLES,
+        clock: TODAY,
+        viewport: NARROW
+      })
+    );
     try {
       const menu = page.getByRole('button', { name: 'Open menu' });
       await menu.click();
@@ -1829,7 +3028,10 @@ describe('sidebar folding', () => {
   });
 
   it('folds only the top section when that is enough', async () => {
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(1000));
+    // 1080, not 1000: the Officer menu gained its Recruiting item (#1548) and
+    // the Team menu its Audit item (#1639), a row each to fit before a second
+    // section has to fold. 1115 since Default lineup under Calendar (#2093).
+    const { context, page, pageErrors } = await openApp(browser, server.port, at(1115));
     try {
       await expect
         .poll(() => sidebarState(page))
@@ -1841,7 +3043,8 @@ describe('sidebar folding', () => {
   });
 
   it('folds more sections from the top as needed, and clicks through without looping', async () => {
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(940));
+    // 1015, not 980: Default lineup under Calendar (#2093) is a row more.
+    const { context, page, pageErrors } = await openApp(browser, server.port, at(1015));
     try {
       const nav = page.locator('#sidebar nav');
       await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 3, open: ['Officer', 'Site'] });
@@ -1854,6 +3057,8 @@ describe('sidebar folding', () => {
         .toEqual({ overflow: 0, folds: 1, open: ['You', 'Team', 'Officer', 'Site'] });
       await nav.getByRole('button', { name: 'Settings', exact: true }).click();
       await nav.getByRole('link', { name: 'General', exact: true }).click();
+      // Settings is the longest officer menu (six pages since #1735), so the
+      // sections above it fold again, and Site still fits.
       await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 3, open: ['Officer', 'Site'] });
       expect(pageErrors).toEqual([]);
     } finally {
@@ -1862,7 +3067,9 @@ describe('sidebar folding', () => {
   });
 
   it('folds Site too only when the window is too short for it', async () => {
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(720));
+    // 770, not 720: the Reports menu gained its Unclaimed item (#1344), a row
+    // more. Officer alone fits from 740, and Site stays folded to 800.
+    const { context, page, pageErrors } = await openApp(browser, server.port, at(770));
     try {
       await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 5, open: ['Officer'] });
       expect(pageErrors).toEqual([]);
@@ -1934,6 +3141,74 @@ describe('keyboard', () => {
   });
 });
 
+describe('roster Assign dialog (#1355)', () => {
+  it('has no violations with the people who joined listed', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      path: '/g/wga/t/phoenix/roster',
+      sentinel: 'table.roster-table .name-only-row',
+      session: OFFICER,
+      who: 'officer',
+      tables: rosterWithNames(),
+      rpc: {
+        team_unnamed_members: [
+          { team_member_id: 60, discord_name: 'kato', battletag: 'Kato#1234', character_name: 'Katorri-Stormrage' },
+          { team_member_id: 61, discord_name: null, battletag: null, character_name: null }
+        ]
+      }
+    });
+    try {
+      // From the keyboard: a mouse click scrolls the row into view, and that
+      // late scroll closes the menu (see the row menu tests below).
+      const trigger = page.getByRole('button', { name: 'More actions for Corvin' });
+      await trigger.scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await trigger.focus();
+      await page.keyboard.press('Enter');
+      await page
+        .getByRole('menu', { name: 'More actions for Corvin' })
+        .getByRole('menuitem', { name: 'Assign…' })
+        .click();
+      const dialog = page.getByRole('dialog', { name: 'Assign Corvin' });
+      await dialog.getByRole('radio', { name: /Katorri-Stormrage/ }).waitFor();
+      expect(await axe(page)).toEqual([]);
+    } finally {
+      await context.close();
+    }
+  });
+});
+
+describe('Default lineup Needs a look (#2047)', () => {
+  it('wraps a long line and leaves the side panel where it was', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      ...BOSS_GROUPS,
+      viewport: { width: 1920, height: 900 }
+    });
+    const side = page.locator('.lineup-side');
+    await side.waitFor();
+    const before = await side.boundingBox();
+    await page.locator('.blg-look ul').evaluate((ul) => {
+      ul.insertAdjacentHTML('beforeend', `<li>${'is one short until you fill it. '.repeat(20)}</li>`);
+    });
+    expect(await side.boundingBox()).toEqual(before);
+    await context.close();
+  });
+});
+
+describe('Lineup tabs on a wide screen (#2057)', () => {
+  it('Tonight lists the boss that differs from the default lineup, beside a grid that fills the width', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      ...CAL_LINEUP,
+      viewport: { width: 2400, height: 1000 }
+    });
+    const panel = page.locator('.lineup-side');
+    expect(await panel.locator('li', { hasText: 'Sszorak' }).textContent()).toMatch(/ out.$/);
+    const grid = await page.locator('.blg-grid').boundingBox();
+    const side = await panel.boundingBox();
+    expect(side.x - (grid.x + grid.width)).toBeLessThan(40);
+    await context.close();
+  });
+});
+
 describe('roster row menu', () => {
   it('has no violations while open, and focus returns to its button when a dialog it opened closes', async () => {
     const { context, page } = await openApp(browser, server.port, {
@@ -1945,7 +3220,13 @@ describe('roster row menu', () => {
     });
     try {
       const trigger = page.getByRole('button', { name: 'More actions for Bryn' });
-      await trigger.click();
+      // From the keyboard, as the Assign test does: the officer has no Member
+      // here, so Add me to the roster sits above the table and a mouse click's
+      // scroll would close the menu.
+      await trigger.scrollIntoViewIfNeeded();
+      await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+      await trigger.focus();
+      await page.keyboard.press('Enter');
       const menu = page.getByRole('menu', { name: 'More actions for Bryn' });
       await menu.waitFor();
       expect(await axe(page)).toEqual([]);
@@ -2104,13 +3385,13 @@ const HELP_SHOT_STATES = {
   bench: { state: CAL_OWN_BOSSES, markers: [null, '.your-bosses:visible h2', null], frame: '.your-bosses:visible' },
   'boss-groups': {
     state: BOSS_GROUPS,
-    markers: [null, '.lineup-toggle', 'role=button[name="Save groups"]'],
-    frame: 'table:has(.lineup-toggle)',
+    markers: [null, '.blg-cell >> nth=0', 'role=button[name="Save groups"]'],
+    frame: 'table:has(.blg-cell)',
     viewport: { width: 700, height: 900 }
   },
   lineup: {
     state: CAL_LINEUP,
-    markers: [null, 'role=link[name="Boss lineup"]', null, '.lineup-toggle', 'role=button[name="Save tonight"]'],
+    markers: [null, 'role=link[name="Tonight’s lineup"]', 'button.blg-cell >> nth=0', 'role=button[name="Save"]'],
     frame: 'main .night-tabs',
     viewport: { width: 700, height: 900 }
   },
@@ -2142,6 +3423,25 @@ const HELP_SHOT_STATES = {
     frame: '.card:has(.priority-table)',
     viewport: { width: 700, height: 900 }
   },
+  'add-team': {
+    state: { ...GUILD_SETTINGS, session: storedSession({ battlenet: 'Katorrí#1', discord: 'Katorrí' }) },
+    markers: [
+      null,
+      null,
+      'role=button[name="Rename Phoenix"]',
+      '.guildsettings-row:has-text("Sandbox") .guildsettings-team'
+    ],
+    frame: 'main .guildsettings-list'
+  },
+  'guild-members': {
+    state: GUILD_MEMBERS,
+    markers: [
+      'main .report-tabs >> role=link[name="Members"]',
+      '.members-person:has-text("Mira") .icon-button',
+      null,
+      'role=button[name="Hand over ownership…"]'
+    ]
+  },
   attendance: {
     state: ATTENDANCE_MANAGE,
     markers: [
@@ -2160,33 +3460,50 @@ const HELP_SHOT_STATES = {
 // already open.
 const katOnPage = (path, sentinel = 'main h1') => ({ ...katProfile(), path, sentinel });
 const HELP_MENU_SHOTS = {
-  // Signed out: the button at the bottom of the sidebar. Nobody live, so the
-  // sidebar's live count isn't mistaken for a marker.
-  'sign-in': {
-    state: {
-      path: '/g/wga/t/phoenix',
-      sentinel: 'main:has(.home-loot-table)',
-      tables: { ...HOME_TABLES, streamers: [] },
-      clock: TODAY
-    },
-    item: '.sidebar >> role=button[name="Sign in with Battle.net"]'
-  },
-  'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> text="Settings"' },
-  'officer-invite': {
-    state: { session: OFFICER, who: 'officer', path: '/g/wga/t/phoenix/officer/invite', sentinel: '.sidebar' },
-    item: '.sidebar >> role=link[name="Invite link"]'
-  },
+  // Signed out: the button at the bottom of the sidebar, on the front page,
+  // since a team's pages send anyone signed out there (#1264).
+  'sign-in': { state: FRONT, item: '.sidebar >> role=button[name="Sign in with Battle.net"]' },
+  // The Officer menu's: a folded section holds a hidden "Settings" too.
+  'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> role=button[name="Settings"] >> text="Settings"' },
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
   calendar: { state: CAL_MONTH, item: '.sidebar >> role=link[name="Calendar"]' },
-  'officer-boss-groups': { state: BOSS_GROUPS, item: '.sidebar >> role=link[name="Boss groups"]' },
-  'officer-manage': { state: ATTENDANCE_MANAGE, item: '.sidebar >> role=link[name="Manage"]' }
+  'default-lineup': {
+    state: { ...BOSS_GROUPS, path: '/g/wga/t/phoenix/officer/groups' },
+    item: '.sidebar >> role=link[name="Default lineup"]'
+  },
+  'officer-manage': { state: ATTENDANCE_MANAGE, item: '.sidebar >> role=link[name="Manage"]' },
+  // The team picker open, as a guild officer sees it (#1644).
+  'new-team': {
+    state: {
+      ...GUILD_SETTINGS,
+      click: '.sidebar >> role=button[name=/switch team/]',
+      afterClick: '.team-list:not([hidden])'
+    },
+    item: '.sidebar >> role=button[name="New team"]'
+  }
 };
 
 // A guide whose step happens in a pop-up also gets a picture of the pop-up,
 // open over the page (Kat, 2026-10-15), saved as <id>-popup.png. Same shape
 // as HELP_SHOT_STATES; its markers number the guide's steps the same way.
 const HELP_POPUP_SHOTS = {
+  'add-team': {
+    state: { ...GUILD_SETTINGS, click: 'main >> role=button[name="New team"]', afterClick: '[role="dialog"]' },
+    markers: [null, '[role="dialog"] input', null, null],
+    frame: '.dialog',
+    viewport: { width: 1000, height: 900 }
+  },
+  'guild-members': {
+    state: {
+      ...GUILD_MEMBERS,
+      click: '.members-person:has-text("Mira") .icon-button',
+      afterClick: '[role="menu"]'
+    },
+    markers: [null, null, '[role="menu"] [role="menuitem"] >> nth=0', null],
+    frame: '[role="menu"]',
+    viewport: { width: 1000, height: 900 }
+  },
   received: {
     state: {
       ...katProfile(),
@@ -2382,9 +3699,12 @@ const FRONT_SHOTS = {
     state: { ...REPORT, path: '/g/wga/t/phoenix/officer/reports/loot-fairness' },
     frame: '.card.fairness'
   },
-  'across-the-guild': { state: GUILD, frame: 'main', at: '.guild-team' }
+  'across-the-guild': { state: asMember(GUILD), frame: 'main', at: '.guild-team' }
 };
-const FRONT_FILLED = { ...FRONT, news: NEWS_ENTRIES, tables: { seasons: REPORT_TABLES.seasons } };
+const FRONT_FILLED = {
+  ...FRONT,
+  tables: { seasons: REPORT_TABLES.seasons, news_posts: newsJsonRows() }
+};
 
 describe.runIf(process.env.HELP_SHOTS)('front page pictures', () => {
   for (const [id, { state, frame, at }] of Object.entries(FRONT_SHOTS)) {

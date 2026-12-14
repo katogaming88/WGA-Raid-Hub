@@ -54,7 +54,10 @@ function signedIn(viewerKey) {
   };
 }
 
-function openOwnProfile(viewerKey, { mplusOpen = true, rejections = true, autoApproved = true, viewport } = {}) {
+function openOwnProfile(
+  viewerKey,
+  { mplusOpen = true, rejections = true, autoApproved = true, viewport, items = PRIORITY_ITEMS } = {}
+) {
   const own = VIEWERS[viewerKey].player;
   return openApp(browser, server.port, {
     path: '/g/wga/t/phoenix/me',
@@ -68,7 +71,7 @@ function openOwnProfile(viewerKey, { mplusOpen = true, rejections = true, autoAp
       attendance: ATTENDANCE.filter((r) => r.player_id === own.id),
       rclc_loot: LOOT.filter((r) => r.player_id === own.id),
       player_equipped_gear: GEAR.filter((r) => r.player_id === own.id),
-      items: PRIORITY_ITEMS,
+      items,
       raid_zones: RAID_ZONES,
       item_preferences: WISHLIST.filter((r) => r.player_id === own.id),
       priority_order: PRIORITY_ORDER.filter((r) => r.season === SEASON.code),
@@ -225,14 +228,34 @@ describe('Mark Received (new app), checked against the current site', () => {
     });
   }
 
-  it('tells the officers in Discord about a report held for review', async () => {
+  // #2086: an item a Mythic kill drops at 9/6 offers that copy too.
+  it('offers Mythic 9/6 only on an item that drops at 9/6, and sends it', async () => {
+    const [report] = REPORTS;
+    const items = PRIORITY_ITEMS.map((i) => (i.name === report.call.p_item_name ? { ...i, drops_myth_top: true } : i));
+    const opened = await openOwnProfile('torbjorn', { items });
+    try {
+      const calls = recordCalls(opened.page);
+      const other = await openReport(opened.page, REPORTS[1].row);
+      expect(await other.getByLabel('Difficulty').locator('option').allTextContents()).not.toContain('Mythic 9/6');
+      await other.getByRole('button', { name: 'Cancel' }).click();
+      const dialog = await fillReport(opened.page, { ...report, difficulty: 'Mythic 9/6' });
+      await dialog.getByRole('button', { name: 'Mark received' }).click();
+      await expect
+        .poll(() => calls.find((c) => c.name === 'submit_self_received')?.body)
+        .toEqual({ ...report.call, p_track: 'Myth', p_myth_top: true });
+    } finally {
+      await opened.context.close();
+    }
+  });
+
+  it('sends a report held for review to the officers, and leaves Discord to the database', async () => {
     const opened = await openOwnProfile('torbjorn', { autoApproved: false });
     try {
       const calls = recordCalls(opened.page);
       const dialog = await fillReport(opened.page, REVIEW_REPORT);
       await dialog.getByRole('button', { name: 'Mark received' }).click();
-      await expect.poll(() => calls.find((c) => c.name === 'discord-bot-webhook')?.body).toEqual(REVIEW_REPORT.webhook);
       await expect.poll(() => statusText(opened.page)).toContain('to an officer for review');
+      expect(calls.some((c) => c.name === 'discord-bot-webhook')).toBe(false);
     } finally {
       await opened.context.close();
     }
@@ -327,6 +350,10 @@ describe('M+ exclusion request (new app), checked against the current site', () 
     const opened = await openOwnProfile('dodgey', { mplusOpen: true, rejections: false });
     try {
       const calls = recordCalls(opened.page);
+      // The fixed Streams panel sits over the last card at this window height
+      // (more so since #1344 added a line to the wishlist card), and this test
+      // is not about streams.
+      await opened.page.addStyleTag({ content: '.stream-widget { display: none }' });
       await opened.page.getByRole('button', { name: 'Request M+ exclusion' }).click();
       const dialog = opened.page.getByRole('dialog', { name: 'Request M+ exclusion' });
       await expect(dialog.getByLabel('Raider.IO profile').inputValue()).resolves.toBe(
@@ -345,8 +372,8 @@ describe('M+ exclusion request (new app), checked against the current site', () 
       await dialog.getByLabel('Gem sockets filled (helm, bracers, belt)').selectOption('2');
       await submit.click();
       await expect.poll(() => calls.find((c) => c.name === 'submit_mplus_exclusion')?.body).toEqual(MPLUS_REQUEST.call);
-      await expect.poll(() => calls.find((c) => c.name === 'discord-bot-webhook')?.body).toEqual(MPLUS_REQUEST.webhook);
       await expect.poll(() => statusText(opened.page)).toContain('An officer will review it');
+      expect(calls.some((c) => c.name === 'discord-bot-webhook')).toBe(false);
     } finally {
       await opened.context.close();
     }

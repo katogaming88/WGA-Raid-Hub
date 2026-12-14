@@ -5,7 +5,7 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useParams } f
 import { Icon, LogoMark } from '../components/Icon';
 import { DataState } from '../components/DataState';
 import { useTheme } from '../theme/theme';
-import { defaultTeamKey, SUPPORT_DISCORD_URL } from '../config';
+import { defaultTeamKey, previewTeamKeys, SUPPORT_DISCORD_URL } from '../config';
 import {
   AddressProvider,
   canonicalPath,
@@ -14,19 +14,29 @@ import {
   useResolvedAddress,
   type Address
 } from '../data/address';
-import { NotFoundPage, wayOn } from '../pages/NotFoundPage';
+import { FeatureOffPage, NotFoundPage, NotInTestPage, wayOn } from '../pages/NotFoundPage';
+import { featureOffFor, useTeamFeatures } from '../settings/features';
 import { AccountPanel } from '../auth/AccountPanel';
+import { useTeamMainSwaps } from '../characters/useMainSwaps';
 import { ConnectPrompt } from '../auth/ConnectPrompt';
 import { AltsPickerProvider } from '../characters/AltsPicker';
-import { can, useAccess } from '../auth/access';
+import { SignupBanner } from '../signup/SignupButton';
+import { useAccess, useCan, usePreviewTeams } from '../auth/access';
+import { useSession } from '../auth/session';
+import { useMyApplications } from '../apply/useApplyForm';
 import { navGroups, pageHolds, type NavGroup, type NavItem } from './nav';
-import { defaultGuildKey, forgetGuild, lastGuildKey, rememberGuild } from './lastGuild';
+import { defaultGuildKey, forgetGuild, lastGuildKey, lastTeamKey, rememberGuild, rememberTeam } from './lastGuild';
 import { TeamSwitcher } from './TeamSwitcher';
 import { StreamWidget } from '../streams/StreamWidget';
 import { hasUnread } from '../news/news';
 import { liveCount } from '../streams/directory';
+import { needsOfficers } from '../recruiting/myRecruits';
+import { useMyRecruiterCode, useMyRecruits } from '../recruiting/useMyRecruits';
+import { waitingOnOfficers } from '../recruiting/recruits';
+import { useAttendanceWaiting } from '../attendance/useAttendance';
+import { useTeamRecruits } from '../recruiting/useRecruits';
 import { useGuildStreamers } from '../streams/StreamWidget';
-import { useNews, useNewsSeen } from '../news/useNews';
+import { useNews, useNewsSeen, useNow } from '../news/useNews';
 import type { RouteHandle } from '../routes';
 import './layout.css';
 
@@ -62,20 +72,51 @@ export function AppShell() {
   const guildQuery = useGuild(guildId);
   const teamsQuery = useGuildTeams(guildId);
 
-  const teams = (teamsQuery.data ?? []).map((t) => ({
-    id: t.id,
-    key: t.slug,
-    name: t.name,
-    archived: t.archived_at !== null
-  }));
+  const { user } = useSession();
+  const access = useAccess();
+  // On the preview, everyone but a site admin sees only the test team (#1676).
+  const preview = usePreviewTeams();
+  const limited = preview !== null;
+  // An unlisted team (#1644) is left out for anyone not on it, guild officers
+  // included, but still opens by its address, so the team being viewed stays.
+  const onTeamIds = new Set((access.data?.teams ?? []).map((t) => t.teamId));
+  const teams = (teamsQuery.data ?? [])
+    .filter((t) => !t.unlisted || onTeamIds.has(t.id) || t.id === resolved?.teamId)
+    .filter((t) => !limited || preview?.has(t.slug))
+    .map((t) => ({
+      id: t.id,
+      key: t.slug,
+      name: t.name,
+      archived: t.archived_at !== null,
+      game: t.game === 'forever' ? ('forever' as const) : ('retail' as const),
+      ruleset: t.ruleset ?? null,
+      openRoster: t.open_roster ?? false
+    }));
   const currentTeam = resolved?.teamId ? teams.find((t) => t.id === resolved.teamId) : undefined;
+  const currentTeamKey = currentTeam?.key;
+  useEffect(() => {
+    if (currentTeamKey) rememberTeam(guildKey, currentTeamKey);
+  }, [guildKey, currentTeamKey]);
 
   const matches = useMatches();
   const pageTitle = (matches.at(-1)?.handle as RouteHandle | undefined)?.title ?? '';
-  const access = useAccess();
   const news = useNews();
+  const newsNow = useNow();
   const [newsSeen] = useNewsSeen();
-  const navTeamKey = teamKey ?? defaultTeamKey();
+  // Read from the build setting, so the links are right while access loads.
+  const testKey = limited ? previewTeamKeys()?.[0] : undefined;
+  // On a guild or site page: the team last visited in this guild, else the first
+  // team the person is on, else the default team, else any team (#1725). The
+  // default team is skipped where the guild has none, so no link says Phoenix
+  // in a guild without it.
+  const remembered = lastTeamKey(guildKey);
+  const hasTeam = (key: string | null) => teams.length === 0 || teams.some((t) => t.key === key);
+  const navTeamKey =
+    teamKey ??
+    testKey ??
+    (remembered && hasTeam(remembered) ? remembered : null) ??
+    teams.find((t) => onTeamIds.has(t.id))?.key ??
+    (hasTeam(defaultTeamKey()) ? defaultTeamKey() : (teams[0]?.key ?? defaultTeamKey()));
   // A guild page has no team of its own, so its team links and Officer group
   // follow the team those links go to.
   const navTeam = currentTeam ?? teams.find((t) => t.key === navTeamKey);
@@ -86,12 +127,44 @@ export function AppShell() {
   // from the outlet.
   const base = { team: `/g/${guildKey}/t/${navTeamKey}`, guild: `/g/${guildKey}` };
   const council = useLootCouncil(navTeam?.id ?? 0);
+  // What the team switched off (#2021): out of the menu, and closed on its address.
+  const features = useTeamFeatures(navTeam?.id);
+  const offPage = (path: string) => !!features.data && featureOffFor(path, features.data) !== null;
+  // My applications shows under You once the person has applied (#1547).
+  const myApplications = useMyApplications(!!user);
+  // My recruits shows under You for a recruiter (#1550); the read answers null for anyone else.
+  const myRecruiterCode = useMyRecruiterCode(guildId, !!user);
+  const myRecruits = useMyRecruits(!!user && !!myRecruiterCode.data);
+  const permissions = useCan(navTeam?.id, guildId);
+  const { can, hasGuildRank } = permissions;
+  // The Recruits page's own read, for the sidebar's count (#1549); only asked of
+  // someone who may open it.
+  const recruits = useTeamRecruits(navTeam?.id ?? 0, !!navTeam && can('seeRecruits'));
+  // Attendance items needing a look (#1846): only for someone who can set them.
+  const attendanceWaiting = useAttendanceWaiting(navTeam?.id ?? 0, !!navTeam && can('manageAttendance'));
+  // Main swap requests waiting (#1908): the roster's own read, so a review
+  // there clears the count. Only for someone who can answer them.
+  const swaps = useTeamMainSwaps(navTeam?.id ?? 0, !!navTeam && can('editRoster'));
+  // The apply pages (#1546) are open to anyone: no team or guild rank needed.
+  const applyPage = /^\/g\/[^/]+\/(apply|applications)(\/|$)/.test(location.pathname);
+  const visitor = !hasGuildRank && !teams.some((t) => onTeamIds.has(t.id));
   const groups = navGroups(base, {
-    officer: can(access.data, 'viewOfficerTools', navTeam?.id),
-    siteAdmin: can(access.data, 'adminSite'),
-    newsUnread: news.isSuccess && hasUnread(news.data, newsSeen),
+    can,
+    visitor: applyPage && visitor,
+    applied: (myApplications.data?.length ?? 0) > 0,
+    recruiter: !!myRecruiterCode.data,
+    myRecruitsWaiting: (myRecruits.data ?? []).filter((r) => r.guild_id === guildId && needsOfficers(r)).length,
+    guildSettings: (can('manageTeams') || can('manageMembers')) && !limited,
+    hideBoe: limited || guildQuery.data?.boe_sales === false,
+    siteAdmin: can('adminSite'),
+    newsUnread: news.isSuccess && hasUnread(news.data, newsSeen, newsNow),
     liveCount: streamers.isSuccess ? liveCount(streamers.data) : 0,
-    council
+    council,
+    recruitsWaiting: recruits.data ? waitingOnOfficers(recruits.data.recruits) : 0,
+    attendanceWaiting: attendanceWaiting.data ?? 0,
+    swapsWaiting: swaps.data?.length ?? 0,
+    pageOff: offPage,
+    forever: navTeam?.game === 'forever'
   });
 
   // Officer menu: one group open at a time. On a page change the group holding
@@ -221,16 +294,56 @@ export function AppShell() {
         {() => null}
       </DataState>
     );
+  } else if (preview === undefined || (!sitePage && user && (!access.isSuccess || permissions.loading))) {
+    content = (
+      <DataState query={permissions.query} label="your access">
+        {() => null}
+      </DataState>
+    );
+  } else if (!sitePage && !applyPage && !hasGuildRank && !teamsQuery.data.some((t) => onTeamIds.has(t.id))) {
+    // A guild's pages are for its members (#1264): anyone without a current
+    // membership on one of its teams, signed out included, gets the front
+    // page, and so does Staff. Someone whose rank in this guild holds any
+    // guild permission (Owner, Admin, Team Lead by default, #1649) gets in
+    // without a team, as the database counts them in the guild (#1771).
+    // The database still lets them read until cutover (#1699).
+    content = <Navigate to="/" replace />;
+  } else if (
+    limited &&
+    (resolved.teamKey
+      ? !preview.has(resolved.teamKey.toLowerCase())
+      : !sitePage && /^\/g\/[^/]+\/(boe|settings)(\/|$)/.test(location.pathname))
+  ) {
+    const testTeam = teamsQuery.data.find((t) => t.slug === testKey);
+    content = (
+      <NotInTestPage testTeam={{ to: `/g/${guildKey}/t/${testKey ?? ''}`, label: testTeam?.name ?? testKey ?? '' }} />
+    );
+  } else if (currentTeam && offPage(location.pathname.split('/').slice(5).join('/'))) {
+    content = <FeatureOffPage name={currentTeam.name} home={`/g/${guildKey}/t/${currentTeam.key}`} />;
+  } else if (guildQuery.data.boe_sales === false && /^\/g\/[^/]+\/boe(\/|$)/.test(location.pathname)) {
+    content = <FeatureOffPage name={guildQuery.data.name} home={`/g/${guildKey}`} />;
   } else {
     const address: Address = {
       guild: { id: guildQuery.data.id, key: guildQuery.data.url_key, name: guildQuery.data.name },
-      team: currentTeam ? { id: currentTeam.id, key: currentTeam.key, name: currentTeam.name } : null,
+      team: currentTeam
+        ? {
+            id: currentTeam.id,
+            key: currentTeam.key,
+            name: currentTeam.name,
+            game: currentTeam.game,
+            ruleset: currentTeam.ruleset,
+            openRoster: currentTeam.openRoster
+          }
+        : null,
       teams
     };
     content = (
       <AddressProvider value={address}>
         <AltsPickerProvider>
-          <ConnectPrompt />
+          {/* The join steps ask for both logins themselves, so there it only
+              finishes round trips and offers the switch. */}
+          <ConnectPrompt cards={!location.pathname.startsWith('/join/')} />
+          {currentTeam && !/\/(signup|join)(\/|$)/.test(location.pathname) && <SignupBanner />}
           <Outlet context={base} />
           {currentTeam && <StreamWidget teamId={currentTeam.id} teamIds={teamIds} />}
         </AltsPickerProvider>
@@ -264,6 +377,8 @@ export function AppShell() {
 
         <TeamSwitcher
           guildKey={guildKey}
+          guildId={guildId}
+          canAddTeam={can('createTeams') && !limited}
           teams={teams}
           currentKey={currentTeam?.key ?? null}
           label={currentTeam?.name ?? 'Choose a team'}
@@ -308,7 +423,13 @@ export function AppShell() {
                         end={item.end ?? false}
                         className="nav-item"
                         aria-label={
-                          item.mark ? `${item.label}, new` : item.live ? `${item.label}, ${item.live} live` : undefined
+                          item.mark
+                            ? `${item.label}, new`
+                            : item.live
+                              ? `${item.label}, ${item.live} live`
+                              : item.count
+                                ? `${item.label}, ${item.count} waiting`
+                                : undefined
                         }
                       >
                         <Icon name={item.icon} />
@@ -316,15 +437,27 @@ export function AppShell() {
                         {item.mark && <span className="nav-mark" aria-hidden="true" />}
                         {/* The space keeps "Streams" and the count apart for
                             voice control: the label has to contain them in order. */}
-                        {!!item.live && (
+                        {!!(item.live || item.count) && (
                           <>
                             {' '}
                             <span className="count-badge" aria-hidden="true">
-                              {item.live}
+                              {item.live || item.count}
                             </span>
                           </>
                         )}
                       </NavLink>
+                      {item.under && (
+                        <ul className="nav-sub nav-under">
+                          {item.under.map((page) => (
+                            <li key={page.to}>
+                              <NavLink to={page.to} className="nav-item">
+                                <Icon name="chevronRight" size={14} />
+                                <span>{page.label}</span>
+                              </NavLink>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
                     </li>
                   )
                 )}
@@ -333,7 +466,7 @@ export function AppShell() {
           ))}
         </nav>
 
-        <AccountPanel teamId={currentTeam?.id ?? null} />
+        <AccountPanel teamId={currentTeam?.id ?? null} guildId={guildId ?? null} />
 
         {/* Help moved into the sidebar's Site group (#1102); this is the one
             link that stays outside the page list. */}
@@ -427,7 +560,9 @@ function sectionOf(groups: NavGroup[], pathname: string): string | null {
   const holds = (i: NavItem) =>
     i.pages
       ? i.pages.some((p) => pageHolds(p, pathname))
-      : pathname === i.to || (!i.end && pathname.startsWith(`${i.to}/`));
+      : pathname === i.to ||
+        (!i.end && pathname.startsWith(`${i.to}/`)) ||
+        !!i.under?.some((p) => pageHolds(p, pathname));
   return groups.find((g) => g.items.some(holds))?.heading ?? null;
 }
 
@@ -445,6 +580,14 @@ function NavDisclosure({ item, open, onToggle }: { item: NavItem; open: boolean;
       >
         <Icon name={item.icon} />
         <span>{item.label}</span>
+        {!!item.count && !open && (
+          <>
+            {' '}
+            <span className="count-badge" aria-hidden="true">
+              {item.count}
+            </span>
+          </>
+        )}
         <Icon name="chevronRight" size={14} />
       </button>
       <ul id={panel} className="nav-sub" hidden={!open}>
@@ -454,8 +597,17 @@ function NavDisclosure({ item, open, onToggle }: { item: NavItem; open: boolean;
               to={page.to}
               className={page.danger ? 'nav-item nav-danger' : 'nav-item'}
               aria-current={pageHolds(page, pathname) ? 'page' : undefined}
+              aria-label={page.count ? `${page.label}, ${page.count} waiting` : undefined}
             >
               <span>{page.label}</span>
+              {!!page.count && (
+                <>
+                  {' '}
+                  <span className="count-badge" aria-hidden="true">
+                    {page.count}
+                  </span>
+                </>
+              )}
             </Link>
           </li>
         ))}

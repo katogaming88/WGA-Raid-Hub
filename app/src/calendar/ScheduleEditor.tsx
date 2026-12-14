@@ -13,6 +13,7 @@ import {
   NEW_NIGHT,
   sameDraft,
   TIMEZONES,
+  TITLE_MAX,
   WEEKDAY_NAMES,
   type Difficulty,
   type NightDraft
@@ -21,7 +22,9 @@ import {
   useRemoveWeeklyNight,
   useSaveTeamDefault,
   useSaveWeeklyNight,
+  useForeverRaids,
   useScheduleEditor,
+  type ForeverRaid,
   type ScheduleEditorData
 } from './useSchedule';
 
@@ -55,6 +58,10 @@ export function ScheduleEditor({ id, onClose }: { id: string; onClose: () => voi
 }
 
 function Editor({ data }: { data: ScheduleEditorData }) {
+  const team = useTeam();
+  // A WoW: Forever night names its raid instead of a difficulty (#2002).
+  const forever = team.game === 'forever';
+  const raids = useForeverRaids(forever).data ?? [];
   const [drafts, setDrafts] = useState<{ key: number; draft: NightDraft }[]>([]);
   const [nextKey, setNextKey] = useState(1);
   const addNight = () => {
@@ -65,7 +72,7 @@ function Editor({ data }: { data: ScheduleEditorData }) {
 
   return (
     <>
-      <TeamDefault saved={data.teamDefault} />
+      {!forever && <TeamDefault saved={data.teamDefault} />}
       <section className="schedule-weekly" aria-labelledby="weekly-nights-title">
         <h3 id="weekly-nights-title" className="schedule-subtitle">
           Weekly nights
@@ -76,11 +83,19 @@ function Editor({ data }: { data: ScheduleEditorData }) {
               <thead>
                 <tr>
                   <th scope="col">Day</th>
+                  <th scope="col">Title</th>
                   <th scope="col">Start</th>
                   <th scope="col">Length (minutes)</th>
                   <th scope="col">Timezone</th>
                   <th scope="col">Optional</th>
-                  <th scope="col">Difficulty</th>
+                  {forever ? (
+                    <>
+                      <th scope="col">Raid</th>
+                      <th scope="col">Size</th>
+                    </>
+                  ) : (
+                    <th scope="col">Difficulty</th>
+                  )}
                   <th scope="col">Active</th>
                   <th scope="col">
                     <span className="visually-hidden">Actions</span>
@@ -89,13 +104,19 @@ function Editor({ data }: { data: ScheduleEditorData }) {
               </thead>
               <tbody>
                 {data.nights.map((n) => (
-                  <WeeklyRow key={n.id} saved={draftOf(n)} teamDefault={data.teamDefault} />
+                  <WeeklyRow
+                    key={n.id}
+                    saved={draftOf(n)}
+                    teamDefault={data.teamDefault}
+                    raids={forever ? raids : null}
+                  />
                 ))}
                 {drafts.map(({ key, draft }) => (
                   <WeeklyRow
                     key={`new-${key}`}
                     saved={draft}
                     teamDefault={data.teamDefault}
+                    raids={forever ? raids : null}
                     onDone={() => dropDraft(key)}
                   />
                 ))}
@@ -122,6 +143,20 @@ function DifficultyOptions({ teamDefault, allowDefault }: { teamDefault: Difficu
       {DIFFICULTIES.map((d) => (
         <option key={d} value={d}>
           {DIFFICULTY_LABELS[d]}
+        </option>
+      ))}
+    </>
+  );
+}
+
+// A WoW: Forever night's raid and size (#2002). Empty size is the raid's own.
+export function RaidOptions({ raids, empty }: { raids: ForeverRaid[]; empty: string }) {
+  return (
+    <>
+      <option value="">{empty}</option>
+      {raids.map((r) => (
+        <option key={r.id} value={r.id}>
+          {r.name} ({r.max_players})
         </option>
       ))}
     </>
@@ -176,10 +211,13 @@ function TeamDefault({ saved }: { saved: Difficulty | null }) {
 function WeeklyRow({
   saved,
   teamDefault,
+  raids,
   onDone
 }: {
   saved: NightDraft;
   teamDefault: Difficulty | null;
+  // A WoW: Forever team's raids; null on retail.
+  raids: ForeverRaid[] | null;
   onDone?: () => void;
 }) {
   const team = useTeam();
@@ -193,7 +231,15 @@ function WeeklyRow({
   const day = WEEKDAY_NAMES[draft.weekday]!;
   const set = (change: Partial<NightDraft>) => setDraft((d) => ({ ...d, ...change }));
   const zones = TIMEZONES.includes(draft.timezone) ? TIMEZONES : [...TIMEZONES, draft.timezone];
-  const differs = draft.difficulty !== null;
+  const differs = !raids && draft.difficulty !== null;
+  // With no title, the night is headed by its raid or difficulty, which the box shows.
+  const headingLevel = draft.difficulty ?? teamDefault;
+  const raid = raids?.find((r) => r.id === draft.raidId) ?? null;
+  const placeholder = raids
+    ? (raid?.name ?? 'Raid night')
+    : headingLevel
+      ? DIFFICULTY_LABELS[headingLevel]
+      : 'Raid night';
 
   const onSave = () => {
     const why = draftProblem(draft);
@@ -232,6 +278,16 @@ function WeeklyRow({
             </option>
           ))}
         </select>
+      </td>
+      <td>
+        <input
+          className="input"
+          aria-label={`${day} title`}
+          maxLength={TITLE_MAX}
+          placeholder={placeholder}
+          value={draft.title}
+          onChange={(e) => set({ title: e.target.value })}
+        />
       </td>
       <td>
         <input
@@ -275,16 +331,49 @@ function WeeklyRow({
           onChange={(e) => set({ optional: e.target.checked })}
         />
       </td>
-      <td>
-        <select
-          className="select"
-          aria-label={`${day} difficulty`}
-          value={draft.difficulty ?? ''}
-          onChange={(e) => set({ difficulty: asDifficulty(e.target.value) })}
-        >
-          <DifficultyOptions teamDefault={teamDefault} allowDefault />
-        </select>
-      </td>
+      {raids ? (
+        <>
+          <td>
+            <select
+              className="select"
+              aria-label={`${day} raid`}
+              value={draft.raidId ?? ''}
+              onChange={(e) =>
+                set({
+                  raidId: e.target.value ? Number(e.target.value) : null,
+                  ...(e.target.value ? {} : { raidSize: '' })
+                })
+              }
+            >
+              <RaidOptions raids={raids} empty="No raid yet" />
+            </select>
+          </td>
+          <td>
+            <input
+              type="number"
+              className="input schedule-minutes"
+              min={1}
+              max={raid?.max_players ?? 40}
+              aria-label={`${day} raid size`}
+              placeholder={raid ? String(raid.max_players) : ''}
+              disabled={!raid}
+              value={draft.raidSize}
+              onChange={(e) => set({ raidSize: e.target.value })}
+            />
+          </td>
+        </>
+      ) : (
+        <td>
+          <select
+            className="select"
+            aria-label={`${day} difficulty`}
+            value={draft.difficulty ?? ''}
+            onChange={(e) => set({ difficulty: asDifficulty(e.target.value) })}
+          >
+            <DifficultyOptions teamDefault={teamDefault} allowDefault />
+          </select>
+        </td>
+      )}
       <td>
         <input
           type="checkbox"

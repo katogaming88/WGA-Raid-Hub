@@ -18,7 +18,6 @@ const PLAYERS = [
     nickname: 'Aur',
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Warrior', spec: 'Protection', role: 'Tank' }
   },
@@ -28,7 +27,6 @@ const PLAYERS = [
     nickname: '',
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Paladin', spec: 'Holy', role: 'Heal' }
   },
@@ -38,7 +36,6 @@ const PLAYERS = [
     nickname: 'Zed',
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Mage', spec: 'Frost', role: 'Ranged' }
   },
@@ -48,7 +45,6 @@ const PLAYERS = [
     nickname: '',
     is_trial: true,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Druid', spec: 'Balance', role: 'Ranged' }
   },
@@ -58,7 +54,6 @@ const PLAYERS = [
     nickname: 'Em',
     is_trial: false,
     is_bench: true,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Priest', spec: 'Shadow', role: 'Ranged' }
   },
@@ -68,7 +63,6 @@ const PLAYERS = [
     nickname: null,
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: 'Rogue', spec: 'Assassination', role: 'Melee' }
   }
@@ -181,9 +175,14 @@ describe('Attendance Manage (new app): the per-night grid', () => {
     await expect(opened.page.locator('#attend-night-select').inputValue()).resolves.toBe('0');
     const names = await opened.page.locator('.attend-grid-name').allTextContents();
     expect(names).toEqual(['Aur', 'Brightmoor', 'Dawnthistle', 'Em', 'Frostvale', 'Zed']);
-    const statuses = await opened.page.locator('.attend-status-select').evaluateAll((els) => els.map((e) => e.value));
+    // The grid's own pickers; the Needs a look list above has one too (#1846).
+    const statuses = await opened.page
+      .locator('.attend-grid-rows .attend-status-select')
+      .evaluateAll((els) => els.map((e) => e.value));
     expect(statuses).toEqual(['Present', 'Excused', 'Present', 'Bench', '', 'Present']);
-    await expect(opened.page.locator('.attend-late-flag').textContent()).resolves.toBe('WCL (Late?)');
+    await expect(opened.page.locator('.attend-grid-rows .attend-late-flag').textContent()).resolves.toBe('WCL (Late?)');
+    // The night's Late? is on the Needs a look list, set right there.
+    await expect(opened.page.getByLabel("Frostvale's status for Thu May 14").count()).resolves.toBe(1);
     expect(opened.unexpected).toEqual([]);
     expect(opened.pageErrors).toEqual([]);
   });
@@ -192,7 +191,9 @@ describe('Attendance Manage (new app): the per-night grid', () => {
     await opened.page.locator('#attend-night-select').selectOption('1');
     const names = await opened.page.locator('.attend-grid-name').allTextContents();
     expect(names).toEqual(['Aur', 'Brightmoor', 'Dawnthistle', 'Em', 'Frostvale', 'Zed']);
-    const statuses = await opened.page.locator('.attend-status-select').evaluateAll((els) => els.map((e) => e.value));
+    const statuses = await opened.page
+      .locator('.attend-grid-rows .attend-status-select')
+      .evaluateAll((els) => els.map((e) => e.value));
     expect(statuses).toEqual(['Present', 'Present', 'No Show', 'Present', '', 'Late (no notice)']);
   });
 });
@@ -214,6 +215,34 @@ describe('Attendance Manage (new app): editing a status', () => {
         status: 'Late (with notice)',
         source: 'Officer'
       });
+    } finally {
+      await opened.context.close();
+    }
+  });
+});
+
+describe('Attendance Manage (new app): a guild Admin on another team (#1703)', () => {
+  // A guild Admin with no seat on Phoenix: the guild grid's "See every team".
+  const ADMIN = {
+    discordId: 'discord-admin-1',
+    person: { site_admin: false, guild_officer: true, boe_manager: false, teams: [] }
+  };
+
+  it('reads the grid but cannot change it', async () => {
+    const opened = await openApp(browser, server.port, { ...state(BASE, '.attend-grid-rows'), person: ADMIN });
+    try {
+      await expect(opened.page.getByRole('link', { name: 'Scores' }).count()).resolves.toBe(1);
+      await expect(opened.page.getByRole('button', { name: 'Refresh now' }).count()).resolves.toBe(0);
+      await expect(opened.page.getByRole('button', { name: /^Commit/ }).count()).resolves.toBe(0);
+      // Nor the Needs a look list, which is for those who can set a status (#1846).
+      await expect(opened.page.getByRole('heading', { name: /Needs a look/ }).count()).resolves.toBe(0);
+      await expect(opened.page.getByRole('button', { name: 'Exclude Report' }).count()).resolves.toBe(0);
+      const disabled = await opened.page
+        .locator('.attend-status-select')
+        .evaluateAll((els) => els.every((e) => e.disabled));
+      expect(disabled).toBe(true);
+      expect(opened.unexpected).toEqual([]);
+      expect(opened.pageErrors).toEqual([]);
     } finally {
       await opened.context.close();
     }
@@ -246,7 +275,7 @@ describe('Attendance Manage (new app): refresh from WCL', () => {
       })
     );
     try {
-      await opened.page.getByRole('button', { name: 'Refresh from WCL' }).click();
+      await opened.page.getByRole('button', { name: 'Refresh now' }).click();
       await expect
         .poll(() => opened.page.getByRole('status').filter({ hasText: 'Done: 1 night found, 0 excluded.' }).count())
         .toBe(1);
@@ -257,27 +286,21 @@ describe('Attendance Manage (new app): refresh from WCL', () => {
 });
 
 describe('Attendance Manage (new app): commit attendance scores', () => {
-  it('writes each raider’s weighted score to Scoring, skipping one with no eligible night', async () => {
-    const opened = await openApp(browser, server.port, state(BASE, '.attend-grid-rows'));
+  // #1845: the math is commit_attendance_scores() in the database, the copy
+  // the current site and the hourly run use too (tests/rls/attendance-scheduled-sync.test.js).
+  it('asks the database to commit the team and reports what it did', async () => {
+    const opened = await openApp(
+      browser,
+      server.port,
+      state(BASE, '.attend-grid-rows', { rpc: { commit_attendance_scores: { committed: 5, totalNights: 2 } } })
+    );
     try {
-      const scoring = recordRestCalls(opened.page, 'scoring', 'POST');
-      const audit = recordRpcCalls(opened.page, 'write_audit_log');
-      await opened.page.getByRole('button', { name: 'Commit Attendance Scores' }).click();
+      const commit = recordRpcCalls(opened.page, 'commit_attendance_scores');
+      // Frostvale's Late? is still waiting, so it reads Commit anyway (#1846).
+      await opened.page.getByRole('button', { name: 'Commit anyway' }).click();
       await opened.page.getByRole('button', { name: 'Yes, Commit' }).click();
-      await expect.poll(() => scoring.length).toBe(1);
-      expect(scoring[0]).toEqual([
-        { player_id: 1, season: 'MID2', attendance_score: 10, attendance_pct: 100, team_id: TEAM_ID },
-        { player_id: 2, season: 'MID2', attendance_score: 9, attendance_pct: 90, team_id: TEAM_ID },
-        { player_id: 3, season: 'MID2', attendance_score: 7.5, attendance_pct: 75, team_id: TEAM_ID },
-        { player_id: 4, season: 'MID2', attendance_score: 5, attendance_pct: 50, team_id: TEAM_ID },
-        { player_id: 5, season: 'MID2', attendance_score: 10, attendance_pct: 100, team_id: TEAM_ID }
-      ]);
-      await expect.poll(() => audit.length).toBe(1);
-      expect(audit[0]).toEqual({
-        p_team_id: TEAM_ID,
-        p_action: 'Attendance Scores Committed',
-        p_detail: '5 players, 2 nights'
-      });
+      await expect.poll(() => commit.length).toBe(1);
+      expect(commit[0]).toEqual({ p_team_id: TEAM_ID });
       await expect
         .poll(() => opened.page.getByRole('status').filter({ hasText: '5 players scored (2 nights)' }).count())
         .toBe(1);

@@ -1,17 +1,23 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { asResponseList, seenResponses, shownLoot, type ResponseList, type SeenResponse } from './lootResponses';
+import { asRsvpOff } from '../calendar/calendar';
+import { tellBot } from '../calendar/useCalendar';
 import type { Client } from '../lib/supabase';
+import { fetchAttendanceShares, sharesKey } from '../profile/useProfile';
+import type { ShareMode } from '../profile/profile';
 import type { Json } from '../../../js/database.types';
 import type { FullAttendanceRow } from '../attendance/attendance';
 import type { PlayerRow } from '../roster/roster';
 import {
+  asEnchantCheck,
   asLootSystem,
+  asVaultRule,
   LOOT_SYSTEMS,
-  normalizeRaids,
   rosterSnapshot,
+  type EnchantCheck,
   type LootSystem,
-  type Raid,
-  type SettingsHistoryEntry
+  type SettingsHistoryEntry,
+  type VaultRule
 } from './settings';
 
 // Officer Settings (#1357, #1103 row 1), ported from js/tabs/tab-season.js
@@ -30,7 +36,7 @@ async function writeAuditLog(client: Client, teamId: number, action: string, det
   }
 }
 
-function setTeamSetting(client: Client, teamId: number, updates: Record<string, unknown>, skipAudit = false) {
+export function setTeamSetting(client: Client, teamId: number, updates: Record<string, unknown>, skipAudit = false) {
   return client.rpc('set_team_setting', {
     p_team_id: teamId,
     p_updates: updates as unknown as Json,
@@ -47,8 +53,12 @@ export type GeneralSettings = {
   targetTankCount: number | null;
   targetHealCount: number | null;
   warcraftLogsUrl: string;
-  discordSignupChannelId: string | null;
-  signupSheetLeadHours: number | null;
+  enchantCheck: EnchantCheck;
+  vaultRule: VaultRule | null;
+  // #1846: what a Tentative RSVP becomes when the raider isn't in the log; null: Needs a look.
+  attendanceTentative: string | null;
+  // #1932: the RSVP answers the team has turned off (Late, Leaving Early, Tentative).
+  rsvpOff: string[];
 };
 
 const generalKey = (teamId: number) => ['general-settings', teamId] as const;
@@ -58,12 +68,16 @@ export function useGeneralSettings(teamId: number) {
     const result = await client
       .from('team_settings')
       .select(
-        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, discordSignupChannelId:config->>discordSignupChannelId, signupSheetLeadHours:config->signupSheetLeadHours'
+        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
       )
       .eq('team_id', teamId)
       .maybeSingle();
     if (result.error) return { data: null, error: result.error };
-    const row = (result.data ?? {}) as Partial<GeneralSettings>;
+    const row = (result.data ?? {}) as Partial<Omit<GeneralSettings, 'enchantCheck' | 'vaultRule' | 'rsvpOff'>> & {
+      enchantCheck?: unknown;
+      vaultRule?: unknown;
+      rsvpOff?: unknown;
+    };
     return {
       data: {
         seasonView: row.seasonView ?? null,
@@ -72,8 +86,10 @@ export function useGeneralSettings(teamId: number) {
         targetTankCount: row.targetTankCount ?? null,
         targetHealCount: row.targetHealCount ?? null,
         warcraftLogsUrl: row.warcraftLogsUrl ?? '',
-        discordSignupChannelId: row.discordSignupChannelId ?? null,
-        signupSheetLeadHours: row.signupSheetLeadHours ?? null
+        enchantCheck: asEnchantCheck(row.enchantCheck),
+        vaultRule: asVaultRule(row.vaultRule),
+        attendanceTentative: row.attendanceTentative ?? null,
+        rsvpOff: asRsvpOff(row.rsvpOff)
       },
       error: null
     };
@@ -149,46 +165,50 @@ export function useSaveWclUrl(teamId: number) {
   );
 }
 
-export function useSaveDiscordSignupSheet(teamId: number) {
-  return useSupabaseMutation<null, { channelId: string | null; leadHours: number | null }>(
-    async (client, { channelId, leadHours }) => {
-      const result = await setTeamSetting(
-        client,
-        teamId,
-        { discordSignupChannelId: channelId, signupSheetLeadHours: leadHours },
-        true
-      );
-      if (result.error) return { data: null, error: result.error };
-      await writeAuditLog(
-        client,
-        teamId,
-        'Discord Signup Sheet Settings Set',
-        `${channelId ?? ''} / ${leadHours ?? 48}h`
-      );
-      return { data: null, error: null };
+// Roster audit rules (#1638): set_team_audit_rules() admits the team's
+// officers, not only its leader as set_team_setting does, and writes its own
+// audit entry. A rule of all zeros is saved as no rule.
+export function useSaveAuditRules(teamId: number) {
+  return useSupabaseMutation<null, { enchantCheck: EnchantCheck; vaultRule: VaultRule | null }>(
+    async (client, { enchantCheck, vaultRule }) => {
+      const result = await client.rpc('set_team_audit_rules', {
+        p_team_id: teamId,
+        p_enchant_check: enchantCheck,
+        p_vault_rule: vaultRule as unknown as Json
+      });
+      return { data: null, error: result.error };
     },
-    { key: ['save-discord-signup-sheet', teamId], refreshes: [generalKey(teamId)] }
+    { key: ['save-audit-rules', teamId], refreshes: [generalKey(teamId)] }
   );
 }
 
-export type ChannelVerifyResult = { ok: true; name: string } | { ok: false; error: string };
-
-// verifyDiscordSignupChannel(): read-only, no team-leader role required,
-// unlike Save above.
-export function useVerifyDiscordChannel(teamSlug: string) {
-  return useSupabaseMutation<ChannelVerifyResult, string>(
-    async (client, channelId) => {
-      const res = await client.functions.invoke('discord-bot-webhook', {
-        body: { action: 'verifyChannel', team: teamSlug, payload: { channelId } }
-      });
-      if (res.error) return { data: null, error: { message: res.error.message } };
-      const body = res.data as ChannelVerifyResult | null;
-      return {
-        data: body?.ok ? body : { ok: false, error: (body as { error?: string })?.error ?? 'Channel not found.' },
-        error: null
-      };
+// #1932: save which RSVP answers the team has turned off, then have the bot
+// bring the team's posted signup sheets up to date, so the dropdown on each
+// loses the answer now rather than at the next 15-minute run. A failed call
+// does not undo the save.
+export function useSaveRsvpOff(teamId: number) {
+  return useSupabaseMutation<null, { off: string[]; teamKey: string }>(
+    async (client, { off, teamKey }) => {
+      const result = await client.rpc('set_team_rsvp_off', { p_team_id: teamId, p_off: off });
+      if (result.error) return { data: null, error: result.error };
+      await tellBot(client, { action: 'signupSheetsRefresh', team: teamKey, teamId, payload: {} });
+      return { data: null, error: null };
     },
-    { key: ['verify-discord-channel', teamSlug], refreshes: [] }
+    { key: ['save-rsvp-off', teamId], refreshes: [generalKey(teamId), ['rsvp-off', teamId]] }
+  );
+}
+
+// #1846: the team's choice for a Tentative no-show, null for Needs a look.
+export function useSaveAttendanceTentative(teamId: number) {
+  return useSupabaseMutation<null, string | null>(
+    async (client, status) => {
+      const result = await client.rpc('set_team_attendance_tentative', {
+        p_team_id: teamId,
+        p_status: status as string
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['save-attendance-tentative', teamId], refreshes: [generalKey(teamId)] }
   );
 }
 
@@ -226,6 +246,46 @@ export function useSaveLootSystem(teamId: number) {
       return { data: null, error: null };
     },
     { key: ['save-loot-system', teamId], refreshes: [lootKey(teamId)] }
+  );
+}
+
+// Settings > Loot's access card (#1560). Anything but the restrictive value
+// reads as the default, as loot_history_open() and my_loot_import_team_ids() do.
+export type LootAccess = { history: 'team' | 'officers'; import: 'officers' | 'leader' };
+
+const lootAccessKey = (teamId: number) => ['loot-access', teamId] as const;
+
+export function useLootAccess(teamId: number) {
+  return useSupabaseQuery<LootAccess>(lootAccessKey(teamId), async (client) => {
+    const result = await client
+      .from('team_settings')
+      .select('history:config->>lootHistoryAccess, import:config->>lootImportAccess')
+      .eq('team_id', teamId)
+      .maybeSingle();
+    if (result.error) return { data: null, error: result.error };
+    const row = result.data as { history?: unknown; import?: unknown } | null;
+    return {
+      data: {
+        history: row?.history === 'officers' ? 'officers' : 'team',
+        import: row?.import === 'leader' ? 'leader' : 'officers'
+      },
+      error: null
+    };
+  });
+}
+
+// Team leader only, by set_team_setting(); its audit entry names what changed.
+export function useSaveLootAccess(teamId: number) {
+  return useSupabaseMutation<null, LootAccess>(
+    async (client, access) => {
+      const result = await setTeamSetting(client, teamId, {
+        lootHistoryAccess: access.history,
+        lootImportAccess: access.import
+      });
+      if (result.error) return { data: null, error: result.error };
+      return { data: null, error: null };
+    },
+    { key: ['save-loot-access', teamId], refreshes: [lootAccessKey(teamId), ['loot']] }
   );
 }
 
@@ -296,38 +356,6 @@ export function useSaveLootResponses(teamId: number) {
       return { data: null, error: null };
     },
     { key: ['save-loot-responses', teamId], refreshes: [lootResponsesKey(teamId), ...LOOT_READS] }
-  );
-}
-
-// -- Raid progression ----------------------------------------------------
-
-const progressionKey = (teamId: number) => ['progression-settings', teamId] as const;
-
-export function useProgressionSettings(teamId: number) {
-  return useSupabaseQuery<Raid[]>(progressionKey(teamId), async (client) => {
-    const result = await client
-      .from('team_settings')
-      .select('raidProgression:config->raidProgression')
-      .eq('team_id', teamId)
-      .maybeSingle();
-    if (result.error) return { data: null, error: result.error };
-    const raids = (result.data as { raidProgression?: unknown } | null)?.raidProgression;
-    return { data: normalizeRaids(raids), error: null };
-  });
-}
-
-export function useSaveRaidProgression(teamId: number) {
-  return useSupabaseMutation<null, Raid[]>(
-    async (client, raids) => {
-      const result = await setTeamSetting(client, teamId, { raidProgression: raids }, true);
-      if (result.error) return { data: null, error: result.error };
-      await writeAuditLog(client, teamId, 'Raid Progression Saved', `${raids.length} raid(s)`);
-      return { data: null, error: null };
-    },
-    {
-      key: ['save-raid-progression', teamId],
-      refreshes: [progressionKey(teamId), ['raid-progression', teamId], ['home-progression', teamId]]
-    }
   );
 }
 
@@ -413,10 +441,15 @@ export function useCloseSeason(teamId: number) {
     async (client, { code, tierEnd, players, attendanceRows }) => {
       const night = await client.rpc('team_season_start', { p_team_id: teamId, p_season: code });
       if (night.error) return { data: null, error: night.error };
-      const snapshot = rosterSnapshot(players, attendanceRows, {
-        start: (night.data as string | null) ?? null,
-        end: tierEnd
-      });
+      // The season's last word on attendance counts by the team's shares (#1525).
+      const shares = await fetchAttendanceShares(client, teamId);
+      if (shares.error) return { data: null, error: shares.error };
+      const snapshot = rosterSnapshot(
+        players,
+        attendanceRows,
+        { start: (night.data as string | null) ?? null, end: tierEnd },
+        shares.data
+      );
       const result = await client.rpc('close_season', {
         p_team_id: teamId,
         p_season: code,
@@ -427,5 +460,21 @@ export function useCloseSeason(teamId: number) {
       return { data: Array.isArray(history) ? (history as SettingsHistoryEntry[]) : [], error: null };
     },
     { key: ['close-season', teamId], refreshes: [seasonHistoryKey(teamId), ['roster', teamId]] }
+  );
+}
+
+// #1525: the team's share for every attendance mark, as 0 to 1, and whether a
+// change recounts the season or applies from the change on.
+export function useSaveAttendanceShares(teamId: number) {
+  return useSupabaseMutation<null, { shares: Record<string, number>; mode: ShareMode }>(
+    async (client, { shares, mode }) => {
+      const result = await client.rpc('set_team_attendance_shares', {
+        p_team_id: teamId,
+        p_shares: shares,
+        p_mode: mode
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['save-attendance-shares', teamId], refreshes: [sharesKey(teamId)] }
   );
 }

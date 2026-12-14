@@ -22,6 +22,9 @@ export const REPORT_SOURCES = [
   'Other'
 ];
 
+// An item a Mythic kill drops at 9/6 also offers that copy (#2086): only it
+// takes the raider off the Mythic list.
+const MYTH_TOP = 'Myth 9/6';
 const DIFFICULTIES: { value: Report['track']; label: string }[] = [
   { value: 'Myth', label: 'Mythic' },
   { value: 'Hero', label: 'Heroic' },
@@ -85,11 +88,11 @@ function MarkReceivedDialog({
     }
     submit.mutate(
       {
-        teamKey: team.key,
         nameRealm: player.name_realm,
         itemName: row.itemName,
         slot: row.slot,
-        track: track as Report['track'],
+        track: (track === MYTH_TOP ? 'Myth' : track) as Report['track'],
+        mythTop: track === MYTH_TOP,
         source,
         note: note.trim()
       },
@@ -127,6 +130,7 @@ function MarkReceivedDialog({
             onChange={(e) => setTrack(e.target.value)}
           >
             <option value="">Choose…</option>
+            {row.mythTop && <option value={MYTH_TOP}>Mythic 9/6</option>}
             {DIFFICULTIES.map((d) => (
               <option key={d.value} value={d.value}>
                 {d.label}
@@ -251,7 +255,7 @@ function MplusRequestDialog({
     setTried(true);
     if (!ready) return;
     submit.mutate(
-      { teamKey: team.key, nameRealm: player.name_realm, raiderioUrl: url.trim(), reason: reason.trim() },
+      { nameRealm: player.name_realm, raiderioUrl: url.trim(), reason: reason.trim() },
       {
         onSuccess: () => {
           announce('success', 'M+ exclusion request sent. An officer will review it.');

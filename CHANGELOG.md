@@ -12,29 +12,3268 @@ answers to.
 
 ---
 
-## [3.195.0] - 2026-10-21
+## [3.378.0] - 2026-12-14
 
 ### Backend
 
-- A BoE can now be recorded as sold to a guild member. Guild policy lets a
-  raider buy a BoE from the guild for 60% of what it would sell for on the
-  auction house, rounded down to the nearest 1,000g, and the finder still
-  gets their cut. The officer records who bought it and the auction house
-  price, and the hub works out what they pay; no auction house fee is
-  taken, and the finder's cut is figured on the auction house price, never
-  more than what came in. An item that would sell for 190,000g goes for
-  114,000g: 38,000g to the finder and 76,000g to the guild bank. The 60% is
-  a site setting beside the finder's cut settings, and each sale like this
-  keeps the rate it used. Every earlier sale is marked as an
-  auction house sale. Recording one from the BoE Sales pages, the admin
-  field for the rate and the Discord post follow (#1594 to #1597).
+- A BoE can now be recorded as sold to a guild member (#1593). A raider may buy a BoE from the guild for 60% of what it would sell for on the auction house, rounded down to the nearest 1,000g, and the finder still gets their cut. The officer records who bought it and the auction house price, and the hub works out what they pay; no auction house fee is taken, and the finder's cut is figured on the auction house price, never more than what came in. An item that would sell for 190,000g goes for 114,000g: 38,000g to the finder and 76,000g to the guild bank. The 60% is a guild setting beside the finder's cut settings, and each sale like this keeps the rate it used. Every earlier sale is marked as an auction house sale. The sale dialog (#1597) and the Discord post (#1594) follow.
 
 ### Project
 
-- The BoE database tests cover sales to a guild member: the splits and
-  the rounding, each refusal, the rules on the table, the rate setting,
-  Undo Sale and the audit entry. The officer walkthrough, the RLS notes, the schema reference
-  and the decisions log describe the new kind of sale.
+- The BoE database tests cover sales to a guild member: the splits and the rounding, each refusal, the rules on the table, the rate setting, Undo Sale and the audit entry. The officer walkthrough, the RLS notes, the schema reference and the decisions log describe the new kind of sale.
+
+## [3.377.0] - 2026-12-13
+
+### Backend
+
+- Crafted items now belong to the expansion instead of a single season (#1335), so the crafted list no longer has to be loaded again each season. The crafted items already loaded for Midnight Season 2 are offered in Season 3 too.
+
+### Project
+
+- The crafted list script and the season catalog report follow the expansion (#1335). New app: wishlists offer a crafted item in every season of its expansion.
+
+## [3.376.0] - 2026-12-13
+
+### Backend
+
+- One set of team switches (#2021): We Go Forever's "no attendance or loot" setting is now its Loot and Attendance switches, the same ones a team leader sets, and the old team column is gone. With Attendance off, a raider's old nights still follow them to a new main.
+- A guild can turn its BoE sales page off (#2021).
+
+### Project
+
+- New app: Settings > General gets the team's feature switches: Loot, Attendance, Bench and lineups, Received item requests and M+ (#2021). A part a team turned off leaves the menu, Home, profiles and the Calendar, and its address says the team doesn't use it. Immolation's switches carry over as they are. Guild settings gets the BoE sales switch.
+
+## [3.375.0] - 2026-12-13
+
+### Backend
+
+- Medical Leave is gone (#1986): every night marked Medical Leave is now Extended Leave, which counts the same, so no attendance percentage changes. The current site still offers Medical Leave, and saving it there is refused.
+
+### Project
+
+- New app: the last traces of Medical Leave are removed from Attendance and Settings (#1986).
+
+## [3.374.0] - 2026-12-13
+
+### Backend
+
+- Performance, attendance and priority scores are stored out of 100 instead of 10 (#1554): an 84th-percentile parse is 84, not 8.4. Existing scores were converted, and Suggest order comes out in the same order. The current site still reads scores out of 10, so they show there 10 times too big.
+
+### Functions
+
+- `wcl-sync` saves performance scores out of 100 (#1554).
+
+### Project
+
+- New app: the Scoring tab and Suggest order show the stored scores with no conversion (#1554).
+
+## [3.373.0] - 2026-12-13
+
+### Backend
+
+- Wishlist marks are now BiS, Sidegrade or Pass (#1553). Every 2nd Choice and Catalyst Only mark became Sidegrade. Suggest order ranks only raiders who marked an item BiS. The RCLootCouncil export also lists, per item, the Sidegrade raiders who are not ranked, so the loot council can still favor them over a Pass; older addon versions ignore the new list.
+
+### Frontend
+
+- Current site: the wishlist offers BiS, Sidegrade and Pass, without 2nd Choice and Catalyst Only (#1553).
+
+## [3.372.1] - 2026-12-13
+
+### Project
+
+- New app: on Settings > Discord, the Activity list names main change requests and leave notices instead of showing "undefined" (#2137).
+
+## [3.372.0] - 2026-12-12
+
+### Backend
+
+- Every character on a roster now belongs to a Member (#1485). A character nobody has claimed sits under an unclaimed Member named after it (`players.name_id`). Whoever claims that Member, or is assigned it, gets the character with its attendance and loot history. A raider who claims the character itself gets its Member too. Today's unclaimed characters (most of Immolation's roster, and the Sandbox's fake raiders) get theirs in the migration. Any made later on the current site get one as they are made. A Member that still carries a character can't be deleted.
+
+### Project
+
+- New app: on the Roster, a character nobody has claimed shows its unclaimed Member's name with the usual menu (Claim, and for officers Edit and Assign). Delete is hidden until the character comes off the roster (#1485).
+
+## [3.371.1] - 2026-12-11
+
+### Project
+
+- New app: a raider's BiS List & Loot priority no longer shows an item twice when it was also picked BiS for another season, such as the same item on next season's wishlist (#2127).
+
+## [3.371.0] - 2026-12-11
+
+### Backend
+
+- Where Send to Viserio puts a raid night's lineup is now the team's choice (#1514, part 3 of 3): one Viserio setup per raid night ("Tue Dec 15 Heroic", the default), or one per difficulty ("WGA Raid Hub Heroic" and "WGA Raid Hub Mythic"), each overwritten by the next send. Officers set it with `set_viserio_lineup_setups()`, and `team_viserio_settings()` returns it. `team_sends_lineups_to_viserio()` tells Boss Lineup whether to show the button: the team has a key, and the caller may save the lineup. A new `viserio_lineup_setups` table (service role only) records the setups a send made, so a send never overwrites a setup the team made under the same name.
+
+### Functions
+
+- `viserio`: a new `lineup` action sends one raid night's saved lineup into the newest week plan the team has published in Viserio. It finds or makes the setup, marks who is in or benched, then sends each boss's list with the character and spec each raider plays. A boss Viserio doesn't have is named back and the rest still go. A boss skipped since the last send has its old list cleared. A setup the team made under the same name is refused, not overwritten. A night never saved is refused, and a Retry-After from Viserio (on a 429, or now a 503) holds the team's sends, as for the roster.
+
+### Project
+
+- New app: a Send to Viserio button on Boss Lineup, beside Save, for teams with a Viserio key (#1514, part 3 of 3). It sends the saved lineup and is disabled while anything is unsaved. The save bar says which Viserio setup it went to, and names anything Viserio refused. Settings › Viserio gets a Lineups card where officers pick one setup per raid night or one per difficulty.
+
+## [3.370.0] - 2026-12-11
+
+### Project
+
+- New app: Settings › Viserio (#1514, part 2b of 3). An officer pastes the team's Viserio key, and the roster is sent at once. The page then shows the Viserio group, the key's last four characters, when the roster was last sent, how many Members are waiting to go, and the last problem Viserio reported. Officers can replace or remove the key, and see who each Member is in Viserio, picking the right Viserio member by hand when the match is wrong. "Change Viserio settings" now shows on both rank permission grids.
+
+## [3.369.0] - 2026-12-10
+
+### Backend
+
+- A team's roster now goes to Viserio within a minute of any change, for a team that has saved its Viserio key (#1514, part 2a of 3): a job every minute wakes the sender while anything waits. Saving the key sends the whole roster once.
+
+### Functions
+
+- New `viserio` function (#1514): checks a team's Viserio key and saves it, sends roster changes (adds, updates and removes members, matching people Viserio already has by character), lists Viserio's roster for fixing a match by hand, and records adding or removing the key and each fixed match in the team's audit log. Officers can't use it yet; the settings page is part 2b.
+
+## [3.368.0] - 2026-12-10
+
+### Backend
+
+- Groundwork for sending a team's roster and lineups to Viserio (#1514, part 1 of 3): a place for the team's Viserio key that the site can never read back, which of our Members is which Viserio member, and a queue of roster changes to send. A new team permission, "Change Viserio settings", is on for Officers. Nothing is sent yet.
+
+## [3.367.0] - 2026-12-10
+
+### Backend
+
+- The Sandbox test team gets made-up loot this season: its fake raiders and Kat's test character receive Heroic and Mythic items (wishlist BiS, upgrades and off-spec), and Loot priority has Heroic and Mythic lists, so the loot pages aren't empty for testers and the video tour (#2118).
+
+## [3.366.1] - 2026-12-10
+
+### Project
+
+- New app: My recruits' "Not sure yet" link is now "Any team (guild page)", and the line under the list and the Help guide say it is for someone who hasn't picked a team (#2111).
+
+## [3.366.0] - 2026-12-10
+
+### Backend
+
+- An expired team invite link is removed 14 days after it expired, by a daily job (#2050). Resetting it before then keeps it.
+
+### Project
+
+- New app: Guild home's "Needs your attention" shows "Invite link expired" to whoever can edit the team's roster, with a link to the team's General settings (#2050). The Invite link section says when an expired link will be removed: "Expired Dec 1. Removed on Dec 15 unless you reset it."
+
+## [3.365.0] - 2026-12-10
+
+### Project
+
+- Guild home (#2049): a team that is not retail, such as We Go Forever, no longer shows "0/10 Heroic" and a row of boss dots on its card. The rest of the card stays, and retail teams are unchanged.
+
+## [3.364.0] - 2026-12-09
+
+### Project
+
+- Guild settings > Members is calmer (#2083): names sit in columns under each guild rank, with their teams in small text underneath (a team rank only when it is above Raider). Each person has their own box. Pointing at a name shows their Discord name, main and last sign-in, and a settings icon at the right of the box holds the Owner's rank changes and the Recruiter switch. Hand over ownership is one button at the bottom, where the Owner picks the new Owner. Every name shows at once; there is no Show all.
+
+## [3.363.0] - 2026-12-09
+
+### Backend
+
+- Guild settings > Members names people by BattleTag, with the Discord name and main character underneath (#2082); someone with no Battle.net shows their Discord name. Search finds a person by any of the three, and the Team Owner picker uses the BattleTag too. `guild_members()` and `team_member_ranks()` return the new fields to the same people as before.
+
+## [3.362.0] - 2026-12-09
+
+### Backend
+
+- My recruits gives a recruiter a link for every team taking applications, unlisted ones included (#2109), through a new `my_recruiter_teams()` that answers only the guild's active recruiters. The guild apply page still hides unlisted teams.
+
+## [3.361.0] - 2026-12-09
+
+### Project
+
+- Recruiting settings, Who you're looking for (#2067): every spec is listed under its class, with its icon and a priority (None, Low, Medium or High), and Any Tank, Healer, Melee and Ranged sit on top. "Set a whole role" gives every spec of a role the same priority. None saves no spot; nothing about what is saved changes.
+
+## [3.360.0] - 2026-12-09
+
+### Backend
+
+- The Sandbox gets three made-up recruits (#2065), so Recruiting there is not empty: one waiting on officers, one on trial and one joined, each named "...test" on the made-up realm Sandbox with a note saying it is a test. Nothing is added to any other team.
+
+## [3.359.0] - 2026-12-09
+
+### Project
+
+- Recruiting settings (#2104): extra night early in a season, split runs and PTR testing are each a checkbox now. Off means none; turning one on shows its two choices, and turning it off and on again brings back the one picked. What is saved does not change.
+
+## [3.358.1] - 2026-12-09
+
+### Project
+
+- Recruiting settings (#2066): the "How you raid" heading says what is left, like "Add a note and alts", and reads "Done" once the note, languages and alts are in. It no longer counts extra night, split runs and PTR testing as unfinished when they are set to "none", which is a real answer.
+
+## [3.358.0] - 2026-12-09
+
+### Backend
+
+- Items from The Coiled Altar and Ula'tek (#2098): a Mythic bonus roll counts as the 9/6 copy when the team killed that boss on Mythic that night and not on Heroic, so it takes the raider off the item's Mythic priority list in Suggest order and the RCLootCouncil export, whatever the team's button list. A bonus roll from a Heroic night, or a night with both kills, stays the regular copy (#2086). New function `from_mythic_kill(rclc_loot)`.
+
+### Project
+
+- Loot priority reads the same rule for a Mythic bonus roll on those items (#2098).
+
+## [3.357.0] - 2026-12-08
+
+### Project
+
+- Roster (#2079): an officer can press a raider's "2 alts" to show just that raider's alts, even with Hide alts on, and press it again to hide them. Several raiders can be open at once, and the Show alts / Hide alts switch still shows or hides everyone, clearing any opened one at a time.
+
+## [3.356.3] - 2026-12-08
+
+### Project
+
+- Roster (#2051): with alts shown, each alt is indented under its raider with a line joining it, and its class icon has a gap before the name, level with it, as on a raider's row.
+
+## [3.356.2] - 2026-12-08
+
+### Project
+
+- Roster (#2046): the settings cog and the "..." menu at the end of each row sit in their own columns on every row, the cog always the rightmost button. A row without one of them keeps its space, so neither moves on rows that have the other, or for a Trial or Bench tag.
+
+## [3.356.1] - 2026-12-08
+
+### Project
+
+- Wishlist editor (#2045): the Crafted and M+ tags after an item name start in one column, after the slot's longest name, and sit centered on the name's line. On a phone, where there is no room for that column, the tag follows the name as before, now centered on its line.
+
+## [3.356.0] - 2026-12-08
+
+### Backend
+
+- Items from The Coiled Altar and Ula'tek (#2086): having the regular Mythic copy no longer takes a raider off that item's Mythic priority list, in Suggest order or in the RCLootCouncil export, so the item shows in game again. It counts as Heroic. Only the 9/6 copy takes them off: a Mythic loot win (not a bonus roll), a Mark Received marked 9/6, or wearing it at the 9/6 item level. New columns `items.drops_myth_top` and `self_received_requests.myth_top`; `submit_self_received()` takes `p_myth_top`. Every other item works as before.
+
+### Project
+
+- Mark Received offers "Mythic 9/6" on those items, Loot priority reads a regular Mythic copy as Heroic, and Reviews shows "Mythic 9/6" (#2086).
+
+## [3.355.4] - 2026-12-08
+
+### Project
+
+- Loot priority and the Wishlist editor show each item's secondary stats under its name (#2063), such as "Crit, Haste". The open item and the order editor read "Back · Crit, Haste · boss". An item that rolls none, as most trinkets do, shows nothing extra.
+
+## [3.355.3] - 2026-12-08
+
+### Project
+
+- The settings icon is a set of sliders instead of a circle with rays that read as the sun (#1839): in the sidebar and on each Roster row. The help picture of Settings in the sidebar is retaken, and takes again.
+
+## [3.355.2] - 2026-12-08
+
+### Project
+
+- The sidebar lists Calendar once (#2093): it is a plain link to the month again, and officers see Default lineup under it, marked with a >.
+
+## [3.355.1] - 2026-12-08
+
+### Project
+
+- New app: item names on Loot priority (the list, the order editor, Unmanaged and Notes) show the item's icon, link to Wowhead and show its tooltip (#2062). Item links across the new app now show the tooltip on keyboard focus too, not only on hover.
+
+## [3.355.0] - 2026-12-08
+
+### Backend
+
+- An officer changing or clearing someone's RSVP now posts to the team's RSVP changes channel, naming the officer, with the note (#2056). Clearing posts only when there was an answer to clear. It follows the team's channel, ping and timing settings. A raider's own posts are unchanged.
+
+### Functions
+
+- `discord-bot-webhook` words an officer's RSVP change: "Katorri set Dknixy-Area52 to Absent for 2026-12-10", or for a clear "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Present)" ("back to no answer" on an optional night, "back to Bench" for a bench raider). In a batched post the line ends ", by Katorri" (#2056).
+
+## [3.354.4] - 2026-12-08
+
+### Project
+
+- Calendar in the sidebar now opens to Calendar and Default lineup for officers who can see boss groups (#2052). Default lineup opens its own page, so the lineup can be planned without picking a raid day; before, that address jumped to the next raid night. Raiders see Calendar as before.
+
+## [3.354.3] - 2026-12-08
+
+### Project
+
+- The calendar counts who is "available", not "in" or "coming" (#2078). The boss lineup and Your bosses tonight keep "In", which there means in the raid.
+
+## [3.354.2] - 2026-12-08
+
+### Project
+
+- On the Mythic plan a lair boss is full enough from 15 raiders (#2077): it shows room for more up to 25, not open spots up to 20 or 25, and its raid heading reads "15-25 per boss". Other bosses are unchanged.
+
+## [3.354.1] - 2026-12-08
+
+### Project
+
+- Your bosses tonight no longer says "Not final yet" (#2059). Its label says where the lineup comes from: From the default lineup, Some set by your officers, or Set by your officers.
+
+## [3.354.0] - 2026-12-08
+
+### Backend
+
+- The team's pull order can be read (`team_pull_order()`) and saved (`set_team_boss_order()`) on its own; a new one moves coming nights no officer has saved (#2058). `set_raid_night_boss_order()` changes one night only, loses its "every night after" argument, and marks the night in the new `raid_night_bosses.order_saved_at`.
+
+### Project
+
+- Save on Tonight's lineup saves that night only, with no popup (#2058). The default lineup changes only on the Default lineup tab, where bosses can now be dragged or moved with arrows to set the default pull order.
+
+## [3.353.2] - 2026-12-08
+
+### Project
+
+- On a raid night's lineup tabs, the boss columns grow to fill a wide screen, up to 200px each, and the side panel stays in view beside the grid as the page scrolls (#2057). Tonight's lineup gets its own panel, Tonight: each boss that differs from the default lineup, with who is in and who is out, then the coming nights already filled.
+
+## [3.353.1] - 2026-12-07
+
+### Project
+
+- On the Default lineup page, a long Needs a look line wraps inside the grid's width, where it widened the page and pushed the Coming nights panel to the right (#2047).
+- The lineup tabs are less boxed in (#2047): the save bar is pinned to the bottom of the window, Rename and Cancel this night are links under the date, Default lineup's Plan, raid and role targets share one row with the intro paragraph gone, and a long list of raiders in no group is cut to four names and a count, with the rest on hover.
+
+## [3.353.0] - 2026-12-05
+
+### Project
+
+- The profile wishlist follows the officer's season (Season View, else the current season) for everyone: the season picker is gone, and a signup's wishlist shows that season and is editable only when it is the season the signup was made for and its Wishlist editing switch is on. A season with no raids set up yet lists no raid items, where it listed every earlier season's.
+
+## [3.352.0] - 2026-12-05
+
+### Backend
+
+- The Sandbox's 20 fake raiders wear gear, so the Audit page and gear checks have examples to show testers (#2031, `20261205223645_sandbox_fake_gear.sql`). Each copies real raiders of the same class, with no slot left empty, brought up to the season's best enchants and gems (the ones the class wears most), and 14 then carry set problems: missing enchants, enchants below the top rank, an old-expansion enchant, gems below the top rank, an empty socket, no epic gem. Six stay clean. Nothing is marked received, and a second run changes nothing.
+
+### Project
+
+- Time log rows: the end of #2029, and #2031.
+
+## [3.351.0] - 2026-12-05
+
+### Backend
+
+- The Sandbox team gets 20 fake raiders, so its roster, lineup grid and loot priority aren't empty for the guild test and the video tour (#2029, `20261205213859_sandbox_fake_raiders.sql`). Each is an unclaimed character with a spec (2 tanks, 4 healers, 7 melee, 7 ranged) on the made-up realm Sandbox, so none can match a real character. Each gets five BiS wishlist picks from the current raid in their own armor type, so loot priority lists them (Kat). Nothing is added where there is no Sandbox team, and a second run adds nothing.
+
+### Functions
+
+- The morning gear read leaves out characters on the made-up realm Sandbox, so the Sandbox's fake raiders don't make every team's Priority page say "21 raiders could not be read" (#2029, `blizzard-gear-sync`).
+
+### Project
+
+- A test for the gear read's Sandbox filter in `tests/edge/blizzard-gear-sync/rows.test.ts`.
+- Time log rows: #2008's build row split off the #2018 row it was stuck to, the end of #2008, and #2029.
+
+## [3.350.0] - 2026-12-05
+
+### Backend
+
+- One RCLootCouncil entry that can't be read no longer fails the whole upload (#2008, `20261205203254_skip_unreadable_rclc_entry.sql`). An itemID too big for a number, or an item link whose bonus count isn't a number, is left out as `unreadable` and counted in the new `skipped_unreadable`, and the rest of the night still goes in. This covers the Loot Import paste, the officer upload and the Sync app, which all run `import_rclc_loot()`. A bonus id too big for a number is ignored, and a huge bonus count no longer overflows.
+
+### Project
+
+- Loot Import says how many entries it left out because they couldn't be read, and lists them under "Couldn't be read (a broken item link)" (#2008).
+- RLS tests for #2008 in `rclc-loot-import.test.js` (an itemID too big, a bonus count that is a word or too big, and odd links that still read), and the app's import summary and skipped-list tests.
+- Time log rows: the end of #2018, and #2008.
+
+## [3.349.0] - 2026-12-05
+
+### Project
+
+- Boss groups and Boss lineup are one page (#2018). A raid night has three tabs: Who's coming, Tonight's lineup (was Boss lineup) and Default lineup (was Boss groups), the last for whoever could open Boss groups. Boss groups leaves the Attendance menu; its old address opens the next raid night's Default lineup, or the Default lineup by itself when no night is scheduled in the next two months. The Help guide and its pictures point to the new tabs.
+- Tests for #2018 in `lineup.test.tsx` (the tab and who sees it, the old address, no night scheduled) and the browser tests' new names. The Help picture tests for attendance and officer-settings time out on `main` as well; not touched here.
+- Time log rows: the end of #2017, and #2018.
+
+## [3.348.0] - 2026-12-05
+
+### Project
+
+- Boss groups' "Needs a look" gives one line for the bosses that are short ("Every boss is short", or "4 of 10 bosses are short" naming them in pull order) instead of a line per boss, as Boss lineup does (#2017). The box moves above the grid, the same strip as a night's, so "hover a boss below" is true there too (Kat, 2026-12-05). Roster changes, Bench and the all-clear line say what they did.
+- Tests for #2017 in `lineup.test.tsx`: every boss short and some bosses short on Boss groups.
+- Time log rows: the end of #2022, and #2017.
+
+## [3.347.0] - 2026-12-05
+
+### Backend
+
+- A guild Admin running We Go Forever, without being on the team, can now save its officer bios and see the calendar's boss setups (#2022). `set_team_officer_bios()` asks the team's `promote_assistants` permission (the one behind the Edit button) and `team_boss_setups()` its `edit_schedule`, instead of an officer spot on the team. The team's officers and raiders keep the access they had.
+
+### Project
+
+- Tests for #2022: `tests/rls/admin-runs-open-roster.test.js` (the Admin saves bios, the audit log names them, and reads setups; nothing on a team they don't run; the team's officer still saves and its raider doesn't). The T6 invariant in `function-invariants.test.js` checks its pattern on a sample, since no function calls `my_team_role()` any more.
+- Docs: `docs/RLS.md` and the decision log for #2022.
+- Time log rows: the rest of #2002 and #2022.
+
+## [3.346.0] - 2026-12-05
+
+### Project
+
+- The new app shows a WoW: Forever night by its raid (#2002). In Edit schedule, a Forever team picks each weekly night's raid and, if it brings fewer, its size; the team default difficulty is hidden. An extra night on a Forever team needs its raid instead of a difficulty. A Forever night's page has no Boss lineup tab until there's a Forever lineup. The calendar heads the night by its raid and counts against its size ("38 of 40"); signups over the size are allowed and flagged in amber ("41 of 40 · 1 over the raid's size").
+- Tests: the raid picker saving `forever_raid_id` and `raid_size` on weekly and extra nights, the raid heading, the over-size flag, no Boss lineup tab, and the size rules.
+- Time log row for #2002's app half.
+
+## [3.345.0] - 2026-12-05
+
+### Backend
+
+- A WoW: Forever night can name its raid (#2002). New `forever_raids` table: each Forever raid and its player count, filled with the ten raids in the current game files (Onyxia's Lair 40, Zul'Gurub 20, Molten Core 40, ...). Weekly nights (`raid_schedule`) and extra nights (`raid_schedule_exceptions`) get `forever_raid_id` and `raid_size`, which is the raid's own size unless an officer brings fewer. The database refuses a Forever raid on a retail night, a size with no raid, and a size above the raid's. A raid not on the list gets a plain message. If the daily sync lowers a raid's size, nights already saved bigger keep their size and can still be edited. Signups aren't capped: a 41st Present is allowed, and the app will flag it.
+- A daily cron job calls the new `forever-raids-sync` function, so new Forever raids appear without a migration.
+
+### Functions
+
+- New `forever-raids-sync` (#2002): once a day, reads the newest WoW: Forever build's Map table from wago.tools and adds or renames raids in `forever_raids`. It never deletes, a file that reads no raids saves nothing, and a raid name too long to save is skipped rather than stopping the save.
+
+### Project
+
+- Tests for #2002: `tests/rls/forever-raids.test.js` (the raid list, who writes it, sizes on weekly and extra nights, Forever raids kept off retail nights, refusals for a raider, another team and signed out on both tables, an unknown raid, a night edited after its raid shrank) and `tests/edge/forever-raids-sync/` (reading the game file, the cron secret, failures save nothing). `cron-quiet.test.js` lists the new job.
+- Docs for `forever_raids`: the schema reference, `docs/RLS.md`, the backup coverage map and table count, and the decision log.
+- Time log rows: this afternoon's merges of #2019 and #2020, and #2002's database half.
+
+## [3.344.0] - 2026-12-05
+
+### Project
+
+- New app: We Go Forever's Home has a **Join** card for anyone in the guild who isn't on it yet (#2001). It lists their WoW: Forever characters on the team's ruleset (Normal), each with a "Join as" button. Someone with none is pointed to Import your characters.
+- New app: a team that keeps no attendance or loot shows no loot or attendance pages in the sidebar (Loot history, the officer Loot pages, Attendance Manage and Scores; Boss groups stays). Its Home shows no loot count or Recent loot. A WoW: Forever team's Home shows no raid progression, which reads retail raids.
+- New app: on a WoW: Forever team, the officers' spec list in Player settings and a raider's own spec pick list only the nine original classes.
+- New app: General settings on an open-roster team leaves out the Invite link (the team is joined from its Home) and Trial Promotion Thresholds (no trials); on a team without attendance, the two attendance cards too.
+- Time log rows for #2001's app half.
+
+## [3.343.0] - 2026-12-05
+
+### Backend
+
+- WGA gets a WoW: Forever team, **We Go Forever**, at `/t/forever` (#2001). Anyone in the guild can add themselves with one of their Forever characters on a Normal server, no officer needed, as a raider and never on trial. The guild's Admins run it as officers without being on it. It keeps no attendance (nothing writes attendance for it), and its loot pages will be hidden. It stays off the recruiting page, since people join it directly.
+- A team now knows its game (retail or WoW: Forever), its ruleset and its in-game guild, and has two switches: an open roster and attendance and loot.
+- A raid night's lineup can only pick a character of the team's own game.
+
+### Project
+
+- Seeded test people for We Go Forever (forever-officer, forever-leader, forever-raider) and database tests for the team, its join, its officers and its attendance.
+- Time log rows for #1977's PR and merge, and #2001.
+
+## [3.342.2] - 2026-12-05
+
+### Project
+
+- New app: the audit page's Enchants & gems tab shortens each enchant's name so no two for one slot read the same (#1977). Head enchants show what they give (Leeching, Avoidance, Speed) instead of "Emp. Hex". The four chest enchants read Nalorakk, Magister, Rootwarden and Worldsoul instead of "Mark", the leg enchants by their first word (Arcano., Bright, Sunfire, Blood, Forest, Thal.) instead of "Armor Kit" and long thread names, and the two Grace shoulders Amir. Grace and Nat. Grace. Every short name fits the cell (at most 11 letters), so none cuts off: the Worldsoul weapon enchants read Aegis, Cradle and Tenacity, Arcane Mastery reads Arcane. The full name stays on hover.
+- New app: an off hand that cannot take an enchant (a shield or held item) shows a dash on that tab, not a red None, and is never counted as a missing enchant. A held item such as a lantern was read as a weapon before. The note under the table says what that dash means. Every dash on the tab sits in the middle of its cell.
+- New app: a death knight's runeforge (Fallen Crusader, Razorice, Apocalypse and the rest) counts as the best enchant and shows its name (Crusader, Razorice, Apocalypse), instead of "Old" and an old-expansion issue.
+- New app: the audit pages use the whole width of the screen, with no cap, so their tables fit without scrolling sideways (they still scroll on a phone).
+- The new app's address lookup test signs in first: a signed-out visitor is sent to the front page (#1264), so it failed whenever the redirect beat it.
+- Time log rows for #1969's PR and merge, and #1977.
+
+## [3.342.1] - 2026-12-04
+
+### Functions
+
+- The bot's post for each raid night is called "<Team> — Raid Night", not "Signup Sheet", so raiders don't mix it up with season signups (#1969). The bot's channel list says "Raid night posts" and a test message says "a raid night post".
+- Its picture is redrawn as columns by role (Tanks over Healers, Melee, Ranged), one raider a line, with bigger names, specs and "Late", so it reads at the size Discord shows it. The counts line is left to the post's text, so it shows once.
+
+### Project
+
+- New app: Settings › Discord says "Raid night posts" and "Add a raid night post", and Help and the RSVP answers card match.
+- Time log rows for #1934's review rounds and merge, and #1969.
+
+## [3.342.0] - 2026-12-04
+
+### Backend
+
+- The gear sync marks an equipped BiS wishlist item as received (#1934). When a raider is wearing an item that is BiS on this season's wishlist (a tier piece through its token), it is saved as received outside guild raids, approved with no officer review. Taking the item off never un-marks it. Each one is in the audit log: an officer's Sync gear under the officer, the nightly sync as Automatic.
+
+### Project
+
+- New app: the profile's BiS list says "Equipped, marked by the gear sync" for those items.
+- Time log rows for #1971's merge and #1934.
+
+## [3.341.2] - 2026-12-04
+
+### Project
+
+- New app: on Roster, each row's "..." menu sits on the same line as the status tags and the Player settings gear, at the row's right end, so the menus line up down the column (#1971). A save that fails shows its message under them.
+- Time log rows for #1970's merge and #1971.
+
+## [3.341.1] - 2026-12-04
+
+### Project
+
+- New app: on Roster, Player settings' Spec list shows each class and its specs in their own class colour, instead of every one in the raider's current class colour (#1970). The closed box still shows the raider's spec in its class colour.
+- Time log rows for #1931's pull request and merge, and #1970.
+
+## [3.341.0] - 2026-12-04
+
+### Project
+
+- New app: on Boss groups and a night's Boss Lineup, a raider picked to play another role on every boss they're in now shows in that role's section, for example a Restoration Druid playing Balance on every boss shows under Ranged, with Balance as her spec there (#1931). A swap on only some bosses keeps them in their main section, and the cells show the swap. Boss groups' Needs a look now counts each raider as what they play, as the grid's counts already did.
+- New app tests: the profile's Wishlist sims test pins its clock, so its sim no longer goes out of date as the calendar moves on.
+- Time log row for #1931.
+
+## [3.340.0] - 2026-12-03
+
+### Backend
+
+- `add_own_character()`, `declare_season_signup()`, `request_main_swap()` and `send_application()` take a retail character only (#2000): a saved WoW: Forever character answers as not the caller's, as `team_invite_link_join()` already did. `guild_members()` lists a Forever character as "Name Surname (WoW: Forever)", after the retail ones.
+
+### Functions
+
+- `battlenet-characters` lists WoW: Forever characters when asked (`forever: true`, #2000): the same account list under the profile-forever namespace, every level, by name, surname and ruleset, after the retail ones and never on a roster. `saveForever` keeps the picked ones. A save that did not read the Forever list (not asked, or Blizzard failing) keeps the saved Forever characters as they are, and Forever picks that match nothing listed, or sent when the Forever list could not be read, are refused rather than clearing or dropping them. The app sends Forever picks only when it showed a Forever list.
+
+### Project
+
+- New app: Import your characters lists WoW: Forever characters in their own section, as "Katorri Lothian" with a WoW: Forever mark and the ruleset, to keep as alts (#2000). The profile's Characters card shows saved Forever alts after the retail ones, with the mark, its level where a retail alt shows item level, and no "Ask to raid on this one". The roster, signup and apply pages stay retail only.
+- Time log rows for #2009's review and merge and #2000's second pull request.
+
+## [3.339.0] - 2026-12-03
+
+### Backend
+
+- `characters` can hold WoW: Forever characters (#2000): a `game` column (`retail` or `forever`, default `retail`), plus `surname` and `ruleset` for Forever, where `realm` and `realm_slug` (now nullable) stay retail only, held by a check. `blizzard_id` is unique per game rather than across the table. `name_realm` is "Name Surname" for a Forever character and "Name-Realm" as before for retail; `name_realm_key` keeps its rule. `save_battlenet_characters()` takes `game`, `surname` and `ruleset` and keys on game and id; `team_invite_link_join()` picks the retail character for an id. No row on file changes: every one is retail.
+
+### Functions
+
+- `battlenet-characters` and `character-stats` read retail characters only, until the Forever list comes in #2000's next pull request.
+
+### Project
+
+- New app: the profile, signup, team alts and apply reads of saved characters ask for retail ones only, until the app shows Forever characters (#2000). Nothing changes on screen.
+- Time log rows for the rest of sync #4 and the start of #2000.
+
+## [3.338.0] - 2026-12-03
+
+### Backend
+
+- The Sync app can send RCLootCouncil's loot history (#2006). `sync_upload_loot(person_id, team_id, rows)` is for the service role only: it checks the person has Manage loot (or is Team Owner) on a live team, then runs `upload_rclc_loot()` with today's season as that person, so the Loot Import access setting, the roster filter and the duplicate checks stay the one rule. SECURITY DEFINER, because `upload_rclc_loot()` is executable by signed-in users only; the caller identity is set for that one call and put back. The Loot Import tab is not touched.
+
+### Functions
+
+- `sync`: a new `loot` action (#2006), `{ action: 'loot', teamId, rows }` with the device key. `rows` are the entries RCLootCouncil's JSON export gives; the function hands them to `sync_upload_loot()` for the key's person and answers what the import did. 403 for a team the key may not act for or one the database refuses (including Loot Import set to the leader only), 400 when `rows` is not a list. It is the site's half of [sync #4](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/4).
+
+### Project
+
+- Time log rows for the rest of sync #2 (PR #1999, Sync PRs #18 and #19) and the start of #2006.
+
+## [3.337.0] - 2026-12-02
+
+### Functions
+
+- `sync`: a new `upload` action (#1998), `{ action: 'upload', data }` with the device key. `data` is the `{ characters, guildData }` the addon keeps in its saved file; the function hands it to `upload_game_data()` for the key's person and answers `{ written, refused }`. 400 when `data` is not an object, 413 when it is over about 1 MB (said before the body is read), so the Sync app can tell "too big" from "site down". No database change. It is the site's half of [sync #2](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/2).
+
+### Project
+
+- Time log rows for #1996's review and merge, sync #3, and #1998.
+
+## [3.336.0] - 2026-12-02
+
+### Backend
+
+- The Sync app can ask for a team's priority data (#1996). `sync_export(person_id, team_id)` is for the service role only: it checks the person has Manage loot (or is Team Owner) on a live team, then runs `build_rclc_sync_export()` for the current season as that person, so the existing export's own check stays the one rule. It is SECURITY DEFINER, because the two export functions are executable by signed-in users only. The caller identity is set for that one call and put back before it returns. The Priority tab's Export button is not touched.
+
+### Functions
+
+- `sync`: a new `export` action (#1996), `{ action: 'export', teamId }` with the device key. It answers the team's export (both tracks, format version, written-at time) for a team the key may act for, 403 for any other team or one the database refuses, 401 for a key the site no longer accepts. It is the site's half of [sync #3](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/3).
+
+### Project
+
+- Time log row for #1996.
+
+## [3.335.0] - 2026-12-02
+
+### Project
+
+- Time log rows for addon #87, [sync #1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/1) and the rest of #1452; the addon's 12.1.7 release goes under "Not counted". Phase 2 and the Addon and Sync for cutover area re-summed from the rows.
+
+## [3.334.0] - 2026-12-01
+
+### Backend
+
+- Linking the Sync app (#1452). Two new tables no client reads or writes: `sync_link_codes` (one-time codes, 5 minutes, usable once, bound to the Sync app's PKCE-style challenge) and `sync_devices` (each linked Sync app, with a hash of its device key, never the key). `create_sync_link_code()` for the signed-in officer approving a link; `redeem_sync_link_code()` and `sync_device_access()` for the `sync` Edge Function only, the second reading the account's teams from its ranks on every call (Manage loot), so a demoted officer loses access on their next call; `my_sync_devices()` and `unlink_sync_device()` for the profile.
+
+### Functions
+
+- `sync` (new): the Sync app's door. `link` trades the code from the link page and the app's secret for a device key; `teams` answers the teams that key may act for. Every call but `link` needs a linked key in `X-Sync-Key`.
+
+### Project
+
+- New app: **Link the Raid Hub Sync** at `/sync/link`. The Sync app opens it; the officer signs in if needed, sees the computer's name and their account, and approves or cancels, and the answer goes back only to the Sync app on 127.0.0.1. Your own profile lists **Linked devices** (name, system, when linked and last used) with **Unlink**, once one is linked (#1452).
+- Time log rows for #1979, #1441, #1440 and #1452.
+
+## [3.333.0] - 2026-12-01
+
+### Backend
+
+- What only the game knows, on the roster audit's weekly row (#1440). Five new parts per character per week: the Great Vault as the game offers it and the pick, crests on hand, upgrade caps per slot, sparks on hand and the season's bonus rolls, each with when the game saw it and whether it was relayed by a guildmate's addon. `upload_game_data()` takes the addon's saved data from an officer's Sync app and writes the characters they own or may upload for (Manage loot on the team), keeping whichever copy the game saw later. Nothing shows them yet: the audit columns are #1444.
+
+## [3.332.0] - 2026-12-01
+
+### Backend
+
+- Both priority tracks in one call for the Sync app (#1441). `build_rclc_sync_export(team, season)` returns the Heroic and Mythic exports together, each exactly what `build_rclc_export()` gives for that track, with a format version and the time it was written, so the addon can skip data it already has. The pasted `/rcpl import` string stays one track at a time. Sim gains in this export are #1991.
+
+## [3.331.0] - 2026-12-01
+
+### Project
+
+- Season catalog checklist and report (#1979). `docs/updating-fetch-items-for-new-tier.md` now opens with the new-season steps in order (season row, raid zone, raid loot, BoEs, dungeon loot, crafted gear, stats, tier tokens), each linked to its section. `node scripts/season-catalog-report.js MID3` reads the catalog and lists what looks missing after an import: raid bosses with no items, armor slots with no raid item, dungeon bosses with no gear, and items with no icon or stats. It writes nothing.
+
+## [3.330.0] - 2026-12-01
+
+### Backend
+
+- Leave from Discord (#1985). `discord_set_leave()` and `discord_end_leave()` set, change or end a raider's own leave by their Discord account, for the bot only, with the same rules as the site: the reason required, the start at most 7 days back, the nights filled, the audit log and the officer-channel post. The rules moved into two inner functions, `save_team_leave()` and `stop_team_leave()`, which the site's `set_team_leave()` and `end_team_leave()` now call too, so both paths share them; the site behaves as before.
+
+### Functions
+
+- `discord-interactions`: `/raider leave` shows the raider their leave, only to them, with **Set leave**, or **Change dates** and **End leave now**. Set leave and Change dates open a pop-up (From, Until, Why) that reads dates the way people type them: Dec 3, 12/3, 2026-12-03. `/help` lists it (#1985).
+
+### Project
+
+- Tests for it, the decision log, RLS.md, and time log rows for #1985 and the rest of #1860.
+
+## [3.329.0] - 2026-12-01
+
+### Backend
+
+- Leave (#1860). New table `team_leave`: a raider's current or coming Extended Leave, one row per membership, with the reason they gave (required). No approval: `set_team_leave()` saves it at once, for the raider (starting at most 7 days back) or, for anyone, someone with the team's attendance permission or a site admin; `end_team_leave()` ends it yesterday, so tonight counts again, or drops leave that has not started. Saving fills the raider's nights in range that read Absent? with Extended Leave (a new source, `Leave`) and puts back nights it filled that are now out of range; officer-set nights are never touched. Each change is in the audit log and queues a post for the officer channel. Read by the raider and the people who may change it.
+
+### Functions
+
+- `wcl-sync`: the hourly attendance refresh marks a raider on leave who is not in the night's log as Extended Leave instead of Absent?, so they never reach Needs a look. A raider in the log stays Present (#1860).
+- `discord-bot-webhook`: a new officer-channel post when leave is set, changed or ended, saying who, the dates and why (#1860).
+
+### Project
+
+- New app: a Leave section under Attendance on the profile. A raider sets their own leave (from, until if they know it, and why they are away), changes the dates or ends it; someone who manages attendance does the same for anyone. Officers see "Extended Leave until Dec 20" beside the raider on the Roster (#1860).
+- New app: Medical Leave is no longer offered in the Attendance grid or Settings; Extended Leave covers any long absence. Old nights marked Medical Leave still show it until #1986 converts them at the switch.
+- Tests for all of it, the decision log, RLS.md, the backup guide, and time log rows for #1860 and the rest of #1935.
+
+## [3.328.0] - 2026-12-01
+
+### Backend
+
+- The team plan and a Recommended setup from Warcraft Logs (#1935). `teams.team_plan` says whether a team is on the monthly team plan; until billing exists only a site admin sets it, through `admin_set_team_plan()`, with an audit entry. New table `boss_setups`: for each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged. No client role reads it; `team_boss_setups(team)` is the read, for the team's raiders, officers and site admins, and gives the counts only to a team on the plan. A daily job (09:41 UTC) asks `wcl-sync` to refresh it, one boss at a time through `replace_boss_setups()`, which keeps a boss's old rows if the new ones fail to save.
+
+### Functions
+
+- `wcl-sync`: a daily run, sent by its own cron job, reads the 1,000 fastest Mythic kills of each boss this season from Warcraft Logs (20 pages of `fightRankings`, about 260 points) and replaces each boss's counts in `boss_setups`. A boss Warcraft Logs refuses or has no kills for keeps the counts it had. The hourly attendance run is unchanged (#1935).
+
+### Project
+
+- New app: hovering a Mythic boss on Boss lineup or Boss groups shows, under its counts, a small chart per role of how many tanks, healers, melee and ranged other guilds' 1,000 fastest kills brought, with ours in blue (#1935). A team not on the team plan sees a greyed "Team plan" line instead. Heroic and Normal tips are unchanged.
+- New app: Site admin's lookup has a Team plan box on each team. The lookup's character search works again: since #1683 it failed with "more than one relationship was found for 'players' and 'teams'".
+- Tests for both, the decision log, RLS.md, and time log rows for #1935 and the rest of #1529.
+- New app tests: the My recruits test runs on a fixed clock. It failed in the first hours of each month, when "2 hours ago" was still last month.
+
+## [3.327.0] - 2026-11-30
+
+### Backend
+
+- M+ Groups (#1529): three new tables, `mplus_groups`, `mplus_group_members` and `season_mplus_dungeons`, and six functions that are the only way to write them: `create_mplus_group()`, `request_mplus_join()`, `answer_mplus_request()`, `add_mplus_member()`, `remove_mplus_member()` and `delete_mplus_group()`. A group belongs to one team; its team's raiders and officers read it. A group holds five (the leader and four), checked under a row lock. The leader answers requests and adds and removes people; the leader, an officer with Edit schedule, or a site admin deletes it. Midnight Season 2's eight dungeons are the first season pool.
+
+### Project
+
+- New app: a **M+ groups** view beside Raid nights on the Calendar (#1529). A raider starts a group (date and time in their own zone, dungeon or Any, key level or range, places wanted, armor type, note) or asks to join with a character and role; the leader accepts, declines, adds someone straight in, or removes a member; the raider sees whether they were accepted. Each group shows who is in it with class, spec, role and armor type, and the places still open. Groups show on the month grid on their date. Works at phone width. The Discord side is #1889.
+- Database and app tests for it, the decision log and RLS.md, and time log rows for #1529 and the rest of #1592.
+
+## [3.326.0] - 2026-11-30
+
+### Functions
+
+- `wcl-sync` and `wcl-progression-sync` log the hour's Warcraft Logs points before and after a run: the hourly attendance run, the progression run, and the manual Refresh performance, season baseline and progression actions (#1592). Warcraft Logs is splitting its hourly limit, and our key drops to 1,000 App and 250 Database points an hour after its beta; nothing recorded what a refresh actually costs. The line reads like `wcl points: refreshPerformance team 1: 340 of 1000 an hour spent, this run used about 240, resets in 90s`. Asking costs no points, and a read that fails only logs "not readable". Nothing a user sees changes.
+
+### Project
+
+- Edge Function tests for the points log, the scripted Warcraft Logs fakes answer a points read without counting it, and time log rows for #1932's review and merge, #852 and #1592.
+
+## [3.325.0] - 2026-11-30
+
+### Backend
+
+- A team can turn off the RSVP answers Late, Leaving Early and Tentative (#1932). `set_team_rsvp_off()` saves the list on the team's settings (the Team Owner or anyone with the Promote assistants permission, or a site admin; Present and Absent can never be turned off), and `set_own_rsvp()`, `discord_set_rsvp()` and `officer_set_rsvp()` refuse an answer that is turned off. An RSVP already saved with it is kept, and clearing an answer always works. A team that never saves a list has none turned off, so no team changes until an officer unticks one.
+
+### Functions
+
+- The Discord signup sheet's "Set your status" dropdown leaves out the answers the team has turned off, and a raider who picks one from an old sheet is told to refresh and pick another (#1932). Saving the setting asks the bot to bring the team's posted sheets up to date right away (a new `signupSheetsRefresh` action on `discord-bot-webhook`), instead of at the next 15-minute run.
+
+### Project
+
+- New app: Settings > General has an "RSVP answers" card where officers untick the answers raiders can pick. A turned-off answer leaves the Calendar's answer form (the raider's and the officer's); a raider whose saved answer was turned off still sees it, with a note asking them to answer again. With Tentative off, the "Said Tentative, then wasn't in the log" attendance setting is hidden (#1932).
+- Database, Edge Function and app tests for it, the decision log and RLS.md, and time log rows for #1930 and #1932.
+
+## [3.324.0] - 2026-11-30
+
+### Project
+
+- New app: on the audit page's Gear tab, a missing enchant shows a red **E** and an empty socket an amber **S**, so the two are told apart at a glance (#1930). On the Enchants & gems tab, each enchant and gem has a colored dot for its rank (green best, amber lower, a red ring for an empty socket), and enchant names are shortened to fit (the full name shows on hover). Hover text on these tabs uses the site's own tooltip.
+
+## [3.323.0] - 2026-11-30
+
+### Functions
+
+- `wcl-progression-sync` and `wcl-sync` take the season's raids and bosses from the one site-wide list (`raid_zones` and `raid_encounters`), not from each team's typed raid list (#1531). The progression sync no longer writes that list; a new season's raids are added by migration. Only the current season's raids are synced, so last season's raid stops syncing the day the new season starts.
+
+### Project
+
+- New app: the team home's Raid progression card, Guild home's team cards, the boss page and the Priority boss filter all show the season's raids from the site-wide list (#1531). A team's kills and AOTC come from its Warcraft Logs reports: AOTC is the first Heroic (or Mythic) kill of the raid's last boss, and nobody types dates. Each team's typed raid list is no longer read by the new app; it stays in the database for the current site until the switch.
+- Edge Function and app tests for it, and time log rows for #1525's review and merge and for #1531.
+
+## [3.322.0] - 2026-11-30
+
+### Backend
+
+- Each team now sets how much each attendance mark counts (#1525). Before, the percentages were the same for every team: Present, Bench and both leaves in full, Late with notice 90%, Excused 80%, Late without notice 50%, No Show 0%. Every team starts on those numbers, so nothing moves today. The team also picks what a change does: **Recount the season** (the default, as before) works every night out again with the new shares, and **From the change on** leaves nights already raided as they were, and switching to it moves no night. A change counts from the day it is saved, that day's raid included. Committed attendance scores, and so the priority score, count by the team's percentages.
+
+### Project
+
+- New app: officer Settings has a **How much each attendance mark counts** card, with a percentage for each mark and the Recount / From the change on choice (#1525). My profile, the Roster and the season close count attendance by the team's percentages. The Help page says "as the percentage your team's officers set" in place of "share". The Tentative choice shows each mark with the team's own percentage. A new team's settings open on the card, and the new-guild page links to it.
+- Database and app tests for it, and time log rows for #1500's review and merge and for #1525.
+
+## [3.321.0] - 2026-11-30
+
+### Backend
+
+- Removing someone now records whether the guild wants them back (#1500). A No needs a reason and goes on the person, not the character, so it follows them to alts and other teams in the guild. While it stands, Re-add is refused, on the current site too. Only a guild Owner or Admin can lift it, optionally leaving a watch-closely note. An officer can also mark someone removed earlier, before this question existed. Anyone who held an officer role when marked No keeps a record of it even after it is lifted, and only a guild Owner or Admin can clear that record. Officers can read the marks, team by team or as one list for the whole guild; raiders can't. Every mark, lift and clear goes in the audit log.
+
+### Project
+
+- New app: the Archive Member box asks **Welcome back?**, Yes by default, and No opens a required **Why not?** box (#1500). On the Roster's Archived tab, someone marked No gets a red **Not welcome back** tag with the reason and who marked them, and Re-add to roster is gone. A guild Owner or Admin sees **Welcome back** in its place, with an optional watch-closely note. Anyone else on the tab gets **Mark not welcome back** under Re-add, for people removed before this existed. Officers see that note under the raider on the Roster. Under the team's own list, **Across the guild** lists everyone marked on any team in the guild, with the teams they were on. Making someone an Officer or Team Owner who was an officer when marked No shows a warning first, but still goes through.
+- Database and app tests for it, and a time log row.
+
+## [3.320.0] - 2026-11-29
+
+### Backend
+
+- A new read, `raid_night_from_groups()`, gives what filling a raid night from the Boss Groups would put on it, without writing anything (#1933). The team's raiders and officers can read it, as they read a filled night.
+
+### Project
+
+- New app: every raid night's Boss lineup shows the current Boss Groups, however far out the night is, for raiders and officers (#1933). Before, only nights in the coming week did, and a night further out read "This night isn't planned yet" with a Fill from the groups button, so an officer who saved the groups and looked two weeks ahead thought they had not saved. Saving the groups now changes every night nobody has adjusted. The first change an officer makes to a night fills it from the groups and saves it, and from then on that night keeps its own lineup, as before. The "not planned yet" page and its button are gone, and the Help guide and its picture say so.
+- Database and app tests for it, and time log rows for #1607's review and merge and for #1933.
+
+## [3.319.3] - 2026-11-29
+
+### Backend
+
+- A Remove on the Roster tab made in the same moment signups close is no longer quietly undone (#1607). Closing signups, by the team leader or automatically when the season starts, now holds every character on the roster until it finishes, so a Remove waits for it: a character ticked to archive is already gone, and one that stays is then removed, as the officer meant.
+
+### Project
+
+- A database test checks that closing signups holds every roster character, and the time log row for #1607.
+
+## [3.319.2] - 2026-11-28
+
+### Backend
+
+- On a tier token priority list, raiders wearing 4 and 5 tier pieces now tie (#1201). Both already have the 4-piece bonus, so the next checks decide between them: loot already lined up, then the score. A 5-piece raider at 9.0 now goes before a 4-piece raider at 8.0, where before the 4-piece raider always went first. The order is otherwise unchanged (1, 0, 3, 2, then 4 or 5 pieces). Saved priority lists keep their old order until an officer runs Suggest order again.
+
+### Project
+
+- New app: Settings > Loot says tier tokens go to raiders wearing 1 › 0 › 3 › 2 › 4 or 5 pieces, and a database test checks the tie.
+- Time log row for #1201, and the review and merge for #1200.
+
+## [3.319.1] - 2026-11-28
+
+### Backend
+
+- On the Mythic priority list, the same-item multipliers no longer go above 1 (#1200). A raider with no version of the item is x 1.0 (was 1.15), one with the Champion version x 0.95 (was 1.07), one with the Heroic version x 0.75 (was 0.85), so a score never passes 100 from them and the table is easier to read. Who wins is almost always the same: a Heroic copy costs a quarter against no copy (about 26% before), and a Champion copy costs 5% (about 7% before), so a close call between a Champion copy and none can now go the other way. The Heroic list, the equipped-slot steps and the wishlist steps are unchanged. Saved priority lists keep their old scores until an officer runs Suggest order again.
+
+### Project
+
+- New app: Settings > Loot shows the new Mythic numbers (1.0 / 0.95 / 0.75), and the database tests check them.
+- Time log rows for #1496, #1474, #1955, #1579, #1585, the addon session (#57-#61) and #1200.
+
+## [3.319.0] - 2026-11-28
+
+### Backend
+
+- Disenchanted, bonus-roll and personal loot, transmog picks and pets stop counting as loot received in Suggest order and the three loot reports, for a team that hasn't saved a response list on Settings > Loot (#1585). Suggest order no longer treats a disenchanted or bonus-roll item as one the raider already has (33 disenchanted items had counted as Katorrí's). A bonus roll or a disenchant no longer resets a raider's Raid nights since last item. Loot pace and BiS demand count only those awards too: Phoenix's Season 2 Loot pace goes from 530 items to 268. Off-spec wins still count in the reports as before, and awards from older imports with no response still count. It's the same rule the new app already uses, through one shared function, and a team's saved list still decides when there is one.
+
+### Project
+
+- A comment in the new app's loot response rules names the database function that has to match them.
+
+## [3.318.0] - 2026-11-28
+
+### Backend
+
+- A loot import files each award under the season of its own date, not the current one (#1579). Importing an export that reaches back into Season 1 puts those awards in Season 1; awards from before the first season (the previous expansion) are left out. Items that aren't raid gear are left out too: an item the hub doesn't know is only kept when its boss is a raid boss, so a new boss's loot still comes in but toys, decor, recipes and Mythic+ bonus rolls don't. An award already on file is skipped even when it came from another officer's RCLootCouncil or from the first history import: the same character, the same item, within 5 minutes. Each award on file stands for one copy at most, so two real copies (a disenchanter's two drops from one kill) both come in. The import now returns the list of what it left out and why. The current site's import tab and the Sync app's upload keep working as they are.
+
+### Project
+
+- New app: Import loot lists what the last import left out, grouped by reason (not raid gear, from before the first season, already on file), with the item, boss, raider and date. Past imports lists a paste that spans two seasons under each season. The "Awards are filed under" line is replaced by a note that each award goes under the season of its date, and the Import button no longer waits for a current season.
+
+## [3.317.0] - 2026-11-28
+
+### Backend
+
+- The progression card counts a killed boss's pulls up to its first kill, not every pull since (#1955). Farm pulls after the kill no longer add to it: Phoenix's Mythic Nek'zali the Soulcoiler read "Killed Sep 15, 2026, 5 pulls" and now reads 3, the pulls it took. A boss not killed yet still counts every pull. The card and a boss's pull chart page now show the same count. Every team's card is rebuilt when this applies, so killed bosses' counts drop at once; none goes up. The kill date and its report link are unchanged.
+
+## [3.316.0] - 2026-11-28
+
+### Project
+
+- New app: each boss on the team Home page's progression card opens its own page with a pull chart (#1474). Mythic and Heroic are tabs. Four figures sit on top: when it was killed and on which pull, how many pulls, how many nights, and the furthest phase with the night it was first reached. The chart is one dot per pull in order, as high as the boss's health left when the pull ended, with raid nights shaded and labelled with their date and pull count; the best pull of each night is a brighter dot joined to the next night's, and a kill is a green diamond at 0. A Night by night table under it (night, pulls, best pull, the phase it got to, a Warcraft Logs link) is the chart's text alternative. Anyone who can see the progression card can see it, and it counts the team's main reports only. Links to the previous and next boss sit at the top. It stops at the first kill, since later kills are farm rather than progress, and hovering a dot shows its pull number and the health it ended at. Phase start lines are left off: the sync keeps each pull's last phase, not where a phase starts.
+
+## [3.315.0] - 2026-11-27
+
+### Backend
+
+- `team_raid_pulls(team_id, encounter_id)` gives anyone, signed in or not, a team's pulls of one boss from its own raids, for the pull chart coming in #1474 (#1496): each pull once, as the progression card counts them, with when it started, the boss's health left, kill or not and its last phase. An alt run's pulls, and those of a report an officer marked as not the team's, are never returned. The pulls table itself (`team_raid_fights`) is no longer readable by the public: alt runs are in it. It is now read like the report list: the team's raiders, people with the team's Reports or Attendance permission, and site admins. The matching that counts a pull two raiders logged once is shared by the card and the new function, unchanged.
+
+### Project
+
+- Time log rows for #1473's PR, screenshots and merge, and #1496.
+
+## [3.314.1] - 2026-11-27
+
+### Project
+
+- New app: Manage attendance gains a Reports list (#1473): every Warcraft Logs report the site has read for the team, newest first, with its date, its title (a link to the report), its pulls and kills, whether attendance came from it, and what it counts as: the title's verdict, or an officer's choice with who made it and when. Officers with the Attendance permission get a button per report to mark it as the team's raid or an alt run (through `set_report_kind()`, #1472) and one to go back to the title's verdict; a change that does not save says so on its row, and a report newly the team's raid runs the attendance refresh. The Exclude toggle stays where it was. Someone who can only read attendance sees the list without the buttons.
+- Time log rows for #1472's review and merge and the start of #1473.
+
+## [3.314.0] - 2026-11-27
+
+### Backend
+
+- An officer can mark a Warcraft Logs report as the team's raid or an alt run, or send it back to what its title says, through `set_report_kind()` (#1472), for anyone with the team's Attendance permission and site admins. It takes effect at once: a report made the team's raid takes the bosses it killed off the team's later nights that week; a report made an alt run puts back the bosses it took off (unless another of the team's raids killed them first, or an officer changed them since); the progression card is rebuilt. Each change is in the audit log. The page for it is #1473.
+
+### Project
+
+- Time log rows for the #1942 backfill session, #1471 and #1472.
+
+## [3.313.0] - 2026-11-27
+
+### Backend
+
+- An alt run's boss kill no longer takes that boss off the team's later raid nights, and no longer shows in this week's kills on the lineup board (#1471). Only the team's own raids count: a report's kind on `team_raid_reports`, the officer's choice when there is one, else the title rule. A stored alt-run kill no longer stops the team's own first kill that week from taking the boss off. Every kill already stored on production is from a main report, so nothing changes for nights already planned. A kill is saved only once its report is (a foreign key), so a failed report write no longer leaves a kill that never skips anything. Anyone who can take a team's attendance can now read its report list, which attendance from logs reads on their sign-in.
+
+### Functions
+
+- Attendance (`wcl-sync`) decides which reports are the team's raid from `team_raid_reports` too, so an officer's choice there counts. A report the progression sync has not read yet falls back to the title rule ("Alt" as its own word) (#1471). The comment in `_shared/alt-run.ts` says so, which moves `wcl-progression-sync`'s version; its own comment now says a kill whose report did not save is refused and comes in as new on the next run.
+
+### Project
+
+- RLS tests seed each kill's report row first, as the sync writes it, with new cases for alt-run kills on the skip, a newly planned night and this week's kills; edge tests cover attendance reading the table and its fallback. `docs/RLS.md` and `docs/database-decisions.md` updated.
+
+## [3.312.4] - 2026-11-27
+
+### Project
+
+- The revamp time log gains the rows for 2026-11-25 (the end of #1888 part 2) to 2026-11-27 (Sync window and logo, the tester sim and wishlist fixes, #1470, #1886, #1938, #1939), with the totals re-summed.
+
+## [3.312.3] - 2026-11-27
+
+### Project
+
+- On a night's Boss lineup, a boss the site took off because the team already killed it this week reads "Killed" instead of "Skipped tonight" (#1939); "Skipped tonight" is kept for a boss an officer skipped. Put back works the same on both.
+
+## [3.312.2] - 2026-11-27
+
+### Backend
+
+- A boss kill stays on the team's progression card after its Warcraft Logs report is deleted, whether it was a duplicate or deleted by accident (#1938). Since 3.312.0 the card dropped a deleted report's kills at its next rebuild. The same pull logged by two raiders now counts once, so a duplicate upload no longer doubles the pull count, and the card keeps the truest best attempt and the kill whichever log recorded them, linking to a copy still on Warcraft Logs when the copies agree.
+
+### Functions
+
+- `wcl-progression-sync`: a comment brought in line with #1938 (a missing report's fights still count); no change in behavior.
+
+### Project
+
+- Database tests for a deleted report's kill and a pull logged twice, and the decision log entry for the reversal (#1938).
+
+## [3.312.1] - 2026-11-27
+
+### Project
+
+- On a night's Boss lineup, Needs a look gives one line for the bosses that are short instead of one line each (#1886): "Every boss is short" when they all are, otherwise "4 of 10 bosses are short" with their names in pull order. The boss headings in the grid carry the details, as before, and a screen reader now hears a boss's problems, buffs included, on its heading. The raider lines and the all-clear line are unchanged, and get the room back.
+
+## [3.312.0] - 2026-11-26
+
+### Backend
+
+- Every Heroic and Mythic boss pull is kept, with how far it got, when it started and ended and the phase it ended in (#1470), so a later chart can show a team's attempts on a boss night by night. The progression card is now rebuilt from the pulls of the team's own raids: a pull, a kill or a best attempt in an alt run no longer counts toward a boss's pull count, its kill date or the AOTC date. A boss whose pulls all come from the team's raids shows the same numbers as before. A log deleted from Warcraft Logs stops counting, as before: the report is marked missing and left out until it comes back.
+
+### Functions
+
+- The progression sync writes each pull and has the database rebuild the card from them, instead of counting the pulls itself (#1470), and marks the reports Warcraft Logs no longer returns. It reads 25 reports a page instead of 50, to fit the extra fields in one query, at no extra Warcraft Logs cost.
+
+### Project
+
+- Tests for the kept pulls and the rebuilt card, with the numbers the old count wrote checked against the new one, and the schema docs, RLS reference and decisions log for them (#1470).
+
+## [3.311.5] - 2026-11-26
+
+### Project
+
+- Settings > Season > Wishlist editing offers only seasons whose raid has been added, the same list as Season view (#1928). A team could open wishlists for a season with no raid yet, and the entries saved there showed on no officer page. A season already open without a raid stays listed, marked "no raid yet", so the team leader can turn it off.
+
+## [3.311.4] - 2026-11-26
+
+### Project
+
+- The logo's arrowhead is bigger (#1924), so the Go Again ring reads as "go again" at small sizes: in the browser tab, on a phone's home screen, beside the site's name and on the front page's large ring. The link preview picture is retaken with it.
+
+## [3.311.2] - 2026-11-26
+
+### Project
+
+- A QE Live sim is saved at the difficulty it was run at (#1926). A Mythic sim was saved as Normal, so its gains showed with an **N**, didn't count for Mythic on Missing sims and didn't show for Myth-track items on the Priority page. A sim already saved wrong needs removing and adding again.
+
+## [3.311.0] - 2026-11-25
+
+### Backend
+
+- Each sim keeps the raider's average equipped item level when it was added, read from the daily gear sync by the database itself (#1888 part 2), so a sim can go out of date when their gear goes up. Older sims have none and are never out of date by gear.
+
+### Project
+
+- Settings > Loot > Sims has the rest of **Out of date** (#1888 part 2):
+  - a sim goes out of date **after a number of days** or **on a set day each week** (at the weekly reset's time);
+  - **or when gear goes up** 3 or 6 item levels (3 to start), or never;
+  - **then** it's greyed out (as before, the default) or hidden: a hidden sim's gains disappear and it counts as no sim, but the raider still sees it on their profile, marked not counted, until they add a new one;
+  - **Need one per difficulty**: off, an up-to-date sim at any needed difficulty keeps a raider off Missing sims.
+- The Priority page, Wishlist tab, Missing sims and the profile's sims list all follow these rules.
+- Help's "Add your sim" guide says when a sim goes out of date.
+
+## [3.310.0] - 2026-11-25
+
+### Backend
+
+- A raider keeps one sim per setup (#1888): each sim now records its fight length, and a new sim replaces only the one run with the same fight style, number of targets and length. A QE Live sim, which has none of these, stays one per difficulty and spec. Removing a sim goes by the sim itself (`delete_character_sim()` takes its id). Nothing existing is changed.
+
+### Project
+
+- Settings > Loot has a **Sims** tab (#1888 part 1). The team leader sets, and officers see read-only:
+  - **General:** which difficulties need a sim (Missing sims lists only those), whether items are simmed fully upgraded or as they drop per difficulty, whether equipped gear is simmed as it is or fully upgraded, and whether gains show as a percent or raw numbers (healers always show a percent).
+  - **Setups:** named fight styles, target counts and lengths, each with a weight. The gain officers see is the average by weight; a setup a raider hasn't added, or whose sim is out of date, counts as no gain. A QE Live sim counts as every setup.
+  - **Every sim must:** raid buffs on, no Power Infusion and the default rotation (on to start); sockets added, the nightly SimulationCraft and high precision (off to start).
+  - **Out of date:** the days setting, moved here from the Loot tab.
+- Adding a Raidbots sim checks it against the team's settings and turns it away with the reasons ("It was run as Patchwerk, 1 target, 5 min, which isn't one of the team's setups: ...").
+- The Priority page, the Wishlist tab and Missing sims follow the setups: gains are weighted, Missing sims names a setup a raider still needs ("No Several targets sim"), and a difficulty the team doesn't need says so.
+- The profile's sims list names each sim's setup when the team has more than one, and marks a sim that matches none.
+- Help's "Add your sim" guide mentions setups and the team's checks.
+
+## [3.309.0] - 2026-11-25
+
+### Backend
+
+- A raider keeps one sim per spec (#1916): each sim is saved for the spec it was run as, so a raider who plays three specs keeps three Mythic sims, and a new one replaces only its own spec's. `save_character_sim()` and `delete_character_sim()` take the spec and refuse one of another class than the character's. Sims saved before this are taken as the character's roster spec. Saving also checks the report is for this character: its name and realm must match, and a report with no realm is turned away. A character with no roster spec takes no sims until an officer sets one.
+
+### Project
+
+- Adding a sim reads the spec from the report, Raidbots' SimulationCraft profile or QE Live's report, and turns away a report that names none or one run as another class (#1916).
+- The Priority page's gain, and its sort, is the sim for the spec the raider is on the roster as. Each gain leads with its spec's icon, the roster spec's always first, even with no sim. Other specs' gains follow, greyed, for information only: a better gain on another spec doesn't move a raider up.
+- The Missing sims tab counts only the roster spec; other specs are optional.
+- The Wishlist tab shows every spec's gain for each item behind its spec's icon, the roster spec always first, and the sims list names each sim's spec, with Remove taking away just that one. Help's "Add your sim" guide says so.
+
+## [3.308.0] - 2026-11-24
+
+### Project
+
+- The Priority page shows each raider's sim gain beside their mark, for the track on screen: their Heroic sim on the Heroic track, their Mythic sim on Mythic (#1443). A tier token shows the gain of the piece it becomes for the raider's class. An out-of-date sim's gain is greyed, "No sim" means none at that difficulty, and a dash means their sim didn't include the item. In the editor, the raiders marked but not ranked are sorted BiS first, then 2nd Choice and Sidegrade, each biggest current gain first, with old sims and no sims last.
+- The Priority page has a **Missing sims** tab with a count: the raiders on the roster with no up-to-date sim at the track's difficulty, saying whether they have none or an old one.
+- Sims stay out of the RCLootCouncil string officers paste in game; they will reach the game only through the Sync app (#1441).
+
+## [3.307.0] - 2026-11-24
+
+### Backend
+
+- Raiders' droptimizer sims are stored (#1443): one sim per character per difficulty, Raidbots or QE Live, with every result in it (each item, slot and item level, and the gain). `save_character_sim()` and `delete_character_sim()` write them, for the raider, an officer who manages loot (not on the team leader's character, whose sims are the leader's own), or a site admin. A new sim replaces the one at the same difficulty. Anyone can read them, like the rest of a profile.
+
+### Project
+
+- My profile's Wishlist tab shows each item's sim gain beside its marks, one per difficulty ("M +1.98%  H +1.20%"), and lists the raider's sims above the slots (#1443). A raider, or an officer who manages loot, pastes a Raidbots droptimizer or QE Live upgrade report link there; the page reads the report, checks it's for this character, and saves it. A tier token shows the gain of the piece it becomes. QE Live shows the fully upgraded gain. A sim older than the team's setting says Out of date and its gains are greyed. A Loot council team, which has no Wishlist tab, gets a Sims tab listing each sim's upgrades instead.
+- Settings > Loot has a Sims card: the team leader sets how many days a sim stays up to date, 14 until changed (#1443).
+- Help has an "Add your sim" guide (#1443).
+- The Access card's Save button on Settings > Loot reads "Saving…" while it saves, instead of a broken character.
+
+## [3.306.0] - 2026-11-24
+
+### Backend
+
+- The database can take loot from the Sync app (#1442): `upload_rclc_loot()` imports the same RCLootCouncil entries an officer pastes today, skipping any entry whose player isn't on the team's roster, since RCLootCouncil's history also holds raids from alts and other teams. Duplicates are skipped as before, so sending the same night twice adds nothing, and only someone who may import for the team can send it. Nothing calls it yet: the Sync app hooks in once it can be linked (#1452).
+
+## [3.305.1] - 2026-11-23
+
+### Project
+
+- My profile: the side column (Characters, Wishlist, Attendance, M+ exclusion) is back on the right from the top of the Overview, beside Your week, the stats, Equipped gear and loot priority, instead of starting below them (#1907). Equipped gear stacks its two columns into one when the main column is too narrow for both, so it still never scrolls. Phones are unchanged.
+
+## [3.305.0] - 2026-11-23
+
+### Project
+
+- Officers who can change the roster see a count on Team > Roster in the sidebar while raiders are waiting on an answer to "Ask to raid on this one" (#1908), as Attendance and Recruiting already show what's waiting. It clears once each request is approved, refused or cancelled. Raiders see no count. Only these requests count, not the rest of the roster's Needs a look box.
+
+## [3.304.0] - 2026-11-22
+
+### Backend
+
+- Two loot access settings per team (#1560), both starting on today's access. **Who can open loot history:** everyone on the team, or officers only. The Loot history page now reads through `team_loot_history()`, which refuses raiders when the team keeps it to officers; the loot rows stay readable for Home, profiles and Priority. **Who can import RCLootCouncil exports:** officers, or the team leader only. The loot table's officer write rule is split so adding rows follows the setting, while officers can still reassign and fix rows. A loot row can no longer be moved to another team except by a site admin.
+
+### Project
+
+- Settings > Loot has an Access card for the two settings, saved by the team leader and read-only for officers (#1560). Loot history tells a raider when the team keeps it to officers, and Import loot tells an officer when the team leaves importing to the team leader.
+
+## [3.303.0] - 2026-11-22
+
+### Project
+
+- Boss groups: click a raider's name to put them in, or take them out, on every boss at once, as on a night's Boss lineup (#1894). Nothing is saved until Save groups; the cells show the "not saved yet" mark. The name is plain text for anyone who can't change the groups. The grid's corner hint and the Boss groups Help guide mention it.
+
+## [3.302.0] - 2026-11-22
+
+### Project
+
+- The team menu's Loot history page is built (#814): the team's loot from every season, counted, with no player anywhere. It opens on every item and how many times it has dropped. Filters: item name, tier tokens (every token, or one armor type's), season, track, boss, slot, armor type and a date range. The count comes first; Show picks By item, By boss, By season or Every drop. Responses the team hides from loot history (Settings > Loot) are left out. Anyone on the team can open it until #1560's access setting exists.
+- Item links across the new app show Wowhead's hover tooltip: the app now loads Wowhead's tooltip script, with its own link colors and icons off.
+
+## [3.301.0] - 2026-11-22
+
+### Project
+
+- The new app no longer mentions a BiS source or the officer BiS lists (#1343): Archive season (Settings > Danger zone) stops saying every player's submitted BiS source is cleared, and Season View (Settings > General) stops naming "BiS Lists". The current site is not being changed, and the database half stays #1890, after cutover.
+
+## [3.300.0] - 2026-11-22
+
+### Project
+
+- Boss groups uses the same grid as a night's Boss lineup (#1884): boss pictures, pull numbers, the count and fill bar under each boss, role counts, hover details and the Names / Solid bars choice. Both pages render one component from one file (`RaidGrid.tsx`), so a change to it reaches both. Boss groups leaves out what belongs to one night (RSVPs, Skip, picks, the night's Needs a look strip) and keeps its own Needs a look and Coming nights panels, "In no group", Edit cap and a "Not saved yet" mark on changed cells. The old Boss groups grid and its styles are gone.
+- The Boss groups Help picture retaken, and the Boss groups and Boss lineup guides mention the Heroic / Mythic switches (#1688).
+
+## [3.299.0] - 2026-11-22
+
+### Backend
+
+- A raid night gains a half it is missing (#1688, part 2 of 2): each plan a night copies is filled while that half has no rows, so a team that fills its Heroic plan after its Mythic one, or moves a night to Heroic into Mythic, gets the Heroic half on nights already filled within the hour, or at once from "Fill from the groups". A half added beside one already there follows its pull order. `set_raid_night_boss_order` takes the half (`p_plan`, Mythic when left out): the listed bosses swap places on both halves and a boss only on the other half keeps its place; saved for every night after, the team's order is the whole night's, so that boss keeps its place on later nights too. `fill_raid_night` returns bosses rather than rows, so a two-half night isn't counted twice.
+
+### Project
+
+- Boss groups has a Plan switch, Heroic (Normal nights use it too) or Mythic, opening on the team default's (#1688). Heroic counts 10 to 30 raiders on every boss: under 10 shows open spots, over 30 over. On Heroic only that and a role short of its target (fewer than 2 tanks, say) need a look; more of a role than its target, or a missing buff, doesn't (Kat, 2026-11-22). The buff row still shows what's missing. A boss's own cap stays a Mythic setting.
+- A Heroic into Mythic night's Boss lineup has a Lineup switch between its Heroic and Mythic halves, the same switch component as Boss groups, Heroic first; a night with one difficulty shows its half with no switch. Both switches are off while there are unsaved changes. Each half saves, skips and orders on its own. Needs a look lists both halves' bosses, each named Heroic or Mythic.
+- "Your bosses tonight" shows a card per half on a Heroic into Mythic night. Attendance's "first boss" reason and the Boss lineups report read each half apart, the Heroic half first.
+- Page, report, attendance and database tests for the two plans.
+
+## [3.298.0] - 2026-11-21
+
+### Backend
+
+- Boss groups and each night's lineup now come in two plans, Heroic and Mythic (#1688, part 1 of 2). Every group, night boss, night lineup and "who was actually in" row carries a `plan` (`heroic` or `mythic`). A Heroic night copies the Heroic plan, a Mythic night (or one with no difficulty set) the Mythic plan, and a Heroic into Mythic night both, so it has a Heroic and a Mythic lineup for each boss. Every row there today became Mythic, and the Heroic plan starts empty, so nothing anyone sees changes until the page lets officers fill it (part 2). `set_boss_group`, `set_raid_night_lineup`, `set_raid_night_boss_skipped` and `record_raid_night_participation` take the plan (Mythic when left out); a new `raid_night_plans` says which plans a night copies. A boss killed earlier in the lockout is now skipped on the half of the night run at the kill's difficulty only, so a Heroic kill takes a Heroic into Mythic night's boss off its Heroic half.
+
+### Functions
+
+- `wcl-sync`: who was in for each boss is recorded per half of the night, a Mythic fight to the Mythic half and any other to the Heroic half, and lateness is judged against a raider's first boss across both halves, the Heroic half first (#1688). The officer channel's late flags follow the same order.
+- `discord-bot-webhook` and `discord-interactions`: the weekly lineup post shows one half of a Heroic into Mythic night, the Mythic one (#1688).
+
+### Project
+
+- Database and Edge Function tests for the two plans; the time log rows.
+
+## [3.297.0] - 2026-11-20
+
+### Backend
+
+- Officers can order the raiders within each role on Boss Lineup (#1683). The team's order is kept in a new table, `team_raider_order`, one row per team and raider, saved through a new function, `set_lineup_raider_order`, which takes one role's raiders in their new order (an empty list puts the role back to A-Z). A raider with no place yet lists after the placed ones, A-Z. Raiders on the team can read the order; only the team's officers and leader (or a site admin) can change it.
+
+### Project
+
+- Boss Lineup: each role starts A-Z, and on a computer an officer drags a raider's name, or uses the ▲ ▼ that show on hover or keyboard focus, to move them up or down within their own role (#1683). A blue line shows where they will land, below the raider you are over when moving down and above when moving up. It saves at once, for the whole team (every officer and raider sees it), and never shows as an unsaved change. A role with its own order shows Sort A-Z in its heading, which puts it back. A raider who joins later lists last in their role. Phones and raiders see the order but can't change it. The Help guide says how.
+- Database and page tests for the raider order.
+
+## [3.296.0] - 2026-11-19
+
+### Backend
+
+- Officers can set what each boss needs: tanks, healers, melee and ranged (#1682). Kept in a new table, `team_boss_role_targets`, one row per team and boss, saved through a new function, `set_boss_role_targets`. A boss with nothing of its own uses the team's targets (2 tanks and 4 healers unless the team says otherwise), and no melee or ranged count, as before. Raiders on the team can read a boss's targets; only the team's officers and leader (or a site admin) can change them.
+
+### Project
+
+- Boss Lineup: on any device, an officer opens "What Ula'tek needs" from the sliders button under a boss and sets tanks, healers, melee and ranged with - and + (#1682). Each press saves at once, for every night, and never shows as an unsaved change. Melee and ranged start at Any. "Use team targets" puts the boss back. A boss with its own targets shows a blue line under its count ("Wants 3 tanks"), and its role counts, warning, fill bar, tip and Needs a look check against them: tanks and healers short or over, melee and ranged as a minimum (Kat). Raiders see the line but can't change it. The Help guide says how.
+- Database, page and accessibility tests for a boss's targets, light and dark. The revamp time log's rows for PR #1880 after it opened, and this one.
+- The schema-docs check pins tbls to 1.96.0, like the Supabase CLI. tbls 1.97.0 (2026-11-19) lists Supabase's own enum values in a different order, which failed every migration PR's schema docs check with nothing changed.
+
+## [3.295.0] - 2026-11-19
+
+### Backend
+
+- Officers can set the order a team pulls its bosses in (#1679). A night's order saves through a new function, `set_raid_night_boss_order`, that refuses a change made after someone else changed it. Saved for "that night and every night after", it also becomes the team's order, kept in a new table, `team_boss_order`. Every coming night already planned follows it, one set by hand too (Kat). New nights are planned in it, with a boss the order doesn't list after the rest, in the game's order.
+
+### Project
+
+- Boss Lineup: on a computer, an officer drags a boss heading to a new spot, or uses the ‹ › arrows that show when hovering or tabbing to it (#1679). A blue line marks where the boss will land, the pull numbers change as bosses move, and the save bar lists them ("Sszorak to pull 1"). Save… asks just that night or every night after, like a lineup change. A phone shows the order but can't change it. The Help guide says how.
+- Database, page, browser and accessibility tests for moving a boss, light and dark. The revamp time log's rows for PR #1879 after it opened, and this one.
+
+## [3.294.2] - 2026-11-18
+
+### Project
+
+- The Projected Roster's Trial, Backup tank and Backup healer checkboxes (and the dashes for people keeping their character) sit centered under their headings, on desktop and at phone width (#1872). A browser test measures a box against its heading. The revamp time log's rows for PR #1878 after it opened, and this one.
+
+## [3.294.1] - 2026-11-18
+
+### Backend
+
+- A raider who signs up for next season on a different character keeps their own Trial status (#1871). Until now the new character went onto the roster as a Trial unless an officer unticked it, dropping the raider in loot priority. With Trial left unset, closing signups (by hand or when the season starts) now copies it from the character being left, as an approved main swap during the season already does. New people and first mains still start as Trial, and an officer's tick or untick still wins.
+
+### Project
+
+- The new site's Projected Roster ticks Trial on a "Changing from" row the same way closing signups will: unticked when the old character isn't a Trial.
+- Database tests for a swap from a non-Trial and a Trial character and for an officer's choice winning, in both ways of closing signups; a page test for the Projected Roster's box. The revamp time log's #1873 row corrected to its real times, and this one.
+
+## [3.294.0] - 2026-11-18
+
+### Functions
+
+- The weekly boss lineup post in Discord names a character or spec an officer picked for a boss (#1873). The swaps and the picture's description say "8. Ula'tek: Katorrí on Kattotem (Restoration Shaman)" or "4. Sszorak: Katorrí as Destruction", and "back on their main" where a pick ends. In the picture, that raider's cell shows the spec's icon in a frame of the class played, as on the site's grid; the bot reads spec icons the way the signup picture does. A raider with no picks shows exactly as before, and a post with no picks isn't edited.
+
+### Project
+
+- Edge Function tests for a pick on the first boss, an alt coming in, a return to the main, the drawing's spec icons, and a pick edited into a post already up. The revamp time log's rows for PR #1874 after it opened, and this one.
+
+## [3.293.0] - 2026-11-18
+
+### Backend
+
+- A boss lineup and a boss's usual group record which character and spec each raider plays, not only who is in (#1580). Left alone, it is their roster character in its usual spec, so every lineup already saved is unchanged. A pick must be one of the raider's own characters, in a spec its class has. Filling a night from the groups, a group save reaching coming nights, and putting a skipped boss back all carry the picks. An alt someone takes off their character list puts them back on their main. Teammates can see an alt picked for their team's lineups, and no other alt.
+
+### Project
+
+- Boss Lineup: a ⇄ on every cell opens "What Katorrí plays on Sszorak", listing the raider's characters (their main first, then their alts) with every spec of each class and the usual one marked (#1580). Picking one swaps them, or puts them in if they were out. A swapped cell shows the spec's icon (before the alt's name in Names, centered in Solid bars) in that class's color. The role counts, buffs and Needs a look follow the pick, and the save bar lists it ("Bo as Shadow for Nek'zali"). Picks save with the same "just this night / every night after" choice, and a pick that differs from the usual group gets the tonight-only moon.
+- "Your bosses tonight" says what to bring where it isn't the raider's main in its usual spec: "Destruction", or "Your Restoration Shaman (Kattotem)".
+- The Boss groups page keeps the picks in each group when it saves.
+- Database, page, browser and accessibility tests for the picker and saved picks, light and dark; the Help guide mentions the ⇄.
+
+## [3.292.0] - 2026-11-18
+
+### Backend
+
+- Each person's Boss Lineup cell style (Names or Solid bars) is saved to their own account, so it follows them to every device and never changes anyone else's screen (#1681).
+
+### Project
+
+- Boss Lineup in the new app is redrawn (#1681). Raiders are grouped Tanks, Healers, Melee and Ranged, A to Z, and each group's heading row counts that role on every boss against the team's target. Each cell is colored by class: Names shows the raider's name in class color on a slate cell, Solid bars a dimmed class-color bar, and each person picks their own. Sitting out is an empty dashed cell.
+- Clear markers on the cells: a blue moon and border for "tonight only, not the usual group", and an amber "!", stripes and border for someone in who said they're not coming.
+- Each boss heading shows the boss's picture from Warcraft Logs with its pull number, the count against the cap, a warning count and a fill bar (green full, amber short, red over, blue for a flex boss with room). An amber ring marks a boss with a problem, and hovering a column lights it up.
+- One Save… button asks how far the change reaches: just that night (the default), or that night and every night after, which also makes it the usual group. The bar lists what changed ("Bo out on Sszorak", "Ed in all night"), and Needs a look sits above the grid on three fixed lines: each boss's open spots, roles short or over their target, buffs missing, and anyone in who said they're not coming. Hovering a boss, in its heading or in Needs a look, opens a card right away, above the boss so it never covers the raiders: the boss's raiders, tanks, healers, melee and ranged against their targets, anything short in amber, and each missing buff by name.
+- Clicking a raider's name sits them out on every boss, and clicking again puts them back, for anyone, not only the bench.
+- Officers can change the lineup on a phone too (skipping a boss stays on a computer), and the team's raiders see the same grid, read-only. A flex boss between the raid's cap and its own is no longer flagged as short.
+- Page, browser and accessibility tests for the new grid, the save choice, phones and raiders, light and dark; the Help guide and its picture show the new page.
+
+## [3.291.0] - 2026-11-17
+
+### Project
+
+- News in the new app is a blog now. The News page has a Pinned post at the top, category filters (All, Features, Fixes, Changes, Announcements), a search box, and every post in a timeline by month. Each post opens on its own page, with its cover picture, headings, lists, bold, links and pictures, Copy link, Edit and Delete buttons at the top (Edit and Delete for Staff), a Recent news list of the five newest other posts beside it, and a link to the next older post at the bottom, so it can be shared in Discord. Guild home's "Latest news" and the front page link to the posts themselves (#1230).
+- Staff can write posts on the site: a New post button, an editor with Heading, Bold, List, Link and Picture buttons and a live preview beside it, a cover picture with a caption, captions on the pictures in the post, Pin to the top of News, Save draft and Publish. Staff also get Edit and Delete on each post, and see drafts under "Not published yet". The "something new" dot on News follows the newest published post.
+- Each type of post has a symbol beside its name (a star for a feature, a wrench for a fix, arrows for a change, a megaphone for an announcement), shown in the timeline, on a post and in the Recent news list. Cover pictures keep their own shape instead of being cropped to 16:9, the post column is wider, and the News page uses the site's usual page width (summaries stay a readable length).
+- A picture that does not upload says why: the wrong file type, over 5 MB (with its size), not signed in as Staff, or the connection dropping, naming the file.
+- Page and browser tests for the News page, a post's page and the editor, light and dark. The new app no longer carries a copy of `news.json`; the current site keeps reading it until cutover.
+
+## [3.290.0] - 2026-11-17
+
+### Backend
+
+- News posts live in the database now, so Staff can write them on the site (the pages follow in #1230). Anyone reads a published post; only Staff read drafts and write, edit, pin, publish or delete. Each post has its own address for linking from Discord. Pictures go in a new public bucket that only Staff upload to. Every `news.json` entry is copied in as a published post; the current site keeps reading `news.json` until cutover (#1523).
+
+### Project
+
+- Database tests for who reads and writes news posts and their pictures.
+
+## [3.289.0] - 2026-11-17
+
+### Backend
+
+- A team chooses what the bot does with a raid's Discord posts once the raid has passed: mark them as finished (the default) or delete them. Each sheet and weekly lineup post records when it was handled, so it happens once (#1825).
+
+### Functions
+
+- 4 hours after a raid starts, the bot marks its signup sheet as finished ("This raid has finished.", with no dropdown or buttons, the roster picture kept) or deletes it, as the team chose. The weekly lineup post does the same once the week's last raid night has passed, and is never edited again after. Nobody is pinged, and a post the bot can no longer reach is let go (#1825).
+
+### Project
+
+- The new app's Settings > Discord has "Once a raid has passed" under Signup sheets: Mark it as finished, or Delete it. Help's Discord setup guide mentions it.
+- Database, Edge Function and page tests for it.
+
+## [3.288.0] - 2026-11-17
+
+### Frontend
+
+- The Rotator status is gone from the roster, the profile and the Calendar: no Rotator tag, group, filter or "Mark as Rotator" button, and no "Set in for week" on a raid night. Anyone who was a Rotator is on the Bench now, and the Calendar's count leaves them out with the rest of the bench.
+
+### Backend
+
+- The Rotator status retires (#1352). Everyone marked Rotator moves to Bench, the column and the week-assignment function go, the "Rotator-In" answer is no longer accepted, and loot priority sorts full status, then Trial, then Bench.
+
+### Project
+
+- The new app drops Rotator too: no Rotator tag on the roster or profile, no "In for the week" when an officer changes an answer, and "Bench" where the Calendar said "Bench and rotators".
+- Tests and generated schema files follow; the rotator week tests are removed.
+
+## [3.287.0] - 2026-11-17
+
+### Backend
+
+- A raid night can carry its own title. Each weekly night keeps one, and a single date can have its own that wins for that date only, so "Ulatek Prog" on one Tuesday goes back to the weekly "Mythic Prog" the next week. Whoever can edit the schedule writes them; anyone reads them, like the schedule (#1478).
+
+### Project
+
+- The new app's Calendar shows a night's title on its month tile and its page, with "Optional night" or "Extra night" and the difficulty beside it; with no title, a night is still headed by its difficulty. Officers set a title for each weekly night in Edit schedule, and "Rename this night" on a night's page sets one for that date; leaving it empty goes back to the usual title (#1478).
+- The new app's Calendar shows Edit schedule, adding a night, cancelling, renaming and bringing a night back only to those with the Edit schedule permission, which is what the database checks; before, seeing RSVPs was enough to see them, and saving then failed. A weekly night's audit entry now names its title.
+- Database, page and browser tests for it, and time-log rows for #1484's merge and #1478.
+
+## [3.286.0] - 2026-11-17
+
+### Backend
+
+- Officers can read which Battle.net and Discord account each team member connected: the BattleTag and the Discord username, for the team's current members. Only whoever can edit the roster, or a site admin (#1484).
+
+### Project
+
+- The new app's Roster shows each member's BattleTag and Discord username beside the two logos under their name, so a wrong or stale link stands out. A connected account with no name on record still lights its logo, and one that isn't connected still says Not linked (#1484).
+- Database, page and browser tests for it, and a time-log row for #1847's merge.
+
+## [3.285.0] - 2026-11-16
+
+### Backend
+
+- A new table remembers the officer-channel post for each team and raid night, so later runs edit that post instead of posting again (#1847).
+
+### Functions
+
+- After the hourly attendance refresh, the bot posts a raid night's problems to the team's officer channel once: who needs a look and why, in the same words as the site's Needs a look list, plus anyone in the log who isn't on the roster, with a link to Manage attendance. Later runs edit the same post as officers set statuses, down to "all set". Only nights from the last week post, so the items already waiting don't flood the channel. No officer channel set: no post. Names are plain text, and nobody is pinged (#1847).
+
+### Project
+
+- Edge Function and database tests for the officer post, and time-log rows for #1344, #1845 and #1846.
+
+## [3.284.0] - 2026-11-16
+
+### Backend
+
+- A raider's Calendar RSVP now fills in their attendance on its own, when it was set before the raid started: Absent becomes Excused, and Late becomes Late (with notice) when they missed their first boss. Someone who said Absent or Late but turned up on time stays Present. An RSVP changed after the start doesn't count. Rows filled this way show "Calendar (RSVP)" as where the status came from (#1846).
+- Each team picks what a Tentative RSVP becomes when the raider isn't in the log: Needs a look (an officer decides, the default), or any attendance status except the two leave ones (#1846).
+
+### Functions
+
+- `wcl-sync`'s refresh lays each raider's RSVP over what the log showed, for the nights it reads, and never changes a status an officer set (#1846).
+
+### Project
+
+- Manage attendance in the new app shows a "Needs a look" list: each raider, the night, and why (late for the first boss they were in the lineup for, not in the log, said Tentative), with a status picker right in the item, on a phone too. The item leaves the list once set. Above it: when the hourly refresh last ran (or why it failed), "Scores waiting on N items", and Commit anyway. People in the log who aren't on the roster are listed under it. The Attendance menu shows the count. Settings > General has a new Attendance section for the Tentative choice (#1846).
+- Database, Edge Function and page tests for all of it.
+
+## [3.283.0] - 2026-11-16
+
+### Project
+
+- Two new officer reports. Unclaimed lists the roster spots nobody has claimed yet (characters with no Member behind them, and Members an officer typed in), with how many of the roster they are, officers only. Wishlist completeness shows each raider's wishlist this season as Not started, Partly done (for example 12 of 16 slots) or Done, with a Pass counting as a slot done, by role and sortable, for ranks that can see loot. Each raider's own profile now says the same status under the wishlist summary (#1344).
+- Revamp time log: #1845's merge, and #1344.
+
+## [3.282.0] - 2026-11-16
+
+### Frontend
+
+- Commit Attendance Scores on the Attendance tab now asks the database to work the scores out, the same calculation the hourly run uses, instead of doing the math in the browser. The numbers are the same (#1845).
+- A status set from a raider's profile card now counts as the officer's, like one set on the grid, so the hourly run never changes it (#1845).
+
+### Backend
+
+- Attendance refreshes from Warcraft Logs on its own every hour, for every team with a Warcraft Logs guild, and commits the scores to loot priority when nothing needs an officer's look. A raider on the roster who isn't in the log and has no status is now saved with a blank status as "Absent?", like "Late?" already was, and either one stops the automatic commit until an officer picks a status. People in the log who aren't on the roster are saved for officers to see but never hold the commit back. Each team's last run is recorded, with any error (#1845).
+
+### Functions
+
+- `wcl-sync` takes the hourly run: a secret header, the service role, every team in turn, the same refresh as the button, then the commit only when nothing is waiting (#1845).
+
+### Project
+
+- The new app's Commit button calls the same database calculation. Database and Edge Function tests for the hourly run. Revamp time log: #1641's merge, and #1845.
+
+## [3.281.0] - 2026-11-15
+
+### Backend
+
+- Two reference tables name what the weekly row stores by id: the bosses of each season's counted raids in the game's order, and every Mythic+ dungeon by its id. Midnight Season 2's raids are filled in (#1641).
+
+### Project
+
+- The Audit page has four more tabs: Great Vault, Raids, Dungeons and Crests. Great Vault shows all nine slots per raider (Raid, Dungeons, World) with the item level each offers, colored by track, what is left to fill an empty one, and a Filled count out of 9. Raids shows the highest difficulty killed per boss with counts per difficulty, for this week, last week or the whole season. Dungeons shows this week's or last week's rating, runs and best key, then the best key in each dungeon this season (bold when finished in time). Crests shows each crest type earned against this week's cap, Capped when full and the earned total for types with no cap; crests on hand wait for the addon (#1641).
+- Revamp time log: #1640's merge, and #1641.
+
+## [3.280.0] - 2026-11-15
+
+### Project
+
+- The Audit page has three more views, as tabs beside the Summary, each at its own address: Gear, Upgrades, and Enchants & gems. Gear shows every raider's item level in all 16 slots, colored by track, with marks for no enchant, an empty socket and embellished (information only). Upgrades shows items per track, each slot's upgrade step out of its track's steps (bold when done) and the steps left to buy. Enchants & gems shows a column per enchantable slot of the current season (from the season settings) with the enchant's name and rank or None, then each socket's quality or Empty, then Empty, Low quality and Epic gem totals, under the team's Strict, Lenient or Casual rule. A raider whose gear has not been read yet shows dashes instead of everything missing (#1640).
+- Revamp time log: #1639's review and tweaks, and #1640.
+
+## [3.279.0] - 2026-11-15
+
+### Backend
+
+- Each raider's weekly row keeps their equipped item level and the highest item level they have ever had. The highest never goes down, so someone who logs out in PvP gear is not shown low (#1639).
+
+### Functions
+
+- The gear sync also reads each character's summary and saves their equipped item level on the weekly row (#1639).
+
+### Project
+
+- The new app has an Audit page in the Team menu that everyone on the team can open. It lists every raider by role (or armor, class, or no groups), with each group's average item level and how many need a look. Needs attention across the top names who has missing enchants, empty sockets, no epic gem, is below the team's Great Vault rule (only when one is set) or has not updated today. Each raider's row shows issues, item level (highest ever, with a switch to what they wear now), M+ rating, sparks, tier pieces by track, enchants and gems as counts, the Great Vault as a bar per slot, this week's M+ runs and bosses, and when they were last updated. A This week / Last week switch changes the vault, M+ and raid columns. Embellishments are information only, and low-quality gems are not flagged (#1639).
+- Opening a raider on the Audit page shows what to fix by slot, the Great Vault drawn as in game ("7 of 9 slots filled"), crests earned against their cap, and M+ runs with a This week / Last week switch (#1639).
+- My profile has a Your week card, phone-friendly: what to fix before raid, item level, M+, raid, crests and the Great Vault (#1639).
+
+## [3.278.0] - 2026-11-15
+
+### Backend
+
+- The team's roster audit rules are saved with its other settings, by the team's officers as well as its owner; everyone on the team can read them. A vault rule with every row at No minimum is saved as no rule (#1638).
+
+### Project
+
+- The new app's Settings > General has a new Roster audit card. Officers pick how strict the audit's enchant and gem check is: Strict (every enchant and gem the highest rank), Lenient (highest rank only where it gives primary or secondary stats; Leech, Avoidance, Speed and the like any rank) or Casual (any rank). They can also set a weekly vault rule, such as "at least 1 Dungeons slot". A team starts on Lenient with no vault rule. The audit page that uses them comes next (#1638).
+- Revamp time log: #1638.
+
+## [3.277.0] - 2026-11-15
+
+### Backend
+
+- Each raider's weekly row now works out their Great Vault: Raid (2, 4 and 6 bosses), Dungeons (1, 4 and 8 keys) and World (2, 4 and 8 delves). A filled slot shows the item level and track it offers, from the weakest run it counts; an empty one shows how many runs are left. Season 2's rewards are stored as season settings: Heroic kills offer Myth 1/6 (318), Mythic 334, and the last two Mythic bosses 344; a +10 key offers 318; Tier 8 delves and up offer 305. World counts delves only for now. Nothing shows on the site yet (#1637).
+
+### Functions
+
+- The gear sync saves which raid each boss kill was in, so the vault counts only this season's raids (#1637).
+
+### Project
+
+- Revamp time log: #1637.
+
+## [3.276.0] - 2026-11-15
+
+### Functions
+
+- The gear sync now also saves each raider's week for the roster audit: M+ runs since the reset and their rating, raid bosses killed per difficulty, crests earned per type and delves done per tier, each with when it was last updated. A raider on two teams is read once. If one of Blizzard's replies fails, that part keeps what it last had instead of going blank. Nothing shows on the site yet (#1636).
+
+### Project
+
+- Revamp time log: #1636.
+
+## [3.275.1] - 2026-11-15
+
+### Project
+
+- The new app's BiS List & Loot priority card shows the best copy a raider marked received, not the first (#1840). A raider who marked an item Heroic and then Mythic now sees "Received Mythic" with no Mark received button; before, it kept saying Heroic and the button refused a second Mythic mark. The current site already did this.
+- Revamp time log: #1840.
+
+## [3.275.0] - 2026-11-15
+
+### Backend
+
+- Each raider's saved gear now keeps, per slot, the permanent enchant, the gem in each socket (an empty socket kept as empty), whether the piece is embellished or crafted, and its upgrade step on its track (for example Hero 4/6). Oils and whetstones don't count as enchants. Nothing shows on the site yet (#1634).
+
+### Functions
+
+- The gear sync fills those in from the Blizzard reply it already reads, reading sockets from the item rather than assuming them from the slot (#1634).
+
+### Project
+
+- Revamp time log: #1635's review and merge, and #1634.
+
+## [3.274.0] - 2026-11-14
+
+### Backend
+
+- The roster audit's weekly row: one per character per week (named by the reset Tuesday), holding raid kills, M+ runs and rating, delves, crests, the Great Vault and the gear counts, each with when it was last synced. A character's teams and its owner can read it; only the syncs write it. Nothing fills it or shows it yet (#1635).
+
+## [3.273.0] - 2026-11-14
+
+### Backend
+
+- The roster audit's season settings, for Midnight Season 2: which slots take an enchant (weapons, head, shoulders, chest, legs, feet, both rings), the enchants and gems that count with their ranks and which gems are epic, and each Mistcrest's weekly cap (100 a week from August 11, lifted on October 20) and the statistic Blizzard counts it in. Old-expansion enchants and gems count as none. Nothing shows on the site yet (#1633).
+
+## [3.272.0] - 2026-11-14
+
+### Backend
+
+- A team's starter application questions can carry the team's own wording, stored with its other starter changes; the application form and sent applications use it, and other teams keep the starter wording (#1826).
+
+### Project
+
+- (new app) Recruiting settings, Application questions: each starter question has Edit wording, a Reworded note and Reset to the starter wording, and keeps its place, group, answer type and switches. The "Turn it off and add your own" note is gone, and the Set up recruiting guide says to edit the wording (#1826).
+
+## [3.271.0] - 2026-11-14
+
+### Project
+
+- (new app) Bench fairness counts boss slots sat out, with the bosses each raider sat most, once a team has planned boss lineups; until then it still counts nights benched (#1247).
+
+## [3.270.2] - 2026-11-14
+
+### Project
+
+- (new app) Recruiting settings, Discord: picking Private ticket now also turns on "Add them to the Discord server", so it saves without the red message (#1827).
+- (new app) The Find my ticket channel picker is greyed out, with "Save settings first, then pick the channel", until Private ticket is saved; a refusal from the server is shown but no longer reported to Sentry as an error (#1827).
+
+## [3.270.1] - 2026-11-14
+
+### Project
+
+- The revamp time log has the rows for #1823 and #1824 (2026-11-14), a Tester fixes area, and Phase 2's totals brought up to date.
+
+## [3.270.0] - 2026-11-14
+
+### Project
+
+- The new app's Settings > General has three tabs, General, Ranks and Rank Permissions (#1824), each at its own address (`/officer/settings`, `/officer/settings/ranks`, `/officer/settings/rank-permissions`), moved between like Guild settings. General keeps the team basics and the invite link; Ranks is who holds which rank; Rank Permissions is the grid of what each rank can do. A tab shows only to those who may use it and its address is closed to everyone else, so an Assistant who can only edit the roster sees General and nothing else. Nothing about what a section does or who may use it changed. The old `/officer/settings/ranks` address, which used to forward to General, now opens the Ranks tab.
+
+## [3.269.0] - 2026-11-14
+
+### Project
+
+- The new app's Settings > Season has a Wishlist editing card (#1823): the team leader picks a season and turns Wishlist editing on or off. While it is on, raiders can edit their own wishlist under My profile > Wishlist; off makes it read-only again. Signups are untouched by it, and an officer who cannot lead the team sees a note instead of the switch. The Help guide Set your wishlist says where to turn it on.
+
+## [3.268.0] - 2026-11-13
+
+### Backend
+
+- A recruiter can read their own link code (#1550): `my_recruiter_code()` gives the caller's code in a guild, or nothing when they are not a recruiter there, are switched off or have left. `my_recruits()` now also returns each person's class and spec, their guild, and the recruiter's own notes on them (never an officer's), so My recruits is one read. Nothing new is writable.
+
+### Project
+
+- The new app has My recruits (#1550), under You in the sidebar for the guild's recruiters, with a count of how many of their people are waiting on officers: `/g/<guild>/me/recruits`. Your links has one link per team taking applications, plus "Not sure yet" (the guild's page), each with Copy; they all carry the recruiter's code. People you sent says how many applied this month and how many joined, then shows each person's class colour, spec, team, when they applied and where it is at, with the recruiter's notes for the officers and Add a note, which shows on the application and in the ticket card. Anyone who is not a recruiter gets the not-found page.
+
+- The guild's Members tab has a Recruiter column beside the rank, On or Off, for whoever holds Manage recruiters (Owners and Admins by default). A recruiter can hold any rank.
+
+- The Help page has a guide, Recruit for the guild, and the Members guide mentions the Recruiter column; RLS tests for the new read and the changed one; a time log row for #1550.
+
+## [3.267.0] - 2026-11-12
+
+### Project
+
+- The new app has the Recruits page (#1549), in the Recruiting group of the Officer menu: `/g/<guild>/t/<team>/officer/recruiting`. Tabs for Open, On trial, Joined, Declined and No reply, each with its count, and the sidebar shows how many recruits are waiting on officers. Each row has the recruit in their class colour, spec, item level (orange under the team's minimum), best logs average, where it is at ("Waiting on officers 2 h", "Waiting on them 4 d, reminded") and who sent them; a class the team's spots don't ask for says "Not on your needs list". On trial, a row says "Day 12 of 14, ends Thursday" with Joined, Extend trial (it asks why) and Not joining (it asks for a reason). Choosing a recruit opens their record beside the list: other specs, who sent them and that recruiter's note, their numbers, links to their ticket, Warcraft Logs, Raider.IO and the Armory, their answers with See the whole application, what has happened, earlier applications to the guild, the saved conversation of a closed ticket, and officer notes they never see. Start a trial, Decline (with a reason if you like) and Reopen do the same as the Discord card. The page and its menu link open for Edit recruiting or any guild rank; assistants the team lets in can add notes, and guild Admins who may only look see everything and change nothing. The Help page has a guide, Work with recruits.
+
+- A new `--ember-text` colour for the ember as text, dark enough on the light theme to read; browser tests for the page in dark, light and on a phone, and for starting a trial, extending one, declining and adding a note; a time log row for #1549 and for the rest of #1817.
+
+## [3.266.0] - 2026-11-12
+
+### Backend
+
+- The Recruits page's list (#1817) now carries what officers couldn't read before: the team's minimum item level and open spots, so assistants and guild Admins allowed to see tickets also get the orange item level and "Not on your needs list"; whether the bot has already reminded an applicant to reply this turn ("Waiting on them 4 d · reminded"); and the link to each recruit's Discord ticket while it exists, closed ones too until the bot deletes the channel. Nothing else of the team's recruiting settings is handed out, and nothing new is writable.
+
+### Project
+
+- RLS tests for the new fields at each access level; a time log row for #1817.
+
+## [3.265.1] - 2026-11-12
+
+### Project
+
+- The new app has Recruiting settings (#1548), in a new Recruiting group of the Officer menu, for officers who can edit recruiting: `/g/<guild>/t/<team>/officer/recruiting/settings`. Seven sections open one at a time, each with where it stands on its heading (a tick when done, its number when not): Recruiting (taking applications, how people join, listing on the guild's apply page), About the team (a text box with bold, italic, heading, list and link buttons, a count out of 2,000, and "Start from a draft" built from the raid nights and open spots), How you raid (raid nights read from the team's schedule, the schedule note, extra night, raid languages, split runs, alts, PTR testing), What you ask for, Application questions (starter questions on or off and Required, the grey wording applicants see, and the team's own, with choices, limits and order), Who you're looking for (specs or "Any" per role with High, Medium or Low, and the exceptional-players line) and Discord (what the bot does when someone applies, the ticket category with what the bot is missing there, who can see tickets with a warning for anyone without a linked Discord, extra Discord roles from the server's list, the timings, and the Find my ticket channel, which posts at once). One save bar stays at the bottom, greyed until something changes, and saves only what changed. About now shows its formatting on the public apply pages. Recruits, the other page in the group, is still a placeholder (#1549). The Help page has a guide, Set up recruiting.
+
+- Time log rows for #1546, #1547, #1810, #1814 and #1548 so far.
+
+## [3.265.0] - 2026-11-12
+
+### Backend
+
+- A team's recruiting editors can see who its recruiting tickets would add (#1814): the team's Owner and officers, its assistants and the guild's Owner and Admins, as the team's settings say, each once, with whether they have linked Discord. Someone without a linked Discord can't be added to a ticket, so the Recruiting settings page (#1548) will warn about them. A name and a yes or no; never a Discord id.
+
+### Functions
+
+- `discord-settings` (#1814) says, for each category in the team's Discord server, what the bot is missing there to make ticket channels: View Channel, Manage Channels, Send Messages, Embed Links, Attach Files and Read Message History in the category, and Manage Roles on the bot's own role (a server setting), since a ticket doesn't take its category's permissions. The ticket category picker on Recruiting settings (#1548) will mark a category that's missing any and say what to add.
+
+### Project
+
+- RLS tests for who tickets would add, edge tests for the categories' missing permissions.
+
+## [3.264.1] - 2026-11-12
+
+### Project
+
+- The new app has the application form (#1547) at `/g/<guild>/apply/<team>/form`. The applicant signs in with Battle.net and picks a character; its item level, Mythic+ score, best logs average and Mythic kills fill in on their own, each saying "Couldn't load" on its own if its source is down. A class the team isn't asking for, or an item level below the team's, gets a note but can still apply. Then the other specs they play, "Tell the team about yourself" with a counter, the team's questions (optional ones marked), "Who sent you?" already picked from a recruiter's link or a "Who's your friend?" box, and their linked Discord. A missing answer is named before anything is sent. After sending, Discord's consent screen adds them to the team's server, the bot opens their ticket, and the after-send page shows **Open my ticket in Discord** once the ticket exists ("Setting up your ticket..." until then, never an automatic redirect), or an invite link if Discord wouldn't add them, with a progress list below. **My applications**, under You in the sidebar once someone has applied, lists each application with its status and dates, its ticket button while open, and Withdraw. Help has a new guide, Apply to a raid team.
+
+## [3.264.0] - 2026-11-12
+
+### Backend
+
+- What the application form (#1547) needs from the database (#1810). An applicant's own application list now carries the link to their open Discord ticket (only once the ticket exists, and gone once the application closes), whether the bot added them to the server or couldn't, and whether the team adds applicants to its server at all, so the after-send page can show "Open my ticket in Discord" or "Setting up your ticket...". Sending an application takes the other specs the applicant plays well: up to 4, each another spec of the character's own class.
+
+### Functions
+
+- `character-stats` (#1810) keeps a character's M+ score, logs average and Mythic kills on the applicant's own open application when the form asks it to, right after sending, so officers see them on the record and the ticket card. The numbers are written by the server, never taken from the browser, and only into empty columns: a number officers already saw never changes, and one whose source was down can be filled by asking again. The logs average is Mythic's when the character has Mythic logs, else Heroic's.
+
+### Project
+
+- RLS tests for the ticket link, the Discord step and other specs; Edge Function tests for keeping the numbers on an application.
+
+## [3.263.1] - 2026-11-12
+
+### Project
+
+- The new app has public apply pages (#1546), open to anyone, signed in or not. `/g/<guild>/apply` ("Join us" in the sidebar's Guild group) shows one card per listed team: Recruiting or Not recruiting, how to join, raid nights in the visitor's own time zone, progress and who the team is looking for, High first. An "I play" filter (Anything, Tank, Healer, Melee, Ranged) outlines the teams that need that role and fades the rest. Form teams get an Apply button, ticket teams an Open a Discord ticket button, and a team that isn't recruiting shows its nights with no button. `/g/<guild>/apply/<team>` is one team's page: about, raid nights and quick facts, what it asks for, and who it wants. `?from=<code>` on either page is kept in the browser for 30 days, the latest click winning, for the application form's "Who sent you?"; an unknown or switched-off code is ignored. Someone with no team sees a short menu, Join us and the site pages, instead of the team menu. Not on the page yet: the team's officers to ask, how loot works and the guild's own Discord (none of them are in what `team_recruiting_page()` returns), and the Apply form (#1538), which the Apply button's address is reserved for.
+
+## [3.263.0] - 2026-11-12
+
+### Functions
+
+- **Who sees a recruit's ticket follows Raid Hub** (#1545). Every 15 minutes the recruiting sweep checks each open ticket and officer thread against who should see it, and fixes any difference: someone promoted to officer (or assistant, when the team shows tickets to assistants) or who links their Discord account is let in; someone demoted or who left the team is taken out; a change to the team's "who can see" settings (assistants, the guild's Owner and Admins, extra Discord roles) reaches every open ticket. It also mends anything Discord dropped or someone changed by hand. Only what Raid Hub itself added is ever taken away: an overwrite an officer set by hand on a ticket channel, and anyone in an officer thread who isn't on Raid Hub, are left alone. Holders of a team's Discord roles are added to officer threads one by one, with no pings, once the bot's Server Members switch is on in the Discord Developer Portal; until then a team that lists roles has nobody removed from its threads.
+
+### Project
+
+- Tests for the access check (#1545): a promotion, a demotion, a dropped role, hand-made overwrites left alone, an officer thread's role holders and non-Raid-Hub members, an archived thread brought back before its members change, a ticket deleted by hand, and only the sweep may ask. The decision log has the entry; the time log re-times the 2026-11-11 evening rows from the transcript.
+
+## [3.262.1] - 2026-11-12
+
+### Functions
+
+- `discord-join` (#1540) reads the bot app's id and client secret from the secrets production already has, `DISCORD_APPLICATION_ID` and `DISCORD_BOT_CLIENT_SECRET`, instead of two new ones holding the same values. Turning the Discord join step on now needs only `SITE_URL` and the `/apply/discord` redirect on the bot app's OAuth2 page.
+
+### Project
+
+- The function secrets example and the `discord-join` tests use the existing names.
+
+## [3.262.0] - 2026-11-11
+
+### Functions
+
+- **A fresh ticket after a reopen** (#1544, part 2 of 2). When an officer reopens a recruit whose ticket the bot already deleted, the next sweep, within 15 minutes, makes them a new ticket the same way as when they applied. The card says **Reopened** with a link to their earlier ticket's saved conversation on Raid Hub. The DM reads "Your application to Phoenix is open again. Your new ticket with the officers: ..." A reopen before the ticket is deleted still just unlocks the old one. Only one fresh ticket is ever made, even if the sweep and the applicant ask at once. If the applicant has left the Discord server, the officer channel is told once ("Raid Hub makes it once they rejoin") and the ticket is made when they're back; if the team has switched tickets off, nothing is made.
+- Someone applying to a team they applied to before gets **Applied before** on their card, now with a link to their earlier ticket's saved conversation, instead of a plain "Yes".
+- `recruit-ticket` is now deployed with Supabase's sign-in gate off, like the scheduled functions, so the sweep's call reaches it. It still checks a signed-in applicant's own token itself, and the sweep's call needs the scheduled jobs' secret.
+
+### Project
+
+- Tests for the fresh ticket (#1544): the sweep's call with the secret, a new ticket made in place of the deleted one, the card's two links, the "open again" DM, and a call with the wrong secret refused. The deploy check lists `recruit-ticket` with the gate off. The decision log and time log have their entries.
+
+## [3.261.0] - 2026-11-11
+
+### Backend
+
+- What the bot needs to close a recruit's ticket (#1544): the record keeps how far the bot got (locked, saved, deleted, and how many times in a row the save failed), a saved message says whether it came from the officer-only thread, and a recruit's earlier applications carry their id for the link coming in part 2. A new function closes a record as No reply, but only while it's still the applicant's turn; only the bot can call it.
+
+### Functions
+
+- **Closing recruiting tickets** (#1544, part 1 of 2). An applicant who hasn't answered by the team's closing time (5 days after the officers' last message by default) has their application closed as No reply, with a last DM: "Your application to Phoenix was closed because there was no reply. You can apply again any time." Like the other DMs, it waits out 1 to 9 AM their time. Whenever a recruit's record closes (declined, no reply, joined, not joining, withdrawn), within 15 minutes:
+  - The ticket locks: the applicant can still read it but can't post.
+  - A closing message goes in, worded by the reason. Joined reads "Welcome to Phoenix for real! This ticket is closed and will be deleted in 1 day. Everything here is saved on Raid Hub."
+  - The officer-only thread locks too.
+  - Every message in both is saved to the record, with who wrote it, when, and the names of any files.
+  - After the team's "delete closed tickets after" time (a day by default), the bot deletes the ticket and the thread. It never deletes one that hasn't saved; it keeps trying, and tells the officer channel once if saving has failed three times.
+  - Reopened before it's deleted, the ticket unlocks and says "This ticket is open again."
+- Part 2 (#1544) will give a fresh ticket to a record reopened after its ticket is gone, and add a link to the saved conversation on its card.
+
+### Project
+
+- Tests for closing tickets (#1544): every close reason's message, the save 100 at a time with the thread apart, no deleting before it saves, the officers told at the third failure, a reopen, a ticket deleted by hand, Discord being down, the No reply close and its overnight hold, and that nobody signed in can close a record as No reply. The decision log, RLS.md, the schema reference and the time log have their entries.
+
+## [3.260.0] - 2026-11-11
+
+### Backend
+
+- The recruiting reminders run every 15 minutes (#1543). No new secret is needed: the job reuses the one the RSVP reminders already have.
+
+### Functions
+
+- **Recruiting reminders** (#1543). The bot checks every open recruit and nudges only whoever's turn it is, on the team's own timings (these are the defaults). When an officer has written last in the applicant's ticket: after 2 hours, one DM ("Phoenix's officers replied to your application") with a button to the ticket, one per turn however many officers write; after 2 days, an @mention in the ticket and a DM saying the application closes in 3 days. When it's the officers' turn: after a day, "Katorrí has been waiting 1 day" in the team's officer channel with a link; after 3 days, the same with the Team Owner @mentioned. During a trial there are no turn reminders. Instead, 2 days before the trial ends, "Katorrí's trial with Phoenix ends in 2 days. Officers, how did it go?" goes to the officer channel and the ticket with the **Joined**, **Extend trial** and **Not joining** buttons. An extension gets its own heads-up. The bot never DMs an applicant between 1 and 9 AM their time, and anything due overnight goes after 9. Messages in an officer-only thread never count as a turn. Starting a trial, declining, joining or closing stops the turn reminders. Each reminder goes out once and shows in the record's history. Closing at 5 days with no reply comes in #1544.
+
+### Project
+
+- Tests for the reminders (#1543): an applicant's run (reply, DM, reminder) and an officers' run (a day, then 3 days), with the clock and Discord stubbed, plus the overnight hold, the trial heads-up and a retry after Discord fails. The cron and deploy checks list the new job, and the decision log and time log have their entries.
+
+## [3.259.1] - 2026-11-11
+
+### Project
+
+- The calendar browser tests no longer fail at random on a slow CI runner (#1802): after a save they keep checking until the "Saved" message shows and the dialog closes, instead of checking once.
+
+## [3.259.0] - 2026-11-10
+
+### Backend
+
+- A place to keep each Discord server's Find my ticket message: the channel an officer picked and the message the bot posted there, one per server since teams share one, and which guild set it (#1542). Only the bot's functions can read or change it.
+
+### Functions
+
+- **Find my ticket** (#1542, part 2 of 2). One message per Discord server with a **Find my ticket** button. Pressing it shows the presser, and nobody else, a link and a button for each of their own open recruiting tickets in that server ("Your ticket with Phoenix's officers: #phoenix-katorri"), or "You don't have an open application. Apply here:" with the guild's apply page. It never shows anyone else's tickets.
+- `discord-settings` can read, set, move and remove that message's channel, for whoever can edit the team's recruiting. It's only taken while some team in the server uses private tickets. Picking the same channel again edits the message in place; picking another posts there and removes the old one. Only teams of the guild that set it can move or remove it, and each set, move or removal is written to the team's audit log. Nothing anyone sees yet: the Recruiting settings page (#1548) will offer the picker.
+
+### Project
+
+- Tests for Find my ticket (#1542): the setting, the press, and that nobody on the site can read or change the new table directly; time log rows for #1800's merge and part 2.
+
+## [3.258.0] - 2026-11-10
+
+### Functions
+
+- The recruiting card's buttons now work in Discord (#1542, part 1 of 2). On the application card: **Start a trial** puts the applicant on the roster as a Trial for the team's trial length and says so in their ticket; **Decline** asks for a reason, saves it to their record, then offers to send them a short message; **Add note** saves a note to their record, marked as from Discord, that the applicant never sees. On the "trial ends soon" message (posted by a later update): **Joined**, **Extend trial** (a required reason, then an offer to post the new end date in the ticket) and **Not joining** (pick a reason, then add anything else). Each press acts as the person who pressed it, by their linked Discord account, so only someone who could do the same on Raid Hub can do it from Discord; anyone else is told privately "Only Phoenix's officers can do that." The card then says what happened ("Trial started by @Officer, Nov 10") and the used buttons go grey; pressing again changes nothing.
+
+### Project
+
+- Tests for the recruiting buttons (#1542), with Discord and the database stubbed; time log rows for #1735's screenshots and merge and #1542.
+
+## [3.257.1] - 2026-11-10
+
+### Project
+
+- In the new app, officer Settings is six pages instead of ten, in this order: General, Discord, Loot, Season, Audit log, Danger zone (#1735). General holds the team's setup on one page: the Warcraft Logs guild page, roster size targets and trial thresholds, then the invite link and the ranks, each section shown only to those allowed to use it, so an Assistant who can edit the roster sees just the invite link. Season holds everything about seasons: Season View (moved from General) and Signups above the history. Raid progression leaves the new app's Settings; the current site's Raid Progression tab still edits it, and the progression cards on Home and Guild home are unchanged. The old Invite link, Ranks and Signups addresses open their section on the new page. The Set up your team and Invite your raiders guides, and their pictures, match the new menu.
+- Time log rows for #1541's merge and #1735.
+
+## [3.257.0] - 2026-11-10
+
+### Functions
+
+- New `recruit-ticket` function (#1541): when someone applies, the bot does what the team picked in its recruiting settings, and only that team's people can see it. A **ticket** is a private channel in the team's ticket category, named like `phoenix-katorri`, with the applicant, the team's Owner and officers, and (if the team ticked them) its assistants, the guild's Owner and Admins and extra Discord roles such as a recruiter role; everyone else is shut out. An **officer thread** is a private thread in the officer channel without the applicant, either on its own or beside a ticket. An **officer post** is one message in the officer channel. Each opens with the application card: the applicant's line about themselves, spec, item level, M+ score, best logs average, Mythic bosses killed, raid nights, who sent them, whether they applied before, links to Warcraft Logs, Raider.IO and the Armory, and the Start a trial, Decline, Add note and Open in Raid Hub buttons (what the buttons do comes later, #1542). Only the applicant and the officers are pinged. The applicant gets a welcome DM with a button to their ticket, or "an officer will message you" when there is no ticket; closed DMs are noted on their record. Calling it again never makes a second ticket, and a local copy of the site makes nothing in Discord. Nothing anyone sees yet: the after-send page uses it later.
+- `discord-settings` also lists the server's categories, for the ticket category picker (#1541).
+
+### Project
+
+- Tests for `recruit-ticket` (#1541), with Discord stubbed, including that Hellfire's officers get no access to a Phoenix ticket; time log rows for #1540's merge and #1541.
+
+## [3.256.0] - 2026-11-09
+
+### Backend
+
+- A recruit record's history can now say an applicant couldn't be added to the team's Discord server, with the reason (#1540).
+
+### Functions
+
+- New `discord-join` function (#1540): when someone sends an application to a team with "Add them to the Discord server" on, it adds them to the team's server. They OK it once on Discord's own screen ("Join servers for you"), come back to the site, and are in, with no invite link. Someone already in the server skips the Discord screen. Discord's permission is used once, handed back to Discord right after, and never kept. If the add fails (banned, the bot missing Create Invite, Discord down, they said no, or they used a different Discord account), the application is still saved: the record's history says which, the officers are told in their officer channel once per reason, and the applicant gets a single-use invite link that lasts a week. Reloading the page or sending again never records a false failure or messages the officers twice. Nothing anyone sees yet: the after-send page uses it later.
+
+### Project
+
+- Tests for `discord-join` (#1540), with Discord stubbed for each case; two new function secrets in `supabase/functions/.env.example`; time log rows for #1538's merge and #1540.
+
+## [3.255.0] - 2026-11-09
+
+### Functions
+
+- New `character-stats` function (#1538): given one of the caller's own Battle.net characters, it answers the character's item level, class and spec, M+ score, best and median logs average on Heroic and Mythic for the season's raid, Mythic bosses killed, and links to Warcraft Logs, Raider.IO and the Armory. Each number comes back empty on its own when its source is down or has nothing, and the rest still arrive; the answer names which sources could not be read, so an outage never reads as "no logs". Every read has a five-second limit, and any error still answers with a message the form can show. A character on someone else's Battle.net account is refused. A full answer is kept for ten minutes so the form re-asking costs no Warcraft Logs points. Nothing anyone sees yet: the application form uses it later.
+- `battlenet-characters` reads Blizzard's answers through a shared file now, the same one `character-stats` uses. No change to what it does.
+
+### Project
+
+- Tests for `character-stats` (#1538), including the refusal for someone else's character; time log row for #1538.
+
+## [3.254.0] - 2026-11-09
+
+### Backend
+
+- Officers can run a recruit's trial from their record (#1793). Start trial puts the person on the team's roster as a Trial with the character they applied with, and sets the trial to end after the team's trial length; someone who was on the team before comes back on their old membership and character, without the last stint's officer settings. Extend trial adds the trial length again and asks why. Joined takes Trial off their roster spot. Not joining takes the character off the roster with a removal reason, and takes the person off the team too when the trial is what put them on it and that was their only character there. Each writes the record's history and the audit log, from the site or from a Discord button. These need Edit roster as well as Edit recruiting, which officers have by default. Nothing anyone sees yet: the Recruits page and the bot's buttons come later.
+
+### Project
+
+- Tests for recruit trials (#1793); time log rows for #1793's build, CodeRabbit round and fresh-agent review fixes.
+- The boss-lineups tests for #1246 no longer fail on a Monday evening: they fix today to the lockout's Tuesday, so the Monday they plan is always still to come (Kat asked for it in #1795).
+
+## [3.253.0] - 2026-11-09
+
+### Backend
+
+- Every application and every recruit now has a record on Raid Hub that outlives the Discord ticket (#1539): the character they applied with and its numbers as they were when they applied, their answers with each question's wording, who sent them, where it stands, notes, what happened when, and the ticket's conversation once it closes. An applicant sends and withdraws their own and sees only their own, never notes. Officers read and manage their team's records, add one for someone who came in through a ticket, decline or close one and reopen it. Assistants add notes and the guild's Owner and Admins read them only when the team's settings say so. A recruiter sees the people they sent and their own notes. The bot has versions of the officer actions for Discord buttons. Nothing anyone sees yet: the pages and the bot come later. Trials are #1793.
+
+### Project
+
+- Tests for recruit records (#1539); the trials split into #1793; time log rows for #1536's review and merge and #1539's build, with #1536's real token count.
+
+## [3.252.0] - 2026-11-09
+
+### Backend
+
+- Each team now has application questions ready for the apply form and the officers' Recruiting settings page. Every team starts with the same 12 starter questions (about them, their raiding background, fitting the team, and who sent them), and can switch any of them off, mark which are required, and add up to 20 of its own (short text, paragraph, link, a choice, yes/no or a picture). Anyone signed in can read a team's form while it takes applications. Picture answers are stored privately: only the person who uploaded one and the team's officers can see it. Officers and the Team Owner make the changes, and each save goes to the audit log (#1536).
+
+### Project
+
+- Tests for application questions and the picture bucket (#1536), and time log rows for #1536's build and #1537's review and merge.
+
+## [3.251.0] - 2026-11-08
+
+### Backend
+
+- A guild's Owner and Admins can now make someone a recruiter, giving them their own apply link (`?from=` and a short code). Someone who opens that link sees who sent them, even signed out, and the apply form can list the guild's recruiters by name. The code never changes and is never the recruiter's name, so links already posted keep working; switching a recruiter off stops new credit but keeps the old (#1537).
+
+### Project
+
+- Tests for recruiters and their links (#1537), and time log rows for #1535's review and merge and #1537's build.
+
+## [3.250.0] - 2026-11-08
+
+### Backend
+
+- Each team now has recruiting settings and a list of open spots stored on Raid Hub, ready for the apply pages and the officers' Recruiting settings page: whether it is taking applications and how people join (the Raid Hub form or the team's own Discord ticket), the "about the team" text, how it raids, what it asks of applicants, an "exceptional players welcome" line, and what happens in Discord when someone applies. Officers and the Team Owner change them, every change goes to the audit log, and anyone, signed out too, can read a recruiting team's public part. Every team starts with recruiting off (#1535).
+
+### Project
+
+- Tests for the recruiting settings' read and write rules (#1535), and a goal column on the revamp time log.
+
+## [3.249.2] - 2026-11-08
+
+### Project
+
+- In the new app, the invite link's character step keeps the Join button in view: a long list of characters now scrolls inside its own box, so someone with 50 characters picks one and presses Join without scrolling the page. The button before it reads "Choose your character from Battle.net" and says they pick the one they'll raid on and can add the rest from their profile later (#1723).
+
+## [3.249.1] - 2026-11-08
+
+### Project
+
+- In the new app, the invite link page now says where you are: "You've been invited to join <team>, a raid team in <guild>. No officer needs to approve you." Each step also says what it asks for: sign in, join, which Member is you, pick your character (#1722).
+
+## [3.249.0] - 2026-11-07
+
+### Frontend
+
+- In the new app, every page for a team shows a strip across the top while that
+  team's signups are open: "Signups are open for <season>. Sign up", linking
+  straight to the signup form. Someone who has already signed up sees "Your
+  signup for <season>" instead. Nothing shows while signups are closed, or while
+  that can't be read, or on the signup form itself (#1630).
+
+### Project
+
+- Tests for the signups-open banner, and the time log (#1630).
+
+## [3.248.0] - 2026-11-07
+
+### Frontend
+
+- In the new app, someone whose guild rank holds any guild permission but who
+  is on no team in the guild (a Team Lead, say) now opens the guild's pages
+  instead of landing on the front page, so a Team Lead can create the team their
+  rank is for. Someone with no rank and no team still gets the front page
+  (#1771).
+
+### Project
+
+- Tests for a guild rank on no team opening the guild's pages (#1771).
+
+## [3.247.0] - 2026-11-07
+
+### Frontend
+
+- In the new app, a guild Admin who opens a team they aren't on now sees
+  Attendance (Manage and Scores) and Boss groups in the Officer menu, read-only:
+  no refresh, commit, exclude, save or edit controls, and the status and group
+  cells can't be changed. Assistants and Officers see what they saw before
+  (#1703).
+
+### Project
+
+- Browser and app tests for a guild Admin on another team (#1703).
+
+## [3.246.0] - 2026-11-07
+
+### Frontend
+
+- Settings > Ranks has a Rank permissions grid under the people. The Team Owner
+  switches each team permission on or off for Raider, Assistant and Officer and
+  saves it, and anyone who can open the page can read it. "Edit own wishlist" can be
+  switched off to lock picks before a raid. "Claim and edit own character" isn't
+  shown until something asks for it (#1653).
+
+### Backend
+
+- `set_team_rank_permissions()` saves the Team Owner's changes and logs them.
+  A rank with "Edit own wishlist" off can no longer add, change or remove its own
+  wishlist picks on that team, signups included, even where a character has been
+  allowed to edit a closed season (#1653).
+
+### Project
+
+- Database, app and browser tests for the team grid, and the revamp time log's
+  owed rows (#1653).
+
+## [3.245.0] - 2026-11-06
+
+### Frontend
+
+- Guild settings has a Rank permissions tab. The Owner switches each guild
+  permission on or off for Member, Team Lead and Admin and saves it, and Admins
+  can read it. Export guild data isn't shown until a guild export exists (#1652).
+- Guild settings shows each person only the tabs and buttons their rank allows,
+  and opens on the first tab they can use. New team, Rename and Archive now
+  follow their own switches, and someone with only Change a team's Team Owner can
+  reach that button (#1652).
+
+### Backend
+
+- `set_guild_rank_permissions()` saves the Owner's changes and logs them. A person
+  now counts as a guild Member only while on one of its teams and with no higher
+  rank there, so a tick for Member can't reach an Admin whose own box is off, or
+  someone who has left every team. Nobody's access changes today (#1652).
+
+### Project
+
+- Database, app and browser tests for the grid, and the revamp time log's owed
+  rows (#1652).
+
+## [3.244.0] - 2026-11-06
+
+### Frontend
+
+- Settings > Ranks: officers see the team's members in a section per rank, with
+  what each rank can do, a search box, and who hasn't signed in yet. The Team Owner
+  picks Officer, Assistant or Raider, and is asked to confirm before making
+  someone an Officer or taking it away; an Officer moves someone between Raider and Assistant
+  (#1651).
+- Change Team Owner on Guild settings > Teams, for the guild Owner and Admins.
+  The new Team Owner must be on the team and have signed in; the old one
+  becomes an Officer (#1651).
+
+### Backend
+
+- `set_team_rank()`, `change_team_owner()` and `team_member_ranks()`, checked
+  against the rank grids. A site admin has no override on them (#1651).
+
+### Project
+
+- Database, app and browser tests for team ranks and Change Team Owner; the
+  revamp time log has its rows, including the rest of #1666 (#1651).
+
+## [3.243.0] - 2026-11-06
+
+### Frontend
+
+- Help on the new app is redesigned: no more run of identical boxes. Your raid
+  week comes first, in four columns from First time here to After raid, and
+  every guide link uses the guide's own title. Officer jobs show when a Show
+  officer jobs checkbox is ticked; jobs with no guide yet say "guide coming".
+  Questions and the support Discord follow, then Loot priority as one line,
+  then guild setup as a shaded band with all 17 guides listed by topic (#1666).
+
+### Project
+
+- Help's browser tests also check the page on a phone and with officer jobs
+  showing, in dark and light; the revamp time log has its row (#1666).
+
+## [3.242.0] - 2026-11-06
+
+### Frontend
+
+- Guild settings > Members is a table: search by name or character, filter by
+  guild rank, each person's teams and last sign-in, and one rank box per
+  person in place of three buttons. The first 25 show, with Show all. The
+  Help guide is updated (#1650).
+
+### Backend
+
+- `guild_members()` also returns each person's current teams with team rank,
+  last sign-in and character names (#1650).
+
+## [3.241.0] - 2026-11-05
+
+### Frontend
+
+- Settings > Discord: an Activity section lists what the bot posted for the
+  team, newest first, with how many posts are in the log and when the last
+  one went out. A failed post shows in red with why (#1711).
+
+### Backend
+
+- `team_discord_activity()` lets a team's officers read the bot's post log
+  (#1711).
+
+## [3.240.0] - 2026-11-05
+
+### Frontend
+
+- Settings > Discord: the RSVP changes dialog asks when to post: as it
+  happens, once a day at a time you pick, or a number of hours before each
+  raid (#1710).
+
+### Backend
+
+- `team_discord_posts` holds the RSVP changes timing, and
+  `set_team_rsvp_post()` saves it with the channel and ping role (#1710).
+- Changing a team's Discord server no longer fails when its Weekly lineup post
+  is on (#1710).
+
+### Functions
+
+- The Discord bot posts RSVP changes in a batch when the team asks for it: one
+  post listing every change, grouped by raid night. A change for a raid that
+  starts before the next batched post still goes out at once, and quiet hours
+  still hold every post. A long note shows its first 100 characters in the
+  batched post; the full note stays on the site (#1710).
+- Times in a named zone land on the asked time on the days the clocks change.
+  A morning time could be an hour off on those two days (#1710).
+
+## [3.239.0] - 2026-11-04
+
+### Backend
+
+- `discord_nudges_sent` takes a fourth cooldown category, `signup-reminder`,
+  for the signup reminder DMs (#990).
+
+### Functions
+
+- `/officer missing-signups` lists everyone on the team's active roster with no
+  signup for the coming season, grouped Tanks, Healers and DPS with the
+  counts and a link to Roster › Signups. Only people with Manage signups on
+  that team can use it, checked against Raid Hub; it says so when signups
+  aren't open. A **DM them a reminder** button DMs each of them the signup
+  link, at most once a day each, and tells the officer who was reminded, who
+  was skipped as already reminded today, whose DMs are closed and who has no
+  Discord account on Raid Hub (#990).
+
+## [3.238.0] - 2026-11-04
+
+### Frontend
+
+- Settings › Discord has a Weekly lineup post: a channel, an optional ping,
+  and the day, time and time zone it posts at (#1709).
+
+### Backend
+
+- The weekly lineup's settings (`set_team_weekly_lineup_post()`, a fourth
+  kind in `team_discord_posts` with its day, time and zone) and
+  `team_lineup_posts`, the message posted for each week (#1709).
+
+### Functions
+
+- The weekly boss lineup post: once a week, at the team's day and time, the
+  bot posts the lineup for the coming raid nights, a grid per night with who
+  comes in and who goes out at each boss and the swaps under each. It updates
+  when an officer changes the lineup, pinging nobody, and a week with no
+  lineup posts nothing. `/officer post lineup` posts a night's lineup now
+  (#1709).
+
+### Project
+
+- Revamp time log: the #983 PR row and the #1709 row.
+
+## [3.237.0] - 2026-11-04
+
+### Functions
+
+- The Discord signup sheet shows its roster as a picture: each raider who's
+  in, their name in its class colour with the spec under it and the spec
+  icon before it, grouped Tanks, Healers, Melee and Ranged, four to a row. A
+  raider who's Late stays in, marked Late; anyone out stays in the text list
+  under it, with the counts. An unchanged sheet isn't drawn or sent again,
+  and if the picture can't be drawn the sheet goes out as text, as before
+  (#983).
+
+### Project
+
+- The Onest fonts the picture uses, in `assets/fonts/` with their licence.
+- Revamp time log: the #1724 PR row and the #983 picture row.
+
+## [3.236.0] - 2026-11-04
+
+### Frontend
+
+- The Roster no longer hides a character with no spec, or the Member who
+  holds it: it shows in a "No spec yet" row below the role groups. The raider
+  picks the spec there, once; after that only an officer changes it, in
+  Player settings (#1724, #1755).
+
+### Backend
+
+- `set_own_missing_spec()`: a raider sets the spec of their own roster
+  character while it has none, and only a spec of its class when their saved
+  Battle.net character names one (#1724).
+
+### Functions
+
+- Joining with a character below max level saves its spec: the one
+  character picked is read from Blizzard in full before it's saved, so a
+  level 84 Death Knight joins as Blood rather than with no spec (#1724).
+
+### Project
+
+- Revamp time log: the rest of today's #983 rows and the #1724 row.
+
+## [3.235.0] - 2026-11-04
+
+### Backend
+
+- `discord_set_rsvp()`: a raider's own RSVP for a raid night, saved for the
+  Discord account that pressed the signup sheet's dropdown, with
+  `set_own_rsvp()`'s checks and RSVP-change notice. Service role only (#983).
+
+### Functions
+
+- The Discord signup sheet has a "Set your status" dropdown: Late, Leaving
+  Early, Tentative, Absent, Attending (optional nights only) and Clear. The
+  first four ask for a note, as the site does. The raider's answer saves, the
+  sheet updates and the change posts to the team's RSVP channel; a raid that
+  has passed can't be changed from Discord (#983).
+
+### Project
+
+- Revamp time log: the #1654 merge row from 2026-11-03 and today's #1752
+  and #983 rows.
+
+## [3.234.3] - 2026-11-04
+
+### Project
+
+- The Deploy workflow now registers the bot's Discord commands itself after a
+  merge deploys `discord-interactions` and its version check passes, so new
+  commands no longer wait on someone running `npm run discord:register` by
+  hand. With the two Discord secrets missing it skips and says so in the run
+  summary (#1752).
+
+## [3.234.2] - 2026-11-03
+
+### Project
+
+- The desktop app, WGA Raid Hub Sync, has its own repo now
+  (katogaming88/WGA-Raid-Hub-Sync), and CONTRIBUTING points to it (#1654).
+  Its issues moved there as
+  [sync #1](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/1) to
+  [sync #5](https://github.com/katogaming88/WGA-Raid-Hub-Sync/issues/5).
+- Revamp time log: the rest of the 2026-11-03 #961 rows and the Sync repo
+  rows added.
+
+## [3.234.1] - 2026-11-03
+
+### Frontend
+
+- On an invite link's page, coming back from Battle.net no longer opens the
+  "Import your characters" window over the join steps (#1753). A raider who
+  switched to an old Discord account saved characters there, never clicked
+  Join, and was left off the roster. The join page's own steps carry on.
+
+### Project
+
+- Revamp time log: the 2026-11-03 tester investigation row added.
+
+## [3.234.0] - 2026-11-03
+
+### Functions
+
+- The Raid Hub bot's commands are grouped by who uses them (#961). Typing `/`
+  in Discord shows `/raider` commands anyone on a team can use, and `/officer`
+  commands raiders don't see unless a server admin opens them up; the
+  function still checks each person's Raid Hub permissions either way.
+  - `/raider me` shows your own loot setup, only to you: which wishlist slots
+    still need a BiS pick, your signup for the coming season, and how many
+    items you've received this season and the last one, with buttons to fix
+    your wishlist or open your profile.
+  - `/raider schedule` lists your team's raid nights in the next two weeks
+    with your RSVP for each.
+  - `/officer invite` posts the team's invite link in the channel, for
+    whoever can see the link on the site (the team's Edit roster permission).
+  - `/officer nudge-missing` is the old `/nudge-missing`, unchanged in what it
+    does.
+  - `/help` says which teams use the bot in this server, which channel gets
+    each kind of post (only for the teams you're on), and the commands you
+    can use. It replaces `/about`, whose release line moves to its footer.
+
+### Project
+
+- `docs/revamp-time-log.md`: the #961 row.
+
+## [3.233.0] - 2026-11-03
+
+### Functions
+
+- The Discord signup sheets are back, posted by the Raid Hub bot (#960). The
+  old VM bots posted them until they left WGA's server on 2026-11-01.
+  `discord-bot-webhook` posts each raid night's sheet when the team's settings
+  on Settings › Discord say so (the next 1 to 4 raids kept posted, or a number
+  of hours before each raid), pings the sheet's role when a new one goes up,
+  holds a new one in quiet hours, and keeps every posted sheet current until
+  four hours after its raid starts. An RSVP on the site edits that night's
+  sheet at once (only for someone on that team), and the Refresh button
+  works again through `discord-interactions`. A post the function can't
+  record, or one that lost to an overlapping run, is taken back down, so no
+  night gets two sheets. A sheet an old bot posted is replaced by a fresh one
+  rather than failing every time. Each team without its own banner gets a
+  Raid Hub one in the new site's look, so every sheet shows wide, and the
+  sheet's edge is the new site's blue instead of the old gold. Each raider's
+  name carries their spec icon, and the other answers (Late, Tentative,
+  Absent, Bench and the rest) sit in one compact list with each answer in
+  bold, instead of a field each under an empty row.
+- `optional-rsvp-reminders` takes its time-zone helper from a shared copy the
+  sheet uses too (no change in what it sends).
+
+### Backend
+
+- A pg_cron job, `discord-signup-sheets`, runs the sheets every 15 minutes
+  (#960). `raid_signup_sheets`' comment names the functions that use it now.
+
+### Frontend
+
+- The calendar's note to the signup sheet after an RSVP describes the
+  function that handles it now (#960); nothing on the page changes.
+
+### Project
+
+- `npm run discord:emojis` uploads the 40 spec icons as the Raid Hub bot's
+  own emojis, which the signup sheet shows; run again when a spec is added.
+- New app: Settings › Discord no longer says signup sheets start working in
+  an upcoming update (#960).
+- Tests: the sheet's embed field by field, when each raid is posted, posting,
+  editing and replacing a sheet, the Refresh button, daylight saving in the
+  shared time helper, and two first-ever claims for one night racing.
+- Revamp time log: the 2026-11-02 #1211 rows owed, and the 2026-11-03 rows.
+
+## [3.232.0] - 2026-11-02
+
+### Functions
+
+- `discord-bot-webhook` posts a main swap request to the team's officer
+  channel (#1211): the raider's character, the one they asked to swap to with
+  its spec, and their note. It pings the team's officer-requests role when one
+  is set, like the other requests.
+
+### Backend
+
+- `request_main_swap()` queues that notice once the request is saved (#1211),
+  and `discord_post_queue.action` takes `mainswap`. A request still saves when
+  Discord is down or the team has no officer channel.
+
+### Project
+
+- Revamp time log: the 2026-11-01 #962 row split into its three pieces, and
+  the 2026-11-02 #998 and bot command list rows added.
+
+## [3.231.0] - 2026-11-02
+
+### Functions
+
+- New function `discord-interactions` (#998): the Raid Hub bot's slash
+  commands arrive here from Discord as signed requests, so no process has to
+  stay connected. `/nudge-missing` is back: officers DM raiders missing a
+  wishlist, a BiS source link, or a real BiS pick. In a server with more than
+  one team it asks which team, listing only that server's teams. Only people
+  who can manage and view loot for that team on Raid Hub (its officers, by
+  default) can run it, whatever Discord's own command setting allows. `/about`
+  says which Raid Hub release last changed the bot. A raider is nudged at most
+  once a day for each thing, across every team, and a DM that fails no longer
+  uses up the day.
+
+### Backend
+
+- New table `discord_nudges_sent` (#998): `/nudge-missing`'s 24-hour
+  cooldown, one row per Discord user and missing thing, service role only.
+
+### Project
+
+- `npm run discord:register` registers the bot's slash commands once for the
+  whole bot (#998), so any server that adds it has them.
+
+## [3.230.3] - 2026-11-02
+
+### Project
+
+- In the new app, the sidebar's team links on a guild or site page (BoE,
+  Streams, Guild home, Help, News) go to the team you were last on in that
+  guild, not always Phoenix (#1725). With nothing remembered they go to the
+  first team you are on, and a guild without a Phoenix never falls back to it.
+  The team picker still reads "Choose a team" on those pages.
+
+## [3.230.2] - 2026-11-02
+
+### Project
+
+- The new app's invite page no longer dead-ends someone who already uses
+  WGA Raid Hub with Discord (#1739). Before, "Connect Discord" sent them to
+  Discord, Discord was refused because it is on their real account, and they
+  came back to the same button with no message. Now a refused connect opens
+  "Switch to my Discord account", and an "Already use WGA Raid Hub with
+  Discord?" link offers the switch before any trip to Discord.
+- The invite page no longer says "Opening this link is the approval".
+
+## [3.230.1] - 2026-11-02
+
+### Frontend
+
+- Signing in with Discord no longer asks you to authorize WGA Raid Hub
+  again every time. Discord shows that screen once, the first time.
+
+### Project
+
+- The new app's Discord sign-in, connect and switch steps skip Discord's
+  authorize screen the same way, so someone moving their account over sees
+  it at most once.
+
+## [3.230.0] - 2026-11-01
+
+### Backend
+
+- Every Discord notice now goes through a queue (#962). RSVP changes,
+  signups, character adds, BiS submissions and "list changed" flags,
+  received-item reports held for review, and M+ requests each queue their
+  notice in the same save, built from what was saved. Nobody can queue
+  made-up text.
+  - A notice queues only when the team has a channel for that kind of
+    post.
+  - A scheduled job posts the queue every minute, so a notice shows up
+    within about a minute of the change.
+  - During a team's quiet hours its notices wait, then post when quiet
+    hours end. Each still shows when the change was made.
+  - Each notice posts once. A failed post tries again after 1, 2, 4 and 8
+    minutes, then stays marked as failed.
+  - Clicking "My list changed" again while the first flag is still waiting
+    no longer pings the officers a second time.
+- `my_recent_own_add()` is removed; adding a character queues its own
+  notice now.
+
+### Functions
+
+- `discord-bot-webhook` posts the queue (#962): a new `drain` action, called
+  every minute by the scheduled job with its secret. A kind of post turned
+  off since the notice was queued is skipped. The six notice actions the
+  pages used to call are gone, and so is the check for a matching row from
+  the last minute.
+
+### Frontend
+
+- The calendar, signup, profile request and Mark Received pages no longer
+  call the Discord relay after saving; the database queues the notice
+  (#962). The calendar still asks for a signup sheet refresh.
+
+### Project
+
+- New app: the calendar answer, Mark Received, M+ request and Add character
+  forms no longer call the Discord relay; the database queues each notice.
+  Settings › Discord no longer says quiet hours are coming; they hold posts
+  now.
+- Edge, database and browser tests follow the queue. The local setup guide
+  says how to post the queue by hand on a local stack.
+
+## [3.229.0] - 2026-11-01
+
+### Functions
+
+- `discord-bot-webhook` posts the site's Discord notices itself, as the new
+  WGA Raid Hub bot, instead of forwarding them to the old bots on the VM
+  (#959). Each notice goes to the channel and ping role the team picked on
+  Settings › Discord: officer requests (signups, character adds,
+  received-item and BiS requests), M+ requests and RSVP changes. A kind of
+  post that is off posts nothing.
+  - Who may ask: the reminders job by its secret; signed-in pages for
+    signups, adds, RSVPs and the channel check (that one only for the
+    team's Discord admins); and the request forms, signed out. A post about
+    a character also needs that character's signup, RSVP or request on that
+    team from the last minute.
+  - Every post names whom it may ping. Text that says "@everyone" stays
+    text, and only the team's own role is pinged.
+  - A channel or ping role from outside the team's own Discord server is
+    refused before anything posts.
+  - Quiet hours don't hold posts yet (#962), and the signup sheet posts
+    nothing until #960.
+- `optional-rsvp-reminders` sends its secret with each reminder.
+- `boe-webhook`, `boe-sold-webhook`, `contact-webhook`: no change in what
+  they do; the shared module they read now also says where the bot posts.
+
+### Project
+
+- New app: Settings › Discord says the bot shows as offline in Discord's
+  member list and that this is normal, and that signup sheets and quiet
+  hours start working in an upcoming update. The new app's notices send
+  the team's id, so two guilds using the same team address can't mix them
+  up.
+- The deploy hold on `discord-bot-webhook` is lifted; nothing is held.
+
+## [3.228.0] - 2026-11-01
+
+### Functions
+
+- `discord-settings` (new): what the new app's Settings › Discord page
+  reads from Discord through the bot (#994). It lists the Discord servers
+  an officer and the bot are both in, and records them so the officer can
+  pick one as the team's server. For the team's server it lists the text
+  channels, each with any permission the bot is missing there, and the
+  roles a post can ping. It also sends a test message, which pings nobody,
+  to a channel in the team's own server. Only someone allowed to change
+  the team's Discord settings can use it.
+
+### Project
+
+- New app: Settings › Discord (#994). An officer picks the team's server,
+  then where each kind of post goes (officer requests, M+ requests, RSVP
+  changes) and which role it pings. They can also add signup sheets for
+  chosen raid days and set quiet hours. Everything is picked from lists
+  read from Discord, so nobody copies an id. A channel the bot can't post
+  in says which permissions to add in Discord. A channel or role deleted
+  in Discord is flagged. If the bot is in none of the officer's servers,
+  an Add WGA Raid Hub to Discord button opens Discord's add-a-bot page
+  (#1706). Until the site posts by itself (#959), the page says posting
+  starts in an upcoming update; Send test message works now.
+- New app: the Discord signup sheet box is gone from General settings. No
+  team had saved a value in it.
+- New app: a Help guide, Set up Discord for your team.
+
+## [3.227.1] - 2026-11-01
+
+### Project
+
+- The new app's invite link page keeps the sidebar and top bar on every
+  step, like the other site pages, instead of standing alone with no
+  way to the rest of the site.
+
+## [3.227.0] - 2026-10-31
+
+### Frontend
+
+- Midnight Season 3 shows on the Signups tab before Blizzard announces
+  its date, so a team can open signups for it now (#1714). The site
+  lists every season that has started plus only the next one, newest
+  first; later seasons stay hidden until the one before them starts. A
+  raider's wishlist can be for it once its wishlist is open.
+
+### Backend
+
+- Midnight Season 3 is on file with no start date (#1714). It isn't the
+  current season and matches no raid night until a later migration
+  dates it.
+
+### Functions
+
+- `wcl-progression-sync`: a raid filed under a season with no date yet
+  counts from the current season's start, instead of reading a team's
+  whole Warcraft Logs history (#1714).
+
+### Project
+
+- The new app's Settings > Signups offers a season Blizzard hasn't
+  dated ("starts on a date Blizzard has not announced yet"), and the
+  team leader can close signups any time: the two-week wait is gone
+  (#1714). Every season list in the app shows started seasons plus the
+  next one, except the Reports season picker, which lists only started
+  seasons.
+- Tests for the season list on both sites, the signup page, the Reports
+  picker, the wishlist and Sign up button with an undated season, and
+  the progression sync; the decision log and the time log's rows.
+
+## [3.226.0] - 2026-10-31
+
+### Backend
+
+- A season can be on file before Blizzard announces its date (#1717,
+  the database half of #1714). It is never treated as the current
+  season, never matches a raid night, and its signups don't close by
+  themselves until it is dated; dating it later is one short migration.
+  Team leaders can also close signups whenever they choose: the rule that
+  they could only close in the last 14 days before a season starts is
+  gone. No undated season is added yet: Midnight Season 3 comes with
+  #1714's page changes.
+
+### Project
+
+- Database tests for undated seasons, the schema docs, the decision log
+  and RLS.md, and the time log's row.
+- The new app reads a season with no date as not started: never the
+  current season, on no raid night, and left off Settings > Signups
+  until #1714 shows it.
+
+## [3.225.0] - 2026-10-31
+
+### Backend
+
+- A team's Discord settings live in the database, ready for the new
+  Settings > Discord page (#1712, #994). Each kind of post the bot makes
+  (officer requests, M+ requests, RSVP changes) has its own channel and
+  optional ping role; a team can have several signup sheets, each with
+  its raid days and either "keep 1 to 4 raids posted" or "post N hours
+  before"; and quiet hours have a start, an end and a time zone. A
+  team's officers pick the server and change all of it through six
+  database functions, each one logged in the audit log, behind a new
+  "Change discord settings" permission that Officers have by default.
+  A raid day can be on only one sheet. The server must be one the
+  officer and the bot were both just found in, so it can't be pointed
+  at another guild's server from the browser console. Changing the
+  server clears the channels. The old bot keeps posting where it does today: saving the
+  original three kinds also updates the columns it reads, and a team
+  set up on the new page isn't picked up by it.
+
+### Bot
+
+- The bot reads only the teams it served before the site took over
+  Discord settings (#1712). A team that sets up Discord on the new page
+  waits for the site to post for it (#959, #960), instead of showing up
+  in the bot's slash commands with posts that fail.
+
+### Project
+
+- Database tests for the Discord settings functions, the schema docs,
+  the decision log, RLS.md and the backup guide, and the time log's rows for 2026-10-29
+  and 2026-10-31.
+
+## [3.224.2] - 2026-10-29
+
+### Project
+
+- The revamp time log counts time by the five phases #1487 now uses
+  (each its own milestone) from 2026-10-29, beside the old Revamp 1-4
+  totals, with tonight's Discord planning and design rows.
+
+## [3.224.1] - 2026-10-29
+
+### Project
+
+- The new app's Help guide for managing the guild's ranks (#1650) has
+  pictures: the Members tab with the steps marked, and the Hand over
+  ownership pop-up.
+- The Sign in guide's picture is taken on the front page, and the
+  front page's "across the guild" picture signed in as a member: both had
+  opened pages that now send anyone signed out to the front page (#1264).
+
+## [3.224.0] - 2026-10-29
+
+### Backend
+
+- The new app's guild Members tab (#1650) works: three database
+  functions behind it. `guild_members` lists everyone in the guild
+  with their rank, for the Owner and Admins. `set_guild_rank` lets the
+  Owner make someone an Admin, a Team Lead or a Member, and
+  `transfer_guild_ownership` lets the Owner hand the guild to someone
+  else in it, becoming an Admin. Each change is in the guild's audit
+  log, and the current site's guild officer access follows the rank.
+
+### Project
+
+- The Members tab calls the three functions directly now that the
+  generated types have them.
+
+## [3.223.1] - 2026-10-28
+
+### Project
+
+- The new app's Guild settings has a Members tab (#1650): everyone in
+  the guild with their guild rank. The Owner promotes and demotes
+  Admins and Team Leads, and hands over ownership after typing the new
+  Owner's name; Admins see the list only. The database functions it
+  calls (`guild_members`, `set_guild_rank`, `transfer_guild_ownership`)
+  and the Recruiter switch (#1550) are not built yet, so the tab shows
+  an error until they land. Help has a guide for it, "Manage your
+  guild's ranks".
+
+## [3.223.0] - 2026-10-28
+
+### Backend
+
+- `my_permissions(team, guild)` lists what the signed-in person's rank
+  may do on a team and in its guild, in one call, from the same grids
+  the database's rules ask (#1649).
+
+### Project
+
+- The new app shows each officer page and button only to someone whose
+  rank has that permission, instead of reading role names (#1649). An
+  Assistant gets an Officer menu with Priority, Reviews, Attendance,
+  Boss groups, Reports and the Invite link, and no loot import,
+  reassign or team settings. Guild settings, New team, BoE management
+  and the guild officer cards follow the guild rank of the guild being
+  shown, not any guild's. A guild Owner or Admin gets into a guild's
+  pages without a team only in their own guild. Team settings (Loot,
+  Signups) stay the Team Owner's.
+- A guild officer on a team they are not on (an Admin's "See every team
+  (read-only)", #1647) gets only the read-only officer pages there:
+  Priority, Reviews, Reports and the Audit log. Import and Reassign loot,
+  Attendance, Boss groups, the Invite link and the team settings are left
+  out, though the database still lets them read attendance and boss
+  groups.
+- App, browser and database tests for an Officer, an Assistant and a
+  Raider on the same team.
+- Revamp time log row for #1649.
+
+---
+
+## [3.222.2] - 2026-10-28
+
+### Project
+
+- The new app's guild and team pages are for the guild's members
+  (#1264). Anyone without a current spot on one of its teams, signed
+  out included, is sent to the front page; so is Staff. A guild Owner
+  or Admin gets in without a team. Site pages stay open to everyone,
+  and an old `/g/wga/news` link still forwards. The database still lets
+  anyone read until cutover (#1699). App and browser tests now sign in
+  as a member, with a shared `asMember()` test helper.
+- A database test shows that joining by invite link makes the person a
+  Member of the team's guild: the team membership is the guild
+  membership, so nothing else is written.
+- Revamp time log row for #1264.
+
+---
+
+## [3.222.1] - 2026-10-28
+
+### Project
+
+- `docs/RLS.md` states the read rule a new table lands with: public only
+  for reference data the same for every guild, otherwise members of the
+  guild or narrower (#1286). The table-by-table list for cutover is on
+  #1286, and the move is #1699.
+
+---
+
+## [3.222.0] - 2026-10-28
+
+### Backend
+
+- We Go Again's people get their new ranks (#1648). Kat is the guild's
+  Owner, and Rex is an Admin as well as Staff, so he keeps recording BoE
+  sales. Each team's team leader was already its Team Owner, officers
+  Officers, raiders Raiders and the two guild officers Admins (#1645).
+
+### Project
+
+- The local seed has a guild Owner, Immolation's team leader, and the
+  Owner tests use it (#1648).
+
+---
+
+## [3.221.0] - 2026-10-28
+
+### Backend
+
+- A guild rank no longer lets anyone change anything inside a team they
+  are not on (#1647, part 2). A new guild permission, "See every team
+  (read-only)", on for Admins, lets them read every team's pages: roster,
+  RSVPs, signups, reports, loot and the audit log. Anyone who also runs a
+  team is promoted on that team by its Team Owner. We Go Again's two
+  guild officers keep reading every team and lose the roster, attendance,
+  schedule and bio edits they had on teams they are not on. The planned
+  per-person switches "See every team" and "Officer on every team" are
+  removed.
+
+### Project
+
+- The new app's guild settings comment names the guild permissions its
+  writes ask (#1647).
+
+---
+
+## [3.220.0] - 2026-10-27
+
+### Frontend
+
+- The guild officer bio cards (guild page, About tab, Bios tab) and the
+  Admin page's BoE payout settings are read from and saved to We Go
+  Again's guild instead of the site-wide settings (#1647). No visible
+  change.
+
+### Backend
+
+- Guild-level checks ask the guild rank's permission in the guild they
+  act on (#1647, part 1), never "any guild". Creating a team asks Create
+  teams, so a Team Lead can start one; renaming, archiving and unlisting a
+  team ask Rename and archive teams. Recording BoE listings and sales asks
+  Record BoE, paying any team's find asks Pay any team's BoE, and the
+  payout settings ask Edit BoE payout settings, which until now were site
+  admins only. Reading every team's audit log in the guild asks View the
+  guild audit log. With the default grid, We Go Again's guild officers
+  (Admins) keep everything they had and can now record BoE sales and
+  change the payout settings. A BoE manager keeps their access, but only
+  in their own guild, until cutover.
+- The officer bio cards and the BoE payout settings move from the
+  site-wide settings to each guild. A Team Lead can save only their own
+  bio card, and only one; an Admin can save any.
+
+### Functions
+
+- The BoE "sold" Discord post (`boe-sold-webhook`) is sent only for a
+  caller who may record BoE sales in the find's own guild, or a site
+  admin, instead of a BoE manager of any guild (#1647). It reads the find
+  as the caller, and posts only We Go Again's sales, since the channel is
+  We Go Again's.
+
+---
+
+## [3.219.0] - 2026-10-27
+
+### Frontend
+
+- Code comments on the current site name the team permissions the database
+  now checks instead of "officer or team leader" (#1646). No visible change.
+
+### Backend
+
+- Loot, priority, scoring, BoE, audit log and team-leader checks ask the
+  team's permission (#1646, part 2), so no team-level check asks "officer
+  or team leader" any more. An Assistant can read wishlists, BiS, M+ and
+  received-item requests and the RCLC export, but cannot change loot,
+  priority or scoring, act on a request, see the audit log or pay BoE
+  cuts. The team-leader-only checks (team settings, season start,
+  granting and revoking roles, archiving an officer) are the Team
+  Owner's. Every team's one team leader is its Team Owner, so nobody's
+  access changes on the current site. "Attendance and bench" also reads
+  the night's lineup, which attendance is taken against. Handing a team
+  over on the current site (make someone team leader, then step down)
+  makes them the Team Owner, so the team is never left without one while
+  it has a team leader.
+
+### Functions
+
+- `wcl-sync` and `blizzard-gear-sync` ask the team's permission instead
+  of the officer role (#1646): "Attendance and bench" for pulling
+  attendance from logs, "Import loot, edit priority and scoring" for
+  everything else.
+
+### Project
+
+- Database and Edge Function tests for part 2; two older tests that had a
+  second team leader act now have the Team Owner act; a restored snapshot
+  makes each team's leader persona its Team Owner; decision log and
+  RLS.md.
+- Revamp time log rows for #1646.
+
+## [3.218.0] - 2026-10-27
+
+### Backend
+
+- Roster, schedule, RSVP, attendance, signup and report checks ask the
+  team's permission instead of "officer or team leader" (#1646, part 1).
+  An Assistant can now edit the roster, schedule and boss lineups, see
+  everyone's RSVPs, take attendance and bench, manage season signups and
+  read raid reports; loot, priority and settings stay with Officers and
+  Team Owners until part 2. Officers and team leaders can do exactly what
+  they could before, and the current site is unchanged: an Assistant is a
+  raider there. A permission switched off on a team's grid refuses at once.
+
+### Project
+
+- Database tests for an Assistant and for a permission switched off;
+  rule-shape and function invariant tests allow the new lookup; decision
+  log and RLS.md.
+- Revamp time log row for #1646.
+
+## [3.217.0] - 2026-10-27
+
+### Backend
+
+- Guild and team ranks, with each rank's permissions stored (#1645), the
+  database step of #1517. A team member has a rank (Team Owner, one per
+  team; Officer; Assistant; Raider) beside today's role, and a guild has
+  ranks in the new `guild_ranks` (Owner, one per guild; Admin; Team
+  Lead; Member, automatic for anyone on a team), with the per-person
+  "See every team" and "Officer on every team" switches, both off. The
+  two grids are stored per guild and per team with #1517's defaults, and
+  `has_team_permission()` / `has_guild_permission()` answer from them.
+  Nothing asks them yet. Ranks and today's roles follow each other both
+  ways until cutover, so the current site sees the same powers: Grant
+  and Revoke Officer and Grant and Revoke Guild Officer move the rank,
+  and a second team leader on a team is an Officer by rank and still a
+  team leader on the current site. Each team's team leader is its Team
+  Owner and each guild officer an Admin; We Go Again's Owner is picked
+  when its people are converted. Whoever creates a guild owns it.
+
+### Project
+
+- Database tests for the ranks, grids, checks and the two-way sync;
+  decision log, RLS.md and schema reference.
+- Revamp time log row for #1645.
+
+## [3.216.0] - 2026-10-27
+
+### Frontend
+
+- Site Admin: Grant Guild Officer, Grant BoE Manager and New Team each
+  have a Guild picker, and the Guild Officers and BoE Managers lists
+  have a Guild column (#1324). Revoke removes the grant in that row's
+  guild only. Site admin stays site-wide, with no picker. With one guild
+  the picker holds just We Go Again.
+
+### Backend
+
+- A guild officer acts in their own guild only (#1324). The 22 access
+  rules and 23 functions that admitted a guild officer of any guild now
+  admit one of the row's or team's own guild, through two new helpers,
+  `my_guild_officer_team_ids()` and `is_guild_officer_of_team()`.
+  `resolve_person()` and `incoming_roster` follow the same rule, and
+  audit rows with no team are site admins' only. The guild officer bio
+  cards still take a guild officer of any guild, since they are stored
+  once for the whole site (#1647 moves them).
+- A boss's raider cap is Blizzard's number, so only a site admin sets it
+  now (`set_encounter_cap()`); a guild officer could before. The new
+  app's Edit cap button shows for site admins only.
+- Granting guild officer or BoE manager, their revokes, and
+  `admin_create_team()` take the guild (`p_guild_id`), defaulting to
+  the only guild while there is one; the grant lists return each
+  grant's `guild_id`. Migration `20261027135907_guild_officer_per_guild.sql`.
+
+### Project
+
+- Database tests for #1324: a second guild's grants, team creation, and
+  a guild officer reading, writing and calling team functions in each
+  guild with no reach into the other; a check that no rule, view or
+  other function asks about any guild. The decision log, RLS.md and
+  the schema reference updated; generated docs, definitions and types.
+- The new app's guild-creation switch says it stays shut until the
+  multi-guild work is done, no longer pointing at #1324. Boss groups'
+  Edit cap is a site admin's only (app and browser tests updated).
+- Revamp time log row for #1324.
+
+## [3.215.0] - 2026-10-27
+
+### Project
+
+- The new app's preview shows testers only the Sandbox (#1676). Its
+  build sets `VITE_PREVIEW_TEAMS: sandbox`; for anyone but a site admin
+  the team picker, guild pages and "Also on" list only the Sandbox, the
+  sidebar's team links and the front page lead to it, and a real team's
+  address, the BoE page and Guild settings show "Not part of the test"
+  with a link to the Sandbox. Site admins see every team as before. Set
+  on the preview deploy, not in `app/.env.production`, so the browser
+  tests and a local build still show every team; removing it is on the
+  cutover list (#1105). docs/app-preview.md updated.
+- Revamp time log row for #1676.
+
+## [3.214.1] - 2026-10-27
+
+### Backend
+
+- A character brought back from the archive by an approved main swap no
+  longer keeps last stint's wishlist and BiS exceptions (#1618).
+  `review_main_swap_request()` turns `wishlist_allowed` and `bis_allowed`
+  off when it revives an archived character, as a signup re-add and the
+  invite link already do; a character already on the roster keeps them.
+
+### Project
+
+- Revamp time log row for #1618.
+
+## [3.214.0] - 2026-10-27
+
+### Backend
+
+- New `my_recent_own_add()` (#1674): a signed-in member's own Add
+  character from the last five minutes on a team, with the Member name,
+  character and spec, for the officers' Discord notice. Nobody else's add
+  ever comes back.
+
+### Functions
+
+- The "Character Added to Roster" Discord message can no longer be faked
+  (#1674). `discord-bot-webhook` refuses an `addCharacter` call without a
+  signed-in user, and builds the message from `my_recent_own_add()`,
+  called as that user, ignoring the text the caller sent. With no recent
+  add of their own on that team, nothing is posted. Ships when
+  #959 lifts the function's deploy hold.
+
+### Bot
+
+- `/add-character` needs the Audit Log row id and posts each one once, so
+  a repeated call for the same add posts nothing new (#1674).
+
+### Project
+
+- New app: Add character no longer sends the Member, character and spec
+  for the officers' notice; the relay reads them from the database.
+
+## [3.213.2] - 2026-10-26
+
+### Project
+
+- New app: someone on a team with no character on its roster can now add
+  one themselves (#1464). Their profile shows their Member name and the
+  characters they imported, each with "Add character to roster" and a spec
+  to pick; the officers get the Discord notice. A claimed Member with no
+  character gets "+ Add" in its "..." menu, for the person who claimed it
+  only, which opens the Battle.net picker.
+
+## [3.213.1] - 2026-10-26
+
+### Project
+
+- New app signup page: a pick with nothing on that team's roster now reads
+  "Joins this team's roster" instead of "First main on this team".
+
+## [3.213.0] - 2026-10-26
+
+### Backend
+
+- Someone on a team with no character on its roster can now add their
+  own character, with no officer step (#1463). `add_own_character()`
+  puts one of their own characters on the roster: a new one as a trial
+  joining that day, one they played there before with its own trial flag
+  and join date. Refused for an ended membership, anyone who already has
+  a character there (that is still a main swap, which an officer
+  approves), a character already on the roster, and one someone else
+  held on the team. The Audit Log shows "Player Added" with "added by the
+  member". The pages that use it come with #1464.
+
+### Functions
+
+- `discord-bot-webhook` relays a new `addCharacter` notice to the bot
+  (#1463).
+
+### Bot
+
+- The bot posts "Character Added to Roster" to the team's officer channel: who
+  added which character, and how to undo it (#1463).
+
+### Project
+
+- Revamp time log row for #1463.
+
+## [3.212.0] - 2026-10-26
+
+### Backend
+
+- A character now leaves the roster and comes back only through Remove,
+  Archive Member, a re-add or a signup add (#1434). Editing a
+  character's removed date directly is refused, even for officers, guild
+  officers and site admins, so bringing a character back always brings
+  its owner back onto the team, and every removal keeps its reason.
+  Imports and scripts on the service role still can.
+- `archive_player()`, `restore_player()` and `add_signup_to_roster()`
+  run as their owner for it, each checking who is calling.
+  `add_signup_to_roster()` gets its own check (the team's officers, a
+  guild officer, a site admin) where it used to rely on the table rules,
+  so a raider is now refused with "Not authorized".
+
+### Project
+
+- The revamp time log has #1355's reviews and merges, the tracking
+  issue's cleanup and #1434's row.
+
+---
+
+## [3.211.0] - 2026-10-26
+
+### Frontend
+
+- New app: the invite link now asks "Which Member is you?" after you
+  join (#1355). Press "That's me" next to the Member an officer made
+  for you, or type your name to make your own (it starts from your
+  Discord name). Then pick your character for the roster. You can skip
+  the Member step and an officer can sort it out later.
+- New app: on the Roster, someone on the team who has no Member gets a
+  "You don't have a Member yet" box to make their own.
+- New app: officers get Assign in an unclaimed Member's "..." menu. It
+  lists everyone who joined without a Member, by their Discord name,
+  BattleTag and character, and attaches the Member to the person
+  picked.
+
+### Project
+
+- The revamp time log has #1355's pages row.
+
+---
+
+## [3.210.0] - 2026-10-26
+
+### Backend
+
+- Someone on a team with no Member there can make their own, claimed by
+  them, instead of waiting for an officer to list them (#1355,
+  `create_own_name()`). It refuses anyone not on the team, an ended
+  membership, a second Member, and a name the team already has ("claim
+  it instead").
+- Officers can list who joined a team without a Member, with each
+  person's Discord name, BattleTag and roster character, so Assign can
+  attach the right one (`team_unnamed_members()`).
+- The team invite link can join someone before they pick a character:
+  they join, claim or make their Member, then pick a character. Joining
+  with a character works as before.
+
+### Project
+
+- The revamp time log has #1355's database row.
+
+---
+
+## [3.209.1] - 2026-10-26
+
+### Project
+
+- The preview guide (`docs/app-preview.md`) explains the Sandbox team
+  for the guild test (#1347): how a guild officer makes it through the
+  site and unlists it, how to add a tester (Cloudflare allow list,
+  the Sandbox's invite link, and for officer testers the role set by a
+  site admin until #1651), and what keeps the real teams safe. It
+  replaces the old line that described a sandbox copied from a real
+  team.
+- The revamp time log: #1644's row now counts Kat's test and merge,
+  and #1347 has its row.
+
+---
+
+## [3.209.0] - 2026-10-25
+
+### Frontend
+
+- New app: a Guild settings page under Guild in the sidebar, for guild
+  officers only (#1644). Its first tab, Teams, lists every team in the
+  guild with its address. Each team can be renamed, given a new
+  address (the old one keeps working), archived (type the team's name
+  to confirm), brought back, or marked Unlisted. Archived teams stay
+  on the list, greyed out. The guild's Members tab and its rank
+  permissions will join it later.
+- New app: guild officers get New team at the bottom of the team
+  picker. It asks only for a name, then opens the new team's home page
+  with you as its team leader.
+- New app: an unlisted team is left out of the team picker and the
+  guild's pages for anyone not on it, guild officers included. People
+  on it still see it, and it still opens by its address.
+- New app: a Help guide for adding a team, and an "Add your other teams"
+  step in Help's Bringing your guild here.
+
+### Project
+
+- Unit and browser tests for Guild settings and New team, covering
+  keyboard use, phone width and light mode (#1644).
+- Revamp time log: #1643's merge time and the #1644 row.
+
+## [3.208.0] - 2026-10-25
+
+### Backend
+
+- Guild officers can add, rename, change the address of, archive, bring
+  back and unlist their own guild's teams, through four new database
+  functions for the new app's Teams page (#1644). A new team gets its
+  settings row and its creator as team leader. Only a guild officer of
+  that team's guild is allowed: not another guild's officers, team
+  officers, raiders, or Staff without that grant. The current site's
+  Site Admin team tools are unchanged until it is retired (#1643).
+- Teams can be unlisted: kept off other people's team lists and out of
+  "Also on" tags and out of earlier characters shown on another team,
+  still opened by their address. Wrathless is unlisted,
+  matching how the current site already hides it (#1643).
+
+### Project
+
+- Database tests for each of those, and the refusals (#1643); decision
+  log, RLS.md and schema reference updated.
+- Revamp time log: #1628's merge time and the #1643 row.
+
+## [3.207.5] - 2026-10-25
+
+### Functions
+
+- The Blizzard gear sync now removes any of a character's gear slots that
+  Blizzard no longer returns, so an off hand dropped for a two-hander
+  stops counting as worn on the priority list and the profile. It only
+  removes after that character's gear saved, and never on a failed or
+  empty reply. The 10 stale rows on production (8 off hands, a shirt and
+  a tabard) go on the next morning sweep (#1628).
+
+### Project
+
+- Edge Function test for the gear save: an emptied slot is removed, and a
+  failed save or an empty reply removes nothing (#1628).
+- Revamp time log: #1404's merge time and the #1628 row.
+
+## [3.207.4] - 2026-10-25
+
+### Frontend
+
+- Text from the M+ exclusion, BiS Source, My BiS Changed and Mark
+  Received forms now shows exactly as typed on the officer M+, BiS and
+  Requests tabs and on the profile card, instead of being read as page
+  code. A Raider.IO or BiS link is a link only when it is a web address
+  (`http://` or `https://`); anything else shows as plain text. The team
+  page now uses the same quote-safe escaping as the rest of the site
+  (#1404).
+
+### Project
+
+- A frontend test renders each of those cards with markup, quote marks
+  and a `javascript:` link in every field, using the real escaping (#1404).
+- Revamp time log: this morning's "Not counted" rows (where the work
+  stood, the new Warcraft Logs client secret for #1408, and #1404).
+
+## [3.207.3] - 2026-10-25
+
+### Project
+
+- Revamp time log: the 2026-10-24 afternoon and evening rows (PR #1631,
+  the roster audit split, and the planning session that rebuilt #1487
+  with estimates), the Tokens column filled in for the 113 rows that
+  said "not read", read from the session transcripts, and the totals
+  re-summed from the rows.
+
+## [3.207.2] - 2026-10-24
+
+### Frontend
+
+- New app: your signup card no longer says Pending or Approved, since a
+  signup goes straight onto the Projected Roster with no approval (#1629).
+  Once you are on the roster it says so, without "it will go back to an
+  officer for review", and a signup an officer removed says that.
+- New app: the card lists your off specs and backup roles as plain text
+  instead of rounded tags.
+
+### Project
+
+- Revamp time log rows for the audit mockup and #1629.
+
+## [3.207.1] - 2026-10-24
+
+### Backend
+
+- The equipped gear table's item column is now `wow_item_id`, so it says
+  it holds Blizzard's item number and not the site's own (#1094). The
+  same mix-up once let a raider already wearing an item count as needing
+  it (#1091). `generate_priority_order()` reads the new name; nothing
+  anyone sees changes.
+
+### Functions
+
+- `blizzard-gear-sync` writes the renamed column (#1094).
+
+### Frontend
+
+- The Equipped Gear section, on both the current site and the new app's
+  profile, reads the renamed column (#1094).
+
+### Project
+
+- A CI check that every item id column either points at the site's
+  items or is named for the id it holds (#1094), and the gear and bonus
+  id tables in the schema reference.
+
+## [3.207.0] - 2026-10-24
+
+### Frontend
+
+- New app: signing up is one page (#1466). You pick the character you
+  will main from the characters you imported from Battle.net, so there is
+  nothing to type, and the box beside Sign up says what the pick means:
+  "Same main as now", "New main: replaces Katorrí-Stormrage" or "First
+  main on this team". Your class and spec come from Blizzard; you can
+  change the spec, and each spec shows its icon. There is no Primary
+  role to pick any more: the spec says it. With nothing imported yet, the page offers "Import
+  your characters" (on a computer; a phone says so).
+- New app: "I can backup tank" and "I can backup heal" checkboxes on the signup,
+  offered only for a class that can fill the role and not for the role
+  you main. They set the same backup flags as the officer boxes on the
+  Projected Roster, and editing your signup starts with your answers.
+- New app: a Sign up button on team Home, the Roster and My profile
+  ("Your signup for Midnight Season 3" once you have one), and a
+  confirmation that says what you signed up as.
+- New app: "Choose alts" is now "Import characters" everywhere.
+
+### Project
+
+- Browser accessibility states for the one-page signup, including a
+  signup with no characters imported (#1466).
+
+## [3.206.1] - 2026-10-24
+
+### Backend
+
+- Editing your signup in the new app will show the backup tank and heal
+  answers you gave, instead of empty ticks that would clear them when you
+  save (#1624). `get_own_signup()` returns both.
+
+## [3.206.0] - 2026-10-24
+
+### Backend
+
+- Signing up in the new app can say "I can backup tank" and "I can backup
+  heal" (#1622). The answers set the same backup flags the officer boxes on
+  the Projected Roster set, and changing the signup sets them again. A
+  class with no tank or healer spec, or a main spec in that role, stores
+  no. The ticks themselves come with the new signup page (#1466).
+
+## [3.205.0] - 2026-10-23
+
+### Functions
+
+- Importing your characters (Choose alts, then Save) also saves the ones
+  on a roster as yours, so next season's signup can offer your main and
+  not only your alts (#1620). `battlenet-characters`.
+
+## [3.204.2] - 2026-10-23
+
+### Project
+
+- The Schema docs check no longer fails when Amazon's image store refuses
+  to download the type generator ("Data limit exceeded"): it pulls the same
+  pinned version from Docker Hub instead, and says which one it used
+  (#1615).
+
+## [3.204.1] - 2026-10-23
+
+### Backend
+
+- A raider put back on the roster from a signup no longer keeps the
+  wishlist and BiS exceptions an officer gave them last time (#1616).
+  Coming back through the invite link already reset them.
+
+## [3.204.0] - 2026-10-23
+
+### Frontend
+
+- The Audit Log, on the current site and in the new app, shows
+  "Automatic" as who made a change when a scheduled job made it (#1608).
+
+### Backend
+
+- Signups close by themselves when the season starts (#1608). Within the
+  hour after a season's start date (Eastern), each team whose signups are
+  still open is closed as if the team leader had closed them with every
+  tick left on: signups go on the roster with their Trial and backup
+  flags, swaps included; everyone nobody signed up for is archived as
+  "Did not sign up"; an archived signer comes back as a raider. A signup
+  that needs an officer (someone with several characters, or two signups
+  on one character) stays pending. The team leader can still close them
+  from 14 days before. The audit rows are marked Automatic.
+
+## [3.203.0] - 2026-10-23
+
+### Frontend
+
+- New app: My profile shows the character someone signed up with for
+  next season, before it is on the roster (#1609). A raider changing
+  character switches to it from beside their roster character; someone
+  new sees it as their profile. It reads like any profile, with the
+  Member's attendance and join date, and its Wishlist tab takes next
+  season's picks while an officer has that season's wishlist open.
+
+### Backend
+
+- A signup's wishlist (#1609): new mains, swaps and first mains fill in
+  next season's wishlist before signups close. The picks are kept on the
+  signup and become the character's wishlist when it goes on the roster,
+  by the team leader closing signups, an officer's add, or the automatic
+  close. A turned-down signup, or one moved to another character, drops
+  them. Only the signer reads or edits them, and only while the season's
+  wishlist is open.
+
+## [3.202.0] - 2026-10-23
+
+### Frontend
+
+- New app: Settings › Signups (#1342). The team leader opens signups for
+  a coming season, and closes them from two weeks before it starts. The
+  close shows first, by name, who joins the roster, who changes
+  character, who is left for an officer to settle, and every
+  raider who did not sign up, each ticked to come off the roster;
+  unticking keeps them. Officers see the page read-only.
+- New app: the Roster's Projected Roster lists everyone who has signed
+  up, marked New or "Changing from" their current character. Officers
+  set Trial and the backup roles on each signup, applied when signups
+  close, and can remove a signup that should not count.
+
+### Project
+
+- Browser accessibility states for Settings › Signups, its close
+  confirm, and the officer's Projected Roster (#1342).
+
+## [3.201.0] - 2026-10-23
+
+### Backend
+
+- The Projected Roster read (`incoming_roster`) lists signups that are
+  waiting as well as approved ones, with their status, since the new app
+  has no approval step (#1342 part 1). Waiting ones show only to the
+  team's own members, guild officers and site admins; approved ones stay
+  public until cutover for the current site.
+- Closing signups is refused until 14 days before the season starts, so
+  picks made months early are not locked in (#648).
+
+### Frontend
+
+- The Roster tab's next-season roster still lists only approved
+  signups, now by asking for them.
+
+## [3.200.0] - 2026-10-23
+
+### Backend
+
+- Closing a season's signups can now put the signups on the roster and
+  take off the raiders who did not sign up, in one step (#1467).
+  `preview_signup_promotion()` lists by name who stays, joins, swaps
+  (and from which character), starts a first main, is skipped, and which
+  roster characters nobody signed up for. `promote_season_signups()` does
+  exactly that: each signup goes on the roster with its Trial and backup
+  flags, the characters the officer left ticked are archived as "Did not
+  sign up", and signups close. It refuses, changing nothing, if anything
+  changed since the preview was read. Only the team leader and site
+  admins can run either. Only characters are archived, never the
+  membership. No page calls these yet (#1342).
+
+### Frontend
+
+- "Did not sign up" is a new reason in the Roster tab's Remove list and
+  the new app's Archive Member, with the six already there.
+
+## [3.199.0] - 2026-10-23
+
+### Backend
+
+- A season signup now records who signed up and which of their saved
+  characters they picked (#1465). `declare_season_signup()` signs the
+  signed-in person up with one of their own Battle.net-confirmed
+  characters for a team's coming tier, while its signups are open and
+  before it starts. One signup per person per team per tier: signing up
+  again replaces it, unless an officer has already put it on the roster.
+  When they already have another character on the roster, it is stored
+  as a main swap from it. Signups also gain the officer's Trial and
+  backup-role flags for the Projected Roster. `add_signup_to_roster()`
+  links a declared signup's new character to the signer. The current
+  site's signup form, Signups tab and Pending Roster are unchanged.
+
+## [3.198.0] - 2026-10-23
+
+### Project
+
+- New app: the Priority page goes one slot at a time. Slot tabs over
+  the item list follow the in-game character sheet (Head, Neck,
+  Shoulder, Back, Chest, Wrist, Hands, Waist, Legs, Feet, Finger,
+  Trinket, Weapon, Off Hand), Head first; a tier token sits under the
+  slot of the piece it gives, and a curio under Other. A tab marks a
+  slot with an item that needs a look or isn't saved. Picking a boss
+  narrows the tabs to what it drops and adds an All tab that shows all
+  of that boss's items at once. Search still finds any item across
+  every slot. Unmanaged (with its own boss filter) and Notes use the
+  same tabs.
+- New app: Reviews shows only raiders on the team's active roster. An
+  archived character, or one who has left the team, drops off.
+
+## [3.197.0] - 2026-10-23
+
+### Project
+
+- New app: officers can reassign loot. Officer › Loot › Reassign is for
+  an item loot council gave one raider that was then traded in game to
+  someone else. Every raider is a button in their class color, grouped
+  by role; click one to see their items as on their profile (by season,
+  with the count, difficulty, date, Off spec tag and item tooltips). A
+  search box narrows the buttons and also finds items by name, showing
+  who each one counts for now. Reassign on an item asks who to give it
+  to with the same raider buttons and a box to narrow them. Past
+  reassignments lists every move so far, the current site's included,
+  with who made it and when. The raider's received
+  items, the roster, the home feed and the Priority page follow the
+  change, and the audit log records it, as on the current site. A guild
+  officer from another team sees the history but not the form.
+
+## [3.196.0] - 2026-10-23
+
+### Project
+
+- New app: officers can review the items raiders say they got outside
+  the team's raids. Officer › Loot › Reviews lists them by season, the
+  current one first. Waiting for review has Approve and Reject (with an
+  optional reason the raider sees). Decided folds into one line per
+  raider, in their class color, with their items under it; one raider
+  opens at a time, and a search opens every raider it finds. Each
+  decided item can go back to waiting or be deleted. The raider is told
+  of each decision and the audit log records it, as on the current
+  site. A request's season is the one current on the day it was sent.
+
+## [3.195.0] - 2026-10-22
+
+### Project
+
+- New app: officers can import loot. Officer › Loot › Import takes an
+  RCLootCouncil JSON export pasted in, files it under the current
+  season, and says how many awards were added, how many were already on
+  file and how many have an item the hub doesn't know. Below it, Past
+  imports lists each paste by season with who ran it and how many items
+  it had; opening one shows who got what. A guild officer from another
+  team sees the list but not the form. Reviews and Reassign follow in
+  their own pull requests.
+
+## [3.194.1] - 2026-10-22
+
+### Project
+
+- Every migration pull request now gets a review from a fresh agent
+  session that did not write it, following a new "Reviewing a migration"
+  checklist in CONTRIBUTING.md, then Kat's OK to merge. The checklist
+  lists what CI cannot catch, each item a real miss from an earlier
+  review. No pull request waits on Rex any more.
+- A new CI check fails a migration that creates a table without
+  granting its own access in the same file. From October 30 Supabase
+  stops granting new tables automatically, and the local stack would
+  have hidden that until production answered "permission denied".
+- CodeRabbit reviews database pull requests (`supabase/`, `tests/rls/`)
+  as a second outside opinion, with the same checklist as its
+  instructions.
 
 ## [3.194.0] - 2026-10-20
 
@@ -345,7 +3584,6 @@ answers to.
   "Recruiting" (signups are for next season, not for new players), and the
   line under the guild's name reads "Select yours" without "or find one to
   join".
-
 
 ### Project
 

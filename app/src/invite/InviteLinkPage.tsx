@@ -3,6 +3,7 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { useTeam } from '../data/address';
+import { useHashTarget } from '../lib/useHashTarget';
 import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
 import { useInviteLink, useResetInviteLink, useRevokeInviteLink, type InviteLink } from './useInviteLink';
 import './invite-link.css';
@@ -27,18 +28,35 @@ function expiryLabel(expiresAt: string | null): string {
   if (!expiresAt) return 'No expiry';
   const date = new Date(expiresAt);
   const formatted = formatInstantDate(date);
-  return date.getTime() < Date.now() ? `Expired ${formatted}` : `Expires ${formatted}`;
+  if (date.getTime() >= Date.now()) return `Expires ${formatted}`;
+  return `Expired ${formatted}. Removed on ${formatInstantDate(removalDate(date))} unless you reset it`;
 }
 
-export function InviteLinkPage() {
+// #2050: the daily job (09:30 UTC, remove-expired-invite-links) removes a link
+// on its first run after the link is 14 days past its expiry.
+export function removalDate(expiresAt: Date): Date {
+  const due = new Date(expiresAt.getTime() + 14 * 24 * 60 * 60 * 1000);
+  const run = new Date(Date.UTC(due.getUTCFullYear(), due.getUTCMonth(), due.getUTCDate(), 9, 30));
+  if (run.getTime() <= due.getTime()) run.setUTCDate(run.getUTCDate() + 1);
+  return run;
+}
+
+// A section of Settings > General (#1735), for whoever can edit the roster.
+export function InviteLinkSection() {
   const team = useTeam();
   const link = useInviteLink(team.id);
+  const ref = useHashTarget('invite-link');
 
   return (
-    <section className="page invite-link-page" aria-labelledby="page-title">
-      <div className="page-header">
-        <h1 id="page-title">Invite link</h1>
-        <p className="text-muted page-subtitle">
+    <section
+      id="invite-link"
+      ref={ref}
+      className="settings-section invite-link-section"
+      aria-labelledby="invite-link-title"
+    >
+      <div className="settings-section-head">
+        <h2 id="invite-link-title">Invite link</h2>
+        <p className="text-muted">
           Share this link so a raider can join {team.name} straight from it -- no approval needed, since opening the
           link is the approval. Resetting it stops the old one working immediately.
         </p>

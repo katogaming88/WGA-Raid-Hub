@@ -5,6 +5,7 @@
 CREATE OR REPLACE FUNCTION public.archive_player(p_player_id integer, p_reason text, p_detail text)
  RETURNS timestamp with time zone
  LANGUAGE plpgsql
+ SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
@@ -17,8 +18,7 @@ begin
     raise exception 'Player % not found', p_player_id;
   end if;
 
-  if not (coalesce(public.my_team_role(v_team_id) = any (array['officer', 'team_leader']), false)
-          or public.is_guild_officer()
+  if not (public.has_team_permission(v_team_id, 'edit_roster')
           or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;

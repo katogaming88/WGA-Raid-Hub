@@ -5,6 +5,7 @@
 CREATE OR REPLACE FUNCTION public.add_signup_to_roster(p_signup_id integer, p_is_trial boolean DEFAULT true, p_archive_player_id integer DEFAULT NULL::integer, p_is_backup_tank boolean DEFAULT false, p_is_backup_healer boolean DEFAULT false)
  RETURNS integer
  LANGUAGE plpgsql
+ SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
@@ -22,12 +23,38 @@ declare
   v_archived_name_realm text;
   v_old_member_id integer;
   v_hold integer;
+  v_team_id integer;
 begin
+  -- Its own check now that it runs as its owner (#1434), before anything is
+  -- locked or reported: who the season_signups read and write rules let
+  -- through before, the team's officers and team leader or a site admin. Not a
+  -- guild officer, whom those rules never let in (fresh-agent review). Nobody
+  -- signed in is the season-start job (close_started_season_signups()) or a
+  -- script; anon cannot call it. An unknown signup has no team, so it is
+  -- refused here too, except to a site admin, who is told below.
+  select team_id into v_team_id from public.season_signups where id = p_signup_id;
+  -- Adding a signup is a roster edit too, and restore_team_member() and
+  -- hold_team_member() below ask edit_roster, so this asks both (#1646).
+  if auth.uid() is not null and not (
+    (public.has_team_permission(v_team_id, 'manage_signups')
+     and public.has_team_permission(v_team_id, 'edit_roster'))
+    or public.is_site_admin()
+  ) then
+    raise exception 'Not authorized';
+  end if;
+
   select * into v_signup from public.season_signups
    where id = p_signup_id for update;
   if not found then
     raise exception 'signup % not found', p_signup_id;
   end if;
+  -- The check above was for the team read before the lock; a signup moved to
+  -- another team in between is refused rather than added to a team the caller
+  -- was never checked for (CodeRabbit).
+  if auth.uid() is not null and v_signup.team_id is distinct from v_team_id then
+    raise exception 'Not authorized';
+  end if;
+
   if v_signup.status is distinct from 'approved' then
     raise exception 'signup % is not in approved status (is %)',
       p_signup_id, v_signup.status;
@@ -39,11 +66,13 @@ begin
    where p.team_id = v_signup.team_id
      and p.name_realm_key = lower(replace(v_signup.signup_name_realm, ' ', ''));
 
-  if v_signup.auth_user_id is not null then
+  if v_signup.person_id is not null or v_signup.auth_user_id is not null then
     select tm.id, tm.archived_at is not null into v_signer_member_id, v_signer_archived
       from public.team_members tm
       join public.people pe on pe.id = tm.person_id
-     where tm.team_id = v_signup.team_id and pe.auth_user_id = v_signup.auth_user_id;
+     where tm.team_id = v_signup.team_id
+       and (pe.id = v_signup.person_id
+            or (v_signup.person_id is null and pe.auth_user_id = v_signup.auth_user_id));
   end if;
 
   if p_archive_player_id is not null then
@@ -103,6 +132,12 @@ begin
                          then excluded.is_backup_tank else players.is_backup_tank end,
         is_backup_healer = case when players.archived_at is not null
                          then excluded.is_backup_healer else players.is_backup_healer end,
+        -- The officer's wishlist and BiS exceptions were for the last stint
+        -- (#1616), as the invite link resets them.
+        wishlist_allowed = case when players.archived_at is not null
+                         then false else players.wishlist_allowed end,
+        bis_allowed = case when players.archived_at is not null
+                         then false else players.bis_allowed end,
         archived_at = null
   returning id into v_player_id;
 
@@ -113,6 +148,25 @@ begin
      and v_prior_team_member_id <> v_signer_member_id then
     update public.players set team_member_id = v_signer_member_id
      where id = v_player_id;
+  end if;
+
+  -- A declared signup's character is one Battle.net confirmed is the
+  -- signer's (#1465), so a row nobody holds becomes theirs now rather than
+  -- waiting for a claim. A row someone else holds is left alone. The
+  -- character is checked again here, not taken from the signup: the signer
+  -- can still retype signup_name_realm through update_own_signup(), and the
+  -- character can move to another person while the signup waits. Only a
+  -- character still theirs, by the roster row's own name, is linked.
+  if v_signup.character_id is not null and v_signer_member_id is not null then
+    update public.players p set team_member_id = v_signer_member_id
+     where p.id = v_player_id
+       and p.team_member_id is null
+       and exists (
+         select 1 from public.characters c
+          where c.id = v_signup.character_id
+            and c.person_id = v_signup.person_id
+            and c.name_realm_key = p.name_realm_key
+       );
   end if;
 
   if p_archive_player_id is not null then

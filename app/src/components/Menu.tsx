@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
-import { Icon } from './Icon';
+import { Icon, type IconName } from './Icon';
 import './menu.css';
 
 export type MenuAction = { label: string; onSelect: () => void; disabled?: boolean };
@@ -16,7 +16,17 @@ export type MenuAction = { label: string; onSelect: () => void; disabled?: boole
 // plain absolutely-positioned panel would try to escape the row with.
 // `trigger` swaps the "..." icon for visible button content (the loot card's
 // "+ Add a response" list, #1561); `label` then names the menu only.
-export function Menu({ label, actions, trigger }: { label: string; actions: MenuAction[]; trigger?: ReactNode }) {
+export function Menu({
+  label,
+  actions,
+  trigger,
+  icon = 'more'
+}: {
+  label: string;
+  actions: MenuAction[];
+  trigger?: ReactNode;
+  icon?: IconName;
+}) {
   const [open, setOpen] = useState(false);
   const [rect, setRect] = useState<{ top: number; right: number } | { bottom: number; right: number } | null>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -113,7 +123,7 @@ export function Menu({ label, actions, trigger }: { label: string; actions: Menu
       >
         {trigger ?? (
           <>
-            <Icon name="more" />
+            <Icon name={icon} />
             <span className="visually-hidden">{label}</span>
           </>
         )}

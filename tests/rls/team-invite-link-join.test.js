@@ -72,6 +72,29 @@ describe('team_invite_link_join()', () => {
     });
   });
 
+  // There is no separate guild membership to add: the team membership is it,
+  // and has_guild_permission() counts it as the guild's Member rank.
+  it('makes the person a Member of the team guild', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await q(
+        `insert into public.guild_rank_permissions (guild_id, rank, permission)
+         values ((select guild_id from public.teams where id = 1), 'member', 'export_guild_data')`
+      );
+      const code = await mint(asUser);
+      const uid = await newcomer(q);
+      const isMember = async () =>
+        (
+          await asUser(
+            uid,
+            "select public.has_guild_permission((select guild_id from public.teams where id = 1), 'export_guild_data') as ok"
+          )
+        ).rows[0].ok;
+      expect(await isMember()).toBe(false);
+      await join(asUser, uid, code, null);
+      expect(await isMember()).toBe(true);
+    });
+  });
+
   it('writes one audit entry naming the character', async () => {
     await withTxn(async ({ q, asUser }) => {
       const code = await mint(asUser);
@@ -79,6 +102,28 @@ describe('team_invite_link_join()', () => {
       await join(asUser, uid, code, await character(q, uid));
       const { rows } = await q("select action, detail from public.audit_log where action = 'Joined via Invite Link'");
       expect(rows).toEqual([{ action: 'Joined via Invite Link', detail: 'Newbie-Stormrage' }]);
+    });
+  });
+
+  it('joins with the retail character when a Forever character on the account shares its id (#2000)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const code = await mint(asUser);
+      const uid = await newcomer(q);
+      const blizzardId = await character(q, uid);
+      await q(
+        `insert into public.characters (person_id, game, blizzard_id, name, surname, ruleset, class_name, level)
+         values ($1, 'forever', $2, 'Foreverkat', 'Lothian', 'Normal', 'Mage', 60)`,
+        [await personOf(q, uid), blizzardId]
+      );
+      expect((await join(asUser, uid, code, blizzardId)).rows[0].outcome).toBe('joined');
+      const { rows } = await q(
+        `select p.name_realm from public.players p
+           join public.team_members tm on tm.id = p.team_member_id
+           join public.people pe on pe.id = tm.person_id
+          where pe.auth_user_id = $1`,
+        [uid]
+      );
+      expect(rows).toEqual([{ name_realm: 'Newbie-Stormrage' }]);
     });
   });
 

@@ -3,19 +3,24 @@ import { Dialog } from '../components/Dialog';
 import { Menu, type MenuAction } from '../components/Menu';
 import { useStatus } from '../components/Status';
 import { useSession } from '../auth/session';
+import { useOpenAltsPicker } from '../characters/AltsPicker';
+import { useTouchScreen } from '../lib/device';
 import { ROLE_LABELS, ROLE_ORDER } from './roster';
 import {
   ARCHIVE_REASONS,
+  unnamedLabel,
   useArchiveTeamMember,
+  useAssignName,
   useClaimName,
   useDeleteName,
   useRemoveNameClaim,
-  useRenameName
+  useRenameName,
+  useUnnamedMembers
 } from './useNames';
 
 // A roster row's actions (#1355), all behind one "..." menu (Kat, 2026-09-29):
 // Claim on a bare row (anyone signed in), Edit/Remove claim/Archive Member
-// once claimed, Edit/Delete Name while still bare, and Archive Member alone on
+// once claimed, Edit/Assign/Delete Name while still bare, and Archive Member alone on
 // a member's row with no Name. Everything but Claim is officer-only. No menu
 // at all when nothing in it applies (a raider looking at an already-claimed
 // row).
@@ -25,7 +30,9 @@ export function NameRowActions({
   nameId,
   label,
   role,
-  teamMemberId
+  teamMemberId,
+  canAdd = false,
+  hasCharacter = false
 }: {
   teamId: number;
   officer: boolean;
@@ -35,11 +42,19 @@ export function NameRowActions({
   // The raid role guess a bare Name carries; meaningless once claimed.
   role?: string | null;
   teamMemberId: number | null;
+  // The claimer's own name-only row: "+ Add" opens the Battle.net picker (#1464).
+  canAdd?: boolean;
+  // A character's row. An unclaimed Member carrying one can't be deleted
+  // (Kat, 2026-12-12, #1485): the character comes off the roster first.
+  hasCharacter?: boolean;
 }) {
   const { user } = useSession();
   const { announce } = useStatus();
+  const openPicker = useOpenAltsPicker();
+  const touch = useTouchScreen();
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [assigning, setAssigning] = useState(false);
   // The roster table this row sits in, learned once when the row mounts: when
   // a write takes the row away, focus goes to the table instead of falling to
   // the page itself.
@@ -57,6 +72,7 @@ export function NameRowActions({
   const deleteName = useDeleteName(teamId, refocus);
 
   const menuActions: MenuAction[] = [];
+  if (canAdd && openPicker && !touch) menuActions.push({ label: '+ Add', onSelect: openPicker });
   if (nameId !== null && teamMemberId === null && user) {
     menuActions.push({
       label: claim.isPending ? 'Claiming…' : 'Claim',
@@ -66,6 +82,8 @@ export function NameRowActions({
   }
   if (officer && nameId !== null) {
     menuActions.push({ label: 'Edit', onSelect: () => setEditing(true) });
+    // Someone who joined without a Name (#1355): an officer attaches this one.
+    if (teamMemberId === null) menuActions.push({ label: 'Assign…', onSelect: () => setAssigning(true) });
     if (teamMemberId !== null) {
       menuActions.push({
         label: 'Remove claim',
@@ -78,7 +96,7 @@ export function NameRowActions({
       });
     }
   }
-  if (officer && (teamMemberId !== null || nameId !== null)) {
+  if (officer && (teamMemberId !== null || (nameId !== null && !hasCharacter))) {
     menuActions.push({
       label: teamMemberId !== null ? 'Archive Member' : 'Delete Member',
       onSelect: () => {
@@ -115,6 +133,15 @@ export function NameRowActions({
           onRenamed={refocus}
         />
       )}
+      {assigning && nameId !== null && (
+        <AssignDialog
+          teamId={teamId}
+          nameId={nameId}
+          label={label}
+          onClose={() => setAssigning(false)}
+          onAssigned={refocus}
+        />
+      )}
       {confirmDelete && teamMemberId !== null && (
         <ArchiveMemberDialog
           teamId={teamId}
@@ -145,6 +172,96 @@ export function NameRowActions({
         />
       )}
     </span>
+  );
+}
+
+// Officer: attaches a bare Name to someone on the team who has none yet, picked
+// from team_unnamed_members() by the names their sign-ins carry (#1355).
+function AssignDialog({
+  teamId,
+  nameId,
+  label,
+  onClose,
+  onAssigned
+}: {
+  teamId: number;
+  nameId: number;
+  label: string;
+  onClose: () => void;
+  onAssigned: () => void;
+}) {
+  const id = useId();
+  const pool = useUnnamedMembers(teamId, true);
+  const assign = useAssignName(teamId, onAssigned);
+  const { announce } = useStatus();
+  const [picked, setPicked] = useState<number | null>(null);
+  const people = pool.data ?? [];
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    if (picked === null) return;
+    assign.mutate(
+      { nameId, label, teamMemberId: picked },
+      {
+        onSuccess: () => {
+          announce('success', `${label} assigned.`);
+          onClose();
+        }
+      }
+    );
+  };
+
+  return (
+    <Dialog title={`Assign ${label}`} onClose={onClose} busy={assign.isPending}>
+      <form onSubmit={onSubmit} noValidate>
+        {pool.isPending && (
+          <p className="text-muted" role="status">
+            Reading who has joined…
+          </p>
+        )}
+        {pool.isError && (
+          <p className="form-error" role="alert">
+            Could not read who has joined: {pool.error.message}
+          </p>
+        )}
+        {pool.isSuccess && people.length === 0 && (
+          <p className="text-muted">
+            Everyone on the team already has a Member. People show up here after they join through the team’s invite
+            link.
+          </p>
+        )}
+        {people.length > 0 && (
+          <fieldset className="field assign-options">
+            <legend className="field-label">Joined, with no Member yet</legend>
+            {people.map((m) => (
+              <label key={m.team_member_id} className="assign-option">
+                <input
+                  type="radio"
+                  name={`${id}-person`}
+                  checked={picked === m.team_member_id}
+                  onChange={() => setPicked(m.team_member_id)}
+                />
+                {unnamedLabel(m)}
+              </label>
+            ))}
+          </fieldset>
+        )}
+        {assign.isError && (
+          <p className="form-error" role="alert">
+            That did not save: {assign.error.message}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <span className="grow" />
+          <button type="button" className="button" onClick={onClose} disabled={assign.isPending}>
+            Cancel
+          </button>
+          <button type="submit" className="button button-primary" disabled={assign.isPending || picked === null}>
+            {assign.isPending ? 'Saving…' : 'Assign'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -206,6 +323,9 @@ function ArchiveMemberDialog({
   const id = useId();
   const [reason, setReason] = useState('');
   const [detail, setDetail] = useState('');
+  // Pre-set to Yes, so a normal removal takes no extra clicks (#1500).
+  const [welcomeBack, setWelcomeBack] = useState(true);
+  const [whyNot, setWhyNot] = useState('');
   const archiveMember = useArchiveTeamMember(teamId, onArchived);
   const { announce } = useStatus();
   const selectRef = useRef<HTMLSelectElement>(null);
@@ -213,9 +333,9 @@ function ArchiveMemberDialog({
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     const trimmed = detail.trim();
-    if (!reason || !trimmed) return;
+    if (!reason || !trimmed || (!welcomeBack && !whyNot.trim())) return;
     archiveMember.mutate(
-      { teamMemberId, reason, detail: trimmed },
+      { teamMemberId, reason, detail: trimmed, welcomeBack, whyNot: whyNot.trim() },
       {
         onSuccess: () => {
           announce('success', `${label} archived.`);
@@ -264,6 +384,36 @@ function ArchiveMemberDialog({
             onChange={(e) => setDetail(e.target.value)}
           />
         </div>
+        <fieldset className="field welcome-back-field">
+          <legend className="field-label">Welcome back?</legend>
+          <label>
+            <input type="radio" name={`${id}-welcome`} checked={welcomeBack} onChange={() => setWelcomeBack(true)} />{' '}
+            Yes
+          </label>
+          <label>
+            <input type="radio" name={`${id}-welcome`} checked={!welcomeBack} onChange={() => setWelcomeBack(false)} />{' '}
+            No
+          </label>
+        </fieldset>
+        {!welcomeBack && (
+          <div className="field">
+            <label className="field-label" htmlFor={`${id}-why-not`}>
+              Why not?
+            </label>
+            <textarea
+              id={`${id}-why-not`}
+              className="input"
+              rows={2}
+              maxLength={1000}
+              required
+              value={whyNot}
+              onChange={(e) => setWhyNot(e.target.value)}
+            />
+            <p className="text-dim">
+              Officers on every team see this. Re-add stays off until a guild Owner or Admin changes it.
+            </p>
+          </div>
+        )}
         {archiveMember.isError && (
           <p className="form-error" role="alert">
             That did not save: {archiveMember.error.message}
@@ -274,7 +424,11 @@ function ArchiveMemberDialog({
           <button type="button" className="button" onClick={onClose} disabled={archiveMember.isPending}>
             Cancel
           </button>
-          <button type="submit" className="button" disabled={archiveMember.isPending || !reason || !detail.trim()}>
+          <button
+            type="submit"
+            className="button"
+            disabled={archiveMember.isPending || !reason || !detail.trim() || (!welcomeBack && !whyNot.trim())}
+          >
             {archiveMember.isPending ? 'Saving…' : 'Archive Member'}
           </button>
         </div>

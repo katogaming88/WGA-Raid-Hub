@@ -9,11 +9,13 @@ import {
   useLookup,
   useRevokeSiteAdmin,
   useSetMaintenance,
+  useSetTeamPlan,
   useSiteAdmins,
   useSiteSwitches,
   type LookupResult,
   type SiteAdminRow,
-  type SiteSwitches
+  type SiteSwitches,
+  type TeamHit
 } from './useSiteAdmin';
 // .button-danger lives with the officer settings pages.
 import '../settings/settings.css';
@@ -212,7 +214,7 @@ function Switches({ data }: { data: SiteSwitches }) {
           <span className={data.guildCreationOpen ? 'siteadmin-on' : 'siteadmin-off'}>
             {data.guildCreationOpen ? 'Open' : 'Shut'}
           </span>
-          <span className="text-muted"> Stays shut until guild grants are tied to a guild (#1324).</span>
+          <span className="text-muted"> Stays shut until the multi-guild work is done.</span>
         </p>
       </div>
 
@@ -332,6 +334,7 @@ function LookupResults({ result }: { result: LookupResult }) {
                 <span className="text-muted">
                   {[t.guilds?.name ?? 'No guild', t.archived_at ? 'Archived' : null].filter(Boolean).join(' · ')}
                 </span>
+                <TeamPlanBox team={t} />
               </li>
             ))}
           </ul>
@@ -357,6 +360,33 @@ function LookupResults({ result }: { result: LookupResult }) {
         </section>
       )}
     </div>
+  );
+}
+
+// The team plan (#1935), until billing exists (#1259): what the team gets is
+// listed on Loot settings and in the boss lineup's tip.
+function TeamPlanBox({ team }: { team: TeamHit }) {
+  const { announce } = useStatus();
+  const save = useSetTeamPlan();
+  return (
+    <label className="siteadmin-plan">
+      <input
+        type="checkbox"
+        checked={team.team_plan}
+        disabled={save.isPending}
+        onChange={(e) => {
+          const on = e.target.checked;
+          save.mutate(
+            { teamId: team.id, on },
+            {
+              onSuccess: () => announce('success', `${team.name} is ${on ? 'on' : 'off'} the team plan.`),
+              onError: (error) => announce('error', `Could not change the team plan: ${errorMessage(error)}`)
+            }
+          );
+        }}
+      />{' '}
+      Team plan
+    </label>
   );
 }
 

@@ -94,6 +94,10 @@ var GUILD_LINKS = {
   armoryUrl: 'https://worldofwarcraft.com/en-us/guild/us/tichondrius/we-go-again'
 };
 
+// We Go Again's guilds.id, the only guild this site serves. The bio cards are
+// stored per guild since #1647.
+var GUILD_ID = 1;
+
 var _teamParam = (location.search.match(/[?&]team=([^&]+)/) || [])[1];
 var _hadExplicitTeam = !!(_teamParam && _teamParam in TEAMS);
 // A "cold landing" is a visit with no explicit ?team= and no prior team choice
@@ -109,14 +113,14 @@ if (_hadExplicitTeam) {
 var _teamCfg = TEAMS[_teamParam] || TEAMS.phoenix;
 var TEAM_SLUG = _teamParam in TEAMS ? _teamParam : 'phoenix';
 var TEAM_NAME = _teamCfg.name;
-var VERSION = '3.195.0';
+var VERSION = '3.378.0';
 
 // The newest migration stamp in the repo at stamp time, written by
 // `npm run stamp` (#967). It is what the deployed code expects the database to
 // have applied, and #970 compares it against app_version() at boot: Pages
 // deploys the moment a PR merges while `supabase db push` is a separate step,
 // so there is a window where the site is ahead of the schema.
-var REQUIRED_SCHEMA = '20261021135050';
+var REQUIRED_SCHEMA = '20261214172015';
 
 // Single source of truth for the top nav's item list/order/labels, shared by
 // index.html (public, JS-driven showView() buttons) and officer.html (a
@@ -333,14 +337,16 @@ function withTimeoutMs(promise, ms) {
  *
  * It used to answer whether they could open the page at all. Since #890 that
  * question is gone: anyone signed in may, and the read policies decide what
- * comes back -- a BoE manager or site admin every find, an officer the teams
+ * comes back -- a guild Admin, BoE manager or site admin every find, an officer the teams
  * they staff, a raider the finds under their own character or reported while
  * signed in (#889). Getting this wrong now costs buttons, never rows.
  *
- * `manage` is the lifecycle grant (listing, sale, retire, edit, undo), the
- * same is_boe_manager() or is_site_admin() pair every money RPC gates on.
- * is_boe_manager() is grant-only and does not fold in site admins, matching
- * the RLS gate, which is why admin is asked separately rather than assumed.
+ * `manage` is the lifecycle grant (listing, sale, retire, edit, undo). It asks
+ * is_boe_manager() or is_site_admin(); the money RPCs ask the guild's
+ * record_boe permission since #1647, which guild Admins also hold, so an
+ * Admin who is not a BoE manager reads every find but gets no buttons here.
+ * is_boe_manager() is grant-only and does not fold in site admins, which is
+ * why admin is asked separately rather than assumed.
  *
  * `settleTeamIds` is what can_settle_boe() grants an officer or team leader
  * on their own team (#888): Mark Paid, Donate to Guild, Undo Payout. It comes
@@ -1648,7 +1654,7 @@ function fetchSupabaseRoster() {
   var query = supabaseClient
     .from('players')
     .select(
-      'id, name_realm, nickname, is_trial, is_bench, is_rotator, is_backup_tank, is_backup_healer, bis_link, bis_link_updated_at, bis_allowed, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, tier_pieces_synced_at, bonus_roll_encounter_id, raid_encounters(name), classes_specs(class, spec, role)'
+      'id, name_realm, nickname, is_trial, is_bench, is_backup_tank, is_backup_healer, bis_link, bis_link_updated_at, bis_allowed, wishlist_allowed, m_plus_excluded, m_plus_note, join_date, tier_pieces_equipped, tier_pieces_synced_at, bonus_roll_encounter_id, raid_encounters(name), classes_specs(class, spec, role)'
     )
     .eq('team_id', _teamCfg.supabaseTeamId)
     .is('archived_at', null)
@@ -1751,6 +1757,9 @@ function fetchSupabaseIncomingRoster() {
     .from('incoming_roster')
     .select('signup_id, signup_name_realm, swap_from_name_realm, class, spec, role')
     .eq('team_id', _teamCfg.supabaseTeamId)
+    // The view lists pending signups too since #1342, for the new app's
+    // Projected Roster; this page still shows only approved ones.
+    .eq('status', 'approved')
     .then(
       function (result) {
         if (result.error) {
@@ -1774,18 +1783,18 @@ function fetchSupabaseIncomingRoster() {
 
 // Guild Officer Bios are guild-wide, not per-team (fixed after #586 shipped
 // them into team_settings.config, which is scoped per team_id) -- sourced
-// from site_settings' singleton id=1 row, same as maintenance_mode.
+// from the guild's own row since #1647.
 function fetchSupabaseGuildOfficerBios() {
   if (!supabaseClient) return Promise.resolve(null);
   var query = supabaseClient
-    .from('site_settings')
-    .select('guild_officer_bios')
-    .eq('id', 1)
+    .from('guilds')
+    .select('officer_bios')
+    .eq('id', GUILD_ID)
     .maybeSingle()
     .then(
       function (result) {
         if (result.error || !result.data) return null;
-        return result.data.guild_officer_bios || [];
+        return result.data.officer_bios || [];
       },
       function () {
         return null;
@@ -1800,10 +1809,11 @@ function fetchSupabaseGuildOfficerBios() {
 }
 
 // Saves Guild Officer Bios via the set_guild_officer_bios RPC (SECURITY
-// DEFINER, is_site_admin()-gated) -- NOT saveTeamSetting(), since this isn't
-// per-team data. Mirrors saveTeamSetting()'s shape.
+// DEFINER; a site admin or the guild's edit_all_bios permission, #1647) --
+// NOT saveTeamSetting(), since this isn't per-team data. Mirrors
+// saveTeamSetting()'s shape.
 function saveGuildOfficerBios(bios) {
-  return supabaseClient.rpc('set_guild_officer_bios', { p_bios: bios }).then(function (result) {
+  return supabaseClient.rpc('set_guild_officer_bios', { p_bios: bios, p_guild_id: GUILD_ID }).then(function (result) {
     if (result.error) throw new Error(result.error.message);
     return result.data;
   });
@@ -1857,7 +1867,6 @@ function mapSupabaseRoster(rows, mplusRejections, officerNotes) {
       realm: parts.slice(1).join('-').trim(),
       isTrial: !!row.is_trial,
       isBench: !!row.is_bench,
-      isRotator: !!row.is_rotator,
       isBackupTank: !!row.is_backup_tank,
       isBackupHealer: !!row.is_backup_healer,
       nick: row.nickname || '',
@@ -1977,6 +1986,17 @@ function _esc(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+// A link someone typed into a form (#1404): an <a> only when it is a web
+// address, escaped text otherwise, so a javascript: or data: value can't
+// become something an officer clicks. label defaults to the url itself.
+function _linkOrText(url, label, attrs) {
+  var text = _esc(label == null ? url : label);
+  if (!/^https?:\/\//i.test(String(url || '').trim())) return _esc(url);
+  return (
+    '<a href="' + _esc(String(url).trim()) + '" target="_blank" rel="noopener"' + (attrs || '') + '>' + text + '</a>'
+  );
 }
 
 // Relative-age text ("3d ago", "just now") for a profile-card signal column
@@ -2274,7 +2294,7 @@ function fetchSupabaseEquippedGear() {
       var q = supabaseClient
         .from('player_equipped_gear')
         .select(
-          'id, player_id, equipment_slot, item_id, item_level, track',
+          'id, player_id, equipment_slot, wow_item_id, item_level, track',
           afterId === null ? { count: 'exact' } : undefined
         )
         .eq('team_id', _teamCfg.supabaseTeamId)
@@ -2319,7 +2339,7 @@ function mapSupabaseEquippedGear(rows) {
     if (row.player_id == null || !row.equipment_slot) return;
     if (!map[row.player_id]) map[row.player_id] = {};
     map[row.player_id][row.equipment_slot] = {
-      itemId: row.item_id,
+      itemId: row.wow_item_id,
       itemLevel: row.item_level,
       track: row.track || null
     };
@@ -2857,6 +2877,10 @@ function fetchSupabaseSettings() {
 // on the Signups tab and the order of a team's open tiers read it (#934). A
 // handful of rows, public read; a failed read leaves the select empty and
 // the toggle disabled, which is what a site with no tier shows anyway.
+// Every tier that has started, plus only the next one (#1714): an
+// expansion's seasons go in together, undated until Blizzard dates them, and
+// the rest stay hidden until the one before them starts. The next one, dated
+// or not, is first.
 function fetchSupabaseSeasons() {
   if (!supabaseClient) return Promise.resolve([]);
   // team-read-guard: one row per tier, bounded by the seasons table.
@@ -2864,14 +2888,27 @@ function fetchSupabaseSeasons() {
     supabaseClient
       .from('seasons')
       .select('code, display_name, starts_at, ends_at')
-      .order('starts_at', { ascending: false })
+      .order('starts_at', { ascending: true, nullsFirst: false })
+      .order('position', { ascending: true })
   ).then(
     function (result) {
       if (result.error) {
         console.warn('Supabase seasons query failed.', result.error.message);
         return [];
       }
-      return result.data || [];
+      // Oldest first, undated last in the order read (by position). Sorted
+      // here too, so the list never depends on the read's order.
+      var rows = (result.data || []).slice().sort(function (a, b) {
+        if (!a.starts_at || !b.starts_at) return (a.starts_at ? 0 : 1) - (b.starts_at ? 0 : 1);
+        return a.starts_at < b.starts_at ? -1 : a.starts_at > b.starts_at ? 1 : 0;
+      });
+      var today = easternToday();
+      var shown = [];
+      for (var i = 0; i < rows.length; i++) {
+        shown.push(rows[i]);
+        if (!rows[i].starts_at || rows[i].starts_at > today) break;
+      }
+      return shown.reverse();
     },
     function (err) {
       console.warn('Supabase seasons query failed.', err);
@@ -2991,7 +3028,7 @@ function applyTeamSettingsToData(data, config) {
   data.discordSignupChannelId = config.discordSignupChannelId || null;
   data.signupSheetLeadHours = config.signupSheetLeadHours || null;
   data.teamOfficerBios = config.teamOfficerBios || [];
-  // guildOfficerBios is guild-wide (site_settings, heavy-loaded in loadData()),
+  // guildOfficerBios is guild-wide (guilds, heavy-loaded in loadData()),
   // not sourced from any one team's config -- see fetchSupabaseGuildOfficerBios().
   data.wishlistStatusLabels = config.wishlistStatusLabels || {};
 }
@@ -3022,7 +3059,7 @@ function featureEnabledIn(features, key) {
  * Merges p_updates into team_settings.config for the current team and
  * returns the new config, mirroring the old jsonpRequest(...&action=set...)
  * callback pattern but via the set_team_setting RPC (#221). Restricted to
- * team_leader/site_admin by the "Team leaders write settings" RLS policy.
+ * the Team Owner/site_admin by the "Team leaders write settings" RLS policy.
  * set_team_setting logs its own generic 'team_setting_updated' audit_log
  * entry for every call by default -- pass skipAudit: true when the caller is
  * about to write its own friendlier-named entry for this same save (e.g.
@@ -3363,9 +3400,10 @@ function buildItemMaps(rows) {
       // has the Blizzard API's wow_item_id to go on, not this catalog's own
       // id -- reverse lookup so it can show a real item name for anything
       // that's also a tracked raid drop, rather than every slot falling back
-      // to "Item #<id>". Never assumed unique in general (this catalog can
-      // carry retired/PTR duplicates of the same wow_item_id), but last
-      // write wins here is fine -- any of those rows names the same item.
+      // to "Item #<id>". The catalog holds each wow_item_id at most once
+      // (items_wow_item_id_key, a partial unique index since 2026-07-11).
+      // player_equipped_gear's column is wow_item_id for the same reason
+      // (#1094).
       itemNamesByWowId[row.wow_item_id] = name;
     }
     if (row.icon) itemIcons[name] = row.icon;
@@ -3938,7 +3976,7 @@ function loadData(onCoreReady, onHeavyReady, onLootReady) {
   // Fired alongside; the heavy callback waits for it before setting raidZones.
   var raidZonesPromise = fetchSupabaseRaidZones();
   // Fired alongside; the heavy callback waits for it before setting
-  // guildOfficerBios. Guild-wide (site_settings), not per-team.
+  // guildOfficerBios. Guild-wide (guilds), not per-team.
   var guildOfficerBiosPromise = fetchSupabaseGuildOfficerBios();
   // Fired alongside; the heavy callback waits for it before setting raidEncounters.
   var raidEncountersPromise = fetchSupabaseRaidEncounters();
@@ -4486,9 +4524,7 @@ function bisDisplaySortKey(entry, itemSlots) {
 // also built specifically to be usable from either page.
 var PROFILE_WISHLIST_STATUS_LABELS = [
   { value: 'bis', label: 'BiS', color: 'var(--gold)', rgb: '214,163,68' },
-  { value: 'good', label: '2nd Choice', color: 'var(--heal)', rgb: '61,220,132' },
   { value: 'ok', label: 'Sidegrade', color: 'var(--tank)', rgb: '74,158,255' },
-  { value: 'catalyst', label: 'Catalyst Only', color: 'var(--ranged)', rgb: '191,140,255' },
   { value: 'pass', label: 'Pass', color: 'var(--melee)', rgb: '255,124,92' }
 ];
 
@@ -5672,19 +5708,7 @@ function submitMPlusExclusionForm(nameRealm, firstName) {
           ? '<p style="font-size:1.07rem;color:var(--melee);padding:0.5rem 0;">Failed to submit. Try again.</p>'
           : '<p style="font-size:1.07rem;color:var(--text-muted);padding:0.5rem 0;">Request submitted! An officer will review it shortly.</p>';
       }
-      if (!result.error) {
-        supabaseClient.functions.invoke('discord-bot-webhook', {
-          body: {
-            action: 'mplus',
-            team: TEAM_SLUG,
-            payload: {
-              nameRealm: nameRealm,
-              raiderioUrl: urlEl.value.trim(),
-              notes: notesEl ? notesEl.value.trim() : ''
-            }
-          }
-        });
-      }
+      // submit_mplus_exclusion() queues the officers' Discord post (#962).
     });
 }
 
@@ -5725,19 +5749,7 @@ function submitBiSForm(nameRealm, firstName) {
             '</p>'
           : '<p style="font-size:1.3rem;font-weight:700;color:var(--melee);padding:0.5rem 0;">Submitted -- pending officer review.</p>';
       }
-      if (!result.error) {
-        supabaseClient.functions.invoke('discord-bot-webhook', {
-          body: {
-            action: 'bis',
-            team: TEAM_SLUG,
-            payload: {
-              nameRealm: nameRealm,
-              bisLink: urlEl.value.trim(),
-              notes: notesEl ? notesEl.value.trim() : ''
-            }
-          }
-        });
-      }
+      // submit_bis_link() queues the officers' Discord post (#962).
     });
 }
 
@@ -5814,21 +5826,7 @@ function submitBisFlag(nameRealm, firstName, idSuffix) {
           ? '<p style="font-size:1.07rem;color:var(--melee);padding:0.5rem 0;">Failed to submit. Try again.</p>'
           : '<p style="font-size:1.07rem;color:var(--text-muted);padding:0.5rem 0;">Flagged for officer review.</p>';
       }
-      if (!result.error) {
-        var player = findRosterPlayerByNameRealm(nameRealm);
-        supabaseClient.functions.invoke('discord-bot-webhook', {
-          body: {
-            action: 'bis',
-            team: TEAM_SLUG,
-            payload: {
-              nameRealm: nameRealm,
-              bisLink: player ? player.bisLink : '',
-              notes: notesEl ? notesEl.value.trim() : '',
-              sameLink: true
-            }
-          }
-        });
-      }
+      // flag_bis_list_changed() queues the officers' Discord post (#962).
     });
 }
 
@@ -6213,21 +6211,9 @@ function submitSelfReceivedRequest(firstName, nameRealm, item, slot, rowId, dbSl
           // dbSlot, not the display `slot` -- selfReceivedEntryForRow() matches
           // on the raw slot, same as the server-side row this mirrors.
           DATA.selfReceived[firstName].push({ item: item, slot: dbSlot || '', source: diff + ': ' + sourceEl.value });
-        } else {
-          supabaseClient.functions.invoke('discord-bot-webhook', {
-            body: {
-              action: 'selfreceived',
-              team: TEAM_SLUG,
-              payload: {
-                player: nameRealm,
-                item: item,
-                slot: slot,
-                source: sourceEl.value,
-                notes: notesEl ? notesEl.value : ''
-              }
-            }
-          });
         }
+        // A report held for review: submit_self_received() queues the
+        // officers' Discord post (#962).
         formEl.innerHTML =
           '<p style="font-size:1.07rem;color:var(--text-muted);padding:0.5rem 0;">' +
           (autoApproved ? 'Marked as received.' : 'Request submitted -- pending officer approval.') +
@@ -6382,9 +6368,6 @@ function renderProfile(firstName, backTo, container) {
   var benchBadge = player.isBench
     ? '<span class="badge" style="background:rgba(255,255,255,0.04);color:var(--text);border:1px solid var(--border);">Bench</span>'
     : '';
-  var rotatorBadge = player.isRotator
-    ? '<span class="badge" style="background:rgba(255,255,255,0.04);color:var(--text);border:1px solid var(--border);">Rotator</span>'
-    : '';
   var backupTankBadge = player.isBackupTank ? '<span class="badge badge-backup-tank">Backup Tank</span>' : '';
   var backupHealerBadge = player.isBackupHealer ? '<span class="badge badge-backup-healer">Backup Healer</span>' : '';
 
@@ -6483,9 +6466,9 @@ function renderProfile(firstName, backTo, container) {
 
   // BiS source
   var bisStatusHTML = player.bisLink
-    ? '<div class="bis-row"><div class="bis-dot yes"></div><a class="bis-link" href="' +
-      player.bisLink +
-      '" target="_blank" rel="noopener">View BiS Source</a></div>'
+    ? '<div class="bis-row"><div class="bis-dot yes"></div>' +
+      _linkOrText(player.bisLink, 'View BiS Source', ' class="bis-link"') +
+      '</div>'
     : '<div class="bis-row"><div class="bis-dot no"></div><span class="bis-none">No BiS list submitted yet</span></div>';
 
   var bisActionHTML;
@@ -6576,7 +6559,7 @@ function renderProfile(firstName, backTo, container) {
       '</div>' +
       (player.mPlusNote
         ? '<div style="font-size:1.04rem;color:var(--text);margin-top:0.4rem;font-style:italic;">' +
-          player.mPlusNote +
+          _esc(player.mPlusNote) +
           '</div>'
         : '');
   } else if (player.mPlusRejected) {
@@ -6960,18 +6943,18 @@ function renderProfile(firstName, backTo, container) {
           ';border-color:' +
           sr_colors.bd +
           ';" title="' +
-          (selfRec.source || '') +
+          _esc(selfRec.source) +
           '">' +
           sr_letter +
           '</span>' +
-          (sr_label ? '<span style="font-size:0.9em;color:var(--text-muted);">' + sr_label + '</span>' : '') +
+          (sr_label ? '<span style="font-size:0.9em;color:var(--text-muted);">' + _esc(sr_label) + '</span>' : '') +
           '</span>' +
           (showMarkBtn ? markRecvBtn : '') +
           '</div>';
       } else {
         rows +=
           '<div style="display:flex;flex-direction:column;gap:2px;align-items:flex-end;"><span class="bis-self-received-badge">' +
-          (selfRec.source || 'Self-reported') +
+          _esc(selfRec.source || 'Self-reported') +
           '</span>' +
           (showMarkBtn ? markRecvBtn : '') +
           '</div>';
@@ -7215,20 +7198,6 @@ function renderProfile(firstName, backTo, container) {
           '</div>'
         : '') +
       '<div style="display:flex;align-items:center;gap:0.75rem;">' +
-      '<span style="font-size:1.04rem;color:var(--text-muted);min-width:3.5rem;">Rotator</span>' +
-      '<button id="rotatorToggle-' +
-      player.firstName +
-      '" class="btn ' +
-      (player.isRotator ? 'btn-gold' : 'btn-muted') +
-      '" style="font-size:1rem;padding:0.25rem 0.75rem;" onclick="togglePlayerRotator(\'' +
-      nrSafe +
-      "','" +
-      fnSafe +
-      '\')">' +
-      (player.isRotator ? 'Remove from Rotator' : 'Mark as Rotator') +
-      '</button>' +
-      '</div>' +
-      '<div style="display:flex;align-items:center;gap:0.75rem;">' +
       '<span style="font-size:1.04rem;color:var(--text-muted);min-width:3.5rem;">Backup Tank</span>' +
       '<button id="backupTankToggle-' +
       player.firstName +
@@ -7310,6 +7279,7 @@ function renderProfile(firstName, backTo, container) {
       '<option value="drama">Drama</option>' +
       '<option value="moved_guilds">Moved guilds</option>' +
       '<option value="switching_mains">Switching mains</option>' +
+      '<option value="no_signup">Did not sign up</option>' +
       '<option value="other">Other</option>' +
       '</select>' +
       '<input id="removePlayerReasonDetail-' +
@@ -7385,7 +7355,6 @@ function renderProfile(firstName, backTo, container) {
     '</span>' +
     trialBadge +
     benchBadge +
-    rotatorBadge +
     backupTankBadge +
     backupHealerBadge +
     classLine +
@@ -7499,7 +7468,7 @@ function renderProfile(firstName, backTo, container) {
 
   var bisTabIntroHTML =
     backTo !== 'officer'
-      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Good, OK, Catalyst Only, or Pass.</p>'
+      ? '<p style="color:var(--text-muted);font-size:1.02rem;margin:0;padding:0.75rem 1.25rem 0;">This is your Best-in-Slot list -- one target item per slot. The link you provide here is the source of truth for what you\'re considering BiS, and each slot is filled by the item you tag as BiS on your Wishlist tab, where you can also mark items Sidegrade or Pass.</p>'
       : '';
 
   var bisSectionHTML = featureEnabled('bis')
@@ -7982,12 +7951,11 @@ function addAttendanceNight(firstName) {
   // (same resolution, no behavior change) -- needed for the chained
   // .then().then().catch() below, since PromiseLike itself has no .catch().
   Promise.resolve(
-    supabaseClient
-      .from('attendance')
-      .upsert(
-        { team_id: _teamCfg.supabaseTeamId, player_id: player.id, raid_date: date, status: status },
-        { onConflict: 'team_id,player_id,raid_date' }
-      )
+    supabaseClient.from('attendance').upsert(
+      // source 'Officer' (#1845): a sync never overwrites it, the same as the grid.
+      { team_id: _teamCfg.supabaseTeamId, player_id: player.id, raid_date: date, status: status, source: 'Officer' },
+      { onConflict: 'team_id,player_id,raid_date' }
+    )
   )
     .then(function (result) {
       if (result.error) throw new Error(result.error.message);
@@ -8073,12 +8041,11 @@ function saveAttendanceFromCard(selectEl) {
   // (same resolution, no behavior change) -- needed for the chained
   // .then().then().catch() below, since PromiseLike itself has no .catch().
   Promise.resolve(
-    supabaseClient
-      .from('attendance')
-      .upsert(
-        { team_id: _teamCfg.supabaseTeamId, player_id: player.id, raid_date: date, status: status },
-        { onConflict: 'team_id,player_id,raid_date' }
-      )
+    supabaseClient.from('attendance').upsert(
+      // source 'Officer' (#1845): a sync never overwrites it, the same as the grid.
+      { team_id: _teamCfg.supabaseTeamId, player_id: player.id, raid_date: date, status: status, source: 'Officer' },
+      { onConflict: 'team_id,player_id,raid_date' }
+    )
   )
     .then(function (result) {
       if (result.error) throw new Error(result.error.message);

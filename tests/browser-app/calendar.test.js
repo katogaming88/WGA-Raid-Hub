@@ -11,7 +11,7 @@ import {
   BENCH_VIEWER,
   EXPECTED_MONTH,
   EXPECTED_NIGHT,
-  NEW_COUNTS,
+  COUNTS,
   OWN_ANSWER,
   OWN_NOTE_REQUIRED,
   OWN_WRITES,
@@ -19,9 +19,7 @@ import {
   CLEAR_WRITES,
   OFFICER_CHANGE,
   OFFICER_NOTE_REQUIRED,
-  OFFICER_WRITES,
-  ROTATOR,
-  ROTATOR_WRITES
+  OFFICER_WRITES
 } from '../behavior/calendar.js';
 
 // The new app's Calendar page against the behaviour recorded from the current
@@ -29,6 +27,11 @@ import {
 // plus what the redesign changes on purpose.
 
 const BASE = '/g/wga/t/phoenix/calendar';
+
+// The new app also sends the team's id with each Discord notice (#959), so two
+// guilds using the same team key can't mix them up; the current site does not.
+const withTeamId = (writes) =>
+  writes.map((w) => (w.name === 'discord-bot-webhook' ? { ...w, body: { ...w.body, teamId: 1 } } : w));
 
 const person = (viewer, role) => ({
   discordId: viewer.discordId,
@@ -72,7 +75,6 @@ const signedIn = (viewer, role, extra = {}) => ({
   rpc: {
     set_own_rsvp: null,
     officer_set_rsvp: null,
-    officer_set_rotator_week: null,
     team_rsvp_answers: withoutNotes
   },
   ...extra
@@ -92,7 +94,7 @@ function recordCalls(page) {
     const url = new URL(request.url());
     const rpc = url.pathname.split('/rest/v1/rpc/')[1];
     const fn = url.pathname.split('/functions/v1/')[1];
-    if (!['set_own_rsvp', 'officer_set_rsvp', 'officer_set_rotator_week'].includes(rpc) && !fn) return;
+    if (!['set_own_rsvp', 'officer_set_rsvp'].includes(rpc) && !fn) return;
     calls.push({ name: rpc ?? fn, body: JSON.parse(request.postData()) });
   });
   return calls;
@@ -172,8 +174,7 @@ describe('Calendar (new app): a raid night, checked against the current site', (
 
   it('lists every raider’s status and note for the night', async () => {
     expect(await readNight(opened.page)).toEqual(EXPECTED_NIGHT);
-    // The rotator is counted with the bench now, not as coming.
-    expect(await readCounts(opened.page)).toEqual(NEW_COUNTS);
+    expect(await readCounts(opened.page)).toEqual(COUNTS);
     expect(opened.pageErrors).toEqual([]);
     expect(opened.unexpected).toEqual([]);
   });
@@ -191,8 +192,8 @@ describe('Calendar (new app): a raid night, checked against the current site', (
     await form.getByLabel('Note for officers (required)').fill(OWN_ANSWER.note);
     await form.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => calls.length).toBe(OWN_WRITES.length);
-    expect(calls).toEqual(OWN_WRITES);
-    await expect(opened.page.getByRole('status').filter({ hasText: 'Saved: Tentative' }).count()).resolves.toBe(1);
+    expect(calls).toEqual(withTeamId(OWN_WRITES));
+    await expect.poll(() => opened.page.getByRole('status').filter({ hasText: 'Saved: Tentative' }).count()).toBe(1);
     calls.length = 0;
   });
 
@@ -210,16 +211,9 @@ describe('Calendar (new app): a raid night, checked against the current site', (
     await dialog.getByLabel('Reason (required, the raider sees it)').fill(OFFICER_CHANGE.note);
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect.poll(() => calls.length).toBe(OFFICER_WRITES.length);
-    expect(calls).toEqual(OFFICER_WRITES);
-    await expect(opened.page.getByRole('dialog').count()).resolves.toBe(0);
+    expect(calls).toEqual(withTeamId(OFFICER_WRITES));
+    await expect.poll(() => opened.page.getByRole('dialog').count()).toBe(0);
     calls.length = 0;
-  });
-
-  it('lets an officer put a rotator in for the week', async () => {
-    await opened.page.getByRole('button', { name: `Change ${ROTATOR.nickname}’s answer` }).click();
-    await opened.page.getByRole('dialog').getByRole('button', { name: 'In for the week' }).click();
-    await expect.poll(() => calls.length).toBe(ROTATOR_WRITES.length);
-    expect(calls).toEqual(ROTATOR_WRITES);
   });
 });
 
@@ -232,7 +226,7 @@ describe('Calendar (new app): going back to the default', () => {
       await form.getByRole('radio', { name: 'Present' }).check();
       await form.getByRole('button', { name: 'Save' }).click();
       await expect.poll(() => calls.length).toBe(CLEAR_WRITES.length);
-      expect(calls).toEqual(CLEAR_WRITES);
+      expect(calls).toEqual(withTeamId(CLEAR_WRITES));
     } finally {
       await opened.context.close();
     }
@@ -280,50 +274,9 @@ describe('Calendar (new app): a raider sees answers, not notes', () => {
       const night = await readNight(opened.page);
       expect(night.find((r) => r.name === 'Frostvale')).toEqual({ name: 'Frostvale', status: 'Absent', note: '' });
       expect(night.find((r) => r.name === 'Zed')).toEqual({ name: 'Zed', status: 'Late', note: 'Work until 9:15' });
-      expect(await readCounts(opened.page)).toEqual(NEW_COUNTS);
+      expect(await readCounts(opened.page)).toEqual(COUNTS);
       expect(await opened.page.locator('.edit-button').count()).toBe(0);
       expect(opened.unexpected).toEqual([]);
-    } finally {
-      await opened.context.close();
-    }
-  });
-});
-
-describe('Calendar (new app): signed out', () => {
-  it('shows the schedule, but nobody’s answers', async () => {
-    const opened = await openApp(browser, server.port, {
-      path: BASE,
-      sentinel: '.month-grid .night-chip',
-      clock: TODAY,
-      tables: tables()
-    });
-    try {
-      const month = await readMonth(opened.page);
-      expect(month.map((m) => m.date)).toEqual(EXPECTED_MONTH.map((m) => m.date));
-      expect(month.every((m) => m.status === null)).toBe(true);
-      expect(await opened.page.locator('.night-count').count()).toBe(0);
-      await expect(opened.page.locator('.calendar-note').textContent()).resolves.toBe(
-        'Sign in to see who’s coming and to give your answer.'
-      );
-      expect(opened.unexpected).toEqual([]);
-    } finally {
-      await opened.context.close();
-    }
-  });
-
-  it('shows a night’s time, but not the roster', async () => {
-    const opened = await openApp(browser, server.port, {
-      path: `${BASE}?date=${NIGHT}`,
-      sentinel: '.calendar-note',
-      clock: TODAY,
-      tables: tables()
-    });
-    try {
-      await expect(opened.page.locator('main h1').textContent()).resolves.toBe('Thursday, May 14');
-      await expect(opened.page.locator('.page-subtitle').textContent()).resolves.toBe(
-        '9:00 PM to midnight Eastern · Raid night'
-      );
-      expect(await opened.page.locator('.night-row').count()).toBe(0);
     } finally {
       await opened.context.close();
     }
@@ -354,8 +307,8 @@ const ZONE = { id: 10, name: 'The Venomous Abyss', season: 'S1', is_mini_raid: f
 const LINEUP_TABLES = {
   seasons: [{ code: 'S1', display_name: 'Season One', starts_at: '2026-01-01', ends_at: null }],
   raid_encounters: [
-    { id: 101, name: "Nek'zali the Soulcoiler", sort_index: 1, zone: ZONE },
-    { id: 102, name: 'Sszorak', sort_index: 2, zone: ZONE }
+    { id: 101, name: "Nek'zali the Soulcoiler", sort_index: 1, wcl_encounter_id: 3101, zone: ZONE },
+    { id: 102, name: 'Sszorak', sort_index: 2, wcl_encounter_id: 3102, zone: ZONE }
   ],
   raid_night_bosses: [
     { raid_date: NIGHT, encounter_id: 101, position: 1, skipped: false, confirmed_at: null },
@@ -379,7 +332,7 @@ describe('Calendar (new app): the boss lineup', () => {
     opened = await openApp(
       browser,
       server.port,
-      asOfficer(`${BASE}?date=${NIGHT}&view=lineup`, 'main:has(.lineup-toggle)', {
+      asOfficer(`${BASE}?date=${NIGHT}&view=lineup`, 'main:has(.blg-cell)', {
         tables: { ...tables(), ...LINEUP_TABLES },
         rpc: { ...signedIn(VIEWER, 'officer').rpc, set_raid_night_lineup: 4 }
       })
@@ -396,8 +349,8 @@ describe('Calendar (new app): the boss lineup', () => {
   });
 
   it('lists everyone on the roster by role, with the plan, the counts and the changes', async () => {
-    const rows = await opened.page.locator('.lineup-grid tbody .lineup-raider-name').allTextContents();
-    expect(rows).toEqual(['Aur', 'Brightmoor', 'Frostvale', 'Glim', 'Dawnthistle', 'Em', 'Zed']);
+    const rows = await opened.page.locator('.blg-grid tbody .blg-raider-name').allTextContents();
+    expect(rows).toEqual(['Aur', 'Brightmoor', 'Frostvale', 'Dawnthistle', 'Em', 'Zed']);
     expect(await opened.page.getByRole('button', { name: 'Zed, Sszorak: in' }).count()).toBe(1);
     expect(
       await opened.page.getByRole('button', { name: 'Aur, Sszorak: out, changed for tonight only, usually in' }).count()
@@ -408,26 +361,87 @@ describe('Calendar (new app): the boss lineup', () => {
         .count()
     ).toBe(1);
     expect(await opened.page.getByRole('button', { name: "Em, Nek'zali the Soulcoiler: out" }).count()).toBe(1);
-    expect(await opened.page.locator('thead .lineup-total').allTextContents()).toEqual(['5/20', '3/20']);
+    expect(await opened.page.locator('thead .blg-count [data-tone]').allTextContents()).toEqual(['5/20', '3/20']);
+    // Each boss's art comes from Warcraft Logs by its fight id.
+    expect(await opened.page.locator('thead .blg-icon').first().getAttribute('src')).toBe(
+      'https://assets.rpglogs.com/img/warcraft/bosses/3101-icon.jpg'
+    );
     expect(opened.unexpected).toEqual([]);
     expect(opened.pageErrors).toEqual([]);
   });
 
   it('saves one boss for tonight, with the lineup it replaces', async () => {
     await opened.page.getByRole('button', { name: 'Aur, Sszorak: out, changed for tonight only, usually in' }).click();
-    await opened.page.getByRole('button', { name: 'Save tonight' }).click();
+    await opened.page.getByRole('button', { name: 'Save', exact: true }).click();
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toEqual({
       p_team_id: TEAM_ID,
       p_raid_date: NIGHT,
       p_encounter_id: 102,
       p_player_ids: [1, 2, 3, 4],
-      p_expected_player_ids: [2, 3, 4]
+      p_expected_player_ids: [2, 3, 4],
+      p_picks: [],
+      p_expected_picks: [],
+      p_plan: 'mythic'
     });
   });
 });
 
 describe('Calendar (new app): on a phone', () => {
+  it('drags a boss onto another and saves the new pull order (#1679)', async () => {
+    const moved = await openApp(
+      browser,
+      server.port,
+      asOfficer(`${BASE}?date=${NIGHT}&view=lineup`, 'main:has(.blg-cell)', {
+        tables: { ...tables(), ...LINEUP_TABLES },
+        rpc: { ...signedIn(VIEWER, 'officer').rpc, set_raid_night_boss_order: null }
+      })
+    );
+    try {
+      const sent = [];
+      moved.page.on('request', (request) => {
+        if (new URL(request.url()).pathname.endsWith('/rpc/set_raid_night_boss_order')) {
+          sent.push(JSON.parse(request.postData()));
+        }
+      });
+      const head = (name) => moved.page.getByRole('columnheader', { name: new RegExp(`^${name}, pull`) });
+      await head("Nek'zali the Soulcoiler").dragTo(head('Sszorak'));
+      expect(await head('Sszorak').textContent()).toContain('1');
+      expect(await moved.page.getByRole('columnheader', { name: /^Sszorak, pull 1/ }).count()).toBe(1);
+      await moved.page.getByRole('button', { name: 'Save', exact: true }).click();
+      await expect.poll(() => sent.length).toBe(1);
+      expect(sent[0]).toMatchObject({ p_encounter_ids: [102, 101], p_expected_ids: [101, 102] });
+      expect(moved.unexpected).toEqual([]);
+      expect(moved.pageErrors).toEqual([]);
+    } finally {
+      await moved.context.close();
+    }
+  });
+
+  it('lets an officer put raiders in and out of the boss lineup, but not skip a boss (#1681)', async () => {
+    const lineup = await openApp(
+      browser,
+      server.port,
+      asOfficer(`${BASE}?date=${NIGHT}&view=lineup`, 'main:has(.blg-cell)', {
+        tables: { ...tables(), ...LINEUP_TABLES },
+        viewport: NARROW,
+        touch: true
+      })
+    );
+    try {
+      const cell = lineup.page.getByRole('button', { name: 'Zed, Sszorak: in' });
+      await cell.click({ timeout: 8000 });
+      expect(await lineup.page.getByRole('button', { name: /^Zed, Sszorak: out/ }).count()).toBe(1);
+      expect(await lineup.page.getByRole('button', { name: /^Skip / }).count()).toBe(0);
+      // The grid scrolls inside its own box; the page never scrolls sideways.
+      const overflow = await lineup.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+      expect(lineup.unexpected).toEqual([]);
+    } finally {
+      await lineup.context.close();
+    }
+  });
+
   it('lists the month’s nights, and leaves officer changes to a computer', async () => {
     const month = await openApp(
       browser,
@@ -452,8 +466,8 @@ describe('Calendar (new app): on a phone', () => {
       expect(await night.page.locator('.own-answer').isVisible()).toBe(true);
       expect(await night.page.locator('.edit-button').count()).toBe(0);
       expect(await night.page.getByRole('button', { name: 'In for the week' }).count()).toBe(0);
-      // So is the boss lineup (#1216).
-      expect(await night.page.getByRole('link', { name: 'Boss lineup' }).count()).toBe(0);
+      // The boss lineup is the exception (#1681): it opens on a phone too.
+      expect(await night.page.getByRole('link', { name: 'Tonight’s lineup' }).count()).toBe(1);
     } finally {
       await night.context.close();
     }

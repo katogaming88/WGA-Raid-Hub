@@ -3,11 +3,16 @@
 // the current site's (js/tabs/tab-priority.js), recorded per function.
 
 import type { CountedLoot } from '../settings/lootResponses';
-import type { CatalogItem, ZoneRow } from '../profile/lootPriority';
+import {
+  itemLinkData,
+  secondaryLabel,
+  type CatalogItem,
+  type ItemLinkData,
+  type ZoneRow
+} from '../profile/lootPriority';
 import { inSeasonZone } from '../profile/wishlist';
 import { timeAgoLabel } from '../profile/profile';
 import { firstName, type PlayerRow } from '../roster/roster';
-import type { Raid } from '../settings/settings';
 
 export type Track = 'Hero' | 'Myth';
 export const TRACK_LABEL: Record<Track, string> = { Hero: 'Heroic', Myth: 'Mythic' };
@@ -32,8 +37,32 @@ export type TeamLootRow = {
 export type BossRow = { item_id: number; boss: string };
 // A receipt an officer approved (Mark Received): it counts as having the item.
 export type ReceivedRow = { player_id: number | null; self_item_id: number | null; track: string | null };
+// As read, with whether it is the 9/6 copy of an item that drops at 9/6.
+export type ReceiptRow = ReceivedRow & { myth_top: boolean; items: { drops_myth_top: boolean } | null };
+
+// On an item a Mythic kill drops at 9/6, a regular Mythic copy counts as
+// Heroic, as generate_priority_order() reads it (#2086).
+export const receivedAs = (rows: ReceiptRow[]): ReceivedRow[] =>
+  rows.map(({ myth_top, items, ...r }) =>
+    r.track === 'Myth' && items?.drops_myth_top && !myth_top ? { ...r, track: 'Hero' } : r
+  );
+
+// A Mythic bonus roll on such an item counts whatever the team's button list:
+// from a Mythic kill that night it is the 9/6 copy (#2098), otherwise the
+// regular copy, a Heroic receipt (#2086). `from_mythic_kill` is the database's
+// from_mythic_kill(), read as a column.
+export type LootRead = TeamLootRow & {
+  items: { drops_myth_top: boolean } | null;
+  from_mythic_kill?: boolean | null;
+};
+export const bonusRollsAs = (rows: LootRead[]): ReceivedRow[] =>
+  rows
+    .filter((r) => r.track === 'Myth' && r.items?.drops_myth_top && r.response?.trim().toLowerCase() === 'bonus loot')
+    .map((r) => ({ player_id: r.player_id, self_item_id: r.item_id, track: r.from_mythic_kill ? 'Myth' : 'Hero' }));
 export type TierPieceRow = {
   class: string;
+  // The token that becomes this piece for the class (#1443: a token's sim gain is its piece's).
+  token_item_id?: number;
   resolved_item_id: number;
   resolved: { wow_item_id: number | null; slot: string } | null;
 };
@@ -56,24 +85,42 @@ const norm = (s: string) =>
     .toLowerCase()
     .trim();
 
-// The current site's slot groups (getItemGroup()), in its order.
-const ARMOR_SLOTS = ['Head', 'Shoulder', 'Chest', 'Hands', 'Legs', 'Back', 'Wrist', 'Waist', 'Feet'];
-const WEAPON_SLOTS = new Set(['One-Hand', 'Two-Hand', 'Ranged', 'Off Hand', 'Held In Off-hand']);
-const JEWELRY_SLOTS = new Set(['Neck', 'Finger']);
-const SECTION_ORDER = ['Trinkets', ...ARMOR_SLOTS, 'Weapons', 'Jewelry', 'Other'];
+// The slot tabs, in the in-game character sheet's order (Kat, 2026-10-23),
+// Head first. A tier token's catalog slot is the piece it gives, so tokens
+// sort with that piece; a curio, which gives any, goes under Other.
+export const SLOT_TABS = [
+  'Head',
+  'Neck',
+  'Shoulder',
+  'Back',
+  'Chest',
+  'Wrist',
+  'Hands',
+  'Waist',
+  'Legs',
+  'Feet',
+  'Finger',
+  'Trinket',
+  'Weapon',
+  'Off Hand',
+  'Other'
+];
+const WEAPONS = new Set(['One-Hand', 'Two-Hand', 'Ranged']);
 
-function sectionOf(slot: string): string {
-  if (slot === 'Trinket') return 'Trinkets';
-  if (ARMOR_SLOTS.includes(slot)) return slot;
-  if (WEAPON_SLOTS.has(slot)) return 'Weapons';
-  if (JEWELRY_SLOTS.has(slot)) return 'Jewelry';
-  return 'Other';
+export function slotTab(slot: string): string {
+  if (WEAPONS.has(slot)) return 'Weapon';
+  if (slot === 'Held In Off-hand') return 'Off Hand';
+  return SLOT_TABS.includes(slot) ? slot : 'Other';
 }
 
 export type PriorityItem = {
   itemId: number;
   name: string;
+  // The Wowhead link and icon; null without a Wowhead id.
+  link: ItemLinkData | null;
   slot: string;
+  // "Crit, Haste"; '' for an item that rolls none.
+  stats: string;
   boss: string | null;
   // Player ids, rank 1 first. Empty for an item saved with nobody on it.
   ranked: number[];
@@ -106,7 +153,9 @@ export function priorityItems(
     items.push({
       itemId: id,
       name: item.name,
+      link: itemLinkData(item),
       slot: item.slot,
+      stats: secondaryLabel(item.secondary_stats),
       boss: bossOf.get(id) ?? null,
       ranked: (ranked.get(id) ?? []).sort((a, b) => a.rank - b.rank).map((r) => r.player_id)
     });
@@ -124,18 +173,18 @@ export function sections(items: PriorityItem[], filters: Filters): Section[] {
       (!filters.boss || i.boss === filters.boss) &&
       (!filters.hideEmpty || i.ranked.length > 0)
   );
-  return SECTION_ORDER.map((label) => ({
+  return SLOT_TABS.map((label) => ({
     label,
-    items: shown.filter((i) => sectionOf(i.slot) === label).sort((a, b) => a.name.localeCompare(b.name))
+    items: shown.filter((i) => slotTab(i.slot) === label).sort((a, b) => a.name.localeCompare(b.name))
   })).filter((s) => s.items.length > 0);
 }
 
-// The bosses the items drop from, in kill order (the Raid progression
-// setting), then any it does not list alphabetically.
-export function bossOptions(items: PriorityItem[], raids: Raid[]): string[] {
+// The bosses the items drop from, in kill order (the season's raids, #1531),
+// then any it does not list alphabetically.
+export function bossOptions(items: PriorityItem[], raids: { bosses: { name: string }[] }[]): string[] {
   const killOrder = new Map<string, number>();
   for (const raid of raids) {
-    for (const boss of raid.bosses ?? []) {
+    for (const boss of raid.bosses) {
       if (boss.name && !killOrder.has(boss.name)) killOrder.set(boss.name, killOrder.size);
     }
   }
@@ -325,7 +374,9 @@ export function contestedItems(
       item: {
         itemId: item.id,
         name: item.name,
+        link: itemLinkData(item),
         slot: item.slot,
+        stats: secondaryLabel(item.secondary_stats),
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
       },
@@ -444,7 +495,9 @@ export function itemFor(
   return {
     itemId,
     name: item.name,
+    link: itemLinkData(item),
     slot: item.slot,
+    stats: secondaryLabel(item.secondary_stats),
     boss: data.bosses.find((b) => b.item_id === itemId)?.boss ?? null,
     ranked: []
   };
@@ -481,7 +534,9 @@ export function unmanagedItems(
       item: {
         itemId: item.id,
         name: item.name,
+        link: itemLinkData(item),
         slot: item.slot,
+        stats: secondaryLabel(item.secondary_stats),
         boss: data.bosses.find((b) => b.item_id === item.id)?.boss ?? null,
         ranked: []
       },
@@ -508,22 +563,36 @@ export function owned(playerId: number, itemId: number, data: PriorityData): Own
 export const blocked = (o: Owned, track: Track) => o.mythic || (track === 'Hero' && o.heroic);
 
 // Raiders who marked the item BiS, 2nd Choice or Sidegrade and are not ranked
-// yet, or with `wholeRoster` everyone on the roster. Alphabetical.
+// yet, or with `wholeRoster` everyone on the roster. Alphabetical, or with the
+// team's sims (#1443 part 2) BiS first, then 2nd Choice, Sidegrade and
+// unmarked, each biggest gain first; an old sim or none sorts last.
 const POOL_MARKS = new Set(['bis', 'good', 'ok']);
+const POOL_ORDER = ['bis', 'good', 'ok'];
 
 export function poolFor(
   itemId: number,
   ranked: number[],
   data: PriorityData,
   players: PlayerRow[],
-  wholeRoster: boolean
+  wholeRoster: boolean,
+  gain?: (playerId: number) => number
 ): PlayerRow[] {
   const marked = new Set(
     data.prefs.filter((p) => p.item_id === itemId && POOL_MARKS.has(p.status)).map((p) => p.player_id)
   );
+  const markRank = (playerId: number) => {
+    const marks = data.prefs.filter((p) => p.player_id === playerId && p.item_id === itemId).map((p) => p.status);
+    const best = POOL_ORDER.findIndex((m) => marks.includes(m));
+    return best < 0 ? POOL_ORDER.length : best;
+  };
+  const byGain = (a: PlayerRow, b: PlayerRow) => {
+    if (!gain) return 0;
+    const [ga, gb] = [gain(a.id), gain(b.id)];
+    return markRank(a.id) - markRank(b.id) || (ga === gb ? 0 : gb > ga ? 1 : -1);
+  };
   return players
     .filter((p) => !ranked.includes(p.id) && (wholeRoster || marked.has(p.id)))
-    .sort((a, b) => a.name_realm.localeCompare(b.name_realm));
+    .sort((a, b) => byGain(a, b) || a.name_realm.localeCompare(b.name_realm));
 }
 
 export type Suggested = { player_id: number; weighted_total: number | null; status_label: string | null };
@@ -597,9 +666,8 @@ export const move = (order: number[], from: number, to: number): number[] => {
   return next;
 };
 
-// Scores read out of 100 (Kat, 2026-10-18); they are stored out of 10 until
-// cutover (#1554).
-export const outOf100 = (score: number | null | undefined) => (score == null ? null : Math.round(score * 10));
+// Scores are stored and read out of 100 (Kat, 2026-10-18; #1554).
+export const outOf100 = (score: number | null | undefined) => (score == null ? null : Math.round(score));
 
 // -- Part 4: Sidegrade and notes ------------------------------------------
 
@@ -628,7 +696,13 @@ export type WishlistNote = {
   mark: string;
   note: string;
 };
-export type NotesForItem = { itemId: number; name: string; slot: string; notes: WishlistNote[] };
+export type NotesForItem = {
+  itemId: number;
+  name: string;
+  link: ItemLinkData | null;
+  slot: string;
+  notes: WishlistNote[];
+};
 
 // Raiders' notes on the items they marked (the current site's Notes tab), by
 // item A to Z. Raiders who left the roster and M+ or crafted stand-ins are
@@ -642,7 +716,13 @@ export function wishlistNotes(data: PriorityData, catalog: CatalogItem[], player
     const player = roster.get(pref.player_id);
     const item = byId.get(pref.item_id);
     if (!text || pref.id === undefined || !player || !item || item.is_placeholder) continue;
-    const entry = byItem.get(item.id) ?? { itemId: item.id, name: item.name, slot: item.slot, notes: [] };
+    const entry = byItem.get(item.id) ?? {
+      itemId: item.id,
+      name: item.name,
+      link: itemLinkData(item),
+      slot: item.slot,
+      notes: []
+    };
     byItem.set(item.id, entry);
     const same = entry.notes.find((n) => n.playerId === player.id && n.note === text);
     if (same) {
@@ -665,7 +745,7 @@ export function wishlistNotes(data: PriorityData, catalog: CatalogItem[], player
 // -- Part 5: Scoring --------------------------------------------------------
 
 // Warcraft Logs performance per raider (the current site's Scoring tab).
-// Stored out of 10 until cutover (#1554), shown out of 100.
+// Stored and shown out of 100 (#1554).
 export type PerfRole = 'dps' | 'healer' | 'tank';
 export type PerfScore = {
   playerId: number;
@@ -724,16 +804,16 @@ export function sortScores(scores: PerfScore[]): PerfScore[] {
 export function pending(score: PerfScore, saved: ReadonlyMap<number, number | null>): boolean {
   if (!scored(score) || score.recent === null) return false;
   const was = saved.get(score.playerId);
-  return was == null || Math.round(was * 100) !== Math.round(score.recent * 100);
+  return was == null || Math.round(was * 10) !== Math.round(score.recent * 10);
 }
 
-// A score typed out of 100, stored out of 10 to two places; null when it is
-// not a number from 0 to 100.
+// A score typed out of 100, stored to one decimal; null when it is not a
+// number from 0 to 100.
 export function parseOutOf100(text: string): number | null {
   const n = Number(text.trim());
   if (!text.trim() || !Number.isFinite(n) || n < 0 || n > 100) return null;
-  return Math.round(n * 10) / 100;
+  return Math.round(n * 10) / 10;
 }
 
 // Out of 100, one decimal, so nothing stored is hidden.
-export const showOutOf100 = (score: number | null) => (score === null ? '--' : (score * 10).toFixed(1));
+export const showOutOf100 = (score: number | null) => (score === null ? '--' : score.toFixed(1));

@@ -7,7 +7,7 @@ import type { ProfilePlayer } from '../profile/useProfile';
 import { useOpenAltsPicker } from './AltsPicker';
 import { CharacterIcon } from './CharacterIcon';
 import { MainSwapDialog } from './MainSwapDialog';
-import { altsOf, type SavedCharacter } from './characters';
+import { altsOf, isForever, type AnySavedCharacter } from './characters';
 import { altAsk, type MySwaps, type SwapRequest } from './mainSwap';
 import { useCancelMainSwap, useMyMainSwaps } from './useMainSwaps';
 import { usePersonCharacters, usePersonOfPlayer } from './useCharacters';
@@ -40,7 +40,7 @@ export function CharactersCard({
         </h2>
         {own && openPicker && !touch && (
           <button type="button" className="button" onClick={openPicker}>
-            Choose alts
+            Import characters
           </button>
         )}
       </div>
@@ -63,7 +63,7 @@ export function CharactersCard({
       <DataState query={person} label="alts">
         {(personId) => (personId === null ? null : <Alts personId={personId} player={player} own={own} />)}
       </DataState>
-      {own && touch && <p className="text-muted card-note">Choosing alts works on a computer.</p>}
+      {own && touch && <p className="text-muted card-note">Importing characters works on a computer.</p>}
       <p className="characters-privacy">
         <svg className="characters-lock" viewBox="0 0 12 12" aria-hidden="true">
           <rect x="2" y="5.5" width="8" height="5.5" rx="1" fill="none" stroke="currentColor" />
@@ -90,7 +90,7 @@ function Alts({ personId, player, own }: { personId: number; player: ProfilePlay
         if (!alts.length) {
           return (
             <p className="text-muted card-note characters-empty">
-              {own && !touch ? 'No alts listed yet. Choose alts to add your other characters.' : 'No alts listed.'}
+              {own && !touch ? 'No alts listed yet. Import characters to add your others.' : 'No alts listed.'}
             </p>
           );
         }
@@ -114,23 +114,34 @@ function AltRow({
   own,
   mine
 }: {
-  alt: SavedCharacter;
+  alt: AnySavedCharacter;
   player: ProfilePlayer;
   own: boolean;
   mine: MySwaps;
 }) {
   const [asking, setAsking] = useState(false);
-  const ask = own ? altAsk(mine.pending, `${alt.name}-${alt.realm}`, mine.declined) : null;
+  // A Forever character is never on a retail roster, so it is not offered as a main (#2000).
+  const forever = isForever(alt);
+  const ask = own && !forever ? altAsk(mine.pending, `${alt.name}-${alt.realm}`, mine.declined) : null;
   return (
     <li className={own ? 'character-row character-row-own' : 'character-row'}>
       <CharacterIcon className={alt.class_name} spec={alt.spec_name} />
       <span className="character-text">
         <span className="character-name" style={{ color: alt.class_name ? classColor(alt.class_name) : undefined }}>
-          {alt.name}
+          {forever ? `${alt.name} ${alt.surname}` : alt.name}
         </span>
         <span className="character-sub">
-          {alt.realm}
-          {alt.spec_name && ` · ${alt.spec_name}`}
+          {forever ? (
+            <>
+              <span className="character-forever">WoW: Forever</span>
+              {alt.ruleset && ` · ${alt.ruleset}`}
+            </>
+          ) : (
+            <>
+              {alt.realm}
+              {alt.spec_name && ` · ${alt.spec_name}`}
+            </>
+          )}
         </span>
       </span>
       <span
@@ -142,7 +153,16 @@ function AltRow({
       >
         {ask?.kind === 'waiting' ? 'Waiting' : ask?.kind === 'declined' ? 'Declined' : 'Alt'}
       </span>
-      <span className="num character-level">{alt.item_level ?? '–'}</span>
+      <span className="num character-level">
+        {forever ? (
+          <>
+            <span className="visually-hidden">Level </span>
+            {alt.level ?? '–'}
+          </>
+        ) : (
+          (alt.item_level ?? '–')
+        )}
+      </span>
       {ask?.kind === 'ask' && (
         <button type="button" className="button button-small character-ask" onClick={() => setAsking(true)}>
           Ask to raid on this one
@@ -155,7 +175,9 @@ function AltRow({
           {ask.note && <p>Officer’s note: {ask.note}</p>}
         </div>
       )}
-      {asking && <MainSwapDialog alt={alt} fromNameRealm={player.name_realm} onClose={() => setAsking(false)} />}
+      {asking && !forever && (
+        <MainSwapDialog alt={alt} fromNameRealm={player.name_realm} onClose={() => setAsking(false)} />
+      )}
     </li>
   );
 }

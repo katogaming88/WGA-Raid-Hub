@@ -1,13 +1,16 @@
+import { withSeasons } from './useProfile';
 import { describe, expect, it } from 'vitest';
 import type { CatalogItem } from './lootPriority';
 import type { SeasonWindow } from './profile';
 import {
   editorSeason,
   editorSlots,
+  inSeasonZone,
   ownWishlistSeason,
   picksInSeason,
   planMark,
   wishlistCandidates,
+  wishlistProgress,
   wishlistSummary,
   type EditorInput,
   type Pick,
@@ -74,6 +77,20 @@ const names = (slots: ReturnType<typeof editorSlots>, slot: string) =>
 // The season an officer pinned (Season View, a code since #933) or the team's
 // own. One value does both jobs since #936: it scopes the raid items by zone
 // and it stamps the row.
+describe('inSeasonZone', () => {
+  const zones = [
+    { wcl_zone_id: 46, season: 'MID1' },
+    { wcl_zone_id: 53, season: 'MID2' }
+  ];
+  it("counts a raid item only in its raid's season", () => {
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID2', zones)).toBe(true);
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID1', zones)).toBe(false);
+  });
+  it('lists no raid items for a season with no raids yet', () => {
+    expect(inSeasonZone(item(1, 'Helm', 'Head'), 'MID3', zones)).toBe(false);
+  });
+});
+
 describe('editorSeason', () => {
   const team = { name: 'Midnight Season 1', code: 'MID1', start: null, end: null };
 
@@ -145,6 +162,17 @@ describe('ownWishlistSeason', () => {
 });
 
 describe('editorSlots', () => {
+  it('carries the secondary stats an item rolls, and nothing for one with none', () => {
+    const base = input([]);
+    const catalog = base.catalog.map((i) =>
+      i.name === 'Int Trinket' ? i : { ...i, secondary_stats: ['MASTERY_RATING', 'VERSATILITY'] }
+    );
+    const slots = editorSlots({ ...base, catalog, wearer: { className: null, spec: null, role: null } });
+    const stats = (name: string) => slots.flatMap((s) => s.items).find((i) => i.name === name)?.stats;
+    expect(stats('Axe')).toBe('Mastery, Vers');
+    expect(stats('Int Trinket')).toBe('');
+  });
+
   it('offers this season’s raid items the wearer can use', () => {
     const slots = editorSlots(input([]));
     expect(names(slots, 'Head')).toEqual(['Plate Helm']);
@@ -432,5 +460,74 @@ describe('wishlistSummary counts one season', () => {
 
   it('does not count the same pick stamped with another season', () => {
     expect(wishlistSummary([pick(1, 'bis', null, { season: 'MID1' })], catalog, zones, season.code).bis).toBe(0);
+  });
+});
+
+// #1344: where a raider's wishlist stands, for the officer report and the
+// raider's own profile. A slot is done when it has a BiS pick or a Pass (#1032).
+describe('wishlistProgress', () => {
+  const zones = [{ wcl_zone_id: 53, season: 'MID2' }];
+
+  it('is not started with no picks in the season, and a pick from another season does not start it', () => {
+    expect(wishlistProgress([], catalog, zones, 'MID2')).toEqual({ state: 'not-started', done: 0, total: 16 });
+    expect(wishlistProgress([pick(1, 'bis', null, { season: 'MID1' })], catalog, zones, 'MID2').state).toBe(
+      'not-started'
+    );
+  });
+
+  it('is partly done with some slots filled, counting a Pass as done', () => {
+    const rows = [pick(1, 'bis', null), pick(6, 'pass', 'Weapon')];
+    expect(wishlistProgress(rows, catalog, zones, 'MID2')).toEqual({ state: 'partly', done: 2, total: 16 });
+  });
+
+  it('is partly done at 0 of 16 when the only marks are Sidegrade', () => {
+    expect(wishlistProgress([pick(1, 'ok', null)], catalog, zones, 'MID2')).toEqual({
+      state: 'partly',
+      done: 0,
+      total: 16
+    });
+  });
+
+  it('is done when every slot is a BiS pick or a Pass', () => {
+    const slots = [
+      'Head',
+      'Neck',
+      'Shoulder',
+      'Back',
+      'Chest',
+      'Wrist',
+      'Hands',
+      'Waist',
+      'Legs',
+      'Feet',
+      'Finger 1',
+      'Finger 2',
+      'Trinket 1',
+      'Trinket 2',
+      'Weapon',
+      'Off Hand'
+    ];
+    const rows = slots.map((slot) => pick(14, 'pass', slot));
+    expect(wishlistProgress(rows, catalog, zones, 'MID2')).toEqual({ state: 'done', done: 16, total: 16 });
+  });
+});
+
+describe('crafted items by expansion (#1335)', () => {
+  it('offers a crafted item in every season of its expansion, and a dungeon item where it is linked', () => {
+    const seasons = [
+      { code: 'MID2', expansion: 'Midnight' },
+      { code: 'MID3', expansion: 'Midnight' },
+      { code: 'NEXT1', expansion: 'Next' }
+    ];
+    const base = { name: 'X', slot: 'Neck', wcl_zone_id: null, is_placeholder: false };
+    const [crafted, dungeon] = withSeasons(
+      [
+        { ...base, id: 1, source: 'crafted', expansion: 'Midnight', item_seasons: [] },
+        { ...base, id: 2, source: 'dungeon', expansion: null, item_seasons: [{ season: 'MID2' }] }
+      ],
+      seasons
+    );
+    expect(crafted!.seasons).toEqual(['MID2', 'MID3']);
+    expect(dungeon!.seasons).toEqual(['MID2']);
   });
 });

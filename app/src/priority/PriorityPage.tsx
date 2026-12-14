@@ -1,9 +1,10 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { useAccess, can } from '../auth/access';
+import { usePageCan } from '../auth/access';
 import { useSeasons } from '../calendar/useCalendar';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
+import { ItemLink } from '../components/ItemLink';
 import { useStatus } from '../components/Status';
 import { useAddress, useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -12,7 +13,8 @@ import { editorSeason } from '../profile/wishlist';
 import { useCatalog, useCurrentSeason, useRaidZones, useWishlistSettings } from '../profile/useProfile';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
-import { useLootCouncil, useProgressionSettings } from '../settings/useSettings';
+import { useLootCouncil } from '../settings/useSettings';
+import { useSeasonRaids } from '../home/useHome';
 import type { CatalogItem } from '../profile/lootPriority';
 import {
   bossOptions,
@@ -27,6 +29,8 @@ import {
   priorityItems,
   rankedRows,
   sections,
+  slotTab,
+  SLOT_TABS,
   sidegradeNames,
   wishlistNotes,
   TRACK_LABEL,
@@ -52,6 +56,17 @@ import {
 } from './usePriority';
 // The Roster's toggle buttons, shared rather than restyled.
 import '../roster/roster.css';
+import { useSimSettings, useTeamSims } from '../sims/useSims';
+import { DEFAULT_SIM_SETTINGS, type SimSettings } from '../sims/simSettings';
+import {
+  DIFFICULTY_LABELS,
+  simAgeDays,
+  TRACK_DIFFICULTY,
+  trackGains,
+  type TeamSim,
+  type TrackGain
+} from '../sims/sims';
+import { TrackGainText } from './TrackGain';
 import './priority.css';
 
 // Loot priority (#1362): each item's saved order on one track, picked from a
@@ -119,12 +134,16 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
   const track: Track = params.get('track') === 'mythic' ? 'Myth' : 'Hero';
   const tabParam = params.get('tab');
   const tab =
-    tabParam === 'unmanaged' || tabParam === 'contested' || tabParam === 'notes' || tabParam === 'scoring'
+    tabParam === 'unmanaged' ||
+    tabParam === 'contested' ||
+    tabParam === 'notes' ||
+    tabParam === 'scoring' ||
+    tabParam === 'sims'
       ? tabParam
       : 'list';
   const picked = Number(params.get('item')) || null;
-  const access = useAccess();
-  const officer = can(access.data, 'actAsOfficer', teamId);
+  const { can } = usePageCan();
+  const officer = can('manageLoot');
   // Unsaved orders, by item and track, kept while the officer looks around.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [scoreDraft, setScoreDraft] = useState<ScoreDraft | null>(null);
@@ -148,9 +167,13 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
   const change = (values: Record<string, string | null>) => setParams(withParams(values), { replace: true });
   const linkTo = (values: Record<string, string | null>) => `?${withParams(values).toString()}`;
 
+  // Each raider's sims (#1443 part 2): a gain beside every mark, and who is
+  // missing one. A failed read leaves the gains off rather than the page.
+  const teamSims = useTeamSims(teamId);
+  const simSettings = useSimSettings(teamId);
   const reads = bothQueries(
     bothQueries(usePriorityData(teamId, season), useCatalog()),
-    bothQueries(bothQueries(useRaidZones(), useRosterPlayers(teamId)), useProgressionSettings(teamId))
+    bothQueries(bothQueries(useRaidZones(), useRosterPlayers(teamId)), useSeasonRaids())
   );
 
   return (
@@ -163,6 +186,11 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
         const flagged = flaggedItemIds(items, track, data, players, catalog);
         const notes = wishlistNotes(data, catalog, players);
         const noteCount = notes.reduce((n, i) => n + i.notes.length, 0);
+        const sims = teamSims.isSuccess ? teamSims.data : [];
+        const settings = simSettings.isSuccess ? simSettings.data : DEFAULT_SIM_SETTINGS;
+        const gainOf = sims.length ? simLookup(sims, settings, data, catalog, players) : null;
+        const needed = settings.difficulties.includes(TRACK_DIFFICULTY[track]);
+        const missing = teamSims.isSuccess && needed ? missingSims(players, sims, settings, track) : [];
         const managed = (id: number) =>
           [...data.order, ...data.empty].some((r) => r.item_id === id && r.track === track);
         const unsaved = new Set(
@@ -212,11 +240,21 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
               >
                 Notes {noteCount > 0 && <span className="count-badge">{noteCount}</span>}
               </Link>
+              <Link
+                to={linkTo({ tab: 'sims' })}
+                replace
+                aria-current={tab === 'sims' ? 'page' : undefined}
+                aria-label={missing.length ? `Missing sims, ${missing.length}` : undefined}
+              >
+                Missing sims {missing.length > 0 && <span className="count-badge">{missing.length}</span>}
+              </Link>
               <Link to={linkTo({ tab: 'scoring' })} replace aria-current={tab === 'scoring' ? 'page' : undefined}>
                 Scoring
               </Link>
             </nav>
-            {tab === 'scoring' ? (
+            {tab === 'sims' ? (
+              <MissingSimsList missing={missing} track={track} needed={needed} />
+            ) : tab === 'scoring' ? (
               <ScoringTab
                 teamId={teamId}
                 season={season}
@@ -232,6 +270,10 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
             ) : tab === 'unmanaged' ? (
               <UnmanagedList
                 unmanaged={unmanaged}
+                bosses={bossOptions(
+                  unmanaged.map((u) => u.item),
+                  raids
+                )}
                 officer={officer}
                 onSet={(id, t) =>
                   change({ tab: null, item: String(id), track: t === 'Myth' ? 'mythic' : null, suggest: '1' })
@@ -263,9 +305,17 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
                     onDraft={(d) => setDraft(draftKey(item.itemId, track), d)}
                     autoSuggest={params.get('suggest') === '1'}
                     onAutoSuggested={() => change({ suggest: null })}
+                    gainOf={gainOf}
                   />
                 ) : item ? (
-                  <ItemPanel item={item} track={track} data={data} players={players} catalog={catalog} />
+                  <ItemPanel
+                    item={item}
+                    track={track}
+                    data={data}
+                    players={players}
+                    catalog={catalog}
+                    gainOf={gainOf}
+                  />
                 ) : (
                   <NeedsALook
                     items={items}
@@ -301,6 +351,12 @@ function NotesList({
   const [search, setSearch] = useState('');
   const [clearing, setClearing] = useState<{ item: string; note: WishlistNote } | null>(null);
   const searchId = useId();
+  // One slot at a time, as on the item list; a search looks across them all.
+  const groups = SLOT_TABS.map((label) => ({
+    label,
+    items: notes.filter((n) => slotTab(n.slot) === label)
+  })).filter((g) => g.items.length > 0);
+  const [tab, setChosen] = useSlotTab(groups);
   if (notes.length === 0) {
     return (
       <div className="card placeholder">
@@ -309,7 +365,9 @@ function NotesList({
     );
   }
   const term = search.trim().toLowerCase();
-  const shown = term ? notes.filter((i) => i.name.toLowerCase().includes(term)) : notes;
+  const shown = term
+    ? notes.filter((i) => i.name.toLowerCase().includes(term))
+    : (groups.find((g) => g.label === tab)?.items ?? []);
   const confirm = () => {
     if (!clearing) return;
     const { item, note } = clearing;
@@ -337,43 +395,46 @@ function NotesList({
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
+      {!term && <SlotTabs groups={groups} chosen={tab!} onChoose={setChosen} />}
       {shown.length === 0 && <p className="text-muted">No notes on an item by that name.</p>}
-      {shown.map((i) => (
-        <section key={i.itemId} className="card priority-notes-item" aria-labelledby={`notes-${i.itemId}`}>
-          <h2 id={`notes-${i.itemId}`} className="priority-notes-title">
-            <span className="priority-item-name">{i.name}</span> <span className="text-muted">{i.slot}</span>
-          </h2>
-          <ul className="priority-notes-list">
-            {i.notes.map((n) => (
-              <li key={n.ids[0]} className="priority-note">
-                <div className="priority-note-head">
-                  <span
-                    className="priority-rank-name"
-                    style={n.className ? { color: classColor(n.className) } : undefined}
-                  >
-                    {n.name}
-                  </span>
-                  {n.spec && <span className="text-muted">{n.spec}</span>}
-                  <span className={n.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
-                    {MARK_LABEL[n.mark] ?? n.mark}
-                  </span>
-                </div>
-                <p className="priority-note-text">{n.note}</p>
-                {officer && (
-                  <button
-                    type="button"
-                    className="button priority-note-clear"
-                    aria-label={`Clear note from ${n.name} on ${i.name}`}
-                    onClick={() => setClearing({ item: i.name, note: n })}
-                  >
-                    Clear note
-                  </button>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      ))}
+      <div className="priority-notes-items" {...(term ? {} : slotPanel(tab!))}>
+        {shown.map((i) => (
+          <section key={i.itemId} className="card priority-notes-item" aria-labelledby={`notes-${i.itemId}`}>
+            <h2 id={`notes-${i.itemId}`} className="priority-notes-title">
+              <ItemLink link={i.link}>{i.name}</ItemLink> <span className="text-muted">{i.slot}</span>
+            </h2>
+            <ul className="priority-notes-list">
+              {i.notes.map((n) => (
+                <li key={n.ids[0]} className="priority-note">
+                  <div className="priority-note-head">
+                    <span
+                      className="priority-rank-name"
+                      style={n.className ? { color: classColor(n.className) } : undefined}
+                    >
+                      {n.name}
+                    </span>
+                    {n.spec && <span className="text-muted">{n.spec}</span>}
+                    <span className={n.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
+                      {MARK_LABEL[n.mark] ?? n.mark}
+                    </span>
+                  </div>
+                  <p className="priority-note-text">{n.note}</p>
+                  {officer && (
+                    <button
+                      type="button"
+                      className="button priority-note-clear"
+                      aria-label={`Clear note from ${n.name} on ${i.name}`}
+                      onClick={() => setClearing({ item: i.name, note: n })}
+                    >
+                      Clear note
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
+      </div>
       {clearing && (
         <Dialog title="Clear this note?" onClose={() => setClearing(null)} busy={clear.isPending}>
           <p>
@@ -488,10 +549,12 @@ function ContestedList({ contested }: { contested: Contested[] }) {
 // suggestion to review and save.
 function UnmanagedList({
   unmanaged,
+  bosses,
   officer,
   onSet
 }: {
   unmanaged: Unmanaged[];
+  bosses: string[];
   officer: boolean;
   onSet: (itemId: number, track: Track) => void;
 }) {
@@ -502,46 +565,81 @@ function UnmanagedList({
       </div>
     );
   }
+  return <UnmanagedSlots unmanaged={unmanaged} bosses={bosses} officer={officer} onSet={onSet} />;
+}
+
+function UnmanagedSlots({
+  unmanaged,
+  bosses,
+  officer,
+  onSet
+}: {
+  unmanaged: Unmanaged[];
+  bosses: string[];
+  officer: boolean;
+  onSet: (itemId: number, track: Track) => void;
+}) {
+  const [boss, setBoss] = useState('');
+  const bossId = useId();
   const missing = new Map(unmanaged.map((u) => [u.item.itemId, u.missing]));
+  // By slot, or by boss then slot, as on the item list (Kat, 2026-10-23).
   const groups = sections(
     unmanaged.map((u) => u.item),
-    { search: '', boss: '', hideEmpty: false }
+    { search: '', boss, hideEmpty: false }
   );
+  const tabs = withAll(groups, boss);
+  const [tab, setChosen] = useSlotTab(tabs);
   return (
     <div className="priority-unmanaged">
       <p className="text-muted">
         {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
       </p>
-      {groups.map((g) => (
-        <div key={g.label} className="priority-section">
-          <h2 className="priority-section-title">{g.label}</h2>
-          <ul>
-            {g.items.map((i) => {
-              const tracks = missing.get(i.itemId)!;
-              return (
-                <li key={i.itemId} className="priority-unmanaged-row">
-                  <span className="priority-item-name">{i.name}</span>
-                  <span className="text-muted priority-unmanaged-what">
-                    {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
-                  </span>
-                  {officer &&
-                    tracks.map((t) => (
-                      <button
-                        key={t}
-                        type="button"
-                        className="button"
-                        aria-label={`Set ${TRACK_LABEL[t]} for ${i.name}`}
-                        onClick={() => onSet(i.itemId, t)}
-                      >
-                        Set {TRACK_LABEL[t]}
-                      </button>
-                    ))}
-                </li>
-              );
-            })}
-          </ul>
-        </div>
-      ))}
+      <div className="priority-list-filters priority-unmanaged-filters">
+        <label className="visually-hidden" htmlFor={bossId}>
+          Boss
+        </label>
+        <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
+          <option value="">All bosses</option>
+          {bosses.map((b) => (
+            <option key={b} value={b}>
+              {b}
+            </option>
+          ))}
+        </select>
+      </div>
+      <SlotTabs groups={tabs} chosen={tab!} onChoose={setChosen} />
+      <div {...slotPanel(tab!)}>
+        {slotGroups(groups, tab).map((g) => (
+          <div key={g.label} className="priority-section">
+            {tab === ALL && <h2 className="priority-section-title">{g.label}</h2>}
+            <ul>
+              {g.items.map((i) => {
+                const tracks = missing.get(i.itemId)!;
+                return (
+                  <li key={i.itemId} className="priority-unmanaged-row">
+                    <ItemLink link={i.link}>{i.name}</ItemLink>
+                    <span className="text-muted priority-unmanaged-what">
+                      {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
+                    </span>
+                    {officer &&
+                      tracks.map((t) => (
+                        <button
+                          key={t}
+                          type="button"
+                          className="button"
+                          aria-label={`Set ${TRACK_LABEL[t]} for ${i.name}`}
+                          onClick={() => onSet(i.itemId, t)}
+                        >
+                          Set {TRACK_LABEL[t]}
+                        </button>
+                      ))}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -715,7 +813,20 @@ function ItemList({
   const searchId = useId();
   const bossId = useId();
   const names = new Map(players.map((p) => [p.id, p.nickname?.trim() || p.name_realm.split('-')[0]!]));
-  const shown = sections(items, { search, boss, hideEmpty });
+  // One slot at a time, as in the wishlist editor (#1602). The tabs are the
+  // slots the boss filter and Hide empty leave; a search looks across them all.
+  const groups = sections(items, { search: '', boss, hideEmpty });
+  const tabs = withAll(groups, boss);
+  const pickedTab = slotTabOf(items, picked);
+  const [tab, setChosen] = useSlotTab(tabs, pickedTab ?? 'Head');
+  // An item picked from elsewhere (Needs a look, Contested) opens its slot.
+  const [lastPicked, setLastPicked] = useState(picked);
+  if (picked !== lastPicked) {
+    setLastPicked(picked);
+    if (pickedTab) setChosen(pickedTab);
+  }
+  const searching = search.trim() !== '';
+  const shown = searching ? sections(items, { search, boss, hideEmpty }) : slotGroups(groups, tab);
 
   return (
     <nav className="priority-list" aria-label="Items">
@@ -746,43 +857,160 @@ function ItemList({
           <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Hide empty
         </label>
       </div>
+      {!searching && groups.length > 0 && (
+        <SlotTabs groups={tabs} chosen={tab!} unsaved={unsaved} flagged={flagged} onChoose={setChosen} />
+      )}
       {shown.length === 0 ? (
         <p className="text-muted">{items.length ? 'No items match.' : 'No priority lists saved for this track yet.'}</p>
       ) : (
-        shown.map((s) => (
-          <div key={s.label} className="priority-section">
-            <h2 className="priority-section-title">{s.label}</h2>
-            <ul>
-              {s.items.map((i) => (
-                <li key={i.itemId}>
-                  <button
-                    type="button"
-                    className="priority-pick"
-                    aria-current={i.itemId === picked ? 'true' : undefined}
-                    onClick={() => onPick(i.itemId)}
-                  >
-                    <span className="priority-item-name">{i.name}</span>
-                    <span className="visually-hidden">,</span>{' '}
-                    {unsaved.has(i.itemId) && <span className="priority-unsaved">Not saved</span>}
-                    {flagged.has(i.itemId) && (
-                      <>
-                        <span className="priority-dot" aria-hidden="true" />
-                        <span className="visually-hidden">Needs a look </span>
-                      </>
-                    )}
-                    <span className="priority-item-count">
-                      {i.ranked.length
-                        ? `#1 ${names.get(i.ranked[0]!) ?? 'left the roster'} · ${i.ranked.length}`
-                        : 'Nobody ranked'}
+        <div {...(searching ? {} : slotPanel(tab!))}>
+          {shown.map((s) => (
+            <div key={s.label} className="priority-section">
+              {(searching || tab === ALL) && <h2 className="priority-section-title">{s.label}</h2>}
+              <ul>
+                {s.items.map((i) => (
+                  // A link can't sit inside a button, so the name and the button
+                  // are neighbours; the button is stretched over the whole row.
+                  <li key={i.itemId} className="priority-pick">
+                    <span className="priority-pick-name">
+                      <ItemLink link={i.link}>{i.name}</ItemLink>
+                      {i.stats && <span className="item-stats text-muted">{i.stats}</span>}
                     </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))
+                    <button
+                      type="button"
+                      className="priority-pick-open"
+                      aria-current={i.itemId === picked ? 'true' : undefined}
+                      onClick={() => onPick(i.itemId)}
+                    >
+                      <span className="visually-hidden">{i.name},</span>{' '}
+                      {unsaved.has(i.itemId) && <span className="priority-unsaved">Not saved</span>}
+                      {flagged.has(i.itemId) && (
+                        <>
+                          <span className="priority-dot" aria-hidden="true" />
+                          <span className="visually-hidden">Needs a look </span>
+                        </>
+                      )}
+                      <span className="priority-item-count">
+                        {i.ranked.length
+                          ? `#1 ${names.get(i.ranked[0]!) ?? 'left the roster'} · ${i.ranked.length}`
+                          : 'Nobody ranked'}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
       )}
     </nav>
+  );
+}
+
+const slotTabOf = (items: PriorityItem[], id: number | null) => {
+  const item = id === null ? undefined : items.find((i) => i.itemId === id);
+  return item ? slotTab(item.slot) : null;
+};
+
+const slotTabId = (label: string) => `priority-slot-${label.toLowerCase().replace(/\s+/g, '-')}`;
+
+type SlotGroup = { label: string; items: { itemId: number }[] };
+const NONE: ReadonlySet<number> = new Set();
+
+// With a boss picked, an All tab first shows everything that boss drops at
+// once, under slot headings (Kat, 2026-10-23). Without one there is no All:
+// every item at once is the long list the tabs replaced.
+const ALL = 'All';
+const withAll = <G extends SlotGroup>(groups: G[], boss: string): SlotGroup[] =>
+  boss && groups.length > 1 ? [{ label: ALL, items: groups.flatMap((g) => g.items) }, ...groups] : groups;
+const slotGroups = <G extends SlotGroup>(groups: G[], tab: string | null) =>
+  tab === ALL ? groups : groups.filter((g) => g.label === tab);
+const slotPanel = (tab: string) => ({
+  role: 'tabpanel',
+  id: 'priority-slot-panel',
+  'aria-labelledby': slotTabId(tab)
+});
+
+// The open slot: the one chosen if it has items, else the first that does.
+// Head opens first (Kat, 2026-10-23).
+function useSlotTab(groups: SlotGroup[], initial = 'Head') {
+  const [chosen, setChosen] = useState(initial);
+  const tab = groups.find((g) => g.label === chosen)?.label ?? groups[0]?.label ?? null;
+  return [tab, setChosen, chosen] as const;
+}
+
+// The slot tabs over the item list, Unmanaged and Notes, wrapping so every
+// slot shows at once. On the item list each carries the page's own marks, so
+// a slot with work left shows without opening it. Arrow keys, Home and End
+// move between slots, as in the wishlist editor. Only one tab of the page
+// shows at a time, so the ids stay unique.
+function SlotTabs({
+  groups,
+  chosen,
+  unsaved = NONE,
+  flagged = NONE,
+  onChoose
+}: {
+  groups: SlotGroup[];
+  chosen: string;
+  unsaved?: ReadonlySet<number>;
+  flagged?: ReadonlySet<number>;
+  onChoose: (label: string) => void;
+}) {
+  const refs = useRef<(HTMLButtonElement | null)[]>([]);
+  const index = Math.max(
+    0,
+    groups.findIndex((g) => g.label === chosen)
+  );
+  const onKeyDown = (event: KeyboardEvent) => {
+    const last = groups.length - 1;
+    const next =
+      event.key === 'ArrowRight'
+        ? (index + 1) % groups.length
+        : event.key === 'ArrowLeft'
+          ? (index - 1 + groups.length) % groups.length
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : null;
+    if (next === null) return;
+    event.preventDefault();
+    onChoose(groups[next]!.label);
+    refs.current[next]?.focus();
+  };
+  return (
+    <div className="priority-slot-tabs" role="tablist" aria-label="Slots">
+      {groups.map((g, i) => {
+        const needsLook = g.items.some((it) => flagged.has(it.itemId));
+        const notSaved = g.items.some((it) => unsaved.has(it.itemId));
+        return (
+          <button
+            key={g.label}
+            ref={(el) => {
+              refs.current[i] = el;
+            }}
+            type="button"
+            role="tab"
+            id={slotTabId(g.label)}
+            aria-selected={g.label === chosen}
+            aria-controls="priority-slot-panel"
+            tabIndex={g.label === chosen ? 0 : -1}
+            className="priority-slot-tab"
+            onClick={() => onChoose(g.label)}
+            onKeyDown={onKeyDown}
+          >
+            {g.label}
+            {notSaved && <span className="priority-slot-unsaved" aria-hidden="true" title="Not saved" />}
+            {needsLook && <span className="priority-dot" aria-hidden="true" />}
+            <span className="visually-hidden">
+              {notSaved ? ', not saved' : ''}
+              {needsLook ? ', needs a look' : ''}
+            </span>
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -791,13 +1019,15 @@ function ItemPanel({
   track,
   data,
   players,
-  catalog
+  catalog,
+  gainOf
 }: {
   item: PriorityItem;
   track: Track;
   data: PriorityData;
   players: PlayerRow[];
   catalog: CatalogItem[];
+  gainOf: GainOf | null;
 }) {
   const rows = rankedRows(item, track, data, players, catalog);
   const sidegrade = sidegradeNames(item, data, players);
@@ -806,9 +1036,11 @@ function ItemPanel({
       <div className="priority-panel-head">
         <div>
           <h2 id="priority-item-title" className="priority-panel-title">
-            {item.name}
+            <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
-          <p className="text-muted priority-panel-sub">{[item.slot, item.boss].filter(Boolean).join(', ')}</p>
+          <p className="text-muted priority-panel-sub">
+            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
       </div>
@@ -825,6 +1057,7 @@ function ItemPanel({
               <span className="priority-rank-role">{r.role ?? ''}</span>
               <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                 {r.mark ? (MARK_LABEL[r.mark] ?? r.mark) : <span className="text-dim">No mark</span>}
+                {gainOf && <TrackGainText gain={gainOf(r.playerId, item.itemId, track)} />}
               </span>
               <span className="priority-flags">
                 {r.left && <span className="priority-flag">Left the roster</span>}
@@ -844,6 +1077,107 @@ function ItemPanel({
         <p className="text-muted priority-panel-body priority-sidegrade">
           Sidegrade, not ranked: {sidegrade.join(', ')}
         </p>
+      )}
+    </section>
+  );
+}
+
+// -- Sims (#1443 part 2) ----------------------------------------------------
+
+export type GainOf = (playerId: number, itemId: number, track: Track) => TrackGain;
+
+// A raider's gain for an item: a tier token's is the piece it becomes for
+// their class (Kat: "a token shows the value of what it becomes").
+export function simLookup(
+  sims: TeamSim[],
+  settings: SimSettings,
+  data: PriorityData,
+  catalog: CatalogItem[],
+  players: PlayerRow[]
+): GainOf {
+  const wowOf = new Map(catalog.map((i) => [i.id, i.wow_item_id ?? null]));
+  const classOf = new Map(players.map((p) => [p.id, p.classes_specs?.class ?? null]));
+  return trackGains(sims, settings, rosterSpecOf(players), (playerId, itemId) => {
+    const piece = data.tierPieces.find((t) => t.token_item_id === itemId && t.class === classOf.get(playerId));
+    return piece ? (piece.resolved?.wow_item_id ?? null) : (wowOf.get(itemId) ?? null);
+  });
+}
+
+// The spec a raider is on the roster as: its sim is the one that counts (#1916).
+function rosterSpecOf(players: PlayerRow[]) {
+  const specOf = new Map(
+    players.flatMap((p) =>
+      p.classes_specs?.class && p.classes_specs.spec
+        ? [[p.id, { className: p.classes_specs.class, spec: p.classes_specs.spec }] as const]
+        : []
+    )
+  );
+  return (playerId: number) => specOf.get(playerId) ?? null;
+}
+
+// Why a raider is on Missing sims: no sim at all, every one out of date, or
+// no up-to-date sim for some of the team's setups (#1888).
+export type MissingSim = { player: PlayerRow; reason: string };
+
+// Raiders on the roster with no up-to-date sim for their roster spec at the
+// track's difficulty, for every one of the team's setups (a QE Live sim covers
+// them all). Other specs' sims are optional (#1916).
+function missingSims(players: PlayerRow[], sims: TeamSim[], settings: SimSettings, track: Track): MissingSim[] {
+  const gainOf = trackGains(sims, settings, rosterSpecOf(players), () => null);
+  const label = DIFFICULTY_LABELS[TRACK_DIFFICULTY[track]];
+  // With "Need one per difficulty" off (#1888 part 2), an up-to-date sim for
+  // every setup at any needed difficulty on the page is enough.
+  const complete = (id: number, t: Track) => {
+    const g = gainOf(id, 0, t);
+    return g.sim && !g.stale && !g.missing.length;
+  };
+  const tracks = (['Hero', 'Myth'] as Track[]).filter((t) => settings.difficulties.includes(TRACK_DIFFICULTY[t]));
+  return players
+    .filter((player) => settings.needEach || !tracks.some((t) => complete(player.id, t)))
+    .flatMap((player) => {
+      const gain = gainOf(player.id, 0, track);
+      if (!gain.sim) return [{ player, reason: `No ${label} sim` }];
+      if (gain.stale) return [{ player, reason: `Out of date, simmed ${simAgeDays(gain.simmedAt)} days ago` }];
+      if (gain.missing.length) {
+        const parts = gain.missing.map((m) => (m.stale ? `${m.setup.name} sim out of date` : `no ${m.setup.name} sim`));
+        const reason = parts.join(' and ');
+        return [{ player, reason: reason.charAt(0).toUpperCase() + reason.slice(1) }];
+      }
+      return [];
+    })
+    .sort((a, b) => a.player.name_realm.localeCompare(b.player.name_realm));
+}
+
+function MissingSimsList({ missing, track, needed }: { missing: MissingSim[]; track: Track; needed: boolean }) {
+  const label = DIFFICULTY_LABELS[TRACK_DIFFICULTY[track]];
+  return (
+    <section className="card priority-missing-sims" aria-labelledby="missing-sims-title">
+      <h2 id="missing-sims-title" className="card-title">
+        Missing {label} sims
+      </h2>
+      {!needed ? (
+        <p className="text-muted">The team doesn’t need {label} sims. Change it on Settings &gt; Loot &gt; Sims.</p>
+      ) : missing.length === 0 ? (
+        <p className="text-muted">Everyone on the roster has an up-to-date {label} sim.</p>
+      ) : (
+        <>
+          <p className="text-muted">
+            Raiders add a Raidbots droptimizer or QE Live upgrade report on their profile’s Wishlist tab.
+          </p>
+          <ul className="priority-missing-list">
+            {missing.map(({ player, reason }) => (
+              <li key={player.id}>
+                <span
+                  className="priority-rank-name"
+                  style={player.classes_specs?.class ? { color: classColor(player.classes_specs.class) } : undefined}
+                >
+                  {player.nickname?.trim() || player.name_realm.split('-')[0]}
+                </span>
+                <span className="text-muted">{reason}</span>
+              </li>
+            ))}
+          </ul>
+        </>
       )}
     </section>
   );

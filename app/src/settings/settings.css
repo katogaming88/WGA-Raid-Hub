@@ -1,9 +1,38 @@
-/* Officer Settings: General, Season, Raid progression, Danger zone (#1357, #1103 row 1). */
+/* Officer Settings: General, Season, Danger zone (#1357, #1103 row 1, #1735). */
 
 .settings-cards {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
+}
+
+/* A section of a settings page (#1735: Invite link and Ranks on General),
+   set off by a rule rather than a box. */
+.settings-section {
+  margin-top: var(--space-5);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+/* First on the page (someone who sees only the invite link): no rule to set it off from. */
+.page-header + .settings-section,
+.report-tabs + .settings-section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.settings-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.settings-section-head p {
+  margin: 0;
 }
 
 .settings-card {
@@ -24,17 +53,8 @@
   max-width: 80px;
 }
 
-.settings-url,
-.settings-channel {
+.settings-url {
   max-width: 320px;
-}
-
-.settings-verify-ok {
-  color: var(--good, var(--text));
-}
-
-.settings-verify-error {
-  color: var(--bad);
 }
 
 /* Season History */
@@ -366,4 +386,515 @@
 .loot-button .select,
 .settings-card .settings-row .select {
   width: auto;
+}
+
+/* Settings > Signups (#1342). */
+.signup-settings-card {
+  max-width: 40rem;
+}
+
+/* The card is a flex column, which would stretch its buttons edge to edge. */
+.signup-settings-card > .button {
+  align-self: flex-start;
+}
+
+.signup-settings-card .signup-settings-select {
+  width: auto;
+  align-self: flex-start;
+}
+
+.signup-settings-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.signup-settings-row .input {
+  width: auto;
+}
+
+.signup-state {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  color: var(--text-muted);
+}
+
+.signup-state-open {
+  border-color: var(--good);
+  color: var(--good);
+}
+
+.close-signups {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.close-signups-title {
+  font-size: 14px;
+  margin: 0 0 var(--space-1);
+}
+
+.close-signups-list {
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.close-signups-archive {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.close-signups-archive .close-signups-list {
+  list-style: none;
+  padding-left: 0;
+  columns: 2 14rem;
+}
+
+.close-signups-archive legend {
+  font-weight: 700;
+  padding: 0 var(--space-1);
+}
+
+/* Settings > Discord (#994). */
+.discord-card {
+  max-width: 52rem;
+}
+
+.discord-card > p {
+  margin: 0;
+}
+
+.discord-good {
+  color: var(--good);
+}
+
+.discord-problem {
+  color: var(--bad);
+}
+
+.discord-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px var(--space-4);
+  margin: 0;
+}
+
+.discord-facts dt {
+  color: var(--text-muted);
+}
+
+.discord-facts dd {
+  margin: 0;
+}
+
+.discord-card-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.discord-rows {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.discord-rows li + li {
+  border-top: 1px solid var(--border);
+}
+
+.discord-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px var(--space-3);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discord-row:hover .discord-row-title {
+  text-decoration: underline;
+}
+
+.discord-row-main,
+.discord-row-side {
+  display: flex;
+  flex-direction: column;
+  font-size: var(--text-sm);
+}
+
+.discord-row-side {
+  text-align: right;
+}
+
+.discord-row-title {
+  font-weight: 600;
+  font-size: var(--text-md);
+}
+
+.discord-fieldset {
+  border: 0;
+  padding: 0;
+  margin-inline: 0;
+}
+
+.discord-days .picker-choice-option:disabled {
+  text-decoration: line-through;
+  cursor: not-allowed;
+}
+
+.settings-row .discord-keep,
+.settings-row .discord-time {
+  width: auto;
+}
+
+/* Once a raid has passed (#1825): a native radio a line. */
+.discord-after-raid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+
+.discord-after-raid label {
+  cursor: pointer;
+}
+
+/* Floated, a legend leaves the fieldset's top line and sits under it. */
+.discord-after-raid legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.discord-fieldset .picker-choice {
+  align-self: flex-start;
+}
+
+.discord-test {
+  margin-bottom: var(--space-2);
+}
+
+/* Turn off and Remove sheet sit apart from Cancel and Save. */
+.discord-actions-start {
+  margin-right: auto;
+}
+
+.discord-quiet-save {
+  margin-left: auto;
+}
+
+.discord-activity {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.discord-activity li {
+  padding: 0.4rem 0;
+  border-top: 1px solid var(--border);
+}
+
+/* Settings > Ranks (#1651). */
+.ranks-page .settings-section-head p {
+  max-width: 65ch;
+}
+
+.ranks-search {
+  max-width: 280px;
+  margin: 0;
+}
+
+/* A section per rank, stacked, held by thin lines. Each section's people run
+   across the width in as many columns as fit. */
+.ranks-sections {
+  border-top: 2px solid var(--brand);
+}
+
+.ranks-section {
+  padding-block: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+
+.ranks-section-head h2 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.ranks-section-head p {
+  max-width: 75ch;
+  margin: var(--space-1) 0 var(--space-3);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+
+.ranks-section > p {
+  margin: 0;
+}
+
+.ranks-section ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 0 var(--space-6);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ranks-section li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-height: 44px;
+  padding-block: var(--space-1);
+  border-top: 1px solid var(--border);
+}
+
+.ranks-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ranks-not-signed-in {
+  display: block;
+  font-size: var(--text-xs);
+}
+
+.select.ranks-select {
+  flex: 0 0 112px;
+  width: 112px;
+}
+
+/* Roster audit rules (#1638) */
+
+.audit-rules-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+.audit-rules-fieldset + .audit-rules-fieldset {
+  margin-top: var(--space-3);
+}
+
+.audit-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.audit-check {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: start;
+  column-gap: var(--space-2);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.audit-check input {
+  grid-row: span 2;
+  min-width: 20px;
+  min-height: 20px;
+  margin: 0;
+}
+
+.audit-check > :last-child {
+  grid-column: 2;
+}
+
+/* Settings > Loot's access card (#1560): two choices, each under its own legend. */
+.loot-access-group {
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  border: 0;
+}
+
+.loot-access-group legend {
+  margin-bottom: var(--space-2);
+  padding: 0;
+  font-weight: 600;
+}
+
+/* Settings > Loot > Sims (#1888). Each card is a fieldset so the whole card
+   goes read-only for an officer; its groups are set off by hairlines. */
+.sims-settings {
+  border: 1px solid var(--border);
+  margin: 0;
+  min-width: 0;
+}
+
+.sims-legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.sims-legend h2 {
+  margin: 0;
+}
+
+.sims-legend + * {
+  clear: both;
+}
+
+.sims-group {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 0;
+  padding: var(--space-2) 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.sims-group-first {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.sims-group > legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+}
+
+.sims-group > legend + * {
+  clear: both;
+}
+
+.sims-row-label {
+  min-width: 9.5rem;
+}
+
+.sims-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.sims-check {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+}
+
+.sims-check strong {
+  white-space: nowrap;
+}
+
+/* A phone keeps the hint under its name, not squeezed beside it. */
+@media (max-width: 600px) {
+  .sims-check .text-muted {
+    flex-basis: 100%;
+    padding-left: calc(1em + var(--space-2));
+  }
+}
+
+.sims-table-wrap {
+  position: relative;
+  overflow-x: auto;
+}
+
+/* Wide enough for every column; on a phone it scrolls in its box. */
+.sims-setups {
+  min-width: 620px;
+}
+
+.sims-setups td {
+  vertical-align: middle;
+}
+
+.sims-setups .input,
+.sims-setups .select {
+  min-width: 0;
+}
+
+.sims-save {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.sims-problems {
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* #1525: each attendance mark and its share, one line each. */
+.shares-grid {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: var(--space-4);
+  row-gap: var(--space-2);
+  align-items: center;
+  margin-bottom: var(--space-4);
+}
+
+.shares-row {
+  display: contents;
+}
+
+.shares-mode {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  border: 0;
+  padding: 0;
+  margin: 0 0 var(--space-3);
+}
+
+.shares-mode legend {
+  float: left;
+  width: 100%;
+  padding: 0;
+  margin-bottom: var(--space-1);
+}
+
+.shares-mode label {
+  cursor: pointer;
+}
+
+.shares-grid .settings-row {
+  flex-wrap: nowrap;
+}
+
+/* RSVP answers (#1932): native checkboxes, one a line. */
+.settings-checks {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  border: 0;
+}
+.settings-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
 }

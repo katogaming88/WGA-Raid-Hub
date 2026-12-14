@@ -3,17 +3,18 @@ import { isoDateLong } from '../lib/dates';
 // the current site's buildProgression() (js/roster.js) and recorded against it
 // in tests/behavior/home.js.
 
-// A raid as officers list it in Season Settings (team_settings.config.raidProgression).
-export type SettingsRaid = {
-  name?: string | null;
-  aotcDate?: string | null;
-  isMiniRaid?: boolean | null;
-  wclZoneId?: number | string | null;
-  bosses?: { name?: string | null; mythicDate?: string | null; wclEncounterId?: number | null }[] | null;
+// One of the season's raids, the same for every team (#1531): raid_zones and
+// its raid_encounters, in their order, kept by migration.
+export type SeasonRaid = {
+  name: string;
+  isMiniRaid: boolean;
+  wclZoneId: number;
+  bosses: { name: string; wclEncounterId: number }[];
 };
 
 // One boss's synced progress (team_raid_progress), with its encounter and zone.
 export type ProgressRow = {
+  encounter_id: number;
   mythic_date: string | null;
   mythic_pulls: number | null;
   mythic_best_pct: number | null;
@@ -35,7 +36,14 @@ export type ProgressRow = {
 // boss is still up.
 export type DifficultyLine = { date: string | null; pulls: number | null; best: number | null; link: string | null };
 
-export type BossCard = { number: number; name: string; mythic: DifficultyLine | null; heroic: DifficultyLine | null };
+// `encounterId` is the boss's own page (#1474); null when the sync has not seen it.
+export type BossCard = {
+  number: number;
+  name: string;
+  encounterId: number | null;
+  mythic: DifficultyLine | null;
+  heroic: DifficultyLine | null;
+};
 
 export type RaidCard = {
   name: string;
@@ -53,9 +61,7 @@ const normalise = (value: string) =>
     .trim();
 
 // Synced rows keyed two ways: by zone and encounter id, and by zone and boss
-// name. A boss with an encounter id in Season Settings is found by it, so
-// renaming the boss there does not lose its progress; one without is found by
-// name.
+// name, so a boss is found by its id first.
 function indexProgress(rows: ProgressRow[]) {
   const map = new Map<string, ProgressRow>();
   for (const row of rows) {
@@ -74,9 +80,9 @@ export const reportUrl = (code: string | null, fight: number | null): string | n
     ? `https://www.warcraftlogs.com/reports/${encodeURIComponent(code)}${fight ? `#fight=${encodeURIComponent(fight)}` : ''}`
     : null;
 
-export function raidCards(raids: SettingsRaid[], rows: ProgressRow[]): RaidCard[] {
+export function raidCards(raids: SeasonRaid[], rows: ProgressRow[]): RaidCard[] {
   const progress = indexProgress(rows);
-  const find = (zone: SettingsRaid['wclZoneId'], boss: NonNullable<SettingsRaid['bosses']>[number]) => {
+  const find = (zone: SeasonRaid['wclZoneId'], boss: SeasonRaid['bosses'][number]) => {
     if (!zone) return null;
     if (boss.wclEncounterId != null) {
       const byId = progress.get(`${zone}|id|${boss.wclEncounterId}`);
@@ -86,17 +92,18 @@ export function raidCards(raids: SettingsRaid[], rows: ProgressRow[]): RaidCard[
   };
 
   return raids.map((raid) => {
-    const bosses = (raid.bosses ?? []).map((boss, i) => {
+    const bosses = raid.bosses.map((boss, i) => {
       const p = find(raid.wclZoneId, boss);
-      // The sync's Mythic kill date first, then the one an officer typed.
-      const mythicDate = p?.mythic_date || boss.mythicDate || null;
+      const mythicDate = p?.mythic_date || null;
       return { number: i + 1, name: boss.name || 'Unknown', p, mythicDate, heroicDate: p?.heroic_date || null };
     });
     const total = bosses.length;
     const heroicKilled = bosses.filter((b) => b.heroicDate).length;
     const mythicKilled = bosses.filter((b) => b.mythicDate).length;
-    // AOTC is the last boss's synced Heroic kill, or the date an officer typed.
-    const aotc = raid.isMiniRaid ? null : bosses.at(-1)?.heroicDate || raid.aotcDate || null;
+    // AOTC is the team's first Heroic (or Mythic) kill of the last boss, from
+    // its logs (Kat, 2026-11-30). A mini raid has none.
+    const last = bosses.at(-1);
+    const aotc = raid.isMiniRaid ? null : last?.heroicDate || last?.mythicDate || null;
     // Until AOTC the card follows Heroic, which is what the team is working on,
     // with Mythic beside it once a Mythic boss is down. After AOTC, and always
     // for a mini-raid, it is Mythic only.
@@ -114,6 +121,7 @@ export function raidCards(raids: SettingsRaid[], rows: ProgressRow[]): RaidCard[
       bosses: bosses.map(({ number, name, p, mythicDate, heroicDate }) => ({
         number,
         name,
+        encounterId: p?.encounter_id ?? null,
         mythic: mythicLine(p, mythicDate),
         heroic: heroicLine(p, heroicDate)
       })),
@@ -157,3 +165,22 @@ export function killDate(value: string): string {
 
 export const pullsText = (line: DifficultyLine): string =>
   line.pulls === null ? '' : `${line.pulls} ${line.pulls === 1 ? 'pull' : 'pulls'}`;
+
+// Where one boss sits on the card: its raid, its place, and the bosses either
+// side of it in that raid that have a page of their own.
+export function bossPlace(cards: RaidCard[], encounterId: number) {
+  for (const raid of cards) {
+    const i = raid.bosses.findIndex((b) => b.encounterId === encounterId);
+    if (i < 0) continue;
+    const linked = raid.bosses.filter((b) => b.encounterId !== null);
+    const at = linked.findIndex((b) => b.encounterId === encounterId);
+    return {
+      raid: raid.name,
+      boss: raid.bosses[i]!,
+      of: raid.bosses.length,
+      prev: linked[at - 1] ?? null,
+      next: linked[at + 1] ?? null
+    };
+  }
+  return null;
+}

@@ -1,22 +1,26 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
-import { formatInstant, localTimeZoneNote, monthLabel } from '../lib/dates';
+import { formatInstant, formatInstantTime, localTimeZoneNote, monthLabel } from '../lib/dates';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { useStatus } from '../components/Status';
-import { can, charactersOn, useAccess } from '../auth/access';
+import { charactersOn, useAccess, usePageCan } from '../auth/access';
 import { useSession } from '../auth/session';
 import { useAddress, useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
 import { useTouchScreen } from '../lib/device';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
+import { CalendarTabs } from '../mplus/MplusPage';
+import { keyLabel, localDateOf, upcoming, type GroupRow } from '../mplus/mplus';
+import { useMplusGroups } from '../mplus/useMplus';
+import { useTeamFeatures } from '../settings/features';
 import { isoDate, WEEKDAYS } from './nights';
 import {
   ago,
   difficultyOf,
-  ANSWERS,
+  offeredAnswers,
   answerLabel,
   ATTENDING,
   firstOfMonth,
@@ -26,6 +30,7 @@ import {
   monthCounts,
   monthParam,
   nightHeading,
+  comingOf,
   neighbours,
   nightsBetween,
   nightTitle,
@@ -37,7 +42,6 @@ import {
   startTime,
   statusFor,
   timeRange,
-  weekStart,
   type Answer,
   type CancelledNight,
   type Kind,
@@ -46,13 +50,14 @@ import {
   type ScheduleRule
 } from './calendar';
 import { BossLineup } from './BossLineup';
+import { UsualGroups } from './BossGroupsPage';
 import { AddNightForm, CancelledNightCard, NightOfficerBar } from './NightOfficer';
 import { ScheduleEditor } from './ScheduleEditor';
 import { YourBosses } from './YourBosses';
 import {
   useAnswers,
   useOfficerSetAnswer,
-  useRotatorWeek,
+  useRsvpOff,
   useSchedule,
   useScheduleChanges,
   useSetOwnAnswer,
@@ -67,11 +72,17 @@ export function CalendarPage() {
   const [params] = useSearchParams();
   const date = params.get('date');
   return isDateParam(date) ? (
-    <NightPage key={date} date={date} lineup={params.get('view') === 'lineup'} />
+    <NightPage key={date} date={date} view={viewOf(params.get('view'))} />
   ) : (
     <MonthPage month={params.get('month')} />
   );
 }
+
+// A raid night's tabs (#2018): who's coming, tonight's lineup, and the
+// default lineup every night starts from.
+type NightTab = 'coming' | 'lineup' | 'groups';
+const viewOf = (v: string | null): NightTab => (v === 'lineup' || v === 'groups' ? v : 'coming');
+const viewParam = (view: NightTab) => (view === 'coming' ? '' : `&view=${view}`);
 
 // Who is reading, and what they may see and do.
 type Viewer = {
@@ -80,6 +91,9 @@ type Viewer = {
   // The reader's character on this team's roster, if any.
   me: PlayerRow | null;
   officer: boolean;
+  // May change the schedule: Edit schedule, which the database checks on
+  // every schedule write, not the RSVP permission above.
+  schedules: boolean;
   // Their membership on this team, recorded on a schedule change they make.
   teamMemberId: number | null;
   // Still finding out who a signed-in reader is.
@@ -91,14 +105,16 @@ function useViewer(roster: PlayerRow[] | undefined): Viewer {
   const { user } = useSession();
   const access = useAccess();
   const mine = charactersOn(access.data, team.id).map((c) => c.playerId);
-  const officer = can(access.data, 'viewOfficerTools', team.id);
+  const permissions = usePageCan();
+  const officer = permissions.can('seeRsvps');
   const me = rosterOf(roster ?? []).find((p) => mine.includes(p.id)) ?? null;
-  const ready = !user || access.isSuccess || access.isError;
+  const ready = !user || ((access.isSuccess || access.isError) && !permissions.loading);
   return {
     signedIn: !!user,
     access: officer ? { kind: 'officer' } : mine.length ? { kind: 'raider', playerIds: mine } : { kind: 'none' },
     me,
     officer,
+    schedules: permissions.can('editSchedule'),
     teamMemberId: access.data?.teams.find((t) => t.teamId === team.id)?.teamMemberId ?? null,
     ready: ready && roster !== undefined
   };
@@ -150,12 +166,16 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
   const viewer = useViewer(roster.data);
   const answers = useAnswers(team.id, from, to, viewer.access, viewer.ready);
   const page = bothQueries(bothQueries(schedule, changes), bothQueries(roster, answers));
+  // M+ groups on their dates (#1529): a failed read leaves the raid nights as they were.
+  const mplus = useMplusGroups(team.id);
+  // A team with M+ switched off (#2021) shows no groups on its nights.
+  const mplusOn = useTeamFeatures(team.id).data?.mplus ?? true;
   const label = monthLabel(year, month);
   const prev = new Date(year, month - 1, 1);
   const next = new Date(year, month + 1, 1);
   const touch = useTouchScreen();
   // Officer changes need a computer (Kat, 2026-09-16).
-  const officerTools = viewer.officer && !touch;
+  const officerTools = viewer.schedules && !touch;
   const [editing, setEditing] = useState(false);
   const editorId = useId();
 
@@ -201,6 +221,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
         </nav>
       </div>
 
+      <CalendarTabs current="nights" />
+
       {officerTools && editing && <ScheduleEditor id={editorId} onClose={() => setEditing(false)} />}
 
       <DataState query={page} label="the calendar">
@@ -213,7 +235,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
             viewer={viewer}
             players={players}
             answers={rows}
-            {...nightsBetween(weekly.rules, dayChanges, from, to, weekly.teamDefault)}
+            groups={mplusOn ? (mplus.data?.groups ?? []) : []}
+            {...nightsBetween(weekly.rules, dayChanges.changes, from, to, weekly.teamDefault, dayChanges.titles)}
           />
         )}
       </DataState>
@@ -229,6 +252,7 @@ function Month({
   viewer,
   players,
   answers,
+  groups,
   nights,
   cancelled
 }: {
@@ -239,12 +263,14 @@ function Month({
   viewer: Viewer;
   players: PlayerRow[];
   answers: Answer[];
+  groups: GroupRow[];
   nights: RaidNight[];
   cancelled: CancelledNight[];
 }) {
   const base = useCalendarBase();
   const todayIso = isoDate(today);
   const seesAnswers = viewer.access.kind !== 'none';
+  const mplusShown = useTeamFeatures(useTeam().id).data?.mplus ?? true;
   const mine = (night: RaidNight) =>
     viewer.me
       ? statusFor(
@@ -254,14 +280,36 @@ function Month({
         )
       : null;
 
-  type Entry = { date: string; night: RaidNight | null; cancelled: CancelledNight | null };
+  type Entry = { date: string; night: RaidNight | null; cancelled: CancelledNight | null; group: GroupRow | null };
+  // The M+ groups still to come, on the viewer's own date for their start (#1529).
+  const monthGroups = upcoming(groups, today).filter((g) => {
+    const date = localDateOf(g.starts_at);
+    return date >= isoDate(new Date(year, month, 1)) && date <= isoDate(new Date(year, month + 1, 0));
+  });
   const entries: Entry[] = [
-    ...nights.map((night) => ({ date: night.date, night, cancelled: null })),
-    ...cancelled.map((c) => ({ date: c.date, night: null, cancelled: c }))
-  ].sort((a, b) => a.date.localeCompare(b.date));
+    ...nights.map((night) => ({ date: night.date, night, cancelled: null, group: null })),
+    ...cancelled.map((c) => ({ date: c.date, night: null, cancelled: c, group: null })),
+    ...monthGroups.map((g) => ({ date: localDateOf(g.starts_at), night: null, cancelled: null, group: g }))
+  ].sort((a, b) => a.date.localeCompare(b.date) || (a.group ? 1 : 0) - (b.group ? 1 : 0));
   const nextUp = viewer.me ? nights.find((n) => n.date >= todayIso) : undefined;
 
   const chip = (entry: Entry) => {
+    if (entry.group) {
+      const g = entry.group;
+      return (
+        <Link
+          className="night-chip night-mplus"
+          to={`${base}/mplus#group-${g.id}`}
+          aria-label={`${shortDay(entry.date)}, M+ group, ${formatInstantTime(g.starts_at)}, ${keyLabel(g)}`}
+        >
+          <span className="night-chip-row">
+            <span className="night-title">M+ group</span>{' '}
+            <span className="night-time">{formatInstantTime(g.starts_at)}</span>
+          </span>{' '}
+          <span className="night-difficulty">{keyLabel(g)}</span>
+        </Link>
+      );
+    }
     if (entry.cancelled) {
       return (
         <Link
@@ -282,13 +330,14 @@ function Month({
     const night = entry.night!;
     const counts = seesAnswers ? monthCounts(players, night, answers) : null;
     const status = mine(night);
-    const { title, titleClass, level } = nightHeading(night);
+    const { title, titleClass, word, level } = nightHeading(night);
     const label = [
       shortDay(night.date),
       title,
       startTime(night),
+      word,
       level?.label,
-      counts ? `${counts.in} in${counts.out ? `, ${counts.out} out` : ''}` : null,
+      counts ? `${comingOf(counts.in, night).text} available${counts.out ? `, ${counts.out} out` : ''}` : null,
       // In brackets, so the visible words stay a run the label contains.
       status ? `${status.label} (your answer)` : null
     ]
@@ -307,10 +356,15 @@ function Month({
           <span className={`night-title ${titleClass}`.trim()}>{title}</span>{' '}
           <span className="night-time">{startTime(night)}</span>
         </span>{' '}
+        {word && <span className="night-difficulty">{word}</span>}{' '}
         {level && <span className={`night-difficulty ${level.className}`}>{level.label}</span>}{' '}
         {counts && (
           <span className="night-count num">
-            <b>{counts.in}</b> in{counts.out ? ` · ${counts.out} out` : ''}
+            <b className={comingOf(counts.in, night).over ? 'over-cap' : undefined}>
+              {comingOf(counts.in, night).text}
+            </b>{' '}
+            available
+            {counts.out ? ` · ${counts.out} out` : ''}
           </span>
         )}{' '}
         {status && (
@@ -360,8 +414,8 @@ function Month({
           <Pill kind={nextStatus.kind}>{nextStatus.label}</Pill>
           {nextCounts && (
             <span className="text-muted num">
-              {nextCounts.in} in{nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out}{' '}
-              out
+              {comingOf(nextCounts.in, nextUp).text} available
+              {nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out} out
             </span>
           )}
           <span className="grow" />
@@ -395,15 +449,18 @@ function Month({
                       {chip(e)}
                     </div>
                   ))}
-              {officerTools && d.inMonth && d.date >= todayIso && !entries.some((e) => e.date === d.date) && (
-                <Link
-                  className="month-day-add"
-                  to={`${base}?date=${d.date}`}
-                  aria-label={`Add a raid night on ${shortDay(d.date)}`}
-                >
-                  <Icon name="plus" size={14} />
-                </Link>
-              )}
+              {officerTools &&
+                d.inMonth &&
+                d.date >= todayIso &&
+                !entries.some((e) => e.date === d.date && !e.group) && (
+                  <Link
+                    className="month-day-add"
+                    to={`${base}?date=${d.date}`}
+                    aria-label={`Add a raid night on ${shortDay(d.date)}`}
+                  >
+                    <Icon name="plus" size={14} />
+                  </Link>
+                )}
             </div>
           ))}
         </div>
@@ -445,6 +502,12 @@ function Month({
           <span className="legend-edge legend-extra" aria-hidden="true" />
           Extra night
         </li>
+        {mplusShown && (
+          <li>
+            <span className="legend-edge legend-mplus" aria-hidden="true" />
+            M+ group
+          </li>
+        )}
         {seesAnswers && (
           <>
             <li>
@@ -468,7 +531,7 @@ function Month({
 
 // A raid night
 
-function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
+function NightPage({ date, view }: { date: string; view: NightTab }) {
   const team = useTeam();
   const base = useCalendarBase();
   const day = new Date(`${date}T00:00:00`);
@@ -484,7 +547,14 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
 
   const found =
     schedule.isSuccess && changes.isSuccess
-      ? nightsBetween(schedule.data.rules, changes.data, from, to, schedule.data.teamDefault)
+      ? nightsBetween(
+          schedule.data.rules,
+          changes.data.changes,
+          from,
+          to,
+          schedule.data.teamDefault,
+          changes.data.titles
+        )
       : null;
   const night = found?.nights.find((n) => n.date === date) ?? null;
   const heading = night ? nightHeading(night) : null;
@@ -493,7 +563,7 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
   const touch = useTouchScreen();
   // Schedule changes (#1361): an officer on a computer, and only for today on.
   const [todayIso] = useState(() => isoDate(new Date()));
-  const changesSchedule = viewer.officer && !touch && date >= todayIso;
+  const changesSchedule = viewer.schedules && !touch && date >= todayIso;
 
   return (
     <section className="page calendar-page night-page" aria-labelledby="page-title">
@@ -508,6 +578,7 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
             {night && heading && (
               <>
                 {timeRange(night)} · <span className={heading.titleClass || undefined}>{heading.title}</span>
+                {heading.word && ` · ${heading.word}`}
                 {level && (
                   <>
                     {' · '}
@@ -520,8 +591,8 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
           </p>
         </div>
         <nav className="night-nav" aria-label="Raid nights">
-          <NightStep base={base} date={previous} direction="previous" lineup={lineup} />
-          <NightStep base={base} date={next} direction="next" lineup={lineup} />
+          <NightStep base={base} date={previous} direction="previous" view={view} />
+          <NightStep base={base} date={next} direction="next" view={view} />
         </nav>
       </div>
 
@@ -549,7 +620,7 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
           return (
             <>
               {changesSchedule && <NightOfficerBar night={night} teamMemberId={viewer.teamMemberId} />}
-              <Night night={night} viewer={viewer} players={players} answers={rows} lineup={lineup} />
+              <Night night={night} viewer={viewer} players={players} answers={rows} view={view} />
             </>
           );
         }}
@@ -558,18 +629,18 @@ function NightPage({ date, lineup }: { date: string; lineup: boolean }) {
   );
 }
 
-// Stepping to another night keeps the view: from the boss lineup, the next
-// night's boss lineup.
+// Stepping to another night keeps the tab: from the lineup, the next night's
+// lineup.
 function NightStep({
   base,
   date,
   direction,
-  lineup
+  view
 }: {
   base: string;
   date: string | null;
   direction: 'previous' | 'next';
-  lineup: boolean;
+  view: NightTab;
 }) {
   const icon = <Icon name={direction === 'previous' ? 'chevronLeft' : 'chevronRight'} />;
   const word = direction === 'previous' ? 'Previous' : 'Next';
@@ -587,7 +658,7 @@ function NightStep({
       {direction === 'previous' && <span className="night-step-date">{shortDay(date)}</span>}
       <Link
         className="button icon-only"
-        to={`${base}?date=${date}${lineup ? '&view=lineup' : ''}`}
+        to={`${base}?date=${date}${viewParam(view)}`}
         aria-label={`${word} raid night: ${shortDay(date)}`}
       >
         {icon}
@@ -602,35 +673,50 @@ function Night({
   viewer,
   players,
   answers,
-  lineup
+  view
 }: {
   night: RaidNight;
   viewer: Viewer;
   players: PlayerRow[];
   answers: Answer[];
-  lineup: boolean;
+  view: NightTab;
 }) {
   const touch = useTouchScreen();
   const base = useCalendarBase();
   // Officer changes need a computer (Kat, 2026-09-16).
   const officerTools = viewer.officer && !touch;
 
-  // The boss lineup is an officer tool (#1216), so it needs a computer too.
-  if (officerTools) {
+  // The boss lineup (#1216): officers change it on any device, the one
+  // exception to edits needing a computer (#1681), and the team's raiders see
+  // it read-only. A WoW: Forever night has no lineup yet (Kat, 2026-12-05):
+  // its bosses aren't the retail ones the lineup lists.
+  const forever = useTeam().game === 'forever';
+  // Default lineup (#2018): for whoever may see Boss groups; anyone else opening
+  // its address gets Who's coming.
+  const seesGroups = usePageCan().can('viewGroups');
+  const tab = view === 'groups' && !seesGroups ? 'coming' : view;
+  if ((viewer.officer || viewer.me) && !forever) {
     return (
       <>
         <nav className="night-tabs" aria-label="Night views">
-          <Link to={`${base}?date=${night.date}`} aria-current={lineup ? undefined : 'page'}>
+          <Link to={`${base}?date=${night.date}`} aria-current={tab === 'coming' ? 'page' : undefined}>
             Who’s coming
           </Link>
-          <Link to={`${base}?date=${night.date}&view=lineup`} aria-current={lineup ? 'page' : undefined}>
-            Boss lineup
+          <Link to={`${base}?date=${night.date}&view=lineup`} aria-current={tab === 'lineup' ? 'page' : undefined}>
+            Tonight’s lineup
           </Link>
+          {seesGroups && (
+            <Link to={`${base}?date=${night.date}&view=groups`} aria-current={tab === 'groups' ? 'page' : undefined}>
+              Default lineup
+            </Link>
+          )}
         </nav>
-        {lineup ? (
-          <BossLineup night={night} players={players} answers={answers} />
+        {tab === 'lineup' ? (
+          <BossLineup night={night} players={players} answers={answers} canEdit={viewer.officer} />
+        ) : tab === 'groups' ? (
+          <UsualGroups />
         ) : (
-          <Coming night={night} viewer={viewer} players={players} answers={answers} officerTools />
+          <Coming night={night} viewer={viewer} players={players} answers={answers} officerTools={officerTools} />
         )}
       </>
     );
@@ -687,7 +773,7 @@ function Coming({
       {viewer.me && <YourBosses night={night} me={viewer.me} className="your-bosses-narrow" />}
       <div className="night-layout">
         <aside className="card night-rail" aria-label="Your answer and tonight’s numbers">
-          {canAnswer && mine && <OwnAnswer night={night} player={mine.player} answer={mine.answer} />}
+          {canAnswer && mine && <OwnAnswer night={night} answer={mine.answer} />}
           <section aria-labelledby="tonight-title" className="rail-section">
             {/* The total coming heads the panel; each row below is its own
                 group, so the rows add up to the roster (Kat, 2026-10-06). */}
@@ -695,13 +781,18 @@ function Coming({
               <h2 id="tonight-title" className="eyebrow">
                 Tonight
               </h2>
-              <span className="tonight-total num">{view.counts.in} coming</span>
+              <span className="tonight-total num">
+                {comingOf(view.counts.in, night).text} available
+                {comingOf(view.counts.in, night).over > 0 && (
+                  <span className="over-cap"> · {comingOf(view.counts.in, night).over} over the raid's size</span>
+                )}
+              </span>
             </div>
             <dl className="night-counts">
               <Count kind="in" label="On time" value={view.counts.in - view.counts.flagged} />
               <Count kind="flag" label="Late, leaving early or tentative" value={view.counts.flagged} />
               <Count kind="out" label="Out" value={view.counts.out} />
-              <Count kind="apart" label="Bench and rotators" value={view.counts.apart} />
+              <Count kind="apart" label="Bench" value={view.counts.apart} />
             </dl>
           </section>
           {view.latest.length > 0 && (
@@ -758,14 +849,14 @@ function Coming({
               <section key={g.role} className="card role-column" aria-labelledby={`role-${g.role}`}>
                 <h2 id={`role-${g.role}`} className="role-title">
                   {g.label}
-                  <span className="text-muted num" aria-label={`${g.coming} of ${g.total} coming`}>
+                  <span className="text-muted num" aria-label={`${g.coming} of ${g.total} available`}>
                     {g.coming}/{g.total}
                   </span>
                 </h2>
                 <ul className="night-rows">{g.rows.map(row)}</ul>
                 {g.apart.length > 0 && (
                   <>
-                    <h3 className="visually-hidden">{g.label}: bench and rotators</h3>
+                    <h3 className="visually-hidden">{g.label}: bench</h3>
                     <ul className="night-rows night-rows-apart">{g.apart.map(row)}</ul>
                   </>
                 )}
@@ -852,13 +943,20 @@ function EditButton({ name, onClick }: { name: string; onClick: () => void }) {
 // The reader's own answer. Present clears it back to the default; anything
 // else needs a note so officers know why (Attending on an optional night
 // does not).
-function OwnAnswer({ night, player, answer }: { night: RaidNight; player: PlayerRow; answer: Answer | null }) {
+function OwnAnswer({ night, answer }: { night: RaidNight; answer: Answer | null }) {
   const team = useTeam();
   const { announce } = useStatus();
   const save = useSetOwnAnswer(team.id);
   const id = useId();
-  const choices = [...(night.optional ? [ATTENDING] : [PRESENT]), ...ANSWERS];
-  const [choice, setChoice] = useState<string>(answer?.status ?? (night.optional ? '' : PRESENT));
+  const off = useRsvpOff(team.id);
+  const choices = [...(night.optional ? [ATTENDING] : [PRESENT]), ...offeredAnswers(off)];
+  // #1932: an answer the team has since turned off stays saved and shown, and
+  // the raider is asked to answer again rather than having it changed for them.
+  const retired = answer !== null && off.includes(answer.status);
+  // What the raider picked; until they pick, the saved answer, or nothing when it was turned off.
+  const [picked, setPicked] = useState<string | null>(null);
+  const choice = picked ?? (retired ? '' : (answer?.status ?? (night.optional ? '' : PRESENT)));
+  const setChoice = setPicked;
   const [note, setNote] = useState(answer?.note ?? '');
   const [missing, setMissing] = useState(false);
   const noteNeeded = choice !== PRESENT && choice !== ATTENDING && choice !== '';
@@ -873,7 +971,7 @@ function OwnAnswer({ night, player, answer }: { night: RaidNight; player: Player
     setMissing(false);
     const status = choice === PRESENT ? null : choice;
     save.mutate(
-      { date: night.date, status, note: note.trim(), teamKey: team.key, nameRealm: player.name_realm },
+      { date: night.date, status, note: note.trim(), teamKey: team.key },
       {
         onSuccess: () => {
           if (status === null) setNote('');
@@ -887,6 +985,11 @@ function OwnAnswer({ night, player, answer }: { night: RaidNight; player: Player
     <form className="rail-section own-answer" onSubmit={onSubmit} noValidate>
       <fieldset>
         <legend className="eyebrow">Your answer</legend>
+        {retired && (
+          <p className="text-muted" role="status">
+            Your answer, {answerLabel(answer.status)}, is no longer offered for this team. Please choose another.
+          </p>
+        )}
         <div className="answer-choices">
           {choices.map((c) => (
             <label key={c} className={`answer-choice${choice === c ? ' is-chosen' : ''}`}>
@@ -941,26 +1044,11 @@ function OfficerDialog({ row, night, onClose }: { row: NightRow; night: RaidNigh
   const save = useOfficerSetAnswer(team.id);
   const id = useId();
   const current = row.status.answered ? row.status.label : null;
-  const choices = [...(night.optional ? [ATTENDING] : []), ...ANSWERS];
+  const off = useRsvpOff(team.id);
+  const choices = [...(night.optional ? [ATTENDING] : []), ...offeredAnswers(off)];
   const [choice, setChoice] = useState('');
   const [note, setNote] = useState('');
   const [missing, setMissing] = useState(false);
-  const rotator = useRotatorWeek(team.id);
-  const week = weekStart(night.date);
-  const inForWeek = row.status.label === answerLabel('Rotator-In');
-  const showRotator = row.player.is_rotator && !night.optional;
-
-  const toggleWeek = () =>
-    rotator.mutate(
-      { date: night.date, weekStart: week, playerId: row.player.id, isIn: !inForWeek, teamKey: team.key },
-      {
-        onSuccess: () => {
-          announce('success', `${row.name} is ${inForWeek ? 'out' : 'in'} for the week of ${shortDay(week)}.`);
-          onClose();
-        }
-      }
-    );
-
   const run = (status: string | null) =>
     save.mutate(
       { date: night.date, playerId: row.player.id, status, note: note.trim(), teamKey: team.key },
@@ -987,7 +1075,7 @@ function OfficerDialog({ row, night, onClose }: { row: NightRow; night: RaidNigh
   };
 
   return (
-    <Dialog title={`Change ${row.name}’s answer`} onClose={onClose} busy={save.isPending || rotator.isPending}>
+    <Dialog title={`Change ${row.name}’s answer`} onClose={onClose} busy={save.isPending}>
       <form className="officer-answer" onSubmit={onSubmit} noValidate>
         <p className="text-muted">
           {longDay(night.date)} · {nightTitle(night)} · {row.player.classes_specs?.spec}{' '}
@@ -997,24 +1085,6 @@ function OfficerDialog({ row, night, onClose }: { row: NightRow; night: RaidNigh
           Right now: <Pill kind={row.status.kind}>{row.status.label}</Pill>
           {!current && <span className="text-dim"> (they haven’t answered)</span>}
         </p>
-        {showRotator && (
-          <div className="rotator-week">
-            <p>
-              {row.name} is a rotator.{' '}
-              {inForWeek
-                ? `They are in for every raid night in the week of ${shortDay(week)}.`
-                : `Put them in for every raid night in the week of ${shortDay(week)}?`}
-            </p>
-            <button type="button" className="button" disabled={rotator.isPending} onClick={toggleWeek}>
-              {inForWeek ? 'Out for the week' : 'In for the week'}
-            </button>
-            {rotator.isError && (
-              <p className="form-error" role="alert">
-                That did not save: {rotator.error.message}
-              </p>
-            )}
-          </div>
-        )}
         <fieldset>
           <legend className="field-label">New answer</legend>
           <div className="answer-choices answer-choices-stacked">

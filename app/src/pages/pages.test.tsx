@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import { asMember } from '../test/fakeSupabase';
 import { setErrorReporter } from '../lib/errors';
 import { wayOn } from './NotFoundPage';
 
@@ -11,13 +12,20 @@ vi.mock('../about/AboutPage', () => ({
     throw new Error('boom: secret detail');
   }
 }));
-vi.mock('../join/JoinRoute', () => ({
-  JoinRoute: () => {
-    throw new Error('join boom');
-  }
-}));
+// The frame itself crashing, when a test asks for it.
+const frame = vi.hoisted(() => ({ crash: false }));
+vi.mock('../layout/TeamSwitcher', async (original) => {
+  const { TeamSwitcher } = await original<typeof import('../layout/TeamSwitcher')>();
+  return {
+    TeamSwitcher: (props: Parameters<typeof TeamSwitcher>[0]) => {
+      if (frame.crash) throw new Error('frame boom');
+      return TeamSwitcher(props);
+    }
+  };
+});
 
 afterEach(() => {
+  frame.crash = false;
   setErrorReporter(null);
   vi.restoreAllMocks();
 });
@@ -46,10 +54,11 @@ describe('crash screen', () => {
     expect(screen.getByRole('link', { name: /support Discord/ })).toBeInTheDocument();
   });
 
-  it('shows on its own for a page outside the frame', async () => {
+  it('shows on its own when the frame itself crashes', async () => {
     quietConsole();
     setErrorReporter(() => {});
-    renderApp('/join/abc');
+    frame.crash = true;
+    renderApp('/help');
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Something went wrong on this page' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();
@@ -60,9 +69,9 @@ describe('crash screen', () => {
 describe('page not found', () => {
   it("offers the team's home for a wrong team page, and reports nothing", async () => {
     const reported: unknown[] = [];
-    // The frame's own reads (news.json has no server here) may report; the 404 must not.
+    // The frame's own reads (the news read has no server here) may report; the 404 must not.
     setErrorReporter((_error, context) => reported.push(context.where));
-    renderApp('/g/wga/t/phoenix/nope');
+    renderApp('/g/wga/t/phoenix/nope', asMember());
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeVisible();
     expect(screen.getByRole('link', { name: "Go to the team's home" })).toHaveAttribute('href', '/g/wga/t/phoenix');
@@ -70,7 +79,7 @@ describe('page not found', () => {
   });
 
   it('offers the guild page for a wrong guild page', async () => {
-    renderApp('/g/wga/nope');
+    renderApp('/g/wga/nope', asMember());
     expect(await screen.findByRole('link', { name: 'Go to the guild page' })).toHaveAttribute('href', '/g/wga');
   });
 
@@ -80,7 +89,7 @@ describe('page not found', () => {
   });
 
   it('offers the site home when the team in the address does not exist, not a link back to it', async () => {
-    renderApp('/g/wga/t/nope');
+    renderApp('/g/wga/t/nope', asMember());
     expect(await screen.findByRole('link', { name: 'Go to the home page' })).toHaveAttribute('href', '/');
   });
 

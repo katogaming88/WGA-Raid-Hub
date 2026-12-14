@@ -2,30 +2,35 @@ import { useId, useState, type FormEvent } from 'react';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { useTeam } from '../data/address';
-import { longDay, shortDay, type CancelledNight, type RaidNight } from './calendar';
+import { longDay, nightHeading, shortDay, type CancelledNight, type RaidNight } from './calendar';
 import {
   asDifficulty,
   DIFFICULTIES,
   DIFFICULTY_LABELS,
   extraNightProblem,
   NEW_EXTRA_NIGHT,
+  TITLE_MAX,
   type ExtraNight
 } from './schedule';
-import { useAddDateChange, useRemoveDateChange } from './useSchedule';
+import { RaidOptions } from './ScheduleEditor';
+import { useAddDateChange, useForeverRaids, useRemoveDateChange, useRenameNight } from './useSchedule';
 
 // One-off schedule changes, made from the day itself (#1361, Kat 2026-10-06):
 // cancel a night from its own page, bring a cancelled one back, or add an
 // extra night on an empty day. Only for today and later, and only on a
 // computer, like the Calendar's other officer tools.
 
-// The Officer bar on a raid night's page.
+// Officers' two links under a raid night's date.
 export function NightOfficerBar({ night, teamMemberId }: { night: RaidNight; teamMemberId: number | null }) {
   const [open, setOpen] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   return (
-    <div className="card officer-bar">
-      <span className="eyebrow">Officer</span>
-      <span className="grow" />
-      <button type="button" className="button" onClick={() => setOpen(true)}>
+    <div className="night-actions">
+      <button type="button" className="link-button" onClick={() => setRenaming(true)}>
+        Rename this night
+      </button>
+      {renaming && <RenameDialog night={night} onClose={() => setRenaming(false)} />}
+      <button type="button" className="link-button" onClick={() => setOpen(true)}>
         {night.extra ? 'Remove this extra night' : 'Cancel this night'}
       </button>
       {open &&
@@ -35,6 +40,68 @@ export function NightOfficerBar({ night, teamMemberId }: { night: RaidNight; tea
           <CancelDialog night={night} teamMemberId={teamMemberId} onClose={() => setOpen(false)} />
         ))}
     </div>
+  );
+}
+
+// A title for this date only (Kat, 2026-10-06): the next week goes back to
+// the weekly night's title. Empty takes this date's own title off.
+function RenameDialog({ night, onClose }: { night: RaidNight; onClose: () => void }) {
+  const team = useTeam();
+  const { announce } = useStatus();
+  const rename = useRenameNight(team.id);
+  const [title, setTitle] = useState(night.dateTitle ?? '');
+  const titleId = useId();
+  const day = longDay(night.date);
+  // What the night is headed by without a title of its own for this date.
+  const usual = nightHeading({ ...night, title: night.weeklyTitle }).title;
+
+  const onSubmit = (event: FormEvent) => {
+    event.preventDefault();
+    rename.mutate(
+      { date: night.date, title },
+      {
+        onSuccess: () => {
+          announce('success', title.trim() ? `${day} is now ${title.trim()}.` : `${day} has its usual title again.`);
+          onClose();
+        }
+      }
+    );
+  };
+
+  return (
+    <Dialog title={`Rename ${day}?`} onClose={onClose} busy={rename.isPending}>
+      <form onSubmit={onSubmit} noValidate>
+        <p>Only this date. Raiders see the title on the calendar. Next week goes back to the usual title.</p>
+        <div className="field">
+          <label className="field-label" htmlFor={titleId}>
+            Title
+          </label>
+          <input
+            id={titleId}
+            className="input"
+            value={title}
+            maxLength={TITLE_MAX}
+            placeholder={usual}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <p className="field-hint">Leave it empty to show {usual}.</p>
+        </div>
+        {rename.isError && (
+          <p className="form-error" role="alert">
+            That did not save: {rename.error.message}
+          </p>
+        )}
+        <div className="dialog-actions">
+          <span className="grow" />
+          <button type="button" className="button" onClick={onClose} disabled={rename.isPending}>
+            Keep it as it is
+          </button>
+          <button type="submit" className="button button-primary" disabled={rename.isPending}>
+            {rename.isPending ? 'Saving…' : 'Save the title'}
+          </button>
+        </div>
+      </form>
+    </Dialog>
   );
 }
 
@@ -180,10 +247,15 @@ export function AddNightForm({ date, teamMemberId }: { date: string; teamMemberI
   const [problem, setProblem] = useState<string | null>(null);
   const id = useId();
   const set = (change: Partial<ExtraNight>) => setNight((n) => ({ ...n, ...change }));
+  // A WoW: Forever night names its raid instead of a difficulty (#2002).
+  const forever = team.game === 'forever';
+  const raids = useForeverRaids(forever).data ?? [];
+  const raid = raids.find((r) => r.id === night.raidId) ?? null;
+  const chosen = forever ? night.raidId !== null : night.difficulty !== null;
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
-    const why = extraNightProblem(night);
+    const why = extraNightProblem(night, forever);
     setProblem(why);
     if (why) return;
     add.mutate(
@@ -226,31 +298,70 @@ export function AddNightForm({ date, teamMemberId }: { date: string; teamMemberI
             onChange={(e) => set({ duration: e.target.value })}
           />
         </div>
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-difficulty`}>
-            Difficulty (required)
-          </label>
-          <select
-            id={`${id}-difficulty`}
-            className="select"
-            value={night.difficulty ?? ''}
-            aria-invalid={problem !== null && !night.difficulty}
-            aria-describedby={`${id}-difficulty-hint`}
-            onChange={(e) => set({ difficulty: asDifficulty(e.target.value) })}
-          >
-            <option value="">Choose one</option>
-            {DIFFICULTIES.map((d) => (
-              <option key={d} value={d}>
-                {DIFFICULTY_LABELS[d]}
-              </option>
-            ))}
-          </select>
-        </div>
+        {forever ? (
+          <>
+            <div className="field">
+              <label className="field-label" htmlFor={`${id}-raid`}>
+                Raid (required)
+              </label>
+              <select
+                id={`${id}-raid`}
+                className="select"
+                value={night.raidId ?? ''}
+                aria-invalid={problem !== null && night.raidId === null}
+                onChange={(e) => set({ raidId: e.target.value ? Number(e.target.value) : null })}
+              >
+                <RaidOptions raids={raids} empty="Choose one" />
+              </select>
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor={`${id}-size`}>
+                Size
+              </label>
+              <input
+                id={`${id}-size`}
+                type="number"
+                min={1}
+                max={raid?.max_players ?? 40}
+                className="input"
+                placeholder={raid ? String(raid.max_players) : ''}
+                disabled={!raid}
+                value={night.raidSize}
+                onChange={(e) => set({ raidSize: e.target.value })}
+              />
+            </div>
+          </>
+        ) : (
+          <div className="field">
+            <label className="field-label" htmlFor={`${id}-difficulty`}>
+              Difficulty (required)
+            </label>
+            <select
+              id={`${id}-difficulty`}
+              className="select"
+              value={night.difficulty ?? ''}
+              aria-invalid={problem !== null && !night.difficulty}
+              aria-describedby={`${id}-difficulty-hint`}
+              onChange={(e) => set({ difficulty: asDifficulty(e.target.value) })}
+            >
+              <option value="">Choose one</option>
+              {DIFFICULTIES.map((d) => (
+                <option key={d} value={d}>
+                  {DIFFICULTY_LABELS[d]}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
-      <p id={`${id}-difficulty-hint`} className="field-hint">
-        Extra nights don’t follow the team default. Pick what this night is for, such as a Heroic reclear or extra
-        Mythic progression.
-      </p>
+      {forever ? (
+        <p className="field-hint">Leave the size empty for the raid’s own.</p>
+      ) : (
+        <p id={`${id}-difficulty-hint`} className="field-hint">
+          Extra nights don’t follow the team default. Pick what this night is for, such as a Heroic reclear or extra
+          Mythic progression.
+        </p>
+      )}
       <label className="checkbox">
         <input type="checkbox" checked={night.optional} onChange={(e) => set({ optional: e.target.checked })} />
         Optional night: raiders say if they’re coming, instead of being expected
@@ -273,7 +384,7 @@ export function AddNightForm({ date, teamMemberId }: { date: string; teamMemberI
         </p>
       )}
       <div className="add-night-actions">
-        <button type="submit" className="button button-primary" disabled={add.isPending || !night.difficulty}>
+        <button type="submit" className="button button-primary" disabled={add.isPending || !chosen}>
           {add.isPending ? 'Adding…' : 'Add the night'}
         </button>
       </div>

@@ -2,7 +2,7 @@
 
 ## Description
 
-Bookkeeping for the bot-owned aggregated signup-sheet Discord message (#900, part of #640): tracks which channel/message holds the one edited-in-place embed per team/raid_date. Written and read only by the bot's service-role client via claim_raid_signup_sheet(); no read use case for an officer or end user. Mirrors raid_rsvp_reminders_sent's locked-down shape (#895).
+Which Discord message holds each team's signup sheet for a raid night (#900): one edited-in-place embed per team and raid_date. Written and read only by the service role, through claim_raid_signup_sheet(), by discord-bot-webhook and discord-interactions since #960 (the bot process before). No read use case for an officer or end user. Mirrors raid_rsvp_reminders_sent's locked-down shape (#895).
 
 ## Columns
 
@@ -14,6 +14,7 @@ Bookkeeping for the bot-owned aggregated signup-sheet Discord message (#900, par
 | channel_id | text |  | true |  |  |  |
 | message_id | text |  | true |  |  |  |
 | updated_at | timestamp with time zone | now() | false |  |  |  |
+| finished_at | timestamp with time zone |  | true |  |  | When the bot marked this raid's sheet finished or deleted it, as the team chose (#1825); null while the raid is still to come. A sheet it could no longer reach is set here too. |
 
 ## Constraints
 
@@ -44,6 +45,7 @@ erDiagram
   text channel_id
   text message_id
   timestamp_with_time_zone updated_at
+  timestamp_with_time_zone finished_at
 }
 "public.teams" {
   integer id
@@ -52,6 +54,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 ```
 

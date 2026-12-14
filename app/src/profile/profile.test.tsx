@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, filterValue, seededHandlers, type Read } from '../test/fakeSupabase';
 import { attendance, characterLinks, equippedGear, formatJoinDate, seasonLoot, timeAgoLabel } from './profile';
 import { latestSelfReceivedUpdate, lootPriority } from './lootPriority';
 import { wishlistSummary } from './wishlist';
+import raidbotsReport from '../sims/fixtures/raidbots-droptimizer.json';
 
 const SEASON = { name: 'Midnight Season 2', code: 'MID2', start: '2026-08-01', end: '2026-12-31' };
 
@@ -103,9 +104,9 @@ describe('header helpers', () => {
   it('lists equipped gear in gear-panel order, naming unknown items by id', () => {
     const gear = equippedGear(
       [
-        { equipment_slot: 'TRINKET_1', item_id: 2, item_level: 318, track: 'Hero' },
-        { equipment_slot: 'HEAD', item_id: 1, item_level: 321, track: 'Myth' },
-        { equipment_slot: 'NECK', item_id: 9, item_level: 300, track: null }
+        { equipment_slot: 'TRINKET_1', wow_item_id: 2, item_level: 318, track: 'Hero' },
+        { equipment_slot: 'HEAD', wow_item_id: 1, item_level: 321, track: 'Myth' },
+        { equipment_slot: 'NECK', wow_item_id: 9, item_level: 300, track: null }
       ],
       new Map([
         [1, 'Helm'],
@@ -128,7 +129,6 @@ const TORBJORN = {
   url_code: 'tb000011',
   is_trial: false,
   is_bench: false,
-  is_rotator: false,
   is_backup_tank: true,
   is_backup_healer: false,
   m_plus_excluded: false,
@@ -187,11 +187,6 @@ function profileHandlers(
 }
 
 describe('Profile page', () => {
-  it('asks a visitor to sign in', async () => {
-    renderApp('/g/wga/t/phoenix/me', profileHandlers(null));
-    expect(await screen.findByText('Sign in to see your profile.')).toBeInTheDocument();
-  });
-
   // The summary stat, not the card heading of the same name.
   const attendanceStat = () => screen.getAllByText('Attendance').find((el) => el.tagName === 'DT')!.parentElement!;
 
@@ -304,13 +299,84 @@ describe('Profile page', () => {
       within(tabs)
         .getAllByRole('tab')
         .map((t) => t.textContent)
-    ).toEqual(['Overview', 'Loot']);
+    ).toEqual(['Overview', 'Loot', 'Sims']);
     expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
   });
 
   it('says so when the signed-in person has no character on the team', async () => {
     renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', null)));
     expect(await screen.findByText('You don’t have a character on Phoenix yet.')).toBeInTheDocument();
+  });
+
+  describe('with a membership and no roster character (#1464)', () => {
+    const SAVED = {
+      id: 5,
+      person_id: 7,
+      name: 'Grihz',
+      realm: 'Illidan',
+      class_name: 'Warlock',
+      spec_name: 'Demonology',
+      item_level: 280
+    };
+    const handlers = (invoke?: (name: string, args: unknown) => { data: unknown }) => {
+      const base = profileHandlers(person('raider', null), {
+        names: () => ({ data: [{ id: 2, label: 'Kat', team_member_id: 1, role: null }] }),
+        characters: () => ({ data: [SAVED] }),
+        classes_specs: () => ({
+          data: [
+            { id: 1, class: 'Warlock', spec: 'Affliction', role: 'Ranged' },
+            { id: 2, class: 'Warlock', spec: 'Demonology', role: 'Ranged' }
+          ]
+        })
+      });
+      return {
+        ...base,
+        ...(invoke ? { invoke } : {}),
+        rpc: (name: string, args: Record<string, unknown>) =>
+          name === 'my_person_id' ? { data: 7 } : name === 'add_own_character' ? { data: 99 } : base.rpc!(name, args)
+      };
+    };
+
+    it('shows their Name and each saved character with a way onto the roster', async () => {
+      renderApp('/g/wga/t/phoenix/me', handlers());
+      expect(await screen.findByRole('heading', { name: 'Kat' })).toBeInTheDocument();
+      expect(await screen.findByText('Grihz')).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Import characters' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Add character to roster' })).toBeInTheDocument();
+    });
+
+    it('adds the character with the chosen spec, and the database tells the officers', async () => {
+      const user = userEvent.setup();
+      const invoke = vi.fn(() => ({ data: { success: true } }));
+      const { client } = renderApp('/g/wga/t/phoenix/me', handlers(invoke));
+      await user.click(await screen.findByRole('button', { name: 'Add character to roster' }));
+      const dialog = await screen.findByRole('dialog');
+      await user.selectOptions(await within(dialog).findByLabelText('Which spec will you raid?'), 'Affliction');
+      await user.click(within(dialog).getByRole('button', { name: 'Add to roster' }));
+      await waitFor(() =>
+        expect(client.rpcs).toContainEqual([
+          'add_own_character',
+          { p_team_id: 1, p_character_id: 5, p_class_spec_id: 1 }
+        ])
+      );
+      // add_own_character() queues the notice itself (#962).
+      expect(invoke).not.toHaveBeenCalledWith('discord-bot-webhook', expect.anything());
+    });
+
+    it('shows the database’s refusal in the dialog and leaves the officers alone', async () => {
+      const user = userEvent.setup();
+      const invoke = vi.fn(() => ({ data: { success: true } }));
+      const h = handlers(invoke);
+      renderApp('/g/wga/t/phoenix/me', {
+        ...h,
+        rpc: (name: string, args: Record<string, unknown>) =>
+          name === 'add_own_character' ? { error: { message: 'Ask for a main swap instead' } } : h.rpc(name, args)
+      });
+      await user.click(await screen.findByRole('button', { name: 'Add character to roster' }));
+      await user.click(await screen.findByRole('button', { name: 'Add to roster' }));
+      expect(await screen.findByText(/Ask for a main swap instead/)).toBeInTheDocument();
+      expect(invoke).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps a raider out of someone else’s profile', async () => {
@@ -361,6 +427,49 @@ describe('Profile page', () => {
     renderApp('/g/wga/t/phoenix/me', { ...profileHandlers(person('raider', 11)), rpc });
     await screen.findByRole('heading', { level: 1, name: 'Raz' });
     expect(rpc).not.toHaveBeenCalledWith('also_on_teams', expect.anything());
+  });
+
+  // Linked devices (#1452): only on your own profile, only once one is linked.
+  it('lists your linked Sync apps and unlinks one', async () => {
+    const base = profileHandlers(person('raider', 11));
+    let linked = true;
+    const rpc = vi.fn((name: string, args: Record<string, unknown>) => {
+      if (name === 'my_sync_devices') {
+        return {
+          data: linked
+            ? [{ id: 5, name: 'KATO', system: 'Windows', linked_at: '2026-12-01T20:00:00Z', last_used_at: null }]
+            : []
+        };
+      }
+      if (name === 'unlink_sync_device') {
+        linked = false;
+        return { data: null };
+      }
+      return base.rpc!(name, args);
+    });
+    renderApp('/g/wga/t/phoenix/me', { ...base, rpc });
+    const card = (await screen.findByRole('heading', { name: 'Linked devices' })).closest('section')!;
+    expect(within(card).getByText(/not used yet/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Unlink KATO' }));
+    expect(rpc).toHaveBeenCalledWith('unlink_sync_device', { p_device_id: 5 });
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument());
+  });
+
+  it('lists your linked Sync apps when you have no character on the team', async () => {
+    const base = profileHandlers(person('raider', null));
+    const rpc = vi.fn((name: string, args: Record<string, unknown>) =>
+      name === 'my_sync_devices'
+        ? { data: [{ id: 5, name: 'KATO', system: 'Windows', linked_at: '2026-12-01T20:00:00Z', last_used_at: null }] }
+        : base.rpc!(name, args)
+    );
+    renderApp('/g/wga/t/phoenix/me', { ...base, rpc });
+    expect(await screen.findByRole('heading', { name: 'Linked devices' })).toBeInTheDocument();
+  });
+
+  it('shows no Linked devices card when none is linked', async () => {
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11)));
+    await screen.findByRole('heading', { level: 1, name: 'Raz' });
+    expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument();
   });
 
   it('shows a failed read in its own card with a way to retry', async () => {
@@ -441,6 +550,33 @@ describe('Roster names', () => {
       'href',
       '/g/wga/t/phoenix/p/dg000012'
     );
+  });
+
+  it('shows an officer who is on leave, beside the raider (#1860)', async () => {
+    const tables = {
+      players: (read: Read) =>
+        read.single
+          ? { data: TORBJORN }
+          : {
+              data: [
+                { ...TORBJORN, team_member_id: 7 },
+                { ...TORBJORN, id: 12, name_realm: 'Dodgey-Illidan', nickname: null, team_member_id: 8 }
+              ]
+            },
+      team_leave: () => ({
+        data: [
+          { team_member_id: 7, starts_on: '2026-01-01', ends_on: '2099-12-20', reason: 'Surgery' },
+          { team_member_id: 8, starts_on: '2026-01-01', ends_on: '2026-01-05', reason: 'Moving' }
+        ]
+      })
+    };
+    renderApp('/g/wga/t/phoenix/roster', profileHandlers(person('officer', null), tables));
+    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const raz = (await within(table).findByRole('link', { name: 'Raz' })).closest('tr')!;
+    expect(await within(raz).findByText('Extended Leave until Dec 20')).toBeInTheDocument();
+    // Leave that already ended shows nothing.
+    const dodgey = within(table).getByRole('link', { name: 'Dodgey' }).closest('tr')!;
+    expect(within(dodgey).queryByText(/Extended Leave/)).not.toBeInTheDocument();
   });
 });
 
@@ -557,6 +693,31 @@ describe('lootPriority', () => {
       ]
     });
     expect(row!.received).toEqual({ track: 'Mythic', detail: 'Bonus Roll' });
+    // A Heroic mark, then a Mythic one: the Mythic shows, not the first saved.
+    const ring = {
+      source: 'Bonus Roll',
+      slot: 'Finger',
+      updated_at: null,
+      items: { name: 'Band of the Hollow Choir' }
+    };
+    const [both] = lootPriority({
+      ...base,
+      loot: [],
+      wishlist: [pick(2, 'Finger 1')],
+      selfReceived: [
+        { ...ring, track: 'Hero' },
+        { ...ring, track: 'Myth' }
+      ]
+    });
+    expect(both!.received).toEqual({ track: 'Mythic', detail: 'Bonus Roll' });
+    // The gear sync's own mark says so (#1934).
+    const [synced] = lootPriority({
+      ...base,
+      loot: [],
+      wishlist: [pick(2, 'Finger 1')],
+      selfReceived: [{ ...ring, track: 'Hero', source: 'Gear sync' }]
+    });
+    expect(synced!.received).toEqual({ track: 'Heroic', detail: 'Equipped, marked by the gear sync' });
     // The report names the catalog item, not the class piece a token shows as.
     const [token] = lootPriority({ ...base, wishlist: [pick(1, 'Hands')] });
     expect([token!.item, token!.itemName]).toEqual(['Grave-Knight Deathgrips', 'Venomforged Idol']);
@@ -604,6 +765,16 @@ describe('lootPriority', () => {
       wishlist: [{ item_id: 3, status: 'bis', slot: 'Wrist', season: null }]
     });
     expect(rows).toEqual([]);
+  });
+
+  // #2127: next season's wishlist can pick the same raid item before its
+  // catalog exists; this season's list shows it once.
+  it('lists a raid item once when it was also picked BiS for another season', () => {
+    const rows = lootPriority({
+      ...base,
+      wishlist: [pick(1, 'Hands'), { item_id: 1, status: 'bis', slot: 'Hands', season: 'MID3' }]
+    });
+    expect(rows.map((r) => r.itemId)).toEqual([1]);
   });
 
   it('counts the wishlist’s slots with a BiS pick and the ones passed', () => {
@@ -725,7 +896,7 @@ describe('Characters card and alts picker', () => {
     expect(within(card).getByText('Raiding')).toBeInTheDocument();
     const alts = await within(card).findByRole('list', { name: 'Alts' });
     expect(within(alts).getByText('Grihzy')).toBeInTheDocument();
-    expect(within(card).getByRole('button', { name: 'Choose alts' })).toBeInTheDocument();
+    expect(within(card).getByRole('button', { name: 'Import characters' })).toBeInTheDocument();
     expect(card).toHaveTextContent('Only you and your team’s officers see your alts.');
   });
 
@@ -733,7 +904,7 @@ describe('Characters card and alts picker', () => {
     renderApp('/g/wga/t/phoenix/p/tb000011', profileHandlers(person('officer', null), withPerson()));
     const card = (await screen.findByRole('heading', { name: 'Characters' })).closest('section')!;
     expect(await within(card).findByText('Grihzy')).toBeInTheDocument();
-    expect(within(card).queryByRole('button', { name: 'Choose alts' })).not.toBeInTheDocument();
+    expect(within(card).queryByRole('button', { name: 'Import characters' })).not.toBeInTheDocument();
   });
 
   it('opens on its own after the Battle.net trip, and saves the picked alts', async () => {
@@ -745,7 +916,7 @@ describe('Characters card and alts picker', () => {
       authReturn: { intent: 'choose-alts', error: null },
       battlenetToken: 'bnet-token'
     });
-    const dialog = await screen.findByRole('dialog', { name: 'Choose your alts' });
+    const dialog = await screen.findByRole('dialog', { name: 'Import your characters' });
     // Save is still disabled while the characters load, so focus has to land on
     // something else inside the dialog rather than staying on the page behind it.
     expect(dialog).toContainElement(document.activeElement as HTMLElement);
@@ -762,14 +933,72 @@ describe('Characters card and alts picker', () => {
     const frost = within(dialog).getByRole('group', { name: 'Show Grihzfrost as' });
     await userEvent.click(within(frost).getByRole('button', { name: 'Alt' }));
     expect(within(dialog).getByText(/alts? selected/)).toHaveTextContent('2 alts selected');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Save alts' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save characters' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     const calls = client.authCalls.filter(([kind]) => kind === 'invoke').map(([, call]) => call);
     expect(calls).toEqual([
-      ['battlenet-characters', { body: { token: 'bnet-token' } }],
+      ['battlenet-characters', { body: { token: 'bnet-token', forever: true } }],
+      // No Forever list shown, so no Forever picks: the saved ones are kept, never cleared.
       ['battlenet-characters', { body: { token: 'bnet-token', save: [102, 103] } }]
     ]);
+  });
+
+  // WoW: Forever (#2000): its own section, by name and surname, with the mark.
+  const LOTHIAN = {
+    game: 'forever',
+    blizzard_id: 102,
+    name: 'Katorri',
+    surname: 'Lothian',
+    ruleset: 'Normal',
+    class_name: 'Warlock',
+    level: 24,
+    spec_name: null,
+    item_level: null,
+    saved: false,
+    roster: null
+  };
+
+  it('lists WoW: Forever characters in their own section and saves the picked ones apart (#2000)', async () => {
+    const handlers = {
+      ...profileHandlers(person('raider', 11), withPerson()),
+      invoke: () => ({ data: { ...answer, characters: [...answer.characters, LOTHIAN] } })
+    };
+    const { client } = renderApp('/g/wga/t/phoenix/me', handlers, {
+      authReturn: { intent: 'choose-alts', error: null },
+      battlenetToken: 'bnet-token'
+    });
+    const dialog = await screen.findByRole('dialog', { name: 'Import your characters' });
+    const section = await within(dialog).findByRole('region', { name: 'Your WoW: Forever characters' });
+    expect(within(section).getByText('Katorri Lothian')).toBeInTheDocument();
+    expect(section).toHaveTextContent('WoW: Forever · Normal');
+    // The retail Grihzy shares the id 102 and stays its own choice.
+    expect(within(dialog).getByText(/alts? selected/)).toHaveTextContent('1 alt selected');
+    const lothian = within(section).getByRole('group', { name: 'Show Katorri Lothian as' });
+    await userEvent.click(within(lothian).getByRole('button', { name: 'Alt' }));
+    expect(within(dialog).getByText(/alts? selected/)).toHaveTextContent('2 alts selected');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save characters' }));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const calls = client.authCalls.filter(([kind]) => kind === 'invoke').map(([, call]) => call);
+    expect(calls.at(-1)).toEqual([
+      'battlenet-characters',
+      { body: { token: 'bnet-token', save: [102], forever: true, saveForever: [102] } }
+    ]);
+  });
+
+  it('shows a saved WoW: Forever alt with its mark and no swap ask (#2000)', async () => {
+    const saved = { id: 9, person_id: 70, ...LOTHIAN, realm: null, item_level: null };
+    renderApp(
+      '/g/wga/t/phoenix/me',
+      profileHandlers(person('raider', 11), withPerson({ characters: () => ({ data: [GRIHZY, saved] }) }))
+    );
+    const alts = await screen.findByRole('list', { name: 'Alts' });
+    const row = within(alts).getByText('Katorri Lothian').closest('li')!;
+    expect(row).toHaveTextContent('WoW: Forever · Normal');
+    // Its level where a retail alt shows item level (Kat, 2026-12-03).
+    expect(row).toHaveTextContent('Level 24');
+    expect(within(row).queryByRole('button', { name: 'Ask to raid on this one' })).not.toBeInTheDocument();
   });
 
   it('tells a raider whose membership on a team ended to ask its officers (#1401)', async () => {
@@ -796,7 +1025,7 @@ describe('Characters card and alts picker', () => {
       { ...profileHandlers(person('raider', 11), withPerson()), invoke: () => ({ data: ended }) },
       { authReturn: { intent: 'choose-alts', error: null }, battlenetToken: 'bnet-token' }
     );
-    const dialog = await screen.findByRole('dialog', { name: 'Choose your alts' });
+    const dialog = await screen.findByRole('dialog', { name: 'Import your characters' });
     expect(await within(dialog).findByText('Hellfire Rollers · membership ended')).toBeInTheDocument();
     expect(within(dialog).getByText('Ask its officers to add you back')).toBeInTheDocument();
   });
@@ -806,7 +1035,7 @@ describe('Characters card and alts picker', () => {
       status: 401
     });
     const noToken = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withPerson()));
-    await userEvent.click(await screen.findByRole('button', { name: 'Choose alts' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Import characters' }));
     await userEvent.click(await screen.findByRole('button', { name: 'Load your characters from Battle.net' }));
     expect(noToken.client.authCalls).toContainEqual([
       'signInWithOAuth',
@@ -822,7 +1051,7 @@ describe('Characters card and alts picker', () => {
       },
       { authReturn: { intent: 'choose-alts', error: null }, battlenetToken: 'old' }
     );
-    const dialog = await screen.findByRole('dialog', { name: 'Choose your alts' });
+    const dialog = await screen.findByRole('dialog', { name: 'Import your characters' });
     expect(await within(dialog).findByText('Your Battle.net sign-in has expired.')).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: 'Sign in with Battle.net again' })).toBeInTheDocument();
   });
@@ -874,5 +1103,443 @@ describe('Characters card and alts picker', () => {
     expect(screen.getByRole('rowheader', { name: 'Left on Hellfire Rollers' })).toBeInTheDocument();
     expect(screen.getByRole('rowheader', { name: 'Mine' })).toBeInTheDocument();
     expect(document.querySelector('.loot-count')).toHaveTextContent('3');
+  });
+});
+
+// The character someone signed up with for next season, before it is on the
+// roster (#1609): a new person's profile shows it, and a raider with a roster
+// character switches to it.
+const SIGNUP = {
+  id: 7,
+  signup_name_realm: 'Katlock-Stormrage',
+  class: null,
+  spec: null,
+  off_specs: null,
+  main_swap: true,
+  swap_class: 'Warlock',
+  swap_spec: 'Demonology',
+  swap_from_name_realm: 'X-Illidan',
+  player_note: null,
+  status: 'pending',
+  season: 'MID3',
+  submitted_at: '2026-10-20T00:00:00Z',
+  is_backup_tank: false,
+  is_backup_healer: false
+};
+
+function withSignup(who: ReturnType<typeof person>, wishlistOpen = true) {
+  const base = profileHandlers(who, {
+    // The page follows the officer's Season View, so next season is pinned.
+    team_settings: () => ({ data: { view: 'MID3' } }),
+    team_seasons: () => ({ data: [{ season_code: 'MID3', wishlist_open: wishlistOpen }] }),
+    signup_item_preferences: () => ({ data: [] }),
+    items: () => ({
+      data: [
+        {
+          id: 10,
+          name: 'Crown of the Next Tier',
+          slot: 'Head',
+          wcl_zone_id: 99,
+          is_placeholder: false,
+          armor_type: 'Cloth',
+          main_stats: null,
+          weapon_subtype: null,
+          source: null,
+          wow_item_id: 1010,
+          is_ptr: false,
+          icon: null,
+          item_seasons: []
+        }
+      ]
+    }),
+    raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: 'MID3' }] }),
+    tier_token_map: () => ({ data: [] })
+  });
+  return {
+    ...base,
+    rpc: (name: string, args: Record<string, unknown>) =>
+      name === 'get_own_signup' ? { data: [SIGNUP] } : base.rpc!(name, args)
+  } as typeof base;
+}
+
+describe('Profile, the character signed up for next season', () => {
+  it("shows a new person's signed-up character as its profile, without attendance or alts yet", async () => {
+    renderApp('/g/wga/t/phoenix/me', withSignup(person('raider', null)));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Katlock' })).toBeInTheDocument();
+    expect(screen.getByText(/Joins the roster when signups close/)).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Wishlist' })).toBeInTheDocument();
+    expect(await screen.findByText('Counts from when it joins the roster.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Characters' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'M+ exclusion' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Character' })).not.toBeInTheDocument();
+  });
+
+  it("edits next season's wishlist on the signup while it is open", async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me/wishlist', withSignup(person('raider', null)));
+    expect(await screen.findByText(/It moves onto Katlock-Stormrage when signups close/)).toBeInTheDocument();
+    const helm = await screen.findByRole('group', { name: 'Crown of the Next Tier, Head' });
+    await userEvent.click(within(helm).getByRole('button', { name: 'BiS' }));
+    await waitFor(() =>
+      expect(client.writes).toContainEqual({
+        table: 'signup_item_preferences',
+        method: 'insert',
+        values: { signup_id: 7, item_id: 10, slot: null, status: 'bis', note: null, synced_bis: false },
+        filters: []
+      })
+    );
+  });
+
+  it('reads it only while the season is not open', async () => {
+    renderApp('/g/wga/t/phoenix/me/wishlist', withSignup(person('raider', null), false));
+    expect(await screen.findByText(/Wishlist editing is closed/)).toBeInTheDocument();
+  });
+
+  it('switches between the roster character and the signed-up one', async () => {
+    renderApp('/g/wga/t/phoenix/me', withSignup(person('raider', 11)));
+    const roster = await screen.findByRole('button', { name: 'X-Illidan' });
+    expect(roster).toHaveAttribute('aria-pressed', 'true');
+    await userEvent.click(screen.getByRole('button', { name: 'Katlock-Stormrage, next season' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Katlock' })).toBeInTheDocument();
+    // Attendance is the Member's, and moves across with the swap.
+    expect(await screen.findByText(/this season/, { selector: '.attendance-pct' })).toBeInTheDocument();
+    expect(screen.queryByText('Counts from when it joins the roster.')).not.toBeInTheDocument();
+    await userEvent.click(roster);
+    expect(await screen.findByRole('heading', { level: 1, name: 'Raz' })).toBeInTheDocument();
+  });
+});
+
+// #1443: the Sims tab. The report is read from the site with fetch (stubbed
+// here with a real report trimmed to a few items), then saved per difficulty.
+describe('Profile > Sims', () => {
+  // Torbjorn is on the roster as Frost; this report is run as Unholy unless
+  // told otherwise (#1916).
+  const report = (name: string, server: string, profile = 'deathknight="x"\nspec=unholy') => {
+    const copy = structuredClone(raidbotsReport);
+    copy.simbot.meta.player = name;
+    copy.simbot.meta.rawFormData.text = copy.simbot.meta.rawFormData.text
+      .replace(/^server=.*$/m, `server=${server}`)
+      .replace(/^warlock=.*$/m, '')
+      .replace(/^spec=.*$/m, profile);
+    return copy;
+  };
+  const SPECS = [
+    { id: 2, class: 'Death Knight', spec: 'Frost' },
+    { id: 3, class: 'Death Knight', spec: 'Unholy' },
+    { id: 20, class: 'Warlock', spec: 'Affliction' }
+  ];
+  const stubFetch = (body: unknown) => {
+    const fetch = vi.fn(async () => new Response(JSON.stringify(body), { status: 200 }));
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  };
+  const LINK = 'https://www.raidbots.com/simbot/report/4fa37C7DkwEgoJQTLTFS9L';
+  const SAVED = {
+    id: 7,
+    difficulty: 'mythic',
+    class_spec_id: 2,
+    classes_specs: { spec: 'Frost', class: 'Death Knight' },
+    source: 'raidbots',
+    report_id: 'abc',
+    simmed_at: '2026-11-20T12:00:00Z',
+    fight_style: 'Patchwerk',
+    target_count: 1,
+    fight_length: 300,
+    character_sim_results: [
+      {
+        id: 1,
+        wow_item_id: 268252,
+        item_name: 'Band of the Abyss',
+        slot: 'finger1',
+        item_level: 334,
+        pct_gain: 1.98,
+        dps_gain: 4335,
+        encounter_id: 2871,
+        catalyst_from: null
+      },
+      {
+        id: 2,
+        wow_item_id: 268252,
+        item_name: 'Band of the Abyss',
+        slot: 'finger2',
+        item_level: 334,
+        pct_gain: 1.9,
+        dps_gain: 4100,
+        encounter_id: 2871,
+        catalyst_from: null
+      },
+      {
+        id: 3,
+        wow_item_id: 268236,
+        item_name: 'Old Legs',
+        slot: 'legs',
+        item_level: 334,
+        pct_gain: -5.7,
+        dps_gain: -12000,
+        encounter_id: 2888,
+        catalyst_from: null
+      }
+    ]
+  };
+  const withSims = (sims: unknown[], config: Record<string, unknown> = {}) =>
+    profileHandlers(person('raider', 11), {
+      character_sims: () => ({ data: sims }),
+      classes_specs: () => ({ data: SPECS }),
+      items: () => ({ data: [] }),
+      team_settings: (read) => ({
+        data: read.columns === 'config' ? { config } : []
+      })
+    });
+
+  // Kat, 2026-11-24: a team with wishlists shows each item's gain on the
+  // Wishlist tab, with the sims listed above it, and has no Sims tab.
+  it('shows each difficulty’s gain beside the item on the Wishlist tab, and no Sims tab', async () => {
+    // SAVED is fresh on this date; the Heroic sim is out of date on any.
+    vi.useFakeTimers({ now: new Date('2026-11-24T12:00:00Z'), toFake: ['Date'] });
+    const HEROIC = {
+      ...SAVED,
+      id: 8,
+      difficulty: 'heroic',
+      source: 'qe_live',
+      simmed_at: '2026-01-01T00:00:00Z',
+      character_sim_results: [{ ...SAVED.character_sim_results[0], id: 9, slot: null, pct_gain: 1.2 }]
+    };
+    // Another spec's sim (#1916): its gain follows, greyed and named.
+    const UNHOLY = {
+      ...SAVED,
+      id: 11,
+      class_spec_id: 3,
+      classes_specs: { spec: 'Unholy', class: 'Death Knight' },
+      character_sim_results: [{ ...SAVED.character_sim_results[0], id: 12, pct_gain: 3 }]
+    };
+    renderApp(
+      '/g/wga/t/phoenix/me/wishlist',
+      profileHandlers(person('raider', 11), {
+        character_sims: () => ({ data: [UNHOLY, SAVED, HEROIC] }),
+        team_settings: () => ({ data: [] }),
+        team_seasons: () => ({ data: [{ season_code: 'MID2', wishlist_open: true }] }),
+        item_preferences: () => ({ data: [] }),
+        raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: 'MID2' }] }),
+        tier_token_map: () => ({ data: [] }),
+        items: () => ({
+          data: [
+            {
+              id: 10,
+              name: 'Band of the Abyss',
+              slot: 'Head',
+              wcl_zone_id: 99,
+              is_placeholder: false,
+              armor_type: null,
+              main_stats: null,
+              weapon_subtype: null,
+              source: null,
+              wow_item_id: 268252,
+              is_ptr: false,
+              icon: null,
+              item_seasons: []
+            }
+          ]
+        })
+      })
+    );
+    const band = (await screen.findByRole('group', { name: 'Band of the Abyss, Head' })).closest('li')!;
+    expect(band.querySelector('.wishlist-gains')).toHaveTextContent('M +1.98%H +1.20% (out of date)M +3.00%');
+    const gains = band.querySelector('.wishlist-gains') as HTMLElement;
+    expect(
+      within(gains)
+        .getAllByRole('img')
+        .map((i) => i.getAttribute('alt'))
+    ).toEqual(['Frost', 'Unholy']);
+    // The list above names each sim's spec, the roster spec's first.
+    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)).toEqual([
+      'Mythic Frost',
+      'Heroic Frost',
+      'Mythic Unholy'
+    ]);
+    expect(screen.getByRole('heading', { name: 'Sims' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Sims' })).not.toBeInTheDocument();
+    // The list above names each sim but leaves the upgrades to the slots below.
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  it('reads the pasted report and saves it for the raider’s own character', async () => {
+    const fetch = stubFetch(report('Torbjorn', 'illidan'));
+    const { client } = renderApp('/g/wga/t/phoenix/me/sims', withSims([]));
+    await userEvent.type(await screen.findByLabelText(/Raidbots droptimizer or QE Live/), LINK);
+    await userEvent.click(screen.getByRole('button', { name: 'Add sim' }));
+    await waitFor(() => expect(client.rpcs.some(([name]) => name === 'save_character_sim')).toBe(true));
+    expect(fetch).toHaveBeenCalledWith('https://www.raidbots.com/reports/4fa37C7DkwEgoJQTLTFS9L/data.json');
+    const [, args] = client.rpcs.find(([name]) => name === 'save_character_sim')!;
+    expect(args).toMatchObject({
+      p_player_id: 11,
+      p_difficulty: 'mythic',
+      p_class_spec_id: 3,
+      p_source: 'raidbots',
+      p_report_id: '4fa37C7DkwEgoJQTLTFS9L',
+      p_character_name: 'Torbjorn',
+      p_character_realm: 'illidan',
+      p_fight_style: 'Patchwerk',
+      p_target_count: 1,
+      p_fight_length: 300
+    });
+    expect((args as { p_results: unknown[] }).p_results).toHaveLength(6);
+    expect(await screen.findByText('Added the Mythic Unholy sim from Raidbots.')).toBeInTheDocument();
+    vi.unstubAllGlobals();
+  });
+
+  it('turns away a report for another character, saving nothing', async () => {
+    stubFetch(report('Katorrí', 'stormrage'));
+    const { client } = renderApp('/g/wga/t/phoenix/me/sims', withSims([]));
+    await userEvent.type(await screen.findByLabelText(/Raidbots droptimizer or QE Live/), LINK);
+    await userEvent.click(screen.getByRole('button', { name: 'Add sim' }));
+    expect(await screen.findByText('That report is for Katorrí-stormrage, not Torbjorn-Illidan.')).toBeInTheDocument();
+    expect(client.rpcs.some(([name]) => name === 'save_character_sim')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  // #1888: the team's sim settings turn away a sim that breaks them, saying why.
+  it('turns away a sim that isn’t one of the team’s setups, saving nothing', async () => {
+    stubFetch(report('Torbjorn', 'illidan'));
+    const setups = [{ id: 'aoe', name: 'Several targets', fightStyle: 'Patchwerk', targets: 3, minutes: 5, weight: 1 }];
+    const { client } = renderApp('/g/wga/t/phoenix/me/sims', withSims([], { simSetups: setups }));
+    await userEvent.type(await screen.findByLabelText(/Raidbots droptimizer or QE Live/), LINK);
+    await userEvent.click(screen.getByRole('button', { name: 'Add sim' }));
+    expect(await screen.findByText(/^The team’s sim settings turn this one away/)).toHaveTextContent(
+      'The team’s sim settings turn this one away. It was run as Patchwerk, 1 target, 5 min, which isn’t one of the team’s setups: Several targets (Patchwerk, 3 targets, 5 min).'
+    );
+    expect(client.rpcs.some(([name]) => name === 'save_character_sim')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('turns away a report run as another class, saving nothing', async () => {
+    stubFetch(report('Torbjorn', 'illidan', 'warlock="x"\nspec=affliction'));
+    const { client } = renderApp('/g/wga/t/phoenix/me/sims', withSims([]));
+    await userEvent.type(await screen.findByLabelText(/Raidbots droptimizer or QE Live/), LINK);
+    await userEvent.click(screen.getByRole('button', { name: 'Add sim' }));
+    expect(
+      await screen.findByText(
+        'That report was run as Affliction Warlock, and Torbjorn-Illidan’s class is Death Knight.'
+      )
+    ).toBeInTheDocument();
+    expect(client.rpcs.some(([name]) => name === 'save_character_sim')).toBe(false);
+    vi.unstubAllGlobals();
+  });
+
+  it('lists each upgrade once, in its best slot, and says when the sim is out of date', async () => {
+    vi.useFakeTimers({ now: new Date('2026-11-24T12:00:00Z'), toFake: ['Date'] });
+    renderApp('/g/wga/t/phoenix/me/sims', withSims([SAVED], { simStaleDays: 3 }));
+    const row = await screen.findByRole('row', { name: /Band of the Abyss/ });
+    expect(within(row).getByText('Ring 1')).toBeInTheDocument();
+    expect(within(row).getByText('+1.98%')).toBeInTheDocument();
+    // A downgrade isn't listed.
+    expect(screen.queryByText('Old Legs')).not.toBeInTheDocument();
+    expect(screen.getByText('Out of date')).toBeInTheDocument();
+    expect(screen.getByText('simmed 4 days ago')).toBeInTheDocument();
+    vi.useRealTimers();
+  });
+
+  // The database refuses an officer on the team leader's character (CodeRabbit
+  // on PR #1914), so the page doesn't offer it there.
+  it('offers an officer Add sim on a raider’s profile, not on the team leader’s', async () => {
+    const asOfficer = (role: string) =>
+      profileHandlers(person('officer', null), {
+        character_sims: () => ({ data: [SAVED] }),
+        items: () => ({ data: [] }),
+        team_settings: () => ({ data: [] }),
+        players: (read) =>
+          /team_members\(role/.test(read.columns ?? '')
+            ? { data: { team_members: { role, archived_at: null } } }
+            : { data: TORBJORN }
+      });
+    renderApp('/g/wga/t/phoenix/p/tb000011/sims', asOfficer('raider'));
+    expect(await screen.findByRole('button', { name: 'Add sim' })).toBeInTheDocument();
+    cleanup();
+    renderApp('/g/wga/t/phoenix/p/tb000011/sims', asOfficer('team_leader'));
+    await screen.findByRole('row', { name: /Band of the Abyss/ });
+    expect(screen.queryByRole('button', { name: 'Add sim' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove the Mythic Frost sim' })).not.toBeInTheDocument();
+  });
+
+  it('removes a sim', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me/sims', withSims([SAVED]));
+    await screen.findByRole('row', { name: /Band of the Abyss/ });
+    await userEvent.click(screen.getByRole('button', { name: 'Remove the Mythic Frost sim' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['delete_character_sim', { p_sim_id: 7 }]));
+  });
+});
+
+// #1860: leave, set by the raider with no approval; officers are told by the database.
+describe('Leave', () => {
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/New_York' }).format(new Date());
+  const shift = (days: number) => {
+    const d = new Date(`${today}T12:00:00Z`);
+    d.setUTCDate(d.getUTCDate() + days);
+    return d.toISOString().slice(0, 10);
+  };
+  const withLeave = (leave: unknown) => ({
+    players: (read: Read) =>
+      read.single ? { data: { ...TORBJORN, team_member_id: 1 } } : seededHandlers().from!(read),
+    team_leave: () => ({ data: leave })
+  });
+
+  it('a raider sets their own; the reason is required', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(null)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Set leave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    expect(within(dialog).getByText(/military deployment, surgery, a new baby, moving/)).toBeInTheDocument();
+    await userEvent.type(within(dialog).getByLabelText('Until (optional)'), shift(10));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Say why you are away.');
+    expect(client.rpcs.some(([name]) => name === 'set_team_leave')).toBe(false);
+
+    await userEvent.type(within(dialog).getByLabelText('Why you are away'), '  Surgery ');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'set_team_leave',
+        { p_team_member_id: 1, p_starts_on: today, p_ends_on: shift(10), p_reason: 'Surgery' }
+      ])
+    );
+  });
+
+  it("a raider's own leave starts at most 7 days back", async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(null)));
+    await userEvent.click(await screen.findByRole('button', { name: 'Set leave' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    const from = within(dialog).getByLabelText('From');
+    expect(from).toHaveAttribute('min', shift(-7));
+    await userEvent.clear(from);
+    await userEvent.type(from, shift(-8));
+    await userEvent.type(within(dialog).getByLabelText('Why you are away'), 'Moving');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Set leave' }));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent(/at most 7 days ago/);
+    expect(client.rpcs.some(([name]) => name === 'set_team_leave')).toBe(false);
+  });
+
+  it('shows leave that is running, with the reason, and ends it', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(-3), ends_on: null, reason: 'Military deployment' };
+    const { client } = renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByText('On Extended Leave')).toBeInTheDocument();
+    expect(screen.getByText(/no end date yet/)).toBeInTheDocument();
+    expect(screen.getByText('“Military deployment”')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'End leave now' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['end_team_leave', { p_team_member_id: 1 }]));
+  });
+
+  it('reads leave that already ended as none', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(-20), ends_on: shift(-2), reason: 'Moving' };
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByRole('button', { name: 'Set leave' })).toBeInTheDocument();
+    expect(screen.queryByText('“Moving”')).not.toBeInTheDocument();
+  });
+
+  it('offers leave that has not started yet as Cancel leave, and Change dates keeps what was saved', async () => {
+    const leave = { team_member_id: 1, starts_on: shift(5), ends_on: shift(9), reason: 'A new baby' };
+    renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11), withLeave(leave)));
+    expect(await screen.findByRole('button', { name: 'Cancel leave' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Change dates' }));
+    const dialog = screen.getByRole('dialog', { name: 'Set leave' });
+    expect(within(dialog).getByLabelText('From')).toHaveValue(shift(5));
+    expect(within(dialog).getByLabelText('Why you are away')).toHaveValue('A new baby');
   });
 });

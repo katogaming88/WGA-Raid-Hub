@@ -51,7 +51,7 @@ const state = (path, sentinel, extra = {}) => ({
   session: storedSession({ discord: 'Aurelith' }),
   person: OFFICER,
   ...extra,
-  rpc: { write_audit_log: null, team_season_start: null, set_team_setting: {}, ...extra.rpc }
+  rpc: { write_audit_log: null, team_season_start: null, set_team_setting: {}, team_member_ranks: [], ...extra.rpc }
 });
 
 let server;
@@ -77,23 +77,24 @@ describe('General settings (new app)', () => {
         trialAttend: 80,
         targetTankCount: 2,
         targetHealCount: 5,
-        warcraftLogsUrl: 'https://www.warcraftlogs.com/guild/id/12345',
-        discordSignupChannelId: '999',
-        signupSheetLeadHours: 48
+        warcraftLogsUrl: 'https://www.warcraftlogs.com/guild/id/12345'
       }
     ],
-    raid_zones: [{ season: 'MID1' }, { season: 'MID2' }]
+    raid_zones: [
+      { season: 'MID1', raid_encounters: [] },
+      { season: 'MID2', raid_encounters: [] }
+    ],
+    // General holds the invite link and the ranks too (#1735).
+    team_invite_links: []
   };
   const BASE = '/g/wga/t/phoenix/officer/settings';
 
-  it('shows all five cards with their saved values', async () => {
+  it('shows all four cards with their saved values', async () => {
     const opened = await openApp(browser, server.port, state(BASE, '.settings-cards', { tables: GENERAL_TABLES }));
     try {
       await expect(opened.page.locator('#wcl-url-input').inputValue()).resolves.toBe(
         'https://www.warcraftlogs.com/guild/id/12345'
       );
-      await expect(opened.page.locator('#discord-channel-input').inputValue()).resolves.toBe('999');
-      await expect(opened.page.locator('#discord-lead-hours-input').inputValue()).resolves.toBe('48');
       expect(opened.unexpected).toEqual([]);
       expect(opened.pageErrors).toEqual([]);
     } finally {
@@ -171,40 +172,6 @@ describe('Season settings (new app): history and WCL Performance Baseline', () =
   });
 });
 
-describe('Raid progression (new app)', () => {
-  const BASE = '/g/wga/t/phoenix/officer/settings/progression';
-
-  it('adds a raid and a boss, then saves the whole list', async () => {
-    const opened = await openApp(
-      browser,
-      server.port,
-      state(BASE, '.settings-raid-list', { tables: { team_settings: [{ team_id: TEAM_ID }] } })
-    );
-    try {
-      const calls = recordRpcCalls(opened.page, 'set_team_setting');
-      await opened.page.getByRole('button', { name: '+ Add Raid' }).click();
-      await opened.page.getByPlaceholder('Raid name (e.g. Liberation of Undermine)').fill('Test Raid');
-      await opened.page.getByRole('button', { name: '+ Add Boss' }).click();
-      await opened.page.getByPlaceholder('Boss name').fill('First Boss');
-      await opened.page.getByRole('button', { name: 'Save Progression' }).click();
-      await expect.poll(() => calls.length).toBe(1);
-      expect(calls[0]).toEqual({
-        p_team_id: TEAM_ID,
-        p_updates: {
-          raidProgression: [
-            { name: 'Test Raid', isMiniRaid: false, aotcDate: '', bosses: [{ name: 'First Boss', mythicDate: '' }] }
-          ]
-        },
-        p_skip_audit: true
-      });
-      expect(opened.unexpected).toEqual([]);
-      expect(opened.pageErrors).toEqual([]);
-    } finally {
-      await opened.context.close();
-    }
-  });
-});
-
 describe('Danger zone (new app): Archive season', () => {
   const SEASONS = [
     { code: 'MID1', display_name: 'Midnight Season 1', starts_at: '2026-01-01', ends_at: '2026-03-31' },
@@ -217,7 +184,6 @@ describe('Danger zone (new app): Archive season', () => {
       nickname: null,
       is_trial: false,
       is_bench: false,
-      is_rotator: false,
       tier_pieces_equipped: null,
       join_date: '2025-01-01',
       classes_specs: { class: 'Warrior', spec: 'Protection', role: 'Tank' }

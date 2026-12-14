@@ -1,0 +1,438 @@
+import { describe, expect, it } from 'vitest';
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { renderApp } from '../test/renderApp';
+import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
+import type { Activity, DiscordRead, DiscordSettings } from './discord';
+
+// Settings › Discord (#994): an officer picks the server, each kind of post's
+// channel and ping, and the signup sheets from lists read from Discord.
+
+const PATH = '/g/wga/t/phoenix/officer/settings/discord';
+const SERVER_ID = '100000000000000001';
+
+const person = (role: 'officer' | 'raider') => ({
+  site_admin: false,
+  guild_officer: false,
+  boe_manager: false,
+  teams: [
+    {
+      team_id: 1,
+      team_member_id: 1,
+      role,
+      characters: [{ player_id: 1, name_realm: 'Katorrí-Stormrage', url_code: null, archived_at: null }]
+    }
+  ]
+});
+
+const SAVED: DiscordSettings = {
+  server_id: SERVER_ID,
+  after_raid: 'finish',
+  quiet_hours: null,
+  posts: [
+    { kind: 'officer_requests', channel_id: '201', ping_role_id: '301', last_posted_at: null },
+    { kind: 'mplus_requests', channel_id: null, ping_role_id: null, last_posted_at: null },
+    { kind: 'rsvp_changes', channel_id: '202', ping_role_id: null, last_posted_at: null }
+  ],
+  sheets: [
+    {
+      id: 9,
+      channel_id: '203',
+      raid_days: [4, 0],
+      keep_raids_posted: null,
+      hours_before: 48,
+      ping_role_id: null,
+      last_posted_at: null
+    }
+  ]
+};
+
+const READ: DiscordRead = {
+  hasDiscord: true,
+  servers: [{ id: SERVER_ID, name: 'We Go Again' }],
+  server: {
+    id: SERVER_ID,
+    name: 'We Go Again',
+    botIn: true,
+    categories: [],
+    channels: [
+      { id: '201', name: 'phoenix-officers', category: 'OFFICERS', missing: [] },
+      { id: '202', name: 'phoenix-attendance', category: 'OFFICERS', missing: ['View Channel'] },
+      { id: '203', name: 'thursday-raids', category: 'RAIDS', missing: [] },
+      { id: '204', name: 'tuesday-raids', category: 'RAIDS', missing: [] }
+    ],
+    roles: [
+      { id: '301', name: 'Phoenix Officer' },
+      { id: '302', name: 'Phoenix Raider' }
+    ]
+  }
+};
+
+function handlers({
+  role = 'officer',
+  saved = SAVED,
+  read = READ,
+  activity = { total: 0, last_posted_at: null, rows: [] },
+  rpcs = [],
+  invokes = []
+}: {
+  role?: 'officer' | 'raider';
+  saved?: DiscordSettings;
+  read?: DiscordRead;
+  activity?: Activity;
+  rpcs?: [string, Record<string, unknown>][];
+  invokes?: unknown[];
+} = {}): FakeHandlers {
+  const base = seededHandlers();
+  return seededHandlers({
+    session: fakeSession({ battlenet: 'Katorri#1', discord: { id: 'd', name: 'Katorri' } }),
+    rpc(name, args) {
+      if (name === 'current_discord_id') return { data: 'd' };
+      if (name === 'resolve_person') return { data: person(role) };
+      if (name === 'team_discord_settings') return { data: saved };
+      if (name === 'team_discord_activity') return { data: activity };
+      if (
+        name.startsWith('set_team_discord') ||
+        name.includes('signup_sheet') ||
+        name === 'set_team_weekly_lineup_post' ||
+        name === 'set_team_rsvp_post'
+      ) {
+        rpcs.push([name, args]);
+        return { data: null };
+      }
+      return base.rpc!(name, args);
+    },
+    invoke(name, args) {
+      if (name !== 'discord-settings') return undefined as never;
+      const body = (args as { body: { action: string } }).body;
+      invokes.push(body);
+      return { data: body.action === 'load' ? read : { success: true } };
+    }
+  });
+}
+
+describe('Settings › Discord (#994)', () => {
+  it('shows the server, each kind of post, the sheets and quiet hours, by name', async () => {
+    renderApp(PATH, handlers());
+    expect(await screen.findByRole('heading', { name: 'Discord settings' })).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: /Officer requests.*#phoenix-officers, pings @Phoenix Officer/ })
+    ).toBeInTheDocument();
+    expect(screen.getByText('In the server')).toBeInTheDocument();
+    expect(screen.getByText(/Discord lists the bot as offline/)).toBeInTheDocument();
+    expect(screen.queryByText(/Raid night posts start working/)).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /M\+ requests.*Off/ })).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /RSVP changes.*The bot can't post in #phoenix-attendance/ })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /#thursday-raids.*Thursdays and Sundays.*48 hours before each raid/ })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Quiet hours' })).toBeInTheDocument();
+  });
+
+  it('turns a kind of post on from the lists, saving ids, never typed', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: /M\+ requests/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'M+ requests' });
+    expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#phoenix-officers');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Ping'), '@Phoenix Raider');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual([
+      'set_team_discord_post',
+      { p_team_id: 1, p_kind: 'mplus_requests', p_channel_id: '201', p_ping_role_id: '302' }
+    ]);
+  });
+
+  it('turns the weekly lineup on with its channel, day, time and time zone (#1709)', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: /Weekly lineup.*Off/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'Weekly lineup' });
+    await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#tuesday-raids');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Day'), 'Thursday');
+    const time = within(dialog).getByLabelText('Time');
+    await userEvent.clear(time);
+    await userEvent.type(time, '19:30');
+    await userEvent.selectOptions(within(dialog).getByLabelText('Time zone'), 'Central time');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn on' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual([
+      'set_team_weekly_lineup_post',
+      {
+        p_team_id: 1,
+        p_channel_id: '204',
+        p_ping_role_id: null,
+        p_weekday: 4,
+        p_time: '19:30',
+        p_timezone: 'America/Chicago'
+      }
+    ]);
+  });
+
+  it('shows when the weekly lineup posts on its row', async () => {
+    renderApp(
+      PATH,
+      handlers({
+        saved: {
+          ...SAVED,
+          posts: [
+            ...SAVED.posts,
+            {
+              kind: 'weekly_lineup',
+              channel_id: '204',
+              ping_role_id: null,
+              last_posted_at: null,
+              post_weekday: 3,
+              post_time: '18:00:00',
+              post_timezone: 'America/New_York'
+            }
+          ]
+        }
+      })
+    );
+    expect(
+      await screen.findByRole('button', { name: /Weekly lineup.*#tuesday-raids.*Wednesdays at 6:00 PM Eastern time/ })
+    ).toBeInTheDocument();
+  });
+
+  it('saves when RSVP changes post: once a day, or hours before each raid (#1710)', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: /RSVP changes/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
+    await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#phoenix-officers');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Before each raid' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual([
+      'set_team_rsvp_post',
+      expect.objectContaining({ p_channel_id: '201', p_when: 'before_raid', p_hours: 3 })
+    ]);
+  });
+
+  it('turning RSVP changes off with the time box cleared sends no time (#1710)', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: /RSVP changes/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Once a day' }));
+    await userEvent.clear(within(dialog).getByLabelText('Time'));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual(['set_team_rsvp_post', expect.objectContaining({ p_channel_id: null, p_time: null })]);
+  });
+
+  it('saves as it happens with no timing, and shows a saved timing on the row (#1710)', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(
+      PATH,
+      handlers({
+        rpcs,
+        saved: {
+          ...SAVED,
+          posts: SAVED.posts.map((p) =>
+            p.kind === 'rsvp_changes' ? { ...p, rsvp_when: 'before_raid', rsvp_hours: 3 } : p
+          )
+        }
+      })
+    );
+    const row = await screen.findByRole('button', { name: /RSVP changes.*3 hours before each raid/ });
+    await userEvent.click(row);
+    const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'As it happens' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual(['set_team_rsvp_post', expect.objectContaining({ p_when: null })]);
+  });
+
+  it("says what to fix in Discord for a channel the bot can't post in, and sends no test there", async () => {
+    renderApp(PATH, handlers());
+    await userEvent.click(await screen.findByRole('button', { name: /RSVP changes/ }));
+    const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
+    expect(within(dialog).getByText(/add the WGA Raid Hub role with View Channel on/)).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Send test message' })).toBeDisabled();
+  });
+
+  it('turns a kind of post off', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: /Officer requests/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Turn off' }));
+    await expect
+      .poll(() => rpcs[0]?.[1])
+      .toEqual({
+        p_team_id: 1,
+        p_kind: 'officer_requests',
+        p_channel_id: null,
+        p_ping_role_id: null
+      });
+  });
+
+  it('flags a ping role deleted in Discord instead of keeping it quietly', async () => {
+    const saved = {
+      ...SAVED,
+      posts: SAVED.posts.map((p) => (p.kind === 'officer_requests' ? { ...p, ping_role_id: '399' } : p))
+    };
+    renderApp(PATH, handlers({ saved }));
+    expect(
+      await screen.findByRole('button', { name: /Officer requests.*its ping role no longer exists/ })
+    ).toBeInTheDocument();
+  });
+
+  it('sends a test message from a dialog', async () => {
+    const invokes: unknown[] = [];
+    renderApp(PATH, handlers({ invokes }));
+    await userEvent.click(await screen.findByRole('button', { name: /Officer requests/ }));
+    await userEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Send test message' }));
+    expect(await screen.findByText('Test message sent. Check #phoenix-officers.')).toBeInTheDocument();
+    expect(invokes).toContainEqual({ teamId: 1, action: 'test', channelId: '201', kind: 'officer_requests' });
+  });
+
+  it("adds a sheet: another sheet's days are taken, and it saves the days picked", async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add a raid night post' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Raid night post' });
+    expect(within(dialog).getByRole('button', { name: 'Thu' })).toBeDisabled();
+    expect(within(dialog).getByText(/Thursday and Sunday are on #thursday-raids\./)).toBeInTheDocument();
+    await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#tuesday-raids');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Tue' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]).toEqual([
+      'save_team_discord_signup_sheet',
+      {
+        p_team_id: 1,
+        p_sheet_id: null,
+        p_channel_id: '204',
+        p_raid_days: [2],
+        p_keep_raids_posted: 2,
+        p_hours_before: null,
+        p_ping_role_id: null
+      }
+    ]);
+  });
+
+  it('picks what the bot does with a raid’s posts once it has passed (#1825), Mark it as finished by default', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    const card = (await screen.findByRole('heading', { name: 'Raid night posts' })).closest('section')!;
+    const choice = within(card).getByRole('group', { name: 'Once a raid has passed' });
+    expect(within(choice).getByRole('radio', { name: /Mark it as finished/ })).toBeChecked();
+    await userEvent.click(within(choice).getByRole('radio', { name: /Delete it/ }));
+    await expect.poll(() => rpcs[0]).toEqual(['set_team_discord_after_raid', { p_team_id: 1, p_after_raid: 'delete' }]);
+  });
+
+  it('turns quiet hours on', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(PATH, handlers({ rpcs }));
+    const card = (await screen.findByRole('heading', { name: 'Quiet hours' })).closest('section')!;
+    await userEvent.click(within(card).getByRole('button', { name: 'On' }));
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
+    await expect
+      .poll(() => rpcs[0])
+      .toEqual([
+        'set_team_discord_quiet_hours',
+        { p_team_id: 1, p_start: '00:00', p_end: '08:00', p_timezone: 'America/New_York' }
+      ]);
+  });
+
+  it('a team with no server yet picks one of the servers the officer shares with the bot', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(
+      PATH,
+      handlers({ rpcs, saved: { ...SAVED, server_id: null, posts: [], sheets: [] }, read: { ...READ, server: null } })
+    );
+    expect(await screen.findByRole('heading', { name: 'Pick your team’s server' })).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await expect.poll(() => rpcs[0]).toEqual(['set_team_discord_server', { p_team_id: 1, p_server_id: SERVER_ID }]);
+  });
+
+  it('offers to add the bot when it is in none of the officer’s servers', async () => {
+    renderApp(
+      PATH,
+      handlers({ saved: { ...SAVED, server_id: null }, read: { hasDiscord: true, servers: [], server: null } })
+    );
+    const add = await screen.findByRole('link', { name: 'Add WGA Raid Hub to Discord' });
+    expect(add.getAttribute('href')).toMatch(/^https:\/\/discord\.com\/oauth2\/authorize\?client_id=/);
+  });
+
+  it('asks for Discord first on an account without it', async () => {
+    renderApp(
+      PATH,
+      handlers({ saved: { ...SAVED, server_id: null }, read: { hasDiscord: false, servers: [], server: null } })
+    );
+    expect(await screen.findByRole('button', { name: 'Connect Discord' })).toBeInTheDocument();
+  });
+
+  it('a raider gets the closed page, and Discord is never asked', async () => {
+    const invokes: unknown[] = [];
+    renderApp(PATH, handlers({ role: 'raider', invokes }));
+    expect(await screen.findByText(/This page is for officers/)).toBeInTheDocument();
+    expect(invokes).toEqual([]);
+  });
+
+  it('is in the Settings menu', async () => {
+    renderApp(PATH, handlers());
+    expect(await screen.findByRole('link', { name: 'Discord' })).toHaveAttribute('href', PATH);
+  });
+
+  it('lists what the bot posted, newest first, with a failed post in red and why (#1711)', async () => {
+    const activity: Activity = {
+      total: 2,
+      last_posted_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+      rows: [
+        {
+          id: 2,
+          kind: 'rsvp_changes',
+          action: 'rsvp',
+          status: 'failed',
+          attempts: 5,
+          at: new Date().toISOString(),
+          error: "Channel not found, or the bot can't see it",
+          channel_id: '202'
+        },
+        {
+          id: 1,
+          kind: 'officer_requests',
+          action: 'signup',
+          status: 'posted',
+          attempts: 1,
+          at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+          error: null,
+          channel_id: '201'
+        }
+      ]
+    };
+    renderApp(PATH, handlers({ activity }));
+    const card = (await screen.findByRole('heading', { name: 'Activity' })).closest('section')!;
+    expect(await within(card).findByText(/2 posts in the log/)).toBeInTheDocument();
+    expect(within(card).getByText(/Last post: 2h ago/)).toBeInTheDocument();
+    const [first, second] = within(card).getAllByRole('listitem');
+    expect(first).toHaveTextContent('RSVP change, #phoenix-attendance');
+    expect(within(first!).getByText(/failed: Channel not found/)).toHaveClass('discord-problem');
+    expect(second).toHaveTextContent('Season signup, #phoenix-officers');
+  });
+
+  it('names main change and leave posts (#2137)', async () => {
+    const rows: Activity['rows'] = (['mainswap', 'leave'] as const).map((action, id) => ({
+      id,
+      kind: 'officer_requests',
+      action,
+      status: 'posted',
+      attempts: 1,
+      at: new Date().toISOString(),
+      error: null,
+      channel_id: '201'
+    }));
+    renderApp(PATH, handlers({ activity: { total: 2, last_posted_at: null, rows } }));
+    const card = (await screen.findByRole('heading', { name: 'Activity' })).closest('section')!;
+    const [first, second] = await within(card).findAllByRole('listitem');
+    expect(first).toHaveTextContent('Main change request, #phoenix-officers');
+    expect(second).toHaveTextContent('Leave notice, #phoenix-officers');
+  });
+});

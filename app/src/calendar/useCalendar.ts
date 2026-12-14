@@ -1,6 +1,9 @@
+import { useSession } from '../auth/session';
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
-import type { Answer, ScheduleChange, ScheduleRule } from './calendar';
+import { visibleSeasons } from '../profile/profile';
+import { asRsvpOff, type Answer, type ScheduleChange, type ScheduleRule } from './calendar';
+import type { Role } from '../roster/roster';
 import { asDifficulty, type Difficulty } from './schedule';
 import {
   DEFAULT_ROLE_TARGETS,
@@ -9,7 +12,11 @@ import {
   type EncounterRow,
   type LeaverRow,
   type NightBossRow,
+  type PickRow,
   type PlaceRow,
+  type Plan,
+  type RaiderOrder,
+  type BossTargets,
   type RoleTargets,
   type SeasonRow
 } from './lineup';
@@ -31,7 +38,9 @@ export function useSchedule(teamId: number) {
       // team-read-guard: one row per raid night of the week
       client
         .from('raid_schedule')
-        .select('weekday, start_time, duration_minutes, is_optional, difficulty')
+        .select(
+          'weekday, start_time, duration_minutes, is_optional, difficulty, title, raid_size, forever_raids(name, max_players)'
+        )
         .eq('team_id', teamId)
         .eq('active', true)
         .order('weekday'),
@@ -50,18 +59,41 @@ export function useSchedule(teamId: number) {
   });
 }
 
-// One-off changes (a cancelled night, an extra one) between two dates.
+// One-off changes between two dates: a cancelled night, an extra one, and a
+// title for one date (#1478), keyed by date.
+export type ScheduleChanges = { changes: ScheduleChange[]; titles: Record<string, string> };
+
 export function useScheduleChanges(teamId: number, from: string, to: string) {
-  return useSupabaseQuery<ScheduleChange[]>(['calendar-changes', teamId, from, to], (client) =>
-    // team-read-guard: one-off changes inside a date window, a few a month
-    client
-      .from('raid_schedule_exceptions')
-      .select('id, raid_date, exception_type, start_time, duration_minutes, is_optional, note, difficulty')
-      .eq('team_id', teamId)
-      .gte('raid_date', from)
-      .lte('raid_date', to)
-      .order('raid_date')
-  );
+  return useSupabaseQuery<ScheduleChanges>(['calendar-changes', teamId, from, to], async (client) => {
+    const [changes, titles] = await Promise.all([
+      // team-read-guard: one-off changes inside a date window, a few a month
+      client
+        .from('raid_schedule_exceptions')
+        .select(
+          'id, raid_date, exception_type, start_time, duration_minutes, is_optional, note, difficulty, raid_size, forever_raids(name, max_players)'
+        )
+        .eq('team_id', teamId)
+        .gte('raid_date', from)
+        .lte('raid_date', to)
+        .order('raid_date'),
+      // team-read-guard: renamed nights inside a date window, a few a month
+      client
+        .from('raid_night_titles')
+        .select('raid_date, title')
+        .eq('team_id', teamId)
+        .gte('raid_date', from)
+        .lte('raid_date', to)
+    ]);
+    const error = changes.error ?? titles.error;
+    if (error) return { data: null, error };
+    return {
+      data: {
+        changes: (changes.data ?? []) as ScheduleChange[],
+        titles: Object.fromEntries((titles.data ?? []).map((t) => [t.raid_date, t.title]))
+      },
+      error: null
+    };
+  });
 }
 
 // Whose answers the reader may see (docs/database-decisions.md, 2026-09-16):
@@ -125,9 +157,9 @@ export function useAnswers(teamId: number, from: string, to: string, access: Ans
   );
 }
 
-// The Discord bot posts an answer and keeps the signup sheet current. A failed
-// post does not undo the answer, which is already saved.
-async function tellBot(client: Client, body: Record<string, unknown>) {
+// The Discord bot keeps the signup sheet current. A failed call does not undo
+// the answer, which is already saved.
+export async function tellBot(client: Client, body: Record<string, unknown>) {
   try {
     await client.functions.invoke('discord-bot-webhook', { body });
   } catch {
@@ -137,9 +169,22 @@ async function tellBot(client: Client, body: Record<string, unknown>) {
 
 const refreshes = (teamId: number) => [answersKey(teamId), ['calendar-month', teamId]];
 
-export type OwnAnswer = { date: string; status: string | null; note: string; teamKey: string; nameRealm: string };
+export type OwnAnswer = { date: string; status: string | null; note: string; teamKey: string };
+
+// #1932: the RSVP answers the team has turned off. team_settings is public to
+// read, so a raider's Calendar sees it too. Empty until it loads: nothing is
+// hidden for a moment rather than something wrongly hidden.
+export function useRsvpOff(teamId: number): string[] {
+  const result = useSupabaseQuery<string[]>(['rsvp-off', teamId], async (client) => {
+    const read = await client.from('team_settings').select('off:config->rsvpOff').eq('team_id', teamId).maybeSingle();
+    if (read.error) return { data: null, error: read.error };
+    return { data: asRsvpOff((read.data as { off?: unknown } | null)?.off), error: null };
+  });
+  return result.data ?? [];
+}
 
 // The reader's own answer. A null status goes back to the default.
+// set_own_rsvp() queues the RSVP change for Discord itself (#962).
 export function useSetOwnAnswer(teamId: number) {
   return useSupabaseMutation<null, OwnAnswer>(
     async (client, a) => {
@@ -150,14 +195,7 @@ export function useSetOwnAnswer(teamId: number) {
         p_note: orNull(a.status === null ? null : a.note)
       });
       if (error) return { data: null, error };
-      if (a.status !== null) {
-        await tellBot(client, {
-          action: 'rsvp',
-          team: a.teamKey,
-          payload: { charName: a.nameRealm, raidDate: a.date, status: a.status, note: a.note }
-        });
-      }
-      await tellBot(client, { action: 'signupSheetSync', team: a.teamKey, payload: { raidDate: a.date } });
+      await tellBot(client, { action: 'signupSheetSync', team: a.teamKey, teamId, payload: { raidDate: a.date } });
       return { data: null, error: null };
     },
     { key: ['set-own-answer', teamId], refreshes: refreshes(teamId) }
@@ -178,30 +216,10 @@ export function useOfficerSetAnswer(teamId: number) {
         p_note: orNull(a.note.trim() || null)
       });
       if (error) return { data: null, error };
-      await tellBot(client, { action: 'signupSheetSync', team: a.teamKey, payload: { raidDate: a.date } });
+      await tellBot(client, { action: 'signupSheetSync', team: a.teamKey, teamId, payload: { raidDate: a.date } });
       return { data: null, error: null };
     },
     { key: ['officer-set-answer', teamId], refreshes: refreshes(teamId) }
-  );
-}
-
-export type RotatorWeek = { date: string; weekStart: string; playerId: number; isIn: boolean; teamKey: string };
-
-// An officer putting a rotator in (or back out) for every raid night of a week.
-export function useRotatorWeek(teamId: number) {
-  return useSupabaseMutation<null, RotatorWeek>(
-    async (client, w) => {
-      const { error } = await client.rpc('officer_set_rotator_week', {
-        p_team_id: teamId,
-        p_player_id: w.playerId,
-        p_week_start: w.weekStart,
-        p_in: w.isIn
-      });
-      if (error) return { data: null, error };
-      await tellBot(client, { action: 'signupSheetSync', team: w.teamKey, payload: { raidDate: w.date } });
-      return { data: null, error: null };
-    },
-    { key: ['rotator-week', teamId], refreshes: refreshes(teamId) }
   );
 }
 
@@ -209,74 +227,104 @@ export function useRotatorWeek(teamId: number) {
 
 export const lineupKey = (teamId: number) => ['boss-lineup', teamId] as const;
 
-// Every season's dates, and every boss the progression sync has loaded. Both
+// The seasons a team sees, oldest first (started ones plus the next,
+// visibleSeasons()), and every boss the progression sync has loaded. Both
 // are small lookups every visitor can read.
 export function useSeasons() {
-  return useSupabaseQuery<SeasonRow[]>(['seasons'], (client) =>
-    client.from('seasons').select('code, display_name, starts_at, ends_at').order('starts_at')
-  );
+  return useSupabaseQuery<SeasonRow[]>(['seasons'], async (client) => {
+    const { data, error } = await client
+      .from('seasons')
+      .select('code, display_name, starts_at, ends_at')
+      .order('starts_at', { nullsFirst: false })
+      .order('position');
+    return error ? { data: null, error } : { data: visibleSeasons(data ?? []), error: null };
+  });
 }
 
 export function useEncounters() {
   return useSupabaseQuery<EncounterRow[]>(['raid-encounters'], (client) =>
     client
       .from('raid_encounters')
-      .select('id, name, sort_index, cap, zone:raid_zones!inner(id, name, season, is_mini_raid, sort_index)')
+      .select(
+        'id, name, sort_index, cap, wcl_encounter_id, zone:raid_zones!inner(id, name, season, is_mini_raid, sort_index)'
+      )
       .order('id')
   );
 }
 
-// One night's plan: its bosses and who is in for each.
+// Each raider's pick on a boss (#1580), with the alt's row: a teammate reads an
+// alt picked for their team, an officer every alt on it.
+const PICK_COLUMNS = 'character_id, class_spec_id, character:characters(id, name, class_name, spec_name)';
+
+// One night's plan: its bosses and who is in for each, on one half.
 export type NightPlan = { bosses: NightBossRow[]; places: PlaceRow[] };
 
-export function useNightPlan(teamId: number, date: string) {
-  return useSupabaseQuery<NightPlan>([...lineupKey(teamId), 'night', date], async (client) => {
+export function useNightPlan(teamId: number, date: string, plan: Plan) {
+  return useSupabaseQuery<NightPlan>([...lineupKey(teamId), 'night', date, plan], async (client) => {
     const [bosses, places] = await Promise.all([
       // team-read-guard: one raid night, one row per boss
       client
         .from('raid_night_bosses')
-        .select('raid_date, encounter_id, position, skipped, confirmed_at')
+        .select('raid_date, encounter_id, position, skipped, skipped_for_kill_id, confirmed_at')
         .eq('team_id', teamId)
         .eq('raid_date', date)
+        .eq('plan', plan)
         .order('position'),
       // team-read-guard: one raid night, one row per boss and raider in the lineup, a few hundred at most
       client
         .from('raid_night_lineups')
-        .select('encounter_id, player_id')
+        .select(`encounter_id, player_id, ${PICK_COLUMNS}`)
         .eq('team_id', teamId)
         .eq('raid_date', date)
+        .eq('plan', plan)
         .order('id')
     ]);
     const error = bosses.error ?? places.error;
     if (error) return { data: null, error };
-    return {
-      data: { bosses: (bosses.data ?? []) as NightBossRow[], places: (places.data ?? []) as PlaceRow[] },
-      error: null
-    };
+    if (bosses.data?.length) {
+      return {
+        data: { bosses: bosses.data as NightBossRow[], places: (places.data ?? []) as PlaceRow[] },
+        error: null
+      };
+    }
+    // A night nobody has filled yet shows the groups as they are now (#1933):
+    // what filling it would write, read without writing. Every save below
+    // fills it first, so what was shown is what gets saved.
+    const groups = await client.rpc('raid_night_from_groups', { p_team_id: teamId, p_raid_date: date, p_plan: plan });
+    if (groups.error) return { data: null, error: groups.error };
+    return { data: groups.data as unknown as NightPlan, error: null };
   });
 }
 
+// Fills a night nobody has filled yet from the groups, as the page shows it,
+// before the first write to it; a night already filled is left alone.
+const fillFirst = async (client: Client, teamId: number, date: string) =>
+  (await client.rpc('plan_raid_night', { p_team_id: teamId, p_raid_date: date })).error;
+
 // The team's usual group for every boss, with each raider's name so the Boss
 // groups page can name someone who left the roster but is still in a group.
-export function useBossGroups(teamId: number) {
-  return useSupabaseQuery<LeaverRow[]>([...lineupKey(teamId), 'groups'], (client) =>
+export function useBossGroups(teamId: number, plan: Plan) {
+  return useSupabaseQuery<LeaverRow[]>([...lineupKey(teamId), 'groups', plan], (client) =>
     // team-read-guard: one row per boss and raider in the usual groups, a few hundred at most
     client
       .from('boss_groups')
-      .select('encounter_id, player_id, player:players(name_realm, nickname)')
+      .select(`encounter_id, player_id, ${PICK_COLUMNS}, player:players(name_realm, nickname)`)
       .eq('team_id', teamId)
+      .eq('plan', plan)
       .order('id')
   );
 }
 
-// Every boss on the team's coming raid nights, for what a group save changes.
-export function useComingNights(teamId: number, today: string) {
-  return useSupabaseQuery<ComingBossRow[]>([...lineupKey(teamId), 'coming', today], (client) =>
+// Every boss on the team's coming raid nights, on one plan's half, for what a
+// group save changes.
+export function useComingNights(teamId: number, today: string, plan: Plan) {
+  return useSupabaseQuery<ComingBossRow[]>([...lineupKey(teamId), 'coming', today, plan], (client) =>
     // team-read-guard: coming nights that already have a boss plan, one row per boss
     client
       .from('raid_night_bosses')
       .select('raid_date, encounter_id, skipped, confirmed_at')
       .eq('team_id', teamId)
+      .eq('plan', plan)
       .gte('raid_date', today)
       .order('raid_date')
       .order('position')
@@ -288,6 +336,9 @@ export type BossSave = {
   players: number[];
   // What the page last read, so a save made after someone else's is refused.
   expected: number[];
+  // Who plays another character or spec (#1580), and what was read.
+  picks: PickRow[];
+  expectedPicks: PickRow[];
 };
 
 // The outcome of saving several bosses one after another: which went through
@@ -309,72 +360,68 @@ async function saveEach(
   return { data: result, error: null };
 }
 
-// "Save tonight": each changed boss's lineup for the night, one boss at a time,
+// A night's Save: each changed boss's lineup for the night, one boss at a time,
 // so two officers on different bosses never get in each other's way.
-export function useSaveNight(teamId: number, date: string) {
+export function useSaveNight(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<SaveResult, BossSave[]>(
-    (client, saves) =>
-      saveEach(saves, (s) =>
+    async (client, saves) => {
+      const error = await fillFirst(client, teamId, date);
+      if (error) return { data: null, error };
+      return saveEach(saves, (s) =>
         client.rpc('set_raid_night_lineup', {
           p_team_id: teamId,
           p_raid_date: date,
           p_encounter_id: s.encounterId,
           p_player_ids: s.players,
-          p_expected_player_ids: s.expected
+          p_expected_player_ids: s.expected,
+          p_picks: s.picks,
+          p_expected_picks: s.expectedPicks,
+          p_plan: plan
         })
-      ),
+      );
+    },
     { key: ['save-night', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
-// "Save to the group": tonight first, for each boss changed tonight, then the
-// usual groups. That order matters: a group save also rewrites coming nights
-// nobody has saved for that boss, and tonight is saved by then, so it keeps
-// what the officer set.
-export type GroupSave = { night: BossSave[]; groups: BossSave[] };
+// The team's order for raiders within each role section (#1683): player id to
+// place. A section with nothing here is A-Z.
+export function useRaiderOrder(teamId: number) {
+  return useSupabaseQuery<RaiderOrder>([...lineupKey(teamId), 'raider-order'], async (client) => {
+    // team-read-guard: at most one row per raider on the team, far under the
+    // 1000-row page.
+    const { data, error } = await client
+      .from('team_raider_order')
+      .select('player_id, role, position')
+      .eq('team_id', teamId);
+    return error
+      ? { data: null, error }
+      : {
+          data: new Map((data ?? []).map((r) => [r.player_id, { role: r.role as Role, position: r.position }])),
+          error: null
+        };
+  });
+}
 
-export function useSaveGroups(teamId: number, date: string) {
-  return useSupabaseMutation<SaveResult, GroupSave>(
+// One section's order, saved the moment a raider is moved; an empty list puts
+// the section back to A-Z.
+export function useSaveRaiderOrder(teamId: number) {
+  return useSupabaseMutation<null, { role: Role; playerIds: number[] }>(
     async (client, s) => {
-      const night = await saveEach(s.night, (b) =>
-        client.rpc('set_raid_night_lineup', {
-          p_team_id: teamId,
-          p_raid_date: date,
-          p_encounter_id: b.encounterId,
-          p_player_ids: b.players,
-          p_expected_player_ids: b.expected
-        })
-      );
-      if (night.error) return night;
-      const refused = new Set(night.data!.stale);
-      const groups = await saveEach(
-        s.groups.filter((g) => !refused.has(g.encounterId)),
-        (b) =>
-          client.rpc('set_boss_group', {
-            p_team_id: teamId,
-            p_encounter_id: b.encounterId,
-            p_player_ids: b.players,
-            p_expected_player_ids: b.expected
-          })
-      );
-      if (groups.error) return groups;
-      return {
-        data: {
-          saved: [...new Set([...night.data!.saved, ...groups.data!.saved])].filter(
-            (id) => !groups.data!.stale.includes(id) && !refused.has(id)
-          ),
-          stale: [...refused, ...groups.data!.stale]
-        },
-        error: null
-      };
+      const { error } = await client.rpc('set_lineup_raider_order', {
+        p_team_id: teamId,
+        p_role: s.role,
+        p_player_ids: s.playerIds
+      });
+      return { data: null, error };
     },
-    { key: ['save-groups', teamId], refreshes: [lineupKey(teamId)] }
+    { key: ['save-raider-order', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
 // "Save groups" on the Boss groups page: each changed boss's usual group, one
 // boss at a time, like a night's save.
-export function useSaveBossGroups(teamId: number) {
+export function useSaveBossGroups(teamId: number, plan: Plan) {
   return useSupabaseMutation<SaveResult, BossSave[]>(
     (client, saves) =>
       saveEach(saves, (s) =>
@@ -382,50 +429,116 @@ export function useSaveBossGroups(teamId: number) {
           p_team_id: teamId,
           p_encounter_id: s.encounterId,
           p_player_ids: s.players,
-          p_expected_player_ids: s.expected
+          p_expected_player_ids: s.expected,
+          p_picks: s.picks,
+          p_expected_picks: s.expectedPicks,
+          p_plan: plan
         })
       ),
     { key: ['save-boss-groups', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
-// Fills a night from the groups now rather than waiting for the nightly job.
-export function usePlanNight(teamId: number, date: string) {
-  return useSupabaseMutation<number, null>(
-    (client) => client.rpc('plan_raid_night', { p_team_id: teamId, p_raid_date: date }),
-    { key: ['plan-night', teamId], refreshes: [lineupKey(teamId)] }
+// A night's pull order (#1679): every boss on it, first pull first. That night
+// only (#2058).
+export type OrderSave = { order: number[]; expected: number[] };
+
+export function useSaveOrder(teamId: number, date: string, plan: Plan) {
+  return useSupabaseMutation<null, OrderSave>(
+    async (client, s) => {
+      const unfilled = await fillFirst(client, teamId, date);
+      if (unfilled) return { data: null, error: unfilled };
+      const { error } = await client.rpc('set_raid_night_boss_order', {
+        p_team_id: teamId,
+        p_raid_date: date,
+        p_encounter_ids: s.order,
+        p_expected_ids: s.expected,
+        p_plan: plan
+      });
+      return { data: null, error };
+    },
+    { key: ['save-order', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
 // "Skip" takes a boss off the night; "Put back" refills it from its group.
-export function useSkipBoss(teamId: number, date: string) {
+export function useSkipBoss(teamId: number, date: string, plan: Plan) {
   return useSupabaseMutation<undefined, { encounterId: number; skipped: boolean }>(
-    (client, s) =>
-      client.rpc('set_raid_night_boss_skipped', {
+    async (client, s) => {
+      const error = await fillFirst(client, teamId, date);
+      if (error) return { data: undefined, error };
+      return client.rpc('set_raid_night_boss_skipped', {
         p_team_id: teamId,
         p_raid_date: date,
         p_encounter_id: s.encounterId,
-        p_skipped: s.skipped
-      }),
+        p_skipped: s.skipped,
+        p_plan: plan
+      });
+    },
     { key: ['skip-boss', teamId], refreshes: [lineupKey(teamId)] }
   );
 }
 
 // A team's tanks-wanted and healers-wanted counts for the lineup's "Needs a
-// look" check (#1244). A team with no row yet uses today's default.
+// look" check (#1244), and each boss's own (#1682). A team with no row yet
+// uses today's default.
 export function useLineupRoleTargets(teamId: number) {
   return useSupabaseQuery<RoleTargets>([...lineupKey(teamId), 'role-targets'], async (client) => {
-    const { data, error } = await client
-      .from('team_lineup_settings')
-      .select('tanks_wanted, healers_wanted')
-      .eq('team_id', teamId)
-      .maybeSingle();
+    const [team, bosses] = await Promise.all([
+      client.from('team_lineup_settings').select('tanks_wanted, healers_wanted').eq('team_id', teamId).maybeSingle(),
+      // team-read-guard: one row per boss with its own targets, at most the
+      // raid list's bosses, far under the 1000-row page.
+      client.from('team_boss_role_targets').select('encounter_id, tanks, healers, melee, ranged').eq('team_id', teamId)
+    ]);
+    const error = team.error ?? bosses.error;
     if (error) return { data: null, error };
+    const base = team.data
+      ? { tanks: team.data.tanks_wanted, healers: team.data.healers_wanted }
+      : DEFAULT_ROLE_TARGETS;
     return {
-      data: data ? { tanks: data.tanks_wanted, healers: data.healers_wanted } : DEFAULT_ROLE_TARGETS,
+      data: { ...base, bosses: new Map((bosses.data ?? []).map(({ encounter_id, ...own }) => [encounter_id, own])) },
       error: null
     };
   });
+}
+
+// The boss tip's Recommended setup (#1935): whether the team is on the team
+// plan, and for each Mythic boss how many of the 1,000 fastest Warcraft Logs
+// kills brought each number of each role. Empty unless the team is on it.
+export type BossSetups = { teamPlan: boolean; bosses: Map<number, Record<Role, Map<number, number>>> };
+type SetupRow = { encounter_id: number; role: Role; raiders: number; kills: number };
+
+export function useBossSetups(teamId: number) {
+  return useSupabaseQuery<BossSetups>([...lineupKey(teamId), 'boss-setups'], async (client) => {
+    const result = await client.rpc('team_boss_setups', { p_team_id: teamId });
+    if (result.error) return { data: null, error: result.error };
+    const body = (result.data ?? {}) as { team_plan?: boolean; setups?: SetupRow[] };
+    const bosses: BossSetups['bosses'] = new Map();
+    for (const s of body.setups ?? []) {
+      if (!bosses.has(s.encounter_id)) {
+        bosses.set(s.encounter_id, { Tank: new Map(), Heal: new Map(), Melee: new Map(), Ranged: new Map() });
+      }
+      bosses.get(s.encounter_id)![s.role]?.set(s.raiders, s.kills);
+    }
+    return { data: { teamPlan: body.team_plan === true, bosses }, error: null };
+  });
+}
+
+// One boss's standing targets (#1682), saved the moment an officer presses
+// - or +; all null puts the boss back on the team's targets.
+export function useSetBossTargets(teamId: number) {
+  return useSupabaseMutation<void, { encounterId: number; targets: BossTargets }>(
+    (client, s) =>
+      client.rpc('set_boss_role_targets', {
+        p_team_id: teamId,
+        p_encounter_id: s.encounterId,
+        ...(s.targets.tanks !== null && { p_tanks: s.targets.tanks }),
+        ...(s.targets.healers !== null && { p_healers: s.targets.healers }),
+        ...(s.targets.melee !== null && { p_melee: s.targets.melee }),
+        ...(s.targets.ranged !== null && { p_ranged: s.targets.ranged })
+      }),
+    { key: ['save-boss-targets', teamId], refreshes: [lineupKey(teamId)] }
+  );
 }
 
 // The Boss groups page's "Role targets" editor.
@@ -438,8 +551,9 @@ export function useSetLineupRoleTargets(teamId: number) {
 }
 
 // A boss's cap override (#1244): a flex fight like Nymrissa Wavecaller or
-// Kith'ix that allows more than the raid's own cap. Guild-wide, so it is not
-// scoped by team; null clears the override back to the raid's cap.
+// Kith'ix that allows more than the raid's own cap. Blizzard's number, the same
+// for every guild, so a site admin's to set (#1324); null clears the override
+// back to the raid's cap.
 export function useSetEncounterCap() {
   return useSupabaseMutation<void, { encounterId: number; cap: number | null }>(
     // p_cap is optional (default null): omitting it, rather than sending a
@@ -451,5 +565,67 @@ export function useSetEncounterCap() {
         ...(s.cap !== null && { p_cap: s.cap })
       }),
     { key: ['set-encounter-cap'], refreshes: [['raid-encounters']] }
+  );
+}
+
+// Each officer's Boss Lineup cell style (#1681): Names unless they picked
+// Solid bars. One account_preferences row per account, guild-wide.
+export type CellStyle = 'names' | 'bars';
+const cellStyleKey = (userId: string | null) => ['lineup-cell-style', userId] as const;
+
+export function useCellStyle() {
+  const { user } = useSession();
+  return useSupabaseQuery<CellStyle>(
+    cellStyleKey(user?.id ?? null),
+    async (client) => {
+      const { data, error } = await client
+        .from('account_preferences')
+        .select('value')
+        .eq('auth_user_id', user!.id)
+        .is('team_id', null)
+        .eq('key', 'lineup_cell_style')
+        .maybeSingle();
+      if (error) return { data: null, error };
+      return { data: data?.value === 'bars' ? 'bars' : 'names', error: null };
+    },
+    { enabled: user !== null }
+  );
+}
+
+export function useSaveCellStyle() {
+  const { user } = useSession();
+  return useSupabaseMutation<null, CellStyle>(
+    async (client, style) => {
+      const { error } = await client
+        .from('account_preferences')
+        .upsert(
+          { auth_user_id: user!.id, team_id: null, key: 'lineup_cell_style', value: style },
+          { onConflict: 'auth_user_id,team_id,key' }
+        );
+      return { data: null, error };
+    },
+    { key: ['save-cell-style'], refreshes: [cellStyleKey(user?.id ?? null)] }
+  );
+}
+
+// The team's own pull order (#2058), boss ids first pull first; empty when
+// the team has none and nights fill in the game's order.
+export function useTeamPullOrder(teamId: number) {
+  return useSupabaseQuery<number[]>([...lineupKey(teamId), 'pull-order'], (client) =>
+    client.rpc('team_pull_order', { p_team_id: teamId })
+  );
+}
+
+export function useSaveTeamOrder(teamId: number) {
+  return useSupabaseMutation<null, { order: number[]; expected: number[] }>(
+    async (client, s) => {
+      const { error } = await client.rpc('set_team_boss_order', {
+        p_team_id: teamId,
+        p_encounter_ids: s.order,
+        p_expected_ids: s.expected
+      });
+      return { data: null, error };
+    },
+    { key: ['save-team-order', teamId], refreshes: [lineupKey(teamId)] }
   );
 }

@@ -12,7 +12,7 @@ import {
   type ScheduleRule
 } from '../calendar/calendar';
 import { isoDate } from '../calendar/nights';
-import { raidCards, type ProgressRow, type SettingsRaid } from '../home/progression';
+import { raidCards, type ProgressRow, type SeasonRaid } from '../home/progression';
 import type { StreamerRow } from '../streams/streams';
 
 // ---------------------------------------------------------------------------
@@ -55,7 +55,7 @@ export function guildIntro(teamCount: number, realm: string | null): string {
 export type TeamSettingsRow = {
   team_id: number;
   logs: string | null;
-  raids: SettingsRaid[] | null;
+  raids: SeasonRaid[] | null;
 };
 
 // A team's signups switch for one tier (#939): the team_seasons row. No row
@@ -81,7 +81,7 @@ export type TeamCard = {
   raiders: number;
 };
 
-export type TeamInput = { id: number; key: string; name: string };
+export type TeamInput = { id: number; key: string; name: string; game: 'retail' | 'forever' };
 
 export type TeamData = {
   settings: TeamSettingsRow[];
@@ -125,7 +125,7 @@ export function nextRaid(rules: ScheduleRule[], changes: ScheduleChange[], today
 
 // The season's first full raid, as "8/8 Heroic, 6/8 Mythic" and one pip per
 // boss: Mythic kill, Heroic kill, or not yet.
-export function teamProgress(raids: SettingsRaid[], rows: ProgressRow[]): TeamCard['progress'] {
+export function teamProgress(raids: SeasonRaid[], rows: ProgressRow[]): TeamCard['progress'] {
   const cards = raidCards(raids, rows);
   const index = raids.findIndex((r) => !r.isMiniRaid);
   const card = cards[index >= 0 ? index : 0];
@@ -162,7 +162,12 @@ export function teamCards(teams: TeamInput[], data: TeamData, myTeamIds: Set<num
       logs: settings?.logs || null,
       schedule: scheduleLine(rules),
       next: nextRaid(rules, own(data.changes), today),
-      progress: teamProgress(Array.isArray(settings?.raids) ? settings.raids : [], own(data.progress)),
+      // Retail Heroic and Mythic progress means nothing on a WoW: Forever team,
+      // the same as Team home (#2049).
+      progress:
+        team.game === 'retail'
+          ? teamProgress(Array.isArray(settings?.raids) ? settings.raids : [], own(data.progress))
+          : null,
       // The same count as the team Home page: roster rows with a role.
       raiders: own(data.roles).filter((p) => p.classes_specs?.role).length
     };
@@ -190,7 +195,7 @@ export function guildLive(rows: StreamerRow[], teamNames: Map<number, string>): 
 // ---------------------------------------------------------------------------
 // Guild officers
 
-// site_settings.guild_officer_bios and team_settings.config.teamOfficerBios,
+// guilds.officer_bios and team_settings.config.teamOfficerBios,
 // as the officer editor on the current site writes them -- the same shape for
 // both (js/tabs/tab-bios.js).
 export type OfficerBio = {
@@ -254,10 +259,10 @@ export function bioCards(bios: OfficerBio[] | null | undefined): BioCard[] {
 // ---------------------------------------------------------------------------
 // Needs your attention
 
-export type AttentionCounts = { team_id: number; reviews: number; signups: number; boe: number }[];
+export type AttentionCounts = { team_id: number; reviews: number; signups: number; boe: number; invite: number }[];
 
 export type AttentionRow = {
-  kind: 'reviews' | 'signups' | 'boe';
+  kind: 'reviews' | 'signups' | 'boe' | 'invite';
   label: string;
   total: number;
   teams: { key: string; name: string; count: number }[];
@@ -266,7 +271,9 @@ export type AttentionRow = {
 const ATTENTION: { kind: AttentionRow['kind']; label: string }[] = [
   { kind: 'reviews', label: 'Received-item reviews' },
   { kind: 'signups', label: 'New signups' },
-  { kind: 'boe', label: 'BoE finds to price' }
+  { kind: 'boe', label: 'BoE finds to price' },
+  // #2050: removed 14 days after it expired, unless reset first.
+  { kind: 'invite', label: 'Invite link expired' }
 ];
 
 // One row per kind of waiting task that has anything waiting, with the teams

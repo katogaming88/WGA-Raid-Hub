@@ -39,13 +39,13 @@ const RING_ITEM_ID = 8911;
 const OFFHAND_ITEM_ID = 8912;
 
 // A Myth-track generation for a candidate with no prior copy of the item
-// scores 100 * 1.15 ("No Version"); a Hero-track one scores 100 * 1.0.
+// scores 100 * 1.0 ("No Version"); a Hero-track one scores 100 * 1.0.
 // The slot steps multiply on top of those.
-const MYTH_GEN_NO_PENALTY = '115.0';
-const MYTH_GEN_MYTH_SLOT = '105.8'; // 115 * 0.92
-const MYTH_GEN_HERO_SLOT = '110.4'; // 115 * 0.96
-const HERO_GEN_NO_PENALTY = '100.0';
-const HERO_GEN_MYTH_SLOT = '92.0'; // 100 * 0.92
+const MYTH_GEN_NO_PENALTY = '100';
+const MYTH_GEN_MYTH_SLOT = '92'; // 100 * 0.92
+const MYTH_GEN_HERO_SLOT = '96'; // 100 * 0.96
+const HERO_GEN_NO_PENALTY = '100';
+const HERO_GEN_MYTH_SLOT = '92'; // 100 * 0.92
 
 async function seedItems(q) {
   await q("insert into public.items (id, wow_item_id, name, slot) values ($1, 891000, 'Seed Slot Belt', 'Waist')", [
@@ -82,7 +82,7 @@ async function seedBoth1And2Bis(q, itemId) {
 // so only the slot factor is in play and never the same-item exclusion.
 async function equip(q, playerId, slot, { track, ilvl = 300, itemId = 999901 }) {
   await q(
-    `insert into public.player_equipped_gear (player_id, team_id, equipment_slot, item_id, item_level, track)
+    `insert into public.player_equipped_gear (player_id, team_id, equipment_slot, wow_item_id, item_level, track)
      values ($1, 1, $2, $3, $4, $5)`,
     [playerId, slot, itemId, ilvl, track]
   );

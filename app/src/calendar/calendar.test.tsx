@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderApp } from '../test/renderApp';
-import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
+import { asMember, fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
 import type { PlayerRow } from '../roster/roster';
 import {
   ago,
@@ -12,7 +12,6 @@ import {
   parseMonth,
   statusFor,
   timeRange,
-  weekStart,
   type Answer,
   type ScheduleChange,
   type ScheduleRule
@@ -43,7 +42,6 @@ const player = (id: number, name: string, role: string, flags: Partial<PlayerRow
   nickname: null,
   is_trial: false,
   is_bench: false,
-  is_rotator: false,
   tier_pieces_equipped: null,
   classes_specs: { class: 'Mage', spec: 'Frost', role },
   ...flags
@@ -84,11 +82,6 @@ describe('raid nights', () => {
     expect(neighbours(nights, '2026-05-01')).toEqual({ previous: null, next: '2026-05-05' });
   });
 
-  it('puts a rotator in from the Sunday that starts the week', () => {
-    expect(weekStart('2026-05-14')).toBe('2026-05-10');
-    expect(weekStart('2026-05-10')).toBe('2026-05-10');
-  });
-
   it('only takes a real date or month from the address', () => {
     expect(isDateParam('2026-05-14')).toBe(true);
     expect(isDateParam('2026-02-30')).toBe(false);
@@ -110,22 +103,13 @@ describe('a night’s statuses', () => {
   const night = { optional: false };
   const optional = { optional: true };
 
-  it('keeps the bench and rotators apart on a normal night only', () => {
+  it('keeps the bench apart on a normal night only', () => {
     expect(statusFor(player(1, 'A', 'Tank', { is_bench: true }), night)).toEqual({
       label: 'Bench',
       kind: 'apart',
       answered: false
     });
-    expect(statusFor(player(1, 'A', 'Tank', { is_rotator: true }), optional).label).toBe('No answer');
-  });
-
-  it('reads a rotator put in for the week as coming', () => {
-    const rotator = player(1, 'A', 'Tank', { is_rotator: true });
-    expect(statusFor(rotator, night, answer(1, '2026-05-14', 'Rotator-In'))).toEqual({
-      label: 'In this week',
-      kind: 'in',
-      answered: true
-    });
+    expect(statusFor(player(1, 'A', 'Tank', { is_bench: true }), optional).label).toBe('No answer');
   });
 
   it('moves out and late raiders to Heads up, and counts the late ones as coming', () => {
@@ -208,6 +192,7 @@ function handlers(
   return seededHandlers({
     ...(person ? { session: fakeSession({ battlenet: 'A#1', discord: { id: 'd', name: 'Ana' } }) } : {}),
     rpc(name, args) {
+      if (name === 'raid_night_from_groups') return { data: { bosses: [], places: [] } };
       if (name === 'current_discord_id') return { data: person ? 'discord-ana' : null };
       if (name === 'resolve_person') return { data: person };
       if (name === 'team_rsvp_answers')
@@ -231,20 +216,13 @@ function handlers(
 
 describe('the Calendar page', () => {
   it('shows a month’s nights, each linking to its own page', async () => {
-    renderApp('/g/wga/t/phoenix/calendar?month=2026-05', handlers(null));
+    renderApp('/g/wga/t/phoenix/calendar?month=2026-05', asMember(handlers(null)));
     const grid = within(await screen.findByRole('region', { name: 'Raid nights in May 2026' }));
     const links = await grid.findAllByRole('link');
     expect(links).toHaveLength(8);
     expect(links[0]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-05');
-    expect(links[0]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM');
+    expect(links[0]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM, 3 available');
     expect(screen.getByText('Raids Tuesday and Thursday, 9:00 PM to midnight Eastern.')).toBeInTheDocument();
-  });
-
-  it('never asks for answers when signed out', async () => {
-    const { client } = renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(null));
-    expect(await screen.findByText('Sign in to see who’s coming and to give your answer.')).toBeInTheDocument();
-    expect(client.reads.some((r) => r.table === 'raid_rsvps')).toBe(false);
-    expect(client.rpcs.some(([name]) => name === 'team_rsvp_answers')).toBe(false);
   });
 
   it('reads a raider’s teammates through the notes-free read', async () => {
@@ -283,8 +261,86 @@ describe('the Calendar page', () => {
   });
 
   it('shows the error when the schedule cannot load, and keeps the heading', async () => {
-    renderApp('/g/wga/t/phoenix/calendar?month=2026-05', handlers(null, { fail: 'raid_schedule' }));
+    renderApp('/g/wga/t/phoenix/calendar?month=2026-05', asMember(handlers(null, { fail: 'raid_schedule' })));
     expect(await screen.findByText('Couldn’t load the calendar.')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Calendar' })).toBeInTheDocument();
+  });
+});
+
+describe('RSVP answers a team has turned off (#1932)', () => {
+  const off = (...answers: string[]) => ({ team_settings: () => ({ off: answers }) });
+
+  it('leaves a turned-off answer out of the raider’s choices and keeps Absent', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off('Tentative') }));
+    const form = within(await screen.findByRole('group', { name: 'Your answer' }));
+    expect(form.getByRole('radio', { name: 'Late' })).toBeInTheDocument();
+    expect(form.getByRole('radio', { name: 'Absent' })).toBeInTheDocument();
+    await expect.poll(() => form.queryByRole('radio', { name: 'Tentative' })).toBeNull();
+  });
+
+  it('offers every answer to a team that turned none off', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off() }));
+    const form = within(await screen.findByRole('group', { name: 'Your answer' }));
+    expect(await form.findByRole('radio', { name: 'Tentative' })).toBeInTheDocument();
+  });
+
+  it('keeps a saved answer the team has since turned off, and asks the raider to answer again', async () => {
+    // The raider's own row comes with the team's answers and in their own read.
+    ANSWERS.push({ ...answer(1, '2026-05-14', 'Tentative'), note: 'Maybe' });
+    try {
+      renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider'), { tables: off('Tentative') }));
+      expect(await screen.findByText(/Your answer, Tentative, is no longer offered for this team/)).toBeInTheDocument();
+      const form = within(screen.getByRole('group', { name: 'Your answer' }));
+      expect(form.getAllByRole('radio').every((radio) => !(radio as HTMLInputElement).checked)).toBe(true);
+    } finally {
+      ANSWERS.pop();
+    }
+  });
+});
+
+describe('M+ groups on the Calendar (#1529)', () => {
+  const GROUP = {
+    id: 7,
+    team_id: 1,
+    leader_player_id: 1,
+    starts_at: '2099-01-10T12:00:00Z',
+    dungeon_id: null,
+    key_min: 10,
+    key_max: 12,
+    need_tank: 0,
+    need_healer: 1,
+    need_dps: 2,
+    armor_type: null,
+    note: null
+  };
+
+  it('shows a group on its date, linking to the group on the M+ page, and has the two views as tabs', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/calendar?month=2099-01',
+      asMember(handlers(null, { tables: { mplus_groups: () => [GROUP], mplus_group_members: () => [] } }))
+    );
+    // The grid and the phone list each carry it.
+    const links = await screen.findAllByRole('link', { name: /M\+ group, .*\+10 to \+12/ });
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar/mplus#group-7');
+    const tabs = within(screen.getByRole('navigation', { name: 'Calendar views' }));
+    expect(tabs.getByRole('link', { name: 'Raid nights' })).toHaveAttribute('aria-current', 'page');
+    expect(tabs.getByRole('link', { name: 'M+ groups' })).toHaveAttribute('href', '/g/wga/t/phoenix/calendar/mplus');
+  });
+
+  it('leaves the raid nights alone when the groups cannot be read', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/calendar?month=2026-05',
+      asMember(
+        handlers(null, {
+          tables: {
+            mplus_groups: () => {
+              throw new Error('nope');
+            }
+          }
+        })
+      )
+    );
+    expect(await screen.findByRole('region', { name: 'Raid nights in May 2026' })).toBeInTheDocument();
   });
 });

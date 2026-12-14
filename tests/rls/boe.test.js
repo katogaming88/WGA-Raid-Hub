@@ -62,10 +62,24 @@ describe('no public read; officer reads are team-scoped unless granted', () => {
     });
   });
 
-  it('a guild officer sees nothing (deliberately excluded, like approvals)', async () => {
-    await withTxn(async ({ asUser }) => {
-      expect((await asUser(GUILD_OFFICER, 'select id from public.boe_items')).rows.length).toBe(0);
-      expect((await asUser(GUILD_OFFICER, 'select id from public.boe_listings')).rows.length).toBe(0);
+  // A guild officer is an Admin (#1645), and the guild grid gives Admins
+  // record_boe (#1647): every find in their guild, any team.
+  it('a guild officer reads every find in their own guild, and none in another', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const id = await addTeam2Item(q);
+      const guild = (await q("insert into public.guilds (name) values ('Other Guild') returning id")).rows[0].id;
+      const team = (
+        await q("insert into public.teams (name, guild_id) values ('Other Team', $1) returning id", [guild])
+      ).rows[0].id;
+      const other = (
+        await q("insert into public.boe_items (team_id, item_name) values ($1, 'Other Find') returning id", [team])
+      ).rows[0].id;
+      await q('insert into public.boe_listings (team_id, boe_item_id, price) values ($1, $2, 1)', [team, other]);
+
+      const items = await asUser(GUILD_OFFICER, 'select id from public.boe_items order by id');
+      expect(items.rows.map((r) => r.id)).toEqual([1, 2, id]);
+      const listings = await asUser(GUILD_OFFICER, 'select id from public.boe_listings order by id');
+      expect(listings.rows.map((r) => r.id)).toEqual([1]);
     });
   });
 
@@ -1040,7 +1054,7 @@ describe('a sale to a guild member (#1593)', () => {
 
   // 55% of 190,000 is 104,500, which rounds down to 104,000; at 100% the
   // buyer pays the auction house price.
-  it('the rate is a site setting each guild member sale applies and copies, and an auction house sale does not', async () => {
+  it('the rate is a guild setting each guild member sale applies and copies, and an auction house sale does not', async () => {
     await withTxn(async ({ q, asUser }) => {
       const storedSale = async (id) =>
         (
@@ -1053,7 +1067,7 @@ describe('a sale to a guild member (#1593)', () => {
         [55, 104000, 66000],
         [100, 190000, 152000]
       ]) {
-        await asUser(SITE_ADMIN, `select public.set_boe_payout_settings(20000, 100000, ${rate})`);
+        await asUser(SITE_ADMIN, `select public.set_boe_payout_settings(20000, 100000, null, ${rate})`);
         const member = await newFind(q);
         const res = await asUser(OFFICER_T1, memberSale(member, 190000));
         const expected = { sale_price: paid, finder_payout: 38000, guild_cut: guild, member_rate_pct: rate };
@@ -1072,9 +1086,13 @@ describe('a sale to a guild member (#1593)', () => {
   it('set_boe_payout_settings leaves the rate alone when it is not given', async () => {
     await withTxn(async ({ q, asUser }) => {
       const rate = async () =>
-        (await q('select boe_member_rate_pct from public.site_settings where id = 1')).rows[0].boe_member_rate_pct;
+        (
+          await q(
+            'select g.boe_member_rate_pct from public.guilds g join public.teams t on t.guild_id = g.id where t.id = 1'
+          )
+        ).rows[0].boe_member_rate_pct;
       expect(await rate()).toBe(60);
-      await asUser(SITE_ADMIN, 'select public.set_boe_payout_settings(20000, 100000, 55)');
+      await asUser(SITE_ADMIN, 'select public.set_boe_payout_settings(20000, 100000, null, 55)');
       expect(await rate()).toBe(55);
       await asUser(SITE_ADMIN, 'select public.set_boe_payout_settings(30000, 100000)');
       expect(await rate()).toBe(55);
@@ -1087,16 +1105,16 @@ describe('a sale to a guild member (#1593)', () => {
     });
   });
 
-  it('set_boe_payout_settings refuses a rate outside 1 to 100, and a caller who is not a site admin', async () => {
+  it('set_boe_payout_settings refuses a rate outside 1 to 100, and a caller without the BoE settings permission', async () => {
     await withTxn(async ({ asUser }) => {
       for (const bad of [0, 101]) {
         await expect(
-          asUser(SITE_ADMIN, `select public.set_boe_payout_settings(20000, 100000, ${bad})`)
+          asUser(SITE_ADMIN, `select public.set_boe_payout_settings(20000, 100000, null, ${bad})`)
         ).rejects.toThrow(/Guild member rate must be between 1 and 100/);
       }
-      await expect(asUser(OFFICER_T1, 'select public.set_boe_payout_settings(20000, 100000, 55)')).rejects.toThrow(
-        /Not authorized/
-      );
+      await expect(
+        asUser(OFFICER_T1, 'select public.set_boe_payout_settings(20000, 100000, null, 55)')
+      ).rejects.toThrow(/Not authorized/);
     });
   });
 
@@ -1104,9 +1122,11 @@ describe('a sale to a guild member (#1593)', () => {
     await withTxn(async ({ q }) => {
       for (const bad of [0, 101]) {
         await q('savepoint boe_rate');
-        await expect(q(`update public.site_settings set boe_member_rate_pct = ${bad} where id = 1`)).rejects.toThrow(
-          /site_settings_boe_member_rate_pct_range/
-        );
+        await expect(
+          q(
+            `update public.guilds set boe_member_rate_pct = ${bad} where id = (select guild_id from public.teams where id = 1)`
+          )
+        ).rejects.toThrow(/guilds_boe_member_rate_pct_range/);
         await q('rollback to savepoint boe_rate');
       }
     });
@@ -1488,7 +1508,7 @@ describe('the lifecycle RPCs write their own audit entry (#770)', () => {
   it('boe_record_sale to a guild member prints the rate in force', async () => {
     await withTxn(async ({ q, asUser }) => {
       await grantRaider(q);
-      await asUser(SITE_ADMIN, 'select public.set_boe_payout_settings(20000, 100000, 55)');
+      await asUser(SITE_ADMIN, 'select public.set_boe_payout_settings(20000, 100000, null, 55)');
       await asUser(RAIDER_T1, "select public.boe_record_sale(1, 190000, null, 'Buyer-Illidan')");
       const row = await lastAudit(q, 1);
       expect(row.detail).toBe(

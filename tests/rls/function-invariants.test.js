@@ -19,18 +19,19 @@ import { pool } from './helpers.js';
 const KNOWN_DYNAMIC = ['rls_auto_enable'];
 
 // Functions allowed to compare my_team_role() without coalesce (#752, T6).
-// resolve_person puts the comparison in a WHERE clause, where a null excludes
-// the row exactly as false does. Adding a name here needs the same reasoning
-// written into the migration.
-const BARE_ROLE_COMPARE_OK = ['resolve_person'];
+// Empty since #1646 moved resolve_person to has_team_permission(). Adding a
+// name here needs the reasoning written into the migration.
+const BARE_ROLE_COMPARE_OK = [];
 
 // SECURITY DEFINER functions anon may execute, measured on prod 2026-09-08.
 // Eight RLS predicates and helpers, five public submit paths and
 // is_own_player. #1106 added the three once-per-query rule helpers
 // (my_officer_team_ids, my_leader_team_ids, my_active_player_ids): a
 // signed-out read evaluates the rules too, and each returns an empty array
-// when there is no auth.uid(). Set equality, so an accidental grant fails and so
-// does an accidental revoke.
+// when there is no auth.uid(). #1646 added my_permission_team_ids, the same
+// kind of helper for the team grid's permissions, and #1647
+// my_guild_permission_team_ids for the guild grid's. Set equality, so an
+// accidental grant fails and so does an accidental revoke.
 const ANON_DEFINER_ALLOWLIST = [
   'app_version',
   'can_settle_boe',
@@ -44,8 +45,11 @@ const ANON_DEFINER_ALLOWLIST = [
   'is_site_admin',
   'is_team_leader_anywhere',
   'my_active_player_ids',
+  'my_guild_permission_team_ids',
+  'my_guild_officer_team_ids',
   'my_leader_team_ids',
   'my_officer_team_ids',
+  'my_permission_team_ids',
   'my_person_id',
   'my_player_ids',
   'my_team_role',
@@ -53,7 +57,13 @@ const ANON_DEFINER_ALLOWLIST = [
   'submit_boe_found',
   'submit_mplus_exclusion',
   'submit_self_received',
-  'team_invite_link_resolve'
+  'team_invite_link_resolve',
+  'team_raid_pulls',
+  // #1535: the public apply pages' read, returning only what they show.
+  'team_recruiting_page',
+  // #1537: an apply link's recruiter and the "Who sent you?" list, names only.
+  'recruiter_for_code',
+  'guild_active_recruiters'
 ];
 
 // Comments are stripped before the body is searched: a function that
@@ -156,20 +166,23 @@ describe('function invariants (#1010)', () => {
   // raises: a gate that compares the role without coalesce lets a stranger
   // through. Every gate wraps the comparison in coalesce(..., false) except
   // the three this case was written red against, and nothing else would
-  // notice the next one. The coalesced count is asserted beside the empty
-  // list so a regex that matched nothing could not pass on its own.
+  // notice the next one. #1646 moved the team checks to the grid, and #2022
+  // moved set_team_officer_bios, the last comparison, so no function calls it
+  // today: the case guards the next one. The pattern is run on a sample of
+  // each kind, so a regex that matched nothing could not pass on its own.
   it('T6: every my_team_role() comparison in a function body is wrapped in coalesce', async () => {
+    const ROLE_CALL = /(coalesce\s*\(\s*)?(public\.)?my_team_role\s*\(/gi;
+    const kinds = (src) => [...src.matchAll(ROLE_CALL)].map((m) => (m[1] ? 'coalesced' : 'bare'));
+    expect(kinds("if coalesce(public.my_team_role(1) = 'officer', false) or my_team_role(2) = 'x'")).toEqual([
+      'coalesced',
+      'bare'
+    ]);
     const fns = await publicFunctions();
     const bare = new Set();
-    let coalesced = 0;
     for (const f of fns) {
       if (BARE_ROLE_COMPARE_OK.includes(f.proname)) continue;
-      for (const m of stripComments(f.prosrc).matchAll(/(coalesce\s*\(\s*)?(public\.)?my_team_role\s*\(/gi)) {
-        if (m[1]) coalesced += 1;
-        else bare.add(f.proname);
-      }
+      if (kinds(stripComments(f.prosrc)).includes('bare')) bare.add(f.proname);
     }
-    expect(coalesced).toBeGreaterThanOrEqual(15);
     expect([...bare].sort()).toEqual([]);
   });
 });

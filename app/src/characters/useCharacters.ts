@@ -3,9 +3,20 @@ import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
 import type { LootRow, SeasonWindow } from '../profile/profile';
 import { countedLoot } from '../settings/useSettings';
-import type { CharactersAnswer, EarlierPair, EarlierPlayer, SavedCharacter } from './characters';
+import type { AnySavedCharacter, CharactersAnswer, EarlierPair, EarlierPlayer, SavedCharacter } from './characters';
 
 const CHARACTER_COLUMNS = 'id, person_id, name, realm, class_name, spec_name, item_level';
+
+// Retail characters only, for the screens that are retail only: the roster and the signup. A retail row always has
+// its realm (a database check), so the rows are SavedCharacter as they are. The profile shows WoW: Forever ones too
+// (#2000).
+type Retail = { data: SavedCharacter[] | null; error: { message: string } | null };
+const retailOf = (client: Client, people: number[]) =>
+  client
+    .from('characters')
+    .select(CHARACTER_COLUMNS)
+    .eq('game', 'retail')
+    .in('person_id', people) as unknown as PromiseLike<Retail>;
 
 // The person behind a roster row. Read through the membership, which only the
 // raider and their team's officers can read, so anyone else gets null.
@@ -26,13 +37,32 @@ export function usePersonOfPlayer(playerId: number, enabled: boolean) {
   );
 }
 
-// A person's saved characters, for the profile's Characters card.
+// A person's saved characters in both games, for the profile's Characters card.
 export function usePersonCharacters(personId: number | null) {
-  return useSupabaseQuery<SavedCharacter[]>(
+  return useSupabaseQuery<AnySavedCharacter[]>(
     ['person-characters', personId],
-    (client) => client.from('characters').select(CHARACTER_COLUMNS).eq('person_id', personId!),
+    (client) =>
+      client
+        .from('characters')
+        .select(CHARACTER_COLUMNS + ', game, surname, ruleset, level')
+        .eq('person_id', personId!) as unknown as PromiseLike<{
+        data: AnySavedCharacter[] | null;
+        error: { message: string } | null;
+      }>,
     { enabled: personId !== null }
   );
+}
+
+// The signed-in person's own saved characters, for the signup (#1466): the
+// alts the import saved and, since #1620, their roster characters. Someone
+// with no person record has none.
+export function useMySavedCharacters() {
+  return useSupabaseQuery<SavedCharacter[]>(['person-characters', 'mine'], async (client) => {
+    const person = await client.rpc('my_person_id');
+    if (person.error) return { data: null, error: person.error };
+    if (person.data == null) return { data: [], error: null };
+    return retailOf(client, [person.data]);
+  });
 }
 
 // Every alt of the team's raiders, for the officer roster, and which
@@ -60,7 +90,7 @@ export function useTeamAlts(teamId: number, enabled: boolean) {
       const currentMembers = new Set(rows.map((m) => m.id));
       const people = [...new Set(rows.map((m) => m.person_id))];
       if (!people.length) return { data: { personByMember, currentMembers, characters: [] }, error: null };
-      const characters = await client.from('characters').select(CHARACTER_COLUMNS).in('person_id', people);
+      const characters = await retailOf(client, people);
       if (characters.error) return { data: null, error: characters.error };
       return {
         data: { personByMember, currentMembers, characters: (characters.data ?? []) as SavedCharacter[] },
@@ -137,7 +167,7 @@ export function useEarlierLoot(teamId: number, season: SeasonWindow | null, enab
   );
 }
 
-// A refusal from the battlenet-characters function, with its status, so the
+// A refusal from an Edge Function, with its status, so the
 // picker can offer the way out that fits (sign in again, connect Battle.net).
 export class FunctionRefusal extends Error {
   constructor(
@@ -156,7 +186,7 @@ export const refusalStatus = (error: unknown): number | null => {
 
 // supabase-js reports a function's non-2xx answer as a generic error with the
 // Response attached; the function's own message is in its body.
-async function refusalOf(error: { message: string; context?: unknown }): Promise<FunctionRefusal> {
+export async function refusalOf(error: { message: string; context?: unknown }): Promise<FunctionRefusal> {
   const response = error.context;
   if (!(response instanceof Response)) return new FunctionRefusal(error.message, null);
   let message = error.message;
@@ -170,17 +200,26 @@ async function refusalOf(error: { message: string; context?: unknown }): Promise
 }
 
 // The raider's characters from Battle.net. Without `save` it only lists (and
-// links roster matches); with it, the picked ids are saved as alts.
+// links roster matches); with it, the picked ids are saved as alts. `forever`
+// lists WoW: Forever characters too, and `saveForever` keeps the picked ones
+// (#2000); a save without it leaves the saved Forever ones as they are.
 export function useBattlenetCharacters() {
   const queryClient = useQueryClient();
-  return useSupabaseMutation<CharactersAnswer, { token: string; save?: number[]; allLevels?: boolean }>(
+  return useSupabaseMutation<
+    CharactersAnswer,
+    { token: string; save?: number[]; allLevels?: boolean; forever?: boolean; saveForever?: number[] }
+  >(
     async (client, body) => {
       const { data, error } = await client.functions.invoke('battlenet-characters', { body });
       if (error) {
         // unwrap() keeps it as the thrown error's cause, for refusalStatus().
         return { data: null, error: await refusalOf(error as { message: string; context?: unknown }) };
       }
-      const answer = data as { characters?: CharactersAnswer['characters']; roster?: CharactersAnswer['roster'] };
+      const answer = data as {
+        characters?: Array<CharactersAnswer['characters'][number] | CharactersAnswer['forever'][number]>;
+        roster?: CharactersAnswer['roster'];
+      };
+      const all = answer.characters ?? [];
       // A roster character just linked changes what the signed-in person can
       // open, so their access and the roster are read again.
       if (answer.roster?.some((r) => r.outcome === 'linked')) {
@@ -190,7 +229,16 @@ export function useBattlenetCharacters() {
           )
         );
       }
-      return { data: { characters: answer.characters ?? [], roster: answer.roster ?? [] }, error: null };
+      return {
+        data: {
+          characters: all.filter(
+            (c): c is CharactersAnswer['characters'][number] => !('game' in c) || c.game !== 'forever'
+          ),
+          forever: all.filter((c): c is CharactersAnswer['forever'][number] => 'game' in c && c.game === 'forever'),
+          roster: answer.roster ?? []
+        },
+        error: null
+      };
     },
     {
       key: ['battlenet-characters'],

@@ -12,15 +12,22 @@ AS $function$
 declare
   v_item_slot text;
   v_equipment_slots text[];
+  v_myth_top boolean;
+  v_myth_top_level smallint;
 begin
-  if not (coalesce(public.my_team_role(p_team_id) = any (array['officer', 'team_leader']), false) or public.is_site_admin()) then
+  if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
   if p_track not in ('Hero', 'Myth') then
     raise exception 'Invalid track';
   end if;
 
-  select i.slot into v_item_slot from public.items i where i.id = p_item_id;
+  select i.slot, i.drops_myth_top into v_item_slot, v_myth_top from public.items i where i.id = p_item_id;
+  -- The 9/6 step's item level (#2086): a worn copy at or above it is the 9/6
+  -- drop, anything lower the regular Mythic version.
+  select s.item_level into v_myth_top_level
+    from public.season_track_steps s
+   where s.season = p_season and s.track = 'Myth' and s.rank = 9;
 
   v_equipment_slots := case v_item_slot
     when 'Head' then array['HEAD']
@@ -53,10 +60,8 @@ begin
       (array_agg(ip.status order by
         case ip.status
           when 'bis' then 1
-          when 'good' then 2
-          when 'catalyst' then 3
-          when 'ok' then 4
-          when 'pass' then 5
+          when 'ok' then 2
+          when 'pass' then 3
         end
       ))[1] as status
     from public.item_preferences ip
@@ -67,8 +72,10 @@ begin
       and ip.season = p_season
     group by ip.player_id
   ),
+  -- Only a BiS mark is ranked (#1553). Sidegrade is shown to officers and
+  -- carried in the export unranked, never given a number.
   candidates as (
-    select player_id from wishlist where status <> 'pass'
+    select player_id from wishlist where status = 'bis'
   ),
   -- wow_item_id space, not items.id (20260913004747). Null entries drop out
   -- on their own: an IN-list containing only null matches nothing. The
@@ -90,32 +97,49 @@ begin
       bool_or(track = 'Hero') as has_hero,
       bool_or(track = 'Champion') as has_champ
     from (
-      select player_id, track
-      from public.rclc_loot
-      where team_id = p_team_id
-        and item_id = p_item_id
-        and season = p_season
-        and player_id is not null
-        -- A Main spec award under the team's button list (#1561); with no
-        -- list saved, today's rule: anything but an OS or M+ roll.
-        and coalesce(
-          public.loot_response_counts_as(p_team_id, response) = 'main',
-          not coalesce(response ~* '\mos\M', false) and not coalesce(response ~* 'm\+', false)
-        )
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll
+      -- counts whatever the button list: from a Mythic kill that night it is
+      -- the 9/6 copy (#2098), otherwise the regular version, which counts as
+      -- Heroic.
+      select player_id, case when bonus_roll and not mythic_kill then 'Hero' else track end
+      from (
+        select r.player_id, r.track, r.response, b.bonus_roll,
+               case when b.bonus_roll then public.from_mythic_kill(r) else false end as mythic_kill
+        from public.rclc_loot r
+        cross join lateral (
+          select coalesce(v_myth_top and r.track = 'Myth' and lower(btrim(r.response)) = 'bonus loot', false) as bonus_roll
+        ) b
+        where r.team_id = p_team_id
+          and r.item_id = p_item_id
+          and r.season = p_season
+          and r.player_id is not null
+      ) l
+      -- A Main spec award under the team's button list (#1561), or with no
+      -- list saved under today's rule, which also leaves out Disenchant,
+      -- Bonus Loot, Personal Loot, Xmog and Pet (#1585).
+      where bonus_roll or public.loot_award_counts_as(p_team_id, response) = 'main'
       union all
-      select player_id, track
+      -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic receipt not
+      -- marked 9/6 is the regular version: it counts as Heroic, so the raider
+      -- stays on the Mythic list.
+      select player_id, case when track = 'Myth' and v_myth_top and not myth_top then 'Hero' else track end
       from public.self_received_requests
       where team_id = p_team_id
         and self_item_id = p_item_id
         and status = 'approved'
         and player_id is not null
       union all
-      select peg.player_id, peg.track
+      select
+        peg.player_id,
+        case
+          when peg.track = 'Myth' and v_myth_top and not coalesce(peg.item_level >= v_myth_top_level, false) then 'Hero'
+          else peg.track
+        end
       from public.player_equipped_gear peg
       join public.players p on p.id = peg.player_id
       where p.team_id = p_team_id
         and p.archived_at is null
-        and peg.item_id in (select item_id from equipped_item_ids where item_id is not null)
+        and peg.wow_item_id in (select item_id from equipped_item_ids where item_id is not null)
     ) owned
     group by player_id
   ),
@@ -161,7 +185,6 @@ begin
       cs.role,
       p.is_bench,
       p.is_trial,
-      p.is_rotator,
       p.tier_pieces_equipped,
       sc.performance_score,
       sc.attendance_score,
@@ -195,7 +218,7 @@ begin
         else
           case
             when performance_score > 0 or attendance_score > 0
-              then round((coalesce(performance_score, 0) * 0.5 + coalesce(attendance_score, 0) * 0.5), 1)
+              then round((coalesce(performance_score, 0) * 0.5 + coalesce(attendance_score, 0) * 0.5))
             else null
           end
       end as raw_score,
@@ -205,27 +228,9 @@ begin
         else 1.0
       end as role_mult,
       -- Sort tier only, no longer a score input: 0 = full status, 1 =
-      -- trial, 2 = rotator (#924), 3 = bench. Precedence when more than one
-      -- flag is somehow set: bench > rotator > trial, matching the old
-      -- bench-over-trial precedence this branch already had.
-      case when is_bench then 3 when is_rotator then 2 when is_trial then 1 else 0 end as status_tier,
-      -- Wishlist status as a hard sort tier, not just a score multiplier --
-      -- BiS always outranks Good, which always outranks OK/Catalyst (tied),
-      -- regardless of raw_score. Tier tokens keep their existing binary
-      -- split (0 = keeping it, 1 = any sidegrade tag) since tier_rank is a
-      -- stronger, more specific signal there than a 3-way wishlist split
-      -- would add.
-      case
-        when is_tier_token then
-          case
-            when wishlist_status = 'bis' then 0
-            else 1
-          end
-        when wishlist_status = 'bis' then 0
-        when wishlist_status = 'good' then 1
-        when wishlist_status in ('ok', 'catalyst') then 2
-        else 0
-      end as wishlist_rank,
+      -- trial, 3 = bench (2 was rotator, retired by #1352). Bench wins when
+      -- both flags are somehow set.
+      case when is_bench then 3 when is_trial then 1 else 0 end as status_tier,
       case
         when not is_tier_token then 0
         else case coalesce(tier_pieces_equipped, 0)
@@ -233,8 +238,8 @@ begin
           when 0 then 2
           when 3 then 3
           when 2 then 4
-          when 4 then 5
-          else 6
+          -- 4 and 5 pieces tie (#1201): both have the 4-piece bonus.
+          else 5
         end
       end as tier_rank,
       avg_existing_rank,
@@ -242,7 +247,6 @@ begin
       tier_pieces_equipped,
       is_bench,
       is_trial,
-      is_rotator,
       has_myth,
       has_hero,
       has_champ,
@@ -257,16 +261,15 @@ begin
       role,
       raw_score,
       status_tier,
-      wishlist_rank,
       tier_rank,
       avg_existing_rank,
       wishlist_status,
       (role_mult
       -- Item-ownership multipliers stack on top, mythic and heroic branches
       -- are mutually exclusive since p_track is one or the other.
-      * case when p_track = 'Myth' and has_hero then 0.85 else 1.0 end
-      * case when p_track = 'Myth' and has_champ and not has_hero then 1.07 else 1.0 end
-      * case when p_track = 'Myth' and not has_hero and not has_champ then 1.15 else 1.0 end
+      * case when p_track = 'Myth' and has_hero then 0.75 else 1.0 end
+      * case when p_track = 'Myth' and has_champ and not has_hero then 0.95 else 1.0 end
+      -- No version of the item is x 1.0, so it needs no term (#1200).
       * case when p_track = 'Hero' and has_champ then 0.90 else 1.0 end
       -- Equipped-slot track steps: a weaker, independent signal from the
       -- same-item ones above -- "already itemized here," not "already owns
@@ -274,19 +277,9 @@ begin
       -- (how well is this slot already covered, and can they improve it
       -- themselves) does not change with the track being handed out.
       * case slot_track_rank when 3 then 0.92 when 2 then 0.96 else 1.0 end
-      -- Wishlist multiplier (#515): 'bis' stays at 1.0. 'pass' never reaches
-      -- here -- already excluded by the candidates CTE above.
-      * case wishlist_status
-          when 'bis' then 1.0
-          when 'good' then 0.90
-          when 'ok' then 0.60
-          when 'catalyst' then 0.75
-          else 1.0
-        end
       ) as final_mult,
       (case
         when is_bench then 'Bench'
-        when is_rotator then 'Rotator'
         when is_trial then 'Trial'
         else ''
       end) as base_status,
@@ -307,7 +300,7 @@ begin
     player_id,
     name_realm,
     role,
-    case when raw_score is not null then round(raw_score * final_mult, 1) end as weighted_total,
+    case when raw_score is not null then round(raw_score * final_mult) end as weighted_total,
     nullif(
       array_to_string(
         array_remove(
@@ -330,9 +323,8 @@ begin
   from multiplied
   order by
     status_tier asc,
-    wishlist_rank asc,
     tier_rank asc,
     avg_existing_rank desc nulls first,
-    coalesce(case when raw_score is not null then round(raw_score * final_mult, 1) end, -1) desc;
+    coalesce(case when raw_score is not null then round(raw_score * final_mult) end, -1) desc;
 end;
 $function$;

@@ -9,7 +9,7 @@
 //     x-cron-secret header against BLIZZARD_GEAR_SYNC_SECRET (see the
 //     pg_cron migration), writes with the service role, loops every team.
 //   - Officer-triggered on-demand sync: forwards the caller's JWT (like
-//     wcl-sync), checks my_team_role(teamId)/is_site_admin, and syncs only
+//     wcl-sync), checks has_team_permission(teamId)/is_site_admin, and syncs only
 //     that team's roster -- or a single player, if playerId is passed.
 // verify_jwt is off for this function in supabase/config.toml (#958), which
 // the CLI reads at deploy, so a bare `supabase functions deploy` keeps it
@@ -60,8 +60,10 @@ import {
   type Tally,
   type Trigger
 } from './outcome.ts';
-import { buildRows } from './rows.ts';
+import { bonusStepsFromRows, buildRows, realCharacters, type BonusStep } from './rows.ts';
+import { saveGear } from './save.ts';
 import { loadTierFloors } from './floors.ts';
+import { loadCrestStats, syncWeek, type ProfileAnswer } from './weekly.ts';
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -85,10 +87,10 @@ function jsonResponse(body: unknown, status = 200) {
 // the item-level guess in rows.ts scored when measured against the live roster.
 // A failed read stops the run before it writes: guessed tracks are worse than
 // no write, since the previous run's tracks are still right.
-async function loadBonusTrackMap(supabase: SupabaseClient<any>): Promise<Map<number, string>> {
-  const { data, error } = await supabase.from('track_bonus_ids').select('bonus_id, track');
+async function loadBonusTrackMap(supabase: SupabaseClient<any>): Promise<Map<number, BonusStep>> {
+  const { data, error } = await supabase.from('track_bonus_ids').select('bonus_id, track, rank, season');
   if (error) throw new Error('Failed to load track_bonus_ids: ' + error.message);
-  return new Map((data || []).map((r: any) => [r.bonus_id as number, r.track as string]));
+  return bonusStepsFromRows(data || []);
 }
 
 // Same realm-slug conversion as wcl-sync's realmToServerSlug (ported from
@@ -124,17 +126,53 @@ async function getBlizzardToken(clientId: string, clientSecret: string): Promise
 
 type EquipmentAnswer = { status: number; items: any[] | null };
 
-async function fetchEquipment(firstName: string, realm: string, token: string): Promise<EquipmentAnswer> {
+// One character profile endpoint ('equipment', 'encounters/raids', ...).
+async function fetchProfile(firstName: string, realm: string, endpoint: string, token: string): Promise<ProfileAnswer> {
   const url =
     'https://us.api.blizzard.com/profile/wow/character/' +
     encodeURIComponent(realmSlug(realm)) +
     '/' +
     encodeURIComponent(firstName.toLowerCase()) +
-    '/equipment?namespace=profile-us&locale=en_US';
+    // 'summary' is the character's own address, with no endpoint after it.
+    (endpoint === 'summary' ? '' : '/' + endpoint) +
+    '?namespace=profile-us&locale=en_US';
   const res = await fetch(url, { headers: { Authorization: `Bearer ${token}` } });
-  if (!res.ok) return { status: res.status, items: null };
-  const data = await res.json();
-  return { status: res.status, items: data?.equipped_items || null };
+  return { status: res.status, data: res.ok ? await res.json() : null };
+}
+
+async function fetchEquipment(firstName: string, realm: string, token: string): Promise<EquipmentAnswer> {
+  const { status, data } = await fetchProfile(firstName, realm, 'equipment', token);
+  return { status, items: data?.equipped_items || null };
+}
+
+// What syncRoster needs for the weekly row (#1636): the service-role client
+// (only the syncs write character_weeks), the season's crest ids, and the
+// characters already done this run, so a raider on two teams is read once.
+type WeekContext = { db: SupabaseClient<any>; crestStats: Map<number, string>; done: Set<string> };
+
+async function syncCharacterWeek(
+  firstName: string,
+  realm: string,
+  nameRealm: string,
+  token: string,
+  week: WeekContext,
+  tally: Tally
+) {
+  const key = nameRealm.replace(/ /g, '').toLowerCase();
+  if (week.done.has(key)) return;
+  week.done.add(key);
+  const result = await syncWeek(
+    (endpoint) => fetchProfile(firstName, realm, endpoint, token),
+    week.db,
+    nameRealm,
+    week.crestStats,
+    new Date()
+  );
+  for (const r of result.refused) noteEquipmentStatus(tally, r.status, nameRealm + ' (' + r.endpoint + ')');
+  if (result.saveError) {
+    console.error('blizzard-gear-sync: weekly row save failed for', nameRealm, result.saveError);
+    noteError(tally, result.saveError);
+  }
 }
 
 async function syncRoster(
@@ -143,12 +181,15 @@ async function syncRoster(
   players: Array<{ id: number; name_realm: string }>,
   thresholds: Record<string, number> | null,
   token: string,
-  bonusTracks: Map<number, string>,
+  bonusTracks: Map<number, BonusStep>,
+  week: WeekContext,
   tally: Tally
 ): Promise<void> {
-  tally.players += players.length;
+  // The Sandbox fake raiders are left out and not counted (#2029).
+  const real = realCharacters(players);
+  tally.players += real.length;
 
-  for (const player of players) {
+  for (const player of real) {
     const parts = String(player.name_realm || '').split('-');
     const firstName = (parts[0] || '').trim();
     const realm = parts.slice(1).join('-').trim();
@@ -157,7 +198,11 @@ async function syncRoster(
       continue;
     }
 
-    const answer = await fetchEquipment(firstName, realm, token);
+    // The weekly row is read alongside the gear, so the run takes no longer.
+    const [answer] = await Promise.all([
+      fetchEquipment(firstName, realm, token),
+      syncCharacterWeek(firstName, realm, player.name_realm, token, week, tally)
+    ]);
     if (!answer.items) {
       if (answer.status >= 400) noteEquipmentStatus(tally, answer.status, player.name_realm);
       tally.skipped++;
@@ -169,16 +214,12 @@ async function syncRoster(
       ...r,
       synced_at: new Date().toISOString()
     }));
-    if (rows.length > 0) {
-      const { error: upsertError } = await supabase
-        .from('player_equipped_gear')
-        .upsert(rows, { onConflict: 'player_id,equipment_slot' });
-      if (upsertError) {
-        console.error('blizzard-gear-sync: upsert failed for player', player.id, upsertError.message);
-        noteError(tally, upsertError.message);
-        tally.skipped++;
-        continue;
-      }
+    const saveError = await saveGear(supabase, player.id, rows);
+    if (saveError) {
+      console.error('blizzard-gear-sync: save failed for player', player.id, saveError);
+      noteError(tally, saveError);
+      tally.skipped++;
+      continue;
     }
     tally.synced++;
   }
@@ -235,6 +276,7 @@ Deno.serve(async (req) => {
       // data, the same for every team.
       const bonusTracks = await loadBonusTrackMap(supabase);
       const thresholds = await loadTierFloors(supabase);
+      const week: WeekContext = { db: supabase, crestStats: await loadCrestStats(supabase), done: new Set() };
       for (const team of teams || []) {
         tally.teams++;
         const { data: players, error: playersError } = await supabase
@@ -247,7 +289,7 @@ Deno.serve(async (req) => {
           noteError(tally, playersError.message);
           continue;
         }
-        await syncRoster(supabase, team.team_id, players || [], thresholds, token, bonusTracks, tally);
+        await syncRoster(supabase, team.team_id, players || [], thresholds, token, bonusTracks, week, tally);
       }
       return jsonResponse({ success: true, synced: tally.synced, skipped: tally.skipped });
     } catch (err) {
@@ -263,7 +305,7 @@ Deno.serve(async (req) => {
     const token = await blizzardToken();
 
     // Officer-triggered, on-demand path -- forwards the caller's own JWT so
-    // my_team_role()/is_site_admin() resolve exactly as they would for a
+    // has_team_permission()/is_site_admin() resolve exactly as they would for a
     // direct frontend call, same reasoning wcl-sync's file header documents.
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return jsonResponse({ success: false, error: 'Not signed in' }, 401);
@@ -275,11 +317,13 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } }
     });
 
-    const [{ data: role }, { data: isSiteAdmin }] = await Promise.all([
-      supabase.rpc('my_team_role', { p_team_id: teamId }),
+    // Gear feeds priority: the grid's "Import loot, edit priority and
+    // scoring" (#1646).
+    const [{ data: allowed }, { data: isSiteAdmin }] = await Promise.all([
+      supabase.rpc('has_team_permission', { p_team_id: teamId, p_permission: 'manage_loot' }),
       supabase.rpc('is_site_admin')
     ]);
-    const authorized = role === 'officer' || role === 'team_leader' || isSiteAdmin === true;
+    const authorized = allowed === true || isSiteAdmin === true;
     if (!authorized) return jsonResponse({ success: false, error: 'Not authorized' }, 403);
 
     const startedAt = new Date();
@@ -293,7 +337,8 @@ Deno.serve(async (req) => {
 
       const bonusTracks = await loadBonusTrackMap(supabase);
       const thresholds = await loadTierFloors(supabase);
-      await syncRoster(supabase, teamId, players || [], thresholds, token, bonusTracks, tally);
+      const week: WeekContext = { db: serviceClient(), crestStats: await loadCrestStats(supabase), done: new Set() };
+      await syncRoster(supabase, teamId, players || [], thresholds, token, bonusTracks, week, tally);
       return jsonResponse({ success: true, synced: tally.synced, skipped: tally.skipped });
     } catch (err) {
       noteError(tally, err);

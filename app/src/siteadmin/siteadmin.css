@@ -83,3 +83,9 @@
   flex-direction: column;
   gap: var(--space-3);
 }
+
+/* The team plan box on a team in the lookup (#1935), at the row's end. */
+.siteadmin-plan {
+  margin-left: auto;
+  font-size: var(--text-sm);
+}

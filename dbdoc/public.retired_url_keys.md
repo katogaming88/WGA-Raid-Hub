@@ -52,6 +52,11 @@ erDiagram
   timestamp_with_time_zone created_at
   text region
   text realm
+  jsonb officer_bios
+  bigint boe_payout_floor
+  bigint boe_payout_pivot
+  boolean boe_sales
+  integer boe_member_rate_pct
 }
 "public.teams" {
   integer id
@@ -60,6 +65,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 ```
 

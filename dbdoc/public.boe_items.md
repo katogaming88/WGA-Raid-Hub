@@ -33,7 +33,7 @@
 | sale_channel | text |  | true |  |  | Who bought it: auction_house, or guild_member when a raider bought it from the guild (#1593). Present iff sold/paid. |
 | ah_price | bigint |  | true |  |  | On a guild member sale, what the item would have sold for on the auction house, as the officer entered it; what they paid and the finder's cut are figured from it (#1593). Null otherwise. |
 | buyer_name | text |  | true |  |  | On a guild member sale, who bought it, as the officer typed it with each run of whitespace folded to one space and the ends trimmed, at most 100 characters (#1593). Null otherwise. |
-| member_rate_pct | integer |  | true |  |  | On a guild member sale, the site's rate (site_settings.boe_member_rate_pct) when it was recorded (#1593). Null otherwise. |
+| member_rate_pct | integer |  | true |  |  | On a guild member sale, the guild's rate (guilds.boe_member_rate_pct) when it was recorded (#1593). Null otherwise. |
 
 ## Constraints
 
@@ -141,6 +141,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.players" {
   integer id
@@ -164,10 +170,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.items" {
   integer id
@@ -185,6 +191,8 @@ erDiagram
   text weapon_subtype
   boolean is_boe
   text source
+  boolean drops_myth_top
+  text expansion
 }
 "public.seasons" {
   text code
@@ -192,6 +200,8 @@ erDiagram
   date starts_at
   date ends_at
   timestamp_with_time_zone created_at
+  integer position
+  text expansion
 }
 ```
 

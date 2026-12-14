@@ -13,11 +13,12 @@ CREATE VIEW incoming_roster AS (
     cs.class,
     cs.spec,
     cs.role,
-    s.swap_from_name_realm
+    s.swap_from_name_realm,
+    s.status
    FROM ((season_signups s
      JOIN team_seasons ts ON (((ts.team_id = s.team_id) AND (ts.season_code = s.season))))
      LEFT JOIN classes_specs cs ON ((cs.id = COALESCE(s.swap_class_spec_id, s.class_spec_id))))
-  WHERE ((s.status = 'approved'::text) AND (s.approved_player_id IS NULL))
+  WHERE ((s.approved_player_id IS NULL) AND ((s.status = 'approved'::text) OR ((s.status = 'pending'::text) AND ((my_team_role(s.team_id) IS NOT NULL) OR (s.team_id = ANY (my_permission_team_ids('manage_signups'::text))) OR (s.team_id = ANY (my_guild_permission_team_ids('view_every_team'::text))) OR is_site_admin()))))
 )
 ```
 
@@ -34,12 +35,13 @@ CREATE VIEW incoming_roster AS (
 | spec | text |  | true |  |  |  |
 | role | text |  | true |  |  |  |
 | swap_from_name_realm | text |  | true |  |  |  |
+| status | text |  | true |  |  |  |
 
 ## Referenced Tables
 
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
-| [public.season_signups](public.season_signups.md) | 18 |  | BASE TABLE |
+| [public.season_signups](public.season_signups.md) | 23 |  | BASE TABLE |
 | [public.team_seasons](public.team_seasons.md) | 6 | A team's two switches per tier (#939): whether raiders can sign up and whether they can edit their wishlist. No row means both closed. Written only by set_team_season(). | BASE TABLE |
 | [public.classes_specs](public.classes_specs.md) | 4 |  | BASE TABLE |
 
@@ -57,6 +59,7 @@ erDiagram
   text spec
   text role
   text swap_from_name_realm
+  text status
 }
 ```
 

@@ -15,7 +15,21 @@ export type ScheduleRule = {
   is_optional: boolean;
   // Its own difficulty; none follows the team default (#1361).
   difficulty?: string | null | undefined;
+  // Its own title (#1478).
+  title?: string | null | undefined;
+} & ForeverRaidColumns;
+
+// A WoW: Forever night's raid, read with the night through its key (#2002),
+// and the size an officer brings when fewer than the raid takes.
+export type ForeverRaidColumns = {
+  forever_raids?: { name: string; max_players: number } | null | undefined;
+  raid_size?: number | null | undefined;
 };
+
+export type NightRaid = { name: string; size: number };
+
+export const raidOf = (row: ForeverRaidColumns): NightRaid | null =>
+  row.forever_raids ? { name: row.forever_raids.name, size: row.raid_size ?? row.forever_raids.max_players } : null;
 
 export type ScheduleChange = {
   // The row's id, for an officer undoing the change (#1361).
@@ -27,7 +41,7 @@ export type ScheduleChange = {
   is_optional: boolean;
   note: string | null;
   difficulty?: string | null | undefined;
-};
+} & ForeverRaidColumns;
 
 // A raider's answer for a night. Officers read the note; raiders read it only
 // on their own answers (team_rsvp_answers() leaves it out).
@@ -51,6 +65,14 @@ export type RaidNight = {
   changeId?: number | undefined;
   // What the night is run at: its own pick, else the team default (#1361).
   difficulty?: Difficulty | null | undefined;
+  // Its title (#1478): this date's own, else the weekly night's.
+  title?: string | null | undefined;
+  // A WoW: Forever night's raid and size (#2002), in place of a difficulty.
+  raid?: NightRaid | null | undefined;
+  // The two it comes from: this date's own, which "Rename this night" edits,
+  // and the weekly night's, which the next week goes back to.
+  dateTitle?: string | null | undefined;
+  weeklyTitle?: string | null | undefined;
 };
 
 // A usual night called off for one date. The note is the reason raiders see,
@@ -73,7 +95,9 @@ export function nightsBetween(
   changes: ScheduleChange[],
   from: string,
   to: string,
-  teamDefault: Difficulty | null = null
+  teamDefault: Difficulty | null = null,
+  // Titles for one date (#1478), which win over the weekly night's.
+  titles: Record<string, string> = {}
 ): { nights: RaidNight[]; cancelled: CancelledNight[] } {
   const cancelledDates = new Map(
     changes.filter((c) => c.exception_type === 'cancelled').map((c) => [c.raid_date, c] as const)
@@ -83,6 +107,7 @@ export function nightsBetween(
   const cancelled: CancelledNight[] = [];
   for (let d = dayOf(from); d <= dayOf(to); d.setDate(d.getDate() + 1)) {
     const date = isoDate(d);
+    const dateTitle = titles[date] ?? null;
     for (const rule of schedule) {
       if (rule.weekday !== d.getDay()) continue;
       const night = { date, start: rule.start_time, durationMinutes: rule.duration_minutes };
@@ -94,7 +119,11 @@ export function nightsBetween(
           optional: rule.is_optional,
           extra: false,
           note: '',
-          difficulty: asDifficulty(rule.difficulty) ?? teamDefault
+          difficulty: asDifficulty(rule.difficulty) ?? teamDefault,
+          raid: raidOf(rule),
+          title: dateTitle ?? rule.title ?? null,
+          dateTitle,
+          weeklyTitle: rule.title ?? null
         });
     }
     const extra = added.get(date);
@@ -107,7 +136,11 @@ export function nightsBetween(
         extra: true,
         note: extra.note ?? '',
         changeId: extra.id,
-        difficulty: asDifficulty(extra.difficulty) ?? teamDefault
+        difficulty: asDifficulty(extra.difficulty) ?? teamDefault,
+        raid: raidOf(extra),
+        title: dateTitle,
+        dateTitle,
+        weeklyTitle: null
       });
     }
   }
@@ -160,7 +193,9 @@ export function timeRange(night: { start: string | null; durationMinutes: number
 
 // A night's difficulty in words, and the colour class loot uses for it.
 // Heroic into Mythic reads as Mythic, the difficulty its kills count at.
-export function difficultyOf(night: Pick<RaidNight, 'difficulty'>) {
+// A WoW: Forever night reads as its raid (#2002).
+export function difficultyOf(night: Pick<RaidNight, 'difficulty' | 'raid'>) {
+  if (night.raid) return { label: night.raid.name, className: 'difficulty' };
   if (!night.difficulty) return null;
   return {
     label: DIFFICULTY_LABELS[night.difficulty],
@@ -171,14 +206,26 @@ export function difficultyOf(night: Pick<RaidNight, 'difficulty'>) {
 export const nightTitle = (night: Pick<RaidNight, 'optional' | 'extra'>) =>
   night.optional ? 'Optional night' : night.extra ? 'Extra night' : 'Raid night';
 
-// How a night is headed on the calendar (Kat, 2026-10-06): a normal night with
-// a difficulty is headed by it, since "Raid night" on every tile says nothing.
-// An optional or extra night keeps its word, with the difficulty beside it.
-export function nightHeading(night: Pick<RaidNight, 'optional' | 'extra' | 'difficulty'>) {
+// How a night is headed on the calendar (Kat, 2026-10-06): its own title
+// first (#1478), with its word ("Optional night", "Extra night") and its
+// difficulty beside it. Without one, a normal night with a difficulty is
+// headed by it, since "Raid night" on every tile says nothing; an optional or
+// extra night keeps its word, with the difficulty beside it.
+export function nightHeading(night: Pick<RaidNight, 'optional' | 'extra' | 'difficulty' | 'title' | 'raid'>) {
   const level = difficultyOf(night);
-  if (level && !night.optional && !night.extra) return { title: level.label, titleClass: level.className, level: null };
-  return { title: nightTitle(night), titleClass: '', level };
+  const word = night.optional || night.extra ? nightTitle(night) : null;
+  if (night.title) return { title: night.title, titleClass: '', word, level };
+  if (level && !word) return { title: level.label, titleClass: level.className, word: null, level: null };
+  return { title: nightTitle(night), titleClass: '', word: null, level };
 }
+
+// How many are coming, against a WoW: Forever night's size (#2002): "38 of
+// 40". More than the size is allowed, and flagged for the officers to choose
+// who goes (Kat, 2026-12-05).
+export const comingOf = (coming: number, night: Pick<RaidNight, 'raid'>) =>
+  night.raid
+    ? { text: `${coming} of ${night.raid.size}`, over: Math.max(0, coming - night.raid.size) }
+    : { text: String(coming), over: 0 };
 
 // Statuses
 
@@ -195,22 +242,29 @@ export type NightStatus = {
 // The answers a raider can give. Present is not stored: choosing it clears the
 // answer. Attending is only for an optional night, which has no default.
 export const ANSWERS = ['Late', 'Leaving Early', 'Tentative', 'Absent'] as const;
+// #1932: the three a team can turn off. Absent stays, so a raider can always say no.
+export const TURN_OFF_ANSWERS = ['Late', 'Leaving Early', 'Tentative'] as const;
+// The answers still offered once a team has turned some off.
+export const offeredAnswers = (off: readonly string[]) => ANSWERS.filter((a) => !off.includes(a));
+// The list saved as config.rsvpOff; anything that is not a list of text is none off.
+export function asRsvpOff(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+}
 export const PRESENT = 'Present';
 export const ATTENDING = 'Attending';
 
-const LABELS: Record<string, string> = { 'Leaving Early': 'Leaving early', 'Rotator-In': 'In this week' };
+const LABELS: Record<string, string> = { 'Leaving Early': 'Leaving early' };
 export const answerLabel = (status: string) => LABELS[status] ?? status;
 
 const kindOf = (status: string): Kind =>
-  status === 'Absent' ? 'out' : status === 'Attending' || status === 'Rotator-In' || status === PRESENT ? 'in' : 'flag';
+  status === 'Absent' ? 'out' : status === 'Attending' || status === PRESENT ? 'in' : 'flag';
 
 // A raider's status for a night: their answer when there is one; otherwise the
-// bench and rotators sit apart on a normal night, nobody is expected on an
+// bench sits apart on a normal night, nobody is expected on an
 // optional night until they say so, and everyone else is Present.
 export function statusFor(player: PlayerRow, night: Pick<RaidNight, 'optional'>, answer?: Answer): NightStatus {
   if (answer) return { label: answerLabel(answer.status), kind: kindOf(answer.status), answered: true };
   if (!night.optional && player.is_bench) return { label: 'Bench', kind: 'apart', answered: false };
-  if (!night.optional && player.is_rotator) return { label: 'Rotator', kind: 'apart', answered: false };
   if (night.optional) return { label: 'No answer', kind: 'flag', answered: false };
   return { label: PRESENT, kind: 'in', answered: false };
 }
@@ -312,14 +366,6 @@ export function neighbours(nights: RaidNight[], date: string) {
   };
 }
 
-// The Sunday that starts the week a date falls in, which is what putting a
-// rotator in "for the week" means.
-export function weekStart(date: string): string {
-  const d = dayOf(date);
-  d.setDate(d.getDate() - d.getDay());
-  return isoDate(d);
-}
-
 // "2 hours ago", for when an answer changed. The reader's own clock.
 export function ago(instant: string, now: Date): string {
   const minutes = Math.round((now.getTime() - new Date(instant).getTime()) / 60000);
@@ -335,3 +381,4 @@ export function ago(instant: string, now: Date): string {
 
 export const longDay = (date: string) => calendarDay(dayOf(date), 'long');
 export const shortDay = (date: string) => calendarDay(dayOf(date), 'short');
+export const weekdayOf = (date: string) => calendarDay(dayOf(date), 'weekday');

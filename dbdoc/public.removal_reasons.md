@@ -22,7 +22,7 @@ Every reason a character or a membership was removed for (#1427), never updated 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | removal_reasons_about_someone | CHECK | CHECK (((player_id IS NOT NULL) OR (team_member_id IS NOT NULL))) |
-| removal_reasons_reason_check | CHECK | CHECK ((reason = ANY (ARRAY['schedule_conflict'::text, 'performance'::text, 'drama'::text, 'moved_guilds'::text, 'switching_mains'::text, 'other'::text]))) |
+| removal_reasons_reason_check | CHECK | CHECK ((reason = ANY (ARRAY['schedule_conflict'::text, 'performance'::text, 'drama'::text, 'moved_guilds'::text, 'switching_mains'::text, 'other'::text, 'no_signup'::text]))) |
 | removal_reasons_player_id_fkey | FOREIGN KEY | FOREIGN KEY (player_id) REFERENCES players(id) |
 | removal_reasons_team_member_id_fkey | FOREIGN KEY | FOREIGN KEY (team_member_id) REFERENCES team_members(id) |
 | removal_reasons_team_id_fkey | FOREIGN KEY | FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE |
@@ -73,6 +73,12 @@ erDiagram
   timestamp_with_time_zone archived_at
   integer wcl_guild_id
   integer guild_id FK
+  boolean unlisted
+  boolean team_plan
+  text game
+  text ruleset
+  text ingame_guild_name
+  boolean open_roster
 }
 "public.players" {
   integer id
@@ -96,10 +102,10 @@ erDiagram
   integer tier_pieces_equipped
   timestamp_with_time_zone tier_pieces_synced_at
   integer bonus_roll_encounter_id FK
-  boolean is_rotator
   timestamp_with_time_zone bis_link_updated_at
   text url_code
   text name_realm_key
+  integer name_id FK
 }
 "public.team_members" {
   integer id
@@ -111,6 +117,7 @@ erDiagram
   timestamp_with_time_zone updated_at
   integer person_id FK
   timestamp_with_time_zone archived_at
+  text rank
 }
 "public.people" {
   integer id

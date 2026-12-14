@@ -1,0 +1,37 @@
+/* The Leave part of the profile's Attendance card (#1860). A hairline above it,
+   not a box of its own. */
+.leave-section {
+  margin-top: 1rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--border);
+}
+
+.leave-on,
+.leave-tag {
+  color: var(--warn);
+}
+
+.leave-reason {
+  overflow-wrap: anywhere;
+}
+
+.leave-button,
+.leave-actions {
+  margin-top: 0.5rem;
+}
+
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.leave-tag {
+  font-size: 0.85em;
+  white-space: nowrap;
+}
+
+.leave-form {
+  display: grid;
+  gap: 1rem;
+}

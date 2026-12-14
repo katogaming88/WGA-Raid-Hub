@@ -207,9 +207,10 @@ describe('the BoE manager list (#748)', () => {
 });
 
 describe('granting a BoE manager (#748)', () => {
-  it('sends the trimmed Discord ID, clears the input, and reloads the list', async () => {
-    const els = { grantBoeManagerDiscordId: makeEl() };
+  it('sends the trimmed Discord ID and the picked guild, clears the input, and reloads the list', async () => {
+    const els = { grantBoeManagerDiscordId: makeEl(), grantBoeManagerGuild: makeEl() };
     els.grantBoeManagerDiscordId.value = '  333333333333333333  ';
+    els.grantBoeManagerGuild.value = '2';
     const { sandbox, rpcCalls } = makeSandbox({
       els,
       rpcResults: {
@@ -221,7 +222,7 @@ describe('granting a BoE manager (#748)', () => {
 
     expect(rpcCalls[0]).toEqual({
       name: 'admin_grant_boe_manager',
-      params: { p_discord_id: '333333333333333333' }
+      params: { p_discord_id: '333333333333333333', p_guild_id: 2 }
     });
     expect(els.grantBoeManagerDiscordId.value).toBe('');
     expect(rpcCalls.some((c) => c.name === 'admin_list_boe_managers')).toBe(true);
@@ -266,12 +267,12 @@ describe('revoking a BoE manager (#748)', () => {
         admin_list_boe_managers: { data: [], error: null }
       }
     });
-    await sandbox.submitRevokeBoeManager('111111111111111111');
+    await sandbox.submitRevokeBoeManager('111111111111111111', 2);
 
     expect(confirmFn).toHaveBeenCalledTimes(1);
     expect(rpcCalls[0]).toEqual({
       name: 'admin_revoke_boe_manager',
-      params: { p_discord_id: '111111111111111111' }
+      params: { p_discord_id: '111111111111111111', p_guild_id: 2 }
     });
   });
 
@@ -319,7 +320,7 @@ describe('reading the payout settings (#748)', () => {
     });
     await sandbox.loadBoePayoutSettings();
 
-    expect(fromCalls[0].table).toBe('site_settings');
+    expect(fromCalls[0].table).toBe('guilds');
     expect(fromCalls[0].eq).toEqual({ col: 'id', val: 1 });
     expect(fromCalls[0].maybeSingle).toBe(true);
     expect(els.boePayoutFloor.value).toBe('20000');
@@ -367,7 +368,7 @@ describe('saving the payout settings (#748)', () => {
 
     expect(rpcCalls[0]).toEqual({
       name: 'set_boe_payout_settings',
-      params: { p_floor: 20000, p_pivot: 100000 }
+      params: { p_floor: 20000, p_pivot: 100000, p_guild_id: 1 }
     });
   });
 
@@ -379,7 +380,7 @@ describe('saving the payout settings (#748)', () => {
     });
     await sandbox.submitBoePayoutSettings();
 
-    expect(rpcCalls[0].params).toEqual({ p_floor: 20000, p_pivot: 100000 });
+    expect(rpcCalls[0].params).toEqual({ p_floor: 20000, p_pivot: 100000, p_guild_id: 1 });
   });
 
   it.each([
@@ -428,6 +429,6 @@ describe('BoE tab wiring (#748)', () => {
 
     expect(els['tab-boe'].classList.add).toHaveBeenCalledWith('active');
     expect(rpcCalls.some((c) => c.name === 'admin_list_boe_managers')).toBe(true);
-    expect(fromCalls.some((c) => c.table === 'site_settings')).toBe(true);
+    expect(fromCalls.some((c) => c.table === 'guilds')).toBe(true);
   });
 });

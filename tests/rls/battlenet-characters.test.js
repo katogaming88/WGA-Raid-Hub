@@ -280,6 +280,89 @@ describe('save_battlenet_characters()', () => {
   });
 });
 
+// A WoW: Forever character as the Edge Function will send it (#2000): no realm,
+// a surname and a ruleset in its place.
+const forever = (overrides = {}) => ({
+  game: 'forever',
+  blizzard_id: 9001,
+  name: 'Katorri',
+  surname: 'Lothian',
+  ruleset: 'Normal',
+  class_name: 'Warlock',
+  level: 60,
+  ...overrides
+});
+
+describe('save_battlenet_characters() and WoW: Forever (#2000)', () => {
+  it('saves a Forever character by name and surname, with no realm', async () => {
+    await withTxn(async ({ q }) => {
+      const person = await personOf(q, RAIDER_T1);
+      const rows = await save(q, person, [forever()]);
+      expect(
+        rows.map((r) => [r.game, r.name_realm, r.name_realm_key, r.realm, r.realm_slug, r.surname, r.ruleset])
+      ).toEqual([['forever', 'Katorri Lothian', 'katorrilothian', null, null, 'Lothian', 'Normal']]);
+    });
+  });
+
+  it('keeps a retail and a Forever character that share a Battle.net id, and drops only the one left out', async () => {
+    await withTxn(async ({ q }) => {
+      const person = await personOf(q, RAIDER_T1);
+      const both = await save(q, person, [alt(), forever()]);
+      expect(both.map((r) => [r.game, r.blizzard_id]).sort()).toEqual([
+        ['forever', '9001'],
+        ['retail', '9001']
+      ]);
+
+      // No game means retail, as every call did before Forever.
+      const { blizzard_id: _unused, ...rest } = alt({ item_level: 710 });
+      const left = await save(q, person, [{ blizzard_id: 9001, ...rest }]);
+      expect(left.map((r) => [r.game, r.item_level])).toEqual([['retail', 710]]);
+    });
+  });
+
+  it('moves only the game named when another person saves the same id', async () => {
+    await withTxn(async ({ q }) => {
+      const first = await personOf(q, OFFICER_T1);
+      const second = await personOf(q, RAIDER_T1);
+      await save(q, first, [alt(), forever()]);
+      await save(q, second, [forever()]);
+      const owners = await q('select game, person_id from public.characters where blizzard_id = 9001 order by game');
+      expect(owners.rows).toEqual([
+        { game: 'forever', person_id: second },
+        { game: 'retail', person_id: first }
+      ]);
+    });
+  });
+
+  it('keeps two Forever characters with one first name apart by surname', async () => {
+    await withTxn(async ({ q }) => {
+      const person = await personOf(q, RAIDER_T1);
+      const rows = await save(q, person, [forever(), forever({ blizzard_id: 9002, surname: 'Ashvale' })]);
+      expect(rows.map((r) => r.name_realm).sort()).toEqual(['Katorri Ashvale', 'Katorri Lothian']);
+    });
+  });
+
+  it('holds each game to its own fields', async () => {
+    const bad = [
+      forever({ surname: null }),
+      forever({ realm: 'Illidan', realm_slug: 'illidan' }),
+      alt({ realm: null, realm_slug: null }),
+      alt({ surname: 'Lothian' }),
+      alt({ game: 'classic' })
+    ];
+    for (const character of bad) {
+      await withTxn(async ({ q }) => {
+        const person = await personOf(q, RAIDER_T1);
+        // Not through save(): its role reset would fail in the aborted transaction and hide this error.
+        await q('set local role service_role');
+        await expect(
+          q('select public.save_battlenet_characters($1, $2::jsonb)', [person, JSON.stringify([character])])
+        ).rejects.toThrow(/check constraint/);
+      });
+    }
+  });
+});
+
 describe('who reads characters', () => {
   it('the person, an officer of their team, a site admin and a guild officer; not another team or anon', async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
@@ -287,6 +370,22 @@ describe('who reads characters', () => {
       const person = await personOf(q, RAIDER_T1);
       await save(q, person, [alt()]);
       const count = async (run) => (await run('select id from public.characters where blizzard_id = 9001')).rows.length;
+
+      expect(await count((t) => asUser(RAIDER_T1, t))).toBe(1);
+      expect(await count((t) => asUser(OFFICER_T1, t))).toBe(1);
+      expect(await count((t) => asUser(SITE_ADMIN, t))).toBe(1);
+      expect(await count((t) => asUser(GUILD_OFFICER, t))).toBe(1);
+      expect(await count((t) => asUser(OFFICER_T2, t))).toBe(0);
+      expect(await count(asAnon)).toBe(0);
+    });
+  });
+
+  it('a Forever character has the same readers as a retail one', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const person = await personOf(q, RAIDER_T1);
+      await save(q, person, [forever()]);
+      const count = async (run) =>
+        (await run("select id from public.characters where blizzard_id = 9001 and game = 'forever'")).rows.length;
 
       expect(await count((t) => asUser(RAIDER_T1, t))).toBe(1);
       expect(await count((t) => asUser(OFFICER_T1, t))).toBe(1);
@@ -306,6 +405,49 @@ describe('who reads characters', () => {
           `insert into public.characters (person_id, blizzard_id, name, realm, realm_slug) values (${person}, 1, 'x', 'y', 'y')`
         )
       ).rejects.toThrow(/row-level security/);
+    });
+  });
+});
+
+describe('a saved Forever character is refused where a retail one is taken by id (#2000)', () => {
+  it('add_own_character, declare_season_signup, request_main_swap and send_application answer as not yours', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      const person = (await q('select person_id from public.team_members where id = $1', [team.raider.memberId]))
+        .rows[0].person_id;
+      const id = (await save(q, person, [forever({ blizzard_id: 424242 })]))[0].id;
+      // Signups open for a season of its own, so the signup gets as far as the character.
+      await q("update public.seasons set ends_at = '2098-12-31' where ends_at is null and starts_at is not null");
+      await q(
+        "insert into public.seasons (code, display_name, starts_at, ends_at) values ('fv-next', 'fv-next', '2099-01-01', '2099-03-01')"
+      );
+      await q("insert into public.team_seasons (team_id, season_code, signups_open) values ($1, 'fv-next', true)", [
+        team.teamId
+      ]);
+      const calls = [
+        ['select public.add_own_character($1, $2, 1)', [team.teamId, id]],
+        ["select public.declare_season_signup($1, 'fv-next', $2, 1)", [team.teamId, id]],
+        ['select public.request_main_swap($1, $2, 1)', [team.teamId, id]],
+        ["select public.send_application($1, $2, '[]'::jsonb, null, null, 'America/New_York')", [team.teamId, id]]
+      ];
+      for (const [sql, params] of calls) {
+        await q('savepoint refused');
+        await expect(asUser(team.raider.uid, sql, params)).rejects.toThrow(/not on your account|not one of yours/);
+        await q('rollback to savepoint refused');
+      }
+    });
+  });
+
+  it('guild_members marks a Forever character and lists it after the retail ones', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const person = await personOf(q, RAIDER_T1);
+      await save(q, person, [alt(), forever()]);
+      const wga = "(select id from public.guilds where url_key = 'wga')";
+      const rows = (await asUser(GUILD_OFFICER, `select * from public.guild_members(${wga})`)).rows;
+      expect(rows.find((r) => r.person_id === person).characters).toEqual([
+        'Grihzy-Illidan',
+        'Katorri Lothian (WoW: Forever)'
+      ]);
     });
   });
 });

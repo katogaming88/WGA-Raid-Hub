@@ -44,7 +44,7 @@ describe('guild and key data', () => {
       const res = await q(
         'select t.slug, g.url_key from public.teams t join public.guilds g on g.id = t.guild_id order by t.id'
       );
-      expect(res.rows.map((r) => r.slug)).toEqual(['phoenix', 'hellfire', 'immolation', 'wrathless']);
+      expect(res.rows.map((r) => r.slug)).toEqual(['phoenix', 'hellfire', 'immolation', 'wrathless', 'forever']);
       expect(new Set(res.rows.map((r) => r.url_key))).toEqual(new Set(['wga']));
     });
   });

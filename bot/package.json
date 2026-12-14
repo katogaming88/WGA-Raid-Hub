@@ -1,6 +1,6 @@
 {
   "name": "guild-team-bot",
-  "version": "3.159.1",
+  "version": "3.378.0",
   "description": "Discord bot for WoW guild teams (M+ exclusions, roster apps, resend)",
   "main": "dist/index.js",
   "scripts": {
@@ -13,20 +13,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.118.0",
-    "discord.js": "^14.27.0",
-    "dotenv": "^18.0.8",
+    "@supabase/supabase-js": "^2.120.0",
+    "discord.js": "^14.28.1",
+    "dotenv": "^18.0.10",
     "express": "^5.3.0",
-    "ws": "^8.22.0"
+    "ws": "^8.23.2"
   },
   "devDependencies": {
     "@types/dotenv": "^8.2.3",
     "@types/express": "^5.0.6",
-    "@types/node": "^26.6.5",
+    "@types/node": "^26.6.12",
     "@types/ws": "^8.18.2",
-    "prettier": "^3.9.10",
+    "prettier": "^3.10.2",
     "ts-node": "^10.9.2",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   }
 }

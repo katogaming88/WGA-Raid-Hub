@@ -26,9 +26,11 @@
 // calls and the environment reads below still come from the platform, and
 // join Deps with the PR that first puts an action under test.
 import type { SupabaseClient } from 'jsr:@supabase/supabase-js@2';
+import { measured } from '../_shared/wcl-rate-limit.ts';
 import { isAltRun } from '../_shared/alt-run.ts';
 import { gqlInt, gqlString } from '../_shared/gql.ts';
 import { tierStartTimeMs } from '../_shared/tier-start.ts';
+import { postAttendanceProblems } from './officer-post.ts';
 import { parseRequest, type ScoringMetric } from './request.ts';
 import { VERSION } from './version.ts';
 
@@ -79,11 +81,20 @@ function formatReportDate(ms: number): string {
 
 // ── WCL API helpers (ported from gs/WCL.gs) ─────────────────────────────────
 
-async function getAccessToken(): Promise<string | null> {
-  const clientId = Deno.env.get('WCL_CLIENT_ID');
-  const clientSecret = Deno.env.get('WCL_CLIENT_SECRET');
+// The platform side of a WCL call (#1845): fetch and the environment, so
+// tests/edge/ can run the attendance sync against a scripted Warcraft Logs.
+// Every caller but the attendance paths takes the platform default.
+export type Io = { fetch: typeof fetch; env(name: string): string | undefined };
+const platformIo: Io = { fetch: (input, init) => fetch(input, init), env: (name) => Deno.env.get(name) };
+
+// The access token travels with the fetch it was got with.
+type Wcl = { token: string; fetch: typeof fetch };
+
+async function getAccessToken(io: Io = platformIo): Promise<Wcl | null> {
+  const clientId = io.env('WCL_CLIENT_ID');
+  const clientSecret = io.env('WCL_CLIENT_SECRET');
   const credentials = btoa(`${clientId}:${clientSecret}`);
-  const response = await fetch('https://www.warcraftlogs.com/oauth/token', {
+  const response = await io.fetch('https://www.warcraftlogs.com/oauth/token', {
     method: 'POST',
     headers: {
       Authorization: `Basic ${credentials}`,
@@ -96,15 +107,15 @@ async function getAccessToken(): Promise<string | null> {
     console.error('WCL token response:', JSON.stringify(data));
     return null;
   }
-  return data.access_token;
+  return { token: data.access_token, fetch: io.fetch };
 }
 
-async function wclQuery(token: string, query: string): Promise<any | null> {
+async function wclQuery(token: Wcl, query: string): Promise<any | null> {
   try {
-    const response = await fetch('https://www.warcraftlogs.com/api/v2/client', {
+    const response = await token.fetch('https://www.warcraftlogs.com/api/v2/client', {
       method: 'POST',
       headers: {
-        Authorization: `Bearer ${token}`,
+        Authorization: `Bearer ${token.token}`,
         'Content-Type': 'application/json'
       },
       body: JSON.stringify({ query })
@@ -119,6 +130,15 @@ async function wclQuery(token: string, query: string): Promise<any | null> {
     console.error('WCL request failed:', err);
     return null;
   }
+}
+
+// Logs the hour's Warcraft Logs points before and after `run` (#1592). It takes
+// its own sign-in, which costs no points, so the actions that sign in for
+// themselves need no change; a sign-in that fails just runs without the line.
+async function measure<T>(label: string, run: () => Promise<T>, io: Io = platformIo): Promise<T> {
+  const token = await getAccessToken(io).catch(() => null);
+  if (!token) return run();
+  return measured(label, (q) => wclQuery(token, q), run);
 }
 
 // ── Actions ──────────────────────────────────────────────────────────────
@@ -228,7 +248,7 @@ function classRoleToScoringRole(role: string | null | undefined): Role {
   return 'dps';
 }
 
-async function fetchReportFights(token: string, reportCode: string): Promise<any[]> {
+async function fetchReportFights(token: Wcl, reportCode: string): Promise<any[]> {
   async function fightsForDifficulty(difficulty: number): Promise<any[]> {
     const query = `
       query {
@@ -256,8 +276,16 @@ async function fetchReportFights(token: string, reportCode: string): Promise<any
   return fights;
 }
 
+// A score from Warcraft Logs percents: their average, out of 100 to one
+// decimal (#1554), so an 84th-percentile parse is 84.
+export function calcScore(pcts: number[] | undefined): number | null {
+  if (!pcts || pcts.length === 0) return null;
+  const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
+  return Math.round(avg * 10) / 10;
+}
+
 async function refreshPerformance(
-  token: string,
+  token: Wcl,
   guildId: number,
   teamId: number,
   supabase: SupabaseClient<any>,
@@ -343,12 +371,6 @@ async function refreshPerformance(
     }
   }
 
-  function calcScore(pcts: number[] | undefined): number | null {
-    if (!pcts || pcts.length === 0) return null;
-    const avg = pcts.reduce((a, b) => a + b, 0) / pcts.length;
-    return Math.round((avg / 10) * 100) / 100;
-  }
-
   let updated = 0;
   const scores: Array<{
     playerId: number;
@@ -383,7 +405,7 @@ async function refreshPerformance(
     const recentScore = calcScore(recentData.get(firstName));
     const trendScore = calcScore(trendData.get(firstName));
     const bestPcts = bestData.get(firstName) || [];
-    const bestScore = bestPcts.length > 0 ? Math.round((Math.max(...bestPcts) / 10) * 100) / 100 : null;
+    const bestScore = bestPcts.length > 0 ? calcScore([Math.max(...bestPcts)]) : null;
 
     if (recentScore !== null) updated++;
 
@@ -428,7 +450,7 @@ const SEASON_REPORT_LIMIT = 50;
 // an unexpected has_more_pages loop.
 const MAX_REPORT_PAGES = 20;
 
-async function getReportZone(token: string, reportCode: string): Promise<number | null> {
+async function getReportZone(token: Wcl, reportCode: string): Promise<number | null> {
   const query = `query { reportData { report(code: ${gqlString(reportCode)}) { zone { id } } } }`;
   const result = await wclQuery(token, query);
   return result?.data?.reportData?.report?.zone?.id ?? null;
@@ -442,10 +464,10 @@ async function getReportZone(token: string, reportCode: string): Promise<number 
 // silently excluding a real raid night that has boss pulls in it. Checked as
 // a fallback only (one extra query, just for reports the zone check already
 // rejected) rather than replacing the zone check outright, since it needs
-// `raidProgression` to actually have bosses configured with wclEncounterId
+// the season's raids (raid_encounters, #1531) to name the boss
 // and a zone-only report (wipes on a brand-new boss with no ranked kill yet)
 // wouldn't show up here either.
-async function getReportEncounterIds(token: string, reportCode: string): Promise<Set<number>> {
+async function getReportEncounterIds(token: Wcl, reportCode: string): Promise<Set<number>> {
   const query = `
     query {
       reportData {
@@ -465,7 +487,9 @@ async function getReportEncounterIds(token: string, reportCode: string): Promise
 // role-filtered -- any character in the log counts as present) with a
 // masterData.actors combatant dump, to also catch players present on nights
 // with no ranked boss kill (wipes-only, non-kill logs).
-async function getReportParticipants(token: string, reportCode: string): Promise<Set<string>> {
+// null when the combatant dump itself failed (#1845): read as "nobody came",
+// it would mark the whole roster Absent? and cache the report for good.
+async function getReportParticipants(token: Wcl, reportCode: string): Promise<Set<string> | null> {
   const names = new Set<string>();
 
   const fights = await fetchReportFights(token, reportCode);
@@ -489,7 +513,8 @@ async function getReportParticipants(token: string, reportCode: string): Promise
     }
   `;
   const combatantsResult = await wclQuery(token, combatantsQuery);
-  const actors = combatantsResult?.data?.reportData?.report?.masterData?.actors || [];
+  if (!combatantsResult?.data?.reportData?.report) return null;
+  const actors = combatantsResult.data.reportData.report.masterData?.actors || [];
   for (const actor of actors) {
     if (actor.name) names.add(String(actor.name).split('-')[0].trim().toLowerCase());
   }
@@ -503,27 +528,50 @@ async function getReportParticipants(token: string, reportCode: string): Promise
 // lineup (no raid_night_bosses rows) keeps the old first-pull rule exactly,
 // via getFirstPullParticipants further down.
 
-export type LineupBossRow = { encounterId: number; wclEncounterId: number; position: number; skipped: boolean };
+// #1688: a night is planned in halves, Heroic and Mythic. A Heroic into
+// Mythic night has both, the Heroic half raided first.
+export type Plan = 'heroic' | 'mythic';
+export type LineupBossRow = {
+  encounterId: number;
+  wclEncounterId: number;
+  position: number;
+  skipped: boolean;
+  plan: Plan;
+};
 
-// The night's bosses in pull order, skipped ones left out: a skipped boss
-// carries no lineup of its own and cannot be anyone's "first assigned boss".
+// One boss on one half of the night: "mythic:3".
+export const halfKey = (plan: Plan, id: number) => `${plan}:${id}`;
+export const asPlan = (value: unknown): Plan => (value === 'heroic' ? 'heroic' : 'mythic');
+
+// The half a Warcraft Logs fight counts toward: a Mythic fight (difficulty 5)
+// the Mythic half, any other the Heroic half (Normal nights use the Heroic
+// plan).
+export const fightPlan = (difficulty: number): Plan => (difficulty === 5 ? 'mythic' : 'heroic');
+
+// The night's bosses in pull order, the Heroic half first, skipped ones left
+// out: a skipped boss carries no lineup of its own and cannot be anyone's
+// "first assigned boss".
 export function orderedLineupBosses(bosses: LineupBossRow[]): LineupBossRow[] {
+  const half = (b: LineupBossRow) => (b.plan === 'heroic' ? 0 : 1);
   return bosses
     .filter((b) => !b.skipped)
     .slice()
-    .sort((a, b) => a.position - b.position);
+    .sort((a, b) => half(a) - half(b) || a.position - b.position);
 }
 
-// The WCL encounter id of the first boss (in pull order) a raider is listed
-// in for that night, or null if they are on the roster but assigned to no
-// boss at all -- a full night's rest in a 24-on-20 rotation.
+// The first boss (in pull order) a raider is listed in for that night, as
+// halfKey(its half, its WCL encounter id), or null if they are on the roster
+// but assigned to no boss at all -- a full night's rest in a 24-on-20
+// rotation. lineupPlayerIds is keyed by halfKey(plan, encounterId).
 export function firstAssignedWclEncounter(
   ordered: LineupBossRow[],
-  lineupPlayerIds: ReadonlyMap<number, ReadonlySet<number>>,
+  lineupPlayerIds: ReadonlyMap<string, ReadonlySet<number>>,
   playerId: number
-): number | null {
+): string | null {
   for (const boss of ordered) {
-    if (lineupPlayerIds.get(boss.encounterId)?.has(playerId)) return boss.wclEncounterId;
+    if (lineupPlayerIds.get(halfKey(boss.plan, boss.encounterId))?.has(playerId)) {
+      return halfKey(boss.plan, boss.wclEncounterId);
+    }
   }
   return null;
 }
@@ -536,11 +584,47 @@ export function firstAssignedWclEncounter(
 // their own lineup starts them on is the same flag as a missed first pull
 // always was: status stays unset for an officer to fill in.
 export function decideLineupStatus(
-  firstAssignedWclId: number | null,
+  firstAssignedWclId: string | null,
   presentAtFirstAssigned: boolean
 ): { status: 'Present' | null; source: 'WCL' | 'WCL (Late?)' } {
   if (firstAssignedWclId === null || presentAtFirstAssigned) return { status: 'Present', source: 'WCL' };
   return { status: null, source: 'WCL (Late?)' };
+}
+
+// #1846: what a Tentative no-show may become, as set_team_attendance_tentative() allows.
+const TENTATIVE_STATUSES = ['Present', 'Bench', 'Late (with notice)', 'Excused', 'Late (no notice)', 'No Show'];
+
+// #1846: what the night's log made of a raider, with their Calendar RSVP
+// (one made before the start, see attendance_rsvps_before_start) laid over
+// it. Only a flag is ever filled in: a raider the log already settled stays
+// as the log says. Absent -> Excused and Late -> Late (with notice) are fixed
+// (Kat, 2026-11-16); Tentative becomes the team's choice, and without one
+// stays a flag for an officer.
+type SyncedStatus = { status: string | null; source: string };
+
+export function applyRsvp(
+  decided: SyncedStatus,
+  rsvp: string | undefined,
+  tentativeStatus: string | null
+): SyncedStatus {
+  const filled = (status: string) => ({ status, source: 'Calendar (RSVP)' });
+  if (decided.source === 'WCL (Late?)' && rsvp === 'Late') return filled('Late (with notice)');
+  if (decided.source === 'WCL (Absent?)') {
+    if (rsvp === 'Absent') return filled('Excused');
+    if (rsvp === 'Tentative' && tentativeStatus) return filled(tentativeStatus);
+  }
+  return decided;
+}
+
+// #1860: a raider on leave who is not in the night's log is Extended Leave,
+// not Absent?. Only that flag is filled: a raider in the log stays Present,
+// and an officer-set night never reaches here.
+export type LeaveRange = { startsOn: string; endsOn: string | null };
+
+export function applyLeave(decided: SyncedStatus, date: string, leave: LeaveRange | undefined): SyncedStatus {
+  if (!leave || decided.source !== 'WCL (Absent?)') return decided;
+  if (date < leave.startsOn || (leave.endsOn !== null && date > leave.endsOn)) return decided;
+  return { status: 'Extended Leave', source: 'Leave' };
 }
 
 // Two roster raiders sharing a first name can't be told apart in WCL data by
@@ -567,12 +651,18 @@ export function uniqueFirstNameIndex<T extends { firstName: string; playerId: nu
 // "queried fine, this boss had nobody" -- so a caller can fail open on it the
 // same way getFirstPullParticipants' null already does, instead of reading a
 // failure as "absent from every boss" and flagging the whole roster.
+// Keyed by halfKey(plan, WCL encounter id) (#1688): on a night with one half,
+// every pull counts toward it, whatever its difficulty (a Heroic farm pull on
+// a Mythic night, as before #1688); on a two-half night, a pull counts toward
+// the half run at its difficulty.
 async function getReportParticipationByEncounter(
-  token: string,
+  token: Wcl,
   reportCode: string,
-  wclEncounterIds: ReadonlySet<number>
-): Promise<Map<number, Set<string>> | null> {
-  const byEncounter = new Map<number, Set<string>>();
+  wclEncounterIds: ReadonlySet<number>,
+  nightPlans: ReadonlySet<Plan>
+): Promise<Map<string, Set<string>> | null> {
+  const onlyPlan = nightPlans.size === 1 ? [...nightPlans][0] : null;
+  const byEncounter = new Map<string, Set<string>>();
   if (wclEncounterIds.size === 0) return byEncounter;
 
   const query = `
@@ -599,8 +689,9 @@ async function getReportParticipationByEncounter(
   for (const fight of report.fights || []) {
     if (fight.difficulty == null) continue;
     if (!wclEncounterIds.has(fight.encounterID)) continue;
-    if (!byEncounter.has(fight.encounterID)) byEncounter.set(fight.encounterID, new Set());
-    const names = byEncounter.get(fight.encounterID)!;
+    const key = halfKey(onlyPlan ?? fightPlan(fight.difficulty), fight.encounterID);
+    if (!byEncounter.has(key)) byEncounter.set(key, new Set());
+    const names = byEncounter.get(key)!;
     for (const actorId of fight.friendlyPlayers || []) {
       const name = nameByActorId.get(actorId);
       if (name) names.add(name);
@@ -629,7 +720,7 @@ async function getReportParticipationByEncounter(
 // `validEncounterIds` (the configured raid's own boss list) when it's
 // populated rules dungeon pulls out the same way the zone fallback does.
 async function getFirstPullParticipants(
-  token: string,
+  token: Wcl,
   reportCode: string,
   validEncounterIds: Set<number>
 ): Promise<Set<string> | null> {
@@ -706,10 +797,10 @@ async function getNightLineup(
   supabase: SupabaseClient<any>,
   teamId: number,
   date: string
-): Promise<{ bosses: LineupBossRow[]; lineupPlayerIds: Map<number, Set<number>> }> {
+): Promise<{ bosses: LineupBossRow[]; lineupPlayerIds: Map<string, Set<number>> }> {
   const { data: bossRows, error: bossError } = await supabase
     .from('raid_night_bosses')
-    .select('encounter_id, position, skipped, raid_encounters(wcl_encounter_id)')
+    .select('encounter_id, plan, position, skipped, raid_encounters(wcl_encounter_id)')
     .eq('team_id', teamId)
     .eq('raid_date', date);
   if (bossError) throw new Error(bossError.message);
@@ -717,39 +808,71 @@ async function getNightLineup(
     encounterId: r.encounter_id,
     wclEncounterId: r.raid_encounters?.wcl_encounter_id,
     position: r.position,
-    skipped: !!r.skipped
+    skipped: !!r.skipped,
+    plan: asPlan(r.plan)
   }));
   if (bosses.length === 0) return { bosses: [], lineupPlayerIds: new Map() };
 
   const { data: lineupRows, error: lineupError } = await supabase
     .from('raid_night_lineups')
-    .select('encounter_id, player_id')
+    .select('encounter_id, plan, player_id')
     .eq('team_id', teamId)
     .eq('raid_date', date);
   if (lineupError) throw new Error(lineupError.message);
-  const lineupPlayerIds = new Map<number, Set<number>>();
+  const lineupPlayerIds = new Map<string, Set<number>>();
   for (const row of (lineupRows || []) as any[]) {
-    if (!lineupPlayerIds.has(row.encounter_id)) lineupPlayerIds.set(row.encounter_id, new Set());
-    lineupPlayerIds.get(row.encounter_id)!.add(row.player_id);
+    const key = halfKey(asPlan(row.plan), row.encounter_id);
+    if (!lineupPlayerIds.has(key)) lineupPlayerIds.set(key, new Set());
+    lineupPlayerIds.get(key)!.add(row.player_id);
   }
   return { bosses, lineupPlayerIds };
 }
 
-async function refreshAttendance(token: string, guildId: number, teamId: number, supabase: SupabaseClient<any>) {
+// PostgREST stops a read at 1000 rows and still answers 200 with no error,
+// so a short read looks complete. Every team-wide read here pages by id
+// (fresh review on PR #1858: team 1 already had 1785 attendance rows).
+const PAGE = 1000;
+async function readAllRows(
+  page: (from: number, to: number) => PromiseLike<{ data: any[] | null; error: { message: string } | null }>
+): Promise<any[]> {
+  const rows: any[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await page(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE) return rows;
+  }
+}
+
+// The current season's raids and bosses, the same for every team (#1531):
+// raid_zones and raid_encounters, kept by migration. A team's own typed list
+// (team_settings.config.raidProgression) is no longer read.
+export async function seasonRaidIds(
+  supabase: SupabaseClient<any>
+): Promise<{ zoneIds: Set<number>; encounterIds: Set<number> }> {
+  const { data: code, error: codeError } = await supabase.rpc('current_season');
+  if (codeError) throw new Error(codeError.message);
+  if (!code) return { zoneIds: new Set(), encounterIds: new Set() };
+  const { data, error } = await supabase
+    .from('raid_zones')
+    .select('wcl_zone_id, raid_encounters(wcl_encounter_id)')
+    .eq('season', code);
+  if (error) throw new Error(error.message);
+  const zones = (data ?? []) as Array<{ wcl_zone_id: number; raid_encounters: Array<{ wcl_encounter_id: number }> }>;
+  return {
+    zoneIds: new Set(zones.map((z) => z.wcl_zone_id)),
+    encounterIds: new Set(zones.flatMap((z) => (z.raid_encounters ?? []).map((e) => e.wcl_encounter_id)))
+  };
+}
+
+async function refreshAttendance(token: Wcl, guildId: number, teamId: number, supabase: SupabaseClient<any>) {
   const { data: settingsRow } = await supabase
     .from('team_settings')
     .select('config')
     .eq('team_id', teamId)
     .maybeSingle();
   const config: any = (settingsRow as any)?.config || {};
-  const raidProgression: any[] = Array.isArray(config.raidProgression) ? config.raidProgression : [];
-  const validZoneIds = new Set(raidProgression.map((r) => parseInt(r.wclZoneId, 10)).filter((id) => !Number.isNaN(id)));
-  const validEncounterIds = new Set(
-    raidProgression
-      .flatMap((r) => (Array.isArray(r.bosses) ? r.bosses : []))
-      .map((b: any) => parseInt(b.wclEncounterId, 10))
-      .filter((id) => !Number.isNaN(id))
-  );
+  const { zoneIds: validZoneIds, encounterIds: validEncounterIds } = await seasonRaidIds(supabase);
   const startTimeMs = await currentTierStartMs(supabase);
 
   const reports: Array<{ code: string; title: string; startTime: number }> = [];
@@ -779,42 +902,74 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // participant re-fetch. Excluded reports never get attendance rows, so
   // they're re-classified every refresh; that's a cheap single zone-fetch
   // each, not the 3x-per-report cost stage 2 had to solve for.
-  const { data: existingReportRows, error: existingReportsError } = await supabase
-    .from('attendance')
-    .select('report_id')
-    .eq('team_id', teamId)
-    .not('report_id', 'is', null);
-  if (existingReportsError) throw new Error(existingReportsError.message);
-  const cachedReportIds = new Set((existingReportRows || []).map((r: any) => r.report_id));
+  const existingReportRows = await readAllRows((from, to) =>
+    supabase
+      .from('attendance')
+      .select('id, report_id')
+      .eq('team_id', teamId)
+      .not('report_id', 'is', null)
+      .order('id')
+      .range(from, to)
+  );
+  const cachedReportIds = new Set(existingReportRows.map((r: any) => r.report_id));
+
+  // #1471: whether a report is the team's raid is team_raid_reports' call
+  // (the officer's override, else the title rule's verdict), kept by
+  // wcl-progression-sync. A report it has not read yet, uploaded since its
+  // last run, falls back to the title rule here.
+  const kindRows = await readAllRows((from, to) =>
+    supabase
+      .from('team_raid_reports')
+      .select('report_code, effective_kind')
+      .eq('team_id', teamId)
+      .order('report_code')
+      .range(from, to)
+  );
+  const reportKinds = new Map<string, string>(kindRows.map((r: any) => [r.report_code, r.effective_kind]));
 
   const { data: players, error: playersError } = await supabase
     .from('players')
-    .select('id, name_realm, is_bench, join_date')
+    .select('id, name_realm, is_bench, join_date, team_member_id')
     .eq('team_id', teamId)
     .is('archived_at', null);
   if (playersError) throw new Error(playersError.message);
+
+  // #1860: each membership's leave, at most one row per raider on the team.
+  const leaveRows = await readAllRows((from, to) =>
+    supabase
+      .from('team_leave')
+      .select('id, team_member_id, starts_on, ends_on')
+      .eq('team_id', teamId)
+      .order('id')
+      .range(from, to)
+  );
+  const leaveByMember = new Map<number, LeaveRange>(
+    leaveRows.map((r: any) => [r.team_member_id, { startsOn: r.starts_on, endsOn: r.ends_on }])
+  );
 
   const roster = (players || [])
     .map((p: any) => ({
       playerId: p.id as number,
       firstName: String(p.name_realm).split('-')[0].trim().toLowerCase(),
       isBench: !!p.is_bench,
-      joinDate: p.join_date as string | null
+      joinDate: p.join_date as string | null,
+      leave: p.team_member_id == null ? undefined : leaveByMember.get(p.team_member_id)
     }))
     .filter((p) => p.firstName);
 
   // Rows already set by an officer are never touched by a refresh -- same
   // "Auto sources are always recomputed, Officer sources are sticky" rule
   // gs/Attendance.gs's readExistingAttendance enforced via the sheet.
-  const { data: existingStatusRows, error: existingStatusError } = await supabase
-    .from('attendance')
-    .select('player_id, raid_date, source, report_excluded')
-    .eq('team_id', teamId);
-  if (existingStatusError) throw new Error(existingStatusError.message);
+  const existingStatusRows = await readAllRows((from, to) =>
+    supabase
+      .from('attendance')
+      .select('id, player_id, raid_date, source, report_excluded')
+      .eq('team_id', teamId)
+      .order('id')
+      .range(from, to)
+  );
   const officerLocked = new Set(
-    (existingStatusRows || [])
-      .filter((r: any) => r.source === 'Officer')
-      .map((r: any) => `${r.raid_date}|${r.player_id}`)
+    existingStatusRows.filter((r: any) => r.source === 'Officer').map((r: any) => `${r.raid_date}|${r.player_id}`)
   );
   // toggleReportExcluded marks a whole raid_date excluded team-wide, but a
   // later sync run (e.g. a player added to the roster after the toggle, or
@@ -824,9 +979,35 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // _teamRaidNightsByMonth() (js/common.js) still count the whole night.
   // Any existing row with the flag set means an officer excluded this date,
   // so new rows for that date must preserve it rather than default to false.
-  const excludedDates = new Set(
-    (existingStatusRows || []).filter((r: any) => r.report_excluded).map((r: any) => r.raid_date)
-  );
+  const excludedDates = new Set(existingStatusRows.filter((r: any) => r.report_excluded).map((r: any) => r.raid_date));
+
+  // #1846: RSVPs made before each night's start, for the nights this run
+  // reads (a report already saved is never read again), and what the team
+  // counts a Tentative no-show as (null: an officer decides).
+  const newDates = [
+    ...new Set(reports.filter((r) => !cachedReportIds.has(r.code)).map((r) => formatReportDate(r.startTime)))
+  ];
+  // One night per call: raid_rsvps is unique on (team, player, night), so an
+  // answer holds at most one row per team player, far under PostgREST's
+  // 1000-row cap, which would otherwise cut a team's first refresh short
+  // without an error (CodeRabbit on PR #1861).
+  const rsvpByKey = new Map<string, string>();
+  for (const date of newDates) {
+    const { data: rsvpRows, error: rsvpError } = await supabase.rpc('attendance_rsvps_before_start', {
+      p_team_id: teamId,
+      p_dates: [date]
+    });
+    if (rsvpError) throw new Error(rsvpError.message);
+    for (const r of (rsvpRows || []) as Array<{ player_id: number; raid_date: string; status: string }>) {
+      rsvpByKey.set(`${r.player_id}|${r.raid_date}`, r.status);
+    }
+  }
+  // Only a status set_team_attendance_tentative() would save: a value written
+  // another way (set_team_setting) never fills a leave status or breaks the
+  // run (fresh review).
+  const tentativeStatus: string | null = TENTATIVE_STATUSES.includes(config.attendanceTentative)
+    ? config.attendanceTentative
+    : null;
 
   let mainNights = 0;
   let excluded = 0;
@@ -843,8 +1024,10 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // #1242: one lineup fetch per calendar date, not per report -- two reports
   // landing on the same date (rare, but the same case rowsToUpsert's own Map
   // is keyed against) would otherwise re-fetch it.
-  const lineupByDate = new Map<string, { bosses: LineupBossRow[]; lineupPlayerIds: Map<number, Set<number>> }>();
+  const lineupByDate = new Map<string, { bosses: LineupBossRow[]; lineupPlayerIds: Map<string, Set<number>> }>();
   const playerIdByFirstName = uniqueFirstNameIndex(roster);
+  const rosterNames = new Set(roster.map((p) => p.firstName));
+  const logNames = new Map<string, { team_id: number; raid_date: string; character_name: string; report_id: string }>();
 
   // #1242: who was seen at which boss, per date, unioned across every report
   // on that date this run touches -- written once per date after the whole
@@ -855,10 +1038,10 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // only returns entries for encounters it actually saw a real fight for, so
   // merging (rather than replacing) is what keeps a boss neither report
   // touches this run untouched, instead of overwritten with an empty guess.
-  const participationByDate = new Map<string, Map<number, Set<string>>>();
+  const participationByDate = new Map<string, Map<string, Set<string>>>();
   const datesTouchedThisRun = new Set<string>();
 
-  function mergeParticipation(date: string, byEncounter: Map<number, Set<string>>) {
+  function mergeParticipation(date: string, byEncounter: Map<string, Set<string>>) {
     datesTouchedThisRun.add(date);
     if (!participationByDate.has(date)) participationByDate.set(date, new Map());
     const forDate = participationByDate.get(date)!;
@@ -873,12 +1056,10 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // caught up. Re-deriving this for every cached report on every run would
   // re-fetch a full season's WCL data for nothing the cache below already
   // exists to avoid -- this bounds the catch-up to once per date.
-  const { data: participationDateRows, error: participationDatesError } = await supabase
-    .from('raid_night_participation')
-    .select('raid_date')
-    .eq('team_id', teamId);
-  if (participationDatesError) throw new Error(participationDatesError.message);
-  const datesWithParticipation = new Set((participationDateRows || []).map((r: any) => r.raid_date));
+  const participationDateRows = await readAllRows((from, to) =>
+    supabase.from('raid_night_participation').select('id, raid_date').eq('team_id', teamId).order('id').range(from, to)
+  );
+  const datesWithParticipation = new Set(participationDateRows.map((r: any) => r.raid_date));
 
   const sorted = [...reports].sort((a: any, b: any) => b.startTime - a.startTime);
 
@@ -899,14 +1080,20 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
           const wclIds = new Set(
             nightBosses.map((b) => b.wclEncounterId).filter((id): id is number => typeof id === 'number')
           );
-          const byEncounter = await getReportParticipationByEncounter(token, report.code, wclIds);
+          const byEncounter = await getReportParticipationByEncounter(
+            token,
+            report.code,
+            wclIds,
+            new Set(nightBosses.map((b) => b.plan))
+          );
           if (byEncounter) mergeParticipation(date, byEncounter);
         }
       }
       continue;
     }
 
-    if (isAltRun(report.title)) {
+    const kind = reportKinds.get(report.code);
+    if (kind ? kind === 'alt' : isAltRun(report.title)) {
       excluded++;
       continue;
     }
@@ -946,6 +1133,9 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
 
     mainNights++;
     const participants = await getReportParticipants(token, report.code);
+    // Nothing is written this run, so the report stays new and the next run
+    // tries again.
+    if (participants === null) throw new Error(`Could not read who was in Warcraft Logs report ${report.code}`);
 
     if (!lineupByDate.has(date)) lineupByDate.set(date, await getNightLineup(supabase, teamId, date));
     const { bosses: nightBosses, lineupPlayerIds } = lineupByDate.get(date)!;
@@ -957,12 +1147,17 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
     // never both, so a lineup night costs no extra WCL round trip over what
     // this already made.
     let firstPullParticipants: Set<string> | null = null;
-    let perEncounterParticipants: Map<number, Set<string>> | null = null;
+    let perEncounterParticipants: Map<string, Set<string>> | null = null;
     if (lineupExists) {
       const wclIds = new Set(
         nightBosses.map((b) => b.wclEncounterId).filter((id): id is number => typeof id === 'number')
       );
-      perEncounterParticipants = await getReportParticipationByEncounter(token, report.code, wclIds);
+      perEncounterParticipants = await getReportParticipationByEncounter(
+        token,
+        report.code,
+        wclIds,
+        new Set(nightBosses.map((b) => b.plan))
+      );
       if (perEncounterParticipants) mergeParticipation(date, perEncounterParticipants);
     } else {
       // null (not an empty set) means detection failed/found no real pulls --
@@ -1013,8 +1208,33 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
         rowsToUpsert.set(key, { ...base, status: 'Bench', source: 'Auto (Bench)' });
       } else if (player.joinDate && date < player.joinDate) {
         rowsToUpsert.set(key, { ...base, status: 'Not on Roster', source: 'WCL' });
+      } else {
+        // #1845: on the roster, not in the log, no status. Saved blank under
+        // its own source so it reads as needing a look, the way Late? does,
+        // until an officer picks Bench, Excused, No Show or the rest.
+        rowsToUpsert.set(key, { ...base, status: null, source: 'WCL (Absent?)' });
       }
-      // else: left unset -- officer fills the status in manually via the grid.
+
+      // Leave before the RSVP: a raider on leave is on leave, whatever they
+      // answered for the night.
+      const row = rowsToUpsert.get(key);
+      const withLeave = applyLeave(row, date, player.leave);
+      const withRsvp = applyRsvp(withLeave, rsvpByKey.get(key), tentativeStatus);
+      if (withRsvp !== row) rowsToUpsert.set(key, { ...row, ...withRsvp });
+    }
+
+    // #1845: in the log, matching nobody on the roster -- a pug, a guest, an
+    // alt. Listed for an officer; never holds back the commit (Kat,
+    // 2026-11-16).
+    for (const name of participants) {
+      if (!rosterNames.has(name)) {
+        logNames.set(`${date}|${name}`, {
+          team_id: teamId,
+          raid_date: date,
+          character_name: name,
+          report_id: report.code
+        });
+      }
     }
   }
 
@@ -1029,11 +1249,14 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
   // than discarding every attendance row this whole run already computed.
   for (const date of datesTouchedThisRun) {
     const { bosses: nightBosses } = lineupByDate.get(date) ?? { bosses: [] as LineupBossRow[] };
-    const wclToLocalEncounterId = new Map(nightBosses.map((b) => [b.wclEncounterId, b.encounterId]));
-    const forDate = participationByDate.get(date) ?? new Map<number, Set<string>>();
-    for (const [wclEncounterId, names] of forDate) {
-      const encounterId = wclToLocalEncounterId.get(wclEncounterId);
-      if (encounterId === undefined) continue;
+    // Keys already name a half this night has (see
+    // getReportParticipationByEncounter).
+    const localBoss = new Map(nightBosses.map((b) => [halfKey(b.plan, b.wclEncounterId), b] as const));
+    const forDate = participationByDate.get(date) ?? new Map<string, Set<string>>();
+    for (const [key, names] of forDate) {
+      const boss = localBoss.get(key);
+      if (boss === undefined) continue;
+      const encounterId = boss.encounterId;
       const playerIds = [...names]
         .map((name) => playerIdByFirstName.get(name))
         .filter((id): id is number => typeof id === 'number');
@@ -1041,12 +1264,22 @@ async function refreshAttendance(token: string, guildId: number, teamId: number,
         p_team_id: teamId,
         p_raid_date: date,
         p_encounter_id: encounterId,
-        p_player_ids: playerIds
+        p_player_ids: playerIds,
+        p_plan: boss.plan
       });
       if (participationError) {
         console.error('record_raid_night_participation failed:', date, encounterId, participationError.message);
       }
     }
+  }
+
+  // Names first: once the attendance rows land, the report counts as done
+  // and is never read again, so a failed names write must come before them.
+  if (logNames.size > 0) {
+    const { error: namesError } = await supabase
+      .from('attendance_log_names')
+      .upsert([...logNames.values()], { onConflict: 'team_id,raid_date,character_name', ignoreDuplicates: true });
+    if (namesError) throw new Error(namesError.message);
   }
 
   if (rowsToUpsert.size > 0) {
@@ -1187,12 +1420,205 @@ async function fetchSeasonPerf(teamId: number, season: string, zoneId: number, s
 
 // ── Entry point ──────────────────────────────────────────────────────────
 
-// The caller's client is the one dependency injected so far; see the header.
-export type Deps = { supabase(authHeader: string): SupabaseClient<any> };
+// The caller's client; and for the hourly run (#1845) the service-role
+// client and the platform (fetch, env), which tests/edge/ script.
+export type Deps = {
+  supabase(authHeader: string): SupabaseClient<any>;
+  service?(): SupabaseClient<any>;
+  cronSecret?: string;
+  io?: Io;
+};
+
+export type TeamRun = {
+  started_at: string;
+  finished_at: string;
+  main_nights: number;
+  excluded: number;
+  waiting: number | null;
+  committed: number | null;
+  error: string | null;
+};
+
+// #1845: the hourly run. Every team with a Warcraft Logs guild, one after
+// another, the same refresh the officer's button runs. Then, only when
+// nothing this season needs an officer's look, the same commit the button
+// runs. Each team's outcome lands on team_settings.attendance_sync_last_run,
+// so a broken schedule shows (#1174's shape). One team failing does not
+// stop the next.
+export async function runScheduled(supabase: SupabaseClient<any>, io: Io): Promise<Record<number, TeamRun>> {
+  const { data: teams, error: teamsError } = await supabase
+    .from('teams')
+    .select('id, wcl_guild_id')
+    .not('wcl_guild_id', 'is', null)
+    .is('archived_at', null)
+    .order('id');
+  if (teamsError) throw new Error(teamsError.message);
+
+  // A thrown sign-in (network, a bad reply) is recorded on every team the
+  // same way a refused one is, rather than skipping the records.
+  const token = await getAccessToken(io).catch((err) => {
+    console.error('wcl-sync: WCL sign-in failed:', err);
+    return null;
+  });
+  const runs: Record<number, TeamRun> = {};
+  for (const team of (teams || []) as Array<{ id: number; wcl_guild_id: number }>) {
+    const run: TeamRun = {
+      started_at: new Date().toISOString(),
+      finished_at: '',
+      main_nights: 0,
+      excluded: 0,
+      waiting: null,
+      committed: null,
+      error: null
+    };
+    try {
+      if (!token) throw new Error('Failed to get WCL access token. Check WCL_CLIENT_ID/WCL_CLIENT_SECRET.');
+      const result = await refreshAttendance(token, team.wcl_guild_id, team.id, supabase);
+      run.main_nights = result.mainNights;
+      run.excluded = result.excluded;
+      const { data: waiting, error: waitingError } = await supabase.rpc('attendance_items_waiting', {
+        p_team_id: team.id
+      });
+      if (waitingError) throw new Error(waitingError.message);
+      run.waiting = waiting as number;
+      if (run.waiting === 0) {
+        const { data: committed, error: commitError } = await supabase.rpc('commit_attendance_scores', {
+          p_team_id: team.id
+        });
+        if (commitError) throw new Error(commitError.message);
+        run.committed = (committed as { committed: number }).committed;
+      }
+    } catch (err) {
+      console.error('wcl-sync scheduled run failed for team', team.id, err);
+      run.error = err instanceof Error ? err.message : String(err);
+    }
+    // #1847: the officer channel hears about each new night's items. A post
+    // that fails is tried again next hour and never fails the run.
+    if (!run.error) {
+      await postAttendanceProblems(supabase, io, team.id, new Date()).catch((err) =>
+        console.error('wcl-sync: officer post failed for team', team.id, err)
+      );
+    }
+    run.finished_at = new Date().toISOString();
+    const { error: recordError } = await supabase
+      .from('team_settings')
+      .update({ attendance_sync_last_run: run })
+      .eq('team_id', team.id);
+    if (recordError) console.error('wcl-sync: could not record the run for team', team.id, recordError.message);
+    runs[team.id] = run;
+  }
+  return runs;
+}
+
+// ── Recommended setup (#1935) ────────────────────────────────────────────
+
+// WCL refuses page 21 ("The maximum page value supported by the API is 20"),
+// so 1,000 kills is the most a boss can count. About 1.3 points a page.
+const SETUP_PAGES = 20;
+const SETUP_ROLES = [
+  ['tanks', 'Tank'],
+  ['healers', 'Heal'],
+  ['melee', 'Melee'],
+  ['ranged', 'Ranged']
+] as const;
+export type SetupRow = { encounter_id: number; role: string; raiders: number; kills: number };
+
+// How many kills brought each number of each role, from fightRankings'
+// entries (each carries its own tanks, healers, melee and ranged counts). An
+// entry without a count for a role is left out of that role only.
+export function tallySetups(encounterId: number, rankings: any[]): SetupRow[] {
+  const rows: SetupRow[] = [];
+  for (const [field, role] of SETUP_ROLES) {
+    const counts = new Map<number, number>();
+    for (const r of rankings) {
+      const n = r?.[field];
+      if (Number.isInteger(n) && n >= 0 && n <= 40) counts.set(n, (counts.get(n) ?? 0) + 1);
+    }
+    for (const [raiders, kills] of [...counts].sort((a, b) => a[0] - b[0])) {
+      rows.push({ encounter_id: encounterId, role, raiders, kills });
+    }
+  }
+  return rows;
+}
+
+// The daily run: for each boss of the current season, the 1,000 fastest
+// public Mythic kills (Kat, 2026-11-30: fastest, Mythic only). A boss's rows
+// are replaced only when WCL returned kills for it, so a bad day keeps
+// yesterday's. Returns each boss's kill count, or its error.
+export async function runBossSetups(supabase: SupabaseClient<any>, io: Io): Promise<Record<number, number | string>> {
+  const { data: season, error: seasonError } = await supabase.rpc('current_season');
+  if (seasonError) throw new Error(seasonError.message);
+  if (!season) return {};
+  const { data: bosses, error: bossError } = await supabase
+    .from('raid_encounters')
+    .select('id, wcl_encounter_id, raid_zones!inner(season)')
+    .eq('raid_zones.season', season)
+    .order('sort_index');
+  if (bossError) throw new Error(bossError.message);
+
+  const token = await getAccessToken(io);
+  if (!token) throw new Error('Failed to get WCL access token. Check WCL_CLIENT_ID/WCL_CLIENT_SECRET.');
+
+  const result: Record<number, number | string> = {};
+  for (const boss of (bosses ?? []) as { id: number; wcl_encounter_id: number }[]) {
+    try {
+      const rankings: any[] = [];
+      for (let page = 1; page <= SETUP_PAGES; page++) {
+        const data = await wclQuery(
+          token,
+          `query { worldData { encounter(id: ${gqlInt(boss.wcl_encounter_id)}) { fightRankings(difficulty: ${MYTHIC_DIFF}, metric: speed, page: ${page}) } } }`
+        );
+        const ranked = data?.data?.worldData?.encounter?.fightRankings;
+        if (!ranked || ranked.error) throw new Error(ranked?.error ?? 'No answer from Warcraft Logs');
+        rankings.push(...(ranked.rankings ?? []));
+        if (!ranked.hasMorePages) break;
+      }
+      if (!rankings.length) {
+        result[boss.id] = 0;
+        continue;
+      }
+      // One call, one transaction: a failed insert keeps the old rows.
+      const { error: replaceError } = await supabase.rpc('replace_boss_setups', {
+        p_encounter_id: boss.id,
+        p_rows: tallySetups(boss.id, rankings).map(({ role, raiders, kills }) => ({ role, raiders, kills }))
+      });
+      if (replaceError) throw new Error(replaceError.message);
+      result[boss.id] = rankings.length;
+    } catch (err) {
+      console.error('wcl-sync: boss setups failed for encounter', boss.id, err);
+      result[boss.id] = err instanceof Error ? err.message : String(err);
+    }
+  }
+  return result;
+}
 
 export async function handle(req: Request, deps: Deps): Promise<Response> {
   if (req.method === 'OPTIONS') {
     return new Response('ok', { headers: CORS_HEADERS });
+  }
+
+  // The hourly job (#1845): the secret header the gear sync's job uses,
+  // WCL_SYNC_SECRET, read in deps.ts.
+  const cronHeader = req.headers.get('x-cron-secret');
+  if (cronHeader) {
+    if (!deps.cronSecret || cronHeader !== deps.cronSecret || !deps.service) {
+      return jsonResponse({ success: false, error: 'Not authorized' }, 401);
+    }
+    try {
+      const io = deps.io ?? platformIo;
+      // The daily job (#1935) says which it is in its body; the hourly one
+      // sends {}.
+      const body = await req.json().catch(() => ({}));
+      if (body?.job === 'bossSetups') {
+        const bosses = await measure('daily boss setups', () => runBossSetups(deps.service(), io), io);
+        return jsonResponse({ success: true, bosses });
+      }
+      const runs = await measure('hourly attendance, every team', () => runScheduled(deps.service(), io), io);
+      return jsonResponse({ success: true, teams: runs });
+    } catch (err) {
+      console.error('wcl-sync scheduled run error:', err);
+      return jsonResponse({ success: false, error: err instanceof Error ? err.message : 'Unknown error' }, 500);
+    }
   }
 
   // Every response is HTTP 200 with a { success, error } body, matching the
@@ -1214,16 +1640,22 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return jsonResponse({ success: false, error: 'Not signed in' });
     }
 
-    // The caller's own JWT rather than the service role, so RLS/my_team_role
-    // resolve exactly as they would for a direct frontend call -- see the
-    // file header comment for why. Built in deps.ts.
+    // The caller's own JWT rather than the service role, so RLS and
+    // has_team_permission resolve exactly as they would for a direct
+    // frontend call -- see the file header comment for why. Built in
+    // deps.ts. Attendance from logs is the grid's "Attendance and bench";
+    // everything else here is scoring or the season tab's lookups, "Import
+    // loot, edit priority and scoring" (#1646).
     const supabase = deps.supabase(authHeader);
 
-    const [{ data: role }, { data: isSiteAdmin }] = await Promise.all([
-      supabase.rpc('my_team_role', { p_team_id: teamId }),
+    const [{ data: allowed }, { data: isSiteAdmin }] = await Promise.all([
+      supabase.rpc('has_team_permission', {
+        p_team_id: teamId,
+        p_permission: action === 'refreshAttendance' ? 'attendance' : 'manage_loot'
+      }),
       supabase.rpc('is_site_admin')
     ]);
-    const authorized = role === 'officer' || role === 'team_leader' || isSiteAdmin === true;
+    const authorized = allowed === true || isSiteAdmin === true;
     if (!authorized) {
       return jsonResponse({ success: false, error: 'Not authorized' });
     }
@@ -1243,7 +1675,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!team?.wcl_guild_id) {
         return jsonResponse({ success: false, error: 'No WCL guild ID configured for this team' });
       }
-      const result = await fetchProgression(zoneId, team.wcl_guild_id);
+      const result = await measure(`fetchProgression team ${teamId}`, () =>
+        fetchProgression(zoneId, team.wcl_guild_id)
+      );
       return jsonResponse(result);
     }
 
@@ -1263,7 +1697,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
           success: false,
           error: 'Failed to get WCL access token. Check WCL_CLIENT_ID/WCL_CLIENT_SECRET.'
         });
-      const result = await refreshPerformance(token, team.wcl_guild_id, teamId, supabase, scoringMetric);
+      const result = await measured(
+        `refreshPerformance team ${teamId}`,
+        (q) => wclQuery(token, q),
+        () => refreshPerformance(token, team.wcl_guild_id, teamId, supabase, scoringMetric)
+      );
       return jsonResponse(result);
     }
 
@@ -1277,7 +1715,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       if (!team?.wcl_guild_id) {
         return jsonResponse({ success: false, error: 'No WCL guild ID configured for this team' });
       }
-      const token = await getAccessToken();
+      const token = await getAccessToken(deps.io);
       if (!token)
         return jsonResponse({
           success: false,
@@ -1291,7 +1729,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       // No wcl_guild_id lookup here -- unlike every other action in this
       // file, fetchSeasonPerf queries each character directly rather than
       // through guild membership, so it has no guild-ID dependency at all.
-      const result = await fetchSeasonPerf(teamId, season, zoneId, supabase);
+      const result = await measure(`fetchSeasonPerf team ${teamId}`, () =>
+        fetchSeasonPerf(teamId, season, zoneId, supabase)
+      );
       return jsonResponse(result);
     }
 

@@ -1,0 +1,288 @@
+// What discord-bot-webhook posts (#959), one builder per action, carried over
+// from the bot process's routes (bot/src/index.ts) field for field. No I/O
+// here: handler.ts decides who may ask and where it goes.
+//
+// Every message names whom it may ping. `parse: []` turns off Discord's
+// reading of mentions in the text, so an "@everyone" typed into a note or a
+// character name is text; the team's ping role, when it has one, is the only
+// mention allowed. The bot holds Mention Everyone (Kat, 2026-10-29), so this
+// is the only guard, and a test fails on any builder that leaves it out.
+import { EMBED_FIELD_VALUE_MAX, truncate } from '../_shared/discord-text.ts';
+
+export type Payload = Record<string, unknown>;
+export type Field = { name: string; value: string; inline?: boolean };
+export type Embed = { color: number; title: string; description?: string; fields?: Field[]; footer?: { text: string } };
+export type Message = {
+  content?: string;
+  embeds: Embed[];
+  allowed_mentions: { parse: never[]; roles: string[]; users: never[] };
+};
+
+// The setting each channel post reads on Settings › Discord (#994, #1712).
+export type Kind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes';
+
+// The channel posts the queue carries (#962): discord_post_queue.action's
+// list, each with a builder below.
+export const QUEUED_ACTIONS = ['signup', 'addCharacter', 'selfreceived', 'bis', 'mplus', 'rsvp', 'mainswap', 'leave'];
+
+// Who may ask for each action (#959):
+//   cron     a scheduled job, by the optional-rsvp-reminders secret: its DM,
+//            the post queue's drain (#962) and the signup sheets' run (#960);
+//   signedIn a signed-in caller (the pages behind it need a sign-in).
+// The channel check is for the team's own Discord admins (`officer`).
+//
+// The channel posts are no longer asked for here: the write behind each one
+// queues it (#962), and the drain builds it from the queued row.
+export type Gate = 'cron' | 'signedIn';
+
+export type Action = {
+  gate: Gate;
+  // Only someone who may change the team's Discord settings.
+  officer?: boolean;
+};
+
+export const ACTIONS: Record<string, Action> = {
+  optionalReminder: { gate: 'cron' },
+  drain: { gate: 'cron' },
+  signupSheets: { gate: 'cron' },
+  // An RSVP changed on the site: bring that night's posted sheet up to date.
+  signupSheetSync: { gate: 'signedIn' },
+  // A team changed which RSVP answers it offers (#1932): every posted sheet that is not finished.
+  signupSheetsRefresh: { gate: 'signedIn' },
+  verifyChannel: { gate: 'signedIn', officer: true }
+};
+
+const text = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+const field = (name: string, value: unknown, fallback: string, inline?: boolean): Field => ({
+  name,
+  value: truncate(text(value) || fallback, EMBED_FIELD_VALUE_MAX),
+  ...(inline ? { inline } : {})
+});
+// A date as "Dec 3", the way the site shows it.
+const day = (iso: string): string =>
+  new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const when = (submittedAt: string): string => `<t:${Math.floor(new Date(submittedAt).getTime() / 1000)}:f>`;
+
+export function mentions(roleId: string | null): Message['allowed_mentions'] {
+  return { parse: [], roles: roleId ? [roleId] : [], users: [] };
+}
+
+// The ping line in front of the embed, or no content at all.
+function withPing(roleId: string | null, line: string, embed: Embed): Message {
+  return {
+    ...(roleId ? { content: truncate(`<@&${roleId}> ${line}`, 2000) } : {}),
+    embeds: [embed],
+    allowed_mentions: mentions(roleId)
+  };
+}
+
+// Where a cleared RSVP leaves the raider (#1922), as the Calendar shows it: an
+// optional night has no default answer, and the bench sits apart on a normal night.
+export const backTo = (p: Payload): string =>
+  p.optional === true ? 'back to no answer' : p.bench === true ? 'back to Bench' : 'back to Present';
+
+export class MissingFields extends Error {}
+const need = (...values: string[]) => {
+  if (values.some((v) => !v)) throw new MissingFields();
+};
+
+// A channel post, from a queued row's action and payload and the time it was
+// queued, pinging roleId.
+export function buildPost(action: string, p: Payload, roleId: string | null, submittedAt: string): Message {
+  switch (action) {
+    case 'signup': {
+      const charName = text(p.charName);
+      need(charName, text(p.className), text(p.mainSpec));
+      const realm = text(p.realm);
+      return withPing(roleId, 'New raid signup received!', {
+        color: 0x3498db,
+        title: 'New Raid Signup',
+        fields: [
+          field('Character', realm ? `${charName}-${realm}` : charName, ''),
+          field('Class / Main Spec', `${text(p.className)} — ${text(p.mainSpec)}`, ''),
+          field('Role', p.role, 'N/A', true),
+          field('Off Specs', p.offSpecs, '*(none)*', true),
+          field('Discord', p.discord, '*(not provided)*', true),
+          field(
+            'Main Swap',
+            p.mainSwap === true ? `Yes, from ${text(p.swapFromNameRealm) || 'unknown character'}` : 'No',
+            '',
+            true
+          ),
+          { name: 'Submitted At', value: when(submittedAt) },
+          field('Notes', p.notes, '*(none)*')
+        ],
+        footer: { text: 'Raid Signup System' }
+      });
+    }
+    case 'addCharacter': {
+      const member = text(p.member);
+      const nameRealm = text(p.nameRealm);
+      need(member, nameRealm);
+      // No ping: officers asked to hear of adds, not to be woken by them.
+      return {
+        embeds: [
+          {
+            color: 0x2ecc71,
+            title: 'Character Added to Roster',
+            description: truncate(
+              `${member} added ${nameRealm} to the roster. If that is wrong, use Remove claim, Remove or Archive Member.`,
+              4096
+            ),
+            fields: [
+              field('Member', member, '', true),
+              field('Character', nameRealm, '', true),
+              field('Class / Spec', p.classSpec, 'N/A', true),
+              { name: 'Added At', value: when(text(p.submittedAt) || submittedAt) }
+            ],
+            footer: { text: 'Roster' }
+          }
+        ],
+        allowed_mentions: mentions(null)
+      };
+    }
+    case 'selfreceived':
+      need(text(p.player), text(p.item));
+      return withPing(roleId, 'New self-received request received!', {
+        color: 0xe67e22,
+        title: 'New Self-Received Request',
+        fields: [
+          field('Player', p.player, ''),
+          field('Item', p.item, ''),
+          field('Slot', p.slot, 'N/A', true),
+          field('Source', p.source, 'N/A', true),
+          { name: 'Submitted At', value: when(submittedAt) },
+          field('Notes', p.notes, '*(none)*')
+        ],
+        footer: { text: 'Self-Received Request System' }
+      });
+    case 'bis': {
+      need(text(p.nameRealm), text(p.bisLink));
+      const sameLink = p.sameLink === true;
+      return withPing(
+        roleId,
+        sameLink ? 'BiS Source items changed (same link) -- please recheck!' : 'New BiS Source submission received!',
+        {
+          color: 0x1abc9c,
+          title: sameLink ? 'BiS Source Flagged -- Items Changed' : 'New BiS Source Submission',
+          fields: [
+            field('Player', p.nameRealm, ''),
+            { name: 'Submitted At', value: when(submittedAt) },
+            field('BiS Source', p.bisLink, ''),
+            field('Notes', p.notes, '*(none)*')
+          ],
+          footer: { text: 'BiS Source System' }
+        }
+      );
+    }
+    case 'mplus': {
+      const player = text(p.nameRealm || p.characterName);
+      const profile = text(p.raiderioUrl || p.mplusLink);
+      // submit_mplus_exclusion() takes a request with no link, and the pages
+      // always send one; a request without still reaches the officers.
+      need(player);
+      return withPing(roleId, 'New M+ exclusion request received!', {
+        color: 0x9b59b6,
+        title: 'New M+ Exclusion Request',
+        fields: [
+          field('Player', player, ''),
+          { name: 'Submitted At', value: when(submittedAt) },
+          field('Raider.io / Profile', profile, '*(none)*'),
+          ...(text(p.raidLink) ? [field('Raid Droptimizer', p.raidLink, '')] : []),
+          field('Notes', p.notes, '*(none)*')
+        ],
+        footer: { text: 'M+ Exclusion Request System' }
+      });
+    }
+    case 'mainswap': {
+      const from = text(p.fromNameRealm);
+      const to = text(p.toNameRealm);
+      need(from, to);
+      return withPing(roleId, 'New main swap request received!', {
+        color: 0x5865f2,
+        title: 'New Main Swap Request',
+        fields: [
+          field('Raider', from, ''),
+          field('Swapping To', text(p.spec) ? `${to}, ${text(p.spec)}` : to, ''),
+          { name: 'Submitted At', value: when(submittedAt) },
+          field('Notes', p.notes, '*(none)*')
+        ],
+        footer: { text: 'Approve or decline it on the Roster page' }
+      });
+    }
+    case 'leave': {
+      // #1860: leave set, changed or ended, by the raider or an officer.
+      const player = text(p.nameRealm);
+      const event = text(p.event);
+      const from = text(p.startsOn);
+      need(player, from, event);
+      const until = text(p.endsOn);
+      const range = until ? `${day(from)} to ${day(until)}` : `From ${day(from)}, no end date yet`;
+      const who = p.byOfficer === true ? 'An officer' : player;
+      const line =
+        event === 'ended'
+          ? `${who} ended ${p.byOfficer === true ? `${player}'s` : 'their'} Extended Leave.`
+          : `${who} ${event === 'changed' ? 'changed' : 'set'} Extended Leave${p.byOfficer === true ? ` for ${player}` : ''}.`;
+      return withPing(roleId, line, {
+        color: 0xd9a441,
+        title: event === 'ended' ? 'Leave Ended' : event === 'changed' ? 'Leave Changed' : 'Leave Set',
+        // The ping line only shows with a ping role; this says it either way.
+        description: line,
+        fields: [
+          field('Raider', player, ''),
+          ...(event === 'ended' ? [] : [field('Away', range, '')]),
+          field('Why', p.reason, '*(none)*'),
+          { name: 'Submitted At', value: when(submittedAt) }
+        ],
+        footer: { text: 'Raid nights in range fill in as Extended Leave' }
+      });
+    }
+    case 'rsvp': {
+      const charName = text(p.charName);
+      const raidDate = text(p.raidDate);
+      const status = text(p.status);
+      need(charName, raidDate, status);
+      // #2056: an officer's change names them; a clear says what it took away.
+      const setBy = text(p.setBy);
+      const cleared = p.cleared === true;
+      const line = !setBy
+        ? `${charName} marked themselves ${status} for ${raidDate}`
+        : cleared
+          ? `${setBy} cleared ${charName}'s ${status} for ${raidDate} (${backTo(p)})`
+          : `${setBy} set ${charName} to ${status} for ${raidDate}`;
+      return withPing(roleId, line, {
+        color: 0xe0c23d,
+        title: 'Raid RSVP Update',
+        // The ping line only shows with a ping role; this names the officer either way.
+        ...(setBy ? { description: line } : {}),
+        fields: [
+          field('Player', charName, ''),
+          field('Raid Date', raidDate, ''),
+          field('Status', cleared ? `Cleared (was ${status})` : status, ''),
+          field('Note', p.note, '*(none)*')
+        ],
+        footer: { text: 'Raid Calendar' }
+      });
+    }
+  }
+  throw new Error('No post for ' + action);
+}
+
+// The optional raid night reminder, sent as a DM (#895).
+export function buildReminder(p: Payload): Message {
+  const checkpoint = text(p.checkpoint);
+  const raidDate = text(p.raidDate);
+  need(text(p.discordId), checkpoint, raidDate);
+  const startTime = text(p.startTime);
+  const timezone = text(p.timezone);
+  return {
+    embeds: [
+      {
+        color: 0xe0c23d,
+        title: 'Raid RSVP Needed',
+        description: `This is an optional raid night in ${checkpoint === '24h' ? '24 hours' : '2 hours'} (${raidDate}${startTime ? ', ' + startTime : ''}${timezone ? ' ' + timezone : ''}). You haven't set a status yet -- please RSVP on the calendar.`
+      }
+    ],
+    allowed_mentions: mentions(null)
+  };
+}

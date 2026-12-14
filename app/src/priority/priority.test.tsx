@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEFAULT_SIM_SETTINGS } from '../sims/simSettings';
 import { navGroups, reportTabs } from '../layout/nav';
 import { shownLoot } from '../settings/lootResponses';
-import { screen, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { simLookup } from './PriorityPage';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type Read } from '../test/fakeSupabase';
@@ -19,6 +21,8 @@ import {
   itemFor,
   outOf100,
   owned,
+  receivedAs,
+  bonusRollsAs,
   parseOutOf100,
   pending,
   poolFor,
@@ -28,6 +32,7 @@ import {
   priorityItems,
   rankedRows,
   sections,
+  slotTab,
   showOutOf100,
   sidegradeNames,
   sortScores,
@@ -60,7 +65,10 @@ const item = (id: number, name: string, slot: string, zone = 100, extra: Partial
 });
 
 const CATALOG = [
-  item(1, 'Silken Voodoo Drape', 'Back'),
+  item(1, 'Silken Voodoo Drape', 'Back', 100, {
+    wow_item_id: 5001,
+    secondary_stats: ['CRIT_RATING', 'HASTE_RATING']
+  }),
   item(2, 'Drape of the Dreadful Rite', 'Back'),
   item(3, 'Amulet of the Twin Fangs', 'Neck'),
   item(4, "Vile Alchemist's Band", 'Finger'),
@@ -68,9 +76,20 @@ const CATALOG = [
   item(7, 'Old Raid Cloak', 'Back', 200),
   item(8, 'M+', 'Placeholder', 100, { is_placeholder: true })
 ];
+// raid_zones, read for item seasons and, with bosses, for their kill order (#1531).
 const ZONES = [
-  { wcl_zone_id: 100, season: 'MID2' },
-  { wcl_zone_id: 200, season: 'MID1' }
+  {
+    wcl_zone_id: 100,
+    season: 'MID2',
+    name: 'Raid',
+    is_mini_raid: false,
+    sort_index: 0,
+    raid_encounters: [
+      { name: 'The Twin Fangs', wcl_encounter_id: 1, sort_index: 0 },
+      { name: 'The Coiled Altar', wcl_encounter_id: 2, sort_index: 1 }
+    ]
+  },
+  { wcl_zone_id: 200, season: 'MID1', name: 'Old Raid', is_mini_raid: false, sort_index: 0, raid_encounters: [] }
 ];
 
 const player = (
@@ -87,7 +106,6 @@ const player = (
     nickname,
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: { class: klass, spec, role }
   }) satisfies PlayerRow;
@@ -237,13 +255,13 @@ describe('Sidegrade and notes', () => {
 
 describe('scoring', () => {
   const saved = [
-    { player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 },
+    { player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 },
     { player_id: 12, recent_score: null, trend_score: null, best_score: null, performance_score: null }
   ];
 
   it("reads each raider's saved score, Recent being the one Suggest order uses", () => {
     expect(committedScores(PLAYERS, saved)).toEqual([
-      { playerId: 10, role: 'dps', recent: 8.41, trend: 7.9, best: 9.1, noData: false, usedTrend: false },
+      { playerId: 10, role: 'dps', recent: 84.1, trend: 79, best: 91, noData: false, usedTrend: false },
       { playerId: 11, role: 'healer', recent: null, trend: null, best: null, noData: true, usedTrend: false },
       { playerId: 12, role: 'dps', recent: null, trend: null, best: null, noData: true, usedTrend: false }
     ]);
@@ -256,31 +274,32 @@ describe('scoring', () => {
 
   it('marks a score as not committed only when it differs from the saved one', () => {
     const map = new Map([
-      [10, 8.41],
+      [10, 84.1],
       [12, null]
     ]);
     const dps = {
       playerId: 10,
       role: 'dps' as const,
-      recent: 8.41,
+      recent: 84.1,
       trend: null,
       best: null,
       noData: false,
       usedTrend: false
     };
     expect(pending(dps, map)).toBe(false);
-    expect(pending({ ...dps, recent: 8.5 }, map)).toBe(true);
-    expect(pending({ ...dps, playerId: 12, recent: 6 }, map)).toBe(true);
-    expect(pending({ ...dps, role: 'healer', recent: 6 }, map)).toBe(false);
+    expect(pending({ ...dps, recent: 85 }, map)).toBe(true);
+    expect(pending({ ...dps, playerId: 12, recent: 60 }, map)).toBe(true);
+    expect(pending({ ...dps, role: 'healer', recent: 60 }, map)).toBe(false);
   });
 
-  it('reads and shows scores out of 100, stored out of 10', () => {
-    expect(parseOutOf100('84.1')).toBe(8.41);
-    expect(parseOutOf100('100')).toBe(10);
+  it('reads and shows scores out of 100, as they are stored (#1554)', () => {
+    expect(parseOutOf100('84.1')).toBe(84.1);
+    expect(parseOutOf100('84.16')).toBe(84.2);
+    expect(parseOutOf100('100')).toBe(100);
     expect(parseOutOf100('101')).toBeNull();
     expect(parseOutOf100('')).toBeNull();
     expect(parseOutOf100('abc')).toBeNull();
-    expect(showOutOf100(8.41)).toBe('84.1');
+    expect(showOutOf100(84.1)).toBe('84.1');
     expect(showOutOf100(null)).toBe('--');
   });
 });
@@ -301,12 +320,23 @@ describe('priority list', () => {
 
   it('groups by slot in the current order and filters by name, boss and empty', () => {
     const all = { search: '', boss: '', hideEmpty: false };
-    expect(sections(items, all).map((s) => s.label)).toEqual(['Back', 'Jewelry']);
+    expect(sections(items, all).map((s) => s.label)).toEqual(['Neck', 'Back', 'Finger']);
     expect(sections(items, { ...all, search: 'AMULET' })[0]!.items.map((i) => i.itemId)).toEqual([3]);
     expect(sections(items, { ...all, boss: 'The Coiled Altar' }).flatMap((s) => s.items.map((i) => i.itemId))).toEqual([
       1
     ]);
-    expect(sections(items, { ...all, hideEmpty: true }).flatMap((s) => s.items.map((i) => i.itemId))).toEqual([1, 3]);
+    expect(sections(items, { ...all, hideEmpty: true }).flatMap((s) => s.items.map((i) => i.itemId))).toEqual([3, 1]);
+  });
+
+  it('puts every catalog slot under its character sheet tab', () => {
+    expect(['Head', 'Two-Hand', 'Ranged', 'Held In Off-hand', 'Finger', 'Curio'].map(slotTab)).toEqual([
+      'Head',
+      'Weapon',
+      'Weapon',
+      'Off Hand',
+      'Finger',
+      'Other'
+    ]);
   });
 
   it('orders the bosses by kill order, then any the setting does not list', () => {
@@ -336,7 +366,15 @@ describe('priority list', () => {
   });
 
   it("flags a ring, trinket or weapon only with the raider's other BiS one they already won", () => {
-    const ring = { itemId: 4, name: "Vile Alchemist's Band", slot: 'Finger', boss: null, ranked: [10] };
+    const ring = {
+      itemId: 4,
+      name: "Vile Alchemist's Band",
+      slot: 'Finger',
+      stats: '',
+      boss: null,
+      link: null,
+      ranked: [10]
+    };
     const ringCatalog = [...CATALOG, item(20, 'Band A', 'Finger'), item(21, 'Band B', 'Finger')];
     // Katorri won both bands; only Band A is one she marked BiS.
     const data = {
@@ -427,6 +465,42 @@ describe('editing an order', () => {
     expect(owned(12, 2, DATA).heroic).toBe(false);
   });
 
+  it('reads a regular Mythic copy of an item that drops at 9/6 as Heroic (#2086)', () => {
+    const row = (myth_top: boolean, drops: boolean | null) => ({
+      player_id: 12,
+      self_item_id: 3,
+      track: 'Myth',
+      myth_top,
+      items: drops === null ? null : { drops_myth_top: drops }
+    });
+    expect(receivedAs([row(false, true), row(true, true), row(false, false), row(false, null)])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Hero' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' },
+      { player_id: 12, self_item_id: 3, track: 'Myth' }
+    ]);
+    const data = { ...DATA, received: receivedAs([row(false, true)]) };
+    expect([blocked(owned(12, 3, data), 'Hero'), blocked(owned(12, 3, data), 'Myth')]).toEqual([true, false]);
+  });
+
+  it('counts a Mythic bonus roll on an item that drops at 9/6 as Heroic (#2086)', () => {
+    const roll = (response: string, drops: boolean) => ({
+      player_id: 12,
+      item_id: 3,
+      team_id: 1,
+      track: 'Myth',
+      response,
+      items: { drops_myth_top: drops }
+    });
+    expect(bonusRollsAs([roll(' Bonus Loot', true), roll('Upgrade', true), roll('Bonus Loot', false)])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Hero' }
+    ]);
+    // From a Mythic kill that night, the 9/6 copy (#2098).
+    expect(bonusRollsAs([{ ...roll('Bonus Loot', true), from_mythic_kill: true }])).toEqual([
+      { player_id: 12, self_item_id: 3, track: 'Myth' }
+    ]);
+  });
+
   it('offers who marked the item and is not ranked, or the whole roster', () => {
     expect(poolFor(3, [12], DATA, PLAYERS, false).map((p) => p.id)).toEqual([10]);
     expect(poolFor(3, [12], DATA, PLAYERS, true).map((p) => p.id)).toEqual([11, 10]);
@@ -463,7 +537,7 @@ describe('editing an order', () => {
     expect(wasRank([10, 11, 12], 10, 1)).toEqual({ kind: 'down', rank: 1 });
     expect(wasRank([10, 11], 12, 2)).toEqual({ kind: 'new' });
     expect(wasRank([10, 11], 11, 1)).toBeNull();
-    expect([outOf100(8.4), outOf100(null)]).toEqual([84, null]);
+    expect([outOf100(84), outOf100(null)]).toEqual([84, null]);
   });
 });
 
@@ -504,7 +578,7 @@ const SUGGESTED = [
     player_id: 12,
     name_realm: 'Angryamazon-Wyrmrest Accord',
     role: 'Ranged',
-    weighted_total: 8.4,
+    weighted_total: 84,
     status_label: 'Has Champion',
     wishlist_status: 'bis'
   },
@@ -512,7 +586,7 @@ const SUGGESTED = [
     player_id: 10,
     name_realm: 'Katorrí-Stormrage',
     role: 'Ranged',
-    weighted_total: 7.9,
+    weighted_total: 79,
     status_label: '',
     wishlist_status: 'bis'
   }
@@ -523,8 +597,7 @@ const PAYLOAD = { players: { 'Katorrí-Stormrage': { class: 'WARLOCK' } }, prior
 const TABLES = {
   seasons: [{ code: 'MID2', display_name: 'Midnight Season 2', starts_at: '2026-07-18', ends_at: null }],
   team_settings: {
-    view: null,
-    raidProgression: [{ name: 'Raid', bosses: [{ name: 'The Twin Fangs' }, { name: 'The Coiled Altar' }] }]
+    view: null
   },
   team_seasons: [],
   items: CATALOG.map(({ seasons, ...i }) => ({ ...i, item_seasons: (seasons ?? []).map((season) => ({ season })) })),
@@ -558,7 +631,7 @@ describe('Loot priority page', () => {
     );
 
     const loot = (council: boolean) =>
-      navGroups({ team: '/t', guild: '/g' }, { officer: true, council })
+      navGroups({ team: '/t', guild: '/g' }, { can: () => true, council })
         .find((g) => g.heading === 'Officer')!
         .items.find((i) => i.label === 'Loot')!;
     expect(loot(true).to).toBe('/t/officer/import');
@@ -581,8 +654,27 @@ describe('Loot priority page', () => {
     expect(screen.getByText('Midnight Season 2')).toBeInTheDocument();
 
     const list = screen.getByRole('navigation', { name: 'Items' });
+    // One slot at a time (#1602), in character sheet order; Head has nothing
+    // here, so the first slot with items opens.
+    expect(
+      within(list)
+        .getAllByRole('tab')
+        .map((t) => t.textContent)
+    ).toEqual(['Neck', 'Back', 'Finger']);
+    expect(within(list).getByRole('tab', { name: 'Neck' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(within(list).getByRole('tab', { name: 'Finger' }));
     expect(within(list).getByRole('button', { name: "Vile Alchemist's Band, Nobody ranked" })).toBeInTheDocument();
+    expect(within(list).queryByRole('button', { name: /Silken Voodoo Drape/ })).not.toBeInTheDocument();
+    await userEvent.keyboard('{ArrowLeft}');
+    expect(within(list).getByRole('tab', { name: 'Back' })).toHaveFocus();
     await userEvent.click(within(list).getByRole('button', { name: 'Silken Voodoo Drape, #1 Katorrí · 3' }));
+
+    // Its stats show under the name in the list and in the panel (#2063).
+    expect(list.querySelector('.item-stats')).toHaveTextContent('Crit, Haste');
+    expect(document.querySelector('.priority-panel-sub')).toHaveTextContent(/^Back · Crit, Haste( · |$)/);
+    // The ring rolls none, so its row gets no extra line.
+    await userEvent.click(within(list).getByRole('tab', { name: 'Finger' }));
+    expect(list.querySelector('.item-stats')).toBeNull();
 
     const ranks = screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' });
     const rows = within(ranks).getAllByRole('listitem');
@@ -593,6 +685,41 @@ describe('Loot priority page', () => {
     expect(rows[1]).not.toHaveTextContent('Has BiS');
     expect(rows[2]).toHaveTextContent('Left the roster');
     expect(router.state.location.search).toBe('?item=1');
+  });
+
+  it('searches across every slot, and narrows the tabs to a boss', async () => {
+    renderApp(PAGE, handlers(TABLES));
+    const list = await screen.findByRole('navigation', { name: 'Items' });
+    await userEvent.type(within(list).getByLabelText('Search items'), 'amulet');
+    expect(within(list).queryByRole('tablist')).not.toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /Amulet of the Twin Fangs/ })).toBeInTheDocument();
+    await userEvent.clear(within(list).getByLabelText('Search items'));
+    await userEvent.selectOptions(within(list).getByLabelText('Boss'), 'The Coiled Altar');
+    expect(
+      within(list)
+        .getAllByRole('tab')
+        .map((t) => t.textContent)
+    ).toEqual(['Back']);
+  });
+
+  it("shows all of a boss's items at once on the All tab", async () => {
+    renderApp(PAGE, handlers({ ...TABLES, item_bosses: [...DATA.bosses, { item_id: 3, boss: 'The Coiled Altar' }] }));
+    const list = await screen.findByRole('navigation', { name: 'Items' });
+    const tabs = () =>
+      within(list)
+        .getAllByRole('tab')
+        .map((t) => t.textContent);
+    expect(tabs()).not.toContain('All');
+    await userEvent.selectOptions(within(list).getByLabelText('Boss'), 'The Coiled Altar');
+    expect(tabs()).toEqual(['All', 'Neck', 'Back']);
+    await userEvent.click(within(list).getByRole('tab', { name: 'All' }));
+    expect(
+      within(list)
+        .getAllByRole('heading')
+        .map((h) => h.textContent)
+    ).toEqual(['Neck', 'Back']);
+    expect(within(list).getByRole('button', { name: /Amulet of the Twin Fangs/ })).toBeInTheDocument();
+    expect(within(list).getByRole('button', { name: /Silken Voodoo Drape/ })).toBeInTheDocument();
   });
 
   it('makes the string for the track on screen, and drops it when the track changes', async () => {
@@ -669,7 +796,10 @@ describe('Loot priority page', () => {
     expect(rows[1]).toHaveTextContent('was #1');
 
     const list = screen.getByRole('navigation', { name: 'Items' });
+    expect(within(list).getByRole('tab', { name: 'Back, not saved' })).toHaveAttribute('aria-selected', 'true');
+    await userEvent.click(within(list).getByRole('tab', { name: 'Neck' }));
     await userEvent.click(within(list).getByRole('button', { name: /Amulet of the Twin Fangs/ }));
+    await userEvent.click(within(list).getByRole('tab', { name: 'Back, not saved' }));
     expect(within(list).getByRole('button', { name: /Silken Voodoo Drape/ })).toHaveTextContent('Not saved');
     await userEvent.click(within(list).getByRole('button', { name: /Silken Voodoo Drape/ }));
     rows = within(order()).getAllByRole('listitem');
@@ -703,6 +833,26 @@ describe('Loot priority page', () => {
     expect(within(order()).getAllByRole('listitem')).toHaveLength(3);
   });
 
+  it('takes the unlocked raiders off when nobody marked the item BiS (#1553)', async () => {
+    const base = handlers(TABLES);
+    renderApp(`${PAGE}?item=1`, {
+      ...base,
+      rpc: (name, args) => (name === 'generate_priority_order' ? { data: [] } : base.rpc!(name, args))
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Lock Katorrí at #1' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Suggest order' }));
+    expect(
+      await screen.findByText(
+        'Nobody has marked this item BiS. Suggested order loaded: 2 removed, 1 locked spot kept. Not saved yet.',
+        { selector: '.priority-editor-note' }
+      )
+    ).toBeInTheDocument();
+    const rows = within(screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' })).getAllByRole(
+      'listitem'
+    );
+    expect(rows.map((r) => r.textContent)).toEqual([expect.stringContaining('Katorrí')]);
+  });
+
   it('lists the items with a flagged #1 when nothing is picked, and marks them in the list', async () => {
     const tables = {
       ...TABLES,
@@ -712,11 +862,27 @@ describe('Loot priority page', () => {
     renderApp(PAGE, handlers(tables));
     expect(await screen.findByRole('heading', { name: 'Needs a look (2)' })).toBeInTheDocument();
     const list = screen.getByRole('navigation', { name: 'Items' });
+    await userEvent.click(within(list).getByRole('tab', { name: 'Back, needs a look' }));
     expect(within(list).getByRole('button', { name: /Silken Voodoo Drape.*Needs a look/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Drape of the Dreadful Rite' }));
     expect(screen.getByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })).toHaveTextContent(
       'Also #1 on Silken Voodoo Drape, same boss'
     );
+  });
+
+  it('links item names to Wowhead, and the row beside the link still picks the item', async () => {
+    renderApp(`${PAGE}?item=1`, handlers(TABLES));
+    const name = 'Silken Voodoo Drape, opens Wowhead in a new tab';
+    const links = await screen.findAllByRole('link', { name });
+    // The list row and the editor's title.
+    expect(links).toHaveLength(2);
+    expect(links[0]).toHaveAttribute('href', 'https://www.wowhead.com/item=5001');
+    expect(links[0]!.closest('button')).toBeNull();
+    // No Wowhead id: the name alone.
+    const list = screen.getByRole('navigation', { name: 'Items' });
+    await userEvent.click(within(list).getByRole('tab', { name: 'Neck' }));
+    expect(within(list).getByText('Amulet of the Twin Fangs', { selector: '.item-link' })).toBeInTheDocument();
+    expect(within(list).queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('lists notes on the Notes tab, and an officer clears one after confirming', async () => {
@@ -778,9 +944,9 @@ describe('Loot priority page', () => {
             playerId: 10,
             name: 'Katorrí',
             role: 'dps',
-            recent: 9,
-            trend: 8,
-            best: 9.5,
+            recent: 90,
+            trend: 80,
+            best: 95,
             noData: false,
             usedTrend: false
           },
@@ -799,9 +965,9 @@ describe('Loot priority page', () => {
             playerId: 12,
             name: 'Angryamazon',
             role: 'dps',
-            recent: 6,
-            trend: 6,
-            best: 7,
+            recent: 60,
+            trend: 60,
+            best: 70,
             noData: false,
             usedTrend: true
           }
@@ -810,7 +976,7 @@ describe('Loot priority page', () => {
     }));
     const tables = {
       ...TABLES,
-      scoring: [{ player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 }]
+      scoring: [{ player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 }]
     };
     const user = userEvent.setup();
     const { client } = renderApp(`${PAGE}?tab=scoring`, handlers(tables, 'officer', { invoke }));
@@ -854,19 +1020,19 @@ describe('Loot priority page', () => {
           team_id: 1,
           player_id: 10,
           season: 'MID2',
-          recent_score: 9,
-          trend_score: 8,
-          best_score: 9.5,
-          performance_score: 9
+          recent_score: 90,
+          trend_score: 80,
+          best_score: 95,
+          performance_score: 90
         },
         {
           team_id: 1,
           player_id: 12,
           season: 'MID2',
-          recent_score: 7.25,
-          trend_score: 6,
-          best_score: 7,
-          performance_score: 7.25
+          recent_score: 72.5,
+          trend_score: 60,
+          best_score: 70,
+          performance_score: 72.5
         }
       ],
       filters: []
@@ -880,7 +1046,7 @@ describe('Loot priority page', () => {
   it('shows a guild officer the saved scores with nothing to change', async () => {
     const tables = {
       ...TABLES,
-      scoring: [{ player_id: 10, recent_score: 8.2, trend_score: 7.9, best_score: 9.1, performance_score: 8.41 }]
+      scoring: [{ player_id: 10, recent_score: 82, trend_score: 79, best_score: 91, performance_score: 84.1 }]
     };
     renderApp(`${PAGE}?tab=scoring`, handlers(tables, 'guild'));
     expect(await screen.findByRole('table', { name: 'Performance scores, out of 100' })).toHaveTextContent('84.1');
@@ -898,7 +1064,12 @@ describe('Loot priority page', () => {
     const { client, router } = renderApp(PAGE, handlers(TABLES));
     await userEvent.click(await screen.findByRole('link', { name: 'Unmanaged, 3' }));
     expect(screen.getByText('3 items have no order saved on one track or both.')).toBeInTheDocument();
-    expect(screen.getByText('No order on either track')).toBeInTheDocument();
+    // By slot (Neck opens first here), or by boss then slot.
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Neck', 'Back', 'Finger']);
+    await userEvent.selectOptions(screen.getByLabelText('Boss'), 'The Twin Fangs');
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Neck']);
+    await userEvent.selectOptions(screen.getByLabelText('Boss'), '');
+    expect(screen.getByRole('tab', { name: 'Neck' })).toHaveAttribute('aria-selected', 'true');
     await userEvent.click(screen.getByRole('button', { name: 'Set Mythic for Amulet of the Twin Fangs' }));
     expect(await screen.findByRole('heading', { name: 'Amulet of the Twin Fangs' })).toBeInTheDocument();
     expect(client.rpcs).toContainEqual([
@@ -915,5 +1086,153 @@ describe('Loot priority page', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Add Katorrí' }));
     expect(screen.getByText('Added Katorrí at position 1.')).toBeInTheDocument();
     expect(screen.getByRole('list', { name: 'Amulet of the Twin Fangs, Mythic order' })).toHaveTextContent('Katorrí');
+  });
+});
+
+// #1443 part 2: each raider's sim gain on the Priority page, and who is missing one.
+describe('sims on the Priority page', () => {
+  const result = (id: number, wow: number, pct: number) => ({
+    id,
+    sim_id: 0,
+    wow_item_id: wow,
+    item_name: null,
+    slot: null,
+    item_level: 334,
+    pct_gain: pct,
+    dps_gain: null,
+    encounter_id: null,
+    catalyst_from: null
+  });
+  const fresh = new Date().toISOString();
+  // Katorrí's Heroic sim is current; Bbldrizzy's is old; Amazon has none for
+  // her roster spec. Katorrí's Affliction and Amazon's Beast Mastery sims are
+  // off specs (#1916): shown greyed, never counted.
+  const SIMS = [
+    {
+      id: 1,
+      player_id: 10,
+      difficulty: 'heroic',
+      classes_specs: { spec: 'Demonology', class: 'Warlock' },
+      simmed_at: fresh
+    },
+    {
+      id: 2,
+      player_id: 11,
+      difficulty: 'heroic',
+      classes_specs: { spec: 'Restoration', class: 'Druid' },
+      simmed_at: '2026-01-01T00:00:00Z'
+    },
+    {
+      id: 3,
+      player_id: 10,
+      difficulty: 'heroic',
+      classes_specs: { spec: 'Affliction', class: 'Warlock' },
+      simmed_at: fresh
+    },
+    {
+      id: 4,
+      player_id: 12,
+      difficulty: 'heroic',
+      classes_specs: { spec: 'Beast Mastery', class: 'Hunter' },
+      simmed_at: fresh
+    }
+  ];
+  const RESULTS = [
+    { ...result(1, 9001, 2.5), sim_id: 1 },
+    { ...result(2, 9003, 4.2), sim_id: 1 },
+    { ...result(3, 9001, 1), sim_id: 2 },
+    { ...result(4, 9003, 6), sim_id: 2 },
+    { ...result(5, 9001, 7), sim_id: 3 },
+    { ...result(6, 9001, 9), sim_id: 4 }
+  ];
+  const WITH_SIMS = {
+    ...TABLES,
+    items: TABLES.items.map((i) => ({ ...i, wow_item_id: 9000 + i.id })),
+    // Bbldrizzy marked the amulet BiS too, so the pool has two to sort.
+    item_preferences: [...DATA.prefs, { player_id: 11, item_id: 3, status: 'bis' }],
+    character_sims: SIMS,
+    character_sim_results: RESULTS
+  };
+
+  it('shows each ranked raider’s gain beside their mark, greyed when old', async () => {
+    renderApp(`${PAGE}?item=1`, handlers(WITH_SIMS, 'guild'));
+    const ranks = await screen.findByRole('list', { name: 'Silken Voodoo Drape, Heroic order' });
+    await waitFor(() => expect(within(ranks).getAllByRole('listitem')[0]).toHaveTextContent('+2.50%'));
+    const rows = within(ranks).getAllByRole('listitem');
+    // Each gain leads with its spec's icon, the roster spec's first (#1916).
+    expect(rows[0]).toHaveTextContent('+2.50%+7.00%');
+    expect(
+      within(rows[0]!)
+        .getAllByRole('img')
+        .map((i) => i.getAttribute('alt'))
+    ).toEqual(['Demonology', 'Affliction']);
+    expect(rows[1]).toHaveTextContent('+1.00% (sim out of date)');
+    expect(rows[2]).toHaveTextContent('No sim');
+  });
+
+  it('sorts the unranked pool BiS first, biggest current gain first, an old sim last', async () => {
+    renderApp(`${PAGE}?item=3`, handlers(WITH_SIMS));
+    const pool = await screen.findByRole('heading', { name: 'Marked, not ranked' });
+    const list = pool.closest('section')!.querySelector('.priority-pool')!;
+    // Bbldrizzy's +6.00% is old, so Katorrí's current +4.20% goes first.
+    await waitFor(() =>
+      expect([...list.querySelectorAll('.priority-rank-name')].map((n) => n.textContent)).toEqual([
+        'Katorrí',
+        'Bbldrizzy'
+      ])
+    );
+    expect(list).toHaveTextContent('+4.20%');
+  });
+
+  it('counts and lists the raiders missing an up-to-date sim on the Missing sims tab', async () => {
+    renderApp(`${PAGE}?tab=sims`, handlers(WITH_SIMS));
+    expect(await screen.findByRole('link', { name: 'Missing sims, 2' })).toBeInTheDocument();
+    const card = screen.getByRole('heading', { name: 'Missing Heroic sims' }).closest('section')!;
+    expect(card).toHaveTextContent(/Bbldrizzy\s*Out of date, simmed \d+ days ago/);
+    expect(card).toHaveTextContent('AmazonNo Heroic sim');
+    expect(card).not.toHaveTextContent('Katorrí');
+  });
+
+  // #1888 part 2: with "Need one per difficulty" off, Katorrí's up-to-date
+  // Heroic sim is enough on the Mythic track too; with it on, she needs one.
+  it('counts any one difficulty’s sim when the team doesn’t need one per difficulty', async () => {
+    renderApp(`${PAGE}?tab=sims&track=mythic`, handlers(WITH_SIMS));
+    const each = (await screen.findByRole('heading', { name: 'Missing Mythic sims' })).closest('section')!;
+    await waitFor(() => expect(each).toHaveTextContent('KatorríNo Mythic sim'));
+    cleanup();
+    const anyOne = {
+      ...WITH_SIMS,
+      team_settings: { ...WITH_SIMS.team_settings, config: { simNeedEach: false } }
+    };
+    renderApp(`${PAGE}?tab=sims&track=mythic`, handlers(anyOne));
+    const card = (await screen.findByRole('heading', { name: 'Missing Mythic sims' })).closest('section')!;
+    await waitFor(() => expect(card).toHaveTextContent('AmazonNo Mythic sim'));
+    expect(card).not.toHaveTextContent('Katorrí');
+  });
+
+  it('gives a tier token the gain of the piece it becomes for the raider’s class', () => {
+    const data = {
+      ...DATA,
+      tierPieces: [
+        { class: 'Warlock', token_item_id: 50, resolved_item_id: 6, resolved: { wow_item_id: 5006, slot: 'Shoulder' } }
+      ]
+    };
+    const gainOf = simLookup(
+      [
+        {
+          player_id: 10,
+          difficulty: 'heroic',
+          spec: 'Demonology',
+          className: 'Warlock',
+          simmed_at: fresh,
+          character_sim_results: [result(1, 5006, 3.3)]
+        }
+      ],
+      DEFAULT_SIM_SETTINGS,
+      data,
+      CATALOG,
+      PLAYERS
+    );
+    expect(gainOf(10, 50, 'Hero')).toMatchObject({ pct: 3.3 });
   });
 });

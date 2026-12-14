@@ -7,6 +7,7 @@ import {
   BLIZZARD_DOWN,
   type CharactersDb,
   EXPIRED,
+  type ForeverRow,
   NOT_CONNECTED,
   NOT_YOURS,
   type RosterLink,
@@ -15,7 +16,7 @@ import {
 } from '../../../supabase/functions/battlenet-characters/handler.ts';
 import { VERSION } from '../../../supabase/functions/battlenet-characters/version.ts';
 import { recordingFetch } from '../_support/fetch.ts';
-import { PROFILE } from './characters.test.ts';
+import { FOREVER_PROFILE, PROFILE } from './characters.test.ts';
 
 const URL = 'http://edge.test/functions/v1/battlenet-characters';
 const AUTH = 'Bearer caller-jwt';
@@ -30,6 +31,7 @@ type State = {
   personId?: number | null;
   roster?: RosterLink[];
   saved?: number[];
+  savedForever?: ForeverRow[];
 };
 
 type Call = { method: string; args: unknown[] };
@@ -37,6 +39,7 @@ type Call = { method: string; args: unknown[] };
 function fakeDb(state: State = {}): CharactersDb & { calls: Call[] } {
   const calls: Call[] = [];
   let saved = state.saved ?? [];
+  let savedForever = state.savedForever ?? [];
   const record = (method: string, ...args: unknown[]) => calls.push({ method, args });
   return {
     calls,
@@ -58,12 +61,17 @@ function fakeDb(state: State = {}): CharactersDb & { calls: Call[] } {
     },
     saveCharacters(personId, characters) {
       record('saveCharacters', personId, characters);
-      saved = characters.map((c) => c.blizzard_id);
+      saved = characters.filter((c) => !('game' in c)).map((c) => c.blizzard_id);
+      savedForever = characters.filter((c): c is ForeverRow => 'game' in c && c.game === 'forever');
       return Promise.resolve();
     },
     savedBlizzardIds(personId) {
       record('savedBlizzardIds', personId);
       return Promise.resolve(saved);
+    },
+    savedForever(personId) {
+      record('savedForever', personId);
+      return Promise.resolve(savedForever);
     }
   };
 }
@@ -215,6 +223,56 @@ Deno.test("saves only picked ids that are on the raider's own max-level list", a
   );
 });
 
+Deno.test(
+  'a save keeps the raider’s own roster characters too, so the signup can offer their main (#1620)',
+  async () => {
+    const roster: RosterLink[] = [{ player_id: 5, team_id: 1, name_realm: 'Grihz-Illidan', outcome: 'already_yours' }];
+    const ids = async (save: number[]) => {
+      const r = await run({ token: TOKEN, save }, { roster });
+      const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+      return (saveCall.args[1] as Array<{ blizzard_id: number }>).map((c) => c.blizzard_id).sort();
+    };
+    assertEquals(await ids([201]), [101, 201]);
+    // 101 named in the body as well: still saved once.
+    assertEquals(await ids([201, 101]), [101, 201]);
+  }
+);
+
+Deno.test('a save leaves out roster characters that are not the raider’s own (#1620)', async () => {
+  for (const outcome of ['claimed_by_someone_else', 'needs_discord', 'membership_ended'] as const) {
+    const roster: RosterLink[] = [{ player_id: 5, team_id: 1, name_realm: 'Grihz-Illidan', outcome }];
+    const r = await run({ token: TOKEN, save: [] }, { roster });
+    const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+    assertEquals((saveCall.args[1] as unknown[]).length, 0, outcome);
+  }
+});
+
+Deno.test(
+  'a save keeps a roster character that is the raider’s on one team, whatever another team says (#1620)',
+  async () => {
+    const roster: RosterLink[] = [
+      { player_id: 5, team_id: 1, name_realm: 'Grihz-Illidan', outcome: 'already_yours' },
+      { player_id: 9, team_id: 2, name_realm: 'Grihz-Illidan', outcome: 'claimed_by_someone_else' }
+    ];
+    const r = await run({ token: TOKEN, save: [] }, { roster });
+    const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+    assertEquals(
+      (saveCall.args[1] as Array<{ blizzard_id: number }>).map((c) => c.blizzard_id),
+      [101]
+    );
+  }
+);
+
+Deno.test('a save with no alts picked still keeps a linked roster character (#1620)', async () => {
+  const roster: RosterLink[] = [{ player_id: 5, team_id: 1, name_realm: 'Grihz-Illidan', outcome: 'linked' }];
+  const r = await run({ token: TOKEN, save: [] }, { roster });
+  const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+  assertEquals(
+    (saveCall.args[1] as Array<{ blizzard_id: number }>).map((c) => c.blizzard_id),
+    [101]
+  );
+});
+
 Deno.test('a save that matches nothing Blizzard returned refuses instead of clearing the set (#1319)', async () => {
   // Blizzard answers 404 for a login with no WoW characters, so a hiccup
   // mid-save reads as "this account holds nothing". Saving that would delete
@@ -254,6 +312,91 @@ Deno.test('allLevels widens the pool to every character, but only fetches detail
   assertEquals(r.fetches.length, 4);
 });
 
+Deno.test(
+  'a picked character below max level is read in full before it is saved, so it keeps its spec (#1724)',
+  async () => {
+    const r = await run({ token: TOKEN, allLevels: true, save: [102] }, {}, [
+      ...happyQueue(),
+      jsonOk({ active_spec: { name: 'Blood' }, equipped_item_level: 300 })
+    ]);
+    assertEquals(r.status, 200);
+    // One more call than the list alone: the picked level-12 character's summary.
+    assertEquals(r.fetches.length, 5);
+    const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+    assertEquals(
+      (saveCall.args[1] as Array<{ blizzard_id: number; spec_name: string | null }>).map((c) => [
+        c.blizzard_id,
+        c.spec_name
+      ]),
+      [[102, 'Blood']]
+    );
+  }
+);
+
+Deno.test(
+  'the raider’s own roster character below max level, kept by a save, is read in full too (CodeRabbit on #1759)',
+  async () => {
+    const roster: RosterLink[] = [{ player_id: 6, team_id: 1, name_realm: 'Lowbie-Area 52', outcome: 'linked' }];
+    const r = await run({ token: TOKEN, allLevels: true, save: [101] }, { roster }, [
+      ...happyQueue(),
+      jsonOk({ active_spec: { name: 'Frost' }, equipped_item_level: 300 })
+    ]);
+    assertEquals(r.fetches.length, 5);
+    const saveCall = r.db.calls.find((c) => c.method === 'saveCharacters')!;
+    const lowbie = (saveCall.args[1] as Array<{ blizzard_id: number; spec_name: string | null }>).find(
+      (c) => c.blizzard_id === 102
+    );
+    assertEquals(lowbie?.spec_name, 'Frost');
+  }
+);
+
+Deno.test('a picked character whose full read fails is still saved, as listed', async () => {
+  const db = fakeDb();
+  let n = 0;
+  const queue = happyQueue();
+  const fetch = ((_input: string | URL | Request) => {
+    n++;
+    if (n === 5) return Promise.reject(new Error('timed out'));
+    return Promise.resolve(queue.shift()!);
+  }) as typeof globalThis.fetch;
+  const res = await handle(post({ token: TOKEN, allLevels: true, save: [102] }), { fetch, db });
+  assertEquals(res.status, 200);
+  const saveCall = db.calls.find((c) => c.method === 'saveCharacters')!;
+  assertEquals(
+    (saveCall.args[1] as Array<{ blizzard_id: number; spec_name: string | null }>).map((c) => [
+      c.blizzard_id,
+      c.spec_name
+    ]),
+    [[102, null]]
+  );
+});
+
+Deno.test(
+  'the full read of a kept character has a deadline, so a stalled Blizzard cannot hold up the save',
+  async () => {
+    const db = fakeDb();
+    const queue = happyQueue();
+    let n = 0;
+    let signal: AbortSignal | null | undefined;
+    const fetch = ((_input: string | URL | Request, init?: RequestInit) => {
+      n++;
+      if (n === 5) {
+        signal = init?.signal;
+        return Promise.reject(new DOMException('timed out', 'TimeoutError'));
+      }
+      return Promise.resolve(queue.shift()!);
+    }) as typeof globalThis.fetch;
+    const res = await handle(post({ token: TOKEN, allLevels: true, save: [102] }), { fetch, db });
+    assertEquals(res.status, 200);
+    assertEquals(signal instanceof AbortSignal, true);
+  }
+);
+
+Deno.test('a character listed but not picked is never read in full', async () => {
+  const r = await run({ token: TOKEN, allLevels: true, save: [101] });
+  assertEquals(r.fetches.length, 4);
+});
+
 Deno.test('without allLevels the pool stays at max level only, same as before #1162', async () => {
   const r = await run({ token: TOKEN });
   assertEquals(
@@ -273,4 +416,119 @@ Deno.test('answers the preflight and refuses other methods', async () => {
   assertEquals(options.status, 200);
   const get = await handle(new Request(URL, { method: 'GET' }), { fetch: recordingFetch().fetch, db });
   assertEquals(get.status, 405);
+});
+
+// WoW: Forever (#2000). The Forever list comes right after the retail one.
+const LOTHIAN: ForeverRow = {
+  game: 'forever',
+  blizzard_id: 101,
+  name: 'Katorri',
+  surname: 'Lothian',
+  ruleset: 'Normal',
+  class_name: 'Warlock',
+  level: 1,
+  spec_name: null,
+  item_level: null
+};
+const foreverQueue = (forever: Response) => {
+  const q = happyQueue();
+  q.splice(2, 0, forever);
+  return q;
+};
+type Listed = { game: string; blizzard_id: number; surname?: string; saved: boolean; roster: unknown };
+const listed = (r: { body: { characters: Listed[] } }) =>
+  r.body.characters.map((c) => [c.game, c.blizzard_id, c.surname ?? null, c.saved, c.roster]);
+const savedRows = (r: { db: { calls: Call[] } }) =>
+  (r.db.calls.find((c) => c.method === 'saveCharacters')!.args[1] as Array<{ game?: string; blizzard_id: number }>).map(
+    (c) => `${c.game ?? 'retail'}:${c.blizzard_id}`
+  );
+
+Deno.test('forever lists Forever characters at every level after the retail ones, never on a roster', async () => {
+  const r = await run(
+    { token: TOKEN, forever: true },
+    { savedForever: [LOTHIAN] },
+    foreverQueue(jsonOk(FOREVER_PROFILE))
+  );
+  assertEquals(r.status, 200);
+  assertEquals(r.fetches[2]!.url, API_BASE + '/profile/user/wow?namespace=profile-forever-us&locale=en_US');
+  // 101 is both a retail and a Forever id: two characters, each saved or not in its own game.
+  assertEquals(listed(r), [
+    ['retail', 201, null, false, null],
+    ['retail', 101, null, false, null],
+    ['forever', 301, 'Vale', false, null],
+    ['forever', 101, 'Lothian', true, null]
+  ]);
+  // Forever characters are never linked to a roster: that is retail names only.
+  const linkCall = r.db.calls.find((c) => c.method === 'linkRosterCharacters')!;
+  assertEquals((linkCall.args[1] as unknown[]).length, 3);
+});
+
+Deno.test('without forever, no Forever read and none listed', async () => {
+  const r = await run({ token: TOKEN });
+  assertEquals(r.fetches.length, 4);
+  assertEquals(
+    r.body.characters.map((c: Listed) => c.game),
+    ['retail', 'retail']
+  );
+});
+
+Deno.test('saveForever saves the picked Forever characters next to the retail ones, same id or not', async () => {
+  const r = await run(
+    { token: TOKEN, forever: true, save: [101], saveForever: [101, 999] },
+    {},
+    foreverQueue(jsonOk(FOREVER_PROFILE))
+  );
+  assertEquals(r.status, 200);
+  assertEquals(savedRows(r), ['retail:101', 'forever:101']);
+  const lothian = (r.db.calls.find((c) => c.method === 'saveCharacters')!.args[1] as ForeverRow[])[1];
+  assertEquals(lothian, LOTHIAN);
+  assertEquals(
+    listed(r).map((c) => c[3]),
+    [false, true, false, true]
+  );
+});
+
+Deno.test('a save that did not read the Forever list keeps the saved Forever characters', async () => {
+  // Not asked (the signup and join pages), and asked but Blizzard failing or answering 404.
+  const cases: Array<[unknown, Response[]]> = [
+    [{ token: TOKEN, save: [201] }, happyQueue()],
+    [{ token: TOKEN, forever: true, save: [201] }, foreverQueue(status(500))],
+    [{ token: TOKEN, forever: true, save: [201] }, foreverQueue(status(404))]
+  ];
+  for (const [body, queue] of cases) {
+    const r = await run(body, { savedForever: [LOTHIAN] }, queue);
+    assertEquals(r.status, 200);
+    assertEquals(savedRows(r), ['retail:201', 'forever:101']);
+  }
+});
+
+Deno.test('Forever picks that match nothing Blizzard listed refuse instead of clearing the set', async () => {
+  const r = await run(
+    { token: TOKEN, forever: true, save: [201], saveForever: [777] },
+    { savedForever: [LOTHIAN] },
+    foreverQueue(jsonOk(FOREVER_PROFILE))
+  );
+  assertEquals([r.status, r.body.error], [502, BLIZZARD_DOWN]);
+  // Clearing them on purpose: no Forever ids at all.
+  const cleared = await run(
+    { token: TOKEN, forever: true, save: [201], saveForever: [] },
+    { savedForever: [LOTHIAN] },
+    foreverQueue(jsonOk(FOREVER_PROFILE))
+  );
+  assertEquals(savedRows(cleared), ['retail:201']);
+});
+
+Deno.test('Forever picks with no Forever list read now refuse, so the change is not dropped quietly', async () => {
+  for (const forever of [status(500), status(404)]) {
+    const r = await run(
+      { token: TOKEN, forever: true, save: [201], saveForever: [101] },
+      { savedForever: [LOTHIAN] },
+      foreverQueue(forever)
+    );
+    assertEquals([r.status, r.body.error], [502, BLIZZARD_DOWN]);
+    assertEquals(
+      r.db.calls.some((c) => c.method === 'saveCharacters'),
+      false
+    );
+  }
 });

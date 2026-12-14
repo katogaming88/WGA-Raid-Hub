@@ -4,7 +4,7 @@
 // site's Season Settings tab. Kept apart from the pages so the rules are
 // tested without rendering.
 
-import { ATTENDANCE_WEIGHTS } from '../profile/profile';
+import { DEFAULT_SHARES, shareFor, type AttendanceShares } from '../profile/profile';
 import type { FullAttendanceRow } from '../attendance/attendance';
 import type { PlayerRow } from '../roster/roster';
 import type { HistoryRosterRow } from '../history/history';
@@ -180,7 +180,7 @@ export function seasonPerfFetchedText(count: number): string {
     : 'Not fetched yet -- do this before generating Heroic priority.';
 }
 
-export type SeasonRow = { code: string; display_name: string; starts_at: string; ends_at: string | null };
+export type SeasonRow = { code: string; display_name: string; starts_at: string | null; ends_at: string | null };
 
 // closableSeasonCodes(): tiers that started before the current one and are
 // not already in seasonHistory, oldest first.
@@ -189,10 +189,12 @@ export function closableSeasonCodes(
   seasons: SeasonRow[],
   closedCodes: readonly string[]
 ): string[] {
-  if (!current) return [];
+  const currentStart = current?.starts_at;
+  if (!currentStart) return [];
   const closed = new Set(closedCodes);
   return seasons
-    .filter((s) => s.starts_at < current.starts_at && !closed.has(s.code))
+    .filter((s): s is SeasonRow & { starts_at: string } => s.starts_at !== null && s.starts_at < currentStart)
+    .filter((s) => !closed.has(s.code))
     .sort((a, b) => (a.starts_at < b.starts_at ? -1 : 1))
     .map((s) => s.code);
 }
@@ -223,7 +225,8 @@ export type RosterSnapshotRow = {
 export function rosterSnapshot(
   players: PlayerRow[],
   rows: FullAttendanceRow[],
-  window: { start: string | null; end: string | null }
+  window: { start: string | null; end: string | null },
+  shares: AttendanceShares = DEFAULT_SHARES
 ): RosterSnapshotRow[] {
   const byPlayer = new Map<number, FullAttendanceRow[]>();
   for (const r of rows) {
@@ -244,7 +247,7 @@ export function rosterSnapshot(
     const attendance = eligible.length
       ? `${(
           Math.round(
-            (eligible.reduce((sum, r) => sum + (ATTENDANCE_WEIGHTS[r.status!] ?? 0), 0) / eligible.length) * 1000
+            (eligible.reduce((sum, r) => sum + shareFor(shares, r.status!, r.raid_date), 0) / eligible.length) * 1000
           ) / 10
         ).toFixed(1)}%`
       : '';
@@ -277,4 +280,41 @@ export const LOOT_SYSTEMS: { id: LootSystem | 'sims'; name: string; description:
 
 export function asLootSystem(value: unknown): LootSystem {
   return value === 'council' || value === 'wishlist' ? value : 'priority';
+}
+
+// -- Roster audit rules (#1638) ---------------------------------------------
+
+// How strict the audit's enchant and gem check is, and the optional weekly
+// vault minimum, saved as team_settings.config.enchantCheck and .vaultRule by
+// set_team_audit_rules(). A team that never saved is Lenient with no rule.
+export type EnchantCheck = 'strict' | 'lenient' | 'casual';
+export type VaultRule = { raid: number; dungeon: number; world: number };
+
+export const ENCHANT_CHECKS: { id: EnchantCheck; name: string; description: string }[] = [
+  { id: 'strict', name: 'Strict', description: 'Every enchant and gem must be the highest rank.' },
+  {
+    id: 'lenient',
+    name: 'Lenient',
+    description:
+      'Highest rank on enchants and gems that give primary or secondary stats; Leech, Avoidance, Speed and the like can be any rank.'
+  },
+  { id: 'casual', name: 'Casual', description: 'Any rank is fine.' }
+];
+
+export const VAULT_ROWS: { id: keyof VaultRule; name: string }[] = [
+  { id: 'raid', name: 'Raid' },
+  { id: 'dungeon', name: 'Dungeons' },
+  { id: 'world', name: 'World' }
+];
+
+export function asEnchantCheck(value: unknown): EnchantCheck {
+  return value === 'strict' || value === 'casual' ? value : 'lenient';
+}
+
+export function asVaultRule(value: unknown): VaultRule | null {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Partial<Record<keyof VaultRule, unknown>>;
+  const slots = (n: unknown) => (typeof n === 'number' && n >= 0 && n <= 3 ? Math.floor(n) : 0);
+  const rule = { raid: slots(v.raid), dungeon: slots(v.dungeon), world: slots(v.world) };
+  return rule.raid || rule.dungeon || rule.world ? rule : null;
 }

@@ -2,12 +2,14 @@ import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
-import { fakeSession, seededHandlers, type Read } from '../test/fakeSupabase';
+import { asMember, fakeSession, seededHandlers, type Read } from '../test/fakeSupabase';
 import { existsSync, readdirSync } from 'node:fs';
 import { SPEC_ICON_KEYS, specIcon } from './specIcons';
 import {
   equippedItemLevel,
   nameOnlyRows,
+  newestSignupSeasons,
+  noSpecRows,
   officerStats,
   summarize,
   summaryLine,
@@ -24,7 +26,6 @@ const player = (id: number, nameRealm: string, klass: string, spec: string, role
     nickname: null,
     is_trial: false,
     is_bench: false,
-    is_rotator: false,
     tier_pieces_equipped: null,
     classes_specs: role === null ? null : { class: klass, spec, role },
     ...over
@@ -51,6 +52,18 @@ const SIXTEEN = [
   'MAIN_HAND',
   'OFF_HAND'
 ];
+
+// The Sign up button offers the first of these.
+describe('newestSignupSeasons', () => {
+  it('puts an undated next season ahead of the running one (#1714)', () => {
+    const rows = [
+      { season_code: 'MID3', seasons: { starts_at: null, display_name: 'Midnight Season 3' } },
+      { season_code: 'MID2', seasons: { starts_at: '2026-08-11', display_name: 'Midnight Season 2' } }
+    ];
+    expect(newestSignupSeasons(rows).map((s) => s.code)).toEqual(['MID3', 'MID2']);
+    expect(newestSignupSeasons([...rows].reverse()).map((s) => s.code)).toEqual(['MID3', 'MID2']);
+  });
+});
 
 describe('equippedItemLevel', () => {
   it('averages the sixteen gear slots and ignores the shirt and tabard', () => {
@@ -96,12 +109,12 @@ describe('toRoster', () => {
     ]);
   });
 
-  it('carries trial, bench and rotator as tags', () => {
+  it('carries trial and bench as tags', () => {
     const [group] = toRoster(
-      [player(1, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { is_trial: true, is_rotator: true })],
+      [player(1, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { is_trial: true, is_bench: true })],
       []
     );
-    expect(group!.raiders[0]!.statuses).toEqual(['Trial', 'Rotator']);
+    expect(group!.raiders[0]!.statuses).toEqual(['Trial', 'Bench']);
   });
 });
 
@@ -132,6 +145,20 @@ describe('nameOnlyRows', () => {
   it('leaves out a membership with a character on the roster, with or without a role', () => {
     const noRole = [player(8, 'Nospec-Illidan', '', '', null, { team_member_id: 21 })];
     expect(nameOnlyRows(names, [...rostered, ...noRole], new Set([21, 24])).map((n) => n.label)).toEqual([]);
+  });
+});
+
+describe('noSpecRows', () => {
+  it('lists a character with no spec under its claimed Member, instead of hiding both (#1724)', () => {
+    const players = [
+      player(8, 'Katorri-Stormrage', '', '', null, { team_member_id: 21 }),
+      player(9, 'Brannoc-Illidan', 'Paladin', 'Holy', 'Heal', { team_member_id: 24 }),
+      player(7, 'Aeglos-Argent Dawn', '', '', null)
+    ];
+    expect(noSpecRows(players, [{ id: 1, label: 'Katorri', team_member_id: 21, role: null }])).toEqual([
+      { playerId: 7, name: 'Aeglos', character: 'Aeglos', teamMemberId: null, nameId: null },
+      { playerId: 8, name: 'Katorri', character: 'Katorri', teamMemberId: 21, nameId: 1 }
+    ]);
   });
 });
 
@@ -180,16 +207,18 @@ const SEASON_ROWS = [
 ];
 
 function rosterHandlers(tables: Record<string, unknown>) {
-  return seededHandlers({
-    from(read: Read) {
-      const seeded = seededHandlers();
-      if (read.table in tables) {
-        const value = tables[read.table];
-        return typeof value === 'function' ? (value as (r: Read) => unknown)(read) : { data: value };
+  return asMember(
+    seededHandlers({
+      from(read: Read) {
+        const seeded = seededHandlers();
+        if (read.table in tables) {
+          const value = tables[read.table];
+          return typeof value === 'function' ? (value as (r: Read) => unknown)(read) : { data: value };
+        }
+        return seeded.from!(read);
       }
-      return seeded.from!(read);
-    }
-  } as never);
+    } as never)
+  );
 }
 
 describe('Roster page', () => {
@@ -219,6 +248,38 @@ describe('Roster page', () => {
     expect(dodgey).toHaveTextContent('Not synced');
     expect(screen.getByText('2 raiders, 1 on trial')).toBeInTheDocument();
     expect(screen.queryByRole('tablist')).not.toBeInTheDocument();
+  });
+
+  it('shows a character with no spec as "No spec yet", and lets its raider pick the spec once (#1724)', async () => {
+    const calls: [string, Record<string, unknown>][] = [];
+    const handlers = rosterHandlers({
+      players: [
+        player(900, 'Member-Illidan', '', '', null, { team_member_id: 900 }),
+        player(2, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee')
+      ],
+      player_equipped_gear: [],
+      incoming_roster: [],
+      classes_specs: [
+        { id: 11, class: 'Death Knight', spec: 'Blood', role: 'Tank' },
+        { id: 12, class: 'Death Knight', spec: 'Frost', role: 'Melee' }
+      ]
+    });
+    const rpc = handlers.rpc!;
+    handlers.rpc = (name, args) => {
+      calls.push([name, args]);
+      return name === 'set_own_missing_spec' ? { data: null } : rpc(name, args);
+    };
+    renderApp('/g/wga/t/phoenix/roster', handlers);
+    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const row = within(table).getByRole('rowheader', { name: 'Member' }).closest('tr')!;
+    expect(row).toHaveTextContent('No spec yet');
+    const picker = await within(row).findByRole('combobox', { name: 'Pick Member’s spec' });
+    await within(picker).findByRole('option', { name: 'Blood Death Knight' });
+    await userEvent.selectOptions(picker, '11');
+    expect(calls.find(([name]) => name === 'set_own_missing_spec')?.[1]).toEqual({
+      p_player_id: 900,
+      p_class_spec_id: 11
+    });
   });
 
   it('filters to one role', async () => {
@@ -263,8 +324,8 @@ describe('Roster page', () => {
     const next = screen.getByRole('tab', { name: 'Midnight Season 3 Projected Roster' });
     expect(next).toHaveAttribute('aria-selected', 'true');
     expect(next).toHaveFocus();
-    expect(screen.getByRole('heading', { name: '1 Pending Raider' })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: 'Next season’s projected roster' })).toHaveTextContent('Gloamwing');
+    expect(screen.getByRole('heading', { name: '1 signed up' })).toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Projected roster' })).toHaveTextContent('Gloamwing');
   });
 
   it('names the projected tab by the season name on file, whatever its code (#1388)', async () => {
@@ -464,14 +525,14 @@ describe('Roster page, officer columns', () => {
 
 // One box for everything waiting on an officer (#1360 part 2).
 describe('Roster page, Needs a look', () => {
-  const handlers = (role: string, trial: boolean) => {
+  const handlers = (role: string, trial: boolean, swaps: unknown[] = []) => {
     const base = rosterHandlers({
       players: [
         player(1, 'Torbjorn-Illidan', 'Death Knight', 'Frost', 'Melee', { join_date: '2026-08-10', is_trial: trial })
       ],
       seasons: SEASON_ROWS,
       team_settings: { trialWeeks: 4, trialAttend: 75 },
-      main_swap_requests: [],
+      main_swap_requests: swaps,
       attendance: [{ player_id: 1, raid_date: '2026-08-12', status: 'Present', report_excluded: false }],
       rclc_loot: []
     });
@@ -509,6 +570,36 @@ describe('Roster page, Needs a look', () => {
     renderApp('/g/wga/t/phoenix/roster', handlers('officer', false));
     await screen.findByRole('columnheader', { name: 'Attendance' });
     expect(screen.queryByRole('region', { name: /Needs a look/ })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Roster' })).toBeInTheDocument();
+  });
+
+  // #1908: a raider asking to raid on another character puts a count on Roster.
+  const SWAP = {
+    id: 1,
+    team_id: 1,
+    person_id: 7,
+    from_player_id: 1,
+    character_id: 9,
+    name_realm: 'Grihzy-Illidan',
+    class_spec_id: 1,
+    note: null,
+    status: 'pending',
+    requested_at: '2026-09-14T18:00:00Z',
+    officer_note: null,
+    from_player: { name_realm: 'Torbjorn-Illidan' },
+    classes_specs: { class: 'Evoker', spec: 'Preservation', role: 'Heal' }
+  };
+
+  it('counts main swap requests waiting on the Roster menu item for an officer', async () => {
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', false, [SWAP]));
+    expect(await screen.findByRole('link', { name: 'Roster, 1 waiting' })).toBeInTheDocument();
+  });
+
+  it('shows a raider no count, and does not read the requests', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('raider', false, [SWAP]));
+    await screen.findByRole('columnheader', { name: 'Item level' });
+    expect(screen.getByRole('link', { name: 'Roster' })).toBeInTheDocument();
+    expect(client.reads.filter((r) => r.table === 'main_swap_requests')).toEqual([]);
   });
 });
 
@@ -580,6 +671,33 @@ describe('Roster page, alts', () => {
     expect(names[grihz + 2]).toContain('Guardian · Area 52');
   });
 
+  it('opens one raider’s alts from "2 alts", and the switch resets it (#2079)', async () => {
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer'));
+    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const count = await within(table).findByRole('button', { name: /2 alts/ });
+    expect(count).toHaveTextContent('2 alts of Grihz');
+    expect(count).toHaveAttribute('aria-expanded', 'false');
+
+    await userEvent.click(count);
+    expect(count).toHaveAttribute('aria-expanded', 'true');
+    expect(within(table).getByRole('rowheader', { name: /Grihzy, alt of Grihz/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide alts' })).toHaveAttribute('aria-pressed', 'true');
+
+    await userEvent.click(count);
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+
+    // Open again, then the switch: Show alts shows everyone, Hide alts hides
+    // everyone, the one opened alone included.
+    await userEvent.click(count);
+    await userEvent.click(screen.getByRole('button', { name: 'Show alts' }));
+    expect(within(table).getByRole('rowheader', { name: /Grihzy/ })).toBeInTheDocument();
+    await userEvent.click(within(table).getByRole('button', { name: /2 alts/ }));
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Hide alts' }));
+    expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
+    expect(within(table).getByRole('button', { name: /2 alts/ })).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('shows a raider no alts, no switch, and does not read them', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('raider'));
     const table = await screen.findByRole('table', { name: 'Current roster' });
@@ -593,12 +711,17 @@ describe('Roster page, alts', () => {
 
 // Everyone archived off the team, for officers (#1360 part 3).
 describe('Roster page, Archived', () => {
-  const handlers = (role: string) => {
+  const handlers = (
+    role: string,
+    marks: Record<string, unknown>[] = [],
+    guild: Record<string, unknown>[] = [],
+    guildOfficer = false
+  ) => {
     const base = rosterHandlers({
       players: [
         player(1, 'Torbjorn-Illidan', 'Death Knight', 'Frost', 'Melee'),
         {
-          ...player(2, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { nickname: 'Dodge' }),
+          ...player(2, 'Dodgey-Illidan', 'Monk', 'Windwalker', 'Melee', { nickname: 'Dodge', team_member_id: 7 }),
           archived_at: '2026-09-20T23:30:00Z',
           player_officer_notes: { archived_reason: 'schedule_conflict', archived_reason_detail: 'New job, nights' }
         }
@@ -613,12 +736,16 @@ describe('Roster page, Archived', () => {
           return {
             data: {
               site_admin: false,
-              guild_officer: false,
+              guild_officer: guildOfficer,
               boe_manager: false,
               teams: [{ team_id: 1, team_member_id: 1, role, characters: [] }]
             }
           };
         if (name === 'restore_player') return { data: false };
+        if (name === 'team_welcome_back') return { data: marks };
+        if (name === 'set_welcome_back') return { data: null };
+        if (name === 'guild_welcome_back') return { data: guild };
+        if (name === 'mark_not_welcome_back') return { data: null };
         return base.rpc!(name, args);
       }
     };
@@ -638,10 +765,232 @@ describe('Roster page, Archived', () => {
     expect(client.rpcs).toContainEqual(['restore_player', { p_player_id: 2 }]);
   });
 
+  it('tags someone not welcome back, turns Re-add off, and lets an officer welcome them back (#1500)', async () => {
+    const mark = {
+      team_member_id: 7,
+      welcome_back: false,
+      why_not: 'Left mid-progression',
+      marked_by: 'Katorri',
+      marked_at: '2026-09-20T23:30:00Z',
+      watch_note: null,
+      officer_record: false
+    };
+    const guildRow = {
+      name: 'Grumpus',
+      teams: 'Hellfire Rollers',
+      welcome_back: false,
+      why_not: 'Ninja-looted a BoE',
+      marked_by: 'Katorri',
+      marked_at: '2026-10-01T23:30:00Z',
+      watch_note: null,
+      officer_record: true
+    };
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark], [guildRow]));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    expect(await within(row).findByText('Not welcome back')).toBeInTheDocument();
+    expect(row).toHaveTextContent('Left mid-progression');
+    expect(row).toHaveTextContent('marked by Katorri');
+    expect(within(row).queryByRole('button', { name: /Re-add to roster/ })).not.toBeInTheDocument();
+    // A team officer can't lift it; only a guild Owner or Admin can.
+    expect(within(row).queryByRole('button', { name: /Welcome back/ })).not.toBeInTheDocument();
+    expect(row).toHaveTextContent('A guild Owner or Admin can welcome them back.');
+    // The guild-wide list: someone from another team, never on this one.
+    const across = await screen.findByRole('table', { name: 'Not welcome back across the guild' });
+    const grumpus = within(across)
+      .getByRole('rowheader', { name: /Grumpus/ })
+      .closest('tr')!;
+    expect(grumpus).toHaveTextContent('Hellfire Rollers');
+    expect(grumpus).toHaveTextContent('Ninja-looted a BoE');
+    expect(grumpus).toHaveTextContent('Was an officer when marked');
+  });
+
+  it('lets a guild officer welcome them back, with a watch-closely note (#1500)', async () => {
+    const mark = {
+      team_member_id: 7,
+      welcome_back: false,
+      why_not: 'Left mid-progression',
+      marked_by: 'Katorri',
+      marked_at: '2026-09-20T23:30:00Z',
+      watch_note: null,
+      officer_record: false
+    };
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer', [mark], [], true));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    await within(row).findByText('Not welcome back');
+    await userEvent.click(within(row).getByRole('button', { name: 'Welcome back: Dodge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Welcome Dodge back?' });
+    await userEvent.type(within(dialog).getByLabelText('Watch closely (optional)'), 'Watch attendance');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Welcome back' }));
+    expect(client.rpcs).toContainEqual([
+      'set_welcome_back',
+      { p_team_id: 1, p_team_member_id: 7, p_watch_note: 'Watch attendance' }
+    ]);
+  });
+
+  it('marks someone removed earlier not welcome back (#1500)', async () => {
+    const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer'));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
+    const table = screen.getByRole('table', { name: 'Archived' });
+    const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
+    await userEvent.click(await within(row).findByRole('button', { name: 'Mark not welcome back: Dodge' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Mark Dodge not welcome back?' });
+    const submit = within(dialog).getByRole('button', { name: 'Mark not welcome back' });
+    expect(submit).toBeDisabled();
+    await userEvent.type(within(dialog).getByLabelText('Why not?'), 'Found out they ninja-looted');
+    await userEvent.click(submit);
+    expect(client.rpcs).toContainEqual([
+      'mark_not_welcome_back',
+      { p_team_id: 1, p_team_member_id: 7, p_why_not: 'Found out they ninja-looted' }
+    ]);
+  });
+
   it('shows a raider no Archived tab, and does not read it', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('raider'));
     await screen.findByRole('table', { name: 'Current roster' });
     expect(screen.queryByRole('tab', { name: /Archived/ })).not.toBeInTheDocument();
     expect(client.reads.some((r) => r.filters.some(([op]) => op === 'not.is'))).toBe(false);
+    expect(client.rpcs.some(([name]) => name === 'team_welcome_back' || name === 'guild_welcome_back')).toBe(false);
+  });
+});
+
+// Next season's Projected Roster (#1342): every signup, how it reads against
+// the current roster, and the officer's Trial, backup and Remove.
+describe('Projected Roster', () => {
+  const SIGNUPS = [
+    { signup_id: 1, signup_name_realm: 'Zuggz-Illidan', class: 'Warrior', spec: 'Arms', role: 'Melee' },
+    { signup_id: 2, signup_name_realm: 'Gloamwing-Illidan', class: 'Shaman', spec: 'Elemental', role: 'Ranged' },
+    {
+      signup_id: 3,
+      signup_name_realm: 'Sorrelwind-Illidan',
+      class: 'Druid',
+      spec: 'Restoration',
+      role: 'Heal',
+      swap_from_name_realm: 'Sorrelmoon-Illidan'
+    }
+  ];
+  const OPEN = [
+    { season_code: 'MID3', signups_open: true, seasons: { starts_at: '2099-01-01', display_name: 'Midnight Season 3' } }
+  ];
+  const handlers = (
+    role: string | null,
+    writes: unknown[] = [],
+    extraSignups: object[] = [],
+    extraFlags: object[] = []
+  ) => {
+    const base = rosterHandlers({
+      players: [
+        player(1, 'Zuggz-Illidan', 'Warrior', 'Arms', 'Melee'),
+        player(2, 'Sorrelmoon-Illidan', 'Druid', 'Restoration', 'Heal'),
+        player(4, 'Brambleoak-Illidan', 'Druid', 'Balance', 'Ranged', { is_trial: true })
+      ],
+      incoming_roster: [...SIGNUPS, ...extraSignups],
+      team_seasons: OPEN,
+      season_signups: [
+        { id: 2, is_trial: null, is_backup_tank: false, is_backup_healer: false },
+        { id: 3, is_trial: false, is_backup_tank: false, is_backup_healer: true },
+        ...extraFlags
+      ]
+    });
+    if (role === null) return base;
+    return {
+      ...base,
+      session: fakeSession({ battlenet: 'X#1', discord: { id: 'd', name: 'X' } }),
+      rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'current_discord_id') return { data: 'discord-x' };
+        if (name === 'resolve_person')
+          return {
+            data: {
+              site_admin: false,
+              guild_officer: false,
+              boe_manager: false,
+              teams: [{ team_id: 1, team_member_id: 1, role, characters: [] }]
+            }
+          };
+        return base.rpc!(name, args);
+      },
+      write(w: unknown) {
+        writes.push(w);
+        return { data: [{ id: 1 }] };
+      }
+    };
+  };
+  const openTab = async () =>
+    userEvent.click(await screen.findByRole('tab', { name: 'Midnight Season 3 Projected Roster' }));
+
+  it('marks who is new and who is changing character, for everyone', async () => {
+    renderApp('/g/wga/t/phoenix/roster', handlers(null));
+    await openTab();
+    const table = screen.getByRole('table', { name: 'Projected roster' });
+    const row = (name: RegExp) => within(table).getByRole('rowheader', { name }).closest('tr')!;
+    expect(row(/Gloamwing/)).toHaveTextContent('New');
+    expect(row(/Sorrelwind/)).toHaveTextContent('Changing from Sorrelmoon');
+    expect(row(/Zuggz/)).not.toHaveTextContent(/New|Changing/);
+    expect(within(table).queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(within(table).queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
+  it('lets an officer set Trial and the backup roles, an unset Trial reading as a trial', async () => {
+    const writes: unknown[] = [];
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', writes));
+    await openTab();
+    const trial = await screen.findByRole('checkbox', { name: 'Trial: Gloamwing' });
+    await expect.poll(() => (trial as HTMLInputElement).disabled).toBe(false);
+    expect(trial).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Trial: Sorrelwind' })).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Backup healer: Sorrelwind' })).toBeChecked();
+    // Staying on the same character keeps the roster row's own flags.
+    expect(screen.queryByRole('checkbox', { name: 'Trial: Zuggz' })).not.toBeInTheDocument();
+    await userEvent.click(trial);
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({ table: 'season_signups', method: 'update', values: { is_trial: false } });
+  });
+
+  it("shows an unset Trial on a character change as the old character's Trial (#1871)", async () => {
+    const swaps = [
+      {
+        signup_id: 5,
+        signup_name_realm: 'Vexwing-Illidan',
+        class: 'Mage',
+        spec: 'Frost',
+        role: 'Ranged',
+        swap_from_name_realm: 'Sorrelmoon-Illidan'
+      },
+      {
+        signup_id: 6,
+        signup_name_realm: 'Thornbark-Illidan',
+        class: 'Druid',
+        spec: 'Feral',
+        role: 'Melee',
+        swap_from_name_realm: 'Brambleoak-Illidan'
+      }
+    ];
+    const flags = [
+      { id: 5, is_trial: null, is_backup_tank: false, is_backup_healer: false },
+      { id: 6, is_trial: null, is_backup_tank: false, is_backup_healer: false }
+    ];
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', [], swaps, flags));
+    await openTab();
+    const off = await screen.findByRole('checkbox', { name: 'Trial: Vexwing' });
+    await expect.poll(() => (off as HTMLInputElement).disabled).toBe(false);
+    // Sorrelmoon is not a Trial; Brambleoak is; Gloamwing is new.
+    expect(off).not.toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Trial: Thornbark' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Trial: Gloamwing' })).toBeChecked();
+  });
+
+  it('lets an officer remove a signup after confirming', async () => {
+    const writes: unknown[] = [];
+    renderApp('/g/wga/t/phoenix/roster', handlers('officer', writes));
+    await openTab();
+    const row = (await screen.findByRole('rowheader', { name: /Gloamwing/ })).closest('tr')!;
+    await userEvent.click(within(row).getByRole('button', { name: 'Remove' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Remove Gloamwing’s signup?' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove signup' }));
+    await expect.poll(() => writes.length).toBe(1);
+    expect(writes[0]).toMatchObject({ table: 'season_signups', method: 'update', values: { status: 'rejected' } });
   });
 });

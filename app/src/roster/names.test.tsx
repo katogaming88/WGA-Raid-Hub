@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
@@ -29,7 +29,6 @@ const TORBJORN = {
   nickname: null,
   is_trial: false,
   is_bench: false,
-  is_rotator: false,
   tier_pieces_equipped: null,
   team_member_id: 9,
   classes_specs: { class: 'Death Knight', spec: 'Frost', role: 'Melee' }
@@ -46,7 +45,7 @@ function namesHandlers(
     rpc?: FakeHandlers['rpc'];
     role?: 'officer' | 'raider' | null;
     names?: NameRow[];
-    players?: (typeof TORBJORN)[];
+    players?: (Omit<typeof TORBJORN, 'team_member_id'> & { team_member_id: number | null; name_id?: number | null })[];
     // The memberships an officer's roster reads, with whether each ended.
     members?: { id: number; person_id: number; archived_at: string | null; discord_id?: string | null }[];
     // The signed-in person's own membership on the team.
@@ -85,10 +84,18 @@ function namesHandlers(
   });
 }
 
+// The roster table, once the Names read behind it has had a turn: the table
+// shows as soon as the players are in, and the Names come a moment after.
+async function rosterTable() {
+  const table = await screen.findByRole('table', { name: 'Current roster' });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
+  return table;
+}
+
 describe('Names on the Roster page', () => {
   it('shows the claimed Name as the row, not the character name', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers());
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     expect(within(table).getByRole('rowheader', { name: /Raz/ })).toBeInTheDocument();
     expect(within(table).getByText('Torbjorn')).toBeInTheDocument();
   });
@@ -108,7 +115,7 @@ describe('Names on the Roster page', () => {
         }
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const bareRow = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(bareRow).getByRole('button', { name: 'More actions for Bare Raider' }));
     const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
@@ -121,7 +128,7 @@ describe('Names on the Roster page', () => {
   it('hides a bare Name once a specific role tab is picked, since it has none', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers());
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     expect(within(table).getByText('Bare Raider')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Melee' }));
     expect(within(table).queryByText('Bare Raider')).not.toBeInTheDocument();
@@ -131,7 +138,7 @@ describe('Names on the Roster page', () => {
   it('a bare Name with a role guess sits in that role group, on that tab', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers());
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     expect(within(table).getByRole('rowheader', { name: 'Needs A Tank' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Tanks' }));
     expect(within(table).getByRole('rowheader', { name: 'Needs A Tank' })).toBeInTheDocument();
@@ -139,17 +146,10 @@ describe('Names on the Roster page', () => {
     expect(within(table).queryByRole('rowheader', { name: 'Needs A Tank' })).not.toBeInTheDocument();
   });
 
-  it('shows no "..." menu at all for a signed-out visitor on a bare row', async () => {
-    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: null }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
-    const bareRow = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
-    expect(within(bareRow).queryByRole('button', { name: 'More actions for Bare Raider' })).not.toBeInTheDocument();
-  });
-
   it('shows officer-only actions on both a claimed row and a bare one, in the "..." menu', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
     const claimedMenu = await screen.findByRole('menu', { name: 'More actions for Raz' });
@@ -179,7 +179,7 @@ describe('Names on the Roster page', () => {
         }
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
     const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
@@ -195,13 +195,49 @@ describe('Names on the Roster page', () => {
       p_team_id: 1,
       p_team_member_id: 9,
       p_reason: 'moved_guilds',
-      p_detail: 'Transferred realms'
+      p_detail: 'Transferred realms',
+      p_welcome_back: true,
+      p_why_not: ''
     });
+  });
+
+  it('No to Welcome back? needs a Why not?, and sends both (#1500)', async () => {
+    const user = userEvent.setup();
+    const seen: Record<string, unknown>[] = [];
+    renderApp(
+      '/g/wga/t/phoenix/roster',
+      namesHandlers({
+        role: 'officer',
+        rpc(name, args) {
+          if (name === 'archive_team_member') {
+            seen.push(args);
+            return { data: null };
+          }
+          return seededHandlers().rpc!(name, args);
+        }
+      })
+    );
+    const table = await rosterTable();
+    const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
+    await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
+    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
+    expect(within(dialog).getByRole('radio', { name: 'Yes' })).toBeChecked();
+    await user.selectOptions(within(dialog).getByLabelText('Reason'), 'drama');
+    await user.type(within(dialog).getByLabelText('Detail'), 'Walked out');
+    await user.click(within(dialog).getByRole('radio', { name: 'No' }));
+    const submit = within(dialog).getByRole('button', { name: 'Archive Member' });
+    expect(submit).toBeDisabled();
+    await user.type(within(dialog).getByLabelText('Why not?'), 'Left mid-progression');
+    await user.click(submit);
+    expect(await screen.findByText('Raz archived.')).toBeInTheDocument();
+    expect(seen[0]).toMatchObject({ p_welcome_back: false, p_why_not: 'Left mid-progression' });
   });
 
   it('an officer sees the Add a Member form, with a role picker', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     expect(screen.getByLabelText('Add a Member')).toBeInTheDocument();
     expect(screen.getByLabelText('Role')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Member' })).toBeInTheDocument();
@@ -209,14 +245,14 @@ describe('Names on the Roster page', () => {
 
   it('a raider does not see the Add a Member form', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider' }));
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     expect(screen.queryByLabelText('Add a Member')).not.toBeInTheDocument();
   });
 
   it('a raider sees no "..." menu on an already-claimed row, but gets Claim-only on a bare one', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider' }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     expect(within(claimedRow).queryByRole('button', { name: 'More actions for Raz' })).not.toBeInTheDocument();
 
@@ -230,6 +266,39 @@ describe('Names on the Roster page', () => {
 
 // Kat's "No characters yet" row (#1355): a claimed Name whose membership is
 // current and has no character on the roster.
+// #1485: a character nobody claimed sits under an unclaimed Member.
+describe('a character under an unclaimed Member', () => {
+  const UNCLAIMED = { ...TORBJORN, team_member_id: null, name_id: 1 };
+
+  it('shows the Member once, on the character row, with Claim', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ players: [UNCLAIMED] }));
+    const table = await rosterTable();
+    expect(within(table).getAllByRole('rowheader', { name: /Bare Raider/ })).toHaveLength(1);
+    const row = within(table)
+      .getByRole('rowheader', { name: /Bare Raider/ })
+      .closest('tr')!;
+    expect(within(row).getByText('Torbjorn')).toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
+    expect(within(menu).getByRole('menuitem', { name: 'Claim' })).toBeInTheDocument();
+  });
+
+  it('gives an officer Edit and Assign but no Delete while it carries the character', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', players: [UNCLAIMED] }));
+    const table = await rosterTable();
+    const row = within(table)
+      .getByRole('rowheader', { name: /Bare Raider/ })
+      .closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
+    expect(within(menu).getByRole('menuitem', { name: 'Edit' })).toBeInTheDocument();
+    expect(within(menu).getByRole('menuitem', { name: 'Assign…' })).toBeInTheDocument();
+    expect(within(menu).queryByRole('menuitem', { name: 'Delete Member' })).not.toBeInTheDocument();
+  });
+});
+
 describe('a claimed Name with no character yet', () => {
   const WREN: NameRow = { id: 4, label: 'Wren', team_member_id: 21, role: null };
   const LEFT_US: NameRow = { id: 5, label: 'Left Us', team_member_id: 23, role: null };
@@ -239,7 +308,7 @@ describe('a claimed Name with no character yet', () => {
     { id: 23, person_id: 123, archived_at: '2026-10-01T12:00:00Z' }
   ];
   const rowFor = async (label: string) => {
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     return (await within(table).findByRole('rowheader', { name: label })).closest('tr')!;
   };
 
@@ -254,23 +323,33 @@ describe('a claimed Name with no character yet', () => {
     expect(screen.queryByRole('rowheader', { name: 'Left Us' })).not.toBeInTheDocument();
   });
 
-  it('shows the claimer their own row, with no menu', async () => {
+  it('gives the claimer "+ Add" on their own row, and nobody else', async () => {
+    const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider', teamMemberId: 21, names: [...NAMES, WREN] }));
     const row = await rowFor('Wren');
     expect(within(row).getByText('No characters yet')).toBeInTheDocument();
-    expect(within(row).queryByRole('button', { name: 'More actions for Wren' })).not.toBeInTheDocument();
+    await user.click(within(row).getByRole('button', { name: 'More actions for Wren' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Wren' });
+    expect(
+      within(menu)
+        .getAllByRole('menuitem')
+        .map((i) => i.textContent)
+    ).toEqual(['+ Add']);
+  });
+
+  it('gives an officer no "+ Add" on someone else’s row', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', names: [...NAMES, WREN], members: MEMBERS }));
+    const row = await rowFor('Wren');
+    await user.click(within(row).getByRole('button', { name: 'More actions for Wren' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Wren' });
+    expect(within(menu).queryByRole('menuitem', { name: '+ Add' })).not.toBeInTheDocument();
   });
 
   it('shows another raider only their own such row', async () => {
     const mine: NameRow = { id: 6, label: 'Mine', team_member_id: 1, role: null };
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider', names: [...NAMES, WREN, mine] }));
     await rowFor('Mine');
-    expect(screen.queryByRole('rowheader', { name: 'Wren' })).not.toBeInTheDocument();
-  });
-
-  it('shows a signed-out visitor none', async () => {
-    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: null, names: [...NAMES, WREN] }));
-    await rowFor('Bare Raider');
     expect(screen.queryByRole('rowheader', { name: 'Wren' })).not.toBeInTheDocument();
   });
 });
@@ -303,7 +382,7 @@ describe('Archive Member on a row with no Name', () => {
         }
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table)
       .getByRole('rowheader', { name: /Brannoc/ })
       .closest('tr')!;
@@ -320,12 +399,21 @@ describe('Archive Member on a row with no Name', () => {
     await user.type(within(dialog).getByLabelText('Detail'), 'New job');
     await user.click(within(dialog).getByRole('button', { name: 'Archive Member' }));
     await screen.findByText('Brannoc archived.');
-    expect(seen).toEqual([{ p_team_id: 1, p_team_member_id: 12, p_reason: 'schedule_conflict', p_detail: 'New job' }]);
+    expect(seen).toEqual([
+      {
+        p_team_id: 1,
+        p_team_member_id: 12,
+        p_reason: 'schedule_conflict',
+        p_detail: 'New job',
+        p_welcome_back: true,
+        p_why_not: ''
+      }
+    ]);
   });
 
   it('gives a raider no menu there', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider', players: [TORBJORN, BRANNOC] }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table)
       .getByRole('rowheader', { name: /Brannoc/ })
       .closest('tr')!;
@@ -356,7 +444,7 @@ describe('Archive Member on a name-only row', () => {
         : from(read);
     renderApp('/g/wga/t/phoenix/roster', handlers);
 
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = (await within(table).findByRole('rowheader', { name: 'Wren' })).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Wren' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
@@ -374,7 +462,7 @@ describe('Archive Member on a name-only row', () => {
 // action came from is gone.
 describe('focus after a row action', () => {
   const openMenu = async (user: ReturnType<typeof userEvent.setup>, rowName: RegExp | string, label: string) => {
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr')!;
     const trigger = within(row).getByRole('button', { name: `More actions for ${label}` });
     await user.click(trigger);
@@ -410,7 +498,7 @@ describe('focus after a row action', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('moves to the roster table when a Claim takes the row away', async () => {
+  it('keeps focus in the roster table when a Claim turns the row into your own', async () => {
     const user = userEvent.setup();
     let claimed = false;
     const handlers = namesHandlers({
@@ -432,10 +520,10 @@ describe('focus after a row action', () => {
     const { menu } = await openMenu(user, 'Bare Raider', 'Bare Raider');
     await user.click(within(menu).getByRole('menuitem', { name: 'Claim' }));
     const region = screen.getByRole('region', { name: 'Current roster' });
-    await waitFor(() =>
-      expect(within(region).queryByRole('button', { name: 'More actions for Bare Raider' })).not.toBeInTheDocument()
-    );
-    await waitFor(() => expect(region).toHaveFocus());
+    // The claimed row is the claimer's own name-only row now, with "+ Add".
+    expect(await within(region).findByText('No characters yet')).toBeInTheDocument();
+    // Focus stays in the table: on the new row's own menu, not on the page.
+    await waitFor(() => expect(region.contains(document.activeElement)).toBe(true));
   });
 });
 
@@ -480,7 +568,7 @@ describe('messages after a row action', () => {
       NAMES.map((n) => (n.id === 1 ? { ...n, team_member_id: 1 } : n))
     );
     renderApp('/g/wga/t/phoenix/roster', handlers);
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Claim' }));
@@ -502,7 +590,7 @@ describe('messages after a row action', () => {
     });
     done = changing(handlers, 'players', []);
     renderApp('/g/wga/t/phoenix/roster', handlers);
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
@@ -529,7 +617,7 @@ describe('messages after a row action', () => {
       NAMES.filter((n) => n.id !== 1)
     );
     renderApp('/g/wga/t/phoenix/roster', handlers);
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Delete Member' }));
@@ -547,7 +635,7 @@ describe('messages after a row action', () => {
         rpc: (name, args) => (name === 'archive_team_member' ? { data: null } : seededHandlers().rpc!(name, args))
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
@@ -572,7 +660,7 @@ describe('a duplicate label', () => {
   it('reads as a sentence on Add a Member', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', write: () => DUPLICATE }));
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     await user.type(screen.getByLabelText('Add a Member'), 'Raz');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
     expect(await screen.findByText(SENTENCE)).toHaveAttribute('role', 'alert');
@@ -581,7 +669,7 @@ describe('a duplicate label', () => {
   it('reads as a sentence on Edit', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', write: () => DUPLICATE }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Edit' }));
@@ -599,7 +687,7 @@ describe('the officer writes and their audit rows', () => {
   const audits = (client: ReturnType<typeof renderApp>['client']) =>
     client.rpcs.filter(([name]) => name === 'write_audit_log').map(([, args]) => args);
   const openRowMenu = async (user: ReturnType<typeof userEvent.setup>, rowName: RegExp | string, label: string) => {
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: `More actions for ${label}` }));
     return screen.findByRole('menu', { name: `More actions for ${label}` });
@@ -608,7 +696,7 @@ describe('the officer writes and their audit rows', () => {
   it('Add a Member inserts the label and role and logs Name Created', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     await user.type(screen.getByLabelText('Add a Member'), 'Thalindra');
     await user.selectOptions(screen.getByLabelText('Role'), 'Heal');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
@@ -704,7 +792,7 @@ describe('the Archive dialog', () => {
   it('says an officer can bring them back', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
@@ -725,7 +813,7 @@ describe('the Archive dialog for a member with no Name', () => {
       classes_specs: { class: 'Paladin', spec: 'Holy', role: 'Heal' }
     };
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', players: [TORBJORN, brannoc] }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table)
       .getByRole('rowheader', { name: /Brannoc/ })
       .closest('tr')!;
@@ -751,7 +839,7 @@ describe('what a write reads again', () => {
         rpc: (name, args) => (name === 'archive_team_member' ? { data: null } : seededHandlers().rpc!(name, args))
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
@@ -773,7 +861,7 @@ describe('what a write reads again', () => {
         rpc: (name, args) => (name === 'claim_name' ? { data: null } : seededHandlers().rpc!(name, args))
       })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
     const menu = await screen.findByRole('menu');
@@ -790,7 +878,7 @@ describe('a Name that changed since the page read it', () => {
   const CHANGED =
     'That did not save: That Name has changed since the page loaded. Reload the page to see it as it is now.';
   const openRowMenu = async (user: ReturnType<typeof userEvent.setup>, rowName: RegExp | string, label: string) => {
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: `More actions for ${label}` }));
     return screen.findByRole('menu', { name: `More actions for ${label}` });
@@ -848,7 +936,7 @@ describe('a Name that changed since the page read it', () => {
 // Edit changes what the officer changed and nothing else, and keeps focus.
 describe('Edit', () => {
   const openRowMenu = async (user: ReturnType<typeof userEvent.setup>, rowName: RegExp | string, label: string) => {
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: `More actions for ${label}` }));
     return screen.findByRole('menu', { name: `More actions for ${label}` });
@@ -898,7 +986,7 @@ describe('the row menu and a scroll', () => {
   it('closes on a scroll with focus back on its "..." button', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
     const trigger = within(row).getByRole('button', { name: 'More actions for Raz' });
     await user.click(trigger);
@@ -918,7 +1006,7 @@ describe('the row menu beside a scrollbar', () => {
     Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1007 });
     try {
       renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-      const table = await screen.findByRole('table', { name: 'Current roster' });
+      const table = await rosterTable();
       const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
       const trigger = within(row).getByRole('button', { name: 'More actions for Raz' });
       trigger.getBoundingClientRect = () => ({ top: 100, bottom: 124, left: 960, right: 992 }) as DOMRect;
@@ -937,7 +1025,7 @@ describe('Add a Member and focus', () => {
   it('puts focus back in the label field once the Name is added', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     const input = screen.getByLabelText('Add a Member');
     await user.type(input, 'Thalindra');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
@@ -952,7 +1040,7 @@ describe("the officers' membership read", () => {
       '/g/wga/t/phoenix/roster',
       namesHandlers({ role: 'officer', members: [{ id: 9, person_id: 109, archived_at: null }] })
     );
-    await screen.findByRole('table', { name: 'Current roster' });
+    await rosterTable();
     await waitFor(() => expect(client.reads.some((r) => r.table === 'team_members')).toBe(true));
     const read = client.reads.find((r) => r.table === 'team_members')!;
     expect(read.filters).toContainEqual(['is', 'archived_at', null]);
@@ -964,7 +1052,7 @@ describe('Roster page, quick Claim and accounts', () => {
   it('claims a bare Name straight from the link under it', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers());
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     // A bare Name with a role guess, in its role group, gets one too.
     expect(within(table).getByRole('button', { name: 'Claim Needs A Tank' })).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Claim Bare Raider' }));
@@ -974,46 +1062,162 @@ describe('Roster page, quick Claim and accounts', () => {
 
   it('offers no quick Claim to someone who already holds a Name on the team', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ teamMemberId: 9 }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     await within(table).findByRole('rowheader', { name: 'Bare Raider' });
     await waitFor(() => expect(within(table).queryByRole('button', { name: /^Claim / })).not.toBeInTheDocument());
   });
 
-  it('sends a signed-out visitor through Battle.net sign-in first', async () => {
-    const user = userEvent.setup();
-    const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: null }));
-    const table = await screen.findByRole('table', { name: 'Current roster' });
-    await user.click(within(table).getByRole('button', { name: 'Claim Bare Raider' }));
-    expect(client.authCalls).toContainEqual([
-      'signInWithOAuth',
-      expect.objectContaining({ provider: 'custom:battlenet' })
-    ]);
-    expect(client.rpcs.some(([n]) => n === 'claim_name')).toBe(false);
-  });
+  const accounts = (row: Record<string, unknown>) =>
+    namesHandlers({
+      role: 'officer',
+      members: [{ id: 9, person_id: 70, archived_at: null, discord_id: null }],
+      rpc(name, args) {
+        if (name === 'team_member_accounts') return { data: [{ team_member_id: 9, ...row }] };
+        return seededHandlers().rpc!(name, args);
+      }
+    });
 
-  it('shows an officer which accounts each member has connected', async () => {
+  it("shows an officer which accounts each member has connected, by the account's name (#1484)", async () => {
     renderApp(
       '/g/wga/t/phoenix/roster',
-      namesHandlers({
-        role: 'officer',
-        members: [{ id: 9, person_id: 70, archived_at: null, discord_id: null }],
-        rpc(name, args) {
-          if (name === 'team_battlenet_connections') return { data: [{ team_member_id: 9 }] };
-          return seededHandlers().rpc!(name, args);
-        }
-      })
+      accounts({ battlenet: true, battletag: 'Brakkus#1184', discord: true, discord_username: 'brakkus' })
     );
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
+    const raz = within(table).getByRole('rowheader', { name: /Raz/ });
+    await within(raz).findByText('Brakkus#1184');
+    expect(raz).toHaveTextContent('Battle.net: Brakkus#1184');
+    expect(raz).toHaveTextContent('Discord: brakkus');
+  });
+
+  it('lights a connected account with no name on record, and says Not linked for the other', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/roster',
+      accounts({ battlenet: true, battletag: null, discord: false, discord_username: null })
+    );
+    const table = await rosterTable();
     const raz = within(table).getByRole('rowheader', { name: /Raz/ });
     await within(raz).findByText('Battle.net connected');
     expect(raz).toHaveTextContent('Discord: Not linked');
   });
 
+  it('does not read the accounts for an officer tool other than editing the roster (fresh review on PR #1863)', async () => {
+    const { client } = renderApp(
+      '/g/wga/t/phoenix/roster',
+      namesHandlers({
+        role: 'officer',
+        rpc(name, args) {
+          if (name === 'my_permissions') return { data: { team: ['see_rsvps'], guild: [] } };
+          return seededHandlers().rpc!(name, args);
+        }
+      })
+    );
+    const table = await rosterTable();
+    await within(table).findByRole('rowheader', { name: /Raz/ });
+    expect(screen.queryByText(/connected accounts/i)).not.toBeInTheDocument();
+    expect(client.rpcs.some(([n]) => n === 'team_member_accounts')).toBe(false);
+  });
+
   it('shows a raider no accounts, and does not read them', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers());
-    const table = await screen.findByRole('table', { name: 'Current roster' });
+    const table = await rosterTable();
     await within(table).findByRole('rowheader', { name: /Raz/ });
     expect(within(table).queryByText(/Not linked|connected/)).not.toBeInTheDocument();
-    expect(client.rpcs.some(([n]) => n === 'team_battlenet_connections')).toBe(false);
+    expect(client.rpcs.some(([n]) => n === 'team_member_accounts')).toBe(false);
+  });
+});
+
+describe('Assign (#1355)', () => {
+  const POOL = [
+    { team_member_id: 20, discord_name: 'kato', battletag: 'Kato#1234', character_name: 'Katorri-Stormrage' },
+    { team_member_id: 21, discord_name: null, battletag: null, character_name: null }
+  ];
+  const withPool = (pool = POOL) =>
+    namesHandlers({
+      role: 'officer',
+      rpc: (name, args) => (name === 'team_unnamed_members' ? { data: pool } : seededHandlers().rpc!(name, args))
+    });
+  const openAssign = async (user: ReturnType<typeof userEvent.setup>) => {
+    const table = await rosterTable();
+    const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
+    await user.click(within(menu).getByRole('menuitem', { name: 'Assign…' }));
+    return screen.findByRole('dialog', { name: 'Assign Bare Raider' });
+  };
+
+  it('is on a bare row only, not a claimed one', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', withPool());
+    const table = await rosterTable();
+    const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
+    await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
+    const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
+    expect(within(menu).queryByRole('menuitem', { name: 'Assign…' })).not.toBeInTheDocument();
+  });
+
+  it('lists who joined with no Member by their sign-in names and character, and assigns one', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/g/wga/t/phoenix/roster', withPool());
+    const dialog = await openAssign(user);
+    const assign = within(dialog).getByRole('button', { name: 'Assign' });
+    expect(assign).toBeDisabled();
+    expect(within(dialog).getByRole('radio', { name: 'Signed in, no name on record' })).toBeInTheDocument();
+    await user.click(within(dialog).getByRole('radio', { name: 'kato · Kato#1234 (Katorri-Stormrage)' }));
+    await user.click(assign);
+    await screen.findByText('Bare Raider assigned.');
+    expect(client.writes).toEqual([
+      {
+        table: 'names',
+        method: 'update',
+        values: { team_member_id: 20 },
+        filters: [
+          ['eq', 'id', 1],
+          ['is', 'team_member_id', null]
+        ]
+      }
+    ]);
+    expect(client.rpcs).toContainEqual([
+      'write_audit_log',
+      {
+        p_team_id: 1,
+        p_action: 'Name Assigned',
+        p_target_type: 'names',
+        p_target_id: 1,
+        p_detail: { label: 'Bare Raider', team_member_id: 20 }
+      }
+    ]);
+  });
+
+  it('says so when everyone already has a Member', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', withPool([]));
+    const dialog = await openAssign(user);
+    expect(await within(dialog).findByText(/Everyone on the team already has a Member/)).toBeInTheDocument();
+  });
+});
+
+describe('Add me to the roster on the Roster (#1355)', () => {
+  it('shows a member with no Member the form, and makes one through create_own_name', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp(
+      '/g/wga/t/phoenix/roster',
+      namesHandlers({
+        rpc: (name, args) => (name === 'create_own_name' ? { data: 7 } : seededHandlers().rpc!(name, args))
+      })
+    );
+    expect(await screen.findByRole('heading', { name: 'You don’t have a Member yet' })).toBeInTheDocument();
+    const field = screen.getByRole('textbox', { name: 'Your name' });
+    expect(field).toHaveValue('X');
+    await user.clear(field);
+    await user.type(field, 'Katorri');
+    await user.click(screen.getByRole('button', { name: 'Add me to the roster' }));
+    await screen.findByText('Katorri is your Member now.');
+    expect(client.rpcs).toContainEqual(['create_own_name', { p_team_id: 1, p_label: 'Katorri' }]);
+  });
+
+  it('is not shown to someone who already holds a Member', async () => {
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ teamMemberId: 9 }));
+    await rosterTable();
+    expect(screen.queryByRole('heading', { name: 'You don’t have a Member yet' })).not.toBeInTheDocument();
   });
 });

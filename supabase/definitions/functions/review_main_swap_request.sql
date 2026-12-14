@@ -24,8 +24,7 @@ begin
     raise exception 'No main swap with id %', p_request_id;
   end if;
 
-  if not (coalesce(public.my_team_role(v_request.team_id) = any (array['officer', 'team_leader']), false)
-          or public.is_guild_officer()
+  if not (public.has_team_permission(v_request.team_id, 'edit_roster')
           or public.is_site_admin()) then
     raise exception 'Not authorized';
   end if;
@@ -86,6 +85,12 @@ begin
           is_backup_tank = excluded.is_backup_tank,
           is_backup_healer = excluded.is_backup_healer,
           team_member_id = excluded.team_member_id,
+          -- The officer's wishlist and BiS exceptions were for the last stint
+          -- (#1618), as a signup re-add and the invite link reset them.
+          wishlist_allowed = case when players.archived_at is not null
+                           then false else players.wishlist_allowed end,
+          bis_allowed = case when players.archived_at is not null
+                      then false else players.bis_allowed end,
           archived_at = null
     returning id into v_player_id;
   end if;

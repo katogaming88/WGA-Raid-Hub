@@ -13,7 +13,10 @@ import { killDate, pullsText, raidCards, type DifficultyLine, type RaidCard } fr
 import { calendarMonth, raidNights, WEEKDAYS, type CalendarMonth } from '../calendar/nights';
 import { calendarDay } from '../lib/dates';
 import { useCalendarMonth, useRaidProgression, useSeasonLoot } from './useHome';
+import { useTeamFeatures } from '../settings/features';
 import './home.css';
+import { SignupButton } from '../signup/SignupButton';
+import { OpenRosterJoin } from '../join/OpenRosterJoin';
 
 // The team's Home page (#1102): the stats row, raid progression, this month's
 // calendar and the recent loot feed, checked against the current site's
@@ -31,7 +34,9 @@ export function HomePage() {
       <div className="page-header">
         <h1 id="page-title">{team.name}</h1>
         {season.isSuccess && season.data.name && <p className="text-muted page-subtitle">{season.data.name}</p>}
+        <SignupButton />
       </div>
+      <OpenRosterJoin />
 
       <DataState query={page} label="the team’s season">
         {([[seasonWindow, roster], awards]) => (
@@ -42,18 +47,22 @@ export function HomePage() {
   );
 }
 
+// A team with Loot switched off (#2021) shows no loot count or feed, and a WoW:
+// Forever team no raid progression, which reads retail's raids.
 function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRow[]; feed: FeedRow[] }) {
+  const team = useTeam();
+  const loot = useTeamFeatures(team.id).data?.loot ?? true;
   return (
     <>
       <dl className="home-stats">
         <Stat label="Raiders" value={raiderCount(roster)} />
-        <Stat label="Items this season" value={mainSpecCount(feed)} />
+        {loot && <Stat label="Items this season" value={mainSpecCount(feed)} />}
       </dl>
       <div className="home-grid">
-        <Progression />
+        {team.game === 'retail' && <Progression />}
         <Calendar roster={roster} />
       </div>
-      <RecentLoot season={season} feed={feed} />
+      {loot && <RecentLoot season={season} feed={feed} />}
     </>
   );
 }
@@ -139,7 +148,13 @@ function Raid({ raid }: { raid: RaidCard }) {
                 {boss.number}
               </span>
               <div className="boss-body">
-                <span className="boss-name">{boss.name}</span>
+                {boss.encounterId !== null ? (
+                  <Link className="boss-name" to={`progression/${boss.encounterId}`}>
+                    {boss.name}
+                  </Link>
+                ) : (
+                  <span className="boss-name">{boss.name}</span>
+                )}
                 {boss.mythic && <BossLine difficulty="Mythic" line={boss.mythic} />}
                 {boss.heroic && <BossLine difficulty="Heroic" line={boss.heroic} />}
               </div>
@@ -196,7 +211,7 @@ function Calendar({ roster }: { roster: PlayerRow[] }) {
   // Signed in, wait to know who the reader is rather than read the month twice.
   const knowsWho = !(access.isPending && access.fetchStatus !== 'idle');
   const calendar = useCalendarMonth(team.id, year, month, mine, knowsWho);
-  const counts = { roster: onRoster.length, bench: onRoster.filter((p) => p.is_bench || p.is_rotator).length };
+  const counts = { roster: onRoster.length, bench: onRoster.filter((p) => p.is_bench).length };
   const base = `/g/${guild.key}/t/${team.key}/calendar`;
 
   return (

@@ -104,6 +104,7 @@
 }
 
 .priority-pick {
+  position: relative;
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -113,17 +114,58 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
   background: var(--panel);
+}
+
+/* Above the stretched button, so the name opens Wowhead and the rest of the
+   row opens the item. */
+.priority-pick .item-link {
+  position: relative;
+  z-index: 1;
+}
+
+.priority-pick-name {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-width: 0;
+}
+
+.priority-pick-open {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  align-self: stretch;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
   color: var(--text);
   font: inherit;
-  text-align: left;
   cursor: pointer;
+}
+
+.priority-pick-open::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius-md);
+}
+
+.priority-pick-open:focus-visible {
+  outline: none;
+}
+
+.priority-pick-open:focus-visible::after {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
 }
 
 .priority-pick:hover {
   background: var(--hover);
 }
 
-.priority-pick[aria-current='true'] {
+.priority-pick:has([aria-current='true']) {
   border-color: var(--brand);
   background: var(--brand-soft);
 }
@@ -134,7 +176,6 @@
 }
 
 .priority-item-count {
-  margin-left: auto;
   color: var(--text-muted);
   font-size: var(--text-xs);
   white-space: nowrap;
@@ -186,7 +227,8 @@
 
 .priority-rank {
   display: grid;
-  grid-template-columns: 28px minmax(100px, 180px) 60px 90px 1fr;
+  /* The mark column holds the sim gain too (#1443 part 2). */
+  grid-template-columns: 28px minmax(100px, 180px) 60px 150px 1fr;
   align-items: center;
   gap: var(--space-2);
   padding: 6px var(--space-4);
@@ -606,6 +648,10 @@
   display: grid;
   gap: var(--space-3);
 }
+.priority-notes-items {
+  display: grid;
+  gap: var(--space-3);
+}
 .priority-notes-search {
   max-width: 20rem;
 }
@@ -613,6 +659,10 @@
   padding: var(--space-3) var(--space-4);
 }
 .priority-notes-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
   margin: 0 0 var(--space-2);
   font-size: var(--text-base, 1rem);
 }
@@ -732,4 +782,102 @@
 .priority-scoring-table .priority-score-input {
   width: 6rem;
   min-height: 30px;
+}
+
+/* The slot tabs (#1602), wrapping in the list's narrow column so every slot
+   shows at once, styled like the wishlist editor's. */
+.priority-slot-tabs {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
+  gap: 2px;
+  padding: 2px;
+  border-radius: 7px;
+  background: var(--sidebar);
+  border: 1px solid var(--border);
+}
+
+.priority-slot-tab {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 30px;
+  padding: 0 4px;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.priority-slot-tab:hover {
+  color: var(--text);
+}
+
+.priority-slot-tab[aria-selected='true'] {
+  background: var(--raised);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--border-strong);
+}
+
+.priority-slot-tab .priority-dot {
+  margin-left: 0;
+}
+
+/* Not saved: a hollow ring in the warning color beside the name. */
+.priority-slot-unsaved {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 50%;
+  border: 1.5px solid var(--warn);
+}
+
+.priority-unmanaged-filters {
+  max-width: 20rem;
+}
+
+/* A raider's sim gain beside their mark (#1443 part 2): normal weight, so the
+   mark still reads first; greyed when the sim is old or the item is a loss. */
+.priority-gain {
+  margin-left: var(--space-2);
+  font-weight: 400;
+  color: var(--text);
+  white-space: nowrap;
+}
+
+/* Another spec's gain (#1916): information only, so always greyed. */
+.priority-gain .is-stale,
+.priority-gain .is-down,
+.priority-gain-other {
+  color: var(--text-muted);
+}
+
+.priority-missing-sims {
+  padding: var(--space-4);
+}
+
+.priority-missing-sims .card-title {
+  margin: 0 0 var(--space-1);
+}
+
+.priority-missing-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-1) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.priority-missing-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  align-items: baseline;
+  padding: var(--space-1) 0;
+  border-bottom: 1px solid var(--border);
 }

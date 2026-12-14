@@ -2,8 +2,16 @@ import { createContext, useContext } from 'react';
 import { useSupabaseQuery } from './query';
 
 export type Place = { id: number; key: string; name: string };
-export type TeamSummary = Place & { archived: boolean };
-export type Address = { guild: Place; team: Place | null; teams: TeamSummary[] };
+// What a team plays and how it runs (#2001): WoW: Forever or retail, the
+// ruleset its characters must be on, and whether anyone in the guild may add
+// themselves. What it switched off is in useTeamFeatures() (#2021).
+export type TeamPlace = Place & {
+  game: 'retail' | 'forever';
+  ruleset: string | null;
+  openRoster: boolean;
+};
+export type TeamSummary = TeamPlace & { archived: boolean };
+export type Address = { guild: Place; team: TeamPlace | null; teams: TeamSummary[] };
 
 export type Resolved = {
   guildId: number;
@@ -41,9 +49,9 @@ export function useResolvedAddress(guildKey: string, teamKey: string | undefined
 }
 
 export function useGuild(guildId: number | undefined) {
-  return useSupabaseQuery<{ id: number; name: string; url_key: string }>(
+  return useSupabaseQuery<{ id: number; name: string; url_key: string; boe_sales: boolean }>(
     ['guild', guildId],
-    (client) => client.from('guilds').select('id, name, url_key').eq('id', guildId!).single(),
+    (client) => client.from('guilds').select('id, name, url_key, boe_sales').eq('id', guildId!).single(),
     { enabled: guildId !== undefined }
   );
 }
@@ -56,12 +64,28 @@ export function useGuildDetails(guildId: number) {
   );
 }
 
+export type GuildTeamRow = {
+  id: number;
+  name: string;
+  slug: string;
+  archived_at: string | null;
+  unlisted: boolean;
+  game?: string;
+  ruleset?: string | null;
+  open_roster?: boolean;
+};
+
 // In team id order, the order the guild created them (Kat, 2026-09-13), not
 // alphabetical.
 export function useGuildTeams(guildId: number | undefined) {
-  return useSupabaseQuery<{ id: number; name: string; slug: string; archived_at: string | null }[]>(
+  return useSupabaseQuery<GuildTeamRow[]>(
     ['guild-teams', guildId],
-    (client) => client.from('teams').select('id, name, slug, archived_at').eq('guild_id', guildId!).order('id'),
+    (client) =>
+      client
+        .from('teams')
+        .select('id, name, slug, archived_at, unlisted, game, ruleset, open_roster')
+        .eq('guild_id', guildId!)
+        .order('id'),
     { enabled: guildId !== undefined }
   );
 }
@@ -87,7 +111,7 @@ export function useAddress(): Address {
   return address;
 }
 
-export function useTeam(): Place {
+export function useTeam(): TeamPlace {
   const { team } = useAddress();
   if (!team) throw new Error('useTeam is only available on a team page');
   return team;
