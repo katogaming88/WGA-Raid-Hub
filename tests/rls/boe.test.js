@@ -1003,6 +1003,34 @@ describe('a sale to a guild member (#1593)', () => {
     });
   }
 
+  // The manager gate's refusals above send no buyer; these send one, so a
+  // gap that only opens on a guild member sale cannot pass unseen.
+  it('a guild member sale is refused to a wrong role, another team, another guild and the signed out', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const id = await newFind(q);
+      const guild = (await q("insert into public.guilds (name) values ('Other Guild') returning id")).rows[0].id;
+      const team = (
+        await q("insert into public.teams (name, guild_id) values ('Other Team', $1) returning id", [guild])
+      ).rows[0].id;
+      const other = (
+        await q("insert into public.boe_items (team_id, item_name) values ($1, 'Other Find') returning id", [team])
+      ).rows[0].id;
+
+      await expect(asUser(TEAM_LEADER_T1, memberSale(id, 190000))).rejects.toThrow(/Not authorized/);
+      await expect(asUser(OFFICER_T2, memberSale(id, 190000))).rejects.toThrow(/Not authorized/);
+      await expect(asUser(GUILD_OFFICER, memberSale(other, 190000))).rejects.toThrow(/Not authorized/);
+      await expect(asAnon(memberSale(id, 190000))).rejects.toThrow(/permission denied|Not signed in/);
+
+      const rows = await q(
+        'select status, sale_channel, buyer_name, member_rate_pct from public.boe_items where id = any($1) order by id',
+        [[id, other]]
+      );
+      for (const row of rows.rows) {
+        expect(row).toEqual({ status: 'found', sale_channel: null, buyer_name: null, member_rate_pct: null });
+      }
+    });
+  });
+
   it('stores the buyer trimmed, and honours the sold date', async () => {
     await withTxn(async ({ q, asUser }) => {
       const id = await newFind(q);
@@ -1115,6 +1143,28 @@ describe('a sale to a guild member (#1593)', () => {
       await expect(
         asUser(OFFICER_T1, 'select public.set_boe_payout_settings(20000, 100000, null, 55)')
       ).rejects.toThrow(/Not authorized/);
+    });
+  });
+
+  it('set_boe_payout_settings refuses a rate for another guild, and the signed out, leaving both rates alone', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const guild = (await q("insert into public.guilds (name) values ('Other Guild') returning id")).rows[0].id;
+      const rates = async () =>
+        (
+          await q(
+            'select boe_member_rate_pct from public.guilds where id in ((select guild_id from public.teams where id = 1), $1) order by id',
+            [guild]
+          )
+        ).rows.map((r) => r.boe_member_rate_pct);
+      const before = await rates();
+
+      await expect(
+        asUser(GUILD_OFFICER, `select public.set_boe_payout_settings(20000, 100000, ${guild}, 55)`)
+      ).rejects.toThrow(/Not authorized/);
+      await expect(asAnon('select public.set_boe_payout_settings(20000, 100000, null, 55)')).rejects.toThrow(
+        /permission denied|Not signed in/
+      );
+      expect(await rates()).toEqual(before);
     });
   });
 
