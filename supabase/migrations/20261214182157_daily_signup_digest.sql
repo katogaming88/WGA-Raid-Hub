@@ -20,7 +20,6 @@ CREATE OR REPLACE FUNCTION public.submit_season_signup(p_team_id integer, p_name
 AS $function$
 declare
   v_class_spec_id integer;
-  v_role text;
   v_season text;
   v_open_count integer;
   v_signup_id integer;
@@ -56,7 +55,7 @@ begin
     end if;
   end if;
 
-  select id, role into v_class_spec_id, v_role from public.classes_specs
+  select id into v_class_spec_id from public.classes_specs
    where class = p_class and spec = p_spec;
   if not found then
     raise exception 'unknown class/spec: % / %', p_class, p_spec;
