@@ -198,21 +198,8 @@ describe('discord_post_queue', () => {
         [person.rows[0].person_id, Math.floor(Math.random() * 1e9)]
       );
       await asUser(team.raider.uid, 'select public.add_own_character($1, $2, 1)', [team.teamId, character.rows[0].id]);
-      const [signup, add] = await queue(q, team.teamId);
-      expect(signup).toMatchObject({
-        kind: 'officer_requests',
-        action: 'signup',
-        payload: {
-          charName: 'Signer-Illidan',
-          className: 'Mage',
-          mainSpec: 'Frost',
-          offSpecs: 'Fire',
-          mainSwap: false,
-          swapFromNameRealm: null,
-          notes: 'hi'
-        }
-      });
-      expect(signup.payload.role).toBeTruthy();
+      // The signup waits for the 9 PM digest (#1655); the add posts now.
+      const [add] = await queue(q, team.teamId);
       expect(add).toMatchObject({
         kind: 'officer_requests',
         action: 'addCharacter',
@@ -343,6 +330,79 @@ describe('discord_post_queue', () => {
           await expect(call(sql)).rejects.toMatchObject({ code: RLS_DENIED });
         }
       }
+    });
+  });
+});
+
+describe('the daily signup digest (#1655)', () => {
+  const digest = (q) => q('select public.queue_signup_digests()');
+
+  async function signUp(q, team, asUser, name) {
+    await q(
+      "insert into public.seasons (code, display_name) values ('QUEUE1', 'QUEUE1') on conflict (code) do nothing"
+    );
+    await q(
+      "insert into public.team_seasons (team_id, season_code, signups_open) values ($1, 'QUEUE1', true) on conflict do nothing",
+      [team.teamId]
+    );
+    await asUser(
+      team.raider.uid,
+      "select public.submit_season_signup($1, $2, 'Mage', 'Frost', 'Fire', false, 'hi', null, 'QUEUE1')",
+      [team.teamId, name]
+    );
+  }
+
+  it('lists every new signup in one notice, then has nothing more to say', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      await signUp(q, team, asUser, 'One-Illidan');
+      await signUp(q, team, asUser, 'Two-Illidan');
+      expect(await queue(q, team.teamId)).toEqual([]);
+      await digest(q);
+      await digest(q);
+      const rows = await queue(q, team.teamId);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({ kind: 'officer_requests', action: 'signup' });
+      expect(rows[0].payload.signups.map((s) => s.charName)).toEqual(['One-Illidan', 'Two-Illidan']);
+      expect(rows[0].payload.signups[0]).toMatchObject({
+        className: 'Mage',
+        mainSpec: 'Frost',
+        offSpecs: 'Fire',
+        notes: 'hi',
+        backupTank: false,
+        backupHealer: false,
+        mainSwap: false
+      });
+      expect(rows[0].payload.signups[0].role).toBeTruthy();
+    });
+  });
+
+  it('splits more than 20 signups into two notices', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      for (let i = 0; i < 21; i++) await signUp(q, team, asUser, `Many${i}-Illidan`);
+      await digest(q);
+      expect((await queue(q, team.teamId)).map((r) => r.payload.signups.length)).toEqual([20, 1]);
+    });
+  });
+
+  it('a notice that failed all its tries goes out again with the next one', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      await signUp(q, team, asUser, 'One-Illidan');
+      await digest(q);
+      await q("update public.discord_post_queue set status = 'failed' where team_id = $1", [team.teamId]);
+      await signUp(q, team, asUser, 'Two-Illidan');
+      await digest(q);
+      const rows = await queue(q, team.teamId);
+      expect(rows.map((r) => r.status)).toEqual(['skipped', 'queued']);
+      expect(rows[1].payload.signups.map((s) => s.charName)).toEqual(['One-Illidan', 'Two-Illidan']);
+    });
+  });
+
+  it('no signed-in caller can run it', async () => {
+    await withTxn(async ({ asUser }) => {
+      await expect(asUser(OFFICER_T1, 'select public.queue_signup_digests()')).rejects.toThrow(/permission denied/);
     });
   });
 });

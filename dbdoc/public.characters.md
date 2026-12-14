@@ -104,6 +104,7 @@ erDiagram
   boolean is_trial
   boolean is_backup_tank
   boolean is_backup_healer
+  boolean officer_notice_pending
 }
 "public.main_swap_requests" {
   integer id

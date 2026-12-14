@@ -86,32 +86,43 @@ const need = (...values: string[]) => {
   if (values.some((v) => !v)) throw new MissingFields();
 };
 
+// One signup in the list: what the single-signup notice showed, as lines. The
+// caps keep 20 of them inside Discord's 6,000 characters an embed, and notes
+// come last so a long one is what gets cut.
+function signupField(s: Payload, submittedAt: string): Field {
+  const charName = text(s.charName);
+  need(charName, text(s.className), text(s.mainSpec));
+  const realm = text(s.realm);
+  const backups = [s.backupTank === true && 'Tank', s.backupHealer === true && 'Heal'].filter(Boolean).join(', ');
+  const lines = [
+    `${text(s.className)} — ${text(s.mainSpec)} (${text(s.role) || 'N/A'})`,
+    `Off Specs: ${text(s.offSpecs) || '*(none)*'}`,
+    ...(backups ? [`Backup: ${backups}`] : []),
+    `Discord: ${text(s.discord) || '*(not provided)*'}`,
+    `Main Swap: ${s.mainSwap === true ? `Yes, from ${text(s.swapFromNameRealm) || 'unknown character'}` : 'No'}`,
+    `Submitted: ${when(text(s.submittedAt) || submittedAt)}`,
+    `Notes: ${text(s.notes) || '*(none)*'}`
+  ];
+  return {
+    name: truncate(realm ? `${charName}-${realm}` : charName, 40),
+    value: truncate(lines.join('\n'), 240)
+  };
+}
+
 // A channel post, from a queued row's action and payload and the time it was
 // queued, pinging roleId.
 export function buildPost(action: string, p: Payload, roleId: string | null, submittedAt: string): Message {
   switch (action) {
     case 'signup': {
-      const charName = text(p.charName);
-      need(charName, text(p.className), text(p.mainSpec));
-      const realm = text(p.realm);
-      return withPing(roleId, 'New raid signup received!', {
+      // One notice a day listing the new signups (#1655). A row queued before
+      // that carries one signup as its payload.
+      const signups = Array.isArray(p.signups) ? (p.signups as Payload[]) : [p];
+      if (!signups.length) throw new MissingFields();
+      const count = signups.length === 1 ? 'New raid signup received!' : `${signups.length} new raid signups received!`;
+      return withPing(roleId, count, {
         color: 0x3498db,
-        title: 'New Raid Signup',
-        fields: [
-          field('Character', realm ? `${charName}-${realm}` : charName, ''),
-          field('Class / Main Spec', `${text(p.className)} — ${text(p.mainSpec)}`, ''),
-          field('Role', p.role, 'N/A', true),
-          field('Off Specs', p.offSpecs, '*(none)*', true),
-          field('Discord', p.discord, '*(not provided)*', true),
-          field(
-            'Main Swap',
-            p.mainSwap === true ? `Yes, from ${text(p.swapFromNameRealm) || 'unknown character'}` : 'No',
-            '',
-            true
-          ),
-          { name: 'Submitted At', value: when(submittedAt) },
-          field('Notes', p.notes, '*(none)*')
-        ],
+        title: signups.length === 1 ? 'New Raid Signup' : 'New Raid Signups',
+        fields: signups.map((s) => signupField(s, submittedAt)),
         footer: { text: 'Raid Signup System' }
       });
     }

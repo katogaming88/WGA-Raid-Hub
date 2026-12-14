@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.379.0] - 2026-12-14
+
+### Backend
+
+- Officers now get at most one new-signup message a day per team, at 9 PM Eastern, listing everyone who signed up since the last one (#1655). Edits add no one, a quiet day posts nothing, and a message that fails to post is sent the next night. Signups from the new site, which posted nothing before, are included.
+
+### Functions
+
+- `discord-bot-webhook` builds the daily list: each signup's character, class, spec, role, off specs, backup tank or heal, Discord name, main swap, time and notes (#1655).
+
 ## [3.378.0] - 2026-12-14
 
 ### Backend

@@ -78,27 +78,50 @@ Deno.test('the ping goes in front of the line the bot used to post', () => {
   );
 });
 
-Deno.test('the signup embed carries the fields the bot posted', () => {
-  const embed = buildPost(
+Deno.test('a signup in the daily list shows what the single notice did, plus the backups', () => {
+  const message = buildPost(
     'signup',
-    { ...PAYLOADS.signup, charName: 'Katorrí', mainSwap: true, swapFromNameRealm: 'Old-Stormrage', notes: '' },
-    null,
+    {
+      signups: [
+        {
+          ...PAYLOADS.signup,
+          charName: 'Katorrí',
+          mainSwap: true,
+          swapFromNameRealm: 'Old-Stormrage',
+          backupTank: false,
+          backupHealer: true,
+          notes: '',
+          submittedAt: AT
+        },
+        { ...PAYLOADS.signup, charName: 'Katalt', notes: 'x'.repeat(500), submittedAt: AT }
+      ]
+    },
+    ROLE,
     AT
-  ).embeds[0];
-  assertEquals(embed.title, 'New Raid Signup');
-  assertEquals(
-    embed.fields?.map((f) => [f.name, f.value]),
-    [
-      ['Character', 'Katorrí-Stormrage'],
-      ['Class / Main Spec', 'Warlock — Demonology'],
-      ['Role', 'DPS'],
-      ['Off Specs', '@here'],
-      ['Discord', '*(not provided)*'],
-      ['Main Swap', 'Yes, from Old-Stormrage'],
-      ['Submitted At', '<t:1793541600:f>'],
-      ['Notes', '*(none)*']
-    ]
   );
+  assertEquals(message.content, `<@&${ROLE}> 2 new raid signups received!`);
+  const [first, second] = message.embeds[0].fields!;
+  assertEquals(message.embeds[0].title, 'New Raid Signups');
+  assertEquals(first.name, 'Katorrí-Stormrage');
+  assertEquals(
+    first.value,
+    [
+      'Warlock — Demonology (DPS)',
+      'Off Specs: @here',
+      'Backup: Heal',
+      'Discord: *(not provided)*',
+      'Main Swap: Yes, from Old-Stormrage',
+      'Submitted: <t:1793541600:f>',
+      'Notes: *(none)*'
+    ].join('\n')
+  );
+  assertEquals(second.value.length, 240);
+});
+
+Deno.test('a signup row queued one at a time still posts', () => {
+  const message = buildPost('signup', PAYLOADS.signup, null, AT);
+  assertEquals(message.embeds[0].title, 'New Raid Signup');
+  assertEquals(message.embeds[0].fields?.length, 1);
 });
 
 Deno.test('a field longer than Discord allows is cut, not refused', () => {

@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-14 -- One new-signup notice a day per team (#1655)
+
+Shipped: 20261214182157_daily_signup_digest.sql
+
+A signup no longer posts on its own. Signups open in a rush, and one message per signup would flood the officer channel.
+
+- **A flag on the signup**, `season_signups.officer_notice_pending`, set only when a signup is first saved, by `declare_season_signup()` and `submit_season_signup()`. An edit never sets it.
+- **`queue_signup_digests()` runs at 9 PM Eastern** and queues one `signup` notice per team listing its marked signups, through the post queue (#962), so quiet hours and retries apply as before. More than 20 signups are split into two or more notices, Discord's size limit.
+- **A notice that failed all five tries** is marked skipped and its signups go out again the next night.
+- **A team with no officer channel** gets nothing and the flag is cleared, as a single notice was dropped before.
+
+[Full discussion -> #1655](https://github.com/katogaming88/WGA-Raid-Hub/issues/1655).
+
+---
+
 ## 2026-10-21 -- a BoE sold to a guild member, with the finder's cut on the auction house price (#1593)
 
 Shipped: 20261214172015_boe_member_sale.sql

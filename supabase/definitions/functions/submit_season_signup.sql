@@ -55,7 +55,7 @@ begin
   insert into public.season_signups (
     team_id, signup_name_realm, class_spec_id, off_specs, main_swap,
     swap_class_spec_id, player_note, season, status, swap_from_name_realm,
-    auth_user_id
+    auth_user_id, officer_notice_pending
   ) values (
     p_team_id, p_name_realm,
     case when p_main_swap then null else v_class_spec_id end,
@@ -63,17 +63,8 @@ begin
     case when p_main_swap then v_class_spec_id else null end,
     nullif(p_player_note, ''), v_season, 'pending',
     case when p_main_swap then nullif(p_swap_from_name_realm, '') else null end,
-    v_auth_user_id
+    v_auth_user_id, true
   ) returning id into v_signup_id;
-
-  -- The Discord name is for display only, as the signup page showed it.
-  perform queue_discord_post(p_team_id, 'officer_requests', 'signup', jsonb_build_object(
-    'charName', p_name_realm, 'className', p_class, 'mainSpec', p_spec, 'role', v_role,
-    'offSpecs', nullif(p_off_specs, ''), 'mainSwap', p_main_swap,
-    'swapFromNameRealm', case when p_main_swap then nullif(p_swap_from_name_realm, '') end,
-    'notes', nullif(p_player_note, ''),
-    'discord', (select coalesce(u.raw_user_meta_data ->> 'full_name', u.raw_user_meta_data ->> 'name')
-                  from auth.users u where u.id = v_auth_user_id)));
 
   return v_signup_id;
 end $function$;

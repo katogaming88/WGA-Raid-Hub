@@ -66,6 +66,21 @@ const declare = (
 const signup = async (q, id) => (await q('select * from public.season_signups where id = $1', [id])).rows[0];
 
 describe('declare_season_signup()', () => {
+  it('marks a new signup for the officers, and an edit does not mark it again (#1655)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await openSignups(q);
+      const uid = RAIDER_T1;
+      const id = await character(q, await personOf(q));
+      const signupId = (await declare(asUser, uid, id)).rows[0].id;
+      const pending = async () =>
+        (await q('select officer_notice_pending as p from public.season_signups where id = $1', [signupId])).rows[0].p;
+      expect(await pending()).toBe(true);
+      await q('update public.season_signups set officer_notice_pending = false where id = $1', [signupId]);
+      await declare(asUser, uid, id, { offSpecs: 'Fire' });
+      expect(await pending()).toBe(false);
+    });
+  });
+
   it("records the signer and their character, pending for the current site's Signups tab", async () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
