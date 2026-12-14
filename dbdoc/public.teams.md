@@ -373,6 +373,10 @@ erDiagram
   bigint ah_fee
   text finder_discord_id
   timestamp_with_time_zone found_posted_at
+  text sale_channel
+  bigint ah_price
+  text buyer_name
+  integer member_rate_pct
 }
 "public.boe_listings" {
   integer id
@@ -824,6 +828,7 @@ erDiagram
   bigint boe_payout_floor
   bigint boe_payout_pivot
   boolean boe_sales
+  integer boe_member_rate_pct
 }
 ```
 

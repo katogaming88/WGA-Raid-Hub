@@ -289,6 +289,8 @@ export type Database = {
       boe_items: {
         Row: {
           ah_fee: number | null
+          ah_price: number | null
+          buyer_name: string | null
           created_at: string
           finder_discord_id: string | null
           finder_name: string | null
@@ -299,6 +301,7 @@ export type Database = {
           id: number
           item_id: number | null
           item_name: string
+          member_rate_pct: number | null
           note: string | null
           payout_donated: boolean
           payout_floor: number | null
@@ -306,6 +309,7 @@ export type Database = {
           payout_pivot: number | null
           player_id: number | null
           retired_at: string | null
+          sale_channel: string | null
           sale_price: number | null
           season: string | null
           sold_at: string | null
@@ -317,6 +321,8 @@ export type Database = {
         }
         Insert: {
           ah_fee?: number | null
+          ah_price?: number | null
+          buyer_name?: string | null
           created_at?: string
           finder_discord_id?: string | null
           finder_name?: string | null
@@ -327,6 +333,7 @@ export type Database = {
           id?: number
           item_id?: number | null
           item_name: string
+          member_rate_pct?: number | null
           note?: string | null
           payout_donated?: boolean
           payout_floor?: number | null
@@ -334,6 +341,7 @@ export type Database = {
           payout_pivot?: number | null
           player_id?: number | null
           retired_at?: string | null
+          sale_channel?: string | null
           sale_price?: number | null
           season?: string | null
           sold_at?: string | null
@@ -345,6 +353,8 @@ export type Database = {
         }
         Update: {
           ah_fee?: number | null
+          ah_price?: number | null
+          buyer_name?: string | null
           created_at?: string
           finder_discord_id?: string | null
           finder_name?: string | null
@@ -355,6 +365,7 @@ export type Database = {
           id?: number
           item_id?: number | null
           item_name?: string
+          member_rate_pct?: number | null
           note?: string | null
           payout_donated?: boolean
           payout_floor?: number | null
@@ -362,6 +373,7 @@ export type Database = {
           payout_pivot?: number | null
           player_id?: number | null
           retired_at?: string | null
+          sale_channel?: string | null
           sale_price?: number | null
           season?: string | null
           sold_at?: string | null
@@ -1211,6 +1223,7 @@ export type Database = {
       }
       guilds: {
         Row: {
+          boe_member_rate_pct: number
           boe_payout_floor: number
           boe_payout_pivot: number
           boe_sales: boolean
@@ -1223,6 +1236,7 @@ export type Database = {
           url_key: string
         }
         Insert: {
+          boe_member_rate_pct?: number
           boe_payout_floor?: number
           boe_payout_pivot?: number
           boe_sales?: boolean
@@ -1235,6 +1249,7 @@ export type Database = {
           url_key?: string
         }
         Update: {
+          boe_member_rate_pct?: number
           boe_payout_floor?: number
           boe_payout_pivot?: number
           boe_sales?: boolean
@@ -7016,11 +7031,20 @@ export type Database = {
         Returns: undefined
       }
       boe_record_sale: {
-        Args: { p_id: number; p_sale_price: number; p_sold_at?: string }
+        Args: {
+          p_buyer_name?: string
+          p_id: number
+          p_sale_price: number
+          p_sold_at?: string
+        }
         Returns: {
           ah_fee: number
+          ah_price: number
+          buyer_name: string
           finder_payout: number
           guild_cut: number
+          member_rate_pct: number
+          sale_channel: string
           sale_price: number
         }[]
       }
@@ -7956,7 +7980,12 @@ export type Database = {
         Returns: number
       }
       set_boe_payout_settings: {
-        Args: { p_floor: number; p_guild_id?: number; p_pivot: number }
+        Args: {
+          p_floor: number
+          p_guild_id?: number
+          p_member_rate_pct?: number
+          p_pivot: number
+        }
         Returns: undefined
       }
       set_boss_group: {

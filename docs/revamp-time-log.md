@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live | 133 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live | 134 h 13 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **310 h 7 m** |             |
+| **All revamp work**                | **311 h 12 m** |             |
 
 ### By area
 
@@ -37,7 +37,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 10 h 55 m | ~24 h |
+| What going live changes | Phase 2 | 11 h 20 m | ~24 h |
+| BoE sales: before go-live | Phase 2 | 40 m | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1177,6 +1178,13 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 5:35-6:02 PM | PR #2145 (#2021): screenshots, CodeRabbit's three points (the guild row locked, another guild refused, a main swap with Attendance off), the fresh-agent review (approved, two notes fixed), production check after the deploy; Kat merged at 6:02 PM | Phase 2: Before the new site goes live / What going live changes (#2021) | 25 m | build | 97,200 | Fresh review ran on Opus high |
 | 6:04-6:14 PM | #1212 looked into: production already has one character on the roster per Member; Kat picked locking that in, then a claimed second character becoming Main; the rule and a trigger tried and dropped (they broke 47 swap and signup tests); moved after go-live with its findings on the issue, needs Kat to rethink it | Phase 2: Before the new site goes live / What going live changes (#1212) | 10 m | build, ~3 m Kat | 105,000 | Nothing merged |
 | 6:14-6:25 PM | #1335: crafted items belong to the expansion: migration (seasons and crafted items get an expansion, crafted season links removed), the crafted list script, the season report, the new app's catalog read, tests, generated docs, decision log, stamp 3.377.0, changelog, these rows | Phase 2: Before the new site goes live / What going live changes (#1335) | 10 m | build | 91,000 | CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
+| 6:25-6:55 PM | PR #2146 (#1335): the fresh-agent review and its fixes, Kat's merge, production check after the deploy | Phase 2: Before the new site goes live / What going live changes (#1335) | 25 m | build | 60,000 | Logged the next day from the handoff note; times and tokens estimated |
+
+### 2026-12-14
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 5:00-5:40 PM | PR #1598 (#1593) taken over from Russell's October draft: main merged in, the migration ported from site_settings to the guild (#1647) with today's permission checks and re-stamped, BoE tests moved to the guild rate, generated docs, RLS notes, decision log, walkthrough, stamp 3.378.0, changelog, these rows | Phase 2: Before the new site goes live / BoE sales: before go-live (#1593) | 40 m | build | 250,000 | Times and tokens estimated; CodeRabbit, the fresh-agent review and Kat's merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

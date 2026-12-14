@@ -40,7 +40,7 @@
 | [public.site_settings](public.site_settings.md) | 7 |  | BASE TABLE |
 | [public.incoming_roster](public.incoming_roster.md) | 8 |  | VIEW |
 | [public.tier_token_map](public.tier_token_map.md) | 6 |  | BASE TABLE |
-| [public.boe_items](public.boe_items.md) | 26 |  | BASE TABLE |
+| [public.boe_items](public.boe_items.md) | 30 |  | BASE TABLE |
 | [public.boe_listings](public.boe_listings.md) | 8 |  | BASE TABLE |
 | [public.priority_conflict_dismissals](public.priority_conflict_dismissals.md) | 8 | Officer-acknowledged Priority List same-boss conflicts (a player holding #1 on 2+ items behind one boss+track kill), so buildPriorityConflictsBannerHtml() (js/tabs/tab-priority.js) stops re-flagging a reviewed one. | BASE TABLE |
 | [public.player_equipped_gear](public.player_equipped_gear.md) | 15 | One row per player per physical gear slot (Blizzard API slot keys: HEAD, FINGER_1, FINGER_2, ...), synced from the Blizzard Character Equipment Summary endpoint. Feeds generate_priority_order()'s equipped-item-level fairness factor. | BASE TABLE |
@@ -55,7 +55,7 @@
 | [public.team_discord_config](public.team_discord_config.md) | 17 | A team's Discord server, quiet hours and the old bot's channel and ping role ids (#991, #1712). Read and changed by the team's officers through team_discord_settings() and the set_team_discord_* functions; the old bot reads it with the service key. Each kind of post is in team_discord_posts, each signup sheet in team_discord_signup_sheets. | BASE TABLE |
 | [public.track_bonus_ids](public.track_bonus_ids.md) | 5 | Maps a WoW item bonus ID to its gear upgrade track and rank (e.g. 12853 -> Myth 5/6). Read by blizzard-gear-sync when syncing equipped gear, and the intended future home of the constants currently inlined in import_rclc_loot(). Seeded by hand per tier -- append the new block, never edit or delete old rows, since older gear keeps its original bonus IDs. | BASE TABLE |
 | [public.account_preferences](public.account_preferences.md) | 6 | Per-account preferences, one row per (account, team, key); team_id is null for guild-wide keys. The account_preferences_known_key CHECK lists every allowed key. Replaced no_character_dismissals (#940). | BASE TABLE |
-| [public.guilds](public.guilds.md) | 10 | One row per guild. url_key is the /g/<key> segment of an address: readable for WGA, a random code for any other guild (#1100, #1114). | BASE TABLE |
+| [public.guilds](public.guilds.md) | 11 | One row per guild. url_key is the /g/<key> segment of an address: readable for WGA, a random code for any other guild (#1100, #1114). | BASE TABLE |
 | [public.retired_url_keys](public.retired_url_keys.md) | 5 | Keys a guild (team_id null) or team used to have, so old addresses still resolve. Written only by the key-change triggers on guilds and teams (#1114). guild_id is the guild the key lived under. | BASE TABLE |
 | [public.people](public.people.md) | 4 | One row per human (#942). auth_user_id is their sign-in account, null for a Discord id listed on a grant before its owner signed in. discord_id is null for an account with no Discord linked. Grant tables point here through person_id. | BASE TABLE |
 | [public.seasons](public.seasons.md) | 7 | One row per raid tier (#932). code is the short form every season column references (MID2); display_name is what officers see and type (Midnight Season 2), and nothing keys to it since #936. A tier is added by a migration that closes the outgoing row and inserts the new one. | BASE TABLE |
@@ -191,7 +191,6 @@
 | public.boe_mark_paid | void | p_id integer, p_paid_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_donated boolean DEFAULT false | FUNCTION |
 | public.submit_boe_found | int4 | p_team_id integer, p_name_realm text, p_item_name text, p_track text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_donate boolean DEFAULT false, p_upgrade_rank text DEFAULT NULL::text | FUNCTION |
 | public.set_own_rsvp | void | p_team_id integer, p_raid_date date, p_status text, p_note text DEFAULT NULL::text | FUNCTION |
-| public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone | FUNCTION |
 | public.can_settle_boe | bool | p_team_id integer | FUNCTION |
 | public.current_discord_id | text |  | FUNCTION |
 | public.admin_grant_team_role | uuid | p_team_id integer, p_discord_id text, p_role text | FUNCTION |
@@ -316,7 +315,6 @@
 | public.team_members_pass_ownership | trigger |  | FUNCTION |
 | public.my_guild_permission_team_ids | _int4 | p_permission text | FUNCTION |
 | public.set_guild_officer_bios | jsonb | p_bios jsonb, p_guild_id integer DEFAULT NULL::integer | FUNCTION |
-| public.set_boe_payout_settings | void | p_floor bigint, p_pivot bigint, p_guild_id integer DEFAULT NULL::integer | FUNCTION |
 | public.my_permissions | jsonb | p_team_id integer DEFAULT NULL::integer, p_guild_id integer DEFAULT NULL::integer | FUNCTION |
 | public.set_guild_rank | void | p_guild_id integer, p_person_id integer, p_rank text | FUNCTION |
 | public.transfer_guild_ownership | void | p_guild_id integer, p_person_id integer | FUNCTION |
@@ -512,6 +510,8 @@
 | public.players_archive_drops_member | trigger |  | FUNCTION |
 | public.names_keep_carrying_member | trigger |  | FUNCTION |
 | public.set_guild_boe_sales | void | p_guild_id integer, p_on boolean | FUNCTION |
+| public.set_boe_payout_settings | void | p_floor bigint, p_pivot bigint, p_guild_id integer DEFAULT NULL::integer, p_member_rate_pct integer DEFAULT NULL::integer | FUNCTION |
+| public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text | FUNCTION |
 
 ## Enums
 
@@ -1193,6 +1193,10 @@ erDiagram
   bigint ah_fee
   text finder_discord_id
   timestamp_with_time_zone found_posted_at
+  text sale_channel
+  bigint ah_price
+  text buyer_name
+  integer member_rate_pct
 }
 "public.boe_listings" {
   integer id
@@ -1357,6 +1361,7 @@ erDiagram
   bigint boe_payout_floor
   bigint boe_payout_pivot
   boolean boe_sales
+  integer boe_member_rate_pct
 }
 "public.retired_url_keys" {
   bigint id

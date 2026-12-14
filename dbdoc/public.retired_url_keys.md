@@ -56,6 +56,7 @@ erDiagram
   bigint boe_payout_floor
   bigint boe_payout_pivot
   boolean boe_sales
+  integer boe_member_rate_pct
 }
 "public.teams" {
   integer id

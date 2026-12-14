@@ -18,11 +18,13 @@ One row per guild. url_key is the /g/<key> segment of an address: readable for W
 | boe_payout_floor | bigint | 20000 | false |  |  | BoE finder payout floor in gold (#745, per guild since #1647). Written only by set_boe_payout_settings(); each sale snapshots it. |
 | boe_payout_pivot | bigint | 100000 | false |  |  | BoE sale price at which the payout starts rising above the floor, in gold (#745, per guild since #1647). Written only by set_boe_payout_settings(); each sale snapshots it. |
 | boe_sales | boolean | true | false |  |  | Whether the guild uses the BoE sales page (#2021). Off hides it in the new app; saved by set_guild_boe_sales(). |
+| boe_member_rate_pct | integer | 60 | false |  |  | What a guild member pays for a BoE bought from the guild, as a whole percent of its auction house price, rounded down to the nearest 1,000g (#1593). Written only by set_boe_payout_settings(); boe_record_sale applies it and copies it onto each guild member sale. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| guilds_boe_member_rate_pct_range | CHECK | CHECK (((boe_member_rate_pct >= 1) AND (boe_member_rate_pct <= 100))) |
 | guilds_boe_payout_floor_nonneg | CHECK | CHECK ((boe_payout_floor >= 0)) |
 | guilds_boe_payout_pivot_positive | CHECK | CHECK ((boe_payout_pivot > 0)) |
 | guilds_realm_not_blank | CHECK | CHECK ((length(btrim(realm)) > 0)) |
@@ -70,6 +72,7 @@ erDiagram
   bigint boe_payout_floor
   bigint boe_payout_pivot
   boolean boe_sales
+  integer boe_member_rate_pct
 }
 "public.teams" {
   integer id

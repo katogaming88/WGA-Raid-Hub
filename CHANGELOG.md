@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.378.0] - 2026-12-14
+
+### Backend
+
+- A BoE can now be recorded as sold to a guild member (#1593). A raider may buy a BoE from the guild for 60% of what it would sell for on the auction house, rounded down to the nearest 1,000g, and the finder still gets their cut. The officer records who bought it and the auction house price, and the hub works out what they pay; no auction house fee is taken, and the finder's cut is figured on the auction house price, never more than what came in. An item that would sell for 190,000g goes for 114,000g: 38,000g to the finder and 76,000g to the guild bank. The 60% is a guild setting beside the finder's cut settings, and each sale like this keeps the rate it used. Every earlier sale is marked as an auction house sale. The sale dialog (#1597) and the Discord post (#1594) follow.
+
+### Project
+
+- The BoE database tests cover sales to a guild member: the splits and the rounding, each refusal, the rules on the table, the rate setting, Undo Sale and the audit entry. The officer walkthrough, the RLS notes, the schema reference and the decisions log describe the new kind of sale.
+
 ## [3.377.0] - 2026-12-13
 
 ### Backend
