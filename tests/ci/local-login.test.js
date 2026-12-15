@@ -41,7 +41,11 @@ function stackWith(names, calls = []) {
         json: () => Promise.resolve({ users: names.map((name) => ({ email: `${name}@wga.local` })) })
       });
     }
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ action_link: LINK, hashed_token: 'h a' }) });
+    return Promise.resolve({
+      ok: true,
+      status: 200,
+      json: () => Promise.resolve({ action_link: LINK, hashed_token: 'h a' })
+    });
   };
 }
 
