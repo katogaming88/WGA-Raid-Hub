@@ -424,8 +424,9 @@ export function AppShell() {
                         end={item.end ?? false}
                         className="nav-item"
                         aria-label={
+                          // Voice control matches the shown text, version included (#1314).
                           item.mark
-                            ? `${item.label}, new`
+                            ? `${item.label}${item.note ? ` ${item.note}` : ''}, new`
                             : item.live
                               ? `${item.label}, ${item.live} live`
                               : item.count

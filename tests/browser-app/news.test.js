@@ -28,7 +28,10 @@ const readTimeline = (page) =>
   );
 
 const markShown = async (page) =>
-  (await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'News, new' }).count()) > 0;
+  (await page
+    .getByRole('navigation', { name: 'Main' })
+    .getByRole('link', { name: /^News .*, new$/ })
+    .count()) > 0;
 
 let server;
 let browser;

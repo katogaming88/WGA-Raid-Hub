@@ -31,7 +31,7 @@ describe('site addresses', () => {
     }
   });
 
-  it('shows the build\'s version on News, linking to the news (#1314)', async () => {
+  it("shows the build's version on News, linking to the news (#1314)", async () => {
     renderApp('/about');
     const news = await within(sidebar()).findByRole('link', { name: /^News/ });
     expect(news).toHaveTextContent(`News v${__APP_VERSION__}`);
