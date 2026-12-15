@@ -30,7 +30,7 @@ AS $function$
            (row_number() over (partition by t.team_id order by t.submitted_at, t.id) - 1) as n,
            jsonb_build_object(
              'id', t.id,
-             'charName', t.signup_name_realm,
+             'charName', coalesce(nullif(btrim(t.signup_name_realm), ''), '(no name)'),
              'className', cs.class,
              'mainSpec', cs.spec,
              'role', cs.role,

@@ -377,6 +377,18 @@ describe('the daily signup digest (#1655)', () => {
     });
   });
 
+  // The poster refuses a signup with no name, which would hold up the whole
+  // notice every night.
+  it('a signup whose name was blanked still goes out, saying so', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await teamWithChannels(q);
+      await signUp(q, team, asUser, 'One-Illidan');
+      await q("update public.season_signups set signup_name_realm = ' ' where team_id = $1", [team.teamId]);
+      await digest(q);
+      expect((await queue(q, team.teamId))[0].payload.signups[0].charName).toBe('(no name)');
+    });
+  });
+
   it('splits more than 20 signups into two notices', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await teamWithChannels(q);
