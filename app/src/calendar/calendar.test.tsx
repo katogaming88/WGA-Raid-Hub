@@ -227,7 +227,7 @@ describe('the Calendar page', () => {
 
   it('reads a raider’s teammates through the notes-free read', async () => {
     const { client } = renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('raider')));
-    const headsUp = within(await screen.findByRole('region', { name: 'Heads up' }));
+    const headsUp = within(await screen.findByRole('region', { name: 'Out or late' }));
     expect(await headsUp.findByText('Bo')).toBeInTheDocument();
     expect(headsUp.queryByText('“Away”')).not.toBeInTheDocument();
     expect(client.rpcs).toContainEqual([
@@ -242,7 +242,7 @@ describe('the Calendar page', () => {
 
   it('shows an officer the notes, and a way to change an answer', async () => {
     renderApp('/g/wga/t/phoenix/calendar?date=2026-05-14', handlers(who('officer')));
-    const headsUp = within(await screen.findByRole('region', { name: 'Heads up' }));
+    const headsUp = within(await screen.findByRole('region', { name: 'Out or late' }));
     expect(await headsUp.findByText('“Away”')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Change Bo’s answer' })).toBeInTheDocument();
   });

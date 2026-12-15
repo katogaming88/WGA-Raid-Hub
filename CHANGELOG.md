@@ -24,6 +24,8 @@ answers to.
 - Loot priority has the same new look (#1769): no boxes, with the slots down the left, that slot's items beside them, and the picked item's order on the right. Each slot shows how many of its items need a look. On a wide screen the raiders who could be added sit beside the order. Unmanaged, Contested, Notes, Missing sims and Scoring match.
 - On Loot priority, clicking an item's name in the list opens its order instead of Wowhead. Wowhead's tooltip still shows there, and the open item's title still links to it.
 - Item stats (Crit, Haste and so on) show as tags on Loot priority and the Wishlist.
+- The Calendar has the same new look (#1769): the month is lines instead of boxes, with today marked by name. On a raid night your answer and your bosses run down the left, with the number coming and everyone out or late at the top of the roster. The bosses you sit out are crossed out.
+- Tonight's lineup and Default lineup are one joined-up table instead of a box per cell. Raiders show their spec icon without the spec name beside it; hover the icon to see the name.
 
 ## [3.384.1] - 2026-12-15
 

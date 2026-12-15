@@ -215,14 +215,12 @@ export function CancelledNightCard({ cancelled, officer }: { cancelled: Cancelle
 
   return (
     <>
-      <div className="card calendar-note">
+      <div className="calendar-note">
         <p>This raid night was cancelled.</p>
         {cancelled.note && <p className="text-muted cancelled-note">{cancelled.note}</p>}
       </div>
       {officer && cancelled.changeId !== undefined && (
-        <div className="card officer-bar">
-          <span className="eyebrow">Officer</span>
-          <span className="grow" />
+        <div className="officer-bar">
           {remove.isError && (
             <p className="form-error" role="alert">
               That did not save: {remove.error.message}
@@ -265,8 +263,7 @@ export function AddNightForm({ date, teamMemberId }: { date: string; teamMemberI
   };
 
   return (
-    <form className="card add-night" aria-labelledby={`${id}-title`} onSubmit={onSubmit} noValidate>
-      <span className="eyebrow">Officer</span>
+    <form className="add-night" aria-labelledby={`${id}-title`} onSubmit={onSubmit} noValidate>
       <h2 id={`${id}-title`} className="add-night-title">
         Add a raid night here
       </h2>

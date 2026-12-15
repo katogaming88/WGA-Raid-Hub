@@ -1329,7 +1329,7 @@ describe('the boss lineup tab', () => {
 
     await user.click(screen.getByRole('link', { name: 'Who’s coming' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Leave and discard' }));
-    expect(await screen.findByRole('region', { name: 'Heads up' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Out or late' })).toBeInTheDocument();
   });
 
   // A night nobody has filled yet shows the groups as they are now (#1933).
@@ -1866,13 +1866,13 @@ describe('the night page for a raider', () => {
     const card = within(cards[0]!);
     expect(card.getByText('In for 2 of 3 bosses. You sit out Sszorak.')).toBeInTheDocument();
     expect(card.getByText('From the default lineup')).toBeInTheDocument();
-    const headsUp = within(screen.getByRole('region', { name: 'Heads up' }));
+    const headsUp = within(screen.getByRole('region', { name: 'Out or late' }));
     expect(headsUp.queryByText('Ana')).not.toBeInTheDocument();
   });
 
   it('shows no card on a night with no boss lineup', async () => {
     renderApp(NIGHT_PAGE, handlers(who('raider'), {}));
-    expect(await screen.findByRole('region', { name: 'Heads up' })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Out or late' })).toBeInTheDocument();
     expect(screen.queryByRole('region', { name: 'Your bosses tonight' })).not.toBeInTheDocument();
   });
 });

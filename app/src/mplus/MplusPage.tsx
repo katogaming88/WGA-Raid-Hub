@@ -99,9 +99,9 @@ export function MplusPage() {
         </div>
       </div>
       <CalendarTabs current="mplus" />
-      {!user && <p className="card calendar-note">Sign in to start a group or ask to join one.</p>}
+      {!user && <p className="calendar-note">Sign in to start a group or ask to join one.</p>}
       {user && access.isSuccess && mine.length === 0 && (
-        <p className="card calendar-note">You need a character on this team to start a group or ask to join one.</p>
+        <p className="calendar-note">You need a character on this team to start a group or ask to join one.</p>
       )}
       {mine.length > 0 && (
         <div className="mplus-actions">
@@ -158,7 +158,7 @@ function GroupList({
     averageItemLevel((gear.data ?? []).filter((g) => g.player_id === playerId).map((g) => g.item_level));
 
   if (!groups.length) {
-    return <p className="card calendar-note">No M+ groups yet. Start one and your team can ask to join.</p>;
+    return <p className="calendar-note">No M+ groups yet. Start one and your team can ask to join.</p>;
   }
   return (
     <ul className="mplus-list" aria-label="Upcoming M+ groups">
@@ -242,7 +242,7 @@ function GroupCard({
   const busy = answer.isPending || remove.isPending || del.isPending;
 
   return (
-    <article className="card mplus-card" aria-labelledby={`group-${group.id}-title`}>
+    <article className="mplus-card" aria-labelledby={`group-${group.id}-title`}>
       <header className="mplus-head">
         <h2 id={`group-${group.id}-title`}>{whenLabel(group.starts_at)}</h2>
         <p className="mplus-line">

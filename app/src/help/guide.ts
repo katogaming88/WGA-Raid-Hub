@@ -347,13 +347,13 @@ export const GUIDES: Guide[] = [
     title: 'See if you’re in or benched',
     quick: 'On a raid night in the Calendar, Your bosses tonight shows which bosses you’re in for.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
-    picture: 'A raid night with the Your bosses tonight card marked: each boss with In or Sitting out.',
+    picture: 'A raid night with the Your bosses tonight list marked: the bosses you sit out are crossed out.',
     marked: [1, 2],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Your bosses tonight lists each boss with In or Sitting out. The label at the top says whether it comes from the default lineup or your officers set it.',
-      'If there’s no card, your team doesn’t plan that night boss by boss.'
+      'Your bosses tonight lists every boss, with the ones you sit out crossed out. The line under it says whether it comes from the default lineup or your officers set it.',
+      'If there’s no list, your team doesn’t plan that night boss by boss.'
     ]
   },
   {
