@@ -333,3 +333,34 @@ describe('Profile (new app), equipped gear', () => {
     });
   }
 });
+
+// The bot's DMs still link to the current site's '#profile/<name>/<tab>' (#1656).
+describe('Profile (new app), an old profile link', () => {
+  const name = encodeURIComponent(TORBJORN.name_realm.split('-')[0]);
+  const teams = [{ id: 1, name: 'Phoenix', slug: 'phoenix', archived_at: null, guilds: { url_key: 'wga' } }];
+
+  it.each([
+    ['overview', ''],
+    ['bis', ''],
+    ['wishlist', '/wishlist'],
+    ['stream', '']
+  ])('lands a %s link on the reader’s own profile', async (tab, path) => {
+    const opened = await openApp(browser, server.port, {
+      path: `/#profile/${name}/${tab}`,
+      sentinel: '.profile-name',
+      tables: tablesFor(TORBJORN, 'torbjorn'),
+      teams,
+      ...signedIn('torbjorn')
+    });
+    await opened.page.waitForURL((url) => url.pathname.replace(/\/$/, '') === `/g/wga/t/phoenix/me${path}`);
+    expect(opened.pageErrors).toEqual([]);
+    await opened.context.close();
+  });
+
+  it('keeps the name and tab while signed out, so signing in lands there', async () => {
+    const opened = await openApp(browser, server.port, { path: `/#profile/${name}/wishlist`, sentinel: 'main h1' });
+    expect(await opened.page.textContent('main')).toContain('Sign in to see your profile.');
+    expect(new URL(opened.page.url()).search).toBe(`?name=${name}&tab=wishlist`);
+    await opened.context.close();
+  });
+});

@@ -7,6 +7,7 @@ import { DataProvider } from './data/DataProvider';
 import { createSupabaseClient } from './lib/supabase';
 import { errorMessage, reportError } from './lib/errors';
 import { initSentry } from './lib/sentry';
+import { oldProfilePath } from './profile/oldLinks';
 import { loadInitialSession, SessionProvider } from './auth/session';
 import { StatusProvider } from './components/Status';
 import './styles/base.css';
@@ -14,6 +15,10 @@ import './pages/pages.css';
 
 // Before anything can fail: reports the errors the page itself throws as well.
 initSentry(import.meta.env.VITE_SENTRY_DSN, window.location.hostname);
+
+// The current site's profile links, before sign-in can lose the hash (#1656).
+const oldProfile = window.location.pathname === '/' ? oldProfilePath(window.location.hash) : null;
+if (oldProfile) window.history.replaceState(null, '', oldProfile);
 
 const root = document.getElementById('root');
 if (!root) throw new Error('index.html is missing #root');

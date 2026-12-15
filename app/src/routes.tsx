@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import { Navigate, useLocation, type RouteObject } from 'react-router';
 import { RosterPage } from './roster/RosterPage';
 import { MyProfilePage, PlayerProfilePage } from './profile/ProfilePage';
+import { OldProfileLink } from './profile/OldProfileLink';
 import { AppShell } from './layout/AppShell';
 import { HomePage } from './home/HomePage';
 import { CalendarPage } from './calendar/CalendarPage';
@@ -206,6 +207,7 @@ export const routes: RouteObject[] = [
             element: <DiscordReturnPage />,
             handle: { title: 'Joining the Discord' } satisfies RouteHandle
           },
+          { path: '/old-profile', element: <OldProfileLink />, handle: { title: 'Profile' } satisfies RouteHandle },
           { path: '/join/:code', element: <JoinRoute />, handle: { title: 'Join a team' } satisfies RouteHandle },
           // The Sync app's link page (#1452): it opens this, the officer approves.
           {
