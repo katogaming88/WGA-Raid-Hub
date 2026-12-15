@@ -38,14 +38,8 @@ export function GuildHomePage() {
   return (
     <section className="page guild-page" aria-labelledby="page-title">
       <div className="page-header">
-        <h1 id="page-title">{guild.name}</h1>
-        <p className="text-muted page-subtitle">{guildIntro(listed.length, realm)}</p>
-      </div>
-
-      <div className="guild-grid">
-        <div className="guild-main">
-          <Teams teams={listed} />
-          <LiveNow teams={listed} />
+        <div className="guild-title">
+          <h1 id="page-title">{guild.name}</h1>
           {links && (
             <ul className="guild-links" aria-label="Guild links">
               <li>
@@ -56,6 +50,14 @@ export function GuildHomePage() {
               </li>
             </ul>
           )}
+        </div>
+        <p className="text-muted page-subtitle">{guildIntro(listed.length, realm)}</p>
+      </div>
+
+      <div className="guild-grid">
+        <div className="guild-main">
+          <Teams teams={listed} />
+          <LiveNow teams={listed} />
         </div>
         <aside className="guild-side" aria-label="Guild updates">
           <Attention teams={listed} />
@@ -106,6 +108,8 @@ function TeamCardView({ card }: { card: TeamCard }) {
           <h2 id={titleId} className="guild-team-name">
             {card.name}
           </h2>
+          {card.logs && <SiteLink site="warcraftLogs" href={card.logs} />}
+          {card.viserio && <SiteLink site="viserio" href={card.viserio} />}
           {card.mine && <span className="guild-tag guild-tag-mine">Your team</span>}
           {card.signup && <span className="guild-tag guild-tag-signups">Signups open</span>}
         </div>
@@ -131,15 +135,11 @@ function TeamCardView({ card }: { card: TeamCard }) {
         <Link className="button" to={base}>
           Open {card.name}
         </Link>
-        {(card.signup || card.logs || card.viserio) && (
+        {card.signup && (
           <div className="guild-team-more">
-            {card.signup && (
-              <Link className="button" to={`${base}/signup`}>
-                Sign up
-              </Link>
-            )}
-            {card.logs && <SiteLink site="warcraftLogs" href={card.logs} />}
-            {card.viserio && <SiteLink site="viserio" href={card.viserio} />}
+            <Link className="button" to={`${base}/signup`}>
+              Sign up
+            </Link>
           </div>
         )}
       </div>

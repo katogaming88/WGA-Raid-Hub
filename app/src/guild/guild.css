@@ -193,10 +193,16 @@
   font-size: var(--text-xs);
 }
 
-.guild-links {
+.guild-title {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  align-items: center;
+  gap: 0 var(--space-4);
+}
+
+.guild-links {
+  display: flex;
+  gap: var(--space-1);
   margin: 0;
   padding: 0;
   list-style: none;
