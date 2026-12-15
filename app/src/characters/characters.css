@@ -242,17 +242,6 @@
   gap: var(--space-2);
 }
 
-/* Roster alt rows, officers only */
-
-.alts-toggle {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-dim);
-  font-size: var(--text-xs);
-}
-
 /* Loot received on an earlier character */
 
 .loot-from {
@@ -316,18 +305,7 @@
 
 /* The roster's Needs a look box (#1360), main swaps included */
 
-.needs-a-look {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  /* .card carries no padding of its own, the way .profile-card sets its own. */
-  padding: var(--space-4) var(--space-5);
-}
-
 .look-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -336,14 +314,12 @@
 .look-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
-}
-
-.look-row + .look-row {
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
+  gap: var(--space-2) var(--space-3);
+  min-height: 50px;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
 .main-swap-text {

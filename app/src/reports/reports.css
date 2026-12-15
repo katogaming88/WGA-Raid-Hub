@@ -1,5 +1,5 @@
 /* Reports (#1359): Loot fairness and Bench fairness, bars by role against
-   the raid average, from the current site's fairness tabs. */
+   the raid average, split by lines, not boxes (#1769). */
 
 /* Reports of a kind as tabs on one page (Kat, 2026-10-18), the night page's
    tab look. */
@@ -29,24 +29,40 @@
   font-weight: 600;
 }
 
-.report-page .role-filter {
-  margin-bottom: var(--space-3);
+/* The season picker sits at the right of the title. */
+.report-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
 }
 
+.report-head .page-header {
+  flex: 1 1 420px;
+  max-width: 110ch;
+}
+
+/* Wider than this and a bar is hard to follow from its name. */
 .fairness {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) var(--space-5);
+  gap: var(--space-5);
+  max-width: 1100px;
 }
 
-.fairness-role {
-  margin: 0 0 var(--space-1);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+.fairness-notes {
+  max-width: 1400px;
+}
+
+.fairness-role,
+.report-section > .section-title,
+.lineup-night > .section-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  font-size: var(--text-md);
+  font-weight: 650;
 }
 
 .fairness-list {
@@ -57,10 +73,19 @@
 
 .fairness-row {
   display: grid;
-  grid-template-columns: minmax(6rem, 10rem) 1fr minmax(3rem, auto);
+  grid-template-columns: 150px minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-3);
-  padding: var(--space-1) 0;
+  gap: 0 var(--space-3);
+  min-height: 36px;
+  /* Room for the number after the longest bar. */
+  padding: 0 44px 0 var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.fairness-notes .fairness-row {
+  grid-template-columns: 150px minmax(0, 1fr) minmax(0, 320px);
+  column-gap: 52px;
+  padding-right: var(--space-3);
 }
 
 .fairness-name {
@@ -72,38 +97,43 @@
 
 .fairness-bar {
   position: relative;
-  height: 10px;
-  border-radius: 5px;
-  background: var(--raised);
+  height: 14px;
 }
 
 .fairness-fill {
   position: absolute;
   inset: 0 auto 0 0;
-  border-radius: 5px;
+  border-radius: 2px;
   background: var(--brand);
 }
 
 .fairness-average,
 .fairness-legend-line {
-  width: 2px;
+  width: 1px;
   background: var(--text);
-  opacity: 0.7;
+  opacity: 0.5;
 }
 
+/* Reaches the rows above and below, so it reads as one line down the list. */
 .fairness-average {
   position: absolute;
-  top: -4px;
-  bottom: -4px;
+  top: -11px;
+  bottom: -11px;
 }
 
 .fairness-value {
-  text-align: right;
+  position: absolute;
+  top: 50%;
+  margin-left: 6px;
+  padding: 0 4px;
+  background: var(--page);
+  font-weight: 650;
+  transform: translateY(-50%);
 }
 
 .fairness-note {
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
 }
 
 .fairness-legend {
@@ -115,13 +145,70 @@
 
 .fairness-legend-line {
   display: inline-block;
-  height: 14px;
+  height: 16px;
+}
+
+@media (max-width: 720px) {
+  .fairness-row,
+  .fairness-notes .fairness-row {
+    grid-template-columns: 104px minmax(0, 1fr);
+    column-gap: var(--space-2);
+    padding-right: 44px;
+  }
+
+  /* The note has its own line here, so the average stops short of it. */
+  .fairness-notes .fairness-row {
+    padding-block: var(--space-2) 0;
+  }
+
+  .fairness-notes .fairness-average {
+    top: -4px;
+    bottom: -4px;
+  }
+
+  .fairness-row .fairness-note {
+    grid-column: 1 / -1;
+    padding-bottom: var(--space-2);
+  }
 }
 
 /* Sortable report tables (#1359 part 2): the header is a button, and the
    sorted one says which way (aria-sort, #440). */
 .report-table {
-  width: 100%;
+  /* As wide as its columns need, so the numbers stay near the names. */
+  width: auto;
+  min-width: min(100%, 760px);
+}
+
+.roster-table.report-table thead th,
+.roster-table.report-table tbody tr > * {
+  padding-inline: var(--space-3) 28px;
+}
+
+/* A long list of bosses wraps rather than pushing the table off the side. */
+.report-list {
+  display: block;
+  min-width: 11rem;
+  padding-block: 8px;
+  white-space: normal;
+}
+
+@media (max-width: 720px) {
+  .roster-table.report-table thead th,
+  .roster-table.report-table tbody tr > * {
+    padding-inline: 10px;
+  }
+
+  .roster-table.report-table tbody tr > * {
+    padding-block: 6px;
+  }
+}
+
+/* Under a shaded section title the column headings stay plain. */
+.report-section .roster-table.report-table thead th {
+  background: none;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
 }
 
 .sort-button {
@@ -169,10 +256,14 @@
 }
 
 /* Season-picked reports (#1359 part 3). */
-.report-season,
 .report-filters .field {
   max-width: 16rem;
   margin-bottom: var(--space-3);
+}
+
+.report-season {
+  min-width: 200px;
+  margin: 0;
 }
 
 .report-filters {
@@ -188,7 +279,8 @@
 }
 
 .report-section > p {
-  margin: var(--space-1) 0 var(--space-3);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 .report-names {
@@ -196,7 +288,7 @@
   flex-wrap: wrap;
   gap: var(--space-2) var(--space-4);
   margin: 0;
-  padding: 0;
+  padding: var(--space-1) var(--space-3);
   list-style: none;
 }
 
@@ -226,23 +318,20 @@
   font-weight: 400;
 }
 
-.lineup-night {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4) var(--space-5);
-}
-
-.lineup-night > * {
+.lineup-night > p {
   margin: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 .lineup-night-bosses {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+  margin: 0;
   padding: 0;
   list-style: none;
+}
+
+.lineup-night-bosses > li {
+  padding: 9px var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
 .lineup-killed {

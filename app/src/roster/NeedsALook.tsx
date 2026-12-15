@@ -2,11 +2,13 @@ import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { SwapReview } from '../characters/MainSwapReviews';
 import { useTeamMainSwaps } from '../characters/useMainSwaps';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import type { LookLine } from './lookLines';
 import { classColor } from './roster';
 import { useSavePlayerSetting } from './usePlayerSettings';
 
-// One box above the roster for everything waiting on an officer (#1360):
+// One list above the roster for everything waiting on an officer (#1360):
 // trials ready to promote, main swap requests (#631), and new raiders with no
 // wishlist. One line per person, and nothing at all when nothing is waiting.
 // Officers only; the page does not mount it for anyone else.
@@ -23,10 +25,7 @@ export function NeedsALook({ teamId, lines }: { teamId: number; lines: LookLine[
         </DataState>
       )}
       {count > 0 && (
-        <section className="card needs-a-look" aria-labelledby="needs-a-look-title">
-          <h2 id="needs-a-look-title" className="card-title">
-            Needs a look <span className="text-muted">({count})</span>
-          </h2>
+        <SettingsGroup title="Needs a look" note={count}>
           <ul className="look-list">
             {lines
               .filter((l) => l.promote)
@@ -42,7 +41,7 @@ export function NeedsALook({ teamId, lines }: { teamId: number; lines: LookLine[
                 <Line key={l.key} line={l} teamId={teamId} />
               ))}
           </ul>
-        </section>
+        </SettingsGroup>
       )}
     </>
   );

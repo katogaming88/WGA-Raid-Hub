@@ -134,12 +134,12 @@ function BenchFairness({ teamId, players, season }: Props) {
   );
 }
 
-// The bars are a picture of the numbers beside them, so they are hidden from
-// screen readers; the average line is written out below.
+// The bars are a picture of the numbers at their ends, so they are hidden from
+// screen readers; the average line is written out above.
 function FairnessChart({ report, caption, average }: { report: Fairness; caption: string; average: string }) {
   if (report.groups.length === 0) {
     return (
-      <div className="card placeholder">
+      <div className="placeholder">
         <p>No one is on this team's roster yet.</p>
       </div>
     );
@@ -147,7 +147,11 @@ function FairnessChart({ report, caption, average }: { report: Fairness; caption
   const scale = Math.max(report.max, 1);
   const pct = (n: number) => `${Math.round((n / scale) * 100)}%`;
   return (
-    <div className="card fairness">
+    <div className={`fairness${report.groups.some((g) => g.rows.some((r) => r.note)) ? ' fairness-notes' : ''}`}>
+      <p className="fairness-legend text-muted">
+        <span className="fairness-legend-line" aria-hidden="true" />
+        {average}
+      </p>
       {report.groups.map((g) => (
         <section key={g.role} className="fairness-group" aria-label={g.label}>
           <h2 className="fairness-role">{g.label}</h2>
@@ -157,24 +161,20 @@ function FairnessChart({ report, caption, average }: { report: Fairness; caption
                 <span className="fairness-name" style={{ color: classColor(r.className) }}>
                   {r.name}
                 </span>
-                <span className="fairness-bar" aria-hidden="true">
-                  <span className="fairness-fill" style={{ width: pct(r.value) }} />
-                  <span className="fairness-average" style={{ left: pct(report.average) }} />
+                <span className="fairness-bar">
+                  <span className="fairness-fill" aria-hidden="true" style={{ width: pct(r.value) }} />
+                  <span className="fairness-average" aria-hidden="true" style={{ left: pct(report.average) }} />
+                  <span className={`fairness-value num${r.value ? '' : ' text-dim'}`} style={{ left: pct(r.value) }}>
+                    <span className="visually-hidden">{caption}: </span>
+                    {r.value}
+                  </span>
                 </span>
-                <span className="fairness-value num">
-                  <span className="visually-hidden">{caption}: </span>
-                  {r.value}
-                  {r.note && <span className="fairness-note"> ({r.note})</span>}
-                </span>
+                {r.note && <span className="fairness-note">{r.note}</span>}
               </li>
             ))}
           </ul>
         </section>
       ))}
-      <p className="fairness-legend text-muted">
-        <span className="fairness-legend-line" aria-hidden="true" />
-        {average}
-      </p>
     </div>
   );
 }

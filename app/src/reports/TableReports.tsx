@@ -93,7 +93,7 @@ function RaidNights({ teamId, players, rows }: { teamId: number; players: Player
     <>
       <RoleFilter value={role} onChange={setRole} />
       {shown.length === 0 ? (
-        <div className="card placeholder">
+        <div className="placeholder">
           <p>No one in this role.</p>
         </div>
       ) : (
@@ -168,7 +168,7 @@ function TierSets({ teamId, players }: { teamId: number; players: PlayerRow[] })
     <>
       <RoleFilter value={role} onChange={setRole} />
       {shown.length === 0 ? (
-        <div className="card placeholder">
+        <div className="placeholder">
           <p>No one in this role.</p>
         </div>
       ) : (

@@ -36,7 +36,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
   if (rows.length === 0) {
     return (
       <div className="roster-main">
-        <div className="card placeholder">
+        <div className="placeholder">
           <p>No one has been archived from this team.</p>
         </div>
         <GuildNotWelcomeList teamId={teamId} />
@@ -65,7 +65,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
         </p>
       )}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable on a phone, as the roster table */}
-      <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Archived">
+      <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Archived">
         <table className="roster-table archived-table">
           <caption className="visually-hidden">Archived</caption>
           <thead>
@@ -397,7 +397,7 @@ function GuildNotWelcomeList({ teamId }: { teamId: number }) {
         Everyone marked not welcome back on any team. Welcome back is on the Archived tab of a team they were on.
       </p>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable on a phone, as the roster table */}
-      <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Across the guild">
+      <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Across the guild">
         <table className="roster-table archived-table">
           <caption className="visually-hidden">Not welcome back across the guild</caption>
           <thead>

@@ -660,9 +660,9 @@ describe('Roster page, alts', () => {
     const table = await screen.findByRole('table', { name: 'Current roster' });
     expect(await within(table).findByText('2 alts')).toBeInTheDocument();
     expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide alts' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: /Show alts/ })).not.toBeChecked();
 
-    await userEvent.click(screen.getByRole('button', { name: 'Show alts' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Show alts/ }));
     const rows = within(table).getAllByRole('row');
     const names = rows.map((r) => r.querySelector('th')?.textContent ?? '');
     const grihz = names.findIndex((n) => n.startsWith('Grihz') && n.includes('2 alts'));
@@ -681,19 +681,19 @@ describe('Roster page, alts', () => {
     await userEvent.click(count);
     expect(count).toHaveAttribute('aria-expanded', 'true');
     expect(within(table).getByRole('rowheader', { name: /Grihzy, alt of Grihz/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Hide alts' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('checkbox', { name: /Show alts/ })).not.toBeChecked();
 
     await userEvent.click(count);
     expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
 
-    // Open again, then the switch: Show alts shows everyone, Hide alts hides
+    // Open again, then the checkbox: ticking it shows everyone, clearing it hides
     // everyone, the one opened alone included.
     await userEvent.click(count);
-    await userEvent.click(screen.getByRole('button', { name: 'Show alts' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Show alts/ }));
     expect(within(table).getByRole('rowheader', { name: /Grihzy/ })).toBeInTheDocument();
     await userEvent.click(within(table).getByRole('button', { name: /2 alts/ }));
     expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Hide alts' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: /Show alts/ }));
     expect(within(table).queryByRole('rowheader', { name: /Grihzy/ })).not.toBeInTheDocument();
     expect(within(table).getByRole('button', { name: /2 alts/ })).toHaveAttribute('aria-expanded', 'false');
   });
@@ -703,7 +703,7 @@ describe('Roster page, alts', () => {
     const table = await screen.findByRole('table', { name: 'Current roster' });
     await within(table).findByRole('rowheader', { name: /Sakonna/ });
     expect(within(table).queryByText('2 alts')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Show alts' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: /Show alts/ })).not.toBeInTheDocument();
     expect(client.reads.some((r) => r.table === 'characters' || r.table === 'team_members')).toBe(false);
     expect(client.rpcs.some(([name]) => name === 'earlier_characters')).toBe(false);
   });

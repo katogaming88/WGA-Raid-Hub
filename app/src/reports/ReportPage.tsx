@@ -4,13 +4,24 @@ import { REPORT_KINDS, reportTabs } from '../layout/nav';
 import { useTeam } from '../data/address';
 import { useLootCouncil } from '../settings/useSettings';
 import { ROLE_LABELS, ROLE_ORDER, type Role } from '../roster/roster';
-// The Roster's toggle buttons (role-filter), shared rather than restyled.
+// The Roster's text switches (role-filter), shared rather than restyled.
 import '../roster/roster.css';
 import './reports.css';
 
 // The frame every report page (#1359) shares: the title and what it shows,
 // under tabs for the other reports of its kind when it has any.
-export function ReportPage({ title, intro, children }: { title: string; intro: string; children: ReactNode }) {
+// `picker`: the season, at the right of the title.
+export function ReportPage({
+  title,
+  intro,
+  picker,
+  children
+}: {
+  title: string;
+  intro: string;
+  picker?: ReactNode;
+  children: ReactNode;
+}) {
   const { pathname } = useLocation();
   const officer = pathname.slice(0, pathname.lastIndexOf('/reports/'));
   const council = useLootCouncil(useTeam().id);
@@ -26,9 +37,12 @@ export function ReportPage({ title, intro, children }: { title: string; intro: s
           ))}
         </nav>
       )}
-      <div className="page-header">
-        <h1 id="page-title">{title}</h1>
-        <p className="text-muted page-subtitle">{intro}</p>
+      <div className="report-head">
+        <div className="page-header">
+          <h1 id="page-title">{title}</h1>
+          <p className="text-muted page-subtitle">{intro}</p>
+        </div>
+        {picker}
       </div>
       {children}
     </section>

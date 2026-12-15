@@ -61,7 +61,7 @@ function LineupReport({ teamId, season, seasons }: { teamId: number; season: str
       {([[data, encounters], [players, bonus]]) => {
         if (data.nightBosses.length === 0) {
           return (
-            <div className="card placeholder">
+            <div className="placeholder">
               <p>
                 No boss lineups planned for {nameOf(seasons, season)} yet. Officers plan them on each raid night in the
                 Calendar.
@@ -200,7 +200,7 @@ function Raiders({ data, today, groups, bosses, bonus }: Props) {
       label: 'Never in for',
       sortValue: (r) => r.neverIn.length,
       render: (r) => (
-        <span className={r.neverIn.length ? 'tone-warn' : undefined}>
+        <span className={r.neverIn.length ? 'report-list tone-warn' : undefined}>
           {list(r.neverIn.map((b) => shortOf(bosses, b)))}
         </span>
       ),
@@ -320,7 +320,7 @@ function Bosses({ data, today, groups, bosses, order }: Props) {
         </h2>
         <p className="text-muted">How many of each boss's pulls this season each raider was in for.</p>
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrolls on a phone, as the Roster's table */}
-        <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Times in, per raider">
+        <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Times in, per raider">
           <table className="roster-table report-table lineup-grid">
             <caption className="visually-hidden">Times each raider was in for each boss</caption>
             <thead>
@@ -372,7 +372,7 @@ function Nights({ data, today, groups, bosses }: Props) {
   return (
     <div className="report-sections">
       {nightLineups(data, today).map((n) => (
-        <section key={n.date} className="card lineup-night" aria-labelledby={`night-${n.date}`}>
+        <section key={n.date} className="lineup-night" aria-labelledby={`night-${n.date}`}>
           <h2 id={`night-${n.date}`} className="section-title">
             {isoDateLong(n.date)}
           </h2>

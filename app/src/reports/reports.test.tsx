@@ -154,7 +154,7 @@ describe('Bench fairness page', () => {
   it('shows nights benched with the bench rate', async () => {
     renderApp('/g/wga/t/phoenix/officer/reports/bench-fairness', handlers(TABLES));
     const melee = await screen.findByRole('region', { name: 'Melee' });
-    expect(within(melee).getByText('Torbjorn').closest('li')).toHaveTextContent('Nights benched: 1 (50%)');
+    expect(within(melee).getByText('Torbjorn').closest('li')).toHaveTextContent('Nights benched: 150%');
   });
 });
 

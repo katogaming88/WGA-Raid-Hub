@@ -2037,7 +2037,7 @@ const RANKS_PAGE = {
 };
 const ROSTER_OWN_NAME = {
   path: '/g/wga/t/phoenix/roster',
-  sentinel: '.own-name-card',
+  sentinel: '.own-name',
   session: OFFICER,
   person: NO_MEMBER,
   tables: rosterWithNames()
@@ -2672,7 +2672,7 @@ const STATES = [
     session: OFFICER,
     who: 'officer',
     tables: rosterWithAlts(),
-    click: 'role=button[name="Show alts"]'
+    click: 'role=checkbox[name=/Show alts/]'
   },
   {
     label: 'BoE sales, member',
@@ -2755,7 +2755,7 @@ const STATES = [
   {
     label: 'roster, officer, Needs a look',
     path: '/g/wga/t/phoenix/roster',
-    sentinel: '.needs-a-look',
+    sentinel: '.look-list',
     session: OFFICER,
     who: 'officer',
     clock: '2026-10-10T16:00:00Z',
@@ -3744,7 +3744,7 @@ const FRONT_SHOTS = {
   'raid-night': { state: PRIORITY, at: 'main .priority-editor' },
   'after-raid': {
     state: { ...REPORT, path: '/g/wga/t/phoenix/officer/reports/loot-fairness' },
-    at: '.card.fairness'
+    at: '.fairness'
   },
   'across-the-guild': { state: asMember(FRONT_GUILD), at: '.guild-main' }
 };
