@@ -584,6 +584,12 @@ jobs:
           npm ci
           npm run build
 
+      # Which commit this build is, as the site job prints _site/build.json (#1312).
+      - name: Show what was built
+        if: ${{ steps.secrets.outputs.configured == 'true' }}
+        working-directory: app
+        run: cat dist/build.json
+
       - name: Create the Pages project on the first run
         if: ${{ steps.secrets.outputs.configured == 'true' }}
         env:

@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.380.1] - 2026-12-14
+
+### Project
+
+- The new app's build writes its own `version.json` (the repository's, copied) and `build.json` (the commit and build time), and serves both under `vite dev` (#1312). The app knows its version as `__APP_VERSION__`, the Deploy run prints the app's `build.json`, and Sentry releases are named `wga-raid-hub@<version>+<short commit>`.
+
 ## [3.380.0] - 2026-12-14
 
 ### Frontend
