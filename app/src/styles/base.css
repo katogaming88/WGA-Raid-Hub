@@ -124,6 +124,7 @@ button {
   font-weight: 600;
   /* Moves to the next line whole rather than breaking "Off / spec". */
   display: inline-block;
+  vertical-align: middle;
 }
 
 /* Buttons: neutral by default. Only one .button-primary per screen (Kat, 2026-09-13). */

@@ -76,11 +76,6 @@
   font-weight: 500;
 }
 
-/* The icon would otherwise lift the name above the rest of its row. */
-.home-loot-table :is(.item-link, .loot-offspec) {
-  vertical-align: middle;
-}
-
 .loot-date {
   color: var(--text-muted);
 }

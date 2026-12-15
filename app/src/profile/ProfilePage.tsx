@@ -738,7 +738,7 @@ function ItemsReceived({ loot }: { loot: ReturnType<typeof seasonLoot> }) {
             {loot.awards.map((a) => (
               <tr key={a.key}>
                 <th scope="row" className="loot-name">
-                  {a.name}
+                  <ItemLink link={a.link}>{a.name}</ItemLink>
                   <ReceivedOn from={a.from} />
                   <NotCounted award={a} />
                 </th>

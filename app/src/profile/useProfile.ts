@@ -76,7 +76,7 @@ export function useLoot(playerId: number) {
   return useSupabaseQuery<LootRow[]>(['loot', playerId], async (client) => {
     const rows = await client
       .from('rclc_loot')
-      .select('id, team_id, response, track, season, awarded_at, items(name)')
+      .select('id, team_id, response, track, season, awarded_at, items(name, wow_item_id, is_ptr, icon)')
       .eq('player_id', playerId)
       .order('id');
     if (rows.error) return { data: null, error: rows.error };

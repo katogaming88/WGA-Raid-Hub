@@ -478,6 +478,26 @@ describe('Profile page', () => {
     expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument();
   });
 
+  it('links a received item to Wowhead, which gives it its tooltip', async () => {
+    const award = {
+      id: 1,
+      team_id: 1,
+      response: 'BiS',
+      track: 'Mythic',
+      season: null,
+      awarded_at: '2026-12-08T01:00:00Z',
+      items: { name: 'Ashwarden Greatshield', wow_item_id: 250001 }
+    };
+    renderApp(
+      '/g/wga/t/phoenix/me/loot',
+      profileHandlers(person('raider', 11), { rclc_loot: () => ({ data: [award] }), seasons: () => ({ data: [] }) })
+    );
+    expect(await screen.findByRole('link', { name: /^Ashwarden Greatshield/ })).toHaveAttribute(
+      'href',
+      'https://www.wowhead.com/item=250001'
+    );
+  });
+
   it('shows a failed read in its own card with a way to retry', async () => {
     renderApp(
       '/g/wga/t/phoenix/me/loot',

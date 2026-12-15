@@ -677,10 +677,6 @@
   overflow-wrap: anywhere;
 }
 
-.gear-item .item-link {
-  vertical-align: middle;
-}
-
 /* Two columns need about 760px: the fixed slot, level and track widths
    above plus room for an item name, twice. */
 @container (max-width: 760px) {

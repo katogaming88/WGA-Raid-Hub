@@ -1,4 +1,4 @@
-import type { ItemLinkData } from './lootPriority';
+import { itemLinkData, type CatalogItem, type ItemLinkData } from './lootPriority';
 import { awardDate, easternToday } from '../lib/dates';
 
 // What a player profile shows, worked out from its reads (#868 part 1). The
@@ -103,7 +103,7 @@ export type LootRow = {
   track: string | null;
   season: string | null;
   awarded_at: string;
-  items: { name: string } | null;
+  items: ({ name: string } & Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 'icon'>) | null;
   // Where an earlier character received it (#942 step 5b): an old main's name,
   // or the team they left. Null or missing for the character's own loot.
   from?: string | null;
@@ -116,6 +116,7 @@ export type Difficulty = 'Mythic' | 'Heroic' | 'Normal' | 'Other';
 export type Award = {
   key: number;
   name: string;
+  link: ItemLinkData | null;
   difficulty: Difficulty;
   date: string;
   awardedAt: string;
@@ -142,6 +143,7 @@ export function seasonLoot(rows: LootRow[], season: SeasonWindow): SeasonLoot {
     .map((r) => ({
       key: r.id,
       name: r.items?.name ?? 'Unknown Item',
+      link: itemLinkData(r.items),
       difficulty: difficultyOf(r.track),
       date: awardDate(r.awarded_at),
       awardedAt: r.awarded_at,

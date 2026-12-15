@@ -1,6 +1,8 @@
 .item-link {
   display: inline-flex;
   align-items: center;
+  /* The icon would otherwise lift the name above the rest of its row. */
+  vertical-align: middle;
   gap: var(--space-2);
   color: var(--epic);
   font-weight: 600;
