@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.385.0] - 2026-12-15
+
+### Project
+
+- In the new app, My profile has a new look with far fewer boxes (#1769). Item level, attendance, tier pieces and items this season sit under your name on every tab. Your week puts the Great Vault beside M+, raid and crests. **BiS List & Loot priority** now comes before **Equipped gear**, both are real tables, and they sit side by side on a wide screen. On a phone each BiS pick stacks, so its status is no longer cut off.
+- Equipped gear shows each item's icon and its Wowhead tooltip, like the BiS list. The M+ and Crafted tags have their own colors.
+- Links to Warcraft Logs, Raider.IO and the Armory are now icons, on profiles, Guild home, Boss pulls and the recruit panel.
+- A team can add its Viserio link under Settings, General. It shows as an icon on the team's card on Guild home.
+- Fixed: the Help guide link on My profile ran into the character's name.
+
 ## [3.384.1] - 2026-12-15
 
 ### Project

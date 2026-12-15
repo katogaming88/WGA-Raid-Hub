@@ -1,6 +1,7 @@
 import { Link, useParams, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { TipArea } from '../components/Tooltip';
+import { SiteLink } from '../components/SiteLink';
 import { useAddress, useTeam } from '../data/address';
 import { isoDateShort } from '../lib/dates';
 import { bossPlace, killDate, raidCards } from '../home/progression';
@@ -246,13 +247,7 @@ function Table({ chart }: { chart: PullChart }) {
                 <td className="pulls-num num">{n.pulls.length}</td>
                 <td className={`pulls-num num${n.best?.kill ? ' pulls-good' : ''}`}>{bestText(n)}</td>
                 <td className="text-muted">{n.best?.kill ? 'Kill' : (n.phase?.label ?? '')}</td>
-                <td>
-                  {log && (
-                    <a href={log} target="_blank" rel="noopener">
-                      Warcraft Logs<span className="visually-hidden"> (opens in a new tab)</span>
-                    </a>
-                  )}
-                </td>
+                <td>{log && <SiteLink site="warcraftLogs" href={log} />}</td>
               </tr>
             );
           })}

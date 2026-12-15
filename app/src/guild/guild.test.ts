@@ -164,9 +164,9 @@ describe('team cards', () => {
   ];
   const data: TeamData = {
     settings: [
-      { team_id: 1, logs: 'https://www.warcraftlogs.com/guild/id/1', raids: null },
+      { team_id: 1, logs: 'https://www.warcraftlogs.com/guild/id/1', viserio: 'https://wowutils.com/x', raids: null },
       // A row with the switch off, and no other row, stays closed.
-      { team_id: 4, logs: null, raids: null }
+      { team_id: 4, logs: null, viserio: 'https://wowutils.com.evil.example/x', raids: null }
     ],
     seasons: [
       { team_id: 1, season_code: 'MID2', signups_open: true },
@@ -184,6 +184,8 @@ describe('team cards', () => {
 
   it('keeps every team, and opens signups when any tier has the switch on (#939, #934)', () => {
     const cards = teamCards(teams, data, new Set([4]), new Date(2026, 4, 13));
+    // Viserio's own site only: anyone can open Guild home.
+    expect(cards.map((c) => c.viserio)).toEqual(cards.map((c) => (c.id === 1 ? 'https://wowutils.com/x' : null)));
     expect(cards.map((c) => [c.name, c.mine, c.signup, c.logs, c.raiders])).toEqual([
       ['Phoenix', false, true, 'https://www.warcraftlogs.com/guild/id/1', 1],
       ['Wrathless', true, false, null, 1]

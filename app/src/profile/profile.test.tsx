@@ -109,10 +109,16 @@ describe('header helpers', () => {
         { equipment_slot: 'NECK', wow_item_id: 9, item_level: 300, track: null }
       ],
       new Map([
-        [1, 'Helm'],
-        [2, 'Trinket']
+        [1, { name: 'Helm', icon: 'inv_helm', is_ptr: false }],
+        [2, { name: 'Trinket', icon: null, is_ptr: true }]
       ])
     );
+    // The link Wowhead's tooltip reads, as on the BiS list (#1769).
+    expect(gear.map((g) => g.link)).toEqual([
+      { wowId: 1, ptr: false, icon: 'inv_helm' },
+      { wowId: 9, ptr: false, icon: null },
+      { wowId: 2, ptr: true, icon: null }
+    ]);
     expect(gear.map((g) => [g.slot, g.item])).toEqual([
       ['Head', 'Helm'],
       ['Neck', 'Item #9'],
@@ -228,7 +234,7 @@ describe('Profile page', () => {
     expect(screen.getByText('Frost Death Knight')).toBeInTheDocument();
     expect(screen.getByText('Backup Tank')).toBeInTheDocument();
     expect(screen.getByText('Joined Aug 10, 2026')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Raider.IO' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Raider\.IO/ })).toHaveAttribute(
       'href',
       'https://raider.io/characters/us/illidan/Torbjorn'
     );

@@ -1,12 +1,28 @@
-/* Player profile (#868 part 1), from the 2026-09-13 "Final look" mockup. */
+/* Player profile (#868 part 1), redesigned for #1769: a box only around the
+   header, Your week and the side column. The rest sits on the page, and lists
+   of gear and loot are real tables. */
 
-.profile-header {
+/* No page cap (Kat, 2026-12-15): a wide screen puts the BiS list and the gear
+   side by side. The Loot and Wishlist tabs are one list each, so they keep one:
+   wider, a row's buttons sit too far from its name. */
+.page.profile-page {
+  max-width: none;
+}
+
+.profile-panel > .profile-card,
+.profile-wishlist {
+  max-width: 1200px;
+}
+
+.profile-page .profile-header {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-4) var(--space-5);
+  gap: var(--space-4) var(--space-5);
+  padding: 18px 24px;
+  /* The class color comes from the page (inline). */
+  border-top: 3px solid var(--border-strong);
 }
 
 .profile-identity {
@@ -17,10 +33,25 @@
 }
 
 .profile-name {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.15;
   overflow-wrap: anywhere;
 }
 
-.profile-line,
+.profile-page .card-title {
+  font-size: 17px;
+}
+
+.profile-line {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.profile-line a {
+  margin-left: 6px;
+}
+
 .profile-meta {
   display: flex;
   flex-wrap: wrap;
@@ -30,13 +61,8 @@
   color: var(--text-muted);
 }
 
-.profile-line {
-  gap: 0;
-}
-
-/* A flex row drops the spaces around text, so the separator carries its own. */
 .profile-sep {
-  margin: 0 6px;
+  margin: 0 2px 0 6px;
   color: var(--text-dim);
 }
 
@@ -48,17 +74,16 @@
   color: var(--text-dim);
 }
 
-.profile-links {
+.profile-title {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
+  align-items: center;
+  gap: 0 var(--space-4);
 }
 
-.profile-links a {
-  display: inline-flex;
-  align-items: center;
-  min-height: var(--target-min);
-  font-weight: 500;
+.profile-links {
+  display: flex;
+  gap: var(--space-1);
 }
 
 .status-tag {
@@ -75,17 +100,26 @@
 }
 
 .profile-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-basis: 100%;
   margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
 }
 
 .profile-stat {
   display: flex;
   flex-direction: column-reverse;
   gap: 2px;
-  padding: var(--space-3) var(--space-4);
+  padding: 0 var(--space-6);
+}
+
+.profile-stat:first-child {
+  padding-left: 0;
+}
+
+.profile-stat + .profile-stat {
+  border-left: 1px solid var(--border);
 }
 
 .profile-stat dt {
@@ -95,8 +129,30 @@
 
 .profile-stat dd {
   margin: 0;
-  font-size: var(--text-xl);
-  font-weight: 650;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.15;
+}
+
+@media (max-width: 700px) {
+  .profile-header {
+    padding: var(--space-4);
+  }
+
+  .profile-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 14px 0;
+  }
+
+  .profile-stat {
+    padding: 0 var(--space-4);
+  }
+
+  .profile-stat:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
 }
 
 .profile-layout {
@@ -109,18 +165,22 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 18px;
+  gap: 26px;
   min-width: 0;
   /* The gear card stacks by this column's width, not the screen's (#1907). */
   container-type: inline-size;
 }
 
+/* One panel with rules between its sections, not a box each (#1769). */
 .profile-side {
   display: flex;
   flex-direction: column;
-  gap: 18px;
-  width: 280px;
+  width: 300px;
   flex-shrink: 0;
+  padding: 0 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
 }
 
 .profile-card {
@@ -129,6 +189,29 @@
   gap: var(--space-3);
   padding: var(--space-4);
   min-width: 0;
+}
+
+.profile-side > .profile-card,
+.profile-lists > .profile-card,
+.profile-panel > .profile-card,
+.profile-wishlist > .profile-card {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+}
+
+.profile-side > .profile-card {
+  padding: 18px 0;
+}
+
+.profile-side > .profile-card + .profile-card {
+  border-top: 1px solid var(--border);
+}
+
+.profile-wishlist > .profile-card + .profile-card {
+  padding-top: 18px;
+  border-top: 1px solid var(--border-strong);
 }
 
 .card-title {
@@ -141,21 +224,23 @@
   margin: 0;
 }
 
-.priority-updated {
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-sm);
-  font-weight: 650;
-  color: var(--warn);
+.priority-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px var(--space-3);
 }
 
-.side-subtitle,
-.loot-last-title {
+.priority-updated {
+  margin: 0 0 0 auto;
+  color: var(--text-muted);
+}
+
+.side-subtitle {
   margin: 0;
   color: var(--text-dim);
   font-size: var(--text-xs);
   font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
 }
 
 .loot-summary {
@@ -168,32 +253,6 @@
   font-weight: 650;
 }
 
-.loot-last {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--raised);
-}
-
-.loot-last-date {
-  margin-left: var(--space-1);
-  color: var(--text-muted);
-  text-transform: none;
-  letter-spacing: 0;
-}
-
-.loot-last-items {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 .loot-name {
   font-weight: 600;
 }
@@ -204,25 +263,51 @@
   overflow-x: auto;
 }
 
+/* A real table (#1769): an outer edge, a shaded heading row and lines between
+   columns as well as rows. The gear's two groups share one edge. */
+.profile-table-wrap:not(.gear-group),
+.gear-columns {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--panel);
+}
+
 .profile-table {
+  --table-shade: color-mix(in srgb, var(--text) 7%, var(--panel));
   width: 100%;
   border-collapse: collapse;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 .profile-table th,
 .profile-table td {
-  padding: 6px var(--space-2);
+  padding: 7px 10px;
   border-bottom: 1px solid var(--border);
   text-align: left;
 }
 
+.profile-table th + th,
+.profile-table th + td,
+.profile-table td + th,
+.profile-table td + td {
+  border-left: 1px solid var(--border);
+}
+
 .profile-table thead th {
-  color: var(--text-dim);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  padding-block: 8px;
+  border-bottom: 2px solid var(--border-strong);
+  background: var(--table-shade);
+  font-weight: 700;
   white-space: nowrap;
+}
+
+.profile-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+
+.profile-table tbody tr:hover {
+  background: var(--hover);
 }
 
 .profile-table tbody th {
@@ -246,6 +331,10 @@
 .gear-track {
   color: var(--text-muted);
   white-space: nowrap;
+}
+
+.profile-side .profile-card > p {
+  margin: 0;
 }
 
 .attendance-pct {
@@ -328,25 +417,103 @@
 
 /* Loot priority (#868 part 2). */
 
-.card-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .priority-table tbody th {
   font-weight: 400;
 }
 
 .priority-item {
-  display: block;
   font-weight: 600;
 }
 
-.priority-slot {
-  display: block;
-  color: var(--text-dim);
-  font-size: var(--text-xs);
+.priority-item > * {
+  vertical-align: middle;
+}
+
+/* Wraps: "Held In Off-hand" is wider than the column. */
+.priority-table tbody .priority-slot {
+  color: var(--text-muted);
+}
+
+.profile-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 26px;
+}
+
+/* Wide enough for fixed columns, so most item names take one line. */
+@container (min-width: 761px) {
+  .priority-table {
+    table-layout: fixed;
+  }
+
+  .priority-slot {
+    width: 92px;
+  }
+
+  .priority-name {
+    width: 250px;
+  }
+
+  .priority-heroic,
+  .priority-mythic {
+    width: 78px;
+  }
+}
+
+/* Too narrow for the columns (a phone): each pick stacks, its name first, so
+   its status is never cut off at the edge. */
+@container (max-width: 600px) {
+  .priority-table,
+  .priority-table tbody {
+    display: block;
+  }
+
+  /* Off screen, not gone, so screen readers keep the column names. */
+  .priority-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+
+  .priority-table tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    gap: 2px 14px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .priority-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+
+  .priority-table tbody tr > * {
+    width: auto;
+    padding: 0;
+    border: 0;
+  }
+
+  .priority-table tbody .priority-name {
+    grid-column: 1 / -1;
+    grid-row: 1;
+  }
+
+  .priority-table tbody .priority-status {
+    grid-column: 1 / 3;
+  }
+
+  .priority-table tbody .priority-heroic::before {
+    content: 'Heroic ';
+    color: var(--text-dim);
+  }
+
+  .priority-table tbody .priority-mythic::before {
+    content: 'Mythic ';
+    color: var(--text-dim);
+  }
 }
 
 .standing {
@@ -365,13 +532,9 @@
   color: var(--text-muted);
 }
 
-.received {
-  white-space: nowrap;
-}
-
 .received-label {
   color: var(--good);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .received-detail {
@@ -404,22 +567,18 @@
 .profile-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 2px;
-  align-self: flex-start;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--sidebar);
-  border: 1px solid var(--border);
+  gap: 0 22px;
+  border-bottom: 1px solid var(--border);
 }
 
 .profile-tab {
   display: inline-flex;
   align-items: center;
-  min-height: 28px;
-  padding: 0 12px;
-  border-radius: 5px;
+  min-height: 38px;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
   color: var(--text-muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-md);
   font-weight: 500;
   text-decoration: none;
 }
@@ -429,9 +588,9 @@
 }
 
 .profile-tab[aria-selected='true'] {
-  background: var(--raised);
+  border-bottom-color: var(--brand);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  font-weight: 650;
 }
 
 .profile-panel,
@@ -452,12 +611,42 @@
   margin: 0;
 }
 
-/* Equipped gear like the character pane: two columns, weapons across the
-   bottom. One column on a narrow screen. */
+/* The season and its count read as one line. */
+.wishlist-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-4);
+}
+
+.wishlist-head .wishlist-block {
+  flex-flow: row wrap;
+  gap: var(--space-1) var(--space-3);
+}
+
+/* Equipped gear like the character pane: two sides of one table. One side
+   under the other on a narrow screen. */
 .gear-columns {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 0 var(--space-5);
+  overflow: hidden;
+}
+
+.gear-group + .gear-group {
+  border-left: 1px solid var(--border-strong);
+}
+
+/* Side by side, every row is as tall as a two-line name, so the two sides
+   line up. Wider still, names fit on one line and need no help. */
+@container (min-width: 761px) and (max-width: 1040px) {
+  .gear-table tbody tr {
+    height: 47px;
+  }
+
+  .gear-table tbody th,
+  .gear-table tbody td {
+    padding-block: 3px;
+  }
 }
 
 /* The same widths in every group, so the groups line up. */
@@ -466,16 +655,16 @@
 }
 
 .gear-col-slot {
-  width: 88px;
+  width: 92px;
 }
 
 .gear-col-level {
-  width: 48px;
+  width: 50px;
 }
 
 .gear-col-track {
   /* Fits "Champion", the longest track name. */
-  width: 84px;
+  width: 86px;
 }
 
 /* The gear card never scrolls (Kat, 2026-09-14): the widths above always fit,
@@ -488,8 +677,8 @@
   overflow-wrap: anywhere;
 }
 
-.gear-weapons {
-  grid-column: 1 / -1;
+.gear-item .item-link {
+  vertical-align: middle;
 }
 
 /* Two columns need about 760px: the fixed slot, level and track widths
@@ -497,6 +686,11 @@
 @container (max-width: 760px) {
   .gear-columns {
     grid-template-columns: 1fr;
+  }
+
+  .gear-group + .gear-group {
+    border-top: 1px solid var(--border);
+    border-left: 0;
   }
 
   /* Stacked, the groups read as one list, so only the first shows its column
@@ -514,6 +708,57 @@
   }
 }
 
+/* Room for the BiS list and the gear beside each other: the gear is then one
+   column of 16 rows, about as tall as the list. */
+@container (min-width: 1280px) {
+  .profile-lists.is-pair {
+    grid-template-columns: minmax(780px, 11fr) minmax(0, 6fr);
+  }
+
+  .is-pair .gear-columns {
+    grid-template-columns: 1fr;
+  }
+
+  .is-pair .gear-group + .gear-group {
+    border-top: 1px solid var(--border);
+    border-left: 0;
+  }
+
+  .is-pair .gear-group + .gear-group thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+@container (min-width: 1600px) {
+  .priority-name {
+    width: 300px;
+  }
+}
+
+/* A phone: the short columns give way, so a name never breaks inside a word. */
+@container (max-width: 480px) {
+  .gear-table th,
+  .gear-table td {
+    padding-inline: 6px;
+  }
+
+  .gear-col-slot {
+    width: 74px;
+  }
+
+  .gear-col-level {
+    width: 40px;
+  }
+
+  .gear-col-track {
+    width: 70px;
+  }
+}
+
 .gear-table abbr {
   text-decoration: none;
 }
@@ -524,12 +769,8 @@
    fit (Kat, 2026-09-14). */
 .wishlist-slot-tabs {
   display: flex;
-  gap: 2px;
-  padding: 2px;
   overflow-x: auto;
-  border-radius: 7px;
-  background: var(--sidebar);
-  border: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .wishlist-slot-tab {
@@ -539,10 +780,10 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  min-height: 32px;
+  min-height: 36px;
   padding: 0 6px;
   border: 0;
-  border-radius: 5px;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -557,9 +798,9 @@
 }
 
 .wishlist-slot-tab[aria-selected='true'] {
-  background: var(--raised);
+  border-bottom-color: var(--brand);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  font-weight: 650;
 }
 
 /* Hollow until the slot has a BiS pick. */
@@ -592,6 +833,7 @@
 }
 
 .wishlist-slot-name {
+  font-size: 17px;
   font-weight: 650;
 }
 
@@ -733,13 +975,22 @@
 
 .source-tag {
   margin-left: var(--space-2);
-  padding: 1px 6px;
-  border: 1px solid var(--border);
+  padding: 1px 7px;
+  border: 1px solid color-mix(in srgb, currentcolor 45%, transparent);
   border-radius: 999px;
-  color: var(--text-muted);
+  background: color-mix(in srgb, currentcolor 12%, var(--panel));
   font-size: var(--text-xs);
-  font-weight: 500;
+  font-weight: 600;
   white-space: nowrap;
+}
+
+/* Not the Heroic or Mythic colors, which mean a difficulty. */
+.source-dungeon {
+  color: var(--brand);
+}
+
+.source-crafted {
+  color: var(--warn);
 }
 
 .wishlist-taken {
@@ -749,11 +1000,7 @@
 
 .mark-buttons {
   display: inline-flex;
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--sidebar);
-  border: 1px solid var(--border);
+  gap: var(--space-1);
 }
 
 .mark-button {
@@ -761,7 +1008,6 @@
   min-width: 48px;
   padding: 0 11px;
   border: 0;
-  border-radius: 5px;
   background: transparent;
   color: var(--text-muted);
   font-size: var(--text-xs);
@@ -774,9 +1020,10 @@
 }
 
 .mark-button[aria-pressed='true'] {
-  background: var(--raised);
-  box-shadow: 0 0 0 1px var(--border-strong);
   font-weight: 650;
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 6px;
 }
 
 .mark-bis[aria-pressed='true'] {

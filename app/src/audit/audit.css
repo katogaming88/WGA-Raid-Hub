@@ -377,16 +377,78 @@
   color: var(--text-dim);
 }
 
-/* My profile's own week, phone first. */
+/* My profile's own week, phone first: one column, then the Great Vault beside
+   the rest where the profile's main column has room (#1769). */
 .audit-own {
   display: grid;
-  gap: var(--space-3);
+  gap: 14px;
+}
+.profile-page .audit-own {
+  padding: 18px 24px;
+}
+.profile-page .audit-own .card-title {
+  font-size: 20px;
+}
+.audit-own p {
+  margin: 0;
+}
+.audit-own .audit-h {
+  letter-spacing: 0;
+  text-transform: none;
+}
+.audit-own p.audit-ok,
+.audit-todo strong {
+  font-size: var(--text-lg);
+}
+.audit-own-columns,
+.audit-own-column {
+  display: grid;
+  align-content: start;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.audit-own-column + .audit-own-column {
+  gap: 0;
 }
 .audit-own-facts {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
   gap: var(--space-3);
   margin: 0;
+}
+.audit-own .audit-crests {
+  grid-template-columns: repeat(auto-fit, minmax(5rem, 1fr));
+}
+.audit-own .audit-crests li {
+  white-space: nowrap;
+}
+@container (min-width: 761px) {
+  .audit-own-columns {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 28px;
+  }
+  .audit-own-column + .audit-own-column {
+    padding-left: 28px;
+    border-left: 1px solid var(--border);
+  }
+  .audit-own-facts,
+  .audit-own .audit-crests {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2) 10px;
+  }
+}
+/* Wider still, the two sides stay together rather than spread apart. */
+@container (min-width: 1041px) {
+  .audit-own-columns {
+    grid-template-columns: minmax(0, 540px) minmax(0, 440px);
+  }
+}
+@media (max-width: 700px) {
+  .profile-page .audit-own {
+    padding: var(--space-4);
+  }
 }
 .audit-own-facts dt {
   color: var(--text-muted);

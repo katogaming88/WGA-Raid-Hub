@@ -91,7 +91,7 @@ function readProfile(page) {
     const link = (site) => main.querySelector(`.profile-links a[data-site="${site}"]`)?.getAttribute('href') ?? null;
 
     const loot = card('Items received');
-    const lastBox = loot?.querySelector('.loot-last');
+    const lastDate = text(loot?.querySelector('.loot-last-date'));
     const gear = card('Equipped gear');
     const mplus = card('M+ exclusion');
     const status = mplus?.querySelector('.mplus-status');
@@ -115,15 +115,17 @@ function readProfile(page) {
       loot: loot && {
         count: Number(text(loot.querySelector('.loot-count'))),
         season: text(loot.querySelector('.loot-season')),
-        last: lastBox
-          ? {
-              date: text(lastBox.querySelector('.loot-last-date')),
-              items: [...lastBox.querySelectorAll('li')].map((li) => ({
-                name: text(li.querySelector('.loot-name')),
-                difficulty: text(li.querySelector('.difficulty'))
-              }))
-            }
-          : null,
+        // The summary line names the last date; its items are the table's rows
+        // for that date (#1769).
+        last: lastDate && {
+          date: lastDate,
+          items: [...loot.querySelectorAll('.loot-table tbody tr')]
+            .filter((tr) => text(tr.querySelector('.loot-date')) === lastDate)
+            .map((tr) => ({
+              name: text(tr.querySelector('.loot-name')),
+              difficulty: text(tr.querySelector('.difficulty'))
+            }))
+        },
         all: [...loot.querySelectorAll('.loot-table tbody tr')].map((tr) => ({
           name: text(tr.querySelector('.loot-name')),
           difficulty: text(tr.querySelector('.difficulty')),

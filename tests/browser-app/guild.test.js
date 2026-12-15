@@ -44,7 +44,7 @@ const readTeams = (page) =>
   page.locator('.guild-team').evaluateAll((cards) =>
     cards.map((card) => {
       const links = [...card.querySelectorAll('a')];
-      const logs = links.find((a) => a.textContent.trim() === 'Logs');
+      const logs = links.find((a) => a.dataset.site === 'warcraftLogs');
       return {
         name: card.querySelector('h2').textContent.trim(),
         mine: card.querySelector('.guild-tag-mine') !== null,

@@ -1,5 +1,6 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
 import { Link } from 'react-router';
+import { SiteLink } from '../components/SiteLink';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
@@ -128,7 +129,7 @@ function Panel({
         <p className="rcs-small rcs-lowline">Under your {list.min_item_level} minimum. They can still be accepted.</p>
       )}
 
-      <p className="rcs-links">
+      <div className="rcs-links">
         {r.ticket_url && (
           <a href={r.ticket_url} target="_blank" rel="noopener noreferrer">
             Open their ticket<span className="visually-hidden"> (opens in a new tab)</span>
@@ -136,18 +137,12 @@ function Panel({
         )}
         {links && (
           <>
-            <a href={links.warcraftLogs} target="_blank" rel="noopener noreferrer">
-              Warcraft Logs<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-            <a href={links.raiderIo} target="_blank" rel="noopener noreferrer">
-              Raider.IO<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
-            <a href={links.armory} target="_blank" rel="noopener noreferrer">
-              Armory<span className="visually-hidden"> (opens in a new tab)</span>
-            </a>
+            <SiteLink site="warcraftLogs" href={links.warcraftLogs} />
+            <SiteLink site="raiderIo" href={links.raiderIo} />
+            <SiteLink site="armory" href={links.armory} />
           </>
         )}
-      </p>
+      </div>
 
       {rec.answers.length > 0 && (
         <div className="rcs-block">

@@ -21,7 +21,7 @@ import {
   type WishlistSettings
 } from './useProfile';
 import { sourceTag } from './lootPriority';
-import { WishlistSummaryCard } from './LootPriorityCard';
+import { WishlistCount } from './LootPriorityCard';
 import { SimsCard } from '../sims/SimsCard';
 import { usePlayerSims, useSimSettings } from '../sims/useSims';
 import { DEFAULT_SIM_SETTINGS, type GainMode } from '../sims/simSettings';
@@ -71,16 +71,19 @@ export function WishlistTab({
 
   return (
     <div className="profile-wishlist">
-      {planned && (
-        <p className="wishlist-season-name">
-          Wishlist for <strong>{nameOf(planned)}</strong>
-        </p>
-      )}
-      <WishlistSummaryCard
-        player={player}
-        season={season}
-        seasonOf={{ reads: tiers, code: planned, name: planned && nameOf(planned) }}
-      />
+      <div className="wishlist-head">
+        {planned && (
+          <p className="wishlist-season-name">
+            Wishlist for <strong>{nameOf(planned)}</strong>
+          </p>
+        )}
+        <WishlistCount
+          player={player}
+          season={season}
+          seasonOf={{ reads: tiers, code: planned, name: planned && nameOf(planned) }}
+          named={false}
+        />
+      </div>
       {/* Sims sit here, each item's gain beside its marks (Kat, 2026-11-24, #1443). */}
       <SimsCard player={player} teamId={teamId} own={own} upgrades={false} />
       <WishlistEditor player={player} teamId={teamId} season={season} tiers={tiers} planned={planned} own={own} />
@@ -197,17 +200,20 @@ export function SignupWishlistTab({
 
   return (
     <div className="profile-wishlist">
-      {name && (
-        <p className="wishlist-season-name">
-          Wishlist for <strong>{name}</strong>. It moves onto {player.name_realm} when signups close.
-        </p>
-      )}
-      <WishlistSummaryCard
-        player={player}
-        season={season}
-        owner={owner}
-        seasonOf={{ reads: tiers, code: planned, name }}
-      />
+      <div className="wishlist-head">
+        {name && (
+          <p className="wishlist-season-name">
+            Wishlist for <strong>{name}</strong>. It moves onto {player.name_realm} when signups close.
+          </p>
+        )}
+        <WishlistCount
+          player={player}
+          season={season}
+          owner={owner}
+          seasonOf={{ reads: tiers, code: planned, name }}
+          named={false}
+        />
+      </div>
       <section className="card profile-card" aria-labelledby="wishlist-editor-title">
         <h2 id="wishlist-editor-title" className="card-title">
           BiS, Sidegrade or Pass by slot
@@ -416,7 +422,9 @@ function SlotTabs({
             <li key={item.itemId} className="wishlist-item" data-mark={item.mark ?? undefined}>
               <span className="wishlist-item-name">
                 <ItemLink link={item.link}>{item.name}</ItemLink>
-                {sourceTag(item.source) && <span className="source-tag">{sourceTag(item.source)}</span>}
+                {sourceTag(item.source) && (
+                  <span className={`source-tag source-${item.source}`}>{sourceTag(item.source)}</span>
+                )}
                 {item.stats && <span className="item-stats text-muted">{item.stats}</span>}
               </span>
               <span className="wishlist-item-end">

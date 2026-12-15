@@ -1,0 +1,18 @@
+.site-link-area {
+  display: inline-flex;
+}
+
+.site-link {
+  /* Holds its screen-reader text inside a scrolling table. */
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 32px;
+  min-height: 32px;
+  border-radius: var(--radius-md);
+}
+
+.site-link:hover {
+  background: var(--raised);
+}

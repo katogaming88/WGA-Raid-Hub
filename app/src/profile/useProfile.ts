@@ -1,6 +1,6 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
-import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, ShareMode } from './profile';
+import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, ShareMode, WornItem } from './profile';
 import { currentSeason, DEFAULT_SHARES } from './profile';
 import { countedLoot } from '../settings/useSettings';
 import type { CatalogItem, RankRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
@@ -84,10 +84,10 @@ export function useLoot(playerId: number) {
   });
 }
 
-// Equipped gear with each item's name. The sync stores Blizzard's item id,
+// Equipped gear with each item's name and icon. The sync stores Blizzard's item id,
 // which the catalog carries as wow_item_id.
 export function useEquippedGear(playerId: number) {
-  return useSupabaseQuery<{ rows: GearRow[]; names: Map<number, string> }>(
+  return useSupabaseQuery<{ rows: GearRow[]; items: Map<number, WornItem> }>(
     ['equipped-gear', playerId],
     async (client) => {
       const gear = await client
@@ -97,16 +97,16 @@ export function useEquippedGear(playerId: number) {
       if (gear.error) return { data: null, error: gear.error };
       const rows = (gear.data ?? []) as GearRow[];
       const ids = [...new Set(rows.map((r) => r.wow_item_id).filter((id): id is number => id != null))];
-      if (!ids.length) return { data: { rows, names: new Map() }, error: null };
+      if (!ids.length) return { data: { rows, items: new Map() }, error: null };
       // team-read-guard: only the item ids in one player's equipped gear, 16 at most
-      const items = await client.from('items').select('wow_item_id, name').in('wow_item_id', ids);
+      const items = await client.from('items').select('wow_item_id, name, icon, is_ptr').in('wow_item_id', ids);
       if (items.error) return { data: null, error: items.error };
-      const names = new Map(
-        ((items.data ?? []) as { wow_item_id: number | null; name: string }[])
+      const byWowId = new Map(
+        ((items.data ?? []) as (WornItem & { wow_item_id: number | null })[])
           .filter((i) => i.wow_item_id != null)
-          .map((i) => [i.wow_item_id!, i.name])
+          .map((i) => [i.wow_item_id!, i])
       );
-      return { data: { rows, names }, error: null };
+      return { data: { rows, items: byWowId }, error: null };
     }
   );
 }

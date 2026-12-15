@@ -476,7 +476,7 @@ describe('Wishlist (new app), the season', () => {
     try {
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${ODD_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
-        new RegExp(`^${ODD_SEASON.name}: 0 of \\d+ slots`)
+        /^0 of \d+ slots/
       );
       // #1344: where the wishlist stands, in words.
       await expect(opened.page.locator('main .wishlist-status').textContent()).resolves.toMatch(/^Not started/);
@@ -493,7 +493,7 @@ describe('Wishlist (new app), the season', () => {
       expect(await picker(opened.page).count()).toBe(0);
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${NEXT_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
-        new RegExp(`^${NEXT_SEASON.name}: 0 of 16 slots`)
+        /^0 of 16 slots/
       );
     } finally {
       await opened.context.close();

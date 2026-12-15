@@ -53,28 +53,19 @@
 
 .character-row {
   display: grid;
-  grid-template-columns: 28px minmax(0, 1fr) auto 3ch;
+  grid-template-columns: 28px minmax(0, 1fr) auto minmax(3ch, auto);
   align-items: center;
-  gap: var(--space-2) 10px;
-  padding: var(--space-2) 10px;
+  gap: 0 10px;
+  padding: var(--space-2) 0;
 }
 
 .character-row + .character-row {
   border-top: 1px solid var(--border);
 }
 
-.character-main {
-  border-radius: var(--radius-md);
-  background: var(--raised);
-}
-
-.character-tag-main {
-  border-color: color-mix(in srgb, var(--brand) 40%, var(--border-strong));
-  background: var(--brand-soft);
-  color: var(--brand);
-}
-
 .character-level {
+  /* The last column, whether or not a Waiting or Declined sits before it. */
+  grid-column: -2 / -1;
   color: var(--text-muted);
   text-align: right;
 }
@@ -281,20 +272,31 @@
   justify-self: start;
 }
 
+.character-ask.link-button {
+  text-decoration: none;
+}
+
+.character-ask.link-button:hover {
+  text-decoration: underline;
+}
+
 .button-small {
   min-height: 30px;
   padding: 0 var(--space-2);
   font-size: var(--text-xs);
 }
 
+.character-state {
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
 .character-tag-waiting {
-  border-color: color-mix(in srgb, var(--warn, var(--brand)) 40%, var(--border-strong));
-  color: var(--text-muted);
+  color: var(--warn);
 }
 
 .character-tag-declined {
-  border-color: color-mix(in srgb, var(--bad, var(--brand)) 40%, var(--border-strong));
-  color: var(--text-muted);
+  color: var(--bad);
 }
 
 /* A declined swap says why, in place of the ask (#1430). The note is the

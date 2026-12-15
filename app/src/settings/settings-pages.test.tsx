@@ -122,6 +122,40 @@ describe('General settings', () => {
       p_skip_audit: true
     });
   });
+
+  it('saves a Viserio link on its own, and only one on Viserio’s site', async () => {
+    const calls: unknown[] = [];
+    renderApp(
+      '/g/wga/t/phoenix/officer/settings',
+      officerHandlers({
+        from: (read) =>
+          read.table === 'team_settings'
+            ? { data: GENERAL_ROW }
+            : read.table === 'raid_zones'
+              ? { data: [] }
+              : undefined,
+        rpc: (name, args) => {
+          if (name === 'set_team_setting') {
+            calls.push(args);
+            return { data: {} };
+          }
+          return undefined;
+        }
+      })
+    );
+    await screen.findByRole('heading', { name: 'Trial Promotion Thresholds' });
+    const input = screen.getByLabelText('Viserio link');
+    const save = within(input.closest('.settings-card')!).getByRole('button', { name: 'Save' });
+    await userEvent.type(input, 'https://example.com/x');
+    expect(save).toBeDisabled();
+    expect(input).toHaveAccessibleDescription(/wowutils\.com/);
+    await userEvent.clear(input);
+    await userEvent.type(input, 'https://wowutils.com/team');
+    await userEvent.click(save);
+    await expect.poll(() => calls.length).toBe(1);
+    // Not inside externalLinks, where it would replace the Warcraft Logs link.
+    expect(calls[0]).toMatchObject({ p_updates: { viserioUrl: 'https://wowutils.com/team' } });
+  });
 });
 
 describe('Roster audit rules (#1638)', () => {

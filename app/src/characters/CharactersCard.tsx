@@ -14,7 +14,7 @@ import { usePersonCharacters, usePersonOfPlayer } from './useCharacters';
 import './characters.css';
 
 // The profile's Characters card (#942 step 5b): the roster character first,
-// tagged Raiding, then the alts the raider picked. Shown only on the raider's
+// under Raiding, then the alts the raider picked. Shown only on the raider's
 // own profile and to the team's officers (Kat, 2026-09-15), which is also who
 // the characters table lets read them.
 export function CharactersCard({
@@ -44,8 +44,9 @@ export function CharactersCard({
           </button>
         )}
       </div>
+      <h3 className="side-subtitle">Raiding</h3>
       <ul className="characters-list">
-        <li className="character-row character-main">
+        <li className="character-row">
           <CharacterIcon className={cs?.class ?? null} spec={cs?.spec ?? null} />
           <span className="character-text">
             <span className="character-name" style={{ color: cs ? classColor(cs.class) : undefined }}>
@@ -56,7 +57,6 @@ export function CharactersCard({
               {cs && ` · ${cs.spec}`}
             </span>
           </span>
-          <span className="status-tag character-tag character-tag-main">Raiding</span>
           <span className="num character-level">{itemLevel === null ? '–' : Math.round(itemLevel)}</span>
         </li>
       </ul>
@@ -95,11 +95,14 @@ function Alts({ personId, player, own }: { personId: number; player: ProfilePlay
           );
         }
         return (
-          <ul className="characters-list" aria-label="Alts">
-            {alts.map((alt) => (
-              <AltRow key={alt.id} alt={alt} player={player} own={own} mine={mine.isSuccess ? mine.data : NO_SWAPS} />
-            ))}
-          </ul>
+          <>
+            <h3 className="side-subtitle">Alts</h3>
+            <ul className="characters-list" aria-label="Alts">
+              {alts.map((alt) => (
+                <AltRow key={alt.id} alt={alt} player={player} own={own} mine={mine.isSuccess ? mine.data : NO_SWAPS} />
+              ))}
+            </ul>
+          </>
         );
       }}
     </DataState>
@@ -144,15 +147,11 @@ function AltRow({
           )}
         </span>
       </span>
-      <span
-        className={
-          ask?.kind === 'waiting' || ask?.kind === 'declined'
-            ? `status-tag character-tag character-tag-${ask.kind}`
-            : 'status-tag character-tag'
-        }
-      >
-        {ask?.kind === 'waiting' ? 'Waiting' : ask?.kind === 'declined' ? 'Declined' : 'Alt'}
-      </span>
+      {(ask?.kind === 'waiting' || ask?.kind === 'declined') && (
+        <span className={`character-state character-tag-${ask.kind}`}>
+          {ask.kind === 'waiting' ? 'Waiting' : 'Declined'}
+        </span>
+      )}
       <span className="num character-level">
         {forever ? (
           <>
@@ -164,7 +163,7 @@ function AltRow({
         )}
       </span>
       {ask?.kind === 'ask' && (
-        <button type="button" className="button button-small character-ask" onClick={() => setAsking(true)}>
+        <button type="button" className="link-button character-ask" onClick={() => setAsking(true)}>
           Ask to raid on this one
         </button>
       )}

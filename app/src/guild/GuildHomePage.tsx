@@ -1,6 +1,7 @@
 import { useId, useMemo } from 'react';
 import { Link } from 'react-router';
 import { DataState } from '../components/DataState';
+import { SiteLink } from '../components/SiteLink';
 import { usePermissionTeams, useAccess, type Access } from '../auth/access';
 import { useAddress, useGuildDetails } from '../data/address';
 import { useGuildStreamers } from '../streams/StreamWidget';
@@ -48,14 +49,10 @@ export function GuildHomePage() {
           {links && (
             <ul className="guild-links" aria-label="Guild links">
               <li>
-                <a href={links.raiderIo} target="_blank" rel="noopener">
-                  Raider.IO
-                </a>
+                <SiteLink site="raiderIo" href={links.raiderIo} />
               </li>
               <li>
-                <a href={links.armory} target="_blank" rel="noopener">
-                  Armory
-                </a>
+                <SiteLink site="armory" href={links.armory} />
               </li>
             </ul>
           )}
@@ -134,18 +131,15 @@ function TeamCardView({ card }: { card: TeamCard }) {
         <Link className="button" to={base}>
           Open {card.name}
         </Link>
-        {(card.signup || card.logs) && (
+        {(card.signup || card.logs || card.viserio) && (
           <div className="guild-team-more">
             {card.signup && (
               <Link className="button" to={`${base}/signup`}>
                 Sign up
               </Link>
             )}
-            {card.logs && (
-              <a className="button" href={card.logs} target="_blank" rel="noopener">
-                Logs
-              </a>
-            )}
+            {card.logs && <SiteLink site="warcraftLogs" href={card.logs} />}
+            {card.viserio && <SiteLink site="viserio" href={card.viserio} />}
           </div>
         )}
       </div>

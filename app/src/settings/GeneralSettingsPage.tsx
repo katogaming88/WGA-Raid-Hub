@@ -1,3 +1,4 @@
+import { isViserioUrl } from '../guild/guild';
 import { useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
 import { Link, useLocation } from 'react-router';
@@ -20,6 +21,7 @@ import {
   useSaveRosterTargets,
   useSaveSeasonView,
   useSaveTrialThresholds,
+  useSaveViserioUrl,
   useSaveWclUrl,
   type GeneralSettings
 } from './useSettings';
@@ -91,6 +93,7 @@ function TeamBasics({ teamId }: { teamId: number }) {
         <div className="settings-cards">
           {features.isSuccess && <FeaturesCard teamId={teamId} saved={features.data} />}
           <WclUrlCard teamId={teamId} settings={settings} />
+          <ViserioUrlCard teamId={teamId} settings={settings} />
           <RosterTargetsCard teamId={teamId} settings={settings} />
           {/* An open roster has no trials (#2001). */}
           {!team.openRoster && <TrialThresholdsCard teamId={teamId} settings={settings} />}
@@ -267,12 +270,57 @@ function RosterTargetsCard({ teamId, settings }: { teamId: number; settings: Gen
 }
 
 function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  return (
+    <TeamLinkCard
+      id="wcl-url-input"
+      title="WarcraftLogs Guild URL"
+      help="This team's own WarcraftLogs guild page, shown as an icon on the team's card on Guild home. Leave blank to hide it."
+      placeholder="https://www.warcraftlogs.com/guild/id/..."
+      saved={settings.warcraftLogsUrl}
+      save={useSaveWclUrl(teamId)}
+    />
+  );
+}
+
+function ViserioUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  return (
+    <TeamLinkCard
+      id="viserio-url-input"
+      title="Viserio link"
+      help="This team's page on Viserio (wowutils.com), shown as an icon on the team's card on Guild home. Leave blank to hide it."
+      placeholder="https://wowutils.com/..."
+      saved={settings.viserioUrl}
+      save={useSaveViserioUrl(teamId)}
+      problem={(url) => (isViserioUrl(url) ? null : 'Use a link that starts with https://wowutils.com/')}
+    />
+  );
+}
+
+// One link a team shows on Guild home.
+function TeamLinkCard({
+  id,
+  title,
+  help,
+  placeholder,
+  saved,
+  save,
+  problem
+}: {
+  id: string;
+  title: string;
+  help: string;
+  placeholder: string;
+  saved: string;
+  save: ReturnType<typeof useSaveWclUrl>;
+  // Why a link can't be saved, or null when it can.
+  problem?: (url: string) => string | null;
+}) {
   const { announce } = useStatus();
-  const [url, setUrl] = useState(settings.warcraftLogsUrl);
-  const save = useSaveWclUrl(teamId);
+  const [url, setUrl] = useState(saved);
+  const trimmed = url.trim();
+  const wrong = trimmed && problem ? problem(trimmed) : null;
 
   const onSave = () => {
-    const trimmed = url.trim();
     setUrl(trimmed);
     save.mutate(trimmed, {
       onSuccess: () => announce('success', trimmed ? 'Saved!' : 'Cleared.'),
@@ -282,26 +330,31 @@ function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSet
 
   return (
     <div className="card settings-card">
-      <h2>WarcraftLogs Guild URL</h2>
-      <p className="text-muted">
-        This team's own WarcraftLogs guild page. Shown as the WCL icon in the header once set. Leave blank to hide it.
-      </p>
+      <h2>{title}</h2>
+      <p className="text-muted">{help}</p>
       <div className="settings-row">
-        <label className="visually-hidden" htmlFor="wcl-url-input">
-          WarcraftLogs guild URL
+        <label className="visually-hidden" htmlFor={id}>
+          {title}
         </label>
         <input
-          id="wcl-url-input"
+          id={id}
           type="text"
           className="input settings-url"
-          placeholder="https://www.warcraftlogs.com/guild/id/..."
+          placeholder={placeholder}
           value={url}
+          aria-invalid={!!wrong}
+          aria-describedby={wrong ? `${id}-problem` : undefined}
           onChange={(e) => setUrl(e.target.value)}
         />
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
+        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending || !!wrong}>
           {save.isPending ? 'Saving…' : 'Save'}
         </button>
       </div>
+      {wrong && (
+        <p className="form-error" id={`${id}-problem`}>
+          {wrong}
+        </p>
+      )}
     </div>
   );
 }

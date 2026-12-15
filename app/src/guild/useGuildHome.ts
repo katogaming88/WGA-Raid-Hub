@@ -21,7 +21,7 @@ export function useTeamCardData(teamIds: number[], today: Date) {
         // team-read-guard: one row per team
         client
           .from('team_settings')
-          .select('team_id, logs:config->externalLinks->>warcraftLogsUrl')
+          .select('team_id, logs:config->externalLinks->>warcraftLogsUrl, viserio:config->>viserioUrl')
           .in('team_id', teamIds),
         // team-read-guard: one row per team and tier an officer has touched (#939)
         client.from('team_seasons').select('team_id, season_code, signups_open').in('team_id', teamIds),
