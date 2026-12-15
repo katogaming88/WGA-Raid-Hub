@@ -87,8 +87,9 @@ const need = (...values: string[]) => {
 };
 
 // One signup in the list: what the single-signup notice showed, as lines. The
-// caps keep 20 of them inside Discord's 6,000 characters an embed, and notes
-// come last so a long one is what gets cut.
+// caps keep 20 of them inside Discord's 6,000 characters an embed. Each typed
+// value has its own cap so none pushes the others out, and notes come last so a
+// long one is what gets cut.
 function signupField(s: Payload, submittedAt: string): Field {
   const charName = text(s.charName);
   need(charName, text(s.className), text(s.mainSpec));
@@ -96,16 +97,16 @@ function signupField(s: Payload, submittedAt: string): Field {
   const backups = [s.backupTank === true && 'Tank', s.backupHealer === true && 'Heal'].filter(Boolean).join(', ');
   const lines = [
     `${text(s.className)} — ${text(s.mainSpec)} (${text(s.role) || 'N/A'})`,
-    `Off Specs: ${text(s.offSpecs) || '*(none)*'}`,
+    `Off Specs: ${truncate(text(s.offSpecs), 40) || '*(none)*'}`,
     ...(backups ? [`Backup: ${backups}`] : []),
-    `Discord: ${text(s.discord) || '*(not provided)*'}`,
-    `Main Swap: ${s.mainSwap === true ? `Yes, from ${text(s.swapFromNameRealm) || 'unknown character'}` : 'No'}`,
+    `Discord: ${truncate(text(s.discord), 32) || '*(not provided)*'}`,
+    `Main Swap: ${s.mainSwap === true ? `Yes, from ${truncate(text(s.swapFromNameRealm), 30) || 'unknown character'}` : 'No'}`,
     `Submitted: ${when(text(s.submittedAt) || submittedAt)}`,
     `Notes: ${text(s.notes) || '*(none)*'}`
   ];
   return {
     name: truncate(realm ? `${charName}-${realm}` : charName, 40),
-    value: truncate(lines.join('\n'), 240)
+    value: truncate(lines.join('\n'), 250)
   };
 }
 

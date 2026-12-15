@@ -2,7 +2,7 @@
 // it, and every one naming whom it may ping. The bot holds Mention Everyone
 // (Kat, 2026-10-29), so `parse: []` is the only thing keeping an "@everyone"
 // typed into a note from pinging the whole server.
-import { assertEquals, assertThrows } from 'jsr:@std/assert@1';
+import { assertEquals, assertStringIncludes, assertThrows } from 'jsr:@std/assert@1';
 import {
   MissingFields,
   QUEUED_ACTIONS,
@@ -93,7 +93,7 @@ Deno.test('a signup in the daily list shows what the single notice did, plus the
           notes: '',
           submittedAt: AT
         },
-        { ...PAYLOADS.signup, charName: 'Katalt', notes: 'x'.repeat(500), submittedAt: AT }
+        { ...PAYLOADS.signup, charName: 'Katalt', offSpecs: 'y'.repeat(300), notes: 'x'.repeat(500), submittedAt: AT }
       ]
     },
     ROLE,
@@ -115,7 +115,10 @@ Deno.test('a signup in the daily list shows what the single notice did, plus the
       'Notes: *(none)*'
     ].join('\n')
   );
-  assertEquals(second.value.length, 240);
+  assertEquals(second.value.length, 250);
+  // A long typed value is cut on its own, so the lines after it survive.
+  assertStringIncludes(second.value, 'Main Swap: No');
+  assertStringIncludes(second.value, 'Notes: x');
 });
 
 Deno.test('a signup row queued one at a time still posts', () => {

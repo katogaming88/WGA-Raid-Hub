@@ -400,9 +400,11 @@ describe('the daily signup digest (#1655)', () => {
     });
   });
 
-  it('no signed-in caller can run it', async () => {
-    await withTxn(async ({ asUser }) => {
-      await expect(asUser(OFFICER_T1, 'select public.queue_signup_digests()')).rejects.toThrow(/permission denied/);
+  it('no one on the site, signed in or not, can run it', async () => {
+    await withTxn(async ({ asUser, asAnon, asRole }) => {
+      for (const call of [(sql) => asAnon(sql), (sql) => asUser(OFFICER_T1, sql), asRole('service_role', null)]) {
+        await expect(call('select public.queue_signup_digests()')).rejects.toThrow(/permission denied/);
+      }
     });
   });
 });
