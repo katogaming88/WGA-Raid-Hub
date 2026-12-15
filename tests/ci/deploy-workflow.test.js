@@ -175,6 +175,11 @@ describe('the functions half of Deploy (#1083)', () => {
     expect(cloudflare).toMatch(/CF_PROJECT:\s*wga-raid-hub\s*$/m);
   });
 
+  it('prints the app build\'s build.json after building it (#1312)', () => {
+    const app = jobs.get('cloudflare-app');
+    expect(app.indexOf('cat dist/build.json')).toBeGreaterThan(app.indexOf('npm run build'));
+  });
+
   it('skips the Cloudflare upload on a dry run and while its secrets are unset', () => {
     const cloudflare = jobs.get('cloudflare');
     expect(cloudflare.split(/\n\s+steps:/)[0]).toMatch(/if:\s*\$\{\{\s*!inputs\.dry_run\s*\}\}/);

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  135 h 38 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  135 h 53 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **312 h 37 m** |             |
+| **All revamp work**                |  **312 h 52 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 12 h 15 m | ~24 h |
+| What going live changes | Phase 2 | 12 h 30 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1191,6 +1191,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 6:20-6:40 PM | #1655: officers get one new-signup message a day per team (PR #2155): migration, 9 PM job, message builder, tests | Phase 2: Before the new site goes live / What going live changes (#1655) | 20 m | build | 233,500 | #962 had already queued the current site's signups, so the digest goes through that queue; review and merge not yet counted |
 | 8:40-9:01 PM | PR #2155 (#1655): CodeRabbit's two points (typed values capped so no line is crowded out, refusal tests), the fresh-agent review's one (a blanked name held up the notice), Kat's merge, cleanup, #1487 row | Phase 2: Before the new site goes live / What going live changes (#1655) | 20 m | build, ~2 m Kat | 250,000 | Tokens estimated, both reviews included |
 | 9:02-9:12 PM | #1656: the bot's old profile links open the reader's own profile in the new app; redirect, browser tests, stamp 3.380.0, changelog, these rows | Phase 2: Before the new site goes live / What going live changes (#1656) | 10 m | build | 120,000 | Tokens estimated; CodeRabbit and Kat's merge not yet counted |
+| 9:20-9:35 PM | PR #2157 (#1656) merged by Kat, cleanup, #1487 row. #1312: the new app writes its own version.json and build.json at build and serves them under vite dev, __APP_VERSION__, the Deploy step that prints build.json, Sentry release name, tests, CONTRIBUTING, stamp 3.380.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1656, #1312) | 15 m | build, ~1 m Kat | 120,000 | Tokens estimated; Kat's merge of #1312 not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

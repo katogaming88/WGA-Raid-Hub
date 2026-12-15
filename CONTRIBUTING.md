@@ -101,6 +101,8 @@ Two files at the root carry that, and they are separate on purpose:
 | `version.json` | `npm run stamp` | The product version and a `pieces` map, computed from the paths the branch changed. Pure JSON, because the stamp and the CI invariant both parse it |
 | `build.json` | Jekyll, at deploy | The deployed commit and the build time. It carries Jekyll front matter, which is what makes Jekyll render the Liquid tags inside it, and front matter is exactly what would make `version.json` unparseable |
 
+The new app (`app/`) writes its own pair at build (#1312, `app/build-identity.ts`): `version.json` copied byte for byte from the root, and `build.json` with the commit (`GITHUB_SHA`, else `local`) and the build time. The build fails if the root `version.json` is missing or `app/public/` holds either file.
+
 An absent entry in `pieces` means that piece has never been stamped, never that
 it has drifted. A chore PR moves no piece, so it leaves the manifest alone. The version says which release something belongs to; the
 platform identity says which artifact is actually live. Both are needed, because
