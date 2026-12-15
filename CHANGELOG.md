@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.383.1] - 2026-12-14
+
+### Project
+
+- In the new app, creating a guild now takes you to its Guild settings, with a message that offers **Make an invite link** (#1708). Creating a team already opened that team's General settings.
+
 ## [3.383.0] - 2026-12-14
 
 ### Frontend

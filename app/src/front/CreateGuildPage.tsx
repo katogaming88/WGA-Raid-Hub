@@ -1,17 +1,11 @@
 import { useId, useState, type FormEvent } from 'react';
-import { Link } from 'react-router';
+import { useNavigate } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useAccess } from '../auth/access';
 import { BATTLENET, DISCORD, useSession } from '../auth/session';
 import { SUPPORT_DISCORD_URL } from '../config';
-import {
-  useCreateGuild,
-  useGuildCreationOpen,
-  useSetGuildCreationOpen,
-  type CreatedGuild,
-  type NewGuild
-} from './useGuildCreation';
+import { useCreateGuild, useGuildCreationOpen, useSetGuildCreationOpen, type NewGuild } from './useGuildCreation';
 import './front.css';
 
 const REGIONS = [
@@ -154,38 +148,26 @@ function CreateForm() {
   const id = useId();
   const create = useCreateGuild();
   const [fields, setFields] = useState<NewGuild>(EMPTY);
-  const [done, setDone] = useState<CreatedGuild | null>(null);
+  const navigate = useNavigate();
+  const { announce } = useStatus();
   const set = (key: keyof NewGuild, value: string) => setFields((f) => ({ ...f, [key]: value }));
   const ready = fields.name.trim() && fields.realm.trim();
-
-  if (done) {
-    return (
-      <section className="card front-next">
-        <h2 className="section-title">Your guild is ready</h2>
-        <p>
-          You’re the leader of {fields.teamName.trim() || fields.name.trim()}. Next, make an invite link so your raiders
-          can join, and look over how much each attendance mark counts.
-        </p>
-        <Link
-          className="button button-primary"
-          to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#invite-link`}
-        >
-          Make an invite link
-        </Link>{' '}
-        {/* #1525: the team starts with the usual shares; this is the step to look at them. */}
-        <Link className="button" to={`/g/${done.guildKey}/t/${done.teamKey}/officer/settings#attendance-shares`}>
-          How attendance counts
-        </Link>
-      </section>
-    );
-  }
 
   const onSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (!ready) return;
     create.mutate(
       { ...fields, name: fields.name.trim(), realm: fields.realm.trim(), teamName: fields.teamName.trim() },
-      { onSuccess: setDone }
+      {
+        // Setting up is the next job, so land on Guild settings (#1708).
+        onSuccess: ({ guildKey, teamKey }) => {
+          announce('success', 'Your guild is ready. Next, invite your raiders.', {
+            label: 'Make an invite link',
+            onSelect: () => navigate(`/g/${guildKey}/t/${teamKey}/officer/settings#invite-link`)
+          });
+          navigate(`/g/${guildKey}/settings`);
+        }
+      }
     );
   };
 
