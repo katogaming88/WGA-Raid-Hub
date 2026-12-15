@@ -6,7 +6,9 @@
 //
 // It prints a magic link. Opening it in the browser puts a session on
 // localhost:3000 and every page on that origin sees it, because supabase-js
-// defaults to the implicit flow with detectSessionInUrl on. Nothing under js/
+// defaults to the implicit flow with detectSessionInUrl on. It also prints one
+// for the new app on localhost:5174, which signs in with PKCE (#1413) and
+// verifies the link's one-time hash itself. Nothing under js/
 // changes to support this, and nothing here runs anywhere but a local stack:
 // the service role key is read from `supabase status` at run time, so it is
 // never written down, and the addresses are @wga.local, which is not a real
@@ -188,6 +190,15 @@ export function readLink(payload) {
   return link;
 }
 
+// The new app signs in with PKCE (#1413), which refuses a link that returns
+// tokens after the #, so its link carries the one-time hash for the app to
+// verify itself. Null when the response has none.
+export const APP_URL = 'http://localhost:5174';
+export function readAppLink(payload) {
+  const hash = payload && (payload.hashed_token || (payload.properties && payload.properties.hashed_token));
+  return hash ? `${APP_URL}/?token_hash=${encodeURIComponent(hash)}&type=magiclink` : null;
+}
+
 async function callAuth(doFetch, { url, options }) {
   const response = await doFetch(url, options);
   if (!response.ok) {
@@ -236,7 +247,8 @@ export async function login(target = {}, deps = {}) {
     mint(mintRequest(stack, resolved));
   }
 
-  return readLink(await callAuth(doFetch, linkRequest(stack, resolved)));
+  const payload = await callAuth(doFetch, linkRequest(stack, resolved));
+  return { link: readLink(payload), appLink: readAppLink(payload) };
 }
 
 function parseArgs(argv) {
@@ -246,13 +258,13 @@ function parseArgs(argv) {
 }
 
 function main() {
-  return login(parseArgs(process.argv.slice(2))).then((link) => {
+  return login(parseArgs(process.argv.slice(2))).then(({ link, appLink }) => {
     console.log('');
-    console.log('Open this to sign in:');
+    console.log('Open one of these to sign in. It works once.');
     console.log('');
-    console.log(`  ${link}`);
+    console.log(`  Current site (localhost:3000): ${link}`);
+    if (appLink) console.log(`  New app (${APP_URL}, npm run dev in app/): ${appLink}`);
     console.log('');
-    console.log('It lands on localhost:3000 and every page on that origin sees the session.');
   });
 }
 
