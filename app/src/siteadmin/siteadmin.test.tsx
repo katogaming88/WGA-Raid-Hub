@@ -50,7 +50,7 @@ describe('the menu item', () => {
     const labels = within(site)
       .getAllByRole('link')
       .map((a) => a.textContent);
-    expect(labels).toEqual(['News', 'About', 'Help', 'Site admin']);
+    expect(labels).toEqual([`News v${__APP_VERSION__}`, 'About', 'Help', 'Site admin']);
   });
 
   it('is not shown to anyone else, and the page stays closed', async () => {

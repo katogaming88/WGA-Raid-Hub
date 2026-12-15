@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.381.1] - 2026-12-14
+
+### Project
+
+- The new app shows its version (for example "v3.381.1") on the News item in the sidebar, so a bug report can say which version it was on (#1314).
+
 ## [3.381.0] - 2026-12-14
 
 ### Frontend

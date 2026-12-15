@@ -435,6 +435,12 @@ export function AppShell() {
                       >
                         <Icon name={item.icon} />
                         <span>{item.label}</span>
+                        {item.note && (
+                          <>
+                            {' '}
+                            <span className="nav-note">{item.note}</span>
+                          </>
+                        )}
                         {item.mark && <span className="nav-mark" aria-hidden="true" />}
                         {/* The space keeps "Streams" and the count apart for
                             voice control: the label has to contain them in order. */}

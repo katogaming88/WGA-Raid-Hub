@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  136 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  136 h 23 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **313 h 7 m** |             |
+| **All revamp work**                |  **313 h 22 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 12 h 45 m | ~24 h |
+| What going live changes | Phase 2 | 13 h | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1193,6 +1193,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:02-9:12 PM | #1656: the bot's old profile links open the reader's own profile in the new app; redirect, browser tests, stamp 3.380.0, changelog, these rows | Phase 2: Before the new site goes live / What going live changes (#1656) | 10 m | build | 120,000 | Tokens estimated; CodeRabbit and Kat's merge not yet counted |
 | 9:20-9:35 PM | PR #2157 (#1656) merged by Kat, cleanup, #1487 row. #1312: the new app writes its own version.json and build.json at build and serves them under vite dev, __APP_VERSION__, the Deploy step that prints build.json, Sentry release name, tests, CONTRIBUTING, stamp 3.380.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1656, #1312) | 15 m | build, ~1 m Kat | 120,000 | Tokens estimated; Kat's merge of #1312 not yet counted |
 | 9:40-9:55 PM | PR #2158 (#1312) merged by Kat, cleanup, #1487 rows. #1632: the reload bar when the live build.json names another build (on tab focus, every 5 minutes, on a failed read), tests, screenshots, stamp 3.381.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1312, #1632) | 15 m | build, ~1 m Kat | 150,000 | Tokens estimated; Kat's look and merge of #1632 not yet counted |
+| 10:00-10:15 PM | PR #2159 (#1632) merged by Kat, cleanup, #1487 row, #1312's deploy check. #1314: the version on the News nav item (Kat's pick), tests, screenshots, stamp 3.381.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1632, #1314) | 15 m | build, ~1 m Kat | 120,000 | Tokens estimated; Kat's look and merge of #1314 not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

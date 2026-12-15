@@ -31,6 +31,14 @@ describe('site addresses', () => {
     }
   });
 
+  it('shows the build\'s version on News, linking to the news (#1314)', async () => {
+    renderApp('/about');
+    const news = await within(sidebar()).findByRole('link', { name: /^News/ });
+    expect(news).toHaveTextContent(`News v${__APP_VERSION__}`);
+    expect(news).toHaveAttribute('href', '/news');
+    expect(__APP_VERSION__).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
   it('remembers the guild a guild page was opened on', async () => {
     renderApp('/g/wga');
     await within(sidebar()).findByText('We Go Again');
