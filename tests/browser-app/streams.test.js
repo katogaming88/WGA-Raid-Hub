@@ -35,7 +35,7 @@ const readEmpty = async (page) => {
 
 const readDirectory = async (page) => ({
   live: await readCards(page, '.streams-live li'),
-  offline: await readCards(page, '.streams-offline li'),
+  offline: await readCards(page, '.streams-offline tbody tr'),
   empty: await readEmpty(page)
 });
 
@@ -105,7 +105,7 @@ describe('Streams page (new app)', () => {
   it('gives each list a heading of its own', async () => {
     const { page } = opened;
     await expect(page.getByRole('heading', { name: /live now/i }).count()).resolves.toBe(1);
-    await expect(page.getByRole('heading', { name: /also streaming/i }).count()).resolves.toBe(1);
+    await expect(page.getByRole('heading', { name: /not live right now/i }).count()).resolves.toBe(1);
   });
 });
 

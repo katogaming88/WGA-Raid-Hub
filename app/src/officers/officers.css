@@ -1,26 +1,24 @@
-/* Bio cards (#1102): shared by Guild officers and Team officers. */
+/* Guild officers and Team officers (#1102): a row per person, split by lines
+   (#1769). */
 
 .bio-cards {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .bio-card {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: 88px 260px minmax(0, 1fr);
   align-items: center;
-  gap: var(--space-1);
-  padding: var(--space-4);
-  text-align: center;
+  gap: var(--space-3) var(--space-5);
+  padding: var(--space-4) var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
 .bio-photo {
-  width: 72px;
-  height: 72px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   object-fit: cover;
 }
@@ -32,26 +30,57 @@
   background: var(--raised);
   color: var(--text-muted);
   font-weight: 650;
-  font-size: var(--text-lg);
+  font-size: 1.5rem;
+}
+
+.bio-who {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
 }
 
 .bio-name {
+  font-size: var(--text-lg);
   font-weight: 650;
 }
 
-.bio-charname,
+.bio-pronouns {
+  font-size: var(--text-sm);
+  font-weight: 400;
+}
+
 .bio-title {
+  font-weight: 600;
+}
+
+.bio-detail {
   font-size: var(--text-sm);
 }
 
-.bio-class {
-  font-size: var(--text-xs);
-}
-
+/* Lines longer than this are hard to read. */
 .bio-text {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-sm);
+  max-width: 90ch;
+  margin: 0;
   color: var(--text-muted);
+  line-height: 1.6;
+  white-space: pre-line;
+}
+
+@media (max-width: 900px) {
+  .bio-card {
+    grid-template-columns: 64px minmax(0, 1fr);
+    padding-inline: 0;
+  }
+
+  .bio-card .bio-photo {
+    width: 64px;
+    height: 64px;
+  }
+
+  .bio-text {
+    grid-column: 1 / -1;
+  }
 }
 
 /* Editing bios in place (#1361). */
@@ -75,36 +104,33 @@
    words and buttons change. */
 .bios-save-bar {
   position: sticky;
-  bottom: var(--space-2);
+  bottom: 0;
   z-index: 2;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  background: var(--raised);
+  padding: var(--space-3);
+  border-top: 1px solid var(--border-strong);
+  background: var(--sidebar);
 }
 
 .bios-edit-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-3);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.bio-edit-card {
-  padding: var(--space-4);
-}
-
 .bio-edit-fieldset {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-4);
+  gap: var(--space-5);
   min-width: 0;
   margin: 0;
-  padding: 0;
+  padding: var(--space-4) var(--space-3);
   border: 0;
 }
 
@@ -155,8 +181,9 @@
   flex: 1 1 auto;
 }
 
-.bio-remove {
-  margin-left: auto;
+.bio-edit-head {
+  row-gap: var(--space-2);
+  align-items: center;
 }
 
 .bio-edit-actions {
@@ -168,21 +195,21 @@
 .bios-add {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
-}
-
-.bios-add-title {
-  margin: 0;
-  font-size: var(--text-md);
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
 }
 
 .bios-add .field {
-  max-width: 420px;
+  width: min(100%, 420px);
   margin-bottom: 0;
 }
 
 @media (max-width: 560px) {
+  .bio-edit-photo {
+    flex-basis: 100%;
+  }
+
   .bio-edit-grid {
     grid-template-columns: minmax(0, 1fr);
   }

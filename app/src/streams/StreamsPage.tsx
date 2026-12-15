@@ -57,12 +57,12 @@ function LiveSection({ streams }: { streams: DirectoryStream[] }) {
 
   return (
     <section className="streams-live" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
+      <h2 id={titleId} className="visually-hidden">
         Live now
       </h2>
       <ul className="stream-grid">
         {streams.map((stream) => (
-          <li key={stream.id} className="card stream-card">
+          <li key={stream.id} className="stream-card">
             <div className="stream-embed">
               {/* Muted, so opening the page does not start talking (#286). */}
               <iframe
@@ -81,15 +81,10 @@ function LiveSection({ streams }: { streams: DirectoryStream[] }) {
                   Live
                 </span>
               </div>
-              <a
-                className="stream-channel"
-                href={`https://twitch.tv/${encodeURIComponent(stream.channel)}`}
-                target="_blank"
-                rel="noopener"
-              >
-                twitch.tv/{stream.channel}
-              </a>
-              <span className="stream-team">{stream.team}</span>
+              <div className="stream-where">
+                <ChannelLink channel={stream.channel} />
+                <span className="stream-team">{stream.team}</span>
+              </div>
               {stream.note && <p className="stream-note">{stream.note}</p>}
             </div>
           </li>
@@ -99,32 +94,52 @@ function LiveSection({ streams }: { streams: DirectoryStream[] }) {
   );
 }
 
-// Everyone else, as a compact list: no players, since they are not streaming
-// anything right now.
+// Everyone else, as a table: no players, since they are not streaming anything
+// right now. The heading shows on a phone, where the column names do not.
 function OfflineSection({ streams }: { streams: DirectoryStream[] }) {
   const titleId = useId();
   return (
     <section className="streams-offline" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        Also streaming
+      <h2 id={titleId} className="stream-table-title">
+        Not live right now
       </h2>
-      <ul className="stream-directory">
-        {streams.map((stream) => (
-          <li key={stream.id}>
-            <span className="stream-name">{stream.name}</span>
-            <a
-              className="stream-channel"
-              href={`https://twitch.tv/${encodeURIComponent(stream.channel)}`}
-              target="_blank"
-              rel="noopener"
-            >
-              twitch.tv/{stream.channel}
-            </a>
-            <span className="stream-team">{stream.team}</span>
-            {stream.note && <p className="stream-note">{stream.note}</p>}
-          </li>
-        ))}
-      </ul>
+      <table className="stream-table" aria-labelledby={titleId}>
+        <thead>
+          <tr>
+            <th scope="col">Streamer</th>
+            <th scope="col">Team</th>
+            <th scope="col">Channel</th>
+            <th scope="col">When they stream</th>
+          </tr>
+        </thead>
+        <tbody>
+          {streams.map((stream) => (
+            <tr key={stream.id}>
+              <th scope="row" className="stream-name">
+                {stream.name}
+              </th>
+              <td className="stream-team">{stream.team}</td>
+              <td className="stream-channel-cell">
+                <ChannelLink channel={stream.channel} />
+              </td>
+              <td className="stream-note">{stream.note}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </section>
+  );
+}
+
+function ChannelLink({ channel }: { channel: string }) {
+  return (
+    <a
+      className="stream-channel"
+      href={`https://twitch.tv/${encodeURIComponent(channel)}`}
+      target="_blank"
+      rel="noopener"
+    >
+      twitch.tv/{channel}
+    </a>
   );
 }

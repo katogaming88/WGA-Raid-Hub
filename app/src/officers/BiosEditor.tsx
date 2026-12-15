@@ -2,6 +2,8 @@ import { useId, useState, type ChangeEvent } from 'react';
 import type { UseMutationResult } from '@tanstack/react-query';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { useLeaveGuard } from '../calendar/leaveGuard';
 import type { OfficerBio } from '../guild/guild';
 import { classColor, type PlayerRow } from '../roster/roster';
@@ -88,36 +90,33 @@ export function BiosEditor({
         <p className="text-muted">No officers listed. Add one below.</p>
       )}
 
-      <section className="card bios-add" aria-labelledby={`${pickerId}-title`}>
-        <h2 id={`${pickerId}-title`} className="bios-add-title">
-          Add an officer
-        </h2>
-        {roster && (
-          <div className="field">
-            <label className="field-label" htmlFor={pickerId}>
-              Start from someone on the roster (optional)
-            </label>
-            <select id={pickerId} className="select" value={picked} onChange={(e) => setPicked(e.target.value)}>
-              <option value="">Not on the roster: start blank</option>
-              {sorted.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.nickname ? `${p.nickname} (${p.name_realm.split('-')[0]})` : p.name_realm.split('-')[0]}
-                </option>
-              ))}
-            </select>
-            <p className="field-hint">
-              Fills in their name, class and spec now. If those change on the roster later, edit the card to match.
-            </p>
-          </div>
-        )}
-        <div>
+      <SettingsGroup title="Add an officer">
+        <div className="bios-add">
+          {roster && (
+            <div className="field">
+              <label className="field-label" htmlFor={pickerId}>
+                Start from someone on the roster (optional)
+              </label>
+              <select id={pickerId} className="select" value={picked} onChange={(e) => setPicked(e.target.value)}>
+                <option value="">Not on the roster: start blank</option>
+                {sorted.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.nickname ? `${p.nickname} (${p.name_realm.split('-')[0]})` : p.name_realm.split('-')[0]}
+                  </option>
+                ))}
+              </select>
+              <p className="field-hint">
+                Fills in their name, class and spec now. If those change on the roster later, edit the card to match.
+              </p>
+            </div>
+          )}
           <button type="button" className="button" onClick={add}>
             + Add officer
           </button>
         </div>
-      </section>
+      </SettingsGroup>
 
-      <div className="card bios-save-bar pinned-save-bar">
+      <div className="bios-save-bar pinned-save-bar">
         <span className="bios-save-status" role="status">
           {save.isPending ? 'Saving…' : dirty ? 'You have unsaved changes.' : 'No unsaved changes.'}
         </span>
@@ -213,7 +212,33 @@ function BioCardEditor({
   );
 
   return (
-    <li className="card bio-edit-card">
+    <li>
+      <div className="set-group-head bio-edit-head">
+        <h2>{label}</h2>
+        <div className="bio-edit-actions">
+          <button
+            type="button"
+            className="button"
+            disabled={position === 0}
+            aria-label={`Move up: ${label}`}
+            onClick={() => onMove(-1)}
+          >
+            Move up
+          </button>
+          <button
+            type="button"
+            className="button"
+            disabled={position === count - 1}
+            aria-label={`Move down: ${label}`}
+            onClick={() => onMove(1)}
+          >
+            Move down
+          </button>
+          <button type="button" className="button" aria-label={`Remove officer: ${label}`} onClick={onRemove}>
+            Remove officer
+          </button>
+        </div>
+      </div>
       <fieldset className="bio-edit-fieldset">
         <legend className="visually-hidden">Editing {label}</legend>
         <div className="bio-edit-photo">
@@ -290,34 +315,6 @@ function BioCardEditor({
               value={draft.bio}
               onChange={(e) => onChange({ bio: e.target.value })}
             />
-          </div>
-          <div className="bio-edit-actions">
-            <button
-              type="button"
-              className="button"
-              disabled={position === 0}
-              aria-label={`Move up: ${label}`}
-              onClick={() => onMove(-1)}
-            >
-              Move up
-            </button>
-            <button
-              type="button"
-              className="button"
-              disabled={position === count - 1}
-              aria-label={`Move down: ${label}`}
-              onClick={() => onMove(1)}
-            >
-              Move down
-            </button>
-            <button
-              type="button"
-              className="button bio-remove"
-              aria-label={`Remove officer: ${label}`}
-              onClick={onRemove}
-            >
-              Remove officer
-            </button>
           </div>
         </div>
       </fieldset>

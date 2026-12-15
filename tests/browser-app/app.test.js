@@ -2245,7 +2245,7 @@ const STATES = [
   {
     label: 'streams, nobody live',
     ...STREAMS_PAGE,
-    sentinel: 'main:has(.stream-directory)',
+    sentinel: 'main:has(.stream-table)',
     tables: { streamers: DIRECTORY_OFFLINE }
   },
   { label: 'guild home, member', ...GUILD },
