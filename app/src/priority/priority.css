@@ -1,37 +1,86 @@
-/* Loot priority (#1362): the controls bar, then the item list on the left and
-   the picked item's order on the right (mockup 2B). On a narrow screen the
-   two stack, list first. */
+/* Loot priority (#1362), redesigned for #1769: no boxes. The title, the track
+   and the string on top; then three columns split by lines: the slots, that
+   slot's items, and the picked item's order. On a narrow screen they stack,
+   the order first and the slots in one scrolling row. */
 
-.priority-page {
+/* No page cap (Kat, 2026-12-15): a wide screen puts the order and who could be
+   added side by side. */
+.page.priority-page {
   width: 100%;
+  max-width: none;
   gap: var(--space-4);
 }
 
-.priority-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3) var(--space-5);
-  padding: var(--space-3) var(--space-4);
+.priority-none {
+  padding: var(--space-2) 0;
 }
 
-.priority-control {
+.priority-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3) var(--space-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--border-strong);
+}
+
+.priority-head-title {
+  margin-right: auto;
+}
+
+.priority-head-title h1,
+.priority-head-title p {
+  margin: 0;
+}
+
+/* The track: plain text, underlined in the difficulty's own color. */
+.priority-track {
+  display: flex;
+  gap: var(--space-5);
+}
+
+.priority-track-option {
+  min-height: 36px;
+  padding: 0 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--text-muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.priority-track-option:hover {
+  color: var(--text);
+}
+
+.priority-track-option[aria-pressed='true'] {
+  border-bottom-color: currentColor;
+}
+
+.priority-track-heroic[aria-pressed='true'] {
+  color: var(--heroic);
+}
+
+.priority-track-mythic[aria-pressed='true'] {
+  color: var(--mythic);
+}
+
+.priority-export {
+  flex: 1 0 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  min-width: 0;
+  font-size: var(--text-sm);
 }
 
-.priority-control .field-label {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-}
-
-.priority-export {
-  flex: 1 1 26rem;
+.priority-gear {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
 }
 
 .priority-string {
@@ -54,16 +103,39 @@
   container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-start;
-  gap: var(--space-4);
+  align-items: stretch;
+  row-gap: var(--space-5);
+}
+
+/* The slots and what is in the open one; the priority list's is a nav. */
+.priority-list,
+.priority-by-slot {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
 }
 
 .priority-list {
-  flex: 1 1 300px;
-  max-width: 400px;
+  flex: 0 1 560px;
+}
+
+.priority-by-slot {
+  flex: 1 1 auto;
+}
+
+.priority-slot-body {
   display: flex;
+  flex: 1 1 0;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  max-width: 900px;
+  padding: 0 20px;
+  border-left: 1px solid var(--border);
+}
+
+.priority-slot-body > p {
+  margin: 0;
 }
 
 .priority-list-filters {
@@ -88,19 +160,15 @@
 .priority-section ul {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
 .priority-section-title {
-  margin: var(--space-2) 0 4px;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  margin: var(--space-3) 0 4px;
+  font-size: var(--text-md);
+  font-weight: 650;
 }
 
 .priority-pick {
@@ -109,11 +177,9 @@
   align-items: center;
   gap: var(--space-2);
   width: 100%;
-  min-height: 36px;
-  padding: 6px var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
+  min-height: 40px;
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
 }
 
 /* Above the stretched button, so the name opens Wowhead and the rest of the
@@ -124,6 +190,7 @@
 }
 
 .priority-pick-name {
+  gap: 4px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -148,8 +215,7 @@
 .priority-pick-open::after {
   content: '';
   position: absolute;
-  inset: -1px;
-  border-radius: var(--radius-md);
+  inset: 0;
 }
 
 .priority-pick-open:focus-visible {
@@ -158,7 +224,7 @@
 
 .priority-pick-open:focus-visible::after {
   outline: 2px solid var(--brand);
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 .priority-pick:hover {
@@ -166,8 +232,13 @@
 }
 
 .priority-pick:has([aria-current='true']) {
-  border-color: var(--brand);
   background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
+}
+
+/* Lighter in light mode, or the class colors on it are too hard to read. */
+:root[data-theme='light'] .priority-pick:has([aria-current='true']) {
+  background: var(--panel);
 }
 
 .priority-item-name {
@@ -175,19 +246,28 @@
   font-weight: 600;
 }
 
+.priority-first {
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
 .priority-item-count {
+  min-width: 58px;
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+  text-align: right;
   white-space: nowrap;
 }
 
 .priority-panel {
-  flex: 999 1 480px;
+  flex: 1 1 0;
   min-width: 0;
+  padding-left: 20px;
+  border-left: 1px solid var(--border);
 }
 
-.priority-panel-empty {
-  padding: var(--space-6) var(--space-5);
+.priority-panel-empty h2 {
+  margin: 0;
 }
 
 .priority-panel-empty p {
@@ -199,14 +279,15 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-bottom: 1px solid var(--border);
+  padding: 0 0 var(--space-3);
+  border-bottom: 2px solid var(--epic);
 }
 
 .priority-panel-title {
   margin: 0;
   color: var(--epic);
-  font-size: var(--text-lg);
+  font-size: 22px;
+  line-height: 1.25;
 }
 
 .priority-panel-sub {
@@ -216,7 +297,7 @@
 
 .priority-panel-body {
   margin: 0;
-  padding: var(--space-4);
+  padding: var(--space-4) 0;
 }
 
 .priority-ranks {
@@ -231,15 +312,16 @@
   grid-template-columns: 28px minmax(100px, 180px) 60px 150px 1fr;
   align-items: center;
   gap: var(--space-2);
-  padding: 6px var(--space-4);
+  padding: 8px 4px;
 }
 
 .priority-rank + .priority-rank {
-  border-top: 1px solid var(--raised);
+  border-top: 1px solid var(--border);
 }
 
 .priority-rank-num {
   color: var(--brand);
+  font-size: var(--text-lg);
   font-weight: 700;
   text-align: right;
 }
@@ -291,7 +373,7 @@
    inside their row, as the wishlist's slot tabs do. */
 .priority-tabs {
   display: flex;
-  gap: var(--space-1);
+  gap: 22px;
   overflow-x: auto;
   border-bottom: 1px solid var(--border);
 }
@@ -302,11 +384,15 @@
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
   border-bottom: 2px solid transparent;
   color: var(--text-muted);
   font-weight: 600;
   text-decoration: none;
+}
+
+.priority-tab-count {
+  font-weight: 500;
 }
 
 .priority-tabs a:hover {
@@ -319,24 +405,10 @@
 }
 
 .priority-unsaved {
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--page);
   color: var(--warn);
   font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
-}
-
-.priority-unmanaged {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.priority-unmanaged > p {
-  margin: 0;
 }
 
 .priority-unmanaged-row {
@@ -344,10 +416,8 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: 6px var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
 }
 
 .priority-unmanaged-what {
@@ -364,11 +434,44 @@
   margin-right: auto;
 }
 
+.priority-editor-notes {
+  padding: var(--space-3) 0 0;
+}
+
+.priority-editor-notes:not(:empty) {
+  padding-bottom: var(--space-3);
+}
+
+/* The order and who could be added: a shaded heading and a soft fill behind
+   the rows, no outline, so each reads as one list (Kat, 2026-12-15). */
+.priority-editor-body,
+.priority-editor-pool {
+  align-self: start;
+  background: var(--panel);
+}
+
 .priority-editor-body {
+  margin-bottom: var(--space-3);
+}
+
+.priority-group-head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  min-height: 38px;
+  padding: 0 12px;
+  border-bottom: 2px solid var(--border-strong);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+}
+
+.priority-group-head .priority-editor-label {
+  margin: 0;
+}
+
+.priority-group-empty {
+  margin: 0;
+  padding: var(--space-3) 12px;
 }
 
 .priority-editor-note {
@@ -379,17 +482,13 @@
 
 .priority-editor-label {
   margin: var(--space-2) 0 0;
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: var(--text-md);
+  font-weight: 650;
 }
 
 .priority-edit-rows {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -400,14 +499,17 @@
   grid-template-columns: 16px 24px minmax(0, 1fr) auto 64px auto;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--raised);
+  padding: 6px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.priority-edit-row:last-child,
+.priority-pool-row:last-child {
+  border-bottom: 0;
 }
 
 .priority-edit-row.locked {
-  border-color: var(--warn);
+  box-shadow: inset 3px 0 0 var(--warn);
 }
 
 .priority-edit-row.dragging {
@@ -429,10 +531,6 @@
 }
 
 .priority-was {
-  padding: 0 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-sm);
-  background: var(--page);
   font-size: var(--text-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -465,15 +563,37 @@
 
 .priority-edit-actions {
   display: flex;
-  gap: 2px;
+  gap: 6px;
 }
 
 .priority-icon {
-  min-width: 32px;
-  min-height: 32px;
+  width: 40px;
+  height: 36px;
   padding: 0;
   border: 1px solid var(--border);
-  background: var(--panel);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.priority-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Hovered, a button fills in its own color: blue to move, amber to lock, red
+   to remove. */
+.priority-icon:hover:not(:disabled) {
+  border-color: currentcolor;
+  background: color-mix(in srgb, currentcolor 18%, var(--panel));
+  color: var(--brand);
+}
+
+.priority-lock:hover:not(:disabled) {
+  color: var(--warn);
+}
+
+.priority-remove:hover:not(:disabled) {
+  color: var(--bad);
 }
 
 .priority-icon:disabled {
@@ -483,20 +603,11 @@
 
 .priority-lock[aria-pressed='true'] {
   color: var(--warn);
-  border-color: var(--warn);
-}
-
-.priority-pool-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
 }
 
 .priority-pool {
   display: flex;
   flex-direction: column;
-  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -507,10 +618,9 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  padding: 4px var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--page);
+  min-height: 44px;
+  padding: 4px 12px;
+  border-bottom: 1px solid var(--border);
 }
 
 .priority-pool-add,
@@ -527,12 +637,11 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2) var(--space-3);
-  padding: var(--space-3) var(--space-4);
-  border-top: 1px solid var(--border);
+  padding: var(--space-2) 0;
 }
 
 .priority-editor-hint {
-  margin-right: auto;
+  flex: 1 1 10rem;
   font-size: var(--text-sm);
 }
 
@@ -542,18 +651,6 @@
   border-color: var(--brand);
   color: var(--brand);
   font-weight: 600;
-}
-
-/* Stacked, the picked item comes first, not under a hundred-item list. The
-   two stack below 300px + 480px + the gap, so this asks the split itself. */
-@container (max-width: 800px) {
-  .priority-panel {
-    order: -1;
-  }
-
-  .priority-list {
-    max-width: none;
-  }
 }
 
 @media (max-width: 640px) {
@@ -596,75 +693,123 @@
 }
 .priority-look,
 .priority-contested-who {
-  list-style: none;
   margin: 0;
   padding: 0;
+  list-style: none;
+}
+.priority-pick .priority-dot {
+  margin: 0;
+  background: var(--warn);
+}
+.priority-look {
+  columns: 260px;
+  column-gap: var(--space-6);
+}
+.priority-look .text-muted {
+  white-space: nowrap;
+}
+.priority-look li {
   display: flex;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
   gap: var(--space-2);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+  break-inside: avoid;
+  font-size: var(--text-sm);
 }
-.priority-contested {
-  display: grid;
-  gap: var(--space-3);
-}
-.priority-contested-item {
-  padding: var(--space-3) var(--space-4);
-}
-.priority-contested-item summary {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
+.priority-look-item {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--epic);
+  font: inherit;
+  font-size: var(--text-md);
+  font-weight: 600;
+  text-align: left;
   cursor: pointer;
 }
+.priority-look-item:hover {
+  text-decoration: underline;
+}
+
+.priority-contested > p {
+  margin: 0 0 var(--space-3);
+}
+
+.priority-contested-item {
+  border-bottom: 1px solid var(--border);
+}
+.priority-contested-item summary {
+  display: grid;
+  grid-template-columns: minmax(0, 300px) minmax(60px, 110px) auto;
+  justify-content: start;
+  align-items: baseline;
+  gap: var(--space-3);
+  padding: 10px 4px;
+  cursor: pointer;
+}
+.priority-contested-item summary:hover {
+  background: var(--hover);
+}
+/* A grid summary loses its own arrow. */
+.priority-contested-item .priority-item-name::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 10px;
+  border: solid var(--text-muted);
+  border-width: 0 2px 2px 0;
+  transform: translateY(-2px) rotate(-45deg);
+}
+.priority-contested-item[open] .priority-item-name::before {
+  transform: translateY(-3px) rotate(45deg);
+}
+.priority-contested-count {
+  white-space: nowrap;
+  font-weight: 650;
+}
 .priority-contested-who {
-  margin-top: var(--space-3);
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: 0 var(--space-6);
+  padding: 0 4px var(--space-4) 20px;
 }
 .priority-contested-who li {
   display: grid;
   grid-template-columns: 1fr auto;
+  align-content: start;
   align-items: baseline;
-  gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  font-size: 0.9375rem;
-}
-.priority-contested-who .priority-rank-name {
-  font-weight: 600;
+  gap: 0 var(--space-3);
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
 }
 .priority-contested-has {
   grid-column: 1 / -1;
-  justify-self: start;
 }
 
 /* Part 4: Sidegrade and the Notes tab */
 .priority-sidegrade {
   margin-top: var(--space-3);
 }
-.priority-notes {
-  display: grid;
-  gap: var(--space-3);
-}
 .priority-notes-items {
   display: grid;
-  gap: var(--space-3);
+  gap: var(--space-5);
+  margin-top: var(--space-2);
 }
 .priority-notes-search {
   max-width: 20rem;
-}
-.priority-notes-item {
-  padding: var(--space-3) var(--space-4);
 }
 .priority-notes-title {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 var(--space-2);
-  font-size: var(--text-base, 1rem);
+  margin: 0;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-strong);
+  font-size: var(--text-md);
 }
 .priority-notes-title .text-muted {
   font-weight: 400;
@@ -674,17 +819,16 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  gap: var(--space-2);
 }
 .priority-note {
   display: grid;
   grid-template-columns: 1fr auto;
-  gap: var(--space-1) var(--space-3);
+  gap: 2px var(--space-3);
   align-items: start;
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  padding: 8px 0;
+}
+.priority-note + .priority-note {
+  border-top: 1px solid var(--border);
 }
 .priority-note-head {
   display: flex;
@@ -705,6 +849,7 @@
 
 /* Part 5: Scoring */
 .priority-scoring {
+  max-width: 900px;
   display: grid;
   gap: var(--space-3);
 }
@@ -744,11 +889,9 @@
   white-space: nowrap;
 }
 .priority-scoring-table thead th {
-  color: var(--text-muted);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  border-bottom: 2px solid var(--border-strong);
+  font-size: var(--text-sm);
+  font-weight: 650;
 }
 .priority-scoring-table tbody th {
   font-weight: 600;
@@ -784,31 +927,27 @@
   min-height: 30px;
 }
 
-/* The slot tabs (#1602), wrapping in the list's narrow column so every slot
-   shows at once, styled like the wishlist editor's. */
+/* The slots (#1602), down the left so every one shows at once. */
 .priority-slot-tabs {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(4.75rem, 1fr));
-  gap: 2px;
-  padding: 2px;
-  border-radius: 7px;
-  background: var(--sidebar);
-  border: 1px solid var(--border);
+  /* Keeps each tab's screen-reader text inside when the row scrolls. */
+  position: relative;
+  display: flex;
+  flex: 0 0 136px;
+  flex-direction: column;
+  padding-right: 16px;
 }
 
 .priority-slot-tab {
-  position: relative;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  gap: 4px;
-  min-height: 30px;
-  padding: 0 4px;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 10px;
   border: 0;
-  border-radius: 5px;
-  background: transparent;
+  border-left: 3px solid transparent;
+  background: none;
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font: inherit;
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
@@ -819,13 +958,18 @@
 }
 
 .priority-slot-tab[aria-selected='true'] {
-  background: var(--raised);
+  border-left-color: var(--brand);
+  background: var(--brand-soft);
   color: var(--text);
-  box-shadow: 0 0 0 1px var(--border-strong);
+  font-weight: 650;
 }
 
-.priority-slot-tab .priority-dot {
-  margin-left: 0;
+/* How many of the slot's items need a look. */
+.priority-slot-look {
+  margin-left: auto;
+  color: var(--warn);
+  font-size: var(--text-sm);
+  font-weight: 600;
 }
 
 /* Not saved: a hollow ring in the warning color beside the name. */
@@ -837,6 +981,7 @@
 }
 
 .priority-unmanaged-filters {
+  width: 100%;
   max-width: 20rem;
 }
 
@@ -854,10 +999,6 @@
 .priority-gain .is-down,
 .priority-gain-other {
   color: var(--text-muted);
-}
-
-.priority-missing-sims {
-  padding: var(--space-4);
 }
 
 .priority-missing-sims .card-title {
@@ -880,4 +1021,96 @@
   align-items: baseline;
   padding: var(--space-1) 0;
   border-bottom: 1px solid var(--border);
+}
+
+/* Stacked, the picked item comes first, not under a list of items. This asks
+   the split itself, so an open Help panel counts too. */
+@container (max-width: 1000px) {
+  .priority-list,
+  .priority-by-slot {
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-3);
+    width: 100%;
+  }
+
+  .priority-panel {
+    flex: 1 0 100%;
+    order: -1;
+    padding-left: 0;
+    border-left: 0;
+  }
+
+  .priority-slot-body {
+    flex: none;
+    max-width: none;
+    padding: 0;
+    border-left: 0;
+  }
+
+  .priority-slot-tabs {
+    flex: none;
+    flex-direction: row;
+    gap: 18px;
+    padding: 0;
+    overflow-x: auto;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .priority-slot-tab {
+    flex-shrink: 0;
+    padding: 0;
+    border-left: 0;
+    border-bottom: 2px solid transparent;
+  }
+
+  .priority-slot-tab[aria-selected='true'] {
+    border-bottom-color: var(--brand);
+    background: none;
+  }
+
+  .priority-slot-look {
+    margin-left: 0;
+  }
+}
+
+/* On a wide screen the raiders who could be added sit beside the order, so a
+   name is never far from its buttons. Suggest and Save stay with the order. */
+@container (min-width: 1500px) {
+  .priority-editor {
+    display: grid;
+    grid-template-columns: minmax(0, 8fr) minmax(0, 5fr);
+    max-width: 1380px;
+    grid-template-rows: auto auto auto 1fr;
+    align-content: start;
+    column-gap: 24px;
+  }
+
+  .priority-editor > .priority-panel-head,
+  .priority-editor-notes {
+    grid-column: 1 / -1;
+  }
+
+  .priority-editor .priority-panel-head > div {
+    margin-right: var(--space-5);
+  }
+
+  .priority-editor .priority-panel-head {
+    justify-content: flex-start;
+  }
+
+  .priority-editor-body,
+  .priority-editor-foot {
+    grid-column: 1;
+    align-self: start;
+  }
+
+  .priority-editor-pool {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+  }
+
+  .priority-panel:not(.priority-editor, .priority-panel-empty) > * {
+    max-width: 900px;
+  }
 }

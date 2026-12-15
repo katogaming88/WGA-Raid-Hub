@@ -22,6 +22,7 @@ const LINKS = [
   'https://worldofwarcraft.com',
   'https://www.curseforge.com',
   'https://www.warcraftlogs.com',
+  'https://wowutils.com',
   'https://www.wowhead.com'
 ];
 // Only ever shown as a picture: img-src takes any https image.

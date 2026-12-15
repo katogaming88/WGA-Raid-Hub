@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useSeasons } from '../calendar/useCalendar';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { ItemLink } from '../components/ItemLink';
+import { StatPills } from '../components/StatPills';
 import { useStatus } from '../components/Status';
 import { useAddress, useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -54,8 +55,6 @@ import {
   useRefreshGear,
   useSyncTierCounts
 } from './usePriority';
-// The Roster's toggle buttons, shared rather than restyled.
-import '../roster/roster.css';
 import { useSimSettings, useTeamSims } from '../sims/useSims';
 import { DEFAULT_SIM_SETTINGS, type SimSettings } from '../sims/simSettings';
 import {
@@ -84,7 +83,7 @@ export function PriorityPage() {
         <div className="page-header">
           <h1 id="page-title">Loot priority</h1>
         </div>
-        <div className="card placeholder">
+        <div className="placeholder priority-none">
           <p>{team.name} decides loot by loot council, so there is no priority list.</p>
           <p>
             <Link to={`/g/${guild.key}/t/${team.key}/officer/settings/loot`}>
@@ -108,16 +107,21 @@ function PriorityLists({ teamId }: { teamId: number }) {
           // season every officer view is on (#1351).
           const season = editorSeason(settings.view, current);
           const seasonName = seasons.find((s) => s.code === season)?.display_name ?? season;
+          const title = (
+            <div className="priority-head-title">
+              <h1 id="page-title">Loot priority</h1>
+              {seasonName && <p className="text-muted page-subtitle">{seasonName}</p>}
+            </div>
+          );
           return (
             <>
-              <div className="page-header">
-                <h1 id="page-title">Loot priority</h1>
-                {seasonName && <p className="text-muted page-subtitle">{seasonName}</p>}
-              </div>
               {season ? (
-                <Priority teamId={teamId} season={season} seasonName={seasonName ?? season} />
+                <Priority teamId={teamId} season={season} seasonName={seasonName ?? season} title={title} />
               ) : (
-                <div className="card placeholder">
+                title
+              )}
+              {!season && (
+                <div className="placeholder priority-none">
                   <p>No season is set up yet.</p>
                 </div>
               )}
@@ -129,7 +133,17 @@ function PriorityLists({ teamId }: { teamId: number }) {
   );
 }
 
-function Priority({ teamId, season, seasonName }: { teamId: number; season: string; seasonName: string }) {
+function Priority({
+  teamId,
+  season,
+  seasonName,
+  title
+}: {
+  teamId: number;
+  season: string;
+  seasonName: string;
+  title: ReactNode;
+}) {
   const [params, setParams] = useSearchParams();
   const track: Track = params.get('track') === 'mythic' ? 'Myth' : 'Hero';
   const tabParam = params.get('tab');
@@ -177,159 +191,161 @@ function Priority({ teamId, season, seasonName }: { teamId: number; season: stri
   );
 
   return (
-    <DataState query={reads} label="the priority lists">
-      {([[data, catalog], [[zones, players], raids]]) => {
-        const items = priorityItems(data, track, catalog, zones, season);
-        const item = picked ? itemFor(picked, data, track, catalog, zones, season) : null;
-        const unmanaged = unmanagedItems(data, catalog, zones, season);
-        const contested = contestedItems(data, catalog, zones, season, players);
-        const flagged = flaggedItemIds(items, track, data, players, catalog);
-        const notes = wishlistNotes(data, catalog, players);
-        const noteCount = notes.reduce((n, i) => n + i.notes.length, 0);
-        const sims = teamSims.isSuccess ? teamSims.data : [];
-        const settings = simSettings.isSuccess ? simSettings.data : DEFAULT_SIM_SETTINGS;
-        const gainOf = sims.length ? simLookup(sims, settings, data, catalog, players) : null;
-        const needed = settings.difficulties.includes(TRACK_DIFFICULTY[track]);
-        const missing = teamSims.isSuccess && needed ? missingSims(players, sims, settings, track) : [];
-        const managed = (id: number) =>
-          [...data.order, ...data.empty].some((r) => r.item_id === id && r.track === track);
-        const unsaved = new Set(
-          Object.keys(drafts)
-            .filter((k) => k.endsWith(`|${track}`))
-            .map((k) => Number(k.split('|')[0]))
-        );
-        const setDraft = (key: string, draft: Draft | null) =>
-          setDrafts((all) => {
-            const next = { ...all };
-            if (draft) next[key] = draft;
-            else delete next[key];
-            return next;
-          });
-        return (
-          <>
-            <Controls
-              teamId={teamId}
-              season={season}
-              seasonName={seasonName}
-              track={track}
-              onTrack={(t) => change({ track: t === 'Myth' ? 'mythic' : null })}
-              officer={officer}
-              players={players}
-              data={data}
-            />
-            <nav ref={setTabsNav} className="priority-tabs" aria-label="Priority views">
-              <Link to={linkTo({ tab: null })} replace aria-current={tab === 'list' ? 'page' : undefined}>
-                Priority list
-              </Link>
-              <Link
-                to={linkTo({ tab: 'unmanaged' })}
-                replace
-                aria-current={tab === 'unmanaged' ? 'page' : undefined}
-                aria-label={unmanaged.length ? `Unmanaged, ${unmanaged.length}` : undefined}
-              >
-                Unmanaged {unmanaged.length > 0 && <span className="count-badge">{unmanaged.length}</span>}
-              </Link>
-              <Link to={linkTo({ tab: 'contested' })} replace aria-current={tab === 'contested' ? 'page' : undefined}>
-                Contested
-              </Link>
-              <Link
-                to={linkTo({ tab: 'notes' })}
-                replace
-                aria-current={tab === 'notes' ? 'page' : undefined}
-                aria-label={noteCount ? `Notes, ${noteCount}` : undefined}
-              >
-                Notes {noteCount > 0 && <span className="count-badge">{noteCount}</span>}
-              </Link>
-              <Link
-                to={linkTo({ tab: 'sims' })}
-                replace
-                aria-current={tab === 'sims' ? 'page' : undefined}
-                aria-label={missing.length ? `Missing sims, ${missing.length}` : undefined}
-              >
-                Missing sims {missing.length > 0 && <span className="count-badge">{missing.length}</span>}
-              </Link>
-              <Link to={linkTo({ tab: 'scoring' })} replace aria-current={tab === 'scoring' ? 'page' : undefined}>
-                Scoring
-              </Link>
-            </nav>
-            {tab === 'sims' ? (
-              <MissingSimsList missing={missing} track={track} needed={needed} />
-            ) : tab === 'scoring' ? (
-              <ScoringTab
-                teamId={teamId}
-                season={season}
-                players={players}
-                officer={officer}
-                draft={scoreDraft}
-                onDraft={setScoreDraft}
-              />
-            ) : tab === 'notes' ? (
-              <NotesList teamId={teamId} season={season} notes={notes} officer={officer} />
-            ) : tab === 'contested' ? (
-              <ContestedList contested={contested} />
-            ) : tab === 'unmanaged' ? (
-              <UnmanagedList
-                unmanaged={unmanaged}
-                bosses={bossOptions(
-                  unmanaged.map((u) => u.item),
-                  raids
-                )}
-                officer={officer}
-                onSet={(id, t) =>
-                  change({ tab: null, item: String(id), track: t === 'Myth' ? 'mythic' : null, suggest: '1' })
-                }
-              />
-            ) : (
-              <div className="priority-split">
-                <ItemList
-                  items={items}
-                  bosses={bossOptions(items, raids)}
-                  picked={item?.itemId ?? null}
+    <>
+      <div className="priority-head">
+        {title}
+        <TrackControls
+          teamId={teamId}
+          season={season}
+          track={track}
+          onTrack={(t) => change({ track: t === 'Myth' ? 'mythic' : null })}
+        />
+      </div>
+      <DataState query={reads} label="the priority lists">
+        {([[data, catalog], [[zones, players], raids]]) => {
+          const items = priorityItems(data, track, catalog, zones, season);
+          const item = picked ? itemFor(picked, data, track, catalog, zones, season) : null;
+          const unmanaged = unmanagedItems(data, catalog, zones, season);
+          const contested = contestedItems(data, catalog, zones, season, players);
+          const flagged = flaggedItemIds(items, track, data, players, catalog);
+          const notes = wishlistNotes(data, catalog, players);
+          const noteCount = notes.reduce((n, i) => n + i.notes.length, 0);
+          const sims = teamSims.isSuccess ? teamSims.data : [];
+          const settings = simSettings.isSuccess ? simSettings.data : DEFAULT_SIM_SETTINGS;
+          const gainOf = sims.length ? simLookup(sims, settings, data, catalog, players) : null;
+          const needed = settings.difficulties.includes(TRACK_DIFFICULTY[track]);
+          const missing = teamSims.isSuccess && needed ? missingSims(players, sims, settings, track) : [];
+          const managed = (id: number) =>
+            [...data.order, ...data.empty].some((r) => r.item_id === id && r.track === track);
+          const unsaved = new Set(
+            Object.keys(drafts)
+              .filter((k) => k.endsWith(`|${track}`))
+              .map((k) => Number(k.split('|')[0]))
+          );
+          const setDraft = (key: string, draft: Draft | null) =>
+            setDrafts((all) => {
+              const next = { ...all };
+              if (draft) next[key] = draft;
+              else delete next[key];
+              return next;
+            });
+          return (
+            <>
+              {officer && <GearControls teamId={teamId} seasonName={seasonName} players={players} data={data} />}
+              <nav ref={setTabsNav} className="priority-tabs" aria-label="Priority views">
+                <Link to={linkTo({ tab: null })} replace aria-current={tab === 'list' ? 'page' : undefined}>
+                  Priority list
+                </Link>
+                <Link
+                  to={linkTo({ tab: 'unmanaged' })}
+                  replace
+                  aria-current={tab === 'unmanaged' ? 'page' : undefined}
+                  aria-label={unmanaged.length ? `Unmanaged, ${unmanaged.length}` : undefined}
+                >
+                  Unmanaged {unmanaged.length > 0 && <span className="priority-tab-count">{unmanaged.length}</span>}
+                </Link>
+                <Link to={linkTo({ tab: 'contested' })} replace aria-current={tab === 'contested' ? 'page' : undefined}>
+                  Contested
+                </Link>
+                <Link
+                  to={linkTo({ tab: 'notes' })}
+                  replace
+                  aria-current={tab === 'notes' ? 'page' : undefined}
+                  aria-label={noteCount ? `Notes, ${noteCount}` : undefined}
+                >
+                  Notes {noteCount > 0 && <span className="priority-tab-count">{noteCount}</span>}
+                </Link>
+                <Link
+                  to={linkTo({ tab: 'sims' })}
+                  replace
+                  aria-current={tab === 'sims' ? 'page' : undefined}
+                  aria-label={missing.length ? `Missing sims, ${missing.length}` : undefined}
+                >
+                  Missing sims {missing.length > 0 && <span className="priority-tab-count">{missing.length}</span>}
+                </Link>
+                <Link to={linkTo({ tab: 'scoring' })} replace aria-current={tab === 'scoring' ? 'page' : undefined}>
+                  Scoring
+                </Link>
+              </nav>
+              {tab === 'sims' ? (
+                <MissingSimsList missing={missing} track={track} needed={needed} />
+              ) : tab === 'scoring' ? (
+                <ScoringTab
+                  teamId={teamId}
+                  season={season}
                   players={players}
-                  unsaved={unsaved}
-                  flagged={flagged}
-                  onPick={(id) => change({ item: String(id), suggest: null })}
+                  officer={officer}
+                  draft={scoreDraft}
+                  onDraft={setScoreDraft}
                 />
-                {item && officer ? (
-                  <ItemEditor
-                    key={draftKey(item.itemId, track)}
-                    teamId={teamId}
-                    season={season}
-                    item={item}
-                    track={track}
-                    managed={managed(item.itemId)}
-                    data={data}
-                    players={players}
-                    catalog={catalog}
-                    draft={drafts[draftKey(item.itemId, track)] ?? null}
-                    onDraft={(d) => setDraft(draftKey(item.itemId, track), d)}
-                    autoSuggest={params.get('suggest') === '1'}
-                    onAutoSuggested={() => change({ suggest: null })}
-                    gainOf={gainOf}
-                  />
-                ) : item ? (
-                  <ItemPanel
-                    item={item}
-                    track={track}
-                    data={data}
-                    players={players}
-                    catalog={catalog}
-                    gainOf={gainOf}
-                  />
-                ) : (
-                  <NeedsALook
+              ) : tab === 'notes' ? (
+                <NotesList teamId={teamId} season={season} notes={notes} officer={officer} />
+              ) : tab === 'contested' ? (
+                <ContestedList contested={contested} />
+              ) : tab === 'unmanaged' ? (
+                <UnmanagedList
+                  unmanaged={unmanaged}
+                  bosses={bossOptions(
+                    unmanaged.map((u) => u.item),
+                    raids
+                  )}
+                  officer={officer}
+                  onSet={(id, t) =>
+                    change({ tab: null, item: String(id), track: t === 'Myth' ? 'mythic' : null, suggest: '1' })
+                  }
+                />
+              ) : (
+                <div className="priority-split">
+                  <ItemList
                     items={items}
+                    bosses={bossOptions(items, raids)}
+                    picked={item?.itemId ?? null}
+                    players={players}
+                    unsaved={unsaved}
                     flagged={flagged}
-                    track={track}
                     onPick={(id) => change({ item: String(id), suggest: null })}
                   />
-                )}
-              </div>
-            )}
-          </>
-        );
-      }}
-    </DataState>
+                  {item && officer ? (
+                    <ItemEditor
+                      key={draftKey(item.itemId, track)}
+                      teamId={teamId}
+                      season={season}
+                      item={item}
+                      track={track}
+                      managed={managed(item.itemId)}
+                      data={data}
+                      players={players}
+                      catalog={catalog}
+                      draft={drafts[draftKey(item.itemId, track)] ?? null}
+                      onDraft={(d) => setDraft(draftKey(item.itemId, track), d)}
+                      autoSuggest={params.get('suggest') === '1'}
+                      onAutoSuggested={() => change({ suggest: null })}
+                      gainOf={gainOf}
+                    />
+                  ) : item ? (
+                    <ItemPanel
+                      item={item}
+                      track={track}
+                      data={data}
+                      players={players}
+                      catalog={catalog}
+                      gainOf={gainOf}
+                    />
+                  ) : (
+                    <NeedsALook
+                      items={items}
+                      flagged={flagged}
+                      track={track}
+                      onPick={(id) => change({ item: String(id), suggest: null })}
+                    />
+                  )}
+                </div>
+              )}
+            </>
+          );
+        }}
+      </DataState>
+    </>
   );
 }
 
@@ -359,7 +375,7 @@ function NotesList({
   const [tab, setChosen] = useSlotTab(groups);
   if (notes.length === 0) {
     return (
-      <div className="card placeholder">
+      <div className="placeholder priority-none">
         <p>No wishlist notes yet.</p>
       </div>
     );
@@ -383,57 +399,68 @@ function NotesList({
     );
   };
   return (
-    <div className="priority-notes">
-      <label className="visually-hidden" htmlFor={searchId}>
-        Search items
-      </label>
-      <input
-        id={searchId}
-        className="input priority-notes-search"
-        type="search"
-        placeholder="Search items"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      {!term && <SlotTabs groups={groups} chosen={tab!} onChoose={setChosen} />}
-      {shown.length === 0 && <p className="text-muted">No notes on an item by that name.</p>}
-      <div className="priority-notes-items" {...(term ? {} : slotPanel(tab!))}>
-        {shown.map((i) => (
-          <section key={i.itemId} className="card priority-notes-item" aria-labelledby={`notes-${i.itemId}`}>
-            <h2 id={`notes-${i.itemId}`} className="priority-notes-title">
-              <ItemLink link={i.link}>{i.name}</ItemLink> <span className="text-muted">{i.slot}</span>
-            </h2>
-            <ul className="priority-notes-list">
-              {i.notes.map((n) => (
-                <li key={n.ids[0]} className="priority-note">
-                  <div className="priority-note-head">
-                    <span
-                      className="priority-rank-name"
-                      style={n.className ? { color: classColor(n.className) } : undefined}
-                    >
-                      {n.name}
-                    </span>
-                    {n.spec && <span className="text-muted">{n.spec}</span>}
-                    <span className={n.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
-                      {MARK_LABEL[n.mark] ?? n.mark}
-                    </span>
-                  </div>
-                  <p className="priority-note-text">{n.note}</p>
-                  {officer && (
-                    <button
-                      type="button"
-                      className="button priority-note-clear"
-                      aria-label={`Clear note from ${n.name} on ${i.name}`}
-                      onClick={() => setClearing({ item: i.name, note: n })}
-                    >
-                      Clear note
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          </section>
-        ))}
+    <div className="priority-split">
+      <div className="priority-by-slot">
+        <SlotTabs
+          groups={groups}
+          chosen={term ? null : tab}
+          onChoose={(label) => {
+            setSearch('');
+            setChosen(label);
+          }}
+        />
+        <div className="priority-slot-body">
+          <label className="visually-hidden" htmlFor={searchId}>
+            Search items
+          </label>
+          <input
+            id={searchId}
+            className="input priority-notes-search"
+            type="search"
+            placeholder="Search items"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+          />
+          {shown.length === 0 && <p className="text-muted">No notes on an item by that name.</p>}
+          <div className="priority-notes-items" {...(term ? {} : slotPanel(tab!))}>
+            {shown.map((i) => (
+              <section key={i.itemId} className="priority-notes-item" aria-labelledby={`notes-${i.itemId}`}>
+                <h2 id={`notes-${i.itemId}`} className="priority-notes-title">
+                  <ItemLink link={i.link}>{i.name}</ItemLink> <span className="text-muted">{i.slot}</span>
+                </h2>
+                <ul className="priority-notes-list">
+                  {i.notes.map((n) => (
+                    <li key={n.ids[0]} className="priority-note">
+                      <div className="priority-note-head">
+                        <span
+                          className="priority-rank-name"
+                          style={n.className ? { color: classColor(n.className) } : undefined}
+                        >
+                          {n.name}
+                        </span>
+                        {n.spec && <span className="text-muted">{n.spec}</span>}
+                        <span className={n.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
+                          {MARK_LABEL[n.mark] ?? n.mark}
+                        </span>
+                      </div>
+                      <p className="priority-note-text">{n.note}</p>
+                      {officer && (
+                        <button
+                          type="button"
+                          className="button priority-note-clear"
+                          aria-label={`Clear note from ${n.name} on ${i.name}`}
+                          onClick={() => setClearing({ item: i.name, note: n })}
+                        >
+                          Clear note
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        </div>
       </div>
       {clearing && (
         <Dialog title="Clear this note?" onClose={() => setClearing(null)} busy={clear.isPending}>
@@ -471,7 +498,7 @@ function NeedsALook({
   const look = items.filter((i) => flagged.has(i.itemId)).sort((a, b) => a.name.localeCompare(b.name));
   const nobody = items.filter((i) => i.ranked.length === 0).length;
   return (
-    <div className="card priority-panel priority-panel-empty">
+    <div className="priority-panel priority-panel-empty">
       <h2 className="section-title">Pick an item to see its priority order</h2>
       <p className="text-muted">
         {TRACK_LABEL[track]} track. {items.length} {items.length === 1 ? 'item' : 'items'}, {items.length - nobody} with
@@ -484,9 +511,10 @@ function NeedsALook({
         <ul className="priority-look">
           {look.map((i) => (
             <li key={i.itemId}>
-              <button type="button" className="button" onClick={() => onPick(i.itemId)}>
+              <button type="button" className="priority-look-item" onClick={() => onPick(i.itemId)}>
                 {i.name}
               </button>
+              <span className="text-muted">{i.slot}</span>
             </li>
           ))}
         </ul>
@@ -500,7 +528,7 @@ function NeedsALook({
 function ContestedList({ contested }: { contested: Contested[] }) {
   if (contested.length === 0) {
     return (
-      <div className="card placeholder">
+      <div className="placeholder priority-none">
         <p>No contested items: nothing is marked BiS by {CONTESTED_MIN} or more raiders yet.</p>
       </div>
     );
@@ -512,11 +540,11 @@ function ContestedList({ contested }: { contested: Contested[] }) {
         Mythic.
       </p>
       {contested.map((c) => (
-        <details key={c.item.itemId} className="card priority-contested-item">
+        <details key={c.item.itemId} className="priority-contested-item">
           <summary>
             <span className="priority-item-name">{c.item.name}</span>
             <span className="text-muted">{c.item.slot}</span>
-            <span className="count-badge">{c.wanters.length} raiders</span>
+            <span className="priority-contested-count">{c.wanters.length} raiders</span>
           </summary>
           <ul className="priority-contested-who">
             {c.wanters.map((w) => (
@@ -560,7 +588,7 @@ function UnmanagedList({
 }) {
   if (unmanaged.length === 0) {
     return (
-      <div className="card placeholder">
+      <div className="placeholder priority-none">
         <p>Every item this season has an order on both tracks.</p>
       </div>
     );
@@ -590,78 +618,75 @@ function UnmanagedSlots({
   const tabs = withAll(groups, boss);
   const [tab, setChosen] = useSlotTab(tabs);
   return (
-    <div className="priority-unmanaged">
-      <p className="text-muted">
-        {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
-      </p>
-      <div className="priority-list-filters priority-unmanaged-filters">
-        <label className="visually-hidden" htmlFor={bossId}>
-          Boss
-        </label>
-        <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
-          <option value="">All bosses</option>
-          {bosses.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </select>
-      </div>
-      <SlotTabs groups={tabs} chosen={tab!} onChoose={setChosen} />
-      <div {...slotPanel(tab!)}>
-        {slotGroups(groups, tab).map((g) => (
-          <div key={g.label} className="priority-section">
-            {tab === ALL && <h2 className="priority-section-title">{g.label}</h2>}
-            <ul>
-              {g.items.map((i) => {
-                const tracks = missing.get(i.itemId)!;
-                return (
-                  <li key={i.itemId} className="priority-unmanaged-row">
-                    <ItemLink link={i.link}>{i.name}</ItemLink>
-                    <span className="text-muted priority-unmanaged-what">
-                      {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
-                    </span>
-                    {officer &&
-                      tracks.map((t) => (
-                        <button
-                          key={t}
-                          type="button"
-                          className="button"
-                          aria-label={`Set ${TRACK_LABEL[t]} for ${i.name}`}
-                          onClick={() => onSet(i.itemId, t)}
-                        >
-                          Set {TRACK_LABEL[t]}
-                        </button>
-                      ))}
-                  </li>
-                );
-              })}
-            </ul>
+    <div className="priority-split">
+      <div className="priority-by-slot">
+        <SlotTabs groups={tabs} chosen={tab} onChoose={setChosen} />
+        <div className="priority-slot-body">
+          <p className="text-muted">
+            {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
+          </p>
+          <div className="priority-list-filters priority-unmanaged-filters">
+            <label className="visually-hidden" htmlFor={bossId}>
+              Boss
+            </label>
+            <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
+              <option value="">All bosses</option>
+              {bosses.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
           </div>
-        ))}
+          <div {...slotPanel(tab!)}>
+            {slotGroups(groups, tab).map((g) => (
+              <div key={g.label} className="priority-section">
+                {tab === ALL && <h2 className="priority-section-title">{g.label}</h2>}
+                <ul>
+                  {g.items.map((i) => {
+                    const tracks = missing.get(i.itemId)!;
+                    return (
+                      <li key={i.itemId} className="priority-unmanaged-row">
+                        <ItemLink link={i.link}>{i.name}</ItemLink>
+                        <span className="text-muted priority-unmanaged-what">
+                          {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
+                        </span>
+                        {officer &&
+                          tracks.map((t) => (
+                            <button
+                              key={t}
+                              type="button"
+                              className="button"
+                              aria-label={`Set ${TRACK_LABEL[t]} for ${i.name}`}
+                              onClick={() => onSet(i.itemId, t)}
+                            >
+                              Set {TRACK_LABEL[t]}
+                            </button>
+                          ))}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );
 }
 
-function Controls({
+// The track and its RCLootCouncil string, beside the page's title.
+function TrackControls({
   teamId,
   season,
-  seasonName,
   track,
-  onTrack,
-  officer,
-  players,
-  data
+  onTrack
 }: {
   teamId: number;
   season: string;
-  seasonName: string;
   track: Track;
   onTrack: (track: Track) => void;
-  officer: boolean;
-  players: PlayerRow[];
-  data: PriorityData;
 }) {
   const { announce } = useStatus();
   const exported = useExportString(teamId);
@@ -678,53 +703,40 @@ function Controls({
     );
 
   return (
-    <div className="card priority-controls">
-      <div className="priority-control" role="group" aria-label="Track">
-        <span className="field-label" aria-hidden="true">
-          Track
-        </span>
-        <div className="role-filter">
-          {(['Hero', 'Myth'] as const).map((t) => (
-            <button
-              key={t}
-              type="button"
-              className="role-filter-option"
-              aria-pressed={track === t}
-              onClick={() => pickTrack(t)}
-            >
-              {TRACK_LABEL[t]}
-            </button>
-          ))}
+    <>
+      <div className="priority-track" role="group" aria-label="Track">
+        {(['Hero', 'Myth'] as const).map((t) => (
+          <button
+            key={t}
+            type="button"
+            className={`priority-track-option priority-track-${t === 'Myth' ? 'mythic' : 'heroic'}`}
+            aria-pressed={track === t}
+            onClick={() => pickTrack(t)}
+          >
+            {TRACK_LABEL[t]}
+          </button>
+        ))}
+      </div>
+      <button
+        type="button"
+        className="button button-primary"
+        disabled={exported.isPending}
+        onClick={() =>
+          exported.mutate({ season, track }, { onError: (error) => announce('error', errorMessage(error)) })
+        }
+      >
+        {exported.isPending ? 'Generating…' : `Generate ${TRACK_LABEL[track]} string`}
+      </button>
+      {exported.data && (
+        <div className="priority-export">
+          <label htmlFor={stringId}>RCLootCouncil string, {TRACK_LABEL[track]}</label>
+          <input id={stringId} className="input priority-string" readOnly value={exported.data} />
+          <button type="button" className="button" onClick={() => void copy()}>
+            Copy
+          </button>
         </div>
-      </div>
-
-      <div className="priority-control priority-export">
-        <span className="field-label">RCLootCouncil</span>
-        <button
-          type="button"
-          className="button button-primary"
-          disabled={exported.isPending}
-          onClick={() =>
-            exported.mutate({ season, track }, { onError: (error) => announce('error', errorMessage(error)) })
-          }
-        >
-          {exported.isPending ? 'Generating…' : `Generate ${TRACK_LABEL[track]} string`}
-        </button>
-        {exported.data && (
-          <>
-            <label className="visually-hidden" htmlFor={stringId}>
-              RCLootCouncil string, {TRACK_LABEL[track]}
-            </label>
-            <input id={stringId} className="input priority-string" readOnly value={exported.data} />
-            <button type="button" className="button" onClick={() => void copy()}>
-              Copy
-            </button>
-          </>
-        )}
-      </div>
-
-      {officer && <GearControls teamId={teamId} seasonName={seasonName} players={players} data={data} />}
-    </div>
+      )}
+    </>
   );
 }
 
@@ -765,8 +777,7 @@ function GearControls({
   };
 
   return (
-    <div className="priority-control priority-gear">
-      <span className="field-label">Gear</span>
+    <div className="priority-gear">
       <button
         type="button"
         className="button"
@@ -812,7 +823,7 @@ function ItemList({
   const [hideEmpty, setHideEmpty] = useState(false);
   const searchId = useId();
   const bossId = useId();
-  const names = new Map(players.map((p) => [p.id, p.nickname?.trim() || p.name_realm.split('-')[0]!]));
+  const byId = new Map(players.map((p) => [p.id, p]));
   // One slot at a time, as in the wishlist editor (#1602). The tabs are the
   // slots the boss filter and Hide empty leave; a search looks across them all.
   const groups = sections(items, { search: '', boss, hideEmpty });
@@ -828,82 +839,112 @@ function ItemList({
   const searching = search.trim() !== '';
   const shown = searching ? sections(items, { search, boss, hideEmpty }) : slotGroups(groups, tab);
 
+  // Choosing a slot leaves a search, which looks across them all.
+  const chooseSlot = (label: string) => {
+    setSearch('');
+    setChosen(label);
+  };
+
   return (
     <nav className="priority-list" aria-label="Items">
-      <label className="visually-hidden" htmlFor={searchId}>
-        Search items
-      </label>
-      <input
-        id={searchId}
-        className="input"
-        type="search"
-        placeholder="Search items"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
-      <div className="priority-list-filters">
-        <label className="visually-hidden" htmlFor={bossId}>
-          Boss
-        </label>
-        <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
-          <option value="">All bosses</option>
-          {bosses.map((b) => (
-            <option key={b} value={b}>
-              {b}
-            </option>
-          ))}
-        </select>
-        <label className="priority-hide-empty">
-          <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Hide empty
-        </label>
-      </div>
-      {!searching && groups.length > 0 && (
-        <SlotTabs groups={tabs} chosen={tab!} unsaved={unsaved} flagged={flagged} onChoose={setChosen} />
+      {groups.length > 0 && (
+        <SlotTabs
+          groups={tabs}
+          chosen={searching ? null : tab}
+          unsaved={unsaved}
+          flagged={flagged}
+          onChoose={chooseSlot}
+        />
       )}
-      {shown.length === 0 ? (
-        <p className="text-muted">{items.length ? 'No items match.' : 'No priority lists saved for this track yet.'}</p>
-      ) : (
-        <div {...(searching ? {} : slotPanel(tab!))}>
-          {shown.map((s) => (
-            <div key={s.label} className="priority-section">
-              {(searching || tab === ALL) && <h2 className="priority-section-title">{s.label}</h2>}
-              <ul>
-                {s.items.map((i) => (
-                  // A link can't sit inside a button, so the name and the button
-                  // are neighbours; the button is stretched over the whole row.
-                  <li key={i.itemId} className="priority-pick">
-                    <span className="priority-pick-name">
-                      <ItemLink link={i.link}>{i.name}</ItemLink>
-                      {i.stats && <span className="item-stats text-muted">{i.stats}</span>}
-                    </span>
-                    <button
-                      type="button"
-                      className="priority-pick-open"
-                      aria-current={i.itemId === picked ? 'true' : undefined}
-                      onClick={() => onPick(i.itemId)}
-                    >
-                      <span className="visually-hidden">{i.name},</span>{' '}
-                      {unsaved.has(i.itemId) && <span className="priority-unsaved">Not saved</span>}
-                      {flagged.has(i.itemId) && (
-                        <>
-                          <span className="priority-dot" aria-hidden="true" />
-                          <span className="visually-hidden">Needs a look </span>
-                        </>
-                      )}
-                      <span className="priority-item-count">
-                        {i.ranked.length
-                          ? `#1 ${names.get(i.ranked[0]!) ?? 'left the roster'} · ${i.ranked.length}`
-                          : 'Nobody ranked'}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+      <div className="priority-slot-body">
+        <label className="visually-hidden" htmlFor={searchId}>
+          Search items
+        </label>
+        <input
+          id={searchId}
+          className="input"
+          type="search"
+          placeholder="Search items"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        <div className="priority-list-filters">
+          <label className="visually-hidden" htmlFor={bossId}>
+            Boss
+          </label>
+          <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
+            <option value="">All bosses</option>
+            {bosses.map((b) => (
+              <option key={b} value={b}>
+                {b}
+              </option>
+            ))}
+          </select>
+          <label className="priority-hide-empty">
+            <input type="checkbox" checked={hideEmpty} onChange={(e) => setHideEmpty(e.target.checked)} /> Hide empty
+          </label>
         </div>
-      )}
+        {shown.length === 0 ? (
+          <p className="text-muted">
+            {items.length ? 'No items match.' : 'No priority lists saved for this track yet.'}
+          </p>
+        ) : (
+          <div {...(searching ? {} : slotPanel(tab!))}>
+            {shown.map((s) => (
+              <div key={s.label} className="priority-section">
+                {(searching || tab === ALL) && <h2 className="priority-section-title">{s.label}</h2>}
+                <ul>
+                  {s.items.map((i) => (
+                    // A link can't sit inside a button, so the name and the button
+                    // are neighbours; the button is stretched over the whole row.
+                    <li key={i.itemId} className="priority-pick">
+                      <span className="priority-pick-name">
+                        <ItemLink link={i.link} onPick={() => onPick(i.itemId)}>
+                          {i.name}
+                        </ItemLink>
+                        {i.stats && <StatPills stats={i.stats} />}
+                      </span>
+                      <button
+                        type="button"
+                        className="priority-pick-open"
+                        aria-current={i.itemId === picked ? 'true' : undefined}
+                        onClick={() => onPick(i.itemId)}
+                      >
+                        <span className="visually-hidden">{i.name},</span>{' '}
+                        {unsaved.has(i.itemId) && <span className="priority-unsaved">Not saved</span>}
+                        {flagged.has(i.itemId) && (
+                          <>
+                            <span className="priority-dot" aria-hidden="true" />
+                            <span className="visually-hidden">Needs a look </span>
+                          </>
+                        )}
+                        <FirstInLine player={byId.get(i.ranked[0]!)} ranked={i.ranked.length} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </nav>
+  );
+}
+
+// Who is #1 on an item, in their class color, and how many are ranked.
+function FirstInLine({ player, ranked }: { player: PlayerRow | undefined; ranked: number }) {
+  if (!ranked) return <span className="text-dim priority-item-count">Nobody ranked</span>;
+  const name = player ? player.nickname?.trim() || player.name_realm.split('-')[0] : 'left the roster';
+  const klass = player?.classes_specs?.class;
+  return (
+    <>
+      <span className="priority-first">
+        <span className="visually-hidden">#1</span>{' '}
+        <span style={klass ? { color: classColor(klass) } : undefined}>{name}</span>
+      </span>{' '}
+      <span className="priority-item-count">{ranked} ranked</span>
+    </>
   );
 }
 
@@ -939,9 +980,10 @@ function useSlotTab(groups: SlotGroup[], initial = 'Head') {
   return [tab, setChosen, chosen] as const;
 }
 
-// The slot tabs over the item list, Unmanaged and Notes, wrapping so every
-// slot shows at once. On the item list each carries the page's own marks, so
-// a slot with work left shows without opening it. Arrow keys, Home and End
+// The slots down the left of the item list, Unmanaged and Notes (#1769), or
+// in one scrolling row on a narrow screen. On the item list each carries the
+// page's own marks, so a slot with work left shows without opening it: a ring
+// for not saved, and how many items need a look. Arrow keys, Home and End
 // move between slots, as in the wishlist editor. Only one tab of the page
 // shows at a time, so the ids stay unique.
 function SlotTabs({
@@ -952,7 +994,8 @@ function SlotTabs({
   onChoose
 }: {
   groups: SlotGroup[];
-  chosen: string;
+  // Null while a search looks across every slot.
+  chosen: string | null;
   unsaved?: ReadonlySet<number>;
   flagged?: ReadonlySet<number>;
   onChoose: (label: string) => void;
@@ -965,9 +1008,9 @@ function SlotTabs({
   const onKeyDown = (event: KeyboardEvent) => {
     const last = groups.length - 1;
     const next =
-      event.key === 'ArrowRight'
+      event.key === 'ArrowRight' || event.key === 'ArrowDown'
         ? (index + 1) % groups.length
-        : event.key === 'ArrowLeft'
+        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
           ? (index - 1 + groups.length) % groups.length
           : event.key === 'Home'
             ? 0
@@ -982,7 +1025,7 @@ function SlotTabs({
   return (
     <div className="priority-slot-tabs" role="tablist" aria-label="Slots">
       {groups.map((g, i) => {
-        const needsLook = g.items.some((it) => flagged.has(it.itemId));
+        const needsLook = g.items.filter((it) => flagged.has(it.itemId)).length;
         const notSaved = g.items.some((it) => unsaved.has(it.itemId));
         return (
           <button
@@ -994,18 +1037,22 @@ function SlotTabs({
             role="tab"
             id={slotTabId(g.label)}
             aria-selected={g.label === chosen}
-            aria-controls="priority-slot-panel"
-            tabIndex={g.label === chosen ? 0 : -1}
+            aria-controls={chosen === null ? undefined : 'priority-slot-panel'}
+            tabIndex={i === index ? 0 : -1}
             className="priority-slot-tab"
             onClick={() => onChoose(g.label)}
             onKeyDown={onKeyDown}
           >
             {g.label}
             {notSaved && <span className="priority-slot-unsaved" aria-hidden="true" title="Not saved" />}
-            {needsLook && <span className="priority-dot" aria-hidden="true" />}
+            {needsLook > 0 && (
+              <span className="priority-slot-look" aria-hidden="true">
+                {needsLook}
+              </span>
+            )}
             <span className="visually-hidden">
               {notSaved ? ', not saved' : ''}
-              {needsLook ? ', needs a look' : ''}
+              {needsLook ? `, ${needsLook} ${needsLook === 1 ? 'needs' : 'need'} a look` : ''}
             </span>
           </button>
         );
@@ -1032,14 +1079,21 @@ function ItemPanel({
   const rows = rankedRows(item, track, data, players, catalog);
   const sidegrade = sidegradeNames(item, data, players);
   return (
-    <section className="card priority-panel" aria-labelledby="priority-item-title">
+    <section className="priority-panel" aria-labelledby="priority-item-title">
       <div className="priority-panel-head">
         <div>
           <h2 id="priority-item-title" className="priority-panel-title">
             <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
           <p className="text-muted priority-panel-sub">
-            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+            {item.slot}
+            {item.stats && (
+              <>
+                {' · '}
+                <StatPills stats={item.stats} />
+              </>
+            )}
+            {item.boss && ` · ${item.boss}`}
           </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
@@ -1151,7 +1205,7 @@ function missingSims(players: PlayerRow[], sims: TeamSim[], settings: SimSetting
 function MissingSimsList({ missing, track, needed }: { missing: MissingSim[]; track: Track; needed: boolean }) {
   const label = DIFFICULTY_LABELS[TRACK_DIFFICULTY[track]];
   return (
-    <section className="card priority-missing-sims" aria-labelledby="missing-sims-title">
+    <section className="priority-missing-sims" aria-labelledby="missing-sims-title">
       <h2 id="missing-sims-title" className="card-title">
         Missing {label} sims
       </h2>

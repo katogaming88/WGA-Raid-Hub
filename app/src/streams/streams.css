@@ -12,6 +12,13 @@
   max-width: calc(100vw - 2 * var(--space-4));
 }
 
+/* Pages run the full width (Kat, 2026-12-15), so buttons reach this corner:
+   room under the page lets anything scroll clear of the widget. A page with
+   its own save bar at the bottom moves the widget instead. */
+body:has(.stream-widget):not(:has(.pinned-save-bar, .lineup-savebar)) .content {
+  padding-bottom: 140px;
+}
+
 .stream-toggle {
   display: inline-flex;
   align-items: center;

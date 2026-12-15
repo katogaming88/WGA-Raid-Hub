@@ -21,6 +21,9 @@ answers to.
 - Links to Warcraft Logs, Raider.IO and the Armory are now icons, on profiles, Guild home, Boss pulls and the recruit panel.
 - A team can add its Viserio link under Settings, General. It shows as an icon on the team's card on Guild home.
 - Fixed: the Help guide link on My profile ran into the character's name.
+- Loot priority has the same new look (#1769): no boxes, with the slots down the left, that slot's items beside them, and the picked item's order on the right. Each slot shows how many of its items need a look. On a wide screen the raiders who could be added sit beside the order. Unmanaged, Contested, Notes, Missing sims and Scoring match.
+- On Loot priority, clicking an item's name in the list opens its order instead of Wowhead. Wowhead's tooltip still shows there, and the open item's title still links to it.
+- Item stats (Crit, Haste and so on) show as tags on Loot priority and the Wishlist.
 
 ## [3.384.1] - 2026-12-15
 

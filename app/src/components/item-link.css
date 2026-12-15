@@ -19,9 +19,23 @@ a.item-link:hover {
   flex: 0 0 auto;
 }
 
-/* An item's secondary stats, on their own line under its name (#2063). */
+/* An item's secondary stats (#2063), as pills so they stand out (Kat,
+   2026-12-15). */
 .item-stats {
-  display: block;
-  font-size: var(--text-sm);
-  font-weight: 400;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  vertical-align: middle;
+}
+
+.stat-pill {
+  padding: 0 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: nowrap;
 }

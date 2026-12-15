@@ -667,7 +667,7 @@ describe('Loot priority page', () => {
     expect(within(list).queryByRole('button', { name: /Silken Voodoo Drape/ })).not.toBeInTheDocument();
     await userEvent.keyboard('{ArrowLeft}');
     expect(within(list).getByRole('tab', { name: 'Back' })).toHaveFocus();
-    await userEvent.click(within(list).getByRole('button', { name: 'Silken Voodoo Drape, #1 Katorrí · 3' }));
+    await userEvent.click(within(list).getByRole('button', { name: 'Silken Voodoo Drape, #1 Katorrí 3 ranked' }));
 
     // Its stats show under the name in the list and in the panel (#2063).
     expect(list.querySelector('.item-stats')).toHaveTextContent('Crit, Haste');
@@ -691,7 +691,8 @@ describe('Loot priority page', () => {
     renderApp(PAGE, handlers(TABLES));
     const list = await screen.findByRole('navigation', { name: 'Items' });
     await userEvent.type(within(list).getByLabelText('Search items'), 'amulet');
-    expect(within(list).queryByRole('tablist')).not.toBeInTheDocument();
+    // No slot is open while searching; the tabs stay so nothing jumps.
+    expect(within(list).queryByRole('tab', { selected: true })).not.toBeInTheDocument();
     expect(within(list).getByRole('button', { name: /Amulet of the Twin Fangs/ })).toBeInTheDocument();
     await userEvent.clear(within(list).getByLabelText('Search items'));
     await userEvent.selectOptions(within(list).getByLabelText('Boss'), 'The Coiled Altar');
@@ -779,8 +780,8 @@ describe('Loot priority page', () => {
   it('shows a guild officer the lists and the export, not the gear buttons or the editor', async () => {
     renderApp(`${PAGE}?item=1`, handlers(TABLES, 'guild'));
     expect(await screen.findByRole('button', { name: 'Generate Heroic string' })).toBeInTheDocument();
+    expect(await screen.findByRole('list', { name: 'Silken Voodoo Drape, Heroic order' })).toHaveTextContent('Katorrí');
     expect(screen.queryByRole('button', { name: 'Refresh equipped gear' })).not.toBeInTheDocument();
-    expect(screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' })).toHaveTextContent('Katorrí');
     expect(screen.queryByRole('button', { name: 'Suggest order' })).not.toBeInTheDocument();
   });
 
@@ -862,7 +863,7 @@ describe('Loot priority page', () => {
     renderApp(PAGE, handlers(tables));
     expect(await screen.findByRole('heading', { name: 'Needs a look (2)' })).toBeInTheDocument();
     const list = screen.getByRole('navigation', { name: 'Items' });
-    await userEvent.click(within(list).getByRole('tab', { name: 'Back, needs a look' }));
+    await userEvent.click(within(list).getByRole('tab', { name: /^Back, \d needs? a look$/ }));
     expect(within(list).getByRole('button', { name: /Silken Voodoo Drape.*Needs a look/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Drape of the Dreadful Rite' }));
     expect(screen.getByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })).toHaveTextContent(
@@ -870,16 +871,15 @@ describe('Loot priority page', () => {
     );
   });
 
-  it('links item names to Wowhead, and the row beside the link still picks the item', async () => {
-    renderApp(`${PAGE}?item=1`, handlers(TABLES));
+  it('links the open item to Wowhead, and a click on a name in the list opens its order', async () => {
+    renderApp(PAGE, handlers(TABLES));
+    const list = await screen.findByRole('navigation', { name: 'Items' });
+    await userEvent.click(within(list).getByRole('tab', { name: /^Back/ }));
+    await userEvent.click(within(list).getByText('Silken Voodoo Drape', { selector: 'a' }));
     const name = 'Silken Voodoo Drape, opens Wowhead in a new tab';
-    const links = await screen.findAllByRole('link', { name });
-    // The list row and the editor's title.
-    expect(links).toHaveLength(2);
-    expect(links[0]).toHaveAttribute('href', 'https://www.wowhead.com/item=5001');
-    expect(links[0]!.closest('button')).toBeNull();
+    // Only the editor's title: the list's name opens the order instead.
+    expect(await screen.findByRole('link', { name })).toHaveAttribute('href', 'https://www.wowhead.com/item=5001');
     // No Wowhead id: the name alone.
-    const list = screen.getByRole('navigation', { name: 'Items' });
     await userEvent.click(within(list).getByRole('tab', { name: 'Neck' }));
     expect(within(list).getByText('Amulet of the Twin Fangs', { selector: '.item-link' })).toBeInTheDocument();
     expect(within(list).queryByRole('link')).not.toBeInTheDocument();

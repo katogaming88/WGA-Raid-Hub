@@ -1,4 +1,4 @@
-import type { FocusEvent, ReactNode } from 'react';
+import type { FocusEvent, MouseEvent, ReactNode } from 'react';
 import type { ItemLinkData } from '../profile/lootPriority';
 import './item-link.css';
 
@@ -6,12 +6,24 @@ import './item-link.css';
 // passed on to it as a hover beside the link (#2062).
 function hover(type: 'mouseover' | 'mouseout', { currentTarget }: FocusEvent<HTMLAnchorElement>) {
   const { right: clientX, top: clientY } = currentTarget.getBoundingClientRect();
-  currentTarget.dispatchEvent(new MouseEvent(type, { bubbles: true, clientX, clientY }));
+  currentTarget.dispatchEvent(new window.MouseEvent(type, { bubbles: true, clientX, clientY }));
 }
 
 // An item's name, linked to its Wowhead page in a new tab, with its icon when
 // the catalog has one. Without a Wowhead id it is the name alone.
-export function ItemLink({ link, children }: { link: ItemLinkData | null; children: ReactNode }) {
+//
+// With `onPick` the name belongs to a row that opens something on this page: a
+// click opens that, and Wowhead keeps its tooltip and Ctrl+click. The row's own
+// button does the same for the keyboard and screen readers, so they skip this.
+export function ItemLink({
+  link,
+  children,
+  onPick
+}: {
+  link: ItemLinkData | null;
+  children: ReactNode;
+  onPick?: () => void;
+}) {
   if (!link) return <span className="item-link">{children}</span>;
   return (
     <a
@@ -23,6 +35,15 @@ export function ItemLink({ link, children }: { link: ItemLinkData | null; childr
       onBlur={(e) => hover('mouseout', e)}
       // Says where it goes, for screen readers, without adding to the visible name.
       aria-label={typeof children === 'string' ? `${children}, opens Wowhead in a new tab` : undefined}
+      {...(onPick && {
+        'aria-hidden': true,
+        tabIndex: -1,
+        onClick: (e: MouseEvent) => {
+          if (e.ctrlKey || e.metaKey || e.shiftKey) return;
+          e.preventDefault();
+          onPick();
+        }
+      })}
     >
       {link.icon && (
         // Wowhead's large icon, shown small: the small one looks blurry.

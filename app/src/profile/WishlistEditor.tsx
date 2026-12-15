@@ -2,6 +2,7 @@ import { useRef, useState, type KeyboardEvent } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DataState } from '../components/DataState';
 import { ItemLink } from '../components/ItemLink';
+import { StatPills } from '../components/StatPills';
 import { Icon } from '../components/Icon';
 import { useTouchScreen } from '../lib/device';
 import { bothQueries } from '../data/query';
@@ -425,7 +426,7 @@ function SlotTabs({
                 {sourceTag(item.source) && (
                   <span className={`source-tag source-${item.source}`}>{sourceTag(item.source)}</span>
                 )}
-                {item.stats && <span className="item-stats text-muted">{item.stats}</span>}
+                {item.stats && <StatPills stats={item.stats} />}
               </span>
               <span className="wishlist-item-end">
                 {gains && (

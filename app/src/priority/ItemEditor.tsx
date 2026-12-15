@@ -4,7 +4,9 @@ import { ItemLink } from '../components/ItemLink';
 import { sortGain } from '../sims/sims';
 import type { GainOf } from './PriorityPage';
 import { TrackGainText } from './TrackGain';
+import { StatPills } from '../components/StatPills';
 import { useStatus } from '../components/Status';
+import { TipArea } from '../components/Tooltip';
 import { errorMessage } from '../lib/errors';
 import type { CatalogItem } from '../profile/lootPriority';
 import { classColor, firstName, type PlayerRow } from '../roster/roster';
@@ -212,14 +214,21 @@ export function ItemEditor({
   const marks = new Map(data.prefs.filter((p) => p.item_id === item.itemId).map((p) => [p.player_id, p.status]));
 
   return (
-    <section className="card priority-panel priority-editor" aria-labelledby={titleId}>
+    <section className="priority-panel priority-editor" aria-labelledby={titleId}>
       <div className="priority-panel-head">
         <div>
           <h2 id={titleId} className="priority-panel-title">
             <ItemLink link={item.link}>{item.name}</ItemLink>
           </h2>
           <p className="text-muted priority-panel-sub">
-            {[item.slot, item.stats, item.boss].filter(Boolean).join(' · ')}
+            {item.slot}
+            {item.stats && (
+              <>
+                {' · '}
+                <StatPills stats={item.stats} />
+              </>
+            )}
+            {item.boss && ` · ${item.boss}`}
           </p>
         </div>
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
@@ -228,17 +237,22 @@ export function ItemEditor({
         </button>
       </div>
 
-      <div className="priority-editor-body">
+      <div className="priority-editor-notes">
         {draft?.note && <p className="priority-editor-note">{draft.note}</p>}
         {!managed && !draft && (
           <p className="text-muted priority-editor-note">
-            No {TRACK_LABEL[track]} order saved yet. Suggest order, or add raiders below, then save. Saving it empty
-            marks it as nobody on purpose.
+            No {TRACK_LABEL[track]} order saved yet. Suggest order, or add raiders, then save. Saving it empty marks it
+            as nobody on purpose.
           </p>
         )}
-        <h3 className="priority-editor-label">Ranked ({order.length})</h3>
+      </div>
+
+      <div className="priority-editor-body">
+        <div className="priority-group-head">
+          <h3 className="priority-editor-label">Ranked ({order.length})</h3>
+        </div>
         {order.length === 0 ? (
-          <p className="text-muted">Nobody ranked.</p>
+          <p className="text-muted priority-group-empty">Nobody ranked.</p>
         ) : (
           <ol ref={listRef} className="priority-edit-rows" aria-label={`${item.name}, ${TRACK_LABEL[track]} order`}>
             {rows.map((r, i) => {
@@ -313,11 +327,12 @@ export function ItemEditor({
                   <span className="priority-score">
                     {score && score.score != null ? `Score ${outOf100(score.score)}` : ''}
                   </span>
-                  <span className="priority-edit-actions">
+                  <TipArea className="priority-edit-actions">
                     <button
                       type="button"
                       className="icon-button priority-icon"
                       data-move="up"
+                      data-tip="Move up"
                       aria-label={`Move ${r.name} up`}
                       disabled={i === 0}
                       onClick={() => moveTo(i, i - 1, 'up')}
@@ -328,6 +343,7 @@ export function ItemEditor({
                       type="button"
                       className="icon-button priority-icon"
                       data-move="down"
+                      data-tip="Move down"
                       aria-label={`Move ${r.name} down`}
                       disabled={i === order.length - 1}
                       onClick={() => moveTo(i, i + 1, 'down')}
@@ -339,27 +355,30 @@ export function ItemEditor({
                       className="icon-button priority-icon priority-lock"
                       aria-label={`Lock ${r.name} at #${r.rank}`}
                       aria-pressed={isLocked}
-                      title={isLocked ? 'Locked to this spot: Suggest order keeps them here' : 'Lock to this spot'}
+                      data-tip={isLocked ? 'Unlock: Suggest order may move them' : 'Lock to this spot'}
                       onClick={() => toggleLock(r.playerId)}
                     >
                       <Icon name={isLocked ? 'lock' : 'unlock'} />
                     </button>
                     <button
                       type="button"
-                      className="icon-button priority-icon"
+                      className="icon-button priority-icon priority-remove"
+                      data-tip="Remove from the order"
                       aria-label={`Remove ${r.name}`}
                       onClick={() => remove(r.playerId)}
                     >
                       <Icon name="close" />
                     </button>
-                  </span>
+                  </TipArea>
                 </li>
               );
             })}
           </ol>
         )}
+      </div>
 
-        <div className="priority-pool-head">
+      <div className="priority-editor-pool">
+        <div className="priority-group-head">
           <h3 className="priority-editor-label">{wholeRoster ? 'Whole roster, not ranked' : 'Marked, not ranked'}</h3>
           <label className="priority-hide-empty">
             <input type="checkbox" checked={wholeRoster} onChange={(e) => setWholeRoster(e.target.checked)} /> Whole
@@ -367,7 +386,7 @@ export function ItemEditor({
           </label>
         </div>
         {pool.length === 0 ? (
-          <p className="text-muted">
+          <p className="text-muted priority-group-empty">
             {wholeRoster ? 'Everyone on the roster is ranked.' : 'Nobody else has marked this item.'}
           </p>
         ) : (
