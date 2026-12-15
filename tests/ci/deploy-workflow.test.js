@@ -175,7 +175,7 @@ describe('the functions half of Deploy (#1083)', () => {
     expect(cloudflare).toMatch(/CF_PROJECT:\s*wga-raid-hub\s*$/m);
   });
 
-  it('prints the app build\'s build.json after building it (#1312)', () => {
+  it("prints the app build's build.json after building it (#1312)", () => {
     const app = jobs.get('cloudflare-app');
     expect(app.indexOf('cat dist/build.json')).toBeGreaterThan(app.indexOf('npm run build'));
   });
