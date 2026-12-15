@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { screen, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
@@ -80,9 +80,9 @@ describe('the create-guild page', () => {
     expect(screen.queryByRole('button', { name: 'Create guild' })).not.toBeInTheDocument();
   });
 
-  it('creates the guild once it is open and links to the new team’s invite page', async () => {
+  it('creates the guild, lands on its settings and offers the invite link (#1708)', async () => {
     const user = userEvent.setup();
-    const { client } = renderApp('/new-guild', handlers({ open: true }));
+    const { client, router } = renderApp('/new-guild', handlers({ open: true }));
     const create = await screen.findByRole('button', { name: 'Create guild' });
     expect(create).toBeDisabled();
     await user.type(screen.getByLabelText('Guild name'), 'Night Watch');
@@ -90,15 +90,14 @@ describe('the create-guild page', () => {
     await user.type(screen.getByLabelText('Home realm'), 'Draenor');
     await user.type(screen.getByLabelText('First team’s name (optional)'), 'Watchers');
     await user.click(create);
-    expect(await screen.findByRole('heading', { name: 'Your guild is ready' })).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.pathname).toBe('/g/k7q2m9xa/settings'));
     expect(client.rpcs).toContainEqual([
       'create_guild',
       { p_name: 'Night Watch', p_region: 'eu', p_realm: 'Draenor', p_team_name: 'Watchers' }
     ]);
-    expect(screen.getByRole('link', { name: 'Make an invite link' })).toHaveAttribute(
-      'href',
-      '/g/k7q2m9xa/t/p3n8v5tc/officer/settings#invite-link'
-    );
+    await user.click(screen.getByRole('button', { name: 'Make an invite link' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/g/k7q2m9xa/t/p3n8v5tc/officer/settings'));
+    expect(router.state.location.hash).toBe('#invite-link');
   });
 
   it('does not send a team name when it is left blank', async () => {
@@ -107,7 +106,7 @@ describe('the create-guild page', () => {
     await user.type(await screen.findByLabelText('Guild name'), 'Night Watch');
     await user.type(screen.getByLabelText('Home realm'), 'Draenor');
     await user.click(screen.getByRole('button', { name: 'Create guild' }));
-    expect(await screen.findByRole('heading', { name: 'Your guild is ready' })).toBeInTheDocument();
+    expect(await screen.findByText(/Your guild is ready/)).toBeInTheDocument();
     expect(client.rpcs).toContainEqual(['create_guild', { p_name: 'Night Watch', p_region: 'us', p_realm: 'Draenor' }]);
   });
 
