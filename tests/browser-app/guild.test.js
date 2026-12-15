@@ -46,7 +46,7 @@ const readTeams = (page) =>
       const links = [...card.querySelectorAll('a')];
       const logs = links.find((a) => a.dataset.site === 'warcraftLogs');
       return {
-        name: card.querySelector('h2').textContent.trim(),
+        name: card.querySelector('.guild-team-name').textContent.trim(),
         mine: card.querySelector('.guild-tag-mine') !== null,
         signup: links.some((a) => a.textContent.trim() === 'Sign up'),
         logs: logs ? logs.getAttribute('href') : null
@@ -55,7 +55,7 @@ const readTeams = (page) =>
   );
 
 const readLive = (page) =>
-  page.locator('.guild-live .stream-name').evaluateAll((els) => els.map((el) => el.textContent.trim()));
+  page.locator('.guild-live-list .stream-name').evaluateAll((els) => els.map((el) => el.textContent.trim()));
 
 const readNews = (page) =>
   page.locator('.guild-news li').evaluateAll((items) =>
@@ -101,7 +101,7 @@ describe('Guild home (new app), as a member', () => {
   beforeAll(async () => {
     opened = await open({});
     await opened.page.waitForSelector('.guild-officer');
-    await opened.page.waitForSelector('.guild-live .stream-name');
+    await opened.page.waitForSelector('.guild-live-list .stream-name');
   });
 
   afterAll(async () => {
@@ -143,20 +143,20 @@ describe('Guild home (new app), as a member', () => {
   });
 
   it('opens each team from its card, and shows the team’s size', async () => {
-    const card = opened.page.getByRole('article', { name: 'Phoenix' });
+    const card = opened.page.getByRole('row', { name: /^Phoenix/ });
     await expect(card.getByRole('link', { name: 'Open Phoenix' }).getAttribute('href')).resolves.toBe(
       '/g/wga/t/phoenix'
     );
     await expect(card.getByRole('link', { name: 'Sign up' }).getAttribute('href')).resolves.toBe(
       '/g/wga/t/phoenix/signup'
     );
-    await expect(card.locator('.guild-team-progress').textContent()).resolves.toBe('2 raiders');
+    await expect(card.locator('.guild-team-raiders').textContent()).resolves.toBe('2 raiders');
   });
 
   // Deliberate: the page's players are the live ones, and the floating widget
   // belongs to the team pages.
   it('plays each live stream on the page, with no floating stream widget', async () => {
-    await expect(opened.page.locator('.guild-live iframe').count()).resolves.toBe(EXPECTED_LIVE.length);
+    await expect(opened.page.locator('.guild-live-list iframe').count()).resolves.toBe(EXPECTED_LIVE.length);
     await expect(opened.page.locator('.stream-widget').count()).resolves.toBe(0);
   });
 
@@ -271,7 +271,7 @@ describe('Guild home (new app), other states', () => {
         .evaluateAll((els) =>
           els.map((el) => [
             el.querySelector('.guild-attention-label').textContent,
-            el.querySelector('.count-badge').textContent,
+            el.querySelector('.guild-attention-count').textContent,
             el.getAttribute('href')
           ])
         );
@@ -307,7 +307,7 @@ describe('Guild home (new app), other states', () => {
   it('fits a narrow screen without scrolling sideways', async () => {
     const { context, page } = await open({ viewport: NARROW });
     try {
-      await page.waitForSelector('.guild-live .stream-name');
+      await page.waitForSelector('.guild-live-list .stream-name');
       const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
       expect(overflow).toBeLessThanOrEqual(0);
     } finally {

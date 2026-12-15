@@ -66,12 +66,13 @@ export function FrontPage() {
             )}
             <WorksWith />
           </div>
-          <div className="front-side">
-            <SeasonBox />
-            <NewsBox />
-          </div>
         </div>
       </section>
+
+      <div className="front-now">
+        <Season />
+        <LatestNews />
+      </div>
 
       <section className="front-invite" aria-labelledby="front-invite-title">
         <h2 id="front-invite-title">Got an invite link?</h2>
@@ -95,13 +96,11 @@ export function FrontPage() {
         <p className="text-muted">
           Every part of the Hub fits somewhere in the week, from deciding who’s coming to checking it was fair.
         </p>
-        <div className="front-cards">
+        <div className="front-week-rows">
           {WEEK.map((card) => (
-            <article key={card.id} className="front-card">
-              {/* A strip of the real page, from `npm run help:shots`. */}
-              <img className="front-shot" src={`${import.meta.env.BASE_URL}front-shots/${card.id}.png`} alt="" />
-              <div className="front-card-body">
-                <p className="front-kicker">{card.when}</p>
+            <article key={card.id} className="front-week-row">
+              <p className="front-when">{card.when}</p>
+              <div>
                 <h3>{card.title}</h3>
                 <ul>
                   {card.points.map(([name, text]) => (
@@ -111,16 +110,15 @@ export function FrontPage() {
                   ))}
                 </ul>
               </div>
+              {/* A strip of the real page, from `npm run help:shots`. */}
+              <img className="front-shot" src={`${import.meta.env.BASE_URL}front-shots/${card.id}.png`} alt="" />
             </article>
           ))}
         </div>
       </section>
 
       <section className="front-who" aria-labelledby="front-who-title">
-        <div>
-          <p className="front-kicker">Who makes it</p>
-          <h2 id="front-who-title">Made by a raiding guild, for raiding guilds</h2>
-        </div>
+        <h2 id="front-who-title">Made by a raiding guild, for raiding guilds</h2>
         <div className="front-who-text">
           <p>WGA Raid Hub is built by Katorri, an Officer in We Go Again (WGA) on Tichondrius (NA).</p>
           <p>
@@ -204,48 +202,39 @@ function Banner() {
 
 function WorksWith() {
   return (
-    <div className="front-works">
-      <span className="front-kicker">Works with</span>
-      <ul>
-        <li>Battle.net</li>
-        <li>Discord</li>
-        <li>Warcraft Logs</li>
-        <li>
-          <a href={ADDON_URL} target="_blank" rel="noopener noreferrer">
-            RCLootCouncil <span className="front-works-extra">· get our addon</span>
-            <span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-        </li>
-      </ul>
-    </div>
+    <p className="front-works text-muted">
+      Works with Battle.net, Discord, Warcraft Logs and{' '}
+      <a href={ADDON_URL} target="_blank" rel="noopener noreferrer">
+        RCLootCouncil (get our addon)
+        <span className="visually-hidden"> (opens in a new tab)</span>
+      </a>
+    </p>
   );
 }
 
-// Nothing shows until the read answers; a failed read drops the box rather than
+// Nothing shows until the read answers; a failed read drops the line rather than
 // putting an error on the front page.
-function SeasonBox() {
+function Season() {
   const seasons = useSeasons();
   const season = seasons.data ? currentSeason(seasons.data) : null;
   if (!season) return null;
   return (
-    <div className="front-box">
-      <span className="front-kicker">Current season</span>
-      <strong>{season.display_name}</strong>
-    </div>
+    <p>
+      <span className="text-muted">Current season</span> <strong>{season.display_name}</strong>
+    </p>
   );
 }
 
-function NewsBox() {
+function LatestNews() {
   const news = useNews();
   const now = useNow();
   const post = news.data ? newestPost(news.data, now) : null;
   if (!post) return null;
   return (
-    <Link className="front-box" to={`/news/${post.slug}`}>
-      <span className="front-kicker">Latest news · {isoDateShort(postDate(post))}</span>
-      <strong>{post.title}</strong>
-      <span className="front-box-more">Read it</span>
-    </Link>
+    <p>
+      <span className="text-muted">Latest news</span> <Link to={`/news/${post.slug}`}>{post.title}</Link>{' '}
+      <span className="text-muted">{isoDateShort(postDate(post))}</span>
+    </p>
   );
 }
 

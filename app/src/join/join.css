@@ -165,6 +165,17 @@ p + .join-head {
   margin-top: var(--space-3);
 }
 
+.open-roster-join {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: 12px var(--space-3);
+}
+
+.open-roster-join p {
+  margin: 0;
+}
+
 .open-roster-picks {
   display: flex;
   flex-wrap: wrap;

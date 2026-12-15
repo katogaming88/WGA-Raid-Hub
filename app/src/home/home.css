@@ -1,28 +1,22 @@
-/* Team Home (#1102): the stats row, raid progression, the calendar and the
-   recent loot feed, in the 2026-09-13 look -- panels on the page surface,
-   hairline borders, dense rows. */
+/* Team Home (#1102): the two numbers, raid progression, the calendar and the
+   recent loot feed, split by lines, not boxes (#1769). */
 
 .home-stats {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: var(--space-3);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) 32px;
   margin: 0;
-  max-width: 560px;
 }
 
 .home-stat {
   display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  flex-direction: row-reverse;
+  align-items: baseline;
+  gap: var(--space-2);
 }
 
 .home-stat dt {
-  color: var(--text-dim);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  color: var(--text-muted);
 }
 
 .home-stat dd {
@@ -31,29 +25,9 @@
   font-weight: 650;
 }
 
-.home-loot {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4) 0 var(--space-2);
-}
-
-.home-loot-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-  padding: 0 var(--space-4);
-}
-
-.home-loot-search {
-  width: min(260px, 100%);
-}
-
 .home-loot-note {
   margin: 0;
-  padding: 0 var(--space-4);
+  padding: var(--space-2) var(--space-3) 0;
   font-size: var(--text-sm);
 }
 
@@ -68,28 +42,22 @@
 
 .home-loot-table thead th {
   height: 34px;
-  padding: 0 var(--space-4);
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.03em;
   text-align: left;
-  text-transform: uppercase;
   white-space: nowrap;
 }
 
 .home-loot-table tbody > tr > * {
-  height: 34px;
-  padding: 0 var(--space-4);
+  height: 38px;
+  padding: 0 var(--space-3);
   border-bottom: 1px solid var(--border);
   font-weight: 400;
   text-align: left;
   white-space: nowrap;
-}
-
-.home-loot-table tbody > tr:last-child > * {
-  border-bottom: 0;
 }
 
 .home-loot-table tbody > tr:hover > * {
@@ -112,28 +80,19 @@
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
-  gap: var(--space-4);
+  gap: var(--space-5) 36px;
   align-items: start;
-}
-
-.home-card {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-4);
 }
 
 /* Raid progression */
 
-.raid-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
+/* The raid's name and bar, over its bosses. */
+.raid > :not(table) {
+  margin-inline: var(--space-3);
 }
 
-.raid + .raid {
-  padding-top: var(--space-4);
-  border-top: 1px solid var(--border);
+.raid-header {
+  padding-top: var(--space-3);
 }
 
 .raid-header {
@@ -157,9 +116,9 @@
 
 .raid-bar {
   height: 6px;
-  margin-top: var(--space-2);
+  margin-block: var(--space-2) 0;
   border-radius: 999px;
-  background: var(--raised);
+  background: var(--border-strong);
   overflow: hidden;
 }
 
@@ -177,76 +136,69 @@
 }
 
 .raid-aotc {
-  margin: var(--space-2) 0 0;
+  margin-block: var(--space-2) 0;
   color: var(--text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
+}
+
+.boss-table {
+  width: 100%;
+  margin-top: var(--space-2);
+  border-collapse: collapse;
+}
+
+.boss-table th,
+.boss-table td {
+  padding: 9px var(--space-3);
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  text-align: left;
+}
+
+.boss-table thead th {
+  padding-block: 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
-.raid-aotc time {
-  color: var(--text);
-  font-weight: 500;
+.boss-table thead .difficulty-heroic {
+  color: var(--heroic);
 }
 
-/* Bosses read down each column, then across: four to a column (1-4, then
-   5-8), with as many columns as the raid needs. One column on a narrow
-   screen, below. */
-.boss-list {
-  display: grid;
-  grid-auto-flow: column;
-  grid-template-rows: repeat(4, auto);
-  grid-auto-columns: minmax(0, 1fr);
-  column-gap: var(--space-4);
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  list-style: none;
+.boss-table thead .difficulty-mythic {
+  color: var(--mythic);
 }
 
-.boss {
-  display: flex;
-  gap: var(--space-2);
-  padding: 6px 0;
+.boss:hover {
+  background: var(--hover);
 }
 
-.boss-number {
+.boss-table .boss-number {
   width: 20px;
-  flex-shrink: 0;
+  padding-right: 0;
   color: var(--text-dim);
-  font-size: var(--text-xs);
-  line-height: 20px;
-  text-align: right;
 }
 
-.boss-body {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
+.boss-table a {
+  color: inherit;
+  text-decoration-color: var(--field-border);
 }
 
-.boss-name {
-  line-height: 20px;
-  font-weight: 500;
+.boss-table a:hover {
+  color: var(--brand);
 }
 
-.boss:not(.boss-killed) .boss-name {
-  color: var(--text-muted);
-}
-
+/* The date and the pulls line up down the column, whichever is there. */
 .boss-line {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-xs);
+  display: grid;
+  grid-template-columns: minmax(80px, auto) minmax(64px, 1fr);
+  white-space: nowrap;
 }
 
-.boss-difficulty {
-  min-width: 44px;
-}
-
-.boss-best {
-  color: var(--text-dim);
+.boss-pulls {
+  grid-column: 2;
+  justify-self: start;
 }
 
 /* Calendar */
@@ -255,6 +207,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  padding-top: var(--space-3);
 }
 
 .cal-month {
@@ -366,29 +319,30 @@ a.cal-day-raid:hover {
   margin-top: 0;
 }
 
-.home-calendar-more {
-  align-self: flex-start;
-  font-size: var(--text-sm);
-  font-weight: 500;
-}
-
 @media (max-width: 1000px) {
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 }
 
-@media (max-width: 640px) {
-  .boss-list {
-    grid-auto-flow: row;
-    grid-template-rows: none;
-  }
-}
-
 @media (max-width: 720px) {
   .home-loot-table thead th,
   .home-loot-table tbody > tr > * {
-    padding-inline: var(--space-3);
+    padding: 6px var(--space-2);
     white-space: normal;
+  }
+
+  .home-loot-table .loot-date {
+    white-space: nowrap;
+  }
+
+  .boss-table th,
+  .boss-table td {
+    padding-inline: var(--space-2);
+  }
+
+  .boss-line {
+    display: flex;
+    flex-direction: column;
   }
 }

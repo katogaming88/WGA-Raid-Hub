@@ -1,4 +1,4 @@
-import { useId, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Link } from 'react-router';
 import { DataState } from '../components/DataState';
 import { SiteLink } from '../components/SiteLink';
@@ -7,6 +7,7 @@ import { useAddress, useGuildDetails } from '../data/address';
 import { useGuildStreamers } from '../streams/StreamWidget';
 import { embedParent, embedSrc } from '../streams/streams';
 import { classColor } from '../roster/roster';
+import { SettingsGroup } from '../settings/SettingRows';
 import { livePosts, newsShortDate, postDate } from '../news/news';
 import { useNews, useNow } from '../news/useNews';
 import {
@@ -22,6 +23,7 @@ import {
   type TeamInput
 } from './guild';
 import { useAttention, useGuildOfficers, useTeamCardData } from './useGuildHome';
+import '../settings/settings.css';
 import './guild.css';
 
 // Guild home (#1102): the teams first, then who is live, with the officers'
@@ -82,68 +84,84 @@ function Teams({ teams }: { teams: TeamInput[] }) {
   return (
     <DataState query={data} label="the teams">
       {(rows) => (
-        <ul className="guild-teams" aria-label="Teams">
-          {teamCards(teams, rows, myTeams(access.data), today).map((card) => (
-            <li key={card.id}>
-              <TeamCardView card={card} />
-            </li>
-          ))}
-        </ul>
+        <SettingsGroup title="Teams">
+          <table className="guild-teams">
+            <thead>
+              <tr>
+                <th scope="col">Team</th>
+                <th scope="col">Raid nights</th>
+                <th scope="col">Progress</th>
+                <th scope="col">Raiders</th>
+                <td />
+              </tr>
+            </thead>
+            <tbody>
+              {teamCards(teams, rows, myTeams(access.data), today).map((card) => (
+                <TeamRow key={card.id} card={card} />
+              ))}
+            </tbody>
+          </table>
+        </SettingsGroup>
       )}
     </DataState>
   );
 }
 
-function TeamCardView({ card }: { card: TeamCard }) {
+function TeamRow({ card }: { card: TeamCard }) {
   const { guild } = useAddress();
-  const titleId = useId();
   const base = `/g/${guild.key}/t/${card.key}`;
   const { progress } = card;
-  const raiders = `${card.raiders} ${card.raiders === 1 ? 'raider' : 'raiders'}`;
 
   return (
-    <article className="card guild-team" aria-labelledby={titleId}>
-      <div className="guild-team-body">
-        <div className="guild-team-head">
-          <h2 id={titleId} className="guild-team-name">
-            {card.name}
-          </h2>
+    <tr className="guild-team">
+      <th scope="row">
+        <span className="guild-team-head">
+          <span className="guild-team-name">{card.name}</span>
           {card.logs && <SiteLink site="warcraftLogs" href={card.logs} />}
           {card.viserio && <SiteLink site="viserio" href={card.viserio} />}
-          {card.mine && <span className="guild-tag guild-tag-mine">Your team</span>}
-          {card.signup && <span className="guild-tag guild-tag-signups">Signups open</span>}
-        </div>
-        <p className="guild-team-schedule text-muted">
-          {card.schedule}
-          {card.next && ` · next raid ${card.next}`}
-        </p>
-        {progress && (
-          // The line under the pips says the same in words.
-          <ol className="guild-pips" aria-hidden="true">
-            {progress.pips.map((pip, i) => (
-              <li key={i} className={`guild-pip guild-pip-${pip.kill}`} title={pip.name} />
-            ))}
-          </ol>
+        </span>
+        {(card.mine || card.signup) && (
+          <span className="guild-tags">
+            {card.mine && <span className="guild-tag-mine">Your team</span>}
+            {card.signup && <span className="guild-tag-signups">Signups open</span>}
+          </span>
         )}
-        <p className="guild-team-progress">
-          {progress && <strong>{progress.text}</strong>}
-          {progress && <span className="text-dim"> · </span>}
-          <span className="text-dim">{raiders}</span>
-        </p>
-      </div>
-      <div className="guild-team-actions">
-        <Link className="button" to={base}>
-          Open {card.name}
-        </Link>
+      </th>
+      <td className="guild-team-schedule">
+        {card.schedule}
+        {card.next && <span className="text-muted">Next raid {card.next}</span>}
+      </td>
+      <td className="guild-team-progress">
+        {progress ? (
+          <>
+            {/* The line under the pips says the same in words. */}
+            <ol className="guild-pips" aria-hidden="true">
+              {progress.pips.map((pip, i) => (
+                <li key={i} className={`guild-pip guild-pip-${pip.kill}`} data-tip={pip.name} />
+              ))}
+            </ol>
+            {progress.text}
+          </>
+        ) : (
+          <span className="text-dim">–</span>
+        )}
+      </td>
+      <td className="guild-team-raiders num">
+        {card.raiders}
+        {/* Said on a phone, where the heading above the number is gone. */}
+        <span> {card.raiders === 1 ? 'raider' : 'raiders'}</span>
+      </td>
+      <td className="guild-team-actions">
         {card.signup && (
-          <div className="guild-team-more">
-            <Link className="button" to={`${base}/signup`}>
-              Sign up
-            </Link>
-          </div>
+          <Link className="button button-primary" to={`${base}/signup`}>
+            Sign up
+          </Link>
         )}
-      </div>
-    </article>
+        <Link className="button" to={base}>
+          Open<span className="visually-hidden"> {card.name}</span>
+        </Link>
+      </td>
+    </tr>
   );
 }
 
@@ -153,31 +171,24 @@ function LiveNow({ teams }: { teams: TeamInput[] }) {
   const { guild } = useAddress();
   const ids = useMemo(() => teams.map((t) => t.id), [teams]);
   const streamers = useGuildStreamers(ids);
-  const titleId = useId();
   if (!streamers.isSuccess) return null;
   const live = guildLive(streamers.data, new Map(teams.map((t) => [t.id, t.name])));
   if (!live.length) return null;
 
   return (
-    <section className="guild-live" aria-labelledby={titleId}>
-      <div className="guild-section-head">
-        <h2 id={titleId} className="section-title">
-          Live now
-        </h2>
-        <Link to={`/g/${guild.key}/streams`}>All streams</Link>
-      </div>
+    <SettingsGroup title="Live now" note={<Link to={`/g/${guild.key}/streams`}>All streams</Link>}>
       <ul className="guild-live-list">
         {live.map((stream) => (
           <LiveCard key={stream.id} stream={stream} />
         ))}
       </ul>
-    </section>
+    </SettingsGroup>
   );
 }
 
 function LiveCard({ stream }: { stream: GuildStream }) {
   return (
-    <li className="card guild-live-card">
+    <li>
       <div className="guild-live-embed">
         <iframe
           src={embedSrc(stream.channel, embedParent())}
@@ -216,7 +227,6 @@ function Attention({ teams }: { teams: TeamInput[] }) {
   const loot = usePermissionTeams('manage_loot');
   const signups = usePermissionTeams('manage_signups');
   const roster = usePermissionTeams('edit_roster');
-  const titleId = useId();
   const staffed = useMemo(
     () =>
       teams.filter(
@@ -242,13 +252,7 @@ function Attention({ teams }: { teams: TeamInput[] }) {
           : `/g/${guild.key}/boe`;
 
   return (
-    <section className="card guild-side-card guild-attention" aria-labelledby={titleId}>
-      <div className="guild-section-head">
-        <h2 id={titleId} className="section-title">
-          Needs your attention
-        </h2>
-        <span className="text-dim guild-side-note">Officers only</span>
-      </div>
+    <SettingsGroup title="Needs your attention" note="Officers only">
       <DataState query={counts} label="what is waiting">
         {(rows) => {
           const waiting = attentionRows(rows, staffed);
@@ -258,10 +262,8 @@ function Attention({ teams }: { teams: TeamInput[] }) {
               {waiting.map((row) => (
                 <li key={row.kind}>
                   <Link className="guild-attention-item" to={href(row.kind, row.teams[0]!.key)}>
-                    <span className="guild-attention-top">
-                      <span className="guild-attention-label">{row.label}</span>
-                      <span className="count-badge">{row.total}</span>
-                    </span>
+                    <span className="guild-attention-label">{row.label}</span>
+                    <span className="guild-attention-count num">{row.total}</span>
                     <span className="text-muted guild-attention-teams">
                       {row.teams.map((t) => (staffed.length > 1 ? `${t.name} ${t.count}` : t.name)).join(' · ')}
                     </span>
@@ -272,22 +274,15 @@ function Attention({ teams }: { teams: TeamInput[] }) {
           );
         }}
       </DataState>
-    </section>
+    </SettingsGroup>
   );
 }
 
 function News() {
-  const titleId = useId();
   const news = useNews();
   const now = useNow();
   return (
-    <section className="card guild-side-card" aria-labelledby={titleId}>
-      <div className="guild-section-head">
-        <h2 id={titleId} className="section-title">
-          Latest news
-        </h2>
-        <Link to="/news">All news</Link>
-      </div>
+    <SettingsGroup title="Latest news" note={<Link to="/news">All news</Link>}>
       <DataState query={news} label="the news">
         {(all) => {
           // The three newest that are out, each a link to its own page (#1230).
@@ -309,7 +304,7 @@ function News() {
           );
         }}
       </DataState>
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -318,21 +313,17 @@ function News() {
 function Officers() {
   const { guild } = useAddress();
   const bios = useGuildOfficers(guild.id);
-  const titleId = useId();
   if (!bios.isSuccess) return null;
   const list = officers(bios.data);
   if (!list.length) return null;
   return (
-    <section className="card guild-side-card" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        Guild officers
-      </h2>
+    <SettingsGroup title="Guild officers">
       <ul className="guild-officers">
         {list.map((officer, i) => (
           <OfficerRow key={`${i}-${officer.name}`} officer={officer} />
         ))}
       </ul>
-    </section>
+    </SettingsGroup>
   );
 }
 

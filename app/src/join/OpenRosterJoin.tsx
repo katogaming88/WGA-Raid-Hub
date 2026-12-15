@@ -1,10 +1,11 @@
-import { useId } from 'react';
 import { useAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { useOpenAltsPicker } from '../characters/AltsPicker';
 import { useTeam } from '../data/address';
 import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { DataState } from '../components/DataState';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './join.css';
 
 // A WoW: Forever character the signed-in person saved, with the Battle.net id
@@ -42,7 +43,6 @@ export function OpenRosterJoin() {
   const show = team.openRoster && user !== null && access.isSuccess && !onTeam;
   const characters = useMyForeverCharacters(show);
   const openPicker = useOpenAltsPicker();
-  const titleId = useId();
   const join = useSupabaseMutation<string, number>(
     (client, blizzardId) =>
       client.rpc('team_open_roster_join', { p_team_id: team.id, p_blizzard_id: blizzardId }) as unknown as PromiseLike<{
@@ -56,51 +56,50 @@ export function OpenRosterJoin() {
   const servers = team.ruleset ? `on a ${team.ruleset} server` : '';
 
   return (
-    <section className="card home-card open-roster-join" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        Join {team.name}
-      </h2>
-      <p className="text-muted">
-        Anyone in the guild can join. Pick one of your WoW: Forever characters{servers ? ` ${servers}` : ''}.
-      </p>
-      <DataState query={characters} label="your WoW: Forever characters">
-        {(picks) => {
-          const can = eligible(picks, team.ruleset);
-          if (!can.length) {
-            return (
-              <p>
-                You have no WoW: Forever character{servers ? ` ${servers}` : ''} saved yet.{' '}
-                {openPicker && (
-                  <button type="button" className="button" onClick={openPicker}>
-                    Import your characters
-                  </button>
-                )}
-              </p>
-            );
-          }
-          return (
-            <ul className="open-roster-picks">
-              {can.map((c) => (
-                <li key={c.blizzard_id}>
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    disabled={join.isPending}
-                    onClick={() => join.mutate(c.blizzard_id)}
-                  >
-                    Join as {c.name} {c.surname}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          );
-        }}
-      </DataState>
-      {join.isError && (
-        <p className="form-error" role="alert">
-          That did not work: {join.error.message}
+    <SettingsGroup title={`Join ${team.name}`}>
+      <div className="open-roster-join">
+        <p className="text-muted">
+          Anyone in the guild can join. Pick one of your WoW: Forever characters{servers ? ` ${servers}` : ''}.
         </p>
-      )}
-    </section>
+        <DataState query={characters} label="your WoW: Forever characters">
+          {(picks) => {
+            const can = eligible(picks, team.ruleset);
+            if (!can.length) {
+              return (
+                <p>
+                  You have no WoW: Forever character{servers ? ` ${servers}` : ''} saved yet.{' '}
+                  {openPicker && (
+                    <button type="button" className="button" onClick={openPicker}>
+                      Import your characters
+                    </button>
+                  )}
+                </p>
+              );
+            }
+            return (
+              <ul className="open-roster-picks">
+                {can.map((c) => (
+                  <li key={c.blizzard_id}>
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={join.isPending}
+                      onClick={() => join.mutate(c.blizzard_id)}
+                    >
+                      Join as {c.name} {c.surname}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            );
+          }}
+        </DataState>
+        {join.isError && (
+          <p className="form-error" role="alert">
+            That did not work: {join.error.message}
+          </p>
+        )}
+      </div>
+    </SettingsGroup>
   );
 }

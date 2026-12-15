@@ -207,7 +207,7 @@ describe('the Home page’s progression and calendar', () => {
     const card = await region('Raid progression');
     expect(await card.findByRole('heading', { level: 3, name: 'Halls of the Fallen Choir' })).toBeInTheDocument();
     expect(card.getByText(/^Heroic/, { selector: '.raid-score' })).toHaveTextContent('Heroic 0/1');
-    expect(card.getByRole('listitem')).toHaveTextContent('Warden of AshHeroic17 pullsbest 3.2%');
+    expect(card.getByRole('row', { name: /Warden of Ash/ })).toHaveTextContent('1Warden of Ashbest 3.2%17 pulls–');
   });
 
   it('leaves progression out when the season lists no raids', async () => {

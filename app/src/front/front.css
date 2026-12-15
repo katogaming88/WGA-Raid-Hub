@@ -87,8 +87,6 @@
    2026-10-15 mockups. */
 
 .front-home {
-  max-width: 1160px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: var(--space-6);
@@ -100,14 +98,6 @@
 
 .front-home p {
   margin: 0;
-}
-
-.front-kicker {
-  font-size: 11px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  font-weight: 600;
 }
 
 .front-hero {
@@ -209,10 +199,8 @@
 
 .front-closed {
   max-width: 560px;
-  padding: 16px 18px;
-  background: var(--panel);
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
+  padding-left: 16px;
+  border-left: 3px solid var(--brand);
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -228,67 +216,18 @@
 }
 
 .front-works {
+  font-size: var(--text-sm);
+}
+
+.front-now {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
-  align-items: center;
+  gap: 6px 32px;
 }
 
-.front-works ul {
-  display: contents;
-  list-style: none;
-}
-
-.front-works li,
-.front-works a {
-  font-size: 13px;
-  padding: 5px 10px;
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-}
-
-.front-works li:has(a) {
-  padding: 0;
-  border: 0;
-}
-
-.front-works a {
-  display: inline-block;
-  color: var(--text);
-  text-decoration: none;
-  border-color: var(--brand);
-}
-
-.front-works-extra {
-  color: var(--brand);
-}
-
-.front-side {
-  flex: 0 1 300px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.front-box {
-  padding: 14px 16px;
-  background: var(--panel);
-  border: 1px solid var(--border-strong);
-  border-radius: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  color: var(--text);
-  text-decoration: none;
-}
-
-a.front-box:hover {
-  background: var(--hover);
-}
-
-.front-box-more {
-  font-size: 13px;
-  color: var(--brand);
+/* Both reads pending or failed: no empty line. */
+.front-now:empty {
+  display: none;
 }
 
 .front-invite {
@@ -301,11 +240,8 @@ a.front-box:hover {
 }
 
 .front-invite h2 {
-  font-size: 13px;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  font-weight: 600;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .front-invite ol {
@@ -331,16 +267,8 @@ a.front-box:hover {
 }
 
 .front-step {
-  flex: 0 0 26px;
-  height: 26px;
-  border-radius: 50%;
-  background: var(--brand-soft);
   color: var(--brand);
   font-weight: 700;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .front-week {
@@ -355,20 +283,39 @@ a.front-box:hover {
   font-weight: 800;
 }
 
-.front-cards {
+.front-week-rows {
   margin-top: 12px;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr));
-  gap: 16px;
 }
 
-.front-card {
-  background: var(--panel);
-  border: 1px solid var(--border);
-  border-radius: 14px;
-  overflow: hidden;
+.front-week-row {
+  display: grid;
+  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 480px);
+  gap: 12px 36px;
+  padding: 26px 0;
+  border-top: 1px solid var(--border);
+}
+
+.front-home .front-when {
+  color: var(--brand);
+  font-weight: 650;
+  line-height: 28px;
+}
+
+.front-week-row h3 {
+  margin: 0 0 12px;
+  font-size: var(--text-xl);
+  line-height: 28px;
+}
+
+.front-week-row ul {
+  max-width: 72ch;
+  margin: 0;
+  padding: 0;
+  list-style: none;
   display: flex;
   flex-direction: column;
+  gap: 10px;
+  line-height: 1.5;
 }
 
 .front-shot {
@@ -377,34 +324,14 @@ a.front-box:hover {
   aspect-ratio: 600 / 214;
   object-fit: cover;
   object-position: top left;
-  border-bottom: 1px solid var(--border);
+  border: 1px solid var(--border);
   background: var(--raised);
 }
 
-.front-card-body {
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.front-card .front-kicker {
-  color: var(--brand);
-}
-
-.front-card h3 {
-  margin: 0;
-  font-size: 19px;
-}
-
-.front-card ul {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  font-size: 14px;
+@media (max-width: 1000px) {
+  .front-week-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .front-who,
@@ -412,23 +339,12 @@ a.front-box:hover {
   display: flex;
   flex-wrap: wrap;
   gap: 24px 32px;
-  padding: 28px;
-  border: 1px solid var(--border);
-  border-radius: 16px;
-}
-
-.front-who > div:first-child {
-  flex: 0 1 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.front-who .front-kicker {
-  color: var(--brand);
+  padding-top: 28px;
+  border-top: 1px solid var(--border);
 }
 
 .front-who h2 {
+  flex: 0 1 260px;
   font-size: 24px;
   font-weight: 800;
   line-height: 1.2;
@@ -436,6 +352,7 @@ a.front-box:hover {
 
 .front-who-text {
   flex: 1 1 420px;
+  max-width: 80ch;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -450,7 +367,6 @@ a.front-box:hover {
 .front-running {
   align-items: center;
   justify-content: space-between;
-  background: var(--panel);
 }
 
 .front-running > div {
