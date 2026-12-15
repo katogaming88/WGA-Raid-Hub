@@ -1,0 +1,18 @@
+# Security headers for every page of the new app (#1412). Cloudflare Pages
+# reads this file at deploy. tests/ci/app-headers.test.js checks the policy
+# names every outside site app/src fetches or frames, and the browser suite
+# serves dist with this policy enforced, so a page that breaks it fails there.
+#
+# The policy is report-only until a clean week of reports in Sentry (Security
+# reports); then the header's name loses "-Report-Only". The two sha256 hashes
+# are index.html's inline scripts (the theme, and Wowhead's tooltip settings):
+# a change to either needs its new hash here.
+# ponytail: img-src takes any https image (Discord avatars, Blizzard renders,
+# Supabase storage, Wowhead icons); narrow it if the reports show the set.
+/*
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'sha256-XGyqZurFgPdaZSsdA5vvTTdkapuFpIXv/eJ1ZyBxhqs=' 'sha256-qxpBh3vzhdgGetCbedWcY2UdU65T2eF3eHVHvvwUj4M=' https://wow.zamimg.com https://nether.wowhead.com; style-src 'self' 'unsafe-inline' https://wow.zamimg.com; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://kxgjqnpwfklbgrxdgmmv.supabase.co wss://kxgjqnpwfklbgrxdgmmv.supabase.co https://*.ingest.us.sentry.io https://raider.io https://www.raidbots.com https://questionablyepic.com https://nether.wowhead.com; frame-src https://player.twitch.tv https://www.youtube-nocookie.com; frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri https://o4512126892179456.ingest.us.sentry.io/api/4512126900764672/security/?sentry_key=4e4af72ba5d0aa1e1574516ab895d59c
+  Strict-Transport-Security: max-age=31536000
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=()

@@ -42,13 +42,14 @@ function resolveInsideRoot(root, requestPath) {
 
 /**
  * @param {string} root directory to serve
- * @param {{ port?: number, host?: string, spaFallback?: boolean }} [options]
+ * @param {{ port?: number, host?: string, spaFallback?: boolean, headers?: Record<string, string> }} [options]
  *   spaFallback: answer an address with no file extension that matches no file
  *   with root's index.html, the way Cloudflare Pages serves a single-page app
  *   (the new app in app/, #1101). A missing asset still 404s.
+ *   headers: added to every answer, as Cloudflare Pages adds _headers' (#1412).
  * @returns {Promise<{ port: number, close: () => Promise<void> }>}
  */
-export function startServer(root, { port = 0, host = '127.0.0.1', spaFallback = false } = {}) {
+export function startServer(root, { port = 0, host = '127.0.0.1', spaFallback = false, headers = {} } = {}) {
   const server = createServer(async (req, res) => {
     // Split rather than `new URL`: only the path matters, and index.html
     // always arrives with a ?team= query the file system knows nothing about.
@@ -78,6 +79,7 @@ export function startServer(root, { port = 0, host = '127.0.0.1', spaFallback = 
       }
       const body = await readFile(full);
       res.writeHead(200, {
+        ...headers,
         'content-type': TYPES[extname(full).toLowerCase()] || 'application/octet-stream',
         'content-length': body.length,
         // The suite reloads the same URLs many times in one run.

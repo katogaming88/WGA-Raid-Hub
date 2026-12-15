@@ -536,7 +536,8 @@ jobs:
   #
   # Cloudflare Pages treats a build with no 404.html as a single-page app and
   # serves index.html for any address it has no file for, which is what the
-  # app's router needs, so no _redirects file is added.
+  # app's router needs, so no _redirects file is added. Its security headers
+  # come from app/public/_headers (#1412).
   cloudflare-app:
     name: Deploy the new app preview
     needs: [migrate, functions]
