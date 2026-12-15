@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.380.0] - 2026-12-14
+
+### Frontend
+
+- On the new site, the profile links in the bot's reminder messages open your own profile on the right tab, signing in first if needed (#1656). A tab the new site does not have opens the profile's first one.
+
+### Project
+
+- Browser tests for the old profile links, and time log rows (#1655, #1656).
+
 ## [3.379.0] - 2026-12-14
 
 ### Backend
