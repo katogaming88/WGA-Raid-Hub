@@ -420,7 +420,7 @@ export function RaidSection({
       </fieldset>
       <RaidToggle
         legend="Split runs"
-        label="Raids are split into groups"
+        label="We run splits"
         value={s.split_runs}
         options={[
           ['early_season', 'Early in a season'],

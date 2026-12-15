@@ -451,7 +451,7 @@ describe('the Recruiting settings page', () => {
     renderApp(PATH, handlers(w));
     await open(/^How you raid/);
     const extra = await screen.findByRole('checkbox', { name: /Show an extra night early in a season/ });
-    const split = screen.getByRole('checkbox', { name: /Raids are split into groups/ });
+    const split = screen.getByRole('checkbox', { name: /We run splits/ });
     const ptr = screen.getByRole('checkbox', { name: /Raiders help test on the PTR/ });
     // Off for a team set to none: no choices shown.
     for (const t of [extra, split, ptr]) expect(t).not.toBeChecked();
