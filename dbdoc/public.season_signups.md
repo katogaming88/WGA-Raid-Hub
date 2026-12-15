@@ -27,6 +27,7 @@
 | is_trial | boolean |  | true |  |  | The officer's Trial flag from the Projected Roster (#1342), applied when signups close (#1467). Null until an officer sets it. |
 | is_backup_tank | boolean | false | false |  |  | Backup tank: the raider's answer on their signup (#1622) or the officer's box on the Projected Roster (#1342), whichever came last; applied when signups close (#1467). |
 | is_backup_healer | boolean | false | false |  |  | Backup healer: the raider's answer on their signup (#1622) or the officer's box on the Projected Roster (#1342), whichever came last; applied when signups close (#1467). |
+| officer_notice_pending | boolean | false | false |  |  | A new signup the officers have not been told of yet (#1655). Set when it is first saved, cleared when queue_signup_digests() queues it. |
 
 ## Constraints
 
@@ -98,6 +99,7 @@ erDiagram
   boolean is_trial
   boolean is_backup_tank
   boolean is_backup_healer
+  boolean officer_notice_pending
 }
 "public.signup_item_preferences" {
   integer id

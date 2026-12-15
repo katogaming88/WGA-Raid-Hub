@@ -2000,6 +2000,13 @@
           "nullable": false,
           "default": "false",
           "comment": "Backup healer: the raider's answer on their signup (#1622) or the officer's box on the Projected Roster (#1342), whichever came last; applied when signups close (#1467)."
+        },
+        {
+          "name": "officer_notice_pending",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "A new signup the officers have not been told of yet (#1655). Set when it is first saved, cleared when queue_signup_digests() queues it."
         }
       ],
       "indexes": [
@@ -23445,6 +23452,12 @@
       "name": "public.boe_record_sale",
       "return_type": "record",
       "arguments": "p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.queue_signup_digests",
+      "return_type": "void",
+      "arguments": "",
       "type": "FUNCTION"
     }
   ],

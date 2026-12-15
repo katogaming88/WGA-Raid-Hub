@@ -16,7 +16,7 @@
 | [public.players](public.players.md) | 25 |  | BASE TABLE |
 | [public.priority_order](public.priority_order.md) | 8 |  | BASE TABLE |
 | [public.scoring](public.scoring.md) | 11 |  | BASE TABLE |
-| [public.season_signups](public.season_signups.md) | 23 |  | BASE TABLE |
+| [public.season_signups](public.season_signups.md) | 24 |  | BASE TABLE |
 | [public.self_received_requests](public.self_received_requests.md) | 13 |  | BASE TABLE |
 | [public.team_members](public.team_members.md) | 10 |  | BASE TABLE |
 | [public.team_settings](public.team_settings.md) | 4 |  | BASE TABLE |
@@ -512,6 +512,7 @@
 | public.set_guild_boe_sales | void | p_guild_id integer, p_on boolean | FUNCTION |
 | public.set_boe_payout_settings | void | p_floor bigint, p_pivot bigint, p_guild_id integer DEFAULT NULL::integer, p_member_rate_pct integer DEFAULT NULL::integer | FUNCTION |
 | public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text | FUNCTION |
+| public.queue_signup_digests | void |  | FUNCTION |
 
 ## Enums
 
@@ -927,6 +928,7 @@ erDiagram
   boolean is_trial
   boolean is_backup_tank
   boolean is_backup_healer
+  boolean officer_notice_pending
 }
 "public.self_received_requests" {
   integer id

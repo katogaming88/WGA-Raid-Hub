@@ -133,13 +133,13 @@ begin
   insert into public.season_signups (
     team_id, season, person_id, character_id, auth_user_id, signup_name_realm,
     class_spec_id, main_swap, swap_class_spec_id, swap_from_name_realm,
-    off_specs, player_note, is_backup_tank, is_backup_healer, status
+    off_specs, player_note, is_backup_tank, is_backup_healer, status, officer_notice_pending
   )
   values (
     p_team_id, p_season, v_person_id, v_character.id, v_uid, v_character.name_realm,
     case when v_swap then null else p_class_spec_id end, v_swap,
     case when v_swap then p_class_spec_id end, case when v_swap then v_current end,
-    nullif(btrim(p_off_specs), ''), nullif(btrim(p_note), ''), v_backup_tank, v_backup_healer, 'pending'
+    nullif(btrim(p_off_specs), ''), nullif(btrim(p_note), ''), v_backup_tank, v_backup_healer, 'pending', true
   )
   on conflict (person_id, team_id, season) where status <> 'rejected' do update
      set character_id = excluded.character_id,

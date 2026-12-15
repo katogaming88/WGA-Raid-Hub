@@ -4027,6 +4027,7 @@ export type Database = {
           is_trial: boolean | null
           main_swap: boolean
           off_specs: string | null
+          officer_notice_pending: boolean
           person_id: number | null
           player_note: string | null
           reviewed_at: string | null
@@ -4052,6 +4053,7 @@ export type Database = {
           is_trial?: boolean | null
           main_swap?: boolean
           off_specs?: string | null
+          officer_notice_pending?: boolean
           person_id?: number | null
           player_note?: string | null
           reviewed_at?: string | null
@@ -4077,6 +4079,7 @@ export type Database = {
           is_trial?: boolean | null
           main_swap?: boolean
           off_specs?: string | null
+          officer_notice_pending?: boolean
           person_id?: number | null
           player_note?: string | null
           reviewed_at?: string | null
@@ -7613,6 +7616,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      queue_signup_digests: { Args: never; Returns: undefined }
       raid_night_from_groups: {
         Args: { p_plan: string; p_raid_date: string; p_team_id: number }
         Returns: Json
