@@ -46,7 +46,11 @@ export function OwnNameForm({
             onChange={(e) => setLabel(e.target.value)}
           />
         </div>
-        <button type="submit" className="button" disabled={create.isPending || !label.trim()}>
+        <button
+          type="submit"
+          className={card ? 'button' : 'button button-primary'}
+          disabled={create.isPending || !label.trim()}
+        >
           {create.isPending ? 'Saving…' : 'Add me to the roster'}
         </button>
       </form>

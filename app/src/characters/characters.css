@@ -272,14 +272,6 @@
   justify-self: start;
 }
 
-.character-ask.link-button {
-  text-decoration: none;
-}
-
-.character-ask.link-button:hover {
-  text-decoration: underline;
-}
-
 .button-small {
   min-height: 30px;
   padding: 0 var(--space-2);

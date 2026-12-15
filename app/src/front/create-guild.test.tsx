@@ -85,10 +85,10 @@ describe('the create-guild page', () => {
     const { client, router } = renderApp('/new-guild', handlers({ open: true }));
     const create = await screen.findByRole('button', { name: 'Create guild' });
     expect(create).toBeDisabled();
-    await user.type(screen.getByLabelText('Guild name'), 'Night Watch');
-    await user.selectOptions(screen.getByLabelText('Region'), 'eu');
-    await user.type(screen.getByLabelText('Home realm'), 'Draenor');
-    await user.type(screen.getByLabelText('First team’s name (optional)'), 'Watchers');
+    await user.type(screen.getByRole('textbox', { name: 'Guild name' }), 'Night Watch');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Region' }), 'eu');
+    await user.type(screen.getByRole('textbox', { name: 'Home realm' }), 'Draenor');
+    await user.type(screen.getByRole('textbox', { name: 'Team name (optional)' }), 'Watchers');
     await user.click(create);
     await waitFor(() => expect(router.state.location.pathname).toBe('/g/k7q2m9xa/settings'));
     expect(client.rpcs).toContainEqual([
@@ -103,8 +103,8 @@ describe('the create-guild page', () => {
   it('does not send a team name when it is left blank', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/new-guild', handlers({ open: true }));
-    await user.type(await screen.findByLabelText('Guild name'), 'Night Watch');
-    await user.type(screen.getByLabelText('Home realm'), 'Draenor');
+    await user.type(await screen.findByRole('textbox', { name: 'Guild name' }), 'Night Watch');
+    await user.type(screen.getByRole('textbox', { name: 'Home realm' }), 'Draenor');
     await user.click(screen.getByRole('button', { name: 'Create guild' }));
     expect(await screen.findByText(/Your guild is ready/)).toBeInTheDocument();
     expect(client.rpcs).toContainEqual(['create_guild', { p_name: 'Night Watch', p_region: 'us', p_realm: 'Draenor' }]);
@@ -117,8 +117,8 @@ describe('the create-guild page', () => {
     h.rpc = (name, args) =>
       name === 'create_guild' ? { error: { message: 'A guild called Night Watch already exists' } } : inner(name, args);
     renderApp('/new-guild', h);
-    await user.type(await screen.findByLabelText('Guild name'), 'Night Watch');
-    await user.type(screen.getByLabelText('Home realm'), 'Draenor');
+    await user.type(await screen.findByRole('textbox', { name: 'Guild name' }), 'Night Watch');
+    await user.type(screen.getByRole('textbox', { name: 'Home realm' }), 'Draenor');
     await user.click(screen.getByRole('button', { name: 'Create guild' }));
     const alerts = await screen.findAllByRole('alert');
     expect(alerts.some((a) => a.textContent?.includes('already exists'))).toBe(true);

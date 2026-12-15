@@ -1973,6 +1973,15 @@ const JOIN_MEMBER_STEP = {
     ]
   }
 };
+// Its last step: pick a character, one of them somebody else's.
+const JOIN_CHARACTER_STEP = {
+  ...JOIN_MEMBER_STEP,
+  sentinel: 'main .join-characters',
+  session: storedSession({ battlenet: 'Grihz#1', discord: 'Grihz', providerToken: 'battlenet-token' }),
+  sessionStorage: { 'wga-auth-intent': 'signup-character', 'wga-auth-provider': 'custom:battlenet' },
+  functionAnswers: { 'battlenet-characters': PICKER_ANSWER },
+  tables: { names: [{ id: 3, label: 'Corvin', team_member_id: 60, role: null }] }
+};
 // The Sync app's link page (#1452): an officer approving the Sync app on KATO.
 const SYNC_LINK = {
   path: '/sync/link?device=KATO&system=Windows&challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&port=51234',
@@ -2132,6 +2141,9 @@ const STATES = [
   { label: 'join, which Member is you', ...JOIN_MEMBER_STEP },
   { label: 'join, which Member is you, light', ...JOIN_MEMBER_STEP, colorScheme: 'light' },
   { label: 'join, which Member is you, on a phone', ...JOIN_MEMBER_STEP, viewport: NARROW },
+  { label: 'join, pick a character', ...JOIN_CHARACTER_STEP },
+  { label: 'join, pick a character, light', ...JOIN_CHARACTER_STEP, colorScheme: 'light' },
+  { label: 'join, pick a character, on a phone', ...JOIN_CHARACTER_STEP, viewport: NARROW },
   { label: 'roster, no Member yet', ...ROSTER_OWN_NAME },
   { label: 'roster, no Member yet, light', ...ROSTER_OWN_NAME, colorScheme: 'light' },
   { label: 'roster, no Member yet, on a phone', ...ROSTER_OWN_NAME, viewport: NARROW },

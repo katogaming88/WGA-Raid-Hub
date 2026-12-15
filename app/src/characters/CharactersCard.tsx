@@ -163,7 +163,7 @@ function AltRow({
         )}
       </span>
       {ask?.kind === 'ask' && (
-        <button type="button" className="link-button character-ask" onClick={() => setAsking(true)}>
+        <button type="button" className="button button-small character-ask" onClick={() => setAsking(true)}>
           Ask to raid on this one
         </button>
       )}

@@ -1,41 +1,86 @@
-/* The create-your-guild page (/new-guild, #1226), in the app frame. */
+/* The create-your-guild page (/new-guild, #1226), in the app frame: rows like
+   Settings, with what happens next beside them (#1769). */
 
 .front-page {
-  max-width: 880px;
-  margin: 0 auto;
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--space-5);
 }
 
-.front-next {
-  padding: var(--space-4);
-}
-
-.front-next h2 {
-  margin: 0 0 var(--space-2);
+.front-page h1 {
+  margin: 0;
 }
 
 .front-next p {
+  max-width: 72ch;
   margin: 0 0 var(--space-3);
   line-height: 1.6;
+}
+
+.front-switch {
+  padding: var(--space-3);
+}
+
+.front-create {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 400px);
+  align-items: start;
+  gap: var(--space-5) 48px;
 }
 
 .front-form {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-3);
-  max-width: 480px;
+  gap: var(--space-5);
 }
 
-.front-form .field,
-.front-form .input {
+.front-form .set-group {
   width: 100%;
 }
 
-.front-hint {
-  margin: calc(var(--space-2) * -1) 0 0;
+.front-form .set-row {
+  grid-template-columns: minmax(0, 260px) minmax(0, 1fr);
+}
+
+.front-after {
+  counter-reset: next;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.front-after li {
+  counter-increment: next;
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  gap: 2px 0;
+  padding: 12px var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.front-after li::before {
+  content: counter(next);
+  color: var(--brand);
+  font-weight: 700;
+}
+
+.front-after span {
+  grid-column: 2;
+  font-size: var(--text-sm);
+}
+
+@container (max-width: 900px) {
+  .front-create {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@container (max-width: 600px) {
+  .front-form .set-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* The site front page (#1226), inside the app frame. Layout from the

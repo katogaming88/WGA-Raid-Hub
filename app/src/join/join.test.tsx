@@ -152,7 +152,7 @@ describe('the Join page', () => {
     const { client } = renderApp('/join/phoenix-abc', handlers({ world: { member: true } }), {
       battlenetToken: 'tok'
     });
-    const field = await screen.findByRole('textbox', { name: 'Add yourself to the roster' });
+    const field = await screen.findByRole('textbox', { name: 'Your name' });
     expect(field).toHaveValue('Kat');
     await user.clear(field);
     await user.type(field, 'Katorri');
@@ -166,7 +166,7 @@ describe('the Join page', () => {
       authReturn: { intent: 'connect-battlenet', error: null },
       battlenetToken: 'tok'
     });
-    expect(await screen.findByRole('textbox', { name: 'Add yourself to the roster' })).toBeInTheDocument();
+    expect(await screen.findByRole('textbox', { name: 'Your name' })).toBeInTheDocument();
     expect(screen.queryByRole('dialog', { name: 'Import your characters' })).not.toBeInTheDocument();
   });
 
@@ -185,7 +185,7 @@ describe('the Join page', () => {
   it('puts the picked character on the roster and links to the team', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/join/phoenix-abc', atPicker(), { battlenetToken: 'tok' });
-    const join = await screen.findByRole('button', { name: 'Join Phoenix' });
+    const join = await screen.findByRole('button', { name: 'Join the roster' });
     expect(join).toBeDisabled();
     await user.click(await screen.findByRole('radio', { name: /Katorri/ }));
     await user.click(join);
@@ -215,7 +215,7 @@ describe('the Join page', () => {
     };
     const { client } = renderApp('/join/phoenix-abc', withAlt, { battlenetToken: 'tok' });
     await user.click(await screen.findByRole('radio', { name: /Katorri/ }));
-    await user.click(screen.getByRole('button', { name: 'Join Phoenix' }));
+    await user.click(screen.getByRole('button', { name: 'Join the roster' }));
     await screen.findByRole('heading', { name: 'You’re on the roster' });
     // A bare [pick] would delete the alt: the save replaces the whole set.
     expect(client.authCalls).toContainEqual([
@@ -236,7 +236,7 @@ describe('the Join page', () => {
     };
     const { client } = renderApp('/join/phoenix-abc', refuses, { battlenetToken: 'tok' });
     await user.click(await screen.findByRole('radio', { name: /Katorri/ }));
-    await user.click(screen.getByRole('button', { name: 'Join Phoenix' }));
+    await user.click(screen.getByRole('button', { name: 'Join the roster' }));
     expect(await screen.findByText(/could not confirm that character/i)).toBeInTheDocument();
     expect(client.rpcs.map(([name]) => name)).not.toContain('team_invite_link_join');
   });
@@ -245,7 +245,7 @@ describe('the Join page', () => {
     const user = userEvent.setup();
     renderApp('/join/phoenix-abc', atPicker({ outcome: 'waiting' }), { battlenetToken: 'tok' });
     await user.click(await screen.findByRole('radio', { name: /Katorri/ }));
-    await user.click(screen.getByRole('button', { name: 'Join Phoenix' }));
+    await user.click(screen.getByRole('button', { name: 'Join the roster' }));
     expect(await screen.findByRole('heading', { name: 'You’ve joined Phoenix' })).toBeInTheDocument();
     expect(screen.getByText(/roster is full/)).toBeInTheDocument();
   });
