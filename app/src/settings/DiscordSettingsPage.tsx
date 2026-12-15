@@ -1,4 +1,5 @@
 import { useId, useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link } from 'react-router';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -64,7 +65,7 @@ export function DiscordSettingsPage() {
       </div>
       <p className="text-muted">
         What the bot posts in your Discord for this team, where, and who it pings. New to this?{' '}
-        <Link to="/help/discord-setup">Set up Discord for your team</Link>.
+        <Link to="/help/discord-setup">Set up Discord for your team</Link>. <HelpLink />
       </p>
       <DataState query={bothQueries(settings, discord)} label="your Discord settings">
         {([saved, read]) => (

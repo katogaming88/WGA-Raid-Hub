@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link, useOutletContext } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
@@ -71,8 +72,7 @@ function PageHead() {
       <div>
         <h1 id="page-title">Recruiting settings</h1>
         <p className="text-muted page-subtitle">
-          {team?.name}'s public apply page, and what happens when someone applies.{' '}
-          <Link to="/help/recruiting-settings">Help guide</Link>
+          {team?.name}'s public apply page, and what happens when someone applies. <HelpLink />
         </p>
       </div>
       {team && (

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link, useLocation } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useAddress, useTeam } from '../data/address';
@@ -49,6 +50,9 @@ export function GeneralSettingsPage() {
     <section className="page settings-page" aria-labelledby="page-title">
       <div className="page-header">
         <h1 id="page-title">General settings</h1>
+        <p className="text-muted page-subtitle">
+          <HelpLink />
+        </p>
       </div>
       <nav className="report-tabs" aria-label="General settings">
         {tabs.map((tab) => {

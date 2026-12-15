@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { Menu, type MenuAction } from '../components/Menu';
@@ -75,7 +76,7 @@ export function MembersPanel() {
         <h1 id="page-title">Members</h1>
         <p className="text-muted page-subtitle">
           Everyone on a team in the guild. Point at a name to see more. Only the Owner changes ranks or hands the guild
-          over.
+          over. <HelpLink />
         </p>
       </div>
       <DataState query={members} label="the guild's members">

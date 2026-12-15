@@ -1,4 +1,5 @@
 import { useId, useState, type CSSProperties, type FormEvent } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router';
 import { usePageCan } from '../auth/access';
@@ -82,7 +83,9 @@ export function BossGroupsPage() {
     <section className="page boss-groups-page" aria-labelledby="page-title">
       <div className="page-header">
         <h1 id="page-title">Default lineup</h1>
-        <p className="text-muted page-subtitle">Every raid night starts as a copy of this lineup.</p>
+        <p className="text-muted page-subtitle">
+          Every raid night starts as a copy of this lineup. <HelpLink />
+        </p>
       </div>
       <UsualGroups />
     </section>

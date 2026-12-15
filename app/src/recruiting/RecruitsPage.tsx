@@ -1,4 +1,5 @@
 import { Link, useSearchParams } from 'react-router';
+import { HelpLink } from '../help/HelpPanel';
 import { DataState } from '../components/DataState';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -40,8 +41,7 @@ export function RecruitsPage() {
         <div>
           <h1 id="page-title">Recruits</h1>
           <p className="text-muted page-subtitle">
-            Everyone who applied to {team.name} or is trying out, and where each one stands.{' '}
-            <Link to="/help/recruits">Help guide</Link>
+            Everyone who applied to {team.name} or is trying out, and where each one stands. <HelpLink />
           </p>
         </div>
       </div>

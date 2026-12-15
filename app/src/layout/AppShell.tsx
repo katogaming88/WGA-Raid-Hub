@@ -22,6 +22,8 @@ import { ConnectPrompt } from '../auth/ConnectPrompt';
 import { AltsPickerProvider } from '../characters/AltsPicker';
 import { SignupBanner } from '../signup/SignupButton';
 import { useAccess, useCan, usePreviewTeams } from '../auth/access';
+import { guidesFor } from '../help/guide';
+import { HelpPanel, PageHelpContext, helpTo } from '../help/HelpPanel';
 import { useSession } from '../auth/session';
 import { useMyApplications } from '../apply/useApplyForm';
 import { navGroups, pageHolds, type NavGroup, type NavItem } from './nav';
@@ -138,6 +140,10 @@ export function AppShell() {
   const myRecruits = useMyRecruits(!!user && !!myRecruiterCode.data);
   const permissions = useCan(navTeam?.id, guildId);
   const { can, hasGuildRank } = permissions;
+  // The guides for this page, which its Help link and the sidebar's Help open
+  // beside it (#1972); officer guides only for officers.
+  const pageGuides = guidesFor(location.pathname, base).filter((g) => !g.officers || can('viewOfficerTools'));
+  const pageHelp = { guides: pageGuides, to: helpTo(location.pathname, location.search, pageGuides), base };
   // The Recruits page's own read, for the sidebar's count (#1549); only asked of
   // someone who may open it.
   const recruits = useTeamRecruits(navTeam?.id ?? 0, !!navTeam && can('seeRecruits'));
@@ -420,9 +426,13 @@ export function AppShell() {
                   ) : (
                     <li key={item.to}>
                       <NavLink
-                        to={item.to}
+                        to={item.to === '/help' ? pageHelp.to : item.to}
                         end={item.end ?? false}
-                        className="nav-item"
+                        className={({ isActive }) =>
+                          // Help opens on this page's own address, so it must not light up as the page.
+                          isActive && !(item.to === '/help' && pageGuides.length > 0) ? 'nav-item active' : 'nav-item'
+                        }
+                        aria-current={item.to === '/help' && pageGuides.length > 0 ? false : undefined}
                         aria-label={
                           // Voice control matches the shown text, version included (#1314).
                           item.mark
@@ -534,7 +544,10 @@ export function AppShell() {
 
         <main id="main" className="content" tabIndex={-1}>
           <NewVersionBar />
-          {content}
+          <PageHelpContext.Provider value={pageHelp}>
+            {content}
+            <HelpPanel />
+          </PageHelpContext.Provider>
         </main>
       </div>
     </div>

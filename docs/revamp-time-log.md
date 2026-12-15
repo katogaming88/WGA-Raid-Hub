@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  138 h 23 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  139 h 8 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **315 h 22 m** |             |
+| **All revamp work**                |  **316 h 7 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 15 h | ~24 h |
+| What going live changes | Phase 2 | 15 h 45 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -570,6 +570,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:55-11:15 PM | PR #1746 (#1211): CodeRabbit's note (tests for no officer channel and a refused second request); the fresh-agent review (RLS.md names `request_main_swap()`) | Phase 1: For the guild test (#1211) | 20 m | ~18 m build, ~2 m Kat | 22,900 | |
 | 11:20-11:50 PM | PR #2163 (#2162) merged by Kat, cleanup, #1487 row. #1412: the new app's _headers (content policy report-only to Sentry, HSTS, no framing, referrer and permissions policies), the CI check, the browser suite serving dist with the policy enforced, app-preview doc, stamp 3.383.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2162, #1412) | 30 m | build, ~1 m Kat | 350,000 | Tokens estimated; Kat's merge and the preview's header check not yet counted |
 | 11:50 PM-12:30 AM | PR #2165 (#1412) merged and its headers checked on the preview; #1187's cutover table, #1105's After list, #1152 decided; #1272 and #1678 closed with no work; #1708: creating a guild lands on Guild settings with an invite-link message; stamp 3.383.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1412, #1187, #1708) | 40 m | build, ~5 m Kat | 400,000 | Times and tokens estimated; Kat's merge of #1708 not yet counted |
+| 12:35-1:20 AM | PR #2166 (#1708) merged by Kat, cleanup, #1487 row. #1972: a page's help guide opens beside it from a Help guide link under the title or the sidebar's Help (a list when a page has several, officer guides only for officers); the shared link, panel and page-matching, tests, stamp 3.384.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1708, #1972) | 45 m | ~40 m build, ~5 m Kat | 450,000 | Times and tokens estimated; Kat's look at #1972 not yet counted |
 | 11:15-11:21 PM | PR #1746 (#1211): `rls` red from the boss lineup tests that fail on Monday evenings; #1747 filed | Phase 1: For the guild test (#1211) | 5 m | ~4 m build, ~1 m Kat | 5,800 | |
 
 ### 2026-11-03

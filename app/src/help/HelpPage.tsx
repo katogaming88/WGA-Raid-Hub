@@ -222,7 +222,7 @@ function JobList({ jobs }: { jobs: WeekJob[] }) {
   );
 }
 
-function GuideBody({
+export function GuideBody({
   guide,
   base,
   full,

@@ -1,4 +1,5 @@
 import { useId, useRef, useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
@@ -37,7 +38,7 @@ export function TeamsPanel() {
           <h1 id="page-title">Teams</h1>
           <p className="text-muted page-subtitle">
             Add, rename and archive your guild's teams. An unlisted team stays off the team switcher for anyone not on
-            it, but still opens by its address.
+            it, but still opens by its address. <HelpLink />
           </p>
         </div>
         {can('createTeams') && (

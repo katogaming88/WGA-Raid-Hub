@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { classColor } from '../roster/roster';
@@ -160,7 +161,7 @@ export function GuildApplyPage() {
       <div className="page-header">
         <h1 id="page-title">Join us</h1>
         <p className="text-muted page-subtitle">
-          Each team below recruits on its own. Pick the one that fits your schedule.
+          Each team below recruits on its own. Pick the one that fits your schedule. <HelpLink />
         </p>
       </div>
       <fieldset className="apply-filter">
