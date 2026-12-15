@@ -3701,17 +3701,52 @@ describe.runIf(process.env.HELP_SHOTS)('help guide pictures', () => {
 // `npm run help:shots`: a strip of the real page for each raid-week card
 // (front-shots/<card>.png), and the link preview Discord shows for a pasted
 // address (og-banner.png, 1200x630: the front page's hero on its own).
-// `frame`: the part of the page shown, from its left edge; `at`, when given,
-// where the picture starts down the page, so it shows the page's working part
-// rather than its title (Kat, 2026-10-17).
+// `at`: where the picture starts down the page, so it shows the page's working
+// part rather than its title (Kat, 2026-10-17).
+// The guild's picture: made-up teams partway through a season.
+const FRONT_BOSSES = Array.from({ length: 8 }, (_, i) => ({
+  name: `Boss ${i + 1}`,
+  wcl_encounter_id: i + 1,
+  sort_index: i
+}));
+const FRONT_TEAMS = [
+  { name: 'Dawnwatch', days: [2, 4], at: '20:00:00', heroic: 8, mythic: 5, raiders: 24 },
+  { name: 'Night Shift', days: [1, 3], at: '22:00:00', heroic: 8, mythic: 2, raiders: 22 },
+  { name: 'Weekend Crew', days: [6], at: '19:00:00', heroic: 6, mythic: 0, raiders: 18 }
+].map((t, i) => ({ ...t, team: GUILD_TEAMS[i] }));
+const FRONT_GUILD = {
+  ...GUILD,
+  clock: CAL_TODAY,
+  teams: FRONT_TEAMS.map(({ team, name }) => ({ ...team, name })),
+  rpc: { current_season: 'S1' },
+  tables: {
+    ...GUILD_TABLES,
+    streamers: [],
+    raid_zones: [{ name: 'Raid', is_mini_raid: false, wcl_zone_id: 1, sort_index: 0, raid_encounters: FRONT_BOSSES }],
+    raid_schedule: FRONT_TEAMS.flatMap(({ team, days, at }) =>
+      days.map((weekday) => ({ team_id: team.id, weekday, start_time: at, duration_minutes: 180, is_optional: false }))
+    ),
+    team_raid_progress: FRONT_TEAMS.flatMap(({ team, heroic, mythic }) =>
+      FRONT_BOSSES.slice(0, heroic).map((b, i) => ({
+        team_id: team.id,
+        heroic_date: '2026-04-01',
+        mythic_date: i < mythic ? '2026-05-01' : null,
+        raid_encounters: { ...b, raid_zones: { wcl_zone_id: 1 } }
+      }))
+    ),
+    players: FRONT_TEAMS.flatMap(({ team, raiders }) =>
+      Array.from({ length: raiders }, () => ({ team_id: team.id, classes_specs: { role: 'Melee' } }))
+    )
+  }
+};
 const FRONT_SHOTS = {
-  'before-raid': { state: CAL_MONTH, frame: '.month-grid-card', at: '.month-grid-card .night-chip' },
-  'raid-night': { state: katProfile(), frame: '.card:has(.priority-table)', at: '.priority-table thead' },
+  'before-raid': { state: CAL_MONTH, at: '.month-weekdays' },
+  'raid-night': { state: PRIORITY, at: 'main .priority-editor' },
   'after-raid': {
     state: { ...REPORT, path: '/g/wga/t/phoenix/officer/reports/loot-fairness' },
-    frame: '.card.fairness'
+    at: '.card.fairness'
   },
-  'across-the-guild': { state: asMember(GUILD), frame: 'main', at: '.guild-team' }
+  'across-the-guild': { state: asMember(FRONT_GUILD), at: '.guild-main' }
 };
 const FRONT_FILLED = {
   ...FRONT,
@@ -3719,23 +3754,25 @@ const FRONT_FILLED = {
 };
 
 describe.runIf(process.env.HELP_SHOTS)('front page pictures', () => {
-  for (const [id, { state, frame, at }] of Object.entries(FRONT_SHOTS)) {
+  for (const [id, { state, at }] of Object.entries(FRONT_SHOTS)) {
     it(`takes ${id}`, async () => {
       const { context, page } = await openApp(browser, server.port, {
         ...state,
         scale: 2,
-        viewport: { width: 1000, height: 800 }
+        viewport: { width: 792, height: 900 }
       });
       try {
-        await page.addStyleTag({ content: '.stream-widget { display: none !important; }' });
-        // A window a little wider than a card, so the words stay sharp
-        // rather than shrunk and blurry.
-        const box = await page.locator(frame).first().boundingBox();
-        const y = at ? (await page.locator(at).first().boundingBox()).y - 12 : box.y;
+        // The page without its sidebar, at the width the picture shows it, nor
+        // item icons, which come from Wowhead and don't load here.
+        await page.addStyleTag({
+          content: `.stream-widget, .sidebar, .connect-card, .item-link-icon { display: none !important; }
+            .shell { display: block !important; }`
+        });
+        const box = await page.locator(at).first().boundingBox();
         await page.screenshot({
           path: `${DIST}/../public/front-shots/${id}.png`,
           fullPage: true,
-          clip: { x: box.x, y: Math.max(box.y, y), width: Math.min(box.width, 600), height: 214 }
+          clip: { x: 0, y: Math.max(0, box.y - 12), width: 792, height: 396 }
         });
       } finally {
         await context.close();
@@ -3752,8 +3789,8 @@ describe.runIf(process.env.HELP_SHOTS)('front page pictures', () => {
       await page.addStyleTag({
         content: `.sidebar, .topbar, .connect-card, .stream-widget { display: none !important; }
           .shell { display: block !important; }
-          .content { padding: 28px 56px !important; }
-          .front-hero { border-bottom: 0; }
+          .content { padding: 0 !important; }
+          .front-hero { display: grid; align-items: center; min-height: 100vh; margin: 0; padding: 0 56px; border: 0; }
           .front-home > :not(.front-hero) { display: none !important; }`
       });
       await page.screenshot({ path: `${DIST}/../public/og-banner.png` });

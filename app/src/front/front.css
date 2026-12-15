@@ -100,24 +100,32 @@
   margin: 0;
 }
 
+.front-hero,
+.front-who {
+  /* A shaded band the full width of the page, past .content's padding. */
+  margin-inline: calc(-1 * var(--space-6));
+  padding-inline: var(--space-6);
+  background: var(--panel);
+  border-block: 1px solid var(--border);
+}
+
 .front-hero {
-  position: relative;
-  overflow: hidden;
-  border-bottom: 1px solid var(--border);
+  margin-top: calc(-1 * var(--space-5));
+  border-top: 0;
 }
 
-/* The Go Again ring behind the headline (#1226). */
+.front-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 660px) minmax(0, 380px);
+  align-items: center;
+  gap: 40px clamp(40px, 7vw, 120px);
+  padding: 48px 0;
+}
+
+/* The Go Again ring beside the headline (#1226). */
 .front-banner {
-  position: absolute;
-  right: -40px;
-  top: calc(50% - 260px);
-  width: 520px;
-  height: 520px;
-  pointer-events: none;
-}
-
-.front-banner g {
-  opacity: 0.28;
+  display: block;
+  width: 100%;
 }
 
 .front-ring {
@@ -135,31 +143,42 @@
 
 .front-w {
   fill: none;
-  stroke: var(--page);
+  stroke: var(--panel);
 }
 
-/* Under the headline on a phone, so fainter still. */
-@media (max-width: 720px) {
+/* The name's own small logo stands in for the ring where there is no room. */
+.front-name-mark {
+  display: none;
+}
+
+@media (max-width: 1000px) {
+  .front-hero-inner {
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--space-6) 0;
+  }
+
   .front-banner {
-    right: -180px;
+    display: none;
   }
 
-  .front-banner g {
-    opacity: 0.16;
+  .front-name-mark {
+    display: flex;
   }
 }
 
-.front-hero-inner {
-  position: relative;
-  padding: var(--space-6) 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 40px;
-  align-items: flex-start;
+@media (max-width: 800px) {
+  .front-hero,
+  .front-who {
+    margin-inline: calc(-1 * var(--space-4));
+    padding-inline: var(--space-4);
+  }
+
+  .front-hero {
+    margin-top: calc(-1 * var(--space-4));
+  }
 }
 
 .front-pitch {
-  flex: 1 1 480px;
   display: flex;
   flex-direction: column;
   gap: 20px;
@@ -181,7 +200,7 @@
   line-height: 1.08;
   font-weight: 800;
   letter-spacing: -0.01em;
-  max-width: 640px;
+  text-wrap: balance;
 }
 
 .front-lede {
@@ -230,34 +249,26 @@
   display: none;
 }
 
-.front-invite {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px;
-  align-items: center;
-  padding-bottom: var(--space-5);
-  border-bottom: 1px solid var(--border);
-}
-
 .front-invite h2 {
-  font-size: var(--text-lg);
-  font-weight: 700;
+  margin-bottom: var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 800;
 }
 
 .front-invite ol {
   margin: 0;
   padding: 0;
   list-style: none;
-  flex: 1 1 600px;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: var(--space-4) var(--space-6);
 }
 
 .front-invite li {
   display: flex;
-  gap: 10px;
-  font-size: 14px;
+  gap: 14px;
+  padding-top: 14px;
+  border-top: 3px solid var(--brand);
 }
 
 .front-invite li > span:last-child {
@@ -266,9 +277,15 @@
   gap: 2px;
 }
 
+.front-invite strong {
+  font-size: var(--text-lg);
+}
+
 .front-step {
   color: var(--brand);
-  font-weight: 700;
+  font-size: 32px;
+  font-weight: 800;
+  line-height: 1.1;
 }
 
 .front-week {
@@ -279,7 +296,7 @@
 }
 
 .front-week h2 {
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
 }
 
@@ -289,42 +306,50 @@
 
 .front-week-row {
   display: grid;
-  grid-template-columns: 140px minmax(0, 1fr) minmax(0, 480px);
-  gap: 12px 36px;
-  padding: 26px 0;
+  grid-template-columns: minmax(0, 760px) minmax(0, 560px);
+  align-items: center;
+  gap: 18px clamp(32px, 4vw, 72px);
+  padding: 32px 0;
   border-top: 1px solid var(--border);
 }
 
 .front-home .front-when {
-  color: var(--brand);
-  font-weight: 650;
-  line-height: 28px;
+  color: var(--ember-text);
+  font-weight: 700;
 }
 
 .front-week-row h3 {
-  margin: 0 0 12px;
-  font-size: var(--text-xl);
-  line-height: 28px;
+  margin: 2px 0 10px;
+  font-size: 26px;
+  font-weight: 800;
+  line-height: 1.2;
 }
 
 .front-week-row ul {
-  max-width: 72ch;
   margin: 0;
   padding: 0;
   list-style: none;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
   line-height: 1.5;
+}
+
+.front-week-row li {
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+
+.front-week-row li strong {
+  display: block;
+  font-size: var(--text-lg);
 }
 
 .front-shot {
   display: block;
   width: 100%;
-  aspect-ratio: 600 / 214;
+  aspect-ratio: 760 / 380;
   object-fit: cover;
   object-position: top left;
-  border: 1px solid var(--border);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
   background: var(--raised);
 }
 
@@ -334,18 +359,29 @@
   }
 }
 
+/* Two rows side by side rather than an empty right half. */
+@media (min-width: 2200px) {
+  .front-week-rows {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 64px;
+  }
+}
+
 .front-who,
 .front-running {
   display: flex;
   flex-wrap: wrap;
-  gap: 24px 32px;
-  padding-top: 28px;
-  border-top: 1px solid var(--border);
+  gap: 24px 48px;
+}
+
+.front-who {
+  padding-block: 36px;
 }
 
 .front-who h2 {
-  flex: 0 1 260px;
-  font-size: 24px;
+  flex: 0 1 320px;
+  font-size: 28px;
   font-weight: 800;
   line-height: 1.2;
 }
@@ -366,11 +402,9 @@
 
 .front-running {
   align-items: center;
-  justify-content: space-between;
 }
 
 .front-running > div {
-  flex: 1 1 420px;
   display: flex;
   flex-direction: column;
   gap: 6px;

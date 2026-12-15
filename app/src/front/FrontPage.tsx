@@ -22,12 +22,13 @@ export function FrontPage() {
   return (
     <div className="front-home">
       <section className="front-hero" aria-labelledby="front-title">
-        <Banner />
         <div className="front-hero-inner">
           <div className="front-pitch">
             {/* The site's name over the headline (Kat, 2026-10-17). */}
             <p className="front-name">
-              <LogoMark size={44} />
+              <span className="front-name-mark">
+                <LogoMark size={44} />
+              </span>
               WGA Raid Hub
             </p>
             <h1 id="front-title">Your raid team’s loot, roster and raid nights, in one place.</h1>
@@ -66,6 +67,7 @@ export function FrontPage() {
             )}
             <WorksWith />
           </div>
+          <Banner />
         </div>
       </section>
 
@@ -99,19 +101,19 @@ export function FrontPage() {
         <div className="front-week-rows">
           {WEEK.map((card) => (
             <article key={card.id} className="front-week-row">
-              <p className="front-when">{card.when}</p>
+              {/* A strip of the real page, from `npm run help:shots`. */}
+              <img className="front-shot" src={`${import.meta.env.BASE_URL}front-shots/${card.id}.png`} alt="" />
               <div>
+                <p className="front-when">{card.when}</p>
                 <h3>{card.title}</h3>
                 <ul>
                   {card.points.map(([name, text]) => (
                     <li key={name}>
-                      <strong>{name}.</strong> <span className="text-muted">{text}</span>
+                      <strong>{name}</strong> <span className="text-muted">{text}</span>
                     </li>
                   ))}
                 </ul>
               </div>
-              {/* A strip of the real page, from `npm run help:shots`. */}
-              <img className="front-shot" src={`${import.meta.env.BASE_URL}front-shots/${card.id}.png`} alt="" />
             </article>
           ))}
         </div>
@@ -168,34 +170,21 @@ function DiscordLink({ className, label }: { className?: string; label: string }
   );
 }
 
-// The Go Again ring logo (picked 2026-09-18), large and faded behind the
-// headline. Same shapes as the logo's SVG master; colors from the theme.
+// The Go Again ring logo (picked 2026-09-18), large and whole beside the
+// headline (Kat, 2026-12-15). Same shapes as the logo's SVG master; colors from the theme.
 function Banner() {
   return (
     <svg className="front-banner" aria-hidden="true" focusable="false" viewBox="0 0 100 100">
-      {/* Fades out at the bottom, so the hero's edge doesn't cut the ring off.
-          Inside the SVG: a CSS mask on it left a faint edge in Chrome. */}
-      <defs>
-        <linearGradient id="front-banner-fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.45" stopColor="#fff" />
-          <stop offset="0.92" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <mask id="front-banner-mask">
-          <rect width="100" height="100" fill="url(#front-banner-fade)" />
-        </mask>
-      </defs>
-      <g mask="url(#front-banner-mask)">
-        <path className="front-ring" d="M50 6 A44 44 0 1 1 11.9 28" strokeWidth="7" strokeLinecap="round" />
-        <polygon className="front-arrow" points="20.9,12.5 22.2,35.2 0.6,22.7" />
-        <circle className="front-disc" cx="50" cy="50" r="33" />
-        <polyline
-          className="front-w"
-          points="32,39 41,63 50,46 59,63 68,39"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
+      <path className="front-ring" d="M50 6 A44 44 0 1 1 11.9 28" strokeWidth="7" strokeLinecap="round" />
+      <polygon className="front-arrow" points="20.9,12.5 22.2,35.2 0.6,22.7" />
+      <circle className="front-disc" cx="50" cy="50" r="33" />
+      <polyline
+        className="front-w"
+        points="32,39 41,63 50,46 59,63 68,39"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
