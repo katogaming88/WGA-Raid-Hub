@@ -347,9 +347,12 @@ npm run dev:login                    # lists who this stack holds
 npm run dev:login -- phoenix-officer
 ```
 
-It prints a link. Open it, and the browser lands back on `localhost:3000` signed
-in. Every page on that origin sees the session, so switch to `officer.html` or
-`admin.html` without doing it again.
+It prints two links; open one, once. The first lands back on `localhost:3000`
+signed in. Every page on that origin sees the session, so switch to
+`officer.html` or `admin.html` without doing it again. The second is for the new
+app on `localhost:5174` (`npm run dev` in `app/`): the app signs in with PKCE
+(#1413), which refuses the first link's shape, so its link carries the one-time
+hash and the app's development build verifies it.
 
 The names are the same on both states of the stack. After `supabase db reset`
 they are the seed's people; after `npm run db:snapshot` (section 12) they are

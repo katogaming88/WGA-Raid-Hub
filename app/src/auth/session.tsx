@@ -177,6 +177,7 @@ export async function loadInitialSession(
   // Read once, then gone from the address, so a reload or the next sign-in
   // does not report it again.
   if (error) window.history.replaceState(window.history.state, '', withoutAuthError(location));
+  if (import.meta.env.DEV) await takeDevLogin(client, location);
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError) reportError(sessionError, { where: 'sign-in' });
   if (error) reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
@@ -185,6 +186,22 @@ export async function loadInitialSession(
     authReturn: { intent, error },
     battlenetToken: battlenetTokenAfter(intent, provider, error, data.session?.provider_token)
   };
+}
+
+// `npm run dev:login`'s link for the app (#1413). An admin-made magic link
+// returns its tokens after the #, which a PKCE client refuses, so the script
+// prints the link's one-time hash instead and the app verifies it here.
+// Development builds only: the deployed app signs in through OAuth alone.
+async function takeDevLogin(client: Client, location: Location) {
+  const search = new URLSearchParams(location.search);
+  const tokenHash = search.get('token_hash');
+  if (!tokenHash) return;
+  const { error } = await client.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' });
+  if (error) reportError(error, { where: 'dev-login' });
+  search.delete('token_hash');
+  search.delete('type');
+  const query = search.toString();
+  window.history.replaceState(window.history.state, '', location.pathname + (query ? `?${query}` : '') + location.hash);
 }
 
 const returnAddress = () => {

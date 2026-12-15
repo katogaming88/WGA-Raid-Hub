@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.382.0] - 2026-12-14
+
+### Frontend
+
+- The new app signs in with PKCE (#1413). After Battle.net or Discord, the address carries a one-time code that only this browser can swap for the session, instead of the session's tokens themselves, which could end up in history, a screenshot or a browser extension. Nothing changes for the person signing in. The current site keeps its sign-in until it retires.
+
+### Project
+
+- `npm run dev:login` also prints a link for the new app on localhost:5174, which the app's development build verifies, since a PKCE app refuses the old link (#1413).
+
 ## [3.381.1] - 2026-12-14
 
 ### Project

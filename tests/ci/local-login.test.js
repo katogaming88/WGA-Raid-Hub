@@ -6,6 +6,7 @@ import {
   mintRequest,
   personaNames,
   readLink,
+  readAppLink,
   login
 } from '../../scripts/dev/local-login.js';
 
@@ -40,7 +41,7 @@ function stackWith(names, calls = []) {
         json: () => Promise.resolve({ users: names.map((name) => ({ email: `${name}@wga.local` })) })
       });
     }
-    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ action_link: LINK }) });
+    return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve({ action_link: LINK, hashed_token: 'h a' }) });
   };
 }
 
@@ -189,16 +190,25 @@ describe('readLink (#1053)', () => {
   it('refuses a response with no link rather than printing undefined', () => {
     expect(() => readLink({ msg: 'nope' })).toThrow(/link/i);
   });
+
+  it("builds the new app's link from the hash, in either shape, and none without one (#1413)", () => {
+    expect(readAppLink({ properties: { hashed_token: 'abc' } })).toBe(
+      'http://localhost:5174/?token_hash=abc&type=magiclink'
+    );
+    expect(readAppLink({ action_link: LINK })).toBeNull();
+  });
 });
 
 describe('login (#1053, #1065)', () => {
   it('returns the link for a persona the stack holds', async () => {
     const calls = [];
-    const link = await login(
+    const { link, appLink } = await login(
       { persona: 'phoenix-officer' },
       { status: () => STATUS, fetch: stackWith(['phoenix-officer', 'admin'], calls) }
     );
     expect(link).toBe(LINK);
+    // The new app's PKCE client verifies the one-time hash itself (#1413).
+    expect(appLink).toBe('http://localhost:5174/?token_hash=h%20a&type=magiclink');
     const mint = calls.find((c) => c.url.endsWith('/generate_link'));
     expect(JSON.parse(mint.options.body)).toEqual({ type: 'magiclink', email: 'phoenix-officer@wga.local' });
   });

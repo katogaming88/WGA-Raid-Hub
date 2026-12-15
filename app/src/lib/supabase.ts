@@ -21,7 +21,10 @@ export function readSupabaseConfig(env: Record<string, unknown> = import.meta.en
   return { url, key };
 }
 
-export function createSupabaseClient(): Client {
-  const { url, key } = readSupabaseConfig();
-  return createClient<Database>(url, key);
+// PKCE (#1413): a sign-in comes back with a one-time code in the query, which
+// supabase-js swaps for the session using a secret it kept in this browser,
+// instead of the tokens themselves sitting in the address after the #, where
+// history, a screenshot or an extension could read them.
+export function createSupabaseClient(config = readSupabaseConfig()): Client {
+  return createClient<Database>(config.url, config.key, { auth: { flowType: 'pkce' } });
 }
