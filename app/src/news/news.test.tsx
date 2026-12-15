@@ -299,7 +299,7 @@ describe('News page', () => {
   it('marks the News item on another page while there is something new', async () => {
     renderApp('/g/wga/t/phoenix', feed(POSTS));
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(await within(nav).findByRole('link', { name: 'News, new' })).toBeInTheDocument();
+    expect(await within(nav).findByRole('link', { name: `News v${__APP_VERSION__}, new` })).toBeInTheDocument();
   });
 
   it('says so when there is no news', async () => {

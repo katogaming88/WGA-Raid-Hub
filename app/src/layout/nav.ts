@@ -4,6 +4,7 @@ import type { IconName } from '../components/Icon';
 // `end`: current only on its exact address. Home needs it, since every team
 // page sits below it; My profile must not have it, so its tabs keep it current.
 // `mark`: a dot saying there is something new behind the item (News).
+// `note`: quiet text after the label (the version on News, #1314).
 // `live`: a count of who is live behind the item (Streams); nothing when 0.
 // `pages`: the item is a group that opens to show these links (the Officer menu, #869).
 // `tabs`: the page is one of several reports shown as tabs on one page; the
@@ -15,6 +16,7 @@ export type NavItem = {
   to: string;
   end?: boolean;
   mark?: boolean;
+  note?: string;
   live?: number;
   // A count behind a group, shown while it is shut (Recruiting's waiting).
   count?: number;
@@ -135,7 +137,8 @@ export function navGroups(
       // News is about the site itself, not one guild (Kat, 2026-10-07), so
       // these pages have site addresses (#1482).
       items: [
-        { label: 'News', icon: 'news', to: '/news', mark: show.newsUnread ?? false },
+        // The version this build is, for a bug report (#1314, Kat: on News).
+        { label: 'News', icon: 'news', to: '/news', mark: show.newsUnread ?? false, note: `v${__APP_VERSION__}` },
         { label: 'About', icon: 'info', to: '/about' },
         { label: 'Help', icon: 'help', to: '/help' },
         // Last in Site, for Staff only (Kat, 2026-10-14, #1364).
