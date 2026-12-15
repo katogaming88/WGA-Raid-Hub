@@ -38,6 +38,7 @@ import { useTeamRecruits } from '../recruiting/useRecruits';
 import { useGuildStreamers } from '../streams/StreamWidget';
 import { useNews, useNewsSeen, useNow } from '../news/useNews';
 import type { RouteHandle } from '../routes';
+import { NewVersionBar } from './NewVersionBar';
 import './layout.css';
 
 export function AppShell() {
@@ -525,6 +526,7 @@ export function AppShell() {
         </header>
 
         <main id="main" className="content" tabIndex={-1}>
+          <NewVersionBar />
           {content}
         </main>
       </div>

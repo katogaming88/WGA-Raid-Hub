@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { buildIdentity, readIdentity } from './build-identity';
+import { buildIdentity, readIdentity } from './build-identity.ts';
 
 const REPO_VERSION = join(__dirname, '..', 'version.json');
 

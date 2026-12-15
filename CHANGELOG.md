@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.381.0] - 2026-12-14
+
+### Frontend
+
+- On the new site, a tab left open across an update now says "A new version of WGA Raid Hub is out. Reload to get it." with a Reload button, instead of failing on a page that asks for something the update changed (#1632). It checks when you come back to the tab, every five minutes and when something fails to load, and never reloads by itself.
+
+### Project
+
+- The new app imports `build-identity.ts` with its extension, so Vite stops warning about it (#1632).
+
 ## [3.380.1] - 2026-12-14
 
 ### Project

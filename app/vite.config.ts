@@ -2,7 +2,7 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { sentryVitePlugin } from '@sentry/vite-plugin';
-import { buildIdentity, readIdentity } from './build-identity';
+import { buildIdentity, readIdentity } from './build-identity.ts';
 
 // The version and commit this build carries (#1312).
 const sha = process.env.GITHUB_SHA;

@@ -2,6 +2,7 @@ import { createContext, useContext, useState, type ReactNode } from 'react';
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Client } from '../lib/supabase';
 import { reportError } from '../lib/errors';
+import { checkForNewVersion } from '../layout/NewVersionBar';
 
 const SupabaseContext = createContext<Client | null>(null);
 
@@ -16,7 +17,11 @@ export function useSupabase(): Client {
 export function createQueryClient(): QueryClient {
   return new QueryClient({
     queryCache: new QueryCache({
-      onError: (error, query) => reportError(error, { where: 'read', key: query.queryKey })
+      onError: (error, query) => {
+        reportError(error, { where: 'read', key: query.queryKey });
+        // A read an older build makes can fail on a renamed column (#1632).
+        checkForNewVersion();
+      }
     }),
     mutationCache: new MutationCache({
       onError: (error, _vars, _ctx, mutation) =>
