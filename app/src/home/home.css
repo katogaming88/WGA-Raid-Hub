@@ -68,6 +68,10 @@
   color: var(--text-muted);
 }
 
+.home-loot-table .loot-item {
+  white-space: normal;
+}
+
 .loot-name {
   font-weight: 500;
 }
@@ -79,7 +83,7 @@
 /* Progression beside the calendar; stacked on a narrow screen. */
 .home-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(320px, 420px);
+  grid-template-columns: minmax(0, 580px) minmax(320px, 1fr);
   gap: var(--space-5) 36px;
   align-items: start;
 }
@@ -224,7 +228,7 @@
 .cal-weekday {
   padding-bottom: 2px;
   color: var(--text-dim);
-  font-size: 11px;
+  font-size: var(--text-xs);
   font-weight: 600;
   text-align: center;
 }
@@ -239,8 +243,8 @@
   flex-direction: column;
   align-items: center;
   gap: 1px;
-  min-height: 44px;
-  padding: 4px 2px;
+  min-height: 64px;
+  padding: 6px 2px;
   border: 1px solid transparent;
   border-radius: var(--radius-sm);
   color: var(--text-dim);
@@ -264,12 +268,13 @@ a.cal-day-raid:hover {
 }
 
 .cal-daynum {
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
 .cal-count {
   color: var(--text-muted);
-  font-size: 10px;
+  font-size: var(--text-xs);
 }
 
 /* A marker's shape carries the status as well as its colour (#442):
@@ -319,7 +324,32 @@ a.cal-day-raid:hover {
   margin-top: 0;
 }
 
+.home-calendar {
+  max-width: 620px;
+}
+
+.home-loot {
+  grid-column: 1 / -1;
+  min-width: 0;
+}
+
+/* Room for all three side by side. */
+@media (min-width: 1850px) {
+  .home-grid:has(.home-progression) {
+    grid-template-columns: minmax(0, 560px) clamp(440px, 24vw, 620px) minmax(0, 1fr);
+    column-gap: 28px;
+  }
+
+  .home-grid:has(.home-progression) .home-loot {
+    grid-column: auto;
+  }
+}
+
 @media (max-width: 1000px) {
+  .home-calendar {
+    max-width: none;
+  }
+
   .home-grid {
     grid-template-columns: minmax(0, 1fr);
   }

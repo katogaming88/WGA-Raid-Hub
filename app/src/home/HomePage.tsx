@@ -63,8 +63,12 @@ function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRo
       <div className="home-grid">
         {team.game === 'retail' && <Progression />}
         <Calendar roster={roster} />
+        {loot && (
+          <div className="home-loot">
+            <RecentLoot season={season} feed={feed} />
+          </div>
+        )}
       </div>
-      {loot && <RecentLoot season={season} feed={feed} />}
     </>
   );
 }
