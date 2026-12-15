@@ -76,6 +76,11 @@
   font-weight: 500;
 }
 
+/* The icon would otherwise lift the name above the rest of its row. */
+.home-loot-table :is(.item-link, .loot-offspec) {
+  vertical-align: middle;
+}
+
 .loot-date {
   color: var(--text-muted);
 }
@@ -362,8 +367,9 @@ a.cal-day-raid:hover {
     white-space: normal;
   }
 
+  /* Breaks before the year only. */
   .home-loot-table .loot-date {
-    white-space: nowrap;
+    min-width: 68px;
   }
 
   .boss-table th,

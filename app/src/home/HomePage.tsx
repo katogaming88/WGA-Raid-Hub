@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router';
+import { ItemLink } from '../components/ItemLink';
 import { DataState } from '../components/DataState';
 import { charactersOn, useAccess } from '../auth/access';
 import { useAddress, useTeam } from '../data/address';
@@ -364,7 +365,9 @@ function RecentLoot({ season, feed }: { season: SeasonWindow; feed: FeedRow[] })
                     {row.player}
                   </th>
                   <td className="loot-item">
-                    <span className="loot-name">{row.item}</span>
+                    <span className="loot-name">
+                      <ItemLink link={row.link}>{row.item}</ItemLink>
+                    </span>
                     {row.offSpec && (
                       <span className="loot-offspec" title="Its response counts as Off spec, so it is not counted">
                         Off spec

@@ -17,7 +17,9 @@ export function useSeasonLoot(teamId: number, season: SeasonWindow | null) {
       const read = await readAll<FeedLootRow>((from, to) => {
         let q = client
           .from('rclc_loot')
-          .select('id, team_id, track, season, awarded_at, response, items(name), players(name_realm, nickname)')
+          .select(
+            'id, team_id, track, season, awarded_at, response, items(name, wow_item_id, is_ptr, icon), players(name_realm, nickname)'
+          )
           .eq('team_id', teamId);
         if (season?.code) q = q.eq('season', season.code);
         return q.order('id').range(from, to);

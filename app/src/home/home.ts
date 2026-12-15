@@ -1,4 +1,5 @@
 import { difficultyOf, type Difficulty, type LootRow, type SeasonWindow } from '../profile/profile';
+import { itemLinkData, type CatalogItem, type ItemLinkData } from '../profile/lootPriority';
 import { awardDate } from '../lib/dates';
 
 // The team Home page's two blocks so far (#1102): the stats row and the recent
@@ -10,6 +11,7 @@ export type FeedRow = {
   key: number;
   player: string;
   item: string;
+  link: ItemLinkData | null;
   difficulty: Difficulty;
   date: string;
   offSpec: boolean;
@@ -36,6 +38,7 @@ export function isOffSpec(response: string | null | undefined): boolean {
 export type FeedLootRow = LootRow & {
   team_id: number | null;
   response: string | null;
+  items: ({ name: string } & Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 'icon'>) | null;
   players: { name_realm: string; nickname: string | null } | null;
 };
 
@@ -58,6 +61,7 @@ export function lootFeed(rows: FeedLootRow[], season: SeasonWindow): FeedRow[] {
       key: r.id,
       player: displayName(r.players),
       item: r.items?.name ?? 'Unknown Item',
+      link: itemLinkData(r.items),
       difficulty: difficultyOf(r.track),
       date: awardDate(r.awarded_at),
       offSpec: r.offSpec ?? false

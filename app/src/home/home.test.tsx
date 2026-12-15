@@ -206,6 +206,16 @@ describe('the Home page', () => {
     expect(card.queryByRole('table')).not.toBeInTheDocument();
   });
 
+  it('links an item to Wowhead, which gives it its tooltip', async () => {
+    const withId = { ...AWARDS[0]!, items: { name: 'Ashwarden Greatshield', wow_item_id: 250001 } };
+    renderApp('/g/wga/t/phoenix', asMember(handlers([withId])));
+    const card = await lootCard();
+    expect(card.getByRole('link', { name: /^Ashwarden Greatshield/ })).toHaveAttribute(
+      'href',
+      'https://www.wowhead.com/item=250001'
+    );
+  });
+
   it('marks an off-spec award in words, not by colour', async () => {
     renderApp('/g/wga/t/phoenix', asMember(handlers(AWARDS)));
     const card = await lootCard();
