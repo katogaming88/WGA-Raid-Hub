@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  137 h 13 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  137 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **314 h 12 m** |             |
+| **All revamp work**                |  **314 h 42 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 13 h 50 m | ~24 h |
+| What going live changes | Phase 2 | 14 h 20 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -568,6 +568,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:36-10:48 PM | #1211: a main swap request queues an officer notice (`request_main_swap()` and a `mainswap` post in `discord-bot-webhook`) instead of the issue's bot route, since #962 moved notices into the queue; database and function tests, generated docs, decision log, stamp, changelog, the owed time-log rows | Phase 1: For the guild test (#1211) | 10 m | ~10 m build | 89,900 | |
 | 10:48-10:55 PM | PR #1746 (#1211): the screenshot (a test post as the bot to the test channel), the PR body | Phase 1: For the guild test (#1211) | 5 m | ~2 m build, ~3 m Kat | 134,300 | |
 | 10:55-11:15 PM | PR #1746 (#1211): CodeRabbit's note (tests for no officer channel and a refused second request); the fresh-agent review (RLS.md names `request_main_swap()`) | Phase 1: For the guild test (#1211) | 20 m | ~18 m build, ~2 m Kat | 22,900 | |
+| 11:20-11:50 PM | PR #2163 (#2162) merged by Kat, cleanup, #1487 row. #1412: the new app's _headers (content policy report-only to Sentry, HSTS, no framing, referrer and permissions policies), the CI check, the browser suite serving dist with the policy enforced, app-preview doc, stamp 3.383.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2162, #1412) | 30 m | build, ~1 m Kat | 350,000 | Tokens estimated; Kat's merge and the preview's header check not yet counted |
 | 11:15-11:21 PM | PR #1746 (#1211): `rls` red from the boss lineup tests that fail on Monday evenings; #1747 filed | Phase 1: For the guild test (#1211) | 5 m | ~4 m build, ~1 m Kat | 5,800 | |
 
 ### 2026-11-03

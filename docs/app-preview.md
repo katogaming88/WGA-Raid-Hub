@@ -74,6 +74,14 @@ Removing someone from the list stops new sign-ins right away. A session they alr
 
 No Battle.net or Discord app setting is tied to the preview: both send people back to Supabase, and Supabase sends them on to the preview.
 
+## Security headers
+
+`app/public/_headers` gives every page its security headers (#1412), and Cloudflare Pages reads it at deploy. A content policy lists the sites the app may load scripts, styles and frames from, and connect to. A load from anywhere else is refused.
+
+The policy is **report-only** for now: nothing is blocked, and each load it would have refused goes to Sentry as a security report (the issue list's filter `event.type:csp`). After a week with no reports from the app's own pages, rename the header from `Content-Security-Policy-Report-Only` to `Content-Security-Policy`.
+
+A new outside site the app fetches or frames has to be added to the policy in the same change: `tests/ci/app-headers.test.js` fails until it is. Changing either inline script in `app/index.html` also changes its hash, and that test names the hash it expects. The browser suite serves the built app with the policy enforced, so a page that breaks it fails there.
+
 ## When something goes wrong
 
 **Sign-in with Battle.net lands on the old GitHub Pages site instead of the preview.**

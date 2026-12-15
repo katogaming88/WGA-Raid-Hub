@@ -27,11 +27,23 @@ function supabaseHost() {
   return new URL(url);
 }
 
+// The headers app/public/_headers gives every page (#1412), with the content
+// policy enforced rather than report-only, so a page that breaks it fails here
+// before it reaches a report.
+export function appHeaders(file = join(DIST, '_headers')) {
+  const headers = {};
+  for (const line of readFileSync(file, 'utf8').split(/\r?\n/)) {
+    const match = /^\s+([\w-]+):\s*(.+)$/.exec(line);
+    if (match) headers[match[1].replace(/-Report-Only$/, '')] = match[2];
+  }
+  return headers;
+}
+
 export async function startApp() {
   if (!existsSync(join(DIST, 'index.html'))) {
     throw new Error('app/dist is missing. Build the app first: cd app && npm run build');
   }
-  return startServer(DIST, { spaFallback: true });
+  return startServer(DIST, { spaFallback: true, headers: appHeaders() });
 }
 
 export function launchBrowser() {
@@ -217,6 +229,10 @@ export async function openApp(browser, port, state) {
   const unexpected = [];
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(String(err?.message ?? err)));
+  // A load the content policy refused (#1412) counts as a page error.
+  page.on('console', (message) => {
+    if (/Content Security Policy/i.test(message.text())) pageErrors.push(message.text());
+  });
 
   // What the app read on its way back from Battle.net or Discord (#942 step 5b).
   if (state.sessionStorage) {

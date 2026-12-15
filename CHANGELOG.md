@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.383.0] - 2026-12-14
+
+### Frontend
+
+- The new app sends security headers on every page (#1412). These include a content policy listing the only sites it may load from or connect to, HTTPS-only, no framing by other sites, a referrer policy and a permissions policy. The content policy only reports for now, to Sentry, and is enforced after a clean week. Nothing changes for anyone using the site.
+
+### Project
+
+- `tests/ci/app-headers.test.js` fails when the app names an outside site the policy doesn't list, and the new app's browser suite serves the build with the policy enforced (#1412).
+
 ## [3.382.1] - 2026-12-14
 
 ### Functions
