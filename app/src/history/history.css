@@ -1,9 +1,5 @@
 /* History (#1102): one card per past season. */
 
-.history-page {
-  max-width: 820px;
-}
-
 .history-list {
   display: flex;
   flex-direction: column;

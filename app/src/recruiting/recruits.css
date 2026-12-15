@@ -1,9 +1,5 @@
 /* The Recruits page (#1549). Rules and plain colored text, no pills or boxed rows. */
 
-.rcs-page {
-  max-width: 1280px;
-}
-
 .page-header.rcs-head {
   flex-direction: row;
   flex-wrap: wrap;
@@ -330,10 +326,6 @@
 }
 
 /* My recruits (#1550): the recruiter's links and the people they sent. */
-.rcs-mine {
-  max-width: 820px;
-}
-
 .rcs-mine-block {
   margin-bottom: var(--space-6);
 }
@@ -361,6 +353,7 @@
 .rcs-links .input {
   flex: 1 1 260px;
   min-width: 0;
+  max-width: 560px;
 }
 
 .rcs-people {

@@ -1,9 +1,5 @@
 /* Recruiting settings (#1548). Rules and plain text, no pills or boxed rows. */
 
-.rec-page {
-  max-width: 900px;
-}
-
 .rec-head {
   flex-direction: row;
   flex-wrap: wrap;
