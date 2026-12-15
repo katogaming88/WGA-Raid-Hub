@@ -20,6 +20,8 @@ export const NO_WEEK = 'Viserio has no week plan yet. Make one in Viserio, then 
 export const NOT_OURS = (name: string) =>
   `Viserio's week plan already has a setup named “${name}” that the Raid Hub didn't make. Rename it in Viserio, then send again.`;
 export const FULL_WEEK = "Viserio's week plan already has 7 setups. Remove one in Viserio, then send again.";
+export const NOT_IN_SETUP = (names: string[]) =>
+  `Not in this Viserio setup: ${names.join(', ')}. Add them in Viserio, then send again.`;
 
 const DIFFICULTY: Record<Plan, string> = { heroic: 'Heroic', mythic: 'Mythic' };
 
@@ -99,13 +101,28 @@ export async function sendLineup(
   for (const m of roster) for (const c of m.characters) ids.set(charKey(c.playerId), c.playerId);
   const idOf = (nameRealm: string) => ids.get(charKey(nameRealm)) ?? nameRealm;
 
-  const sent = bosses.filter((b) => !b.skipped);
-  const wanted = new Map<string, string>();
-  for (const b of sent) for (const p of b.players) wanted.set(charKey(p.nameRealm), idOf(p.nameRealm));
-
   const problems: string[] = [];
   const entryKey = (e: Entry) => charKey(e.characterId ?? e.id);
   const inNow = new Set(setup.inSetupEntries.map(entryKey));
+
+  // A setup's roster is fixed when Viserio makes it, and its API can't add to
+  // it, while a boss list naming anyone outside it is refused whole (#2162).
+  // So they are left out of every list, and named once.
+  const inSetup = new Set([...setup.inSetupEntries, ...setup.benchEntries].map(entryKey));
+  const missing = new Set<string>();
+  const sent = bosses
+    .filter((b) => !b.skipped)
+    .map((b) => ({
+      ...b,
+      players: b.players.filter((p) => {
+        if (inSetup.has(charKey(p.nameRealm))) return true;
+        missing.add(p.nameRealm.split('-')[0]!);
+        return false;
+      })
+    }));
+  if (missing.size) problems.push(NOT_IN_SETUP([...missing]));
+  const wanted = new Map<string, string>();
+  for (const b of sent) for (const p of b.players) wanted.set(charKey(p.nameRealm), idOf(p.nameRealm));
 
   // In/benched first: Viserio refuses a boss list naming someone benched.
   for (const e of setup.inSetupEntries) {

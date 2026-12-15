@@ -3,7 +3,14 @@
 // Viserio being busy, and the officer actions' gate, key check and match.
 import { assertEquals } from 'jsr:@std/assert@1';
 import { SAVE_FIRST, SENDING, type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
-import { NOT_OURS, NO_WEEK, type SavedBoss, bossKey, setupName } from '../../../supabase/functions/viserio/lineup.ts';
+import {
+  NOT_IN_SETUP,
+  NOT_OURS,
+  NO_WEEK,
+  type SavedBoss,
+  bossKey,
+  setupName
+} from '../../../supabase/functions/viserio/lineup.ts';
 import {
   API,
   KEY_REFUSED,
@@ -765,6 +772,35 @@ Deno.test('Send to Viserio makes the night its setup, benches and adds players, 
   assertEquals(f.log, ['Viserio Lineup Sent']);
   assertEquals(await f.db.ownsSetup(1, '2'), true);
 });
+
+Deno.test(
+  'Send to Viserio fills every boss without someone missing from the setup, and names them once (#2162)',
+  async () => {
+    const f = fakeDb({ saved: SAVED.slice(0, 2), setups: 'difficulty', ours: ['4'] });
+    const v = fakeViserio({
+      [`GET ${W}`]: json({ resetId: 'r1', name: 'Week 1', setups: [{ setupId: 4, name: 'WGA Raid Hub Heroic' }] }),
+      // Newbie joined the group after the setup was made.
+      [`GET ${RESET}/setups/4/full`]: fullSetup(['katorrí-stormrage'], []),
+      [R]: roster(member('vm-1', 'Kat', ['katorrí-stormrage']), member('vm-2', 'Newbie', ['newbie-area52'])),
+      [`PUT ${RESET}/setups/4/bosses/imperator-averzian/assignments`]: json({}),
+      [`PUT ${RESET}/setups/4/bosses/vorasius/assignments`]: json({}),
+      [`PUT ${RESET}/setups/4/bosses/fallen-king-salhadaar/assignments`]: json({})
+    });
+    const out = await (await lineup({ fetch: v.fetch, db: f.db, cronSecret: SECRET })).json();
+    assertEquals(out.problems, [NOT_IN_SETUP(['Newbie'])]);
+    const writes = v.calls
+      .filter((c) => c.key.startsWith('PUT'))
+      .map((c) => [c.key.replace(`PUT ${RESET}/setups/4`, ''), c.body]);
+    assertEquals(writes, [
+      [
+        '/bosses/imperator-averzian/assignments',
+        { assignments: [{ playerId: 'katorrí-stormrage', spec: 'Demonology' }] }
+      ],
+      ['/bosses/vorasius/assignments', { assignments: [{ playerId: 'katorrí-stormrage', spec: 'Affliction' }] }],
+      ['/bosses/fallen-king-salhadaar/assignments', { assignments: [] }]
+    ]);
+  }
+);
 
 Deno.test('Send to Viserio reuses the setup by name, so a second send overwrites it', async () => {
   const f = fakeDb({ saved: SAVED.slice(1, 2), setups: 'difficulty', ours: ['4'] });

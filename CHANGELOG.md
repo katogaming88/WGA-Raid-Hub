@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.382.1] - 2026-12-14
+
+### Functions
+
+- Send to Viserio fills every boss even when someone in the lineup isn't in the Viserio setup (#2162). They are left out of each list and named once: "Not in this Viserio setup: Aeglos, Glizzygary. Add them in Viserio, then send again." Before, one missing name made every boss list fail, with the same error repeated for each boss.
+
 ## [3.382.0] - 2026-12-14
 
 ### Frontend

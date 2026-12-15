@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  136 h 53 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  137 h 13 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **313 h 52 m** |             |
+| **All revamp work**                |  **314 h 12 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 13 h 30 m | ~24 h |
+| What going live changes | Phase 2 | 13 h 50 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -640,6 +640,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:12-9:35 PM | #1703: a guild Admin on another team sees Attendance and Boss groups read-only (two new view rules, both pages hide their edit controls); app and browser tests, stamp, changelog; PR | Phase 1: For the guild test (#1703) | 25 m | ~25 m build | 110,000 | Review and merge not yet counted |
 | 9:40-10:10 PM | #1703 after the PR: screenshots, Kat's merge and cleanup; #1771: anyone with a guild rank on no team opens the guild's pages (one rule in the app shell), two tests; stamp, changelog; PR | Phase 1: For the guild test (#1771) | 30 m | ~25 m build, ~5 m Kat | 150,000 | Review and merge not yet counted |
 | 10:20-10:50 PM | #1771: Kat's merge and cleanup; #1487 edited (two rows and the empty area removed, totals redone); #1630: the signups-open strip on every team page, sharing the Sign up button's open/closed rule; five tests, stamp, changelog; PR | Phase 1: For the guild test (#1630) | 30 m | ~25 m build, ~5 m Kat | 130,000 | Review and merge not yet counted |
+| 10:55-11:15 PM | PR #2161 (#1413): the local dev server restarted for Kat's check, Kat's real Battle.net and Discord check, merge, cleanup, #1487 row and its Last updated line repaired. #2162: Send to Viserio leaves anyone missing from the setup out of every boss list and names them once; edge test, stamp 3.382.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1413, #2162) | 20 m | build, ~10 m Kat | 250,000 | Tokens estimated; CodeRabbit and Kat's merge of #2162 not yet counted |
 
 ### 2026-11-08
 
