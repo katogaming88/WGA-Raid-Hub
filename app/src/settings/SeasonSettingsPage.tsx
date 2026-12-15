@@ -17,10 +17,12 @@ import {
   useSeasonHistorySettings,
   useSeasonPerfFetch,
   useSeasonPerfFetchedCount,
-  useSeasonViewOptions
+  useSaveSeasonView,
+  useSeasonViewOptions,
+  type GeneralSettings
 } from './useSettings';
 import { bothQueries } from '../data/query';
-import { SeasonViewCard } from './GeneralSettingsPage';
+import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import { SignupsSection } from './SignupSettingsPage';
 import { WishlistEditingSection } from './WishlistEditingCard';
 import './settings.css';
@@ -39,38 +41,72 @@ export function SeasonSettingsPage() {
       <div className="page-header">
         <h1 id="page-title">Season settings</h1>
       </div>
-      <div className="settings-cards">
-        <DataState query={view} label="season view">
-          {([settings, options]) => <SeasonViewCard teamId={team.id} settings={settings} options={options} />}
-        </DataState>
+      <SettingsGroups>
         <SignupsSection />
-        <WishlistEditingSection />
-        <DataState query={query} label="season history">
-          {(history) => <SeasonHistoryCard teamId={team.id} history={history} />}
-        </DataState>
-      </div>
+        <SettingsGroup title="Wishlists and planning">
+          <WishlistEditingSection />
+          <DataState query={view} label="season view">
+            {([settings, options]) => <SeasonViewRow teamId={team.id} settings={settings} options={options} />}
+          </DataState>
+        </SettingsGroup>
+        <SettingsGroup title="Season history">
+          <DataState query={query} label="season history">
+            {(history) => <SeasonHistory teamId={team.id} history={history} />}
+          </DataState>
+        </SettingsGroup>
+      </SettingsGroups>
     </section>
   );
 }
 
-function SeasonHistoryCard({ teamId, history }: { teamId: number; history: SettingsHistoryEntry[] }) {
-  if (!history.length) {
-    return (
-      <div className="card settings-card">
-        <h2>Season History</h2>
-        <p className="text-muted">No tier closed for this team yet.</p>
-      </div>
-    );
-  }
+function SeasonViewRow({
+  teamId,
+  settings,
+  options
+}: {
+  teamId: number;
+  settings: GeneralSettings;
+  options: string[];
+}) {
+  const { announce } = useStatus();
+  const saved = settings.seasonView ?? '';
+  const [value, setValue] = useState(saved);
+  const save = useSaveSeasonView(teamId);
+
+  const onSave = () =>
+    save.mutate(value || null, {
+      onSuccess: () => announce('success', value ? 'Saved!' : 'Cleared.'),
+      onError: (error) => announce('error', errorMessage(error))
+    });
+
+  return (
+    <SettingRow
+      title="Season View"
+      hint="The season Loot priority and wishlists show. Live season follows the raid on its own. It doesn’t affect signups."
+      save={{ changed: value !== saved, pending: save.isPending, onSave }}
+    >
+      <select aria-label="Season view" className="select" value={value} onChange={(e) => setValue(e.target.value)}>
+        <option value="">Live season (current)</option>
+        {options.map((code) => (
+          <option key={code} value={code}>
+            {code}
+          </option>
+        ))}
+      </select>
+    </SettingRow>
+  );
+}
+
+function SeasonHistory({ teamId, history }: { teamId: number; history: SettingsHistoryEntry[] }) {
+  if (!history.length) return <p className="text-muted set-note">No season closed for this team yet.</p>;
 
   const newest = newestHistoryIndex(history);
 
   return (
-    <div className="card settings-card">
-      <h2>Season History</h2>
-      <p className="text-muted">
-        Tiers this team has closed. The most recent entry offers a WCL Performance Baseline fetch -- run once at the
-        start of a new tier to seed heroic priority scoring before it has raid reports of its own.
+    <>
+      <p className="text-muted set-note">
+        The seasons this team has closed. On the newest one, fetch its Warcraft Logs performance once at the start of
+        the next season: Heroic priority uses it until the season has raid logs of its own.
       </p>
       <div className="settings-history-list">
         {history
@@ -80,7 +116,7 @@ function SeasonHistoryCard({ teamId, history }: { teamId: number; history: Setti
             <SeasonHistoryRow key={i} teamId={teamId} entry={entry} index={i} showPerfFetch={i === newest} />
           ))}
       </div>
-    </div>
+    </>
   );
 }
 
@@ -111,7 +147,7 @@ function SeasonHistoryRow({
         </div>
         {!!entry.roster?.length && (
           <button type="button" className="button" onClick={() => setShowRoster((v) => !v)}>
-            {showRoster ? 'Hide Roster' : 'View Roster'}
+            {showRoster ? 'Hide roster' : 'View roster'}
           </button>
         )}
       </div>
@@ -122,7 +158,7 @@ function SeasonHistoryRow({
               <th>Player</th>
               <th>Role</th>
               <th>Status</th>
-              <th>Join Date</th>
+              <th>Join date</th>
               <th>Attendance</th>
             </tr>
           </thead>
@@ -182,7 +218,7 @@ function SeasonPerfFetchRow({
 
   return (
     <div className="settings-perf-fetch-row">
-      <span className="text-muted">WCL Performance Baseline:</span>
+      <span className="text-muted">Warcraft Logs performance</span>
       <label className="visually-hidden" htmlFor={`perf-zone-select-${historyIndex}`}>
         Raid zone
       </label>
@@ -199,7 +235,7 @@ function SeasonPerfFetchRow({
         ))}
       </select>
       <button type="button" className="button" onClick={onFetch} disabled={fetchPerf.isPending}>
-        {fetchPerf.isPending ? 'Fetching…' : 'Fetch WCL Performance'}
+        {fetchPerf.isPending ? 'Fetching…' : 'Fetch performance'}
       </button>
       <span className="text-muted">
         {fetchedCount.isSuccess ? seasonPerfFetchedText(fetchedCount.data) : 'Checking…'}

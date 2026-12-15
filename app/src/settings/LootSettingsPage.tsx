@@ -15,6 +15,7 @@ import {
   type LootAccess
 } from './useSettings';
 import { LootReceivedCard } from './LootReceivedCard';
+import { SaveButton, SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 // Settings > Loot (#1560): the team leader picks how the team hands out loot;
@@ -62,7 +63,7 @@ export function LootSettingsPage() {
         <h1 id="page-title">Loot settings</h1>
       </div>
       <LootSettingsTabs />
-      <div className="settings-cards">
+      <SettingsGroups>
         <DataState query={query} label="loot settings">
           {(saved) => <LootSystemCards key={saved} teamId={team.id} saved={saved} canEdit={canEdit} />}
         </DataState>
@@ -79,7 +80,7 @@ export function LootSettingsPage() {
         <DataState query={access} label="loot access">
           {(saved) => <LootAccessCard key={JSON.stringify(saved)} teamId={team.id} saved={saved} canEdit={canEdit} />}
         </DataState>
-      </div>
+      </SettingsGroups>
     </section>
   );
 }
@@ -111,12 +112,8 @@ function LootAccessCard({ teamId, saved, canEdit }: { teamId: number; saved: Loo
     });
 
   return (
-    <div className="card settings-card">
-      <h2>Access</h2>
-      <p className="text-muted">
-        {canEdit ? 'Takes effect as soon as you save.' : 'Only the team leader can change who has access.'}
-      </p>
-      <AccessGroup
+    <SettingsGroup title="Access" note={canEdit ? undefined : 'Only the team leader can change who has access.'}>
+      <AccessRow
         name="loot-access-history"
         title="Who can open loot history"
         choices={HISTORY_CHOICES}
@@ -124,7 +121,7 @@ function LootAccessCard({ teamId, saved, canEdit }: { teamId: number; saved: Loo
         disabled={!canEdit}
         onChange={(history) => setChoice((was) => ({ ...was, history }))}
       />
-      <AccessGroup
+      <AccessRow
         name="loot-access-import"
         title="Who can import RCLootCouncil exports"
         choices={IMPORT_CHOICES}
@@ -133,22 +130,15 @@ function LootAccessCard({ teamId, saved, canEdit }: { teamId: number; saved: Loo
         onChange={(value) => setChoice((was) => ({ ...was, import: value }))}
       />
       {canEdit && (
-        <div className="settings-row">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={onSave}
-            disabled={save.isPending || !changed}
-          >
-            {save.isPending ? 'Saving…' : 'Save'}
-          </button>
+        <div className="set-foot">
+          <SaveButton changed={changed} pending={save.isPending} onSave={onSave} />
         </div>
       )}
-    </div>
+    </SettingsGroup>
   );
 }
 
-function AccessGroup<V extends string>({
+function AccessRow<V extends string>({
   name,
   title,
   choices,
@@ -164,12 +154,11 @@ function AccessGroup<V extends string>({
   onChange: (value: V) => void;
 }) {
   return (
-    <fieldset className="loot-access-group">
-      <legend>{title}</legend>
-      <div className="loot-systems">
+    <SettingRow title={title}>
+      <div className="set-choices">
         {choices.map((c) => (
           // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is c.name below; the rule can't see through a prop
-          <label key={c.value} className="loot-system">
+          <label key={c.value} className="set-choice">
             <input
               type="radio"
               name={name}
@@ -178,14 +167,13 @@ function AccessGroup<V extends string>({
               disabled={disabled}
               onChange={() => onChange(c.value)}
             />
-            <span className="loot-system-text">
-              <strong>{c.name}</strong>
-              <span className="text-muted">{c.hint}</span>
+            <span>
+              <strong>{c.name}</strong> <span className="text-muted">{c.hint}</span>
             </span>
           </label>
         ))}
       </div>
-    </fieldset>
+    </SettingRow>
   );
 }
 
@@ -202,14 +190,11 @@ function LootSystemCards({ teamId, saved, canEdit }: { teamId: number; saved: Lo
 
   return (
     <>
-      <div className="card settings-card" role="radiogroup" aria-labelledby="loot-system-title">
-        <h2 id="loot-system-title">Loot system</h2>
-        <p className="text-muted">
-          {canEdit
-            ? 'Switching takes effect as soon as you save. Saved priority orders are kept, so switching back brings them back.'
-            : 'Only the team leader can change this.'}
-        </p>
-        <div className="loot-systems">
+      <SettingsGroup
+        title="Loot system"
+        note={canEdit ? 'Saved priority orders are kept if you switch' : 'Only the team leader can change this.'}
+      >
+        <div className="loot-systems" role="radiogroup" aria-label="Loot system">
           {LOOT_SYSTEMS.map((system) => (
             <label key={system.id} className="loot-system">
               <input
@@ -229,18 +214,11 @@ function LootSystemCards({ teamId, saved, canEdit }: { teamId: number; saved: Lo
           ))}
         </div>
         {canEdit && (
-          <div className="settings-row">
-            <button
-              type="button"
-              className="button button-primary"
-              onClick={onSave}
-              disabled={save.isPending || choice === saved}
-            >
-              {save.isPending ? 'Saving…' : 'Save'}
-            </button>
+          <div className="set-foot">
+            <SaveButton changed={choice !== saved} pending={save.isPending} onSave={onSave} />
           </div>
         )}
-      </div>
+      </SettingsGroup>
       {choice === 'priority' && <PriorityCard />}
       {choice === 'wishlist' && <WishlistCard />}
       {choice === 'council' && <CouncilCard />}
@@ -261,9 +239,8 @@ const PRIORITY_ROWS: [string, string][] = [
 
 function PriorityCard() {
   return (
-    <div className="card settings-card">
-      <h2>How priority is worked out</h2>
-      <p className="text-muted">What Suggest order uses. Only raiders who marked the item BiS are ranked.</p>
+    <SettingsGroup title="How priority is worked out" note="Changing these needs the Team plan">
+      <p className="text-muted set-note">What Suggest order uses. Only raiders who marked the item BiS are ranked.</p>
       <dl className="loot-rows">
         {PRIORITY_ROWS.map(([label, value]) => (
           <div key={label} className="loot-row">
@@ -272,34 +249,29 @@ function PriorityCard() {
           </div>
         ))}
       </dl>
-      <p className="loot-locked">
-        Change these numbers, or add Effort and Sim gain <span className="loot-plan">Team plan</span>
-      </p>
-    </div>
+    </SettingsGroup>
   );
 }
 
 function WishlistCard() {
   return (
-    <div className="card settings-card">
-      <h2>Wishlist</h2>
-      <p className="text-muted">
+    <SettingsGroup title="Wishlist">
+      <p className="text-muted set-note">
         Raiders mark items BiS or Sidegrade. The Priority page lists who wants each item by mark, with their notes, and
         no ranks. In game, each candidate shows On wishlist: BiS, On wishlist: Sidegrade, or Not on wishlist.
       </p>
-    </div>
+    </SettingsGroup>
   );
 }
 
 function CouncilCard() {
   return (
-    <div className="card settings-card">
-      <h2>Loot council</h2>
-      <p className="text-muted">
+    <SettingsGroup title="Loot council">
+      <p className="text-muted set-note">
         Officers decide from the rolls in game. Raiders have no wishlist, and there is no Priority page or RCLootCouncil
         string. Loot import, history and items received work as usual. Marks and orders already saved are kept and come
         back if you switch.
       </p>
-    </div>
+    </SettingsGroup>
   );
 }

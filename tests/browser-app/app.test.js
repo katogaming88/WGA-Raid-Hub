@@ -1185,7 +1185,7 @@ const SETTINGS_GENERAL = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings',
-  sentinel: 'main:has(.settings-cards) .invite-link-section',
+  sentinel: 'main:has(.set-group) .set-row:has-text("Invite link")',
   tables: SETTINGS_GENERAL_TABLES,
   rpc: {
     team_member_ranks: [
@@ -1291,7 +1291,7 @@ const SETTINGS_SIMS = {
 };
 const SETTINGS_LOOT_LEADER = {
   ...SETTINGS_LOOT,
-  sentinel: 'main:has(.loot-systems) button:text("Save")',
+  sentinel: 'main .loot-systems:has(input:enabled)',
   person: {
     discordId: PEOPLE.officer.discordId,
     person: { ...PEOPLE.officer.person, teams: [{ ...PEOPLE.officer.person.teams[0], role: 'team_leader' }] }
@@ -1305,7 +1305,7 @@ const SETTINGS_SIGNUPS = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/season',
-  sentinel: 'main:has(.signup-settings-row) button:text("Close signups")',
+  sentinel: 'main .set-row button:text("Close signups")',
   person: SETTINGS_LOOT_LEADER.person,
   tables: {
     seasons: [
@@ -1481,7 +1481,7 @@ const SETTINGS_DANGER = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/danger',
-  sentinel: 'main:has(.settings-danger-card)',
+  sentinel: 'main button:text("Archive season")',
   tables: {
     seasons: [
       { code: 'MID1', display_name: 'Midnight Season 1', starts_at: '2026-01-01', ends_at: '2026-03-31' },
@@ -1603,7 +1603,7 @@ const SETTINGS_AUDIT_LOG = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/audit-log',
-  sentinel: 'main:has(.settings-audit-time)',
+  sentinel: 'main .audit-row',
   rpc: { resolve_actor_name: 'Aurelith' },
   tables: {
     audit_log: [
@@ -2540,7 +2540,7 @@ const STATES = [
   {
     label: 'settings season, officer, roster shown',
     ...SETTINGS_SEASON,
-    click: 'role=button[name="View Roster"]'
+    click: 'role=button[name="View roster"]'
   },
   { label: 'settings loot, officer', ...SETTINGS_LOOT },
   { label: 'settings loot, officer, light', ...SETTINGS_LOOT, colorScheme: 'light' },
@@ -3367,8 +3367,8 @@ const katProfile = () => asKat(profileState('', 'torbjorn', 'torbjorn'));
 const HELP_SHOT_STATES = {
   'team-setup': {
     state: SETTINGS_GENERAL,
-    markers: [null, '#wcl-url-input'],
-    frame: '.settings-cards > :has(#wcl-url-input)'
+    markers: [null, 'input[aria-label="Warcraft Logs page"]'],
+    frame: '.set-row:has(input[aria-label="Warcraft Logs page"])'
   },
   'what-you-got': {
     state: asKat(

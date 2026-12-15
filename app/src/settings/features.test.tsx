@@ -122,13 +122,12 @@ describe('Settings > General: Features', () => {
         return { data: {} };
       })
     );
-    const card = (await screen.findByRole('heading', { name: 'Features' })).closest('.card') as HTMLElement;
+    const card = (await screen.findByRole('heading', { name: 'Features' })).closest('.set-row') as HTMLElement;
     expect(within(card).getByRole('checkbox', { name: /^Loot/ })).toBeChecked();
     expect(within(card).getByRole('checkbox', { name: /^Bench and lineups/ })).not.toBeChecked();
-    const save = within(card).getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+    expect(within(card).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     await userEvent.click(within(card).getByRole('checkbox', { name: /^Bench and lineups/ }));
-    await userEvent.click(save);
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(calls).toHaveLength(1));
     expect(calls[0]).toMatchObject({
       p_team_id: 1,
@@ -152,7 +151,7 @@ describe('Settings > General: Features', () => {
         from: (read) => featuresRead(IMMOLATION)(read) ?? base.from!(read)
       })
     );
-    const card = (await screen.findByRole('heading', { name: 'Features' })).closest('.card') as HTMLElement;
+    const card = (await screen.findByRole('heading', { name: 'Features' })).closest('.set-row') as HTMLElement;
     expect(within(card).getByText(/Only the team leader can change these/)).toBeInTheDocument();
     expect(within(card).getByRole('checkbox', { name: /^Loot/ })).toBeDisabled();
     expect(within(card).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();

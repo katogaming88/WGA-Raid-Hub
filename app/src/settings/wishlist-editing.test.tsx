@@ -59,14 +59,14 @@ describe('Wishlist editing switch', () => {
   it('lets the team leader turn it on, leaving signups alone', async () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(PATH, handlers('team_leader', rpcs));
-    await userEvent.click(await screen.findByRole('checkbox', { name: 'Wishlist editing' }));
+    await userEvent.click(await screen.findByRole('checkbox', { name: 'Raiders can edit' }));
     expect(rpcs).toEqual([['set_team_season', { p_team_id: 1, p_season_code: 'MID2', p_wishlist_open: true }]]);
   });
 
   it('hides the switch from an officer who cannot lead the team', async () => {
     renderApp(PATH, handlers('officer'));
-    expect(await screen.findByText('Only the team leader can turn wishlist editing on or off.')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: 'Wishlist editing' })).toBeNull();
+    expect(await screen.findByText(/Only the team leader can turn wishlist editing on or off\./)).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Raiders can edit' })).toBeNull();
   });
 });
 
@@ -87,7 +87,7 @@ describe('Wishlist editing seasons (#1928)', () => {
     ]);
     await userEvent.selectOptions(select, 'MID3');
     expect(screen.getByText(/raid hasn.t been added yet/)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('checkbox', { name: 'Wishlist editing' }));
+    await userEvent.click(screen.getByRole('checkbox', { name: 'Raiders can edit' }));
     expect(rpcs).toEqual([['set_team_season', { p_team_id: 1, p_season_code: 'MID3', p_wishlist_open: false }]]);
   });
 });

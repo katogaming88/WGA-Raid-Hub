@@ -53,7 +53,6 @@ export function SignUpForm({
   saved,
   rosterCharacters,
   classmates,
-  roleTargets,
   onDone,
   onSubmitted,
   sideHost
@@ -66,7 +65,6 @@ export function SignUpForm({
   // Their characters on this team's roster now, for what a pick means.
   rosterCharacters: Character[];
   classmates: ClassmateRow[];
-  roleTargets: { tank: number | null; heal: number | null };
   onDone: () => void;
   // Called on a successful submit, so the page keeps this form (and its
   // confirmation) up while the new signup loads back, until Done.
@@ -143,7 +141,7 @@ export function SignUpForm({
       <p className="text-muted">{CHANGE_UNTIL_CLOSE}</p>
       <CharacterList saved={saved} rosterCharacters={rosterCharacters} fields={fields} set={set} />
       {picked && CLASS_SPECS[fields.className] && (
-        <SpecFields fields={fields} set={set} classmates={classmates} roleTargets={roleTargets} id={id} />
+        <SpecFields fields={fields} set={set} classmates={classmates} id={id} />
       )}
       {saved.length > 0 && (
         <div className="field">
@@ -295,13 +293,11 @@ function SpecFields({
   fields,
   set,
   classmates,
-  roleTargets,
   id
 }: {
   fields: SignupFields;
   set: Setter;
   classmates: ClassmateRow[];
-  roleTargets: { tank: number | null; heal: number | null };
   id: string;
 }) {
   const spec = CLASS_SPECS[fields.className]!;
@@ -335,7 +331,7 @@ function SpecFields({
             </label>
           ))}
         </div>
-        <RoleAdvisory fields={fields} classmates={classmates} roleTargets={roleTargets} />
+        <RoleAdvisory fields={fields} classmates={classmates} />
       </fieldset>
       <fieldset className="field">
         <legend className="field-label">
@@ -391,28 +387,16 @@ function BackupTicks({ fields, set }: { fields: SignupFields; set: Setter }) {
   );
 }
 
-function RoleAdvisory({
-  fields,
-  classmates,
-  roleTargets
-}: {
-  fields: SignupFields;
-  classmates: ClassmateRow[];
-  roleTargets: { tank: number | null; heal: number | null };
-}) {
+// A raid's usual tanks and healers, the same for every team (Kat, 2026-12-15:
+// no setting). Once others fill them, the next one is pointed at DPS.
+const ROLE_TARGETS = { Tank: 2, Heal: 5 };
+
+function RoleAdvisory({ fields, classmates }: { fields: SignupFields; classmates: ClassmateRow[] }) {
   const role = specRole(fields.className, fields.mainSpec);
   if (role !== 'Tank' && role !== 'Heal') return null;
-  const target = role === 'Tank' ? roleTargets.tank : roleTargets.heal;
+  const target = ROLE_TARGETS[role];
   const count = classmates.filter((c) => c.role === role).length;
   const roleLabel = role === 'Tank' ? 'tank' : 'healer';
-  if (target == null) {
-    return (
-      <p className="signup-role-info">
-        {count} {roleLabel}
-        {count === 1 ? '' : 's'} already signed up.
-      </p>
-    );
-  }
   if (count >= target) {
     return (
       <p className="signup-role-info signup-role-info-warn">

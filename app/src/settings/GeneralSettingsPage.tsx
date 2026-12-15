@@ -1,5 +1,5 @@
 import { isViserioUrl } from '../guild/guild';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
 import { Link, useLocation } from 'react-router';
 import { usePageCan } from '../auth/access';
@@ -9,7 +9,7 @@ import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { answerLabel, TURN_OFF_ANSWERS } from '../calendar/calendar';
 import { errorMessage } from '../lib/errors';
-import { InviteLinkSection } from '../invite/InviteLinkPage';
+import { InviteLinkRow } from '../invite/InviteLinkPage';
 import { RankPermissionsSection, RanksSection } from './RanksSettingsPage';
 import { clampInt, ENCHANT_CHECKS, VAULT_ROWS, type EnchantCheck, type VaultRule } from './settings';
 import {
@@ -18,8 +18,6 @@ import {
   useSaveAttendanceTentative,
   useSaveRsvpOff,
   useSaveAuditRules,
-  useSaveRosterTargets,
-  useSaveSeasonView,
   useSaveTrialThresholds,
   useSaveViserioUrl,
   useSaveWclUrl,
@@ -29,11 +27,12 @@ import { useAttendanceShares } from '../profile/useProfile';
 import type { AttendanceShares, ShareMode } from '../profile/profile';
 import { useHashTarget } from '../lib/useHashTarget';
 import { TEAM_FEATURES, useSaveFeatures, useTeamFeatures, type Features } from './features';
+import { SaveButton, SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 // Settings > General (#1357, #1735, #1824): the team's setup, one tab per area,
 // each with its own address like Guild settings. General holds the basics
-// (Warcraft Logs page, roster sizes, trial thresholds, roster audit rules) for whoever can manage
+// (trials, raid nights, gear checks, links, features) for whoever can manage
 // the team and the invite link for whoever can edit the roster; Ranks and Rank
 // Permissions are for whoever can promote assistants (who can also manage the team). A tab shows only to those
 // who can use it. Season View moved to Settings > Season (#1735), the Discord
@@ -66,99 +65,95 @@ export function GeneralSettingsPage() {
           );
         })}
       </nav>
-      {ranks ? (
-        <RanksSection />
-      ) : grid ? (
-        <RankPermissionsSection />
-      ) : (
-        <>
-          {can('manageTeam') && <TeamBasics teamId={team.id} />}
-          {/* An open-roster or Forever team is joined from its Home, and the
-              database refuses its invite links (#2001). */}
-          {can('editRoster') && !team.openRoster && team.game === 'retail' && <InviteLinkSection />}
-        </>
-      )}
+      {ranks ? <RanksSection /> : grid ? <RankPermissionsSection /> : <TeamBasics />}
     </section>
   );
 }
 
-function TeamBasics({ teamId }: { teamId: number }) {
+function TeamBasics() {
+  const team = useTeam();
+  const { can } = usePageCan();
+  // An open-roster or Forever team is joined from its Home, and the database
+  // refuses its invite links (#2001).
+  const invites = can('editRoster') && !team.openRoster && team.game === 'retail';
+  if (can('manageTeam')) return <TeamSettings teamId={team.id} invites={invites} />;
+  return (
+    invites && (
+      <SettingsGroups>
+        <SettingsGroup title="Links and access">
+          <InviteLinkRow />
+        </SettingsGroup>
+      </SettingsGroups>
+    )
+  );
+}
+
+function TeamSettings({ teamId, invites }: { teamId: number; invites: boolean }) {
   const team = useTeam();
   const query = useGeneralSettings(teamId);
   const features = useTeamFeatures(teamId);
   const attendanceOn = features.data?.attendance ?? true;
+  const saveWcl = useSaveWclUrl(teamId);
+  const saveViserio = useSaveViserioUrl(teamId);
   return (
     <DataState query={query} label="settings">
       {(settings) => (
-        <div className="settings-cards">
-          {features.isSuccess && <FeaturesCard teamId={teamId} saved={features.data} />}
-          <WclUrlCard teamId={teamId} settings={settings} />
-          <ViserioUrlCard teamId={teamId} settings={settings} />
-          <RosterTargetsCard teamId={teamId} settings={settings} />
+        <SettingsGroups columns>
           {/* An open roster has no trials (#2001). */}
-          {!team.openRoster && <TrialThresholdsCard teamId={teamId} settings={settings} />}
-          <AuditRulesCard teamId={teamId} settings={settings} />
-          <RsvpAnswersCard teamId={teamId} settings={settings} />
-          {attendanceOn && (
-            <>
-              <AttendanceCard teamId={teamId} settings={settings} />
-              <AttendanceSharesCard teamId={teamId} />
-            </>
+          {!team.openRoster && (
+            <SettingsGroup title="Roster">
+              <TrialThresholdsRow teamId={teamId} settings={settings} />
+            </SettingsGroup>
           )}
-        </div>
+          <SettingsGroup title="Raid nights">
+            <RsvpAnswersRow teamId={teamId} settings={settings} />
+            {attendanceOn && (
+              <>
+                {/* A team that turned Tentative off has none to place (#1932). */}
+                {!settings.rsvpOff.includes('Tentative') && <TentativeRow teamId={teamId} settings={settings} />}
+                <AttendanceSharesRow teamId={teamId} />
+              </>
+            )}
+          </SettingsGroup>
+          <GearChecksGroup teamId={teamId} settings={settings} />
+          <SettingsGroup title="Links and access">
+            <TeamLinkRow
+              title="Warcraft Logs page"
+              placeholder="https://www.warcraftlogs.com/guild/id/..."
+              saved={settings.warcraftLogsUrl}
+              save={saveWcl}
+            />
+            <TeamLinkRow
+              title="Viserio link"
+              placeholder="https://wowutils.com/..."
+              saved={settings.viserioUrl}
+              save={saveViserio}
+              problem={(url) => (isViserioUrl(url) ? null : 'Use a link that starts with https://wowutils.com/')}
+            />
+            {invites && <InviteLinkRow />}
+          </SettingsGroup>
+          {features.isSuccess && (
+            <SettingsGroup title="Parts of the site you use">
+              <FeaturesRow teamId={teamId} saved={features.data} />
+            </SettingsGroup>
+          )}
+        </SettingsGroups>
       )}
     </DataState>
   );
 }
 
-export function SeasonViewCard({
-  teamId,
-  settings,
-  options
-}: {
-  teamId: number;
-  settings: GeneralSettings;
-  options: string[];
-}) {
+// What every row says once it saves, or why it didn't.
+function useSaveMessages() {
   const { announce } = useStatus();
-  const [value, setValue] = useState(settings.seasonView ?? '');
-  const save = useSaveSeasonView(teamId);
-
-  const onSave = () =>
-    save.mutate(value || null, {
-      onSuccess: () => announce('success', value ? 'Saved!' : 'Cleared.'),
-      onError: (error) => announce('error', errorMessage(error))
-    });
-
-  return (
-    <div className="card settings-card">
-      <h2>Season View</h2>
-      <p className="text-muted">
-        The season your team is planning items and Wishlist for. Leave on Live season and the Priority tab and Wishlist
-        reflect the current raiding season automatically. This does not affect signups.
-      </p>
-      <div className="settings-row">
-        <label className="visually-hidden" htmlFor="season-view-select">
-          Season view
-        </label>
-        <select id="season-view-select" className="select" value={value} onChange={(e) => setValue(e.target.value)}>
-          <option value="">Live season (current)</option>
-          {options.map((code) => (
-            <option key={code} value={code}>
-              {code}
-            </option>
-          ))}
-        </select>
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
-  );
+  return {
+    onSuccess: () => announce('success', 'Saved!'),
+    onError: (error: Error) => announce('error', errorMessage(error))
+  };
 }
 
-function TrialThresholdsCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  const { announce } = useStatus();
+function TrialThresholdsRow({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  const messages = useSaveMessages();
   const [weeks, setWeeks] = useState(String(settings.trialWeeks));
   const [attend, setAttend] = useState(String(settings.trialAttend));
   const save = useSaveTrialThresholds(teamId);
@@ -168,23 +163,23 @@ function TrialThresholdsCard({ teamId, settings }: { teamId: number; settings: G
     const a = clampInt(Number(attend) || 75, 0, 100);
     setWeeks(String(w));
     setAttend(String(a));
-    save.mutate(
-      { weeks: w, attend: a },
-      { onSuccess: () => announce('success', 'Saved!'), onError: (error) => announce('error', errorMessage(error)) }
-    );
+    save.mutate({ weeks: w, attend: a }, messages);
   };
 
   return (
-    <div className="card settings-card">
-      <h2>Trial Promotion Thresholds</h2>
-      <p className="text-muted">A trial player appears in the promotion alert once they meet both thresholds.</p>
-      <div className="settings-row">
+    <SettingRow
+      title="Trial promotion"
+      hint="A trial shows in the promotion alert once they meet both."
+      save={{
+        changed: weeks !== String(settings.trialWeeks) || attend !== String(settings.trialAttend),
+        pending: save.isPending,
+        onSave
+      }}
+    >
+      <span className="set-pair">
         <span className="text-muted">At least</span>
-        <label className="visually-hidden" htmlFor="trial-weeks-input">
-          Weeks on roster
-        </label>
         <input
-          id="trial-weeks-input"
+          aria-label="Weeks on roster"
           type="number"
           className="input settings-number"
           min={1}
@@ -192,12 +187,11 @@ function TrialThresholdsCard({ teamId, settings }: { teamId: number; settings: G
           value={weeks}
           onChange={(e) => setWeeks(e.target.value)}
         />
-        <span className="text-muted">weeks on roster and</span>
-        <label className="visually-hidden" htmlFor="trial-attend-input">
-          Percent attendance
-        </label>
+        <span className="text-muted">weeks and</span>
+      </span>
+      <span className="set-pair">
         <input
-          id="trial-attend-input"
+          aria-label="Percent attendance"
           type="number"
           className="input settings-number"
           min={0}
@@ -206,109 +200,20 @@ function TrialThresholdsCard({ teamId, settings }: { teamId: number; settings: G
           onChange={(e) => setAttend(e.target.value)}
         />
         <span className="text-muted">% attendance</span>
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function RosterTargetsCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  const { announce } = useStatus();
-  const [tank, setTank] = useState(settings.targetTankCount == null ? '' : String(settings.targetTankCount));
-  const [heal, setHeal] = useState(settings.targetHealCount == null ? '' : String(settings.targetHealCount));
-  const save = useSaveRosterTargets(teamId);
-
-  const onSave = () => {
-    const tankParsed = tank.trim() === '' ? null : clampInt(Number(tank), 0, 20);
-    const healParsed = heal.trim() === '' ? null : clampInt(Number(heal), 0, 20);
-    save.mutate(
-      { tank: tankParsed, heal: healParsed },
-      { onSuccess: () => announce('success', 'Saved!'), onError: (error) => announce('error', errorMessage(error)) }
-    );
-  };
-
-  return (
-    <div className="card settings-card">
-      <h2>Target Roster Sizes</h2>
-      <p className="text-muted">
-        Shown to raiders signing up as Tank or Healer: once the roster meets or exceeds a target, they see a nudge to
-        consider DPS/backup instead. Leave a field blank to skip the nudge for that role.
-      </p>
-      <div className="settings-row">
-        <label className="text-muted" htmlFor="target-tank-input">
-          Tanks
-        </label>
-        <input
-          id="target-tank-input"
-          type="number"
-          className="input settings-number"
-          min={0}
-          max={20}
-          value={tank}
-          onChange={(e) => setTank(e.target.value)}
-        />
-        <label className="text-muted" htmlFor="target-heal-input">
-          Healers
-        </label>
-        <input
-          id="target-heal-input"
-          type="number"
-          className="input settings-number"
-          min={0}
-          max={20}
-          value={heal}
-          onChange={(e) => setHeal(e.target.value)}
-        />
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function WclUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  return (
-    <TeamLinkCard
-      id="wcl-url-input"
-      title="WarcraftLogs Guild URL"
-      help="This team's own WarcraftLogs guild page, shown as an icon on the team's card on Guild home. Leave blank to hide it."
-      placeholder="https://www.warcraftlogs.com/guild/id/..."
-      saved={settings.warcraftLogsUrl}
-      save={useSaveWclUrl(teamId)}
-    />
-  );
-}
-
-function ViserioUrlCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  return (
-    <TeamLinkCard
-      id="viserio-url-input"
-      title="Viserio link"
-      help="This team's page on Viserio (wowutils.com), shown as an icon on the team's card on Guild home. Leave blank to hide it."
-      placeholder="https://wowutils.com/..."
-      saved={settings.viserioUrl}
-      save={useSaveViserioUrl(teamId)}
-      problem={(url) => (isViserioUrl(url) ? null : 'Use a link that starts with https://wowutils.com/')}
-    />
+      </span>
+    </SettingRow>
   );
 }
 
 // One link a team shows on Guild home.
-function TeamLinkCard({
-  id,
+function TeamLinkRow({
   title,
-  help,
   placeholder,
   saved,
   save,
   problem
 }: {
-  id: string;
   title: string;
-  help: string;
   placeholder: string;
   saved: string;
   save: ReturnType<typeof useSaveWclUrl>;
@@ -316,6 +221,7 @@ function TeamLinkCard({
   problem?: (url: string) => string | null;
 }) {
   const { announce } = useStatus();
+  const id = useId();
   const [url, setUrl] = useState(saved);
   const trimmed = url.trim();
   const wrong = trimmed && problem ? problem(trimmed) : null;
@@ -329,134 +235,106 @@ function TeamLinkCard({
   };
 
   return (
-    <div className="card settings-card">
-      <h2>{title}</h2>
-      <p className="text-muted">{help}</p>
-      <div className="settings-row">
-        <label className="visually-hidden" htmlFor={id}>
-          {title}
-        </label>
-        <input
-          id={id}
-          type="text"
-          className="input settings-url"
-          placeholder={placeholder}
-          value={url}
-          aria-invalid={!!wrong}
-          aria-describedby={wrong ? `${id}-problem` : undefined}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending || !!wrong}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
+    <SettingRow
+      title={title}
+      hint="Shows as an icon on the team’s card on Guild home. Leave blank to hide it."
+      save={{ changed: trimmed !== saved, pending: save.isPending, disabled: !!wrong, onSave }}
+    >
+      <input
+        aria-label={title}
+        type="text"
+        className="input set-wide"
+        placeholder={placeholder}
+        value={url}
+        aria-invalid={!!wrong}
+        aria-describedby={wrong ? id : undefined}
+        onChange={(e) => setUrl(e.target.value)}
+      />
       {wrong && (
-        <p className="form-error" id={`${id}-problem`}>
+        <p className="form-error set-full" id={id}>
           {wrong}
         </p>
       )}
-    </div>
+    </SettingRow>
   );
 }
 
 // #2021: the parts of the site the team uses. One switched off leaves the
 // menu, Home and profiles, and its pages say the team doesn't use them.
-function FeaturesCard({ teamId, saved }: { teamId: number; saved: Features }) {
-  const { announce } = useStatus();
+function FeaturesRow({ teamId, saved }: { teamId: number; saved: Features }) {
+  const messages = useSaveMessages();
   const { can } = usePageCan();
   const leader = can('leadTeam');
   const [on, setOn] = useState(saved);
   const save = useSaveFeatures(teamId);
-  const unchanged = TEAM_FEATURES.every((f) => on[f.key] === saved[f.key]);
-  const onSave = () =>
-    save.mutate(on, {
-      onSuccess: () => announce('success', 'Saved!'),
-      onError: (error) => announce('error', errorMessage(error))
-    });
 
   return (
-    <div className="card settings-card">
-      <h2>Features</h2>
-      <p className="text-muted">
-        {leader
-          ? 'Untick a part of the site your team doesn’t use. It leaves the menu, Home and profiles. Nothing is deleted, so turning it back on brings it all back.'
-          : 'The parts of the site your team uses. Only the team leader can change these.'}
-      </p>
-      <fieldset className="settings-checks" disabled={!leader}>
-        <legend className="visually-hidden">Parts of the site the team uses</legend>
+    <SettingRow
+      title="Features"
+      hint={
+        leader
+          ? 'Untick what your team doesn’t use. It leaves the menu, Home and profiles. Nothing is deleted.'
+          : 'The parts of the site your team uses. Only the team leader can change these.'
+      }
+      save={
+        leader
+          ? {
+              changed: TEAM_FEATURES.some((f) => on[f.key] !== saved[f.key]),
+              pending: save.isPending,
+              onSave: () => save.mutate(on, messages)
+            }
+          : undefined
+      }
+    >
+      <div className="set-choices">
         {TEAM_FEATURES.map((f) => (
-          <label key={f.key} className="settings-check">
+          // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is f.label below; the rule can't see through a prop
+          <label key={f.key} className="set-choice">
             <input
               type="checkbox"
               checked={on[f.key]}
+              disabled={!leader}
               onChange={(e) => setOn((now) => ({ ...now, [f.key]: e.target.checked }))}
             />
             <span>
-              {f.label} <span className="text-muted">{f.hint}</span>
+              <strong>{f.label}</strong> <span className="text-muted">{f.hint}</span>
             </span>
           </label>
         ))}
-      </fieldset>
-      {leader && (
-        <div className="settings-row">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={onSave}
-            disabled={save.isPending || unchanged}
-          >
-            {save.isPending ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      )}
-    </div>
+      </div>
+    </SettingRow>
   );
 }
 
 // #1932: which RSVP answers raiders can pick on the Calendar, in the Discord
 // signup sheet and from the bot. Present (Attending on an optional night) and
 // Absent are always offered, so a raider can always say whether they are coming.
-function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  const { announce } = useStatus();
+function RsvpAnswersRow({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  const messages = useSaveMessages();
   const team = useTeam();
   const [off, setOff] = useState<string[]>(settings.rsvpOff);
   const save = useSaveRsvpOff(teamId);
-  const unchanged = TURN_OFF_ANSWERS.every((a) => off.includes(a) === settings.rsvpOff.includes(a));
 
   const toggle = (answer: string, offered: boolean) =>
     setOff((now) => (offered ? now.filter((a) => a !== answer) : [...now, answer]));
-  const onSave = () =>
-    save.mutate(
-      { off, teamKey: team.key },
-      {
-        onSuccess: () => announce('success', 'Saved!'),
-        onError: (error) => announce('error', errorMessage(error))
-      }
-    );
 
   return (
-    <div className="card settings-card">
-      <h2>RSVP answers</h2>
-      <p className="text-muted">
-        Tick the answers your raiders can pick. Present and Absent are always offered. An answer you turn off leaves the
-        Calendar, the Discord raid night post and the bot. A raider who already picked it keeps it, and is asked to
-        answer again.
-      </p>
-      <fieldset className="settings-checks">
-        <legend className="visually-hidden">Answers raiders can pick</legend>
-        {TURN_OFF_ANSWERS.map((answer) => (
-          <label key={answer} className="settings-check">
-            <input type="checkbox" checked={!off.includes(answer)} onChange={(e) => toggle(answer, e.target.checked)} />
-            {answerLabel(answer)}
-          </label>
-        ))}
-      </fieldset>
-      <div className="settings-row">
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending || unchanged}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
+    <SettingRow
+      title="RSVP answers"
+      hint="The answers raiders can pick, here and in Discord. Present and Absent are always offered. A raider who already picked one you turn off is asked to answer again."
+      save={{
+        changed: TURN_OFF_ANSWERS.some((a) => off.includes(a) !== settings.rsvpOff.includes(a)),
+        pending: save.isPending,
+        onSave: () => save.mutate({ off, teamKey: team.key }, messages)
+      }}
+    >
+      {TURN_OFF_ANSWERS.map((answer) => (
+        <label key={answer} className="set-choice">
+          <input type="checkbox" checked={!off.includes(answer)} onChange={(e) => toggle(answer, e.target.checked)} />
+          {answerLabel(answer)}
+        </label>
+      ))}
+    </SettingRow>
   );
 }
 
@@ -466,7 +344,7 @@ function RsvpAnswersCard({ teamId, settings }: { teamId: number; settings: Gener
 // Each labelled with the share it counts for today on this team (#1525).
 const TENTATIVE_STATUSES = ['Present', 'Bench', 'Late (with notice)', 'Excused', 'Late (no notice)', 'No Show'];
 
-// The marks in the order the shares card lists them (#1525).
+// The marks in the order the shares row lists them (#1525).
 const SHARE_MARKS = [
   'Present',
   'Bench',
@@ -479,107 +357,79 @@ const SHARE_MARKS = [
 
 const asPct = (share: number) => Math.round(share * 100);
 
-function AttendanceCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  const { announce } = useStatus();
-  const [value, setValue] = useState(settings.attendanceTentative ?? '');
+function TentativeRow({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  const messages = useSaveMessages();
+  const saved = settings.attendanceTentative ?? '';
+  const [value, setValue] = useState(saved);
   const save = useSaveAttendanceTentative(teamId);
   const shares = useAttendanceShares(teamId);
   const newest = shares.data?.sets[0]?.shares;
-  // A team that turned Tentative off has no Tentative RSVPs to place (#1932).
-  const tentativeOn = !settings.rsvpOff.includes('Tentative');
-
-  const onSave = () =>
-    save.mutate(value || null, {
-      onSuccess: () => announce('success', 'Saved!'),
-      onError: (error) => announce('error', errorMessage(error))
-    });
+  const title = "Said Tentative, then wasn't in the log";
 
   return (
-    <div className="card settings-card">
-      <h2>Attendance</h2>
-      <p className="text-muted">
-        When a raider says Absent or Late in the Calendar before the raid starts, attendance marks them Excused or Late
-        (with notice) on its own.{tentativeOn && ' Tentative is your call:'}
-      </p>
-      {tentativeOn && (
-        <>
-          <label className="field-label" htmlFor="attendance-tentative">
-            Said Tentative, then wasn't in the log
-          </label>
-          <div className="settings-row">
-            <select
-              id="attendance-tentative"
-              className="input"
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            >
-              <option value="">Needs a look (an officer picks)</option>
-              {TENTATIVE_STATUSES.map((status) => (
-                <option key={status} value={status}>
-                  {newest?.[status] !== undefined ? `${status} (${asPct(newest[status])}%)` : status}
-                </option>
-              ))}
-            </select>
-            <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-              {save.isPending ? 'Saving…' : 'Save'}
-            </button>
-          </div>
-        </>
-      )}
-    </div>
+    <SettingRow
+      title={title}
+      hint="Absent and Late, said before the raid starts, are marked Excused and Late (with notice) on their own. Tentative is your call."
+      save={{
+        changed: value !== saved,
+        pending: save.isPending,
+        onSave: () => save.mutate(value || null, messages)
+      }}
+    >
+      <select aria-label={title} className="select" value={value} onChange={(e) => setValue(e.target.value)}>
+        <option value="">Needs a look (an officer picks)</option>
+        {TENTATIVE_STATUSES.map((status) => (
+          <option key={status} value={status}>
+            {newest?.[status] !== undefined ? `${status} (${asPct(newest[status])}%)` : status}
+          </option>
+        ))}
+      </select>
+    </SettingRow>
   );
 }
 
 // #1525: how much each mark counts toward a raider's attendance, the team's
 // own, and what a change does to nights already raided.
-function AttendanceSharesCard({ teamId }: { teamId: number }) {
+function AttendanceSharesRow({ teamId }: { teamId: number }) {
   const shares = useAttendanceShares(teamId);
   const ref = useHashTarget<HTMLDivElement>('attendance-shares');
   return (
-    <div className="card settings-card" id="attendance-shares" ref={ref}>
-      <h2>How much each attendance mark counts</h2>
-      <p className="text-muted">
-        Each raid night counts toward a raider’s attendance as the percentage you set for its mark. The attendance
-        percentage and the priority score both use them.
-      </p>
+    <SettingRow
+      id="attendance-shares"
+      rowRef={ref}
+      title="What each mark counts"
+      hint="Used in the attendance percentage and the priority score."
+    >
       <DataState query={shares} label="how much each mark counts">
         {(data) => <AttendanceSharesForm teamId={teamId} shares={data} />}
       </DataState>
-    </div>
+    </SettingRow>
   );
 }
 
 function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: AttendanceShares }) {
-  const { announce } = useStatus();
+  const messages = useSaveMessages();
   const save = useSaveAttendanceShares(teamId);
   const newest = shares.sets[0]?.shares ?? {};
+  const saved = (mark: string) => String(asPct(newest[mark] ?? 0));
   const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries(SHARE_MARKS.map((m) => [m, String(asPct(newest[m] ?? 0))]))
+    Object.fromEntries(SHARE_MARKS.map((m) => [m, saved(m)]))
   );
   const [mode, setMode] = useState<ShareMode>(shares.mode);
   const valid = SHARE_MARKS.every((m) => /^\d{1,3}$/.test(values[m] ?? '') && Number(values[m]) <= 100);
 
   const onSave = () =>
-    save.mutate(
-      {
-        shares: Object.fromEntries(SHARE_MARKS.map((m) => [m, Number(values[m]) / 100])),
-        mode
-      },
-      {
-        onSuccess: () => announce('success', 'Saved!'),
-        onError: (error) => announce('error', errorMessage(error))
-      }
-    );
+    save.mutate({ shares: Object.fromEntries(SHARE_MARKS.map((m) => [m, Number(values[m]) / 100])), mode }, messages);
 
   return (
-    <>
+    <div className="set-choices">
       <div className="shares-grid">
         {SHARE_MARKS.map((mark) => {
           const id = `share-${mark.replace(/\W+/g, '-').toLowerCase()}`;
           return (
             <div key={mark} className="shares-row">
               <label htmlFor={id}>{mark}</label>
-              <span className="settings-row">
+              <span className="set-pair">
                 <input
                   id={id}
                   className="input settings-number"
@@ -591,7 +441,7 @@ function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: Atte
                   value={values[mark]}
                   onChange={(e) => setValues({ ...values, [mark]: e.target.value })}
                 />
-                %
+                <span className="text-muted">%</span>
               </span>
             </div>
           );
@@ -599,28 +449,34 @@ function AttendanceSharesForm({ teamId, shares }: { teamId: number; shares: Atte
       </div>
       <fieldset className="shares-mode">
         <legend className="field-label">When you change a percentage</legend>
-        <label>
-          <input type="radio" name="shares-mode" checked={mode === 'recount'} onChange={() => setMode('recount')} />{' '}
-          Recount the season: every night counts by the new percentages
+        <label className="set-choice">
+          <input type="radio" name="shares-mode" checked={mode === 'recount'} onChange={() => setMode('recount')} />
+          <span>
+            <strong>Recount the season</strong>{' '}
+            <span className="text-muted">every night counts by the new percentages</span>
+          </span>
         </label>
-        <label>
+        <label className="set-choice">
           <input
             type="radio"
             name="shares-mode"
             checked={mode === 'from_change'}
             onChange={() => setMode('from_change')}
-          />{' '}
-          From the change on: nights already raided keep the percentages they had
+          />
+          <span>
+            <strong>From the change on</strong>{' '}
+            <span className="text-muted">nights before today keep the percentages they had</span>
+          </span>
         </label>
-        <p className="text-dim">A change counts from today, today’s raid included.</p>
       </fieldset>
       {!valid && <p className="form-error">Each percentage is a whole number from 0 to 100.</p>}
-      <div className="settings-row">
-        <button type="button" className="button button-primary" onClick={onSave} disabled={!valid || save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </>
+      <SaveButton
+        changed={mode !== shares.mode || SHARE_MARKS.some((m) => values[m] !== saved(m))}
+        pending={save.isPending}
+        disabled={!valid}
+        onSave={onSave}
+      />
+    </div>
   );
 }
 
@@ -628,29 +484,31 @@ const NO_RULE: VaultRule = { raid: 0, dungeon: 0, world: 0 };
 
 // The roster audit's rules (#1638): how strict the enchant and gem check is,
 // and an optional weekly vault minimum. Everyone on the team sees the rule in
-// force on the audit's Enchants & gems tab.
-function AuditRulesCard({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
-  const { announce } = useStatus();
+// force on the audit's Enchants & gems tab. One write saves both, so each
+// row's Save sends the other's saved value.
+function GearChecksGroup({ teamId, settings }: { teamId: number; settings: GeneralSettings }) {
+  const messages = useSaveMessages();
+  const savedVault = settings.vaultRule ?? NO_RULE;
   const [check, setCheck] = useState<EnchantCheck>(settings.enchantCheck);
-  const [vault, setVault] = useState<VaultRule>(settings.vaultRule ?? NO_RULE);
+  const [vault, setVault] = useState<VaultRule>(savedVault);
   const save = useSaveAuditRules(teamId);
   const none = !vault.raid && !vault.dungeon && !vault.world;
 
-  const onSave = () =>
-    save.mutate(
-      { enchantCheck: check, vaultRule: none ? null : vault },
-      { onSuccess: () => announce('success', 'Saved!'), onError: (error) => announce('error', errorMessage(error)) }
-    );
-
   return (
-    <div className="card settings-card">
-      <h2>Roster audit</h2>
-      <fieldset className="audit-rules-fieldset">
-        <legend className="field-label">Enchant and gem check</legend>
-        <p className="text-muted">In all three, enchants and gems must be from the current expansion.</p>
-        <div className="audit-checks">
+    <SettingsGroup title="Gear checks">
+      <SettingRow
+        title="Enchant and gem check"
+        hint="Enchants and gems must be from the current expansion in all three."
+        save={{
+          changed: check !== settings.enchantCheck,
+          pending: save.isPending,
+          onSave: () => save.mutate({ enchantCheck: check, vaultRule: settings.vaultRule }, messages)
+        }}
+      >
+        <div className="set-choices">
           {ENCHANT_CHECKS.map((option) => (
-            <label key={option.id} className="audit-check">
+            // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is option.name below; the rule can't see through a prop
+            <label key={option.id} className="set-choice">
               <input
                 type="radio"
                 name="enchant-check"
@@ -658,41 +516,38 @@ function AuditRulesCard({ teamId, settings }: { teamId: number; settings: Genera
                 checked={check === option.id}
                 onChange={() => setCheck(option.id)}
               />
-              <strong>{option.name}</strong>
-              <span className="text-muted">{option.description}</span>
+              <span>
+                <strong>{option.name}</strong> <span className="text-muted">{option.description}</span>
+              </span>
             </label>
           ))}
         </div>
-      </fieldset>
-      <fieldset className="audit-rules-fieldset">
-        <legend className="field-label">Vault rule</legend>
-        <p className="text-muted">
-          The fewest Great Vault slots each raider should fill every week. The audit shows and counts it only once one
-          is set.
-        </p>
-        <div className="settings-row">
-          {VAULT_ROWS.map((row) => (
-            <label key={row.id} className="settings-row">
-              <span className="text-muted">{row.name}</span>
-              <select
-                className="select"
-                value={vault[row.id]}
-                onChange={(e) => setVault({ ...vault, [row.id]: Number(e.target.value) })}
-              >
-                <option value={0}>No minimum</option>
-                <option value={1}>1 slot</option>
-                <option value={2}>2 slots</option>
-                <option value={3}>3 slots</option>
-              </select>
-            </label>
-          ))}
-        </div>
-      </fieldset>
-      <div className="settings-row">
-        <button type="button" className="button button-primary" onClick={onSave} disabled={save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </div>
+      </SettingRow>
+      <SettingRow
+        title="Vault rule"
+        hint="The fewest Great Vault slots each raider should fill a week. Counted only once one is set."
+        save={{
+          changed: VAULT_ROWS.some((row) => vault[row.id] !== savedVault[row.id]),
+          pending: save.isPending,
+          onSave: () => save.mutate({ enchantCheck: settings.enchantCheck, vaultRule: none ? null : vault }, messages)
+        }}
+      >
+        {VAULT_ROWS.map((row) => (
+          <label key={row.id} className="set-pair">
+            <span className="text-muted">{row.name}</span>
+            <select
+              className="select"
+              value={vault[row.id]}
+              onChange={(e) => setVault({ ...vault, [row.id]: Number(e.target.value) })}
+            >
+              <option value={0}>No minimum</option>
+              <option value={1}>1 slot</option>
+              <option value={2}>2 slots</option>
+              <option value={3}>3 slots</option>
+            </select>
+          </label>
+        ))}
+      </SettingRow>
+    </SettingsGroup>
   );
 }

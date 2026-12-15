@@ -113,13 +113,13 @@ describe('joining an open roster', () => {
 describe('a team with attendance and loot switched off (#2001, #2021)', () => {
   it('leaves the invite link, trial and attendance settings out of General settings', async () => {
     renderApp('/g/wga/t/forever/officer/settings', handlers(CHARACTERS, true));
-    await screen.findByRole('heading', { name: 'Target Roster Sizes' });
-    expect(screen.getByRole('heading', { name: 'RSVP answers' })).toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'RSVP answers' });
     for (const name of [
       'Invite link',
-      'Trial Promotion Thresholds',
-      'Attendance',
-      'How much each attendance mark counts'
+      'Roster',
+      'Trial promotion',
+      "Said Tentative, then wasn't in the log",
+      'What each mark counts'
     ]) {
       expect(screen.queryByRole('heading', { name })).not.toBeInTheDocument();
     }

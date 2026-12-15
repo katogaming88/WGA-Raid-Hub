@@ -50,8 +50,6 @@ export type GeneralSettings = {
   seasonView: string | null;
   trialWeeks: number;
   trialAttend: number;
-  targetTankCount: number | null;
-  targetHealCount: number | null;
   warcraftLogsUrl: string;
   viserioUrl: string;
   enchantCheck: EnchantCheck;
@@ -69,7 +67,7 @@ export function useGeneralSettings(teamId: number) {
     const result = await client
       .from('team_settings')
       .select(
-        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, viserioUrl:config->>viserioUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
+        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, viserioUrl:config->>viserioUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
       )
       .eq('team_id', teamId)
       .maybeSingle();
@@ -84,8 +82,6 @@ export function useGeneralSettings(teamId: number) {
         seasonView: row.seasonView ?? null,
         trialWeeks: row.trialWeeks ?? 4,
         trialAttend: row.trialAttend ?? 75,
-        targetTankCount: row.targetTankCount ?? null,
-        targetHealCount: row.targetHealCount ?? null,
         warcraftLogsUrl: row.warcraftLogsUrl ?? '',
         viserioUrl: row.viserioUrl ?? '',
         enchantCheck: asEnchantCheck(row.enchantCheck),
@@ -135,23 +131,6 @@ export function useSaveTrialThresholds(teamId: number) {
       return { data: null, error: null };
     },
     { key: ['save-trial-thresholds', teamId], refreshes: [generalKey(teamId)] }
-  );
-}
-
-export function useSaveRosterTargets(teamId: number) {
-  return useSupabaseMutation<null, { tank: number | null; heal: number | null }>(
-    async (client, { tank, heal }) => {
-      const result = await setTeamSetting(client, teamId, { targetTankCount: tank, targetHealCount: heal }, true);
-      if (result.error) return { data: null, error: result.error };
-      await writeAuditLog(
-        client,
-        teamId,
-        'Roster Targets Set',
-        `${tank == null ? '-' : tank} tank / ${heal == null ? '-' : heal} heal`
-      );
-      return { data: null, error: null };
-    },
-    { key: ['save-roster-targets', teamId], refreshes: [generalKey(teamId), ['role-targets', teamId]] }
   );
 }
 

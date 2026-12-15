@@ -210,7 +210,7 @@ describe('Recruiting settings, in use', () => {
     const { context, page } = await openApp(browser, server.port, STATE);
     try {
       const form = page.locator('.rec-form');
-      const open = () => page.locator('.rec-heading button[aria-expanded="true"]').count();
+      const open = () => page.locator('.rec-list button[aria-expanded="true"]').count();
       await expect(open()).resolves.toBe(1);
       const before = await page.locator('.rec-savebar').boundingBox();
       await form.getByRole('button', { name: /^How you raid/ }).click();

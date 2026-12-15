@@ -17,6 +17,7 @@ import {
 } from '../sims/simSettings';
 import { useSaveSimSettings, useSimSettings } from '../sims/useSims';
 import { LootSettingsTabs } from './LootSettingsPage';
+import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 // Settings > Loot > Sims (#1888 part 1; mockup decided with Kat 2026-10-18,
@@ -97,361 +98,362 @@ function SimsForm({ teamId, saved, canEdit }: { teamId: number; saved: SimSettin
 
   return (
     <form
-      className="settings-cards"
       onSubmit={(e) => {
         e.preventDefault();
         if (canEdit && dirty && !problems.length) onSave();
       }}
     >
       {!canEdit && <p className="text-muted">Only the team leader can change these.</p>}
-      <fieldset className="card settings-card sims-settings" disabled={!canEdit}>
-        <legend className="sims-legend">
-          <h2>General</h2>
-        </legend>
-        <p className="text-muted">
-          DPS and tanks add Raidbots droptimizers; healers add QE Live upgrade reports, which have none of these
-          choices, so only the difficulties and the level apply to them.
-        </p>
-        <fieldset className="sims-group">
-          <legend className="field-label">Difficulties that need a sim</legend>
-          <div className="settings-row">
-            {NEEDED.map((d) => (
-              <label key={d} className="settings-row">
-                <input
-                  type="checkbox"
-                  checked={s.difficulties.includes(d)}
-                  onChange={(e) =>
-                    set({
-                      difficulties: e.target.checked
-                        ? NEEDED.filter((x) => x === d || s.difficulties.includes(x))
-                        : s.difficulties.filter((x) => x !== d)
-                    })
-                  }
-                />
-                {NAMES[d]}
-              </label>
-            ))}
-          </div>
-          <p className="text-muted sims-hint">Missing sims lists who has none at these.</p>
-        </fieldset>
-        <fieldset className="sims-group">
-          <legend className="field-label">Items simmed at</legend>
-          {NEEDED.filter((d) => s.difficulties.includes(d)).map((d) => (
-            <label key={d} className="settings-row">
-              <span className="sims-row-label">{NAMES[d]}</span>
-              <select
-                className="select"
-                value={s.upgrade[d]}
-                onChange={(e) => set({ upgrade: { ...s.upgrade, [d]: e.target.value as UpgradeMode } })}
-              >
-                <option value="max">Fully upgraded</option>
-                <option value="drop">As it drops</option>
-              </select>
-            </label>
-          ))}
-          <p className="text-muted sims-hint">
-            Everyone sims at the same level so gains compare. QE Live shows this level; a Raidbots sim at another is
-            turned away.
-          </p>
-        </fieldset>
-        <fieldset className="sims-group">
-          <legend className="field-label">Equipped gear</legend>
-          <div className="settings-row">
-            {(
-              [
-                ['asIs', 'As it is'],
-                ['upgraded', 'Fully upgraded']
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="settings-row">
-                <input
-                  type="radio"
-                  name={`${id}-equipped`}
-                  checked={s.equipped === value}
-                  onChange={() => set({ equipped: value })}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          <p className="text-muted sims-hint">
-            How the raider’s own gear is simmed, the item each drop is compared against.
-          </p>
-        </fieldset>
-        <fieldset className="sims-group">
-          <legend className="field-label">Show gains as</legend>
-          <div className="settings-row">
-            {(
-              [
-                ['percent', 'Percent'],
-                ['raw', 'Raw numbers']
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="settings-row">
-                <input
-                  type="radio"
-                  name={`${id}-mode`}
-                  checked={s.gainMode === value}
-                  onChange={() => set({ gainMode: value })}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          <p className="text-muted sims-hint">
-            {s.gainMode === 'percent' ? 'For example +4.10%.' : 'For example +2,950 DPS.'} Healers always show a
-            percent, since QE Live only gives one. The Priority page sorts by the percent either way.
-          </p>
-        </fieldset>
-      </fieldset>
-
-      <fieldset className="card settings-card sims-settings" disabled={!canEdit}>
-        <legend className="sims-legend">
-          <h2>Setups</h2>
-        </legend>
-        <p className="text-muted">
-          A raider adds one Raidbots sim per setup. The gain officers see is the average by weight, and a setup a raider
-          hasn’t added counts as no gain. A QE Live sim counts as every setup. A sim that matches none of these is
-          turned away, and one added before a setup changed stops counting.
-        </p>
-        <div className="sims-table-wrap">
-          <table className="settings-roster-table sims-setups">
-            <thead>
-              <tr>
-                <th scope="col">Name</th>
-                <th scope="col">Fight</th>
-                <th scope="col">Targets</th>
-                <th scope="col">Minutes</th>
-                <th scope="col">Weight</th>
-                <th scope="col">
-                  <span className="visually-hidden">Remove</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {s.setups.map((x, i) => (
-                <tr key={x.id}>
-                  <td>
+      <SettingsGroups>
+        <fieldset className="set-bare" disabled={!canEdit}>
+          <SettingsGroup title="General">
+            <p className="text-muted set-note">
+              DPS and tanks add Raidbots droptimizers; healers add QE Live upgrade reports, which have none of these
+              choices, so only the difficulties and the level apply to them.
+            </p>
+            <SettingRow title="Difficulties that need a sim" hint="Missing sims lists who has none at these.">
+              <div className="settings-row">
+                {NEEDED.map((d) => (
+                  <label key={d} className="set-choice">
                     <input
-                      className="input"
-                      aria-label={`Setup ${i + 1} name`}
-                      value={x.name}
-                      maxLength={40}
-                      onChange={(e) => setSetup(i, { name: e.target.value })}
+                      type="checkbox"
+                      checked={s.difficulties.includes(d)}
+                      onChange={(e) =>
+                        set({
+                          difficulties: e.target.checked
+                            ? NEEDED.filter((x) => x === d || s.difficulties.includes(x))
+                            : s.difficulties.filter((x) => x !== d)
+                        })
+                      }
                     />
-                  </td>
-                  <td>
-                    <select
-                      className="select"
-                      aria-label={`${x.name || `Setup ${i + 1}`} fight`}
-                      value={x.fightStyle}
-                      onChange={(e) => setSetup(i, { fightStyle: e.target.value })}
-                    >
-                      {Object.entries(FIGHT_STYLES).map(([value, label]) => (
-                        <option key={value} value={value}>
-                          {label}
-                        </option>
-                      ))}
-                    </select>
-                  </td>
-                  <td>
-                    <input
-                      className="input settings-number"
-                      type="number"
-                      min={1}
-                      max={100}
-                      aria-label={`${x.name || `Setup ${i + 1}`} targets`}
-                      value={x.targets}
-                      onChange={(e) => setSetup(i, { targets: Number(e.target.value) })}
-                    />
-                  </td>
-                  <td>
-                    <input
-                      className="input settings-number"
-                      type="number"
-                      min={1}
-                      max={60}
-                      aria-label={`${x.name || `Setup ${i + 1}`} minutes`}
-                      value={x.minutes}
-                      onChange={(e) => setSetup(i, { minutes: Number(e.target.value) })}
-                    />
-                  </td>
-                  <td>
-                    <span className="settings-row">
-                      <input
-                        className="input settings-number"
-                        type="number"
-                        min={0}
-                        aria-label={`${x.name || `Setup ${i + 1}`} weight`}
-                        value={x.weight}
-                        onChange={(e) => setSetup(i, { weight: Number(e.target.value) })}
-                      />
-                      {s.setups.length > 1 && <span className="text-muted">{share(s.setups, x)}%</span>}
-                    </span>
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="button"
-                      aria-label={`Remove ${x.name || `setup ${i + 1}`}`}
-                      disabled={s.setups.length <= 1}
-                      onClick={() => set({ setups: s.setups.filter((_, j) => j !== i) })}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
+                    {NAMES[d]}
+                  </label>
+                ))}
+              </div>
+            </SettingRow>
+            <SettingRow
+              title="Items simmed at"
+              hint="Everyone sims at the same level so gains compare. QE Live shows this level; a Raidbots sim at another is turned away."
+            >
+              {NEEDED.filter((d) => s.difficulties.includes(d)).map((d) => (
+                <label key={d} className="set-pair">
+                  <span className="text-muted">{NAMES[d]}</span>
+                  <select
+                    className="select"
+                    value={s.upgrade[d]}
+                    onChange={(e) => set({ upgrade: { ...s.upgrade, [d]: e.target.value as UpgradeMode } })}
+                  >
+                    <option value="max">Fully upgraded</option>
+                    <option value="drop">As it drops</option>
+                  </select>
+                </label>
               ))}
-            </tbody>
-          </table>
-        </div>
-        <div className="settings-row">
-          <button
-            type="button"
-            className="button"
-            disabled={s.setups.length >= MAX_SETUPS}
-            onClick={() =>
-              set({
-                setups: [
-                  ...s.setups,
-                  { id: nextId(), name: '', fightStyle: 'Patchwerk', targets: 3, minutes: 5, weight: 1 }
-                ]
-              })
-            }
-          >
-            Add a setup
-          </button>
-        </div>
-        <p className="text-muted sims-hint">
-          {s.setups.map((x) => `${x.name || 'New setup'}: ${describeSetup(x)}`).join('. ')}.
-        </p>
-      </fieldset>
+            </SettingRow>
+            <SettingRow
+              title="Equipped gear"
+              hint="How the raider’s own gear is simmed, the item each drop is compared against."
+            >
+              <div className="settings-row">
+                {(
+                  [
+                    ['asIs', 'As it is'],
+                    ['upgraded', 'Fully upgraded']
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="set-choice">
+                    <input
+                      type="radio"
+                      name={`${id}-equipped`}
+                      checked={s.equipped === value}
+                      onChange={() => set({ equipped: value })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </SettingRow>
+            <SettingRow
+              title="Show gains as"
+              hint={
+                <>
+                  {s.gainMode === 'percent' ? 'For example +4.10%.' : 'For example +2,950 DPS.'} Healers always show a
+                  percent, since QE Live only gives one. The Priority page sorts by the percent either way.
+                </>
+              }
+            >
+              <div className="settings-row">
+                {(
+                  [
+                    ['percent', 'Percent'],
+                    ['raw', 'Raw numbers']
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="set-choice">
+                    <input
+                      type="radio"
+                      name={`${id}-mode`}
+                      checked={s.gainMode === value}
+                      onChange={() => set({ gainMode: value })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+            </SettingRow>
+          </SettingsGroup>
 
-      <fieldset className="card settings-card sims-settings" disabled={!canEdit}>
-        <legend className="sims-legend">
-          <h2>Every sim must</h2>
-        </legend>
-        <p className="text-muted">
-          Checked when a raider adds a Raidbots sim; one that fails is turned away with the reason. QE Live reports
-          don’t say, so they always pass.
-        </p>
-        {CHECKS.map((c) => (
-          <label key={c.key} className="sims-check">
-            <input
-              type="checkbox"
-              checked={s.checks[c.key]}
-              onChange={(e) => set({ checks: { ...s.checks, [c.key]: e.target.checked } })}
-            />
-            <strong>{c.label}</strong>
-            <span className="text-muted">{c.hint}</span>
-          </label>
-        ))}
-      </fieldset>
-
-      <fieldset className="card settings-card sims-settings" disabled={!canEdit}>
-        <legend className="sims-legend">
-          <h2>Out of date</h2>
-        </legend>
-        <fieldset className="sims-group sims-group-first">
-          <legend className="field-label">A sim goes out of date</legend>
-          <div className="settings-row">
-            {(
-              [
-                ['days', 'After a number of days'],
-                ['weekday', 'On a set day each week']
-              ] as const
-            ).map(([value, label]) => (
-              <label key={value} className="settings-row">
-                <input
-                  type="radio"
-                  name={`${id}-stale`}
-                  checked={s.staleMode === value}
-                  onChange={() => set({ staleMode: value })}
-                />
-                {label}
-              </label>
-            ))}
-          </div>
-          {s.staleMode === 'days' ? (
-            <div className="settings-row">
-              <label htmlFor={`${id}-days`}>A sim goes out of date after</label>
-              <input
-                id={`${id}-days`}
-                className="input settings-number"
-                type="number"
-                min={1}
-                max={365}
-                value={s.staleDays}
-                aria-describedby={`${id}-days-unit`}
-                onChange={(e) => set({ staleDays: Number(e.target.value) })}
-              />
-              <span id={`${id}-days-unit`}>days</span>
+          <SettingsGroup title="Setups">
+            <p className="text-muted set-note">
+              A raider adds one Raidbots sim per setup. The gain officers see is the average by weight, and a setup a
+              raider hasn’t added counts as no gain. A QE Live sim counts as every setup. A sim that matches none of
+              these is turned away, and one added before a setup changed stops counting.
+            </p>
+            <div className="sims-table-wrap">
+              <table className="settings-roster-table sims-setups">
+                <thead>
+                  <tr>
+                    <th scope="col">Name</th>
+                    <th scope="col">Fight</th>
+                    <th scope="col">Targets</th>
+                    <th scope="col">Minutes</th>
+                    <th scope="col">Weight</th>
+                    <th scope="col">
+                      <span className="visually-hidden">Remove</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {s.setups.map((x, i) => (
+                    <tr key={x.id}>
+                      <td>
+                        <input
+                          className="input"
+                          aria-label={`Setup ${i + 1} name`}
+                          value={x.name}
+                          maxLength={40}
+                          onChange={(e) => setSetup(i, { name: e.target.value })}
+                        />
+                      </td>
+                      <td>
+                        <select
+                          className="select"
+                          aria-label={`${x.name || `Setup ${i + 1}`} fight`}
+                          value={x.fightStyle}
+                          onChange={(e) => setSetup(i, { fightStyle: e.target.value })}
+                        >
+                          {Object.entries(FIGHT_STYLES).map(([value, label]) => (
+                            <option key={value} value={value}>
+                              {label}
+                            </option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input
+                          className="input settings-number"
+                          type="number"
+                          min={1}
+                          max={100}
+                          aria-label={`${x.name || `Setup ${i + 1}`} targets`}
+                          value={x.targets}
+                          onChange={(e) => setSetup(i, { targets: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td>
+                        <input
+                          className="input settings-number"
+                          type="number"
+                          min={1}
+                          max={60}
+                          aria-label={`${x.name || `Setup ${i + 1}`} minutes`}
+                          value={x.minutes}
+                          onChange={(e) => setSetup(i, { minutes: Number(e.target.value) })}
+                        />
+                      </td>
+                      <td>
+                        <span className="settings-row">
+                          <input
+                            className="input settings-number"
+                            type="number"
+                            min={0}
+                            aria-label={`${x.name || `Setup ${i + 1}`} weight`}
+                            value={x.weight}
+                            onChange={(e) => setSetup(i, { weight: Number(e.target.value) })}
+                          />
+                          {s.setups.length > 1 && <span className="text-muted">{share(s.setups, x)}%</span>}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="button"
+                          aria-label={`Remove ${x.name || `setup ${i + 1}`}`}
+                          disabled={s.setups.length <= 1}
+                          onClick={() => set({ setups: s.setups.filter((_, j) => j !== i) })}
+                        >
+                          Remove
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          ) : (
-            <label className="settings-row">
-              <span className="sims-row-label">Every week on</span>
-              <select
-                className="select"
-                value={s.staleWeekday}
-                onChange={(e) => set({ staleWeekday: Number(e.target.value) })}
+            <div className="set-note">
+              <button
+                type="button"
+                className="button"
+                disabled={s.setups.length >= MAX_SETUPS}
+                onClick={() =>
+                  set({
+                    setups: [
+                      ...s.setups,
+                      { id: nextId(), name: '', fightStyle: 'Patchwerk', targets: 3, minutes: 5, weight: 1 }
+                    ]
+                  })
+                }
               >
-                {WEEKDAYS.map((name, day) => (
-                  <option key={name} value={day}>
-                    {name}
+                Add a setup
+              </button>
+            </div>
+            <p className="text-muted set-note">
+              {s.setups.map((x) => `${x.name || 'New setup'}: ${describeSetup(x)}`).join('. ')}.
+            </p>
+          </SettingsGroup>
+
+          <SettingsGroup title="Every sim must">
+            <p className="text-muted set-note">
+              Checked when a raider adds a Raidbots sim; one that fails is turned away with the reason. QE Live reports
+              don’t say, so they always pass.
+            </p>
+            <div className="set-form">
+              {CHECKS.map((c) => (
+                // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is c.label below; the rule can't see through a prop
+                <label key={c.key} className="set-choice">
+                  <input
+                    type="checkbox"
+                    checked={s.checks[c.key]}
+                    onChange={(e) => set({ checks: { ...s.checks, [c.key]: e.target.checked } })}
+                  />
+                  <span>
+                    <strong>{c.label}</strong> <span className="text-muted">{c.hint}</span>
+                  </span>
+                </label>
+              ))}
+            </div>
+          </SettingsGroup>
+
+          <SettingsGroup title="Out of date">
+            <SettingRow
+              title="A sim goes out of date"
+              hint={
+                <>
+                  {s.staleMode === 'days'
+                    ? `A sim added on a Tuesday is out of date ${WEEKDAYS[(2 + s.staleDays) % 7]}${s.staleDays >= 7 ? `, ${Math.floor(s.staleDays / 7)} week${s.staleDays >= 14 ? 's' : ''} later` : ''}.`
+                    : `Every sim added before then goes out of date each ${WEEKDAYS[s.staleWeekday]} at the weekly reset’s time (10 AM Eastern, 11 AM in summer).`}
+                </>
+              }
+            >
+              <div className="settings-row">
+                {(
+                  [
+                    ['days', 'After a number of days'],
+                    ['weekday', 'On a set day each week']
+                  ] as const
+                ).map(([value, label]) => (
+                  <label key={value} className="set-choice">
+                    <input
+                      type="radio"
+                      name={`${id}-stale`}
+                      checked={s.staleMode === value}
+                      onChange={() => set({ staleMode: value })}
+                    />
+                    {label}
+                  </label>
+                ))}
+              </div>
+              {s.staleMode === 'days' ? (
+                <div className="settings-row">
+                  <label htmlFor={`${id}-days`}>A sim goes out of date after</label>
+                  <input
+                    id={`${id}-days`}
+                    className="input settings-number"
+                    type="number"
+                    min={1}
+                    max={365}
+                    value={s.staleDays}
+                    aria-describedby={`${id}-days-unit`}
+                    onChange={(e) => set({ staleDays: Number(e.target.value) })}
+                  />
+                  <span id={`${id}-days-unit`}>days</span>
+                </div>
+              ) : (
+                <label className="settings-row">
+                  <span className="text-muted">Every week on</span>
+                  <select
+                    className="select"
+                    value={s.staleWeekday}
+                    onChange={(e) => set({ staleWeekday: Number(e.target.value) })}
+                  >
+                    {WEEKDAYS.map((name, day) => (
+                      <option key={name} value={day}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              )}
+            </SettingRow>
+            <SettingRow
+              title="Or when gear goes up"
+              hint="The raider’s average equipped item level, from the daily gear read, against when the sim was added."
+            >
+              <select
+                aria-label="Or when gear goes up"
+                className="select"
+                value={s.gearRise ?? 'never'}
+                onChange={(e) => set({ gearRise: e.target.value === 'never' ? null : Number(e.target.value) })}
+              >
+                {GEAR_RISES.map((n) => (
+                  <option key={n} value={n}>
+                    {n}+ item levels
                   </option>
                 ))}
+                <option value="never">Never</option>
               </select>
-            </label>
-          )}
-          <p className="text-muted sims-hint">
-            {s.staleMode === 'days'
-              ? `A sim added on a Tuesday is out of date ${WEEKDAYS[(2 + s.staleDays) % 7]}${s.staleDays >= 7 ? `, ${Math.floor(s.staleDays / 7)} week${s.staleDays >= 14 ? 's' : ''} later` : ''}.`
-              : `Every sim added before then goes out of date each ${WEEKDAYS[s.staleWeekday]} at the weekly reset’s time (10 AM Eastern, 11 AM in summer).`}
-          </p>
+            </SettingRow>
+            <SettingRow
+              title="Then"
+              hint={
+                <>
+                  {s.staleThen === 'grey'
+                    ? 'An out-of-date sim stays on the page, greyed, and counts as no sim.'
+                    : 'An out-of-date sim’s gains disappear and it counts as no sim. The raider still sees it on their profile, marked not counted, until they add a new one.'}
+                </>
+              }
+            >
+              <select
+                aria-label="Then"
+                className="select"
+                value={s.staleThen}
+                onChange={(e) => set({ staleThen: e.target.value === 'hide' ? 'hide' : 'grey' })}
+              >
+                <option value="grey">Grey it out</option>
+                <option value="hide">Hide it</option>
+              </select>
+            </SettingRow>
+            <SettingRow
+              title="One per difficulty"
+              hint="Off: an up-to-date sim at any one of the difficulties above is enough for Missing sims."
+            >
+              <label className="set-choice">
+                <input type="checkbox" checked={s.needEach} onChange={(e) => set({ needEach: e.target.checked })} />
+                Need one per difficulty
+              </label>
+            </SettingRow>
+          </SettingsGroup>
         </fieldset>
-        <label className="settings-row">
-          <span className="sims-row-label">Or when gear goes up</span>
-          <select
-            className="select"
-            value={s.gearRise ?? 'never'}
-            onChange={(e) => set({ gearRise: e.target.value === 'never' ? null : Number(e.target.value) })}
-          >
-            {GEAR_RISES.map((n) => (
-              <option key={n} value={n}>
-                {n}+ item levels
-              </option>
-            ))}
-            <option value="never">Never</option>
-          </select>
-        </label>
-        <p className="text-muted sims-hint">
-          The raider’s average equipped item level, from the daily gear read, against when the sim was added.
-        </p>
-        <label className="settings-row">
-          <span className="sims-row-label">Then</span>
-          <select
-            className="select"
-            value={s.staleThen}
-            onChange={(e) => set({ staleThen: e.target.value === 'hide' ? 'hide' : 'grey' })}
-          >
-            <option value="grey">Grey it out</option>
-            <option value="hide">Hide it</option>
-          </select>
-        </label>
-        <p className="text-muted sims-hint">
-          {s.staleThen === 'grey'
-            ? 'An out-of-date sim stays on the page, greyed, and counts as no sim.'
-            : 'An out-of-date sim’s gains disappear and it counts as no sim. The raider still sees it on their profile, marked not counted, until they add a new one.'}
-        </p>
-        <label className="sims-check">
-          <input type="checkbox" checked={s.needEach} onChange={(e) => set({ needEach: e.target.checked })} />
-          <strong>Need one per difficulty</strong>
-          <span className="text-muted">
-            Off: an up-to-date sim at any one of the difficulties above is enough for Missing sims.
-          </span>
-        </label>
-      </fieldset>
-
+      </SettingsGroups>
       {canEdit && (
         <div className="sims-save" role="group" aria-label="Save sim settings">
           <div className="settings-row">

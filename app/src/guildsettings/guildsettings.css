@@ -110,12 +110,12 @@
   margin-top: var(--space-4);
 }
 
-/* The rank permissions grid (#1652). Fits a phone without sideways scrolling:
-   the label column takes what the four rank columns leave. */
+/* The rank permissions grid (#1652, #1769): a strip per group of switches, the
+   switches beside their names. Fits a phone without sideways scrolling: the
+   label column takes what the rank columns leave. */
 .rank-grid {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
 }
 
 .rank-grid th,
@@ -124,32 +124,49 @@
 }
 
 .rank-grid thead th {
+  width: 480px;
+  padding: var(--space-2) var(--space-3);
   text-align: left;
   color: var(--text-muted);
-  font-weight: 500;
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
-}
-
-.rank-grid thead .rank-grid-col {
-  width: 96px;
-  padding-right: 0;
-  text-align: center;
-}
-
-.rank-grid-group {
-  padding: var(--space-3) 0 var(--space-1);
-  text-align: left;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
+.rank-grid thead .rank-grid-col {
+  width: 112px;
+  padding-inline: 0;
+  text-align: center;
+}
+
+/* Owner, last, takes the width that is left. */
+.rank-grid thead .rank-grid-col:last-child,
+.rank-grid-cell:last-child {
+  width: auto;
+  padding-left: var(--space-4);
+  text-align: left;
+}
+
+.rank-grid-group {
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  text-align: left;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
 .rank-grid-row {
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  padding: var(--space-1) var(--space-3);
   text-align: left;
   font-weight: 400;
 }
 
+.rank-grid tr:has(.rank-grid-check):hover {
+  background: var(--hover);
+}
+
 .rank-grid-hint {
   display: block;
+  font-size: var(--text-sm);
 }
 
 .rank-grid-cell {
@@ -181,8 +198,23 @@
 }
 
 @media (max-width: 600px) {
-  .rank-grid thead .rank-grid-col {
-    width: 52px;
+  .rank-grid thead th {
+    width: auto;
+    padding-left: var(--space-2);
+  }
+
+  .rank-grid thead .rank-grid-col,
+  .rank-grid thead .rank-grid-col:last-child,
+  .rank-grid-cell:last-child {
+    width: 56px;
+    padding-inline: 0;
+    text-align: center;
+    font-size: var(--text-xs);
+  }
+
+  .rank-grid-row,
+  .rank-grid-group {
+    padding-inline: var(--space-2);
   }
 }
 

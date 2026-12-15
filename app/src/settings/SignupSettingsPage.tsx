@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useHashTarget } from '../lib/useHashTarget';
@@ -17,31 +17,31 @@ import {
   type SignupSeason
 } from './signups';
 import { useCloseSignups, useOpenSignups, usePromotionPreview, useSignupSettings } from './useSignupSettings';
+import { SettingRow, SettingsGroup } from './SettingRows';
 import './settings.css';
 
 // Settings > Signups (#1342): the team leader opens signups for a season and
 // closes them, which puts everyone who signed up on the roster (#1467).
 // Officers see the page read-only; open and close are the team leader's, as
 // set_team_season() and promote_season_signups() check.
-// A card on Settings > Season since #1735.
+// A group on Settings > Season since #1735.
 export function SignupsSection() {
   const team = useTeam();
   const query = useSignupSettings(team.id);
   const { can } = usePageCan();
   const canEdit = can('leadTeam');
-  const ref = useHashTarget<HTMLDivElement>('signups');
+  const ref = useHashTarget<HTMLElement>('signups');
 
   return (
-    <div id="signups" ref={ref}>
+    <SettingsGroup title="Signups" id="signups" groupRef={ref}>
       <DataState query={query} label="signup settings">
-        {(seasons) => <SignupsCard teamId={team.id} seasons={seasons} canEdit={canEdit} />}
+        {(seasons) => <SignupsRow teamId={team.id} seasons={seasons} canEdit={canEdit} />}
       </DataState>
-    </div>
+    </SettingsGroup>
   );
 }
 
-function SignupsCard({ teamId, seasons, canEdit }: { teamId: number; seasons: SignupSeason[]; canEdit: boolean }) {
-  const id = useId();
+function SignupsRow({ teamId, seasons, canEdit }: { teamId: number; seasons: SignupSeason[]; canEdit: boolean }) {
   const [code, setCode] = useState(() => defaultSeason(seasons)?.code ?? '');
   const [closing, setClosing] = useState(false);
   const open = useOpenSignups(teamId);
@@ -49,14 +49,7 @@ function SignupsCard({ teamId, seasons, canEdit }: { teamId: number; seasons: Si
   const season = seasons.find((s) => s.code === code) ?? defaultSeason(seasons);
   const today = easternToday();
 
-  if (!season) {
-    return (
-      <div className="card settings-card">
-        <h2>Signups</h2>
-        <p className="text-muted">No coming season is on file yet.</p>
-      </div>
-    );
-  }
+  if (!season) return <p className="text-muted set-note">No coming season is on file yet.</p>;
 
   const onOpen = () =>
     open.mutate(
@@ -68,56 +61,45 @@ function SignupsCard({ teamId, seasons, canEdit }: { teamId: number; seasons: Si
     );
 
   return (
-    <div className="card settings-card signup-settings-card">
-      <h2>Signups</h2>
-      <p className="text-muted">
-        Raiders sign up for a season on the Sign up page, and everyone who has signed up shows on the{' '}
-        <Link to="../../../roster" relative="path">
-          Roster’s Projected Roster
-        </Link>
-        . Closing signups puts them on the roster.
-      </p>
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-season`}>
-          Season
-        </label>
-        {/* The state sits beside the dropdown, centred on it, not on the
-            label above. */}
-        <div className="signup-settings-row">
-          <select id={`${id}-season`} className="input" value={season.code} onChange={(e) => setCode(e.target.value)}>
-            {seasons.map((s) => (
-              <option key={s.code} value={s.code}>
-                {s.name}
-              </option>
-            ))}
-          </select>
-          <span className={`signup-state ${season.open ? 'signup-state-open' : ''}`}>
-            {season.open ? 'Open' : 'Closed'}
-          </span>
-        </div>
-      </div>
-      <p className="text-muted">
-        {season.startsAt === null
-          ? `${season.name} starts on a date Blizzard has not announced yet.`
-          : hasStarted(season, today)
-            ? `${season.name} started ${isoDateLong(season.startsAt)}.`
-            : `${season.name} starts ${isoDateLong(season.startsAt)}.`}
-      </p>
-      {!canEdit ? (
-        <p className="text-muted">Only the team leader can open or close signups.</p>
-      ) : season.open ? (
+    <SettingRow
+      title="Signups for"
+      hint={
+        <>
+          Everyone who signs up shows on the{' '}
+          <Link to="../../../roster" relative="path">
+            Projected Roster
+          </Link>
+          . Closing signups puts them on the roster.
+        </>
+      }
+    >
+      <select aria-label="Season" className="select" value={season.code} onChange={(e) => setCode(e.target.value)}>
+        {seasons.map((s) => (
+          <option key={s.code} value={s.code}>
+            {s.name}
+          </option>
+        ))}
+      </select>
+      <strong className={season.open ? 'set-on' : 'text-muted'}>{season.open ? 'Open' : 'Closed'}</strong>
+      {!canEdit || (!season.open && hasStarted(season, today)) ? null : season.open ? (
         <button type="button" className="button button-primary" onClick={() => setClosing(true)}>
           Close signups…
         </button>
-      ) : hasStarted(season, today) ? (
-        <p className="text-muted">This season has started, so it takes no new signups.</p>
       ) : (
         <button type="button" className="button button-primary" disabled={open.isPending} onClick={onOpen}>
           {open.isPending ? 'Opening…' : 'Open signups'}
         </button>
       )}
+      <p className="text-muted set-full">
+        {season.startsAt === null
+          ? `${season.name} starts on a date Blizzard has not announced yet.`
+          : hasStarted(season, today)
+            ? `${season.name} started ${isoDateLong(season.startsAt)}${season.open ? '' : ', so it takes no new signups'}.`
+            : `${season.name} starts ${isoDateLong(season.startsAt)}.`}
+        {!canEdit && ' Only the team leader can open or close signups.'}
+      </p>
       {closing && <CloseSignupsDialog teamId={teamId} season={season} onClose={() => setClosing(false)} />}
-    </div>
+    </SettingRow>
   );
 }
 

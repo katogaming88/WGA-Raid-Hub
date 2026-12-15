@@ -16,6 +16,7 @@ import {
   type ResponseList,
   type SeenResponse
 } from './lootResponses';
+import { SaveButton, SettingsGroup } from './SettingRows';
 import { useSaveLootResponses, type LootResponses } from './useSettings';
 
 // What gets counted as loot received (#1561): officers list their
@@ -54,26 +55,12 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
   };
 
   return (
-    <div className="card settings-card">
-      <h2>What gets counted as loot received</h2>
-      <dl className="loot-counts-as">
-        <div>
-          <dt>Main spec</dt>
-          <dd>counts toward loot counts, priority and items received.</dd>
-        </div>
-        <div>
-          <dt>Off spec</dt>
-          <dd>shown on profiles and loot history, not counted.</dd>
-        </div>
-        <div>
-          <dt>Not handed out</dt>
-          <dd>logged as disenchanted or personal loot.</dd>
-        </div>
-        <div>
-          <dt>Hidden</dt>
-          <dd>not counted and not shown on profiles or loot history, for example Transmog.</dd>
-        </div>
-      </dl>
+    <SettingsGroup title="What gets counted as loot received" note="Your buttons, highest first, as in game">
+      <p className="text-muted set-note">
+        <strong>Main spec</strong> counts toward loot and priority. <strong>Off spec</strong> shows on profiles and loot
+        history but doesn’t count. <strong>Not handed out</strong> is disenchanted or personal loot.{' '}
+        <strong>Hidden</strong> shows nowhere, for example Transmog.
+      </p>
       {!data.list && (
         <p className="loot-note">
           Nothing saved yet. These are the buttons your imports used, counted the way they are today. Check each one,
@@ -81,10 +68,9 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
         </p>
       )}
 
-      <h3 className="loot-subhead">Your buttons, highest priority first, as in game</h3>
       <ButtonRows buttons={list.buttons} seen={data.seen} canEdit={canEdit} onChange={setButtons} />
       {canEdit && (
-        <div className="settings-row">
+        <div className="settings-row set-note">
           <button type="button" className="button" onClick={() => setButtons([...list.buttons, newButton()])}>
             <Icon name="plus" /> Add a button
           </button>
@@ -105,7 +91,7 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
         </div>
       )}
       {unlisted.length > 0 && (
-        <p className="text-muted">
+        <p className="text-muted set-note">
           {unlisted.length === 1
             ? "1 response from your imports isn't on your list. It counts as Hidden: not counted and not shown to raiders."
             : `${unlisted.length} responses from your imports aren't on your list. They count as Hidden: not counted and not shown to raiders.`}
@@ -128,7 +114,7 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
               </button>
             )}
           </div>
-          <p className="text-muted">
+          <p className="text-muted set-note">
             Buttons RCLootCouncil shows only for this kind of item, highest priority first. When exporting from
             RCLootCouncil, tick every normal button in its filter: a group button only comes along with the normal
             button in the same spot, so unticking one leaves those awards out.
@@ -140,7 +126,7 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
             onChange={(buttons) => setGroupButtons(index, buttons)}
           />
           {canEdit && (
-            <div className="settings-row">
+            <div className="settings-row set-note">
               <button
                 type="button"
                 className="button"
@@ -154,7 +140,7 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
       ))}
 
       {canEdit && unused.length > 0 && (
-        <div className="settings-row">
+        <div className="settings-row set-note">
           <label htmlFor="loot-new-group">Add a button group</label>
           <select id="loot-new-group" className="select" value={newGroup} onChange={(e) => setNewGroup(e.target.value)}>
             <option value="">Choose a kind of item</option>
@@ -178,27 +164,17 @@ export function LootReceivedCard({ teamId, data, canEdit }: { teamId: number; da
         </div>
       )}
 
-      <dl className="loot-rows">
-        <div className="loot-row">
-          <dt>Personal loot, Disenchant</dt>
-          <dd>Not handed out</dd>
-        </div>
-      </dl>
-      <p className="text-muted">RCLootCouncil records these on its own; they are not buttons.</p>
+      <p className="text-muted set-note">
+        RCLootCouncil records Personal loot and Disenchant on its own. They are not buttons, and count as Not handed
+        out.
+      </p>
 
       {canEdit && (
-        <div className="settings-row">
-          <button
-            type="button"
-            className="button button-primary"
-            onClick={onSave}
-            disabled={save.isPending || !changed}
-          >
-            {save.isPending ? 'Saving…' : 'Save'}
-          </button>
+        <div className="set-foot">
+          <SaveButton changed={changed} pending={save.isPending} onSave={onSave} />
         </div>
       )}
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -217,7 +193,7 @@ function ButtonRows({
   canEdit: boolean;
   onChange: (buttons: ResponseButton[]) => void;
 }) {
-  if (buttons.length === 0) return <p className="text-muted">No buttons yet.</p>;
+  if (buttons.length === 0) return <p className="text-muted set-note">No buttons yet.</p>;
   const update = (index: number, change: Partial<ResponseButton>) =>
     onChange(buttons.map((b, i) => (i === index ? { ...b, ...change } : b)));
 

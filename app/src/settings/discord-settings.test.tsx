@@ -118,7 +118,7 @@ describe('Settings › Discord (#994)', () => {
     expect(
       await screen.findByRole('button', { name: /Officer requests.*#phoenix-officers, pings @Phoenix Officer/ })
     ).toBeInTheDocument();
-    expect(screen.getByText('In the server')).toBeInTheDocument();
+    expect(screen.getByText(/the bot is in the server/)).toBeInTheDocument();
     expect(screen.getByText(/Discord lists the bot as offline/)).toBeInTheDocument();
     expect(screen.queryByText(/Raid night posts start working/)).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: /M\+ requests.*Off/ })).toBeInTheDocument();
@@ -126,7 +126,7 @@ describe('Settings › Discord (#994)', () => {
       screen.getByRole('button', { name: /RSVP changes.*The bot can't post in #phoenix-attendance/ })
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('button', { name: /#thursday-raids.*Thursdays and Sundays.*48 hours before each raid/ })
+      screen.getByRole('button', { name: /Thursdays and Sundays.*48 hours before each raid.*#thursday-raids/ })
     ).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Quiet hours' })).toBeInTheDocument();
   });
@@ -195,7 +195,7 @@ describe('Settings › Discord (#994)', () => {
       })
     );
     expect(
-      await screen.findByRole('button', { name: /Weekly lineup.*#tuesday-raids.*Wednesdays at 6:00 PM Eastern time/ })
+      await screen.findByRole('button', { name: /Weekly lineup.*Wednesdays at 6:00 PM Eastern time/ })
     ).toBeInTheDocument();
   });
 
@@ -205,7 +205,7 @@ describe('Settings › Discord (#994)', () => {
     await userEvent.click(await screen.findByRole('button', { name: /RSVP changes/ }));
     const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
     await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#phoenix-officers');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Before each raid' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Before each raid' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await expect.poll(() => rpcs.length).toBe(1);
     expect(rpcs[0]).toEqual([
@@ -219,7 +219,7 @@ describe('Settings › Discord (#994)', () => {
     renderApp(PATH, handlers({ rpcs }));
     await userEvent.click(await screen.findByRole('button', { name: /RSVP changes/ }));
     const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Once a day' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Once a day' }));
     await userEvent.clear(within(dialog).getByLabelText('Time'));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Turn off' }));
     await expect.poll(() => rpcs.length).toBe(1);
@@ -243,7 +243,7 @@ describe('Settings › Discord (#994)', () => {
     const row = await screen.findByRole('button', { name: /RSVP changes.*3 hours before each raid/ });
     await userEvent.click(row);
     const dialog = await screen.findByRole('dialog', { name: 'RSVP changes' });
-    await userEvent.click(within(dialog).getByRole('button', { name: 'As it happens' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'As it happens' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await expect.poll(() => rpcs.length).toBe(1);
     expect(rpcs[0]).toEqual(['set_team_rsvp_post', expect.objectContaining({ p_when: null })]);
@@ -297,10 +297,10 @@ describe('Settings › Discord (#994)', () => {
     renderApp(PATH, handlers({ rpcs }));
     await userEvent.click(await screen.findByRole('button', { name: 'Add a raid night post' }));
     const dialog = await screen.findByRole('dialog', { name: 'Raid night post' });
-    expect(within(dialog).getByRole('button', { name: 'Thu' })).toBeDisabled();
+    expect(within(dialog).getByRole('checkbox', { name: 'Thu' })).toBeDisabled();
     expect(within(dialog).getByText(/Thursday and Sunday are on #thursday-raids\./)).toBeInTheDocument();
     await userEvent.selectOptions(within(dialog).getByLabelText('Channel'), '#tuesday-raids');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Tue' }));
+    await userEvent.click(within(dialog).getByRole('checkbox', { name: 'Tue' }));
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await expect.poll(() => rpcs.length).toBe(1);
     expect(rpcs[0]).toEqual([
@@ -320,10 +320,9 @@ describe('Settings › Discord (#994)', () => {
   it('picks what the bot does with a raid’s posts once it has passed (#1825), Mark it as finished by default', async () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(PATH, handlers({ rpcs }));
-    const card = (await screen.findByRole('heading', { name: 'Raid night posts' })).closest('section')!;
-    const choice = within(card).getByRole('group', { name: 'Once a raid has passed' });
-    expect(within(choice).getByRole('radio', { name: /Mark it as finished/ })).toBeChecked();
-    await userEvent.click(within(choice).getByRole('radio', { name: /Delete it/ }));
+    const choice = await screen.findByRole('combobox', { name: 'Once a raid has passed' });
+    expect(choice).toHaveValue('finish');
+    await userEvent.selectOptions(choice, 'delete');
     await expect.poll(() => rpcs[0]).toEqual(['set_team_discord_after_raid', { p_team_id: 1, p_after_raid: 'delete' }]);
   });
 
@@ -331,7 +330,7 @@ describe('Settings › Discord (#994)', () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(PATH, handlers({ rpcs }));
     const card = (await screen.findByRole('heading', { name: 'Quiet hours' })).closest('section')!;
-    await userEvent.click(within(card).getByRole('button', { name: 'On' }));
+    await userEvent.click(within(card).getByRole('checkbox', { name: 'On' }));
     await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await expect
       .poll(() => rpcs[0])
@@ -409,7 +408,7 @@ describe('Settings › Discord (#994)', () => {
       ]
     };
     renderApp(PATH, handlers({ activity }));
-    const card = (await screen.findByRole('heading', { name: 'Activity' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: 'Latest posts' })).closest('section')!;
     expect(await within(card).findByText(/2 posts in the log/)).toBeInTheDocument();
     expect(within(card).getByText(/Last post: 2h ago/)).toBeInTheDocument();
     const [first, second] = within(card).getAllByRole('listitem');
@@ -430,7 +429,7 @@ describe('Settings › Discord (#994)', () => {
       channel_id: '201'
     }));
     renderApp(PATH, handlers({ activity: { total: 2, last_posted_at: null, rows } }));
-    const card = (await screen.findByRole('heading', { name: 'Activity' })).closest('section')!;
+    const card = (await screen.findByRole('heading', { name: 'Latest posts' })).closest('section')!;
     const [first, second] = await within(card).findAllByRole('listitem');
     expect(first).toHaveTextContent('Main change request, #phoenix-officers');
     expect(second).toHaveTextContent('Leave notice, #phoenix-officers');

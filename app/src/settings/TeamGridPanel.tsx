@@ -63,9 +63,8 @@ const SHOWN = GROUPS.flatMap((g) => g.rows.flatMap((r) => RANKS.map((rank) => ({
 export function TeamGridPanel({ teamId, isOwner }: { teamId: number; isOwner: boolean }) {
   const grid = useTeamGrid(teamId);
   return (
-    <section aria-labelledby="team-grid-title">
-      <h3 id="team-grid-title">Rank permissions</h3>
-      <p className="text-muted">
+    <section aria-label="Rank permissions">
+      <p className="text-muted ranks-intro">
         What each rank can do on this team. The Team Owner can always do everything.
         {!isOwner && ' Only the Team Owner can change these.'}
       </p>

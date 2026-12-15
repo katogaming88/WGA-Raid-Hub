@@ -5,6 +5,7 @@ import { errorMessage } from '../lib/errors';
 import { refusalStatus } from '../characters/useCharacters';
 import { useDiscordServer, useDiscordSettings } from '../settings/useDiscordSettings';
 import { channelName, roleName, type DiscordServer } from '../settings/discord';
+import { SettingRow } from '../settings/SettingRows';
 import {
   CLOSE_NO_REPLY,
   DELETE_CLOSED,
@@ -50,14 +51,12 @@ function listOf(names: string[]): string {
 
 function Timing({
   label,
-  id,
   value,
   choices,
   unit,
   onChange
 }: {
   label: string;
-  id: string;
   value: number | null;
   choices: Choice[];
   unit: 'minutes' | 'hours';
@@ -65,12 +64,9 @@ function Timing({
 }) {
   const all = withCurrent(choices, value, unit);
   return (
-    <div className="field rec-timing">
-      <label className="field-label" htmlFor={id}>
-        {label}
-      </label>
+    <SettingRow title={label}>
       <select
-        id={id}
+        aria-label={label}
         className="select"
         value={value === null ? '' : String(value)}
         onChange={(e) => onChange(e.target.value === '' ? null : Number(e.target.value))}
@@ -81,7 +77,7 @@ function Timing({
           </option>
         ))}
       </select>
-    </div>
+    </SettingRow>
   );
 }
 
@@ -111,47 +107,57 @@ export function DiscordSection({
 
   return (
     <>
-      <fieldset className="rec-radios">
-        <legend className="field-label">When someone applies</legend>
-        {MODES.map((m) => (
-          <label key={m.id} className="rec-mode">
+      <SettingRow title="When someone applies">
+        <div className="set-choices">
+          {MODES.map((m) => (
+            // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is m.title below; the rule can't see through a prop
+            <label key={m.id} className="set-choice">
+              <input
+                type="radio"
+                name="mode"
+                checked={s.discord_mode === m.id}
+                onChange={() => {
+                  set('discord_mode', m.id);
+                  if (m.id === 'ticket') set('add_to_server', true);
+                }}
+              />
+              <span>
+                <b>{m.title}</b> <span className="text-muted">{m.note}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </SettingRow>
+      <SettingRow title="At the same time">
+        <div className="set-choices">
+          <label className="set-choice">
             <input
-              type="radio"
-              name="mode"
-              checked={s.discord_mode === m.id}
-              onChange={() => {
-                set('discord_mode', m.id);
-                if (m.id === 'ticket') set('add_to_server', true);
-              }}
-            />{' '}
-            <b>{m.title}</b>
-            <span className="text-dim rec-note"> {m.note}</span>
+              type="checkbox"
+              checked={s.officer_thread_with_ticket && ticketTeam}
+              disabled={!ticketTeam}
+              onChange={(e) => set('officer_thread_with_ticket', e.target.checked)}
+            />
+            <span>
+              <b>Also open an officer-only thread</b>{' '}
+              <span className="text-muted">
+                With a private ticket, a separate place for officers to talk them over.
+              </span>
+            </span>
           </label>
-        ))}
-      </fieldset>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.officer_thread_with_ticket && ticketTeam}
-          disabled={!ticketTeam}
-          onChange={(e) => set('officer_thread_with_ticket', e.target.checked)}
-        />{' '}
-        <b>Also open an officer-only thread</b>
-        <span className="text-dim rec-note">
-          {' '}
-          With a private ticket, a separate place for officers to talk them over.
-        </span>
-      </label>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.add_to_server || ticketTeam}
-          disabled={ticketTeam}
-          onChange={(e) => set('add_to_server', e.target.checked)}
-        />{' '}
-        <b>Add them to the Discord server when they apply</b>
-        <span className="text-dim rec-note"> Needed for a private ticket. With the other choices it's up to you.</span>
-      </label>
+          <label className="set-choice">
+            <input
+              type="checkbox"
+              checked={s.add_to_server || ticketTeam}
+              disabled={ticketTeam}
+              onChange={(e) => set('add_to_server', e.target.checked)}
+            />
+            <span>
+              <b>Add them to the Discord server when they apply</b>{' '}
+              <span className="text-muted">Needed for a private ticket. With the other choices it's up to you.</span>
+            </span>
+          </label>
+        </div>
+      </SettingRow>
 
       <DataState query={server} label="your Discord server">
         {(read) => (
@@ -171,17 +177,13 @@ export function DiscordSection({
       </DataState>
 
       <h3 className="rec-sub">Who can see tickets and officer threads</h3>
-      <p className="text-dim rec-note">
-        Only these people (plus the applicant, in a ticket) can see them, not every officer in the guild.
-      </p>
       <DataState query={viewers} label="who sees tickets">
         {(list) => <Viewers s={s} set={set} list={list} server={server.data?.server ?? null} />}
       </DataState>
 
-      <h3 className="rec-sub">When it's their turn to reply (private ticket only)</h3>
+      <h3 className="rec-sub">When it's their turn to reply</h3>
       <Timing
         label="DM them about a reply after"
-        id="rec-dm"
         value={s.dm_reply_after_minutes}
         choices={DM_REPLY}
         unit="minutes"
@@ -189,7 +191,6 @@ export function DiscordSection({
       />
       <Timing
         label="Remind them after"
-        id="rec-remind"
         value={s.remind_after_hours}
         choices={REMIND}
         unit="hours"
@@ -197,18 +198,18 @@ export function DiscordSection({
       />
       <Timing
         label={'Close as "No reply" after'}
-        id="rec-close"
         value={s.close_no_reply_after_hours}
         choices={CLOSE_NO_REPLY}
         unit="hours"
         onChange={(v) => set('close_no_reply_after_hours', v)}
       />
-      <p className="text-dim rec-note">One DM per reply. No DMs between 1 and 9 AM their time.</p>
+      <p className="text-muted rec-note">
+        Private ticket only. One DM per reply, and none between 1 and 9 AM their time.
+      </p>
 
       <h3 className="rec-sub">When it's your turn to reply</h3>
       <Timing
         label="Ping the officer channel after"
-        id="rec-ping1"
         value={s.ping_officers_after_hours}
         choices={PING_OFFICERS}
         unit="hours"
@@ -216,7 +217,6 @@ export function DiscordSection({
       />
       <Timing
         label="Then ping the Team Owner after"
-        id="rec-ping2"
         value={s.ping_owner_after_hours}
         choices={PING_OWNER}
         unit="hours"
@@ -226,7 +226,6 @@ export function DiscordSection({
       <h3 className="rec-sub">Trials and closed tickets</h3>
       <Timing
         label="Heads-up before a trial ends"
-        id="rec-notice"
         value={s.trial_end_notice_hours}
         choices={TRIAL_NOTICE}
         unit="hours"
@@ -234,13 +233,12 @@ export function DiscordSection({
       />
       <Timing
         label="Delete closed tickets after"
-        id="rec-delete"
         value={s.delete_closed_after_hours}
         choices={DELETE_CLOSED}
         unit="hours"
         onChange={(v) => set('delete_closed_after_hours', v)}
       />
-      <p className="text-dim rec-note">
+      <p className="text-muted rec-note">
         With a private ticket, it stays open for the whole trial. Extend trial adds another trial length and asks for a
         reason. Closed tickets are saved to Raid Hub before they're deleted.
       </p>
@@ -296,12 +294,12 @@ function ServerPart({
   return (
     <>
       {ticketTeam && (
-        <div className="field">
-          <label className="field-label" htmlFor="rec-category">
-            Open tickets in
-          </label>
+        <SettingRow
+          title="Open tickets in"
+          hint={`The category in ${server.name ?? 'your server'} that new tickets go under.`}
+        >
           <select
-            id="rec-category"
+            aria-label="Open tickets in"
             className="select"
             value={s.ticket_category_id ?? ''}
             onChange={(e) => set('ticket_category_id', e.target.value || null)}
@@ -315,10 +313,10 @@ function ServerPart({
             ))}
           </select>
           {s.ticket_category_id && !category && (
-            <p className="form-error">That category no longer exists in the server. Pick another.</p>
+            <p className="form-error set-full">That category no longer exists in the server. Pick another.</p>
           )}
           {category && category.missing.length > 0 && (
-            <p className="apply-note" role="status">
+            <p className="apply-note set-full" role="status">
               The bot can't make ticket channels in {category.name} yet. In Discord, open the category's settings, then
               Permissions, add the WGA Raid Hub role, and turn on{' '}
               {listOf(category.missing.filter((m) => !m.startsWith('Manage Roles')))}
@@ -327,22 +325,22 @@ function ServerPart({
               .
             </p>
           )}
-          <p className="text-dim rec-note">
-            Tickets get the category of {server.name ?? 'your server'}'s that you pick.
-          </p>
-        </div>
+        </SettingRow>
       )}
       {ticketTeam && <FindTicket teamId={teamId} server={server} settingsLink={settingsLink} saved={savedTicket} />}
       {needsChannel && (
-        <div className="field">
-          <span className="field-label">Officer channel</span>
-          <p>{channel ?? <span className="text-dim">Not set</span>}</p>
-          <p className="text-dim rec-note">
-            Change it in <Link to={settingsLink}>Settings, Discord</Link>. Use an officer channel only this team's
-            people can see: anyone with Manage Threads there sees every private thread in it, so two teams sharing one
-            channel see each other's applicants.
-          </p>
-        </div>
+        <SettingRow
+          title="Officer channel"
+          hint={
+            <>
+              Change it in <Link to={settingsLink}>Settings, Discord</Link>. Use an officer channel only this team's
+              people can see: anyone with Manage Threads there sees every private thread in it, so two teams sharing one
+              channel see each other's applicants.
+            </>
+          }
+        >
+          <p>{channel ?? <span className="text-muted">Not set</span>}</p>
+        </SettingRow>
       )}
     </>
   );
@@ -371,16 +369,21 @@ function FindTicket({
       onError: (e) => announce('error', errorMessage(e))
     });
   return (
-    <div className="field">
-      <label className="field-label" htmlFor="rec-find">
-        Find my ticket channel
-      </label>
-      {!saved && <p className="text-dim rec-note">Save settings first, then pick the channel.</p>}
+    <SettingRow
+      title="Find my ticket channel"
+      hint={
+        <>
+          The bot posts one message with a Find my ticket button, so an applicant who loses their ticket can find it
+          again. One per Discord server, shared by its teams. Pick a channel everyone can read.{' '}
+          <Link to={settingsLink}>Bot permissions</Link>
+        </>
+      }
+    >
       {saved ? (
         <DataState query={current} label="Find my ticket">
           {(value) => (
             <select
-              id="rec-find"
+              aria-label="Find my ticket channel"
               className="select"
               value={value.channelId ?? ''}
               disabled={set.isPending}
@@ -396,17 +399,17 @@ function FindTicket({
           )}
         </DataState>
       ) : (
-        <select id="rec-find" className="select" disabled>
-          <option>Not posted</option>
-        </select>
+        <>
+          <select aria-label="Find my ticket channel" className="select" disabled>
+            <option>Not posted</option>
+          </select>
+          <p className="text-muted">Save settings first, then pick the channel.</p>
+        </>
       )}
-      <p className="text-dim rec-note">
-        The bot posts one message with a Find my ticket button, so an applicant who loses their ticket can find it
-        again. One per Discord server, shared by its teams. Pick a channel everyone can read.{' '}
-        <Link to={settingsLink}>Bot permissions</Link>
-      </p>
-      {refusalStatus(set.error) === 403 && <p className="form-error">Only the guild that set this can change it.</p>}
-    </div>
+      {refusalStatus(set.error) === 403 && (
+        <p className="form-error set-full">Only the guild that set this can change it.</p>
+      )}
+    </SettingRow>
   );
 }
 
@@ -417,49 +420,53 @@ function Viewers({ s, set, list, server }: { s: Settings; set: Set; list: Viewer
   const addable = roles.filter((r) => !s.visible_to_role_ids.includes(r.id));
   return (
     <>
-      <p className="text-dim rec-note">From Raid Hub</p>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.visible_to_team_officers}
-          onChange={(e) => set('visible_to_team_officers', e.target.checked)}
-        />{' '}
-        The team's officers (Team Owner and Officers)
-        {s.visible_to_team_officers ? `, ${count('officer')} ${count('officer') === 1 ? 'person' : 'people'}` : ''}
-      </label>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.visible_to_team_assistants}
-          onChange={(e) => set('visible_to_team_assistants', e.target.checked)}
-        />{' '}
-        The team's assistants
-        {s.visible_to_team_assistants
-          ? `, ${count('assistant')} ${count('assistant') === 1 ? 'person' : 'people'}`
-          : ''}
-      </label>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.visible_to_guild_admins}
-          onChange={(e) => set('visible_to_guild_admins', e.target.checked)}
-        />{' '}
-        The guild's Owner and Admins
-      </label>
-      <p className="text-dim rec-note">
-        The bot adds each person by their linked Discord account and keeps it in step with the roster: promote someone
-        on Raid Hub and they're added to open tickets too; demote them or they leave the team and they're removed.
-      </p>
-      {unlinked.length > 0 && (
-        <p className="apply-note" role="status">
-          {unlinked.length === 1
-            ? `${unlinked[0]!.display_name} hasn't`
-            : `${listOf(unlinked.map((u) => u.display_name))} haven't`}{' '}
-          linked Discord yet and won't be added until {unlinked.length === 1 ? 'they do' : 'they do'}.
-        </p>
-      )}
-      <div className="field">
-        <span className="field-label">Also these Discord roles (optional)</span>
+      <SettingRow
+        title="From Raid Hub"
+        hint="Only these people (plus the applicant, in a ticket) see them, not every officer in the guild. The bot goes by their linked Discord account and keeps it in step with the roster: promote someone and they're added to open tickets too; demote them or they leave the team and they're removed."
+      >
+        <div className="set-choices">
+          <label className="set-choice">
+            <input
+              type="checkbox"
+              checked={s.visible_to_team_officers}
+              onChange={(e) => set('visible_to_team_officers', e.target.checked)}
+            />
+            The team's officers (Team Owner and Officers)
+            {s.visible_to_team_officers ? `, ${count('officer')} ${count('officer') === 1 ? 'person' : 'people'}` : ''}
+          </label>
+          <label className="set-choice">
+            <input
+              type="checkbox"
+              checked={s.visible_to_team_assistants}
+              onChange={(e) => set('visible_to_team_assistants', e.target.checked)}
+            />
+            The team's assistants
+            {s.visible_to_team_assistants
+              ? `, ${count('assistant')} ${count('assistant') === 1 ? 'person' : 'people'}`
+              : ''}
+          </label>
+          <label className="set-choice">
+            <input
+              type="checkbox"
+              checked={s.visible_to_guild_admins}
+              onChange={(e) => set('visible_to_guild_admins', e.target.checked)}
+            />
+            The guild's Owner and Admins
+          </label>
+        </div>
+        {unlinked.length > 0 && (
+          <p className="apply-note set-full" role="status">
+            {unlinked.length === 1
+              ? `${unlinked[0]!.display_name} hasn't`
+              : `${listOf(unlinked.map((u) => u.display_name))} haven't`}{' '}
+            linked Discord yet and won't be added until they do.
+          </p>
+        )}
+      </SettingRow>
+      <SettingRow
+        title="Also these Discord roles"
+        hint="For people who aren't officers on Raid Hub, like recruiters. Roles are read live from your Discord server."
+      >
         {s.visible_to_role_ids.length > 0 && (
           <ul className="rec-chips">
             {s.visible_to_role_ids.map((id) => {
@@ -486,30 +493,22 @@ function Viewers({ s, set, list, server }: { s: Settings; set: Set; list: Viewer
           </ul>
         )}
         {server && (
-          <div className="rec-inline">
-            <label className="visually-hidden" htmlFor="rec-role">
-              Add a role
-            </label>
-            <select
-              id="rec-role"
-              className="select"
-              value=""
-              disabled={addable.length === 0 || s.visible_to_role_ids.length >= 25}
-              onChange={(e) => e.target.value && set('visible_to_role_ids', [...s.visible_to_role_ids, e.target.value])}
-            >
-              <option value="">+ Add a role</option>
-              {addable.map((r) => (
-                <option key={r.id} value={r.id}>
-                  @{r.name}
-                </option>
-              ))}
-            </select>
-          </div>
+          <select
+            aria-label="Add a role"
+            className="select"
+            value=""
+            disabled={addable.length === 0 || s.visible_to_role_ids.length >= 25}
+            onChange={(e) => e.target.value && set('visible_to_role_ids', [...s.visible_to_role_ids, e.target.value])}
+          >
+            <option value="">+ Add a role</option>
+            {addable.map((r) => (
+              <option key={r.id} value={r.id}>
+                @{r.name}
+              </option>
+            ))}
+          </select>
         )}
-        <span className="field-hint">
-          For people who aren't officers on Raid Hub, like recruiters. Roles are read live from your Discord server.
-        </span>
-      </div>
+      </SettingRow>
     </>
   );
 }

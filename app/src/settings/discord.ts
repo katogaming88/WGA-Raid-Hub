@@ -71,8 +71,9 @@ export const POST_KINDS: { kind: PostKind; label: string; description: string; d
   {
     kind: 'mplus_requests',
     label: 'M+ requests',
-    description: 'Someone asks to skip M+ for a week',
-    dialog: 'A post when a raider asks to skip M+ for a week.'
+    description: 'Someone in full Mythic, max-upgraded gear asks to stop M+ for the season',
+    dialog:
+      'A post when a raider whose gear is all Mythic and fully upgraded asks not to need M+ for the rest of the season.'
   },
   {
     kind: 'rsvp_changes',

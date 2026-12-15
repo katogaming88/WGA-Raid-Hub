@@ -89,10 +89,10 @@ describe('General settings (new app)', () => {
   };
   const BASE = '/g/wga/t/phoenix/officer/settings';
 
-  it('shows all four cards with their saved values', async () => {
-    const opened = await openApp(browser, server.port, state(BASE, '.settings-cards', { tables: GENERAL_TABLES }));
+  it('shows the settings with their saved values', async () => {
+    const opened = await openApp(browser, server.port, state(BASE, '.set-group', { tables: GENERAL_TABLES }));
     try {
-      await expect(opened.page.locator('#wcl-url-input').inputValue()).resolves.toBe(
+      await expect(opened.page.getByRole('textbox', { name: 'Warcraft Logs page' }).inputValue()).resolves.toBe(
         'https://www.warcraftlogs.com/guild/id/12345'
       );
       expect(opened.unexpected).toEqual([]);
@@ -102,19 +102,13 @@ describe('General settings (new app)', () => {
     }
   });
 
-  it('saves Trial Promotion Thresholds, clamped into range', async () => {
-    const opened = await openApp(browser, server.port, state(BASE, '.settings-cards', { tables: GENERAL_TABLES }));
+  it('saves Trial promotion, clamped into range', async () => {
+    const opened = await openApp(browser, server.port, state(BASE, '.set-group', { tables: GENERAL_TABLES }));
     try {
       const calls = recordRpcCalls(opened.page, 'set_team_setting');
-      const weeks = opened.page
-        .locator('.settings-card', { hasText: 'Trial Promotion Thresholds' })
-        .locator('input')
-        .first();
+      const weeks = opened.page.getByRole('group', { name: 'Trial promotion' }).locator('input').first();
       await weeks.fill('999');
-      await opened.page
-        .locator('.settings-card', { hasText: 'Trial Promotion Thresholds' })
-        .getByRole('button', { name: 'Save' })
-        .click();
+      await opened.page.getByRole('group', { name: 'Trial promotion' }).getByRole('button', { name: 'Save' }).click();
       await expect.poll(() => calls.length).toBe(1);
       expect(calls[0]).toEqual({
         p_team_id: TEAM_ID,
@@ -206,7 +200,7 @@ describe('Danger zone (new app): Archive season', () => {
     const opened = await openApp(
       browser,
       server.port,
-      state(BASE, '.settings-danger-card', {
+      state(BASE, 'button:text("Archive season")', {
         tables: { seasons: SEASONS, team_settings: [{ team_id: TEAM_ID }], players: PLAYERS, attendance: ATTENDANCE }
       })
     );
@@ -222,7 +216,7 @@ describe('Danger zone (new app): Archive season', () => {
     const opened = await openApp(
       browser,
       server.port,
-      state(BASE, '.settings-danger-card', {
+      state(BASE, 'button:text("Archive season")', {
         tables: { seasons: SEASONS, team_settings: [{ team_id: TEAM_ID }], players: PLAYERS, attendance: ATTENDANCE },
         rpc: { team_season_start: '2026-01-01', close_season: { seasonHistory: [{ code: 'MID1' }] } }
       })

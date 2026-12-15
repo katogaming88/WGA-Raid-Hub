@@ -37,22 +37,6 @@ export function useOwnSignup(teamId: number, seasonCodeArg: string | null, enabl
   );
 }
 
-// Tank/Heal capacity targets an officer set in Season Settings, for the role
-// advisory on step 3. Neither set means no target -- the advisory still
-// shows the count, just with no "target: N" comparison.
-export function useRoleTargets(teamId: number) {
-  return useSupabaseQuery<{ tank: number | null; heal: number | null }>(['role-targets', teamId], async (client) => {
-    const { data, error } = await client
-      .from('team_settings')
-      .select('tank:config->targetTankCount, heal:config->targetHealCount')
-      .eq('team_id', teamId)
-      .maybeSingle();
-    if (error) return { data: null, error };
-    const row = data as { tank: number | null; heal: number | null } | null;
-    return { data: { tank: row?.tank ?? null, heal: row?.heal ?? null }, error: null };
-  });
-}
-
 // The incoming roster with swap_from_name_realm, which roster/useRoster.ts's
 // useIncomingRoster does not select (the Roster page has no use for it).
 // Same view, same cache-friendly shape otherwise.

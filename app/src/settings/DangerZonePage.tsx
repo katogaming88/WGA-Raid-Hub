@@ -13,6 +13,7 @@ import { useRosterPlayers } from '../roster/useRoster';
 import type { PlayerRow } from '../roster/roster';
 import { closableSeasonCodes, closeSeasonTarget, type SeasonRow } from './settings';
 import { useCloseSeason, useSeasonHistorySettings } from './useSettings';
+import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 // The officer dashboard's Danger zone (#1357, #1103 row 1): the season-close
@@ -84,21 +85,15 @@ function ArchiveSeasonCard({
   };
 
   return (
-    <div className="card settings-card settings-danger-card">
-      <h2>Archive Season</h2>
-      <p className="text-muted">
-        Files this team's own record of a tier that has ended: the roster with its attendance and the raids with their
-        progress are recorded in Season History, and every player's M+ exclusion and Bench status reset. Nothing about
-        the current tier changes -- it's Blizzard's, and starts on its own.
-      </p>
-      <div className="settings-row">
-        {codes.length > 1 && (
-          <>
-            <label className="visually-hidden" htmlFor="archive-season-select">
-              Tier to archive
-            </label>
+    <SettingsGroups>
+      <SettingsGroup title="Archive season">
+        <SettingRow
+          title="File a season that has ended"
+          hint="Records the roster with its attendance and the raids with their progress in Season history, then resets everyone’s M+ exclusion and Bench status. The season you’re in now doesn’t change."
+        >
+          {codes.length > 1 && (
             <select
-              id="archive-season-select"
+              aria-label="Season to archive"
               className="select"
               value={target}
               onChange={(e) => setPicked(e.target.value)}
@@ -109,33 +104,33 @@ function ArchiveSeasonCard({
                 </option>
               ))}
             </select>
-          </>
-        )}
-        <button
-          type="button"
-          className="button button-danger"
-          onClick={() => setConfirming(true)}
-          disabled={!codes.length || close.isPending}
-        >
-          Archive season
-        </button>
-        <span className="text-muted">
-          {!codes.length
-            ? current
-              ? 'Every tier that has ended is closed for this team.'
-              : 'No tier has started yet.'
-            : codes.length === 1
-              ? `Archives ${targetSeason?.display_name ?? target}.`
-              : ''}
-        </span>
-      </div>
+          )}
+          <button
+            type="button"
+            className="button button-danger"
+            onClick={() => setConfirming(true)}
+            disabled={!codes.length || close.isPending}
+          >
+            Archive season
+          </button>
+          <span className="text-muted">
+            {!codes.length
+              ? current
+                ? 'Every season that has ended is closed for this team.'
+                : 'No season has started yet.'
+              : codes.length === 1
+                ? `Archives ${targetSeason?.display_name ?? target}.`
+                : ''}
+          </span>
+        </SettingRow>
+      </SettingsGroup>
 
       {confirming && targetSeason && (
         <Dialog title="Archive season" onClose={() => setConfirming(false)} busy={close.isPending}>
           <p>
-            File "{targetSeason.display_name}" into Season History? The roster with its attendance and the raids with
+            File "{targetSeason.display_name}" into Season history? The roster with its attendance and the raids with
             their progress are recorded. Every player's M+ exclusion and Bench status will reset for the whole roster
-            (Trial status is left alone). Nothing else changes: the tier everyone is on stays where it is.
+            (Trial status is left alone). Nothing else changes: the season everyone is in stays where it is.
           </p>
           <div className="dialog-actions">
             <span className="grow" />
@@ -148,6 +143,6 @@ function ArchiveSeasonCard({
           </div>
         </Dialog>
       )}
-    </div>
+    </SettingsGroups>
   );
 }
