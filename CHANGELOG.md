@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.384.1] - 2026-12-15
+
+### Project
+
+- In the new app, the recruiting settings checkbox under "How you raid" now reads "We run splits" instead of "Raids are split into groups", which didn't say what a split run is.
+
 ## [3.384.0] - 2026-12-15
 
 ### Project
