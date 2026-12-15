@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.384.0] - 2026-12-15
+
+### Project
+
+- In the new app, a page's help guide now opens beside it (#1972). Each page that has a guide shows a **Help guide** link under its title, and the sidebar's Help opens the same guide. A page with several guides lists them to pick from, and officer-only guides show to officers only. Pages without a guide still send Help to the Help page.
+
 ## [3.383.1] - 2026-12-14
 
 ### Project

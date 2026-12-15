@@ -506,3 +506,23 @@ export const QUESTIONS: { q: string; a: string }[] = [
     a: 'Not yet. If you’d like to use it for your guild, ask in the support Discord.'
   }
 ];
+
+// The guides for the page at `pathname` (#1972): those whose "Take me there"
+// is that page, or the nearest page above it (a profile tab, a settings
+// section). The longest match wins, so no page keeps its own list.
+export function guidesFor(pathname: string, base: Bases): Guide[] {
+  const path = pathname.replace(/\/+$/, '');
+  let best = 0;
+  const found: Guide[] = [];
+  for (const g of GUIDES) {
+    if (!g.place) continue;
+    const to = g.place.to(base).split('#')[0] ?? '';
+    if (path !== to && !path.startsWith(to + '/')) continue;
+    if (to.length > best) {
+      best = to.length;
+      found.length = 0;
+    }
+    if (to.length === best) found.push(g);
+  }
+  return found;
+}

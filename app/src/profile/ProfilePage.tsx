@@ -1,4 +1,5 @@
 import { LeaveSection } from '../leave/LeaveSection';
+import { HelpLink } from '../help/HelpPanel';
 import { LinkedDevicesCard } from '../sync/LinkedDevicesCard';
 import '../sync/sync.css';
 import { PlayerSettingsButton } from '../roster/PlayerSettings';
@@ -460,6 +461,12 @@ function Profile({
               </>
             )}
             <span className="profile-character">{player.name_realm}</span>
+            {own && (
+              <>
+                {' '}
+                <HelpLink />
+              </>
+            )}
           </p>
           {(tags.length > 0 || alsoOnNames.length > 0 || player.join_date) && (
             <p className="profile-meta">

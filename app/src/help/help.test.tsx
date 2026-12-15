@@ -4,8 +4,9 @@ import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import { asMember } from '../test/fakeSupabase';
 import { SUPPORT_DISCORD_URL } from '../config';
-import { GUIDES, QUESTIONS, SETUP, SETUP_ALSO, TOPICS, WEEK, guideById, isOfficerJob } from './guide';
+import { GUIDES, guidesFor, QUESTIONS, SETUP, SETUP_ALSO, TOPICS, WEEK, guideById, isOfficerJob } from './guide';
 
 // The Help page (#1526, #1666): one page for everyone, officer jobs behind a
 // checkbox, guides in a side panel at their own address.
@@ -147,9 +148,43 @@ describe('the Help page', () => {
   });
 
   it('is reachable from the sidebar on any page, beside the support link', async () => {
-    renderApp('/g/wga/t/phoenix/roster');
+    renderApp('/g/wga/t/phoenix/streams');
     const site = await screen.findByRole('complementary');
     expect(within(site).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help');
     expect(within(site).getByRole('link', { name: /Support Discord/ })).toHaveAttribute('href', SUPPORT_DISCORD_URL);
+  });
+
+  it('opens the page\u2019s own guide beside it from the sidebar (#1972)', async () => {
+    renderApp('/g/wga/t/phoenix/roster', asMember());
+    const site = await screen.findByRole('complementary');
+    expect(within(site).getByRole('link', { name: 'Help' })).toHaveAttribute(
+      'href',
+      '/g/wga/t/phoenix/roster?help=claim'
+    );
+    await userEvent.click(within(site).getByRole('link', { name: 'Help' }));
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).getByRole('heading', { name: guideById('claim').title })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Roster' })).toBeInTheDocument();
+  });
+
+  it('lists a page\u2019s guides when it has several (#1972)', async () => {
+    renderApp('/g/wga/t/phoenix/calendar?help=pick', asMember());
+    const panel = await screen.findByRole('dialog');
+    expect(within(panel).getAllByRole('link').length).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('guidesFor (#1972)', () => {
+  const base = { team: '/g/wga/t/phoenix', guild: '/g/wga' };
+
+  it('finds every guide of a page, and the nearest page above a tab', () => {
+    expect(guidesFor('/g/wga/t/phoenix/calendar', base).map((g) => g.id)).toHaveLength(3);
+    const profile = guidesFor('/g/wga/t/phoenix/me/loot', base).map((g) => g.id);
+    expect(profile.length).toBeGreaterThan(0);
+  });
+
+  it('lets the longest match win and finds nothing for a page with no guide', () => {
+    expect(guidesFor('/g/wga/settings/members', base).map((g) => g.id)).toEqual(['guild-members']);
+    expect(guidesFor('/g/wga/t/phoenix/streams', base)).toEqual([]);
   });
 });

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { usePageCan } from '../auth/access';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -56,7 +57,7 @@ export function AttendanceManagePage() {
         <h1 id="page-title">Manage attendance</h1>
         <p className="text-muted page-subtitle">
           Attendance refreshes from Warcraft Logs every hour. Scores go into loot priority on their own once nothing
-          below needs a look.
+          below needs a look. <HelpLink />
         </p>
       </div>
       <DataState query={page} label="attendance">

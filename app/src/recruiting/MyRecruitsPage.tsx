@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useAddress } from '../data/address';
@@ -32,7 +33,7 @@ export function MyRecruitsPage() {
               <h1 id="page-title">My recruits</h1>
               <p className="text-muted page-subtitle">
                 Send people your link. Anyone who applies through it shows up here with you as &ldquo;Sent by&rdquo;, so
-                officers know who to ask.
+                officers know who to ask. <HelpLink />
               </p>
             </div>
             <Links guildKey={guild.key} code={mine} teams={open} />

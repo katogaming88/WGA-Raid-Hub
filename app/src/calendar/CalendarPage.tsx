@@ -1,4 +1,5 @@
 import { useId, useState, type FormEvent, type ReactNode } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { formatInstant, formatInstantTime, localTimeZoneNote, monthLabel } from '../lib/dates';
@@ -184,7 +185,11 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
       <div className="calendar-head">
         <div className="page-header">
           <h1 id="page-title">Calendar</h1>
-          {schedule.isSuccess && <p className="text-muted page-subtitle">{scheduleSummary(schedule.data.rules)}</p>}
+          {schedule.isSuccess && (
+            <p className="text-muted page-subtitle">
+              {scheduleSummary(schedule.data.rules)} <HelpLink />
+            </p>
+          )}
         </div>
         {officerTools && (
           <button

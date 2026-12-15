@@ -1,4 +1,5 @@
 import { Fragment, useId, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { HelpLink } from '../help/HelpPanel';
 import { Link } from 'react-router';
 import { charactersOn, useAccess, usePageCan } from '../auth/access';
 import { useSession } from '../auth/session';
@@ -111,7 +112,9 @@ export function RosterPage() {
       <div className="page-header">
         <h1 id="page-title">Roster</h1>
         {current.isSuccess && (
-          <p className="text-muted page-subtitle">{summaryLine(summarize(toRoster(...current.data)))}</p>
+          <p className="text-muted page-subtitle">
+            {summaryLine(summarize(toRoster(...current.data)))} <HelpLink />
+          </p>
         )}
         <SignupButton />
       </div>
