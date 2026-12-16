@@ -29,18 +29,15 @@
 // Items that 404 against Blizzard (not yet in its static item database --
 // happens for an entire still-PTR tier, since Blizzard's static-us
 // namespace lags PTR the same way Wowhead's *default* tooltip data env
-// does) fall back to Wowhead's tooltip API with dataEnv=2 (its PTR/beta
-// data environment -- dataEnv=1, what fetch-items.js's icon lookup uses,
-// only has live-realm data). Confirmed live: dataEnv=2 returns full stats
-// for a current-tier PTR item that dataEnv=1 returns empty for -- found by
-// inspecting Viserio's (wowutils.com) own network requests, which use this
-// same param. Whatever still 404s/empties out against both is printed
+// does) fall back to Wowhead's tooltip API in its PTR data set (PTR_ENV in
+// import/lib/wowhead.js). Whatever still 404s/empties out against both is printed
 // separately and left untouched -- true here only for a wrong/retired
 // wow_item_id, not an expected PTR gap anymore.
 
 import { readFileSync, writeFileSync, existsSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { sqlJsonb, sqlNumber, sqlString } from './import/lib/sql.js';
+import { PTR_ENV, wowheadTooltipIn } from './import/lib/wowhead.js';
 
 const SECONDARY_STAT_TYPES = new Set(['CRIT_RATING', 'HASTE_RATING', 'MASTERY_RATING', 'VERSATILITY']);
 const MAIN_STAT_TYPES = new Set(['STRENGTH', 'AGILITY', 'INTELLECT']);
@@ -166,17 +163,13 @@ async function fetchBlizzardStats(wowItemId, token) {
 }
 
 // Fallback for items still 404ing against Blizzard (current-tier PTR items).
-// dataEnv=2 is Wowhead's PTR/beta data environment -- confirmed live this
-// returns full stats where dataEnv=1 (fetch-items.js's icon lookup) is empty.
 async function fetchWowheadStats(wowItemId) {
-  const res = await fetch(`https://nether.wowhead.com/tooltip/item/${wowItemId}?dataEnv=2&locale=0`, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wga-item-seeder/1.0)' }
-  });
-  // Unknown ids come back as a 404 with a JSON {error} body, not a bare HTTP error.
-  if (!res.ok && res.status !== 404) throw new Error(`HTTP ${res.status}`);
-  const data = await res.json();
-  if (data.error) return { notFound: true };
+  const data = await wowheadTooltipIn(wowItemId, PTR_ENV);
+  return data ? statsFromTooltip(data) : { notFound: true };
+}
 
+// What an item rolls, read off Wowhead's tooltip.
+export function statsFromTooltip(data) {
   // Secondary/primary stats sit between the armor line and the trailing
   // name/desc extras marker -- restrict the text search to that window so a
   // stat name can't accidentally match inside a proc effect description.

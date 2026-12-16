@@ -9,8 +9,9 @@
 //
 // The game already gives the item id, name, slot and armor or weapon type, so
 // the only lookup is each item's icon (plus quality and item level, for the
-// optional "-- min quality" and "-- min item level" lines), from the tooltip
-// endpoint fetch-items.js uses. Stats and weapon type come afterwards from fetch-item-stats.js, the
+// optional "-- min quality" and "-- min item level" lines), from Wowhead's
+// tooltip endpoint. An item only its PTR data has is marked is_ptr, and running
+// this again once the patch is live clears that. Stats and weapon type come afterwards from fetch-item-stats.js, the
 // same follow-up every new item takes.
 //
 // Why a data file and not a migration: same as fetch-boe-items.js, the seed
@@ -27,9 +28,12 @@
 
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { sqlNumber, sqlString } from './import/lib/sql.js';
+import { sqlBool, sqlNumber, sqlString } from './import/lib/sql.js';
+import { wowheadTooltip } from './import/lib/wowhead.js';
 
 const ARMOR_TYPES = new Set(['Cloth', 'Leather', 'Mail', 'Plate']);
+// Worn slots that always have an armor type; without one the item is cosmetic.
+const ARMOR_SLOTS = new Set(['Head', 'Shoulder', 'Chest', 'Wrist', 'Hands', 'Waist', 'Legs', 'Feet']);
 const NOT_GEAR = '(no slot: not gear)';
 
 // The gear rows of a dump, one per item id (an item that drops from two bosses
@@ -53,6 +57,7 @@ export function parseDungeonLoot(text) {
     const [dungeon, boss, id, name, slot, type] = line.split('|').map((s) => s.trim());
     if (!/^\d+$/.test(id ?? '')) throw new Error(`Bad item id in line: ${line}`);
     if (!name || !slot || slot === NOT_GEAR || items.has(Number(id))) continue;
+    if (ARMOR_SLOTS.has(slot) && !ARMOR_TYPES.has(type)) continue;
     items.set(Number(id), {
       id: Number(id),
       name,
@@ -97,7 +102,7 @@ export function keepsItem(facts, { minQuality, minItemLevel }) {
 export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {}) {
   const rows = items.map(
     (i) =>
-      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])})`
+      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])}, ${sqlBool(Boolean(i.isPtr))})`
   );
   const crafted = source === 'crafted';
   const expansion = `(select expansion from public.seasons where code = ${sqlString(season)})`;
@@ -105,7 +110,7 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
     `-- ${source} items for season ${season} (#1166): ${items.length} rows.`,
     '-- Made by scripts/dungeon-items-sql.js. Items already in the catalog are kept and only get the season.',
     'begin;',
-    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text) on commit drop;',
+    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text, is_ptr boolean) on commit drop;',
     'insert into incoming values',
     rows.join(',\n') + ';',
     // A unique index on wow_item_id and one on lower(name) both guard the
@@ -119,9 +124,11 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
           'end $$;'
         ]
       : []),
-    'insert into public.items (wow_item_id, name, slot, armor_type, icon, source, expansion)',
-    `select wow_item_id, name, slot, armor_type, icon, ${sqlString(source)}, ${crafted ? expansion : 'null'} from incoming`,
+    'insert into public.items (wow_item_id, name, slot, armor_type, icon, is_ptr, source, expansion)',
+    `select wow_item_id, name, slot, armor_type, icon, is_ptr, ${sqlString(source)}, ${crafted ? expansion : 'null'} from incoming`,
     'on conflict do nothing;',
+    'update public.items i set is_ptr = n.is_ptr from incoming n',
+    ' where i.wow_item_id = n.wow_item_id and i.is_ptr <> n.is_ptr;',
     // Stop, and undo everything, if any listed item is not in the catalog as
     // a dungeon or crafted item: a name clash with another item would
     // otherwise leave it silently unoffered.
@@ -160,16 +167,16 @@ async function main() {
   const kept = [];
   const dropped = [];
   const unreadable = [];
+  const failed = [];
   for (const item of parsed.items) {
     let facts = { icon: null, quality: null, itemLevel: null };
     try {
-      const res = await fetch(`https://nether.wowhead.com/tooltip/item/${item.id}?dataEnv=1&locale=0`, {
-        headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wga-item-seeder/1.0)' }
-      });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      facts = itemFacts(await res.json());
+      const { data, isPtr } = await wowheadTooltip(item.id);
+      if (!data) throw new Error('not on Wowhead');
+      facts = itemFacts(data);
+      item.isPtr = isPtr;
     } catch (err) {
-      console.error(`[WARN] ${item.id} ${item.name}: lookup failed (${err.message})`);
+      failed.push(`${item.id} ${item.name} (${err.message})`);
     }
     icons[item.id] = facts.icon;
     const filtered = parsed.minQuality != null || parsed.minItemLevel != null;
@@ -177,6 +184,11 @@ async function main() {
     else if (keepsItem(facts, parsed)) kept.push(item);
     else dropped.push(`${item.name} (quality ${facts.quality}, item level ${facts.itemLevel})`);
     await new Promise((r) => setTimeout(r, 150));
+  }
+  // A missed lookup would go in with no icon and marked live.
+  if (failed.length) {
+    console.error(`Wowhead lookup failed for ${failed.length} items, so nothing was written: ${failed.join('; ')}`);
+    process.exit(1);
   }
   if (unreadable.length) {
     console.error(

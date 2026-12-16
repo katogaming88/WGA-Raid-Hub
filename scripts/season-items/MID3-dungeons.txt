@@ -1,0 +1,258 @@
+-- season: MID3
+-- Mythic loot of the Midnight Season 3 M+ dungeons, as the Adventure Guide
+-- lists it. Made in game with scripts/wow/WGA_LootDump (/wgaloot) on the 12.2
+-- PTR on 2026-12-16 and pasted here unedited. Run it again once 12.2 is live.
+-- Read by scripts/dungeon-items-sql.js, which keeps the gear rows only.
+Iron Docks | Fleshrender Nok'gar | 110055 | Gutwrench Goreaxe | One-Hand | Axe
+Iron Docks | Fleshrender Nok'gar | 286691 | Firefused Vestments | Chest | Cloth
+Iron Docks | Fleshrender Nok'gar | 286690 | Gutcrusher Breastplate | Chest | Plate
+Iron Docks | Fleshrender Nok'gar | 286689 | Band of Ripped Flesh | Finger | 
+Iron Docks | Fleshrender Nok'gar | 110002 | Fleshrender's Burning Arrow | Trinket | 
+-- Iron Docks / Fleshrender Nok'gar: 5 rows
+Iron Docks | Grimrail Enforcers | 110056 | Black Iron Sniper Rifle | Ranged | Gun
+Iron Docks | Grimrail Enforcers | 286692 | Burningblade Hood | Head | Cloth
+Iron Docks | Grimrail Enforcers | 286694 | Reinforced Bloodsteel Pendant | Neck | 
+Iron Docks | Grimrail Enforcers | 286695 | Gutcrusher Spaulders | Shoulder | Cloth
+Iron Docks | Grimrail Enforcers | 110017 | Neesa's Jumper Cables | Trinket | 
+-- Iron Docks / Grimrail Enforcers: 5 rows
+Iron Docks | Oshir | 110057 | Mindbreaker Scepter | One-Hand | Mace
+Iron Docks | Oshir | 286699 | Iron Docks Bulwark | Off Hand | Shield
+Iron Docks | Oshir | 286701 | Oshir's Goremarked Helm | Head | Plate
+Iron Docks | Oshir | 286697 | Smokescar Chestguard | Chest | Leather
+Iron Docks | Oshir | 286698 | Rockhide Bracers | Wrist | Mail
+Iron Docks | Oshir | 286696 | Blackfume Girdle | Waist | Cloth
+Iron Docks | Oshir | 109997 | Kihra's Adrenaline Injector | Trinket | 
+-- Iron Docks / Oshir: 7 rows
+Iron Docks | Skulloc | 245434 | Orgrimmar Sconce | (no slot: not gear) | 
+Iron Docks | Skulloc | 110059 | Chasmwrench Docking Hook | Two-Hand | Staff
+Iron Docks | Skulloc | 110058 | Bloodied Hand of Woe | One-Hand | Fist Weapon
+Iron Docks | Skulloc | 110060 | Painbringer's Crystal | Ranged | Wand
+Iron Docks | Skulloc | 286704 | Rockhide Spaulders | Shoulder | Mail
+Iron Docks | Skulloc | 286702 | Blackrock Legplates | Legs | Plate
+Iron Docks | Skulloc | 286706 | Cannonmaster's Legguards | Legs | Leather
+Iron Docks | Skulloc | 286703 | Skullcrusher Stompers | Feet | Mail
+-- Iron Docks / Skulloc: 8 rows
+Magisters' Terrace | Arcanotron Custos | 251100 | Malfeasance Mallet | One-Hand | Mace
+Magisters' Terrace | Arcanotron Custos | 251101 | Arcane Guardian's Shell | Chest | Plate
+Magisters' Terrace | Arcanotron Custos | 251103 | Custodial Cuffs | Wrist | Leather
+Magisters' Terrace | Arcanotron Custos | 251102 | Clasp of Compliance | Waist | Cloth
+Magisters' Terrace | Arcanotron Custos | 251104 | Leggings of Orderly Conduct | Legs | Mail
+Magisters' Terrace | Arcanotron Custos | 250246 | Refueling Orb | Trinket | 
+-- Magisters' Terrace / Arcanotron Custos: 6 rows
+Magisters' Terrace | Seranel Sunlash | 251106 | Resolute Runeglaive | One-Hand | Warglaives
+Magisters' Terrace | Seranel Sunlash | 251105 | Ward of the Spellbreaker | Off Hand | Shield
+Magisters' Terrace | Seranel Sunlash | 251109 | Spellsnap Shadowmask | Head | Leather
+Magisters' Terrace | Seranel Sunlash | 260312 | Defiant Defender's Drape | Back | 
+Magisters' Terrace | Seranel Sunlash | 251108 | Wraps of Watchful Wrath | Wrist | Cloth
+Magisters' Terrace | Seranel Sunlash | 251110 | Sunlash's Sunsash | Waist | Mail
+Magisters' Terrace | Seranel Sunlash | 251107 | Oathsworn Stompers | Feet | Plate
+-- Magisters' Terrace / Seranel Sunlash: 7 rows
+Magisters' Terrace | Gemellus | 251111 | Splitshroud Stinger | One-Hand | Dagger
+Magisters' Terrace | Gemellus | 251114 | Voidwarped Oozemail | Chest | Mail
+Magisters' Terrace | Gemellus | 251113 | Gloves of Viscous Goo | Hands | Leather
+Magisters' Terrace | Gemellus | 251112 | Shadowsplit Girdle | Waist | Plate
+Magisters' Terrace | Gemellus | 251115 | Bifurcation Band | Finger | 
+Magisters' Terrace | Gemellus | 250242 | Jelly Replicator | Trinket | 
+-- Magisters' Terrace / Gemellus: 6 rows
+Magisters' Terrace | Degentrius | 256755 | Formula: Enchant Chest - Mark of the Magister | (no slot: not gear) | 
+Magisters' Terrace | Degentrius | 256759 | Formula: Enchant Weapon - Flames of the Sin'dorei | (no slot: not gear) | 
+Magisters' Terrace | Degentrius | 260231 | Lucent Hawkstrider | (no slot: not gear) | Mount
+Magisters' Terrace | Degentrius | 263230 | Magister's Bookshelf | (no slot: not gear) | 
+Magisters' Terrace | Degentrius | 258033 | Pattern: Arcanoweave Lining | (no slot: not gear) | 
+Magisters' Terrace | Degentrius | 251117 | Whirling Voidcleaver | Two-Hand | Axe
+Magisters' Terrace | Degentrius | 251122 | Shadowslash Slicer | One-Hand | Sword
+Magisters' Terrace | Degentrius | 251119 | Vortex Visage | Head | Mail
+Magisters' Terrace | Degentrius | 251120 | Wraps of Umbral Descent | Chest | Cloth
+Magisters' Terrace | Degentrius | 251118 | Legplates of Lingering Dusk | Legs | Plate
+Magisters' Terrace | Degentrius | 251121 | Domanaar's Dire Treads | Feet | Leather
+Magisters' Terrace | Degentrius | 250257 | Eye of the Drowning Void | Trinket | 
+-- Magisters' Terrace / Degentrius: 12 rows
+Maisara Caverns | Muro'jin and Nekraxx | 251162 | Traitor's Talon | Two-Hand | Polearm
+Maisara Caverns | Muro'jin and Nekraxx | 251174 | Deceiver's Rotbow | Ranged | Bow
+Maisara Caverns | Muro'jin and Nekraxx | 251176 | Reanimator's Weight | Shoulder | Mail
+Maisara Caverns | Muro'jin and Nekraxx | 263193 | Trollhunter's Bands | Wrist | Plate
+Maisara Caverns | Muro'jin and Nekraxx | 251166 | Falconer's Cinch | Waist | Leather
+Maisara Caverns | Muro'jin and Nekraxx | 251167 | Nightprey Stalkers | Feet | Cloth
+Maisara Caverns | Muro'jin and Nekraxx | 287548 | Soulflayer's Relic | Trinket | 
+-- Maisara Caverns / Muro'jin and Nekraxx: 7 rows
+Maisara Caverns | Vordaza | 251178 | Ceremonial Hexblade | One-Hand | Dagger
+Maisara Caverns | Vordaza | 251171 | Enthralled Bonespines | Shoulder | Leather
+Maisara Caverns | Vordaza | 251161 | Shroud of the Soulhunter | Back | 
+Maisara Caverns | Vordaza | 251172 | Vilehex Bonds | Hands | Cloth
+Maisara Caverns | Vordaza | 251170 | Wickedweave Trousers | Legs | Mail
+Maisara Caverns | Vordaza | 251169 | Footwraps of Ill-Fate | Feet | Plate
+Maisara Caverns | Vordaza | 250223 | Soulcatcher's Charm | Trinket | 
+-- Maisara Caverns / Vordaza: 7 rows
+Maisara Caverns | Rak'tul, Vessel of Souls | 264717 | Amani Warding Hex | (no slot: not gear) | 
+Maisara Caverns | Rak'tul, Vessel of Souls | 256625 | Pattern: Hexwoven Strand | (no slot: not gear) | 
+Maisara Caverns | Rak'tul, Vessel of Souls | 251168 | Liferipper's Cutlass | Two-Hand | Sword
+Maisara Caverns | Rak'tul, Vessel of Souls | 251163 | Berserker's Hexclaws | One-Hand | Fist Weapon
+Maisara Caverns | Rak'tul, Vessel of Souls | 251175 | Soulblight Cleaver | One-Hand | Axe
+Maisara Caverns | Rak'tul, Vessel of Souls | 251177 | Fetid Vilecrown | Head | Leather
+Maisara Caverns | Rak'tul, Vessel of Souls | 251164 | Amalgamation's Harness | Shoulder | Plate
+Maisara Caverns | Rak'tul, Vessel of Souls | 251179 | Decaying Cuirass | Chest | Mail
+Maisara Caverns | Rak'tul, Vessel of Souls | 250258 | Vessel of Tortured Souls | Trinket | 
+-- Maisara Caverns / Rak'tul, Vessel of Souls: 9 rows
+Sanguine Depths | Kryxis the Voracious | 178854 | Hungering Devourer's Twinblade | One-Hand | Warglaives
+Sanguine Depths | Kryxis the Voracious | 178853 | Voracious Gorger Spine | One-Hand | Dagger
+Sanguine Depths | Kryxis the Voracious | 178835 | Anima-Splattered Hide | Chest | Leather
+Sanguine Depths | Kryxis the Voracious | 178844 | Essence Surge Binders | Wrist | Cloth
+Sanguine Depths | Kryxis the Voracious | 178846 | Shackles of Alluring Vitality | Wrist | Mail
+Sanguine Depths | Kryxis the Voracious | 178836 | Sabatons of the Rushing Juggernaut | Feet | Plate
+Sanguine Depths | Kryxis the Voracious | 178848 | Entwined Gorger Tendril | Finger | 
+-- Sanguine Depths / Kryxis the Voracious: 7 rows
+Sanguine Depths | Executor Tarvold | 178855 | Sinsmasher | One-Hand | Mace
+Sanguine Depths | Executor Tarvold | 178859 | Castigator's Mantle | Shoulder | Cloth
+Sanguine Depths | Executor Tarvold | 178851 | Cloak of Enveloping Manifestations | Back | 
+Sanguine Depths | Executor Tarvold | 178845 | Vambraces of the Depraved Warden | Wrist | Plate
+Sanguine Depths | Executor Tarvold | 178843 | Executor's Prideful Girdle | Waist | Mail
+Sanguine Depths | Executor Tarvold | 178837 | Sinsoaked Waders | Feet | Leather
+Sanguine Depths | Executor Tarvold | 178849 | Overflowing Anima Cage | Trinket | 
+-- Sanguine Depths / Executor Tarvold: 7 rows
+Sanguine Depths | Grand Proctor Beryllia | 180591 | Vial of Roiling Emotions | (no slot: not gear) | 
+Sanguine Depths | Grand Proctor Beryllia | 178852 | Vessel of Shining Radiance | Held In Off-hand | 
+Sanguine Depths | Grand Proctor Beryllia | 178847 | Radiant Light Binders | Wrist | Leather
+Sanguine Depths | Grand Proctor Beryllia | 178841 | Iron Spiked Handgrips | Hands | Mail
+Sanguine Depths | Grand Proctor Beryllia | 178842 | Waistguard of Expurged Anguish | Waist | Plate
+Sanguine Depths | Grand Proctor Beryllia | 178838 | Beryllia's Leggings of Endless Torment | Legs | Cloth
+Sanguine Depths | Grand Proctor Beryllia | 178850 | Lingering Sunmote | Trinket | 
+-- Sanguine Depths / Grand Proctor Beryllia: 7 rows
+Sanguine Depths | General Kaal | 293004 | Bloodwax Candle Cluster | (no slot: not gear) | 
+Sanguine Depths | General Kaal | 178856 | Kaal's Gloomblade | One-Hand | Sword
+Sanguine Depths | General Kaal | 178860 | Cowl of the Devoted General | Head | Cloth
+Sanguine Depths | General Kaal | 178858 | Wicked Bladewing Pauldrons | Shoulder | Leather
+Sanguine Depths | General Kaal | 178840 | Guilewind Stone Talons | Hands | Plate
+Sanguine Depths | General Kaal | 178839 | Wind Dancer's Legguards | Legs | Mail
+Sanguine Depths | General Kaal | 178862 | Bladedancer's Armor Kit | Trinket | 
+Sanguine Depths | General Kaal | 178861 | Decanter of Anima-Charged Winds | Trinket | 
+-- Sanguine Depths / General Kaal: 8 rows
+The Stonecore | Corborus | 133375 | Crackling Geode Mace | One-Hand | Mace
+The Stonecore | Corborus | 133207 | Fist of Pained Senses | One-Hand | Fist Weapon
+The Stonecore | Corborus | 133364 | Crystal-Chained Lodestone | Neck | 
+The Stonecore | Corborus | 133208 | Cinnabar Shoulders | Shoulder | Plate
+The Stonecore | Corborus | 133356 | Crystalgrinder Bracers | Wrist | Leather
+The Stonecore | Corborus | 133209 | Dolomite Adorned Gloves | Hands | Cloth
+The Stonecore | Corborus | 133206 | Key to the Endless Chamber | Trinket | 
+-- The Stonecore / Corborus: 7 rows
+The Stonecore | Slabhide | 63043 | Reins of the Vitreous Stone Drake | (no slot: not gear) | Mount
+The Stonecore | Slabhide | 133213 | Quicksilver Blade | One-Hand | Dagger
+The Stonecore | Slabhide | 133365 | Crystalpowder Amice | Shoulder | Cloth
+The Stonecore | Slabhide | 133212 | Deep Delving Gloves | Hands | Leather
+The Stonecore | Slabhide | 133214 | Hematite Plate Gloves | Hands | Plate
+The Stonecore | Slabhide | 133211 | Rose Quartz Band | Finger | 
+-- The Stonecore / Slabhide: 6 rows
+The Stonecore | Ozruk | 133219 | Sword of the Bottomless Pit | Two-Hand | Sword
+The Stonecore | Ozruk | 133366 | Fractured Earthstone Necklace | Neck | 
+The Stonecore | Ozruk | 133215 | Pendant of the Lightless Grotto | Neck | 
+The Stonecore | Ozruk | 133217 | Elementium Scale Bracers | Wrist | Mail
+The Stonecore | Ozruk | 133218 | Belt of the Ringworm | Waist | Plate
+The Stonecore | Ozruk | 133227 | Tear of Blood | Trinket | 
+The Stonecore | Ozruk | 133216 | Tendrils of Burrowing Dark | Trinket | 
+-- The Stonecore / Ozruk: 7 rows
+The Stonecore | High Priestess Azil | 293010 | Twilight Ritual Lamp | (no slot: not gear) | 
+The Stonecore | High Priestess Azil | 133220 | Darkling Staff | Two-Hand | Staff
+The Stonecore | High Priestess Azil | 133223 | Elementium Fang | One-Hand | Sword
+The Stonecore | High Priestess Azil | 133226 | Prophet's Scepter | Held In Off-hand | 
+The Stonecore | High Priestess Azil | 133228 | Cowl of the Unseen World | Head | Mail
+The Stonecore | High Priestess Azil | 133221 | Helm of Numberless Shadows | Head | Leather
+The Stonecore | High Priestess Azil | 286679 | Azil's Earthbound Aegis | Chest | Plate
+The Stonecore | High Priestess Azil | 133225 | Slippers of the Twilight Prophet | Feet | Cloth
+The Stonecore | High Priestess Azil | 287547 | Blood of the Accursed | Trinket | 
+-- The Stonecore / High Priestess Azil: 9 rows
+The Underrot | Elder Leaxa | 159652 | Leaxa's Thought-Piercer | One-Hand | Mace
+The Underrot | Elder Leaxa | 159324 | Blood Elder's Bindings | Wrist | Leather
+The Underrot | Elder Leaxa | 159402 | Waistguard of Sanguine Fervor | Waist | Mail
+The Underrot | Elder Leaxa | 159443 | Legplates of Profane Sacrifice | Legs | Plate
+The Underrot | Elder Leaxa | 159463 | Loop of Pulsing Veins | Finger | 
+The Underrot | Elder Leaxa | 159624 | Rotcrusted Voodoo Doll | Trinket | 
+-- The Underrot / Elder Leaxa: 6 rows
+The Underrot | Cragmaw the Infested | 159653 | Bile-Stained Crawg Tusks | One-Hand | Fist Weapon
+The Underrot | Cragmaw the Infested | 286722 | Heart-Piercing Edge | One-Hand | Dagger
+The Underrot | Cragmaw the Infested | 159433 | Phosphorescent Armplates | Wrist | Plate
+The Underrot | Cragmaw the Infested | 159275 | Wristwraps of Twined Morels | Wrist | Cloth
+The Underrot | Cragmaw the Infested | 159382 | Blood Tick Crushers | Hands | Mail
+The Underrot | Cragmaw the Infested | 159344 | Underrot Grotto Tenders | Hands | Leather
+The Underrot | Cragmaw the Infested | 159325 | Bloodfeaster Belt | Waist | Leather
+The Underrot | Cragmaw the Infested | 159269 | Darklight Legwarmers | Legs | Cloth
+The Underrot | Cragmaw the Infested | 159436 | Fluorescent Flora Stompers | Feet | Plate
+The Underrot | Cragmaw the Infested | 159396 | Waders of the Infested | Feet | Mail
+-- The Underrot / Cragmaw the Infested: 10 rows
+The Underrot | Sporecaller Zancha | 159654 | Corruption Borne Headlopper | Two-Hand | Axe
+The Underrot | Sporecaller Zancha | 159665 | Targe of the Ancient Warder | Off Hand | Shield
+The Underrot | Sporecaller Zancha | 159292 | Sporecaller's Shroud | Back | 
+The Underrot | Sporecaller Zancha | 159410 | Zancha's Venerated Greatbelt | Waist | Plate
+The Underrot | Sporecaller Zancha | 159384 | Corpuscular Greaves | Legs | Mail
+The Underrot | Sporecaller Zancha | 159338 | Pustule Bearer's Pants | Legs | Leather
+The Underrot | Sporecaller Zancha | 159270 | Blood Warder's Moccasins | Feet | Cloth
+The Underrot | Sporecaller Zancha | 159626 | Lingering Sporepods | Trinket | 
+-- The Underrot / Sporecaller Zancha: 8 rows
+The Underrot | Unbound Abomination | 293007 | Decaying Sporebush | (no slot: not gear) | 
+The Underrot | Unbound Abomination | 160829 | Underrot Crawg Harness | (no slot: not gear) | Mount
+The Underrot | Unbound Abomination | 159655 | Vile Exsanguinator | Two-Hand | Polearm
+The Underrot | Unbound Abomination | 286687 | Greathelm of the Putrid Path | Head | Plate
+The Underrot | Unbound Abomination | 286684 | Visage of Bloody Horrors | Head | Mail
+The Underrot | Unbound Abomination | 286685 | Amalgamated Abomination Spaulders | Shoulder | Mail
+The Underrot | Unbound Abomination | 286680 | Pauldrons of Vile Corruption | Shoulder | Cloth
+The Underrot | Unbound Abomination | 286683 | Shoulders of the Sanguine Monstrosity | Shoulder | Leather
+The Underrot | Unbound Abomination | 286681 | Blood-Drenched Robes | Chest | Cloth
+The Underrot | Unbound Abomination | 286686 | Breastplate of Arterial Protection | Chest | Plate
+The Underrot | Unbound Abomination | 286682 | Gore-Splattered Vest | Chest | Leather
+The Underrot | Unbound Abomination | 159253 | Gloves of Staunched Wounds | Hands | Cloth
+The Underrot | Unbound Abomination | 159625 | Vial of Animated Blood | Trinket | 
+-- The Underrot / Unbound Abomination: 13 rows
+Thraegar's Stand | Deepskar Foremen | 284341 | Gaudy Gemspire of the Deeps | Two-Hand | Staff
+Thraegar's Stand | Deepskar Foremen | 284342 | Cragcleaver's Facemasher | One-Hand | Fist Weapon
+Thraegar's Stand | Deepskar Foremen | 284601 | Sullk's Confiscated Chapeau | Head | 
+Thraegar's Stand | Deepskar Foremen | 284345 | The Boss's Ornamented Epaulets | Shoulder | Mail
+Thraegar's Stand | Deepskar Foremen | 284350 | Auric Greatcloak | Back | 
+Thraegar's Stand | Deepskar Foremen | 284346 | Sullk's Shining Sash | Waist | Cloth
+Thraegar's Stand | Deepskar Foremen | 284349 | Miner's Shuffleshoes | Feet | Leather
+Thraegar's Stand | Deepskar Foremen | 281643 | Foreman's Shiny Bucket | Trinket | 
+-- Thraegar's Stand / Deepskar Foremen: 8 rows
+Thraegar's Stand | Monokk | 284340 | Hulking Azerite Shard | One-Hand | Dagger
+Thraegar's Stand | Monokk | 284337 | Coreminder's Resonant Stones | Held In Off-hand | 
+Thraegar's Stand | Monokk | 284348 | Crystal Scholar's Gleaming Hood | Head | Cloth
+Thraegar's Stand | Monokk | 284344 | Crystallized Wormhide Tights | Legs | Leather
+Thraegar's Stand | Monokk | 284347 | Gleaming Giant Stompers | Feet | Mail
+Thraegar's Stand | Monokk | 284351 | Band of the Broken Core | Finger | 
+Thraegar's Stand | Monokk | 281647 | Flickering Azerite Corestone | Trinket | 
+-- Thraegar's Stand / Monokk: 7 rows
+Thraegar's Stand | Stenvarg | 286418 | Massive Azerite Shard | (no slot: not gear) | 
+Thraegar's Stand | Stenvarg | 277524 | Reins of the Radiant Core Drake | (no slot: not gear) | Mount
+Thraegar's Stand | Stenvarg | 281658 | Extirpator's Ruinous Greatspear | Two-Hand | Polearm
+Thraegar's Stand | Stenvarg | 284339 | Construct's Razor Falchion | One-Hand | Sword
+Thraegar's Stand | Stenvarg | 284338 | Stenvarg's Precision Annihilator | Ranged | Gun
+Thraegar's Stand | Stenvarg | 281656 | Visored Helm of Decimation | Head | Plate
+Thraegar's Stand | Stenvarg | 284352 | Torc of Inevitable Demise | Neck | 
+Thraegar's Stand | Stenvarg | 284343 | Forgotten Slaughtergrips | Hands | Plate
+Thraegar's Stand | Stenvarg | 281654 | Extermination Authorization | Trinket | 
+-- Thraegar's Stand / Stenvarg: 9 rows
+Uldaman: Legacy of Tyr | Bromach | 193814 | Unearthed Trogglodicer | One-Hand | Dagger
+Uldaman: Legacy of Tyr | Bromach | 193809 | Bromach's Disentombed Locket | Neck | 
+Uldaman: Legacy of Tyr | Bromach | 193813 | Excavated Earthen Wristslabs | Wrist | Plate
+Uldaman: Legacy of Tyr | Bromach | 193818 | Rock Shovelers | Hands | Mail
+Uldaman: Legacy of Tyr | Bromach | 193668 | Troggskin Waistband | Waist | Leather
+Uldaman: Legacy of Tyr | Bromach | 193810 | Miner's Sturdy Trousers | Legs | Cloth
+Uldaman: Legacy of Tyr | Bromach | 287549 | Stonevault Resonator | Trinket | 
+-- Uldaman: Legacy of Tyr / Bromach: 7 rows
+Uldaman: Legacy of Tyr | Sentinel Talondras | 193808 | Sentinel's Battle Lance | Two-Hand | Polearm
+Uldaman: Legacy of Tyr | Sentinel Talondras | 193807 | Shoulders of Animated Stone | Shoulder | Leather
+Uldaman: Legacy of Tyr | Sentinel Talondras | 193806 | Ancient Crosswrapped Sandals | Feet | Cloth
+Uldaman: Legacy of Tyr | Sentinel Talondras | 193804 | Eternal Sentry's Ring | Finger | 
+Uldaman: Legacy of Tyr | Sentinel Talondras | 212756 | Inexorable Resonator | Trinket | 
+-- Uldaman: Legacy of Tyr / Sentinel Talondras: 5 rows
+Uldaman: Legacy of Tyr | Emberon | 193797 | Bouldersplitter | One-Hand | Mace
+Uldaman: Legacy of Tyr | Emberon | 193796 | Vault Piercer | Ranged | Gun
+Uldaman: Legacy of Tyr | Emberon | 193792 | Animated Shackles | Wrist | Cloth
+Uldaman: Legacy of Tyr | Emberon | 193795 | Keeper's Iron Grips | Hands | Plate
+Uldaman: Legacy of Tyr | Emberon | 193794 | Gatekeeper's Girdle | Waist | Mail
+Uldaman: Legacy of Tyr | Emberon | 193811 | Annora's Punctured Leggings | Legs | Leather
+-- Uldaman: Legacy of Tyr / Emberon: 6 rows
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 293001 | Vase of the Keepers | (no slot: not gear) | 
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193803 | Infinite Dragonspire | Two-Hand | Staff
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193800 | Vision of Foreshadowed Ends | Head | Leather
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193802 | Pauldrons of Immutable Truth | Shoulder | Plate
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193801 | Fatebound Chainmail | Chest | Mail
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193799 | Crazed Traveler's Legwraps | Legs | Cloth
+Uldaman: Legacy of Tyr | Chrono-Lord Deios | 193791 | Time-Breaching Talon | Trinket | 
+-- Uldaman: Legacy of Tyr / Chrono-Lord Deios: 7 rows

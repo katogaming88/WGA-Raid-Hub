@@ -1,91 +1,69 @@
 // fetch-items.js
-// Fetches item data from Wowhead and outputs CSVs for Supabase import.
+// A season's raid loot, ready for the catalog (#2003): reads which boss drops
+// which item, and each item's name, slot and armor type, from the game's own
+// journal tables (wago.tools), then each item's icon and stats from Wowhead.
 // Requires Node 18+ (uses native fetch). No external dependencies.
 //
-// Outputs:
-//   items.csv         -- ready to import into the `items` table
-//   item_bosses.csv   -- raw boss mappings (uses wow_item_id; swap for DB id after import)
+//   node scripts/fetch-items.js MID3
+//   psql service=wga-admin -X -v ON_ERROR_STOP=1 -f data/sql/raid-items.sql
 //
-// Usage: node scripts/fetch-items.js
+// The SQL file adds or updates `items` and replaces those items' `item_bosses`
+// rows, so it is safe to run again, and running it on launch day is what turns
+// PTR rows live: an item Wowhead's live site knows stops being is_ptr. It is a
+// data file and not a migration for the reason in fetch-boe-items.js.
 
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { sqlBool, sqlJsonb, sqlNumber, sqlString } from './import/lib/sql.js';
+import { wowheadTooltip } from './import/lib/wowhead.js';
+import { statsFromTooltip } from './fetch-item-stats.js';
 
 // ---------------------------------------------------------------------------
-// UPDATE THESE EACH TIER
-// Slot keywords and armor type suffixes are specific to each raid tier.
-// The suffix pattern (cast/cured/forged/woven) is consistent across tiers.
-// The slot keywords and prefix change each tier -- update them here.
-//
-// Current tier: The Tidebound Grotto (12.1) -- single-boss raid, like Sporefall.
-// No tier-token names confirmed yet; leave the previous tier's keywords in
-// place as a harmless default -- if this raid's loot has no tier tokens (as
-// expected for a single-boss instance), none of these will match and the
-// script's [WARN]/[SKIP] output on a run will confirm it either way.
-const TOKEN_SLOT_KEYWORDS = {
-  effigy: 'Head',
-  icon: 'Chest',
-  idol: 'Hands',
-  relic: 'Legs',
-  remnant: 'Shoulder'
-};
-
-// Wowhead zone id for the current raid, and whether it's still PTR-only
-// (unreleased raids live under /ptr/zone=... until the patch ships).
-// Find it from the raid's Wowhead URL, e.g. wowhead.com/ptr/zone=16671/the-tidebound-grotto.
-const ZONE_ID = 16671;
-const ZONE_IS_PTR = true;
-
-// Warcraft Logs zone id for the same raid (#535) -- NOT the same number as
-// ZONE_ID above. WCL uses its own small sequential zone numbering (Voidspire
-// is WCL zone 46, Sporefall is 50) completely unrelated to Wowhead's zone ids.
-// This must match whatever `raid_zones.wcl_zone_id` this tier gets tagged
-// with in Season Settings, since that's what the season filter (#535)
-// compares items.wcl_zone_id against. Confirm the live vs PTR id directly on
-// warcraftlogs.com -- WCL assigns a *different* zone id for a raid's PTR
-// period than its live release (Sporefall was 50 live / 51 PTR), so whatever
-// gets tagged here during PTR needs a full re-fetch/re-tag once the tier
-// ships live, not just a flag flip.
-const WCL_ZONE_ID = 57;
-// ---------------------------------------------------------------------------
-
-// Types to skip entirely. Junk is NOT here -- tier tokens have type Junk on Wowhead,
-// so Junk items are fetched and kept only if they have a raid boss source.
-const SKIP_TYPES = new Set(['Decor', 'Reagent', 'Cosmetic']);
-
-// Wowhead's item classId/subclassId (embedded in the zone loot Listview) map
-// onto the same coarse categories the rest of this script keys off of.
-// classId 20 = Miscellaneous decor/cosmetic junk (always skip).
-// classId 15 = Miscellaneous "junk" -- subclass 1 is plain reagents (skip),
-//   everything else (tier-token idols, relic-shaped trinkets, etc.) is kept
-//   as 'Junk' so the existing token/boss-source logic below decides.
-// classId 4 = Armor -- subclass 1-4 are the real armor materials; other
-//   armor subclasses are accessories (rings, amulets, cloaks, shields, ...)
-//   that don't need an armor_type, and get their slot from the numeric
-//   inventory-slot code below rather than needing a further breakdown here.
-// classId 2 = Weapons -- same story, slot comes from the numeric code.
-const ARMOR_SUBCLASS_NAME = { 1: 'Cloth', 2: 'Leather', 3: 'Mail', 4: 'Plate' };
-
-function classifyWowheadType(item) {
-  if (item.classs === 20) return 'Decor';
-  if (item.classs === 15) return item.subclass === 1 ? 'Reagent' : 'Junk';
-  if (item.classs === 4) {
-    const armor = ARMOR_SUBCLASS_NAME[item.subclass];
-    return armor ? `${armor} Armor` : 'Accessory';
+// ADD ONE ENTRY PER SEASON
+// build: the newest build with the raid (wago.tools/api/builds/latest; the 12.2
+//   PTR was `wowxptr`).
+// instances: the raids' JournalInstance ids, the same ones season_vault_raids has.
+// wclZoneId: the raid's LIVE Warcraft Logs zone, even during the PTR, whose own
+//   zone id must never reach the database (#2004). A mini raid's boss is filed
+//   under the main raid's zone.
+// tokenSlots: a tier token's noun -> slot, from its Wowhead page ("Create a
+//   soulbound set hand item"). curio: the any-slot token's name.
+// mythTop: the bosses whose Mythic loot drops at the 9/6 step (#2086): on Wowhead
+//   it shows a higher item level than the other bosses' and no upgrade level.
+const SEASONS = {
+  MID2: {
+    build: '12.1.7.71423',
+    instances: [1320, 1317, 1324],
+    wclZoneId: 53,
+    tokenSlots: { Effigy: 'Head', Icon: 'Chest', Idol: 'Hands', Relic: 'Legs', Remnant: 'Shoulder' },
+    curio: 'Slumbering Coil Curio',
+    mythTop: ["Ula'tek", 'The Coiled Altar']
+  },
+  MID3: {
+    build: '12.2.0.71509',
+    instances: [1327, 1328],
+    wclZoneId: 59,
+    tokenSlots: {
+      Matrix: 'Head',
+      Schematic: 'Chest',
+      Framework: 'Hands',
+      Configuration: 'Legs',
+      Blueprint: 'Shoulder'
+    },
+    curio: 'Aberrant Titan Curio',
+    mythTop: ['Echo of Archaedas', "Xal'atath"]
   }
-  if (item.classs === 2) return 'Weapon';
-  console.log(
-    `[WARN] item ${item.id} (${item.name}) has unrecognized classs ${item.classs}/${item.subclass}, treating as Decor`
-  );
-  return 'Decor';
-}
+};
+// ---------------------------------------------------------------------------
 
-// Blizzard's InventoryType enum, as embedded in the zone loot Listview's
-// numeric `slot` field. Text matches the vocabulary Wowhead's own item XML
-// uses, since that's what's already stored in items.slot.
-// 0 means "no equip slot" -- tier tokens and class-set trade tokens -- which
-// resolves to null so the caller falls back to parseTokenFromName().
-const INVTYPE_SLOT_NAME = {
+// A token's armor type is in its name ("Orderwoven Matrix"), every tier so far.
+const TOKEN_ARMOR = { cast: 'Mail', cured: 'Leather', forged: 'Plate', woven: 'Cloth' };
+
+const ARMOR_SUBCLASS = { 1: 'Cloth', 2: 'Leather', 3: 'Mail', 4: 'Plate' };
+
+// Blizzard's InventoryType -> the words items.slot holds. 0 is not equippable:
+// a tier token, or a mount, decor or currency that is left out.
+const INVTYPE_SLOT = {
   1: 'Head',
   2: 'Neck',
   3: 'Shoulder',
@@ -109,179 +87,170 @@ const INVTYPE_SLOT_NAME = {
   26: 'Ranged'
 };
 
-function getSlotFromInvType(slotCode) {
-  return INVTYPE_SLOT_NAME[slotCode] ?? null;
+// A row of the CSVs wago.tools serves: quoted fields may hold commas, doubled
+// quotes and line breaks.
+export function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let field = '';
+  let quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') field += text[i++];
+      else if (c === '"') quoted = false;
+      else field += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ',') (row.push(field), (field = ''));
+    else if (c === '\n') (row.push(field), rows.push(row), (row = []), (field = ''));
+    else if (c !== '\r') field += c;
+  }
+  if (field || row.length) rows.push([...row, field]);
+  const [head, ...body] = rows;
+  return body.map((r) => Object.fromEntries(head.map((h, i) => [h, r[i]])));
 }
 
-// Wowhead embeds the raid's full loot table -- including name, equip slot,
-// and boss source -- as a Listview data array on the zone page (id: 'drops'),
-// so all of that can be read straight off one page fetch instead of hitting
-// Wowhead again per item.
-async function fetchZoneItems(zoneId, isPtr) {
-  const url = `https://www.wowhead.com/${isPtr ? 'ptr/' : ''}zone=${zoneId}`;
-  const res = await fetch(url, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wga-item-seeder/1.0)' }
-  });
-  if (!res.ok) throw new Error(`Zone page HTTP ${res.status}`);
-  const html = await res.text();
-
-  const dropsIdx = html.indexOf("id: 'drops'");
-  if (dropsIdx === -1) throw new Error("Could not find 'drops' Listview on zone page");
-  const dataIdx = html.indexOf('data:', dropsIdx);
-  const arrStart = html.indexOf('[', dataIdx);
-  if (dataIdx === -1 || arrStart === -1) throw new Error("Could not find drops 'data:' array");
-
-  let depth = 0;
-  let arrEnd = -1;
-  for (let i = arrStart; i < html.length; i++) {
-    if (html[i] === '[') depth++;
-    else if (html[i] === ']') {
-      depth--;
-      if (depth === 0) {
-        arrEnd = i;
-        break;
-      }
+// The catalog rows of a season's raids, and what was left out as not gear.
+// tables: the parsed JournalEncounter, JournalEncounterItem, ItemSparse and Item.
+export function raidItems(season, tables) {
+  const bosses = new Map(
+    tables.JournalEncounter.filter((e) => season.instances.includes(Number(e.JournalInstanceID))).map((e) => [
+      e.ID,
+      e.Name_lang
+    ])
+  );
+  const drops = new Map();
+  for (const { JournalEncounterID, ItemID } of tables.JournalEncounterItem) {
+    if (!bosses.has(JournalEncounterID)) continue;
+    if (!drops.has(ItemID)) drops.set(ItemID, new Set());
+    drops.get(ItemID).add(bosses.get(JournalEncounterID));
+  }
+  const kinds = new Map(tables.Item.filter((i) => drops.has(i.ID)).map((i) => [i.ID, i]));
+  const items = [];
+  const skipped = [];
+  const found = new Set();
+  for (const sparse of tables.ItemSparse) {
+    if (!drops.has(sparse.ID)) continue;
+    found.add(sparse.ID);
+    const name = sparse.Display_lang;
+    const kind = kinds.get(sparse.ID);
+    const token = Object.entries(season.tokenSlots).find(([noun]) => name.endsWith(` ${noun}`));
+    const tokenArmor = Object.entries(TOKEN_ARMOR).find(([end]) => name.split(' ')[0].endsWith(end));
+    const inv = Number(sparse.InventoryType);
+    let slot = INVTYPE_SLOT[inv] ?? null;
+    // Cloaks are cloth to the game, and worn by everyone.
+    let armorType = kind?.ClassID === '4' && inv !== 16 ? (ARMOR_SUBCLASS[kind.SubclassID] ?? null) : null;
+    // Subclass 5 is cosmetic: a transmog helm, worn by nobody for its stats.
+    if (kind?.ClassID === '4' && kind.SubclassID === '5') slot = null;
+    if (inv === 0 && name === season.curio) slot = 'Curio';
+    else if (inv === 0 && token && tokenArmor) [slot, armorType] = [token[1], tokenArmor[1]];
+    if (!slot) skipped.push(name);
+    else {
+      const from = [...drops.get(sparse.ID)];
+      items.push({
+        id: Number(sparse.ID),
+        name,
+        slot,
+        armorType,
+        bosses: from,
+        mythTop: from.some((b) => season.mythTop.includes(b))
+      });
     }
   }
-  if (arrEnd === -1) throw new Error('Could not find end of drops data array');
-
-  return JSON.parse(html.slice(arrStart, arrEnd + 1));
+  const unnamed = [...drops.keys()].filter((id) => !found.has(id));
+  if (unnamed.length) throw new Error(`No name in ItemSparse for ${unnamed.join(', ')}`);
+  return { items: items.sort((a, b) => a.id - b.id), skipped };
 }
 
-// The zone page's loot table doesn't carry the icon slug, so that's the one
-// thing still fetched per item -- from Wowhead's lightweight tooltip JSON
-// endpoint (what their own tooltip widget uses), not the full item page.
-export async function fetchIcon(id) {
-  const res = await fetch(`https://nether.wowhead.com/tooltip/item/${id}?dataEnv=1&locale=0`, {
-    headers: { 'User-Agent': 'Mozilla/5.0 (compatible; wga-item-seeder/1.0)' }
-  });
-  if (!res.ok) throw new Error(`Tooltip HTTP ${res.status}`);
-  const data = await res.json();
-  if (data.error) throw new Error(data.error);
-  return data.icon ?? null;
+export function raidItemsSql(code, season, items) {
+  const rows = items.map(
+    (i) =>
+      `  (${[
+        sqlNumber(i.id),
+        sqlString(i.name),
+        sqlString(i.slot),
+        sqlString(i.armorType),
+        sqlString(i.icon),
+        sqlBool(i.isPtr),
+        sqlJsonb(i.stats),
+        sqlJsonb(i.mainStats),
+        sqlString(i.weaponSubtype),
+        sqlBool(i.mythTop)
+      ].join(', ')})`
+  );
+  const drops = items.flatMap((i) => i.bosses.map((b) => `  (${sqlNumber(i.id)}, ${sqlString(b)})`));
+  const cols =
+    'wow_item_id, name, slot, armor_type, icon, is_ptr, secondary_stats, main_stats, weapon_subtype, drops_myth_top';
+  return [
+    `-- Raid items for season ${code} (#2003): ${items.length} rows. Made by scripts/fetch-items.js; safe to run again.`,
+    'begin;',
+    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text,',
+    '  is_ptr boolean, secondary_stats jsonb, main_stats jsonb, weapon_subtype text, drops_myth_top boolean) on commit drop;',
+    'insert into incoming values',
+    rows.join(',\n') + ';',
+    'create temp table incoming_bosses (wow_item_id integer, boss text) on commit drop;',
+    'insert into incoming_bosses values',
+    drops.join(',\n') + ';',
+    // A name already on another item breaks items_lower_name_key here, which
+    // stops and undoes the whole run.
+    `insert into public.items (${cols}, wcl_zone_id)`,
+    `select ${cols}, ${sqlNumber(season.wclZoneId)} from incoming`,
+    'on conflict (wow_item_id) where wow_item_id is not null do update set',
+    // Wowhead lists no stats for a few items whose stats Blizzard's own data has
+    // (fetch-item-stats.js), so an empty list never replaces a filled one.
+    [...cols.split(', ').slice(1), 'wcl_zone_id']
+      .map((c) =>
+        c.endsWith('_stats')
+          ? `  ${c} = case when excluded.${c} = '[]' then items.${c} else excluded.${c} end`
+          : `  ${c} = excluded.${c}`
+      )
+      .join(',\n') + ';',
+    'delete from public.item_bosses b using public.items i, incoming n',
+    ' where b.item_id = i.id and i.wow_item_id = n.wow_item_id;',
+    'insert into public.item_bosses (item_id, boss)',
+    'select i.id, b.boss from incoming_bosses b join public.items i on i.wow_item_id = b.wow_item_id;',
+    'commit;',
+    ''
+  ].join('\n');
 }
 
-// Tier token name parsing -- slot from keyword, armor type from suffix
-const TOKEN_ARMOR_SUFFIXES = {
-  cast: 'Mail',
-  cured: 'Leather',
-  forged: 'Plate',
-  woven: 'Cloth'
-};
-
-function parseTokenFromName(name) {
-  if (!name) return null;
-  const lower = name.toLowerCase();
-  let slot = null;
-  for (const [keyword, s] of Object.entries(TOKEN_SLOT_KEYWORDS)) {
-    if (lower.includes(keyword)) {
-      slot = s;
-      break;
-    }
-  }
-  let armor_type = null;
-  for (const [suffix, a] of Object.entries(TOKEN_ARMOR_SUFFIXES)) {
-    if (lower.includes(suffix)) {
-      armor_type = a;
-      break;
-    }
-  }
-  return slot && armor_type ? { slot, armor_type } : null;
-}
-
-function getArmorType(wowheadType) {
-  return wowheadType.endsWith(' Armor') ? wowheadType.slice(0, -6) : null;
-}
-
-function csvEscape(val) {
-  if (val == null || val === '') return '""';
-  return `"${String(val).replace(/"/g, '""')}"`;
-}
-
-async function sleep(ms) {
-  return new Promise((r) => setTimeout(r, ms));
+async function table(name, build) {
+  const res = await fetch(`https://wago.tools/db2/${name}/csv?build=${build}`);
+  if (!res.ok) throw new Error(`wago.tools ${name}: HTTP ${res.status}`);
+  return parseCsv(await res.text());
 }
 
 async function main() {
-  console.log(`Fetching loot table for zone ${ZONE_ID}...`);
-  const zoneItems = await fetchZoneItems(ZONE_ID, ZONE_IS_PTR);
-  console.log(`Found ${zoneItems.length} items on the zone page.\n`);
-
-  const filtered = zoneItems.filter((item) => !SKIP_TYPES.has(classifyWowheadType(item)));
-  console.log(`Processing ${filtered.length} items (skipped ${zoneItems.length - filtered.length} Decor/Reagent)...\n`);
-
-  const itemRows = [];
-  const bossRows = [];
-
-  for (const item of filtered) {
-    const { id, name } = item;
-    const wowheadType = classifyWowheadType(item);
-    const slot = getSlotFromInvType(item.slot);
-    const armor_type = getArmorType(wowheadType);
-    const boss = item.sourcemore?.[0]?.n ?? null;
-
-    let icon = null;
-    try {
-      icon = await fetchIcon(id);
-    } catch (err) {
-      console.error(`[FAIL] ${id}: icon lookup failed (${err.message})`);
-    }
-
-    if (wowheadType === 'Junk') {
-      const token = parseTokenFromName(name);
-      if (token) {
-        itemRows.push({
-          wow_item_id: id,
-          name,
-          slot: token.slot,
-          armor_type: token.armor_type,
-          icon,
-          wcl_zone_id: WCL_ZONE_ID
-        });
-        if (boss) bossRows.push({ wow_item_id: id, boss });
-        console.log(
-          `[OK]   ${id}: ${name} | slot: ${token.slot} | armor: ${token.armor_type} | boss: ${boss ?? '(not found)'}`
-        );
-      } else if (boss) {
-        itemRows.push({ wow_item_id: id, name, slot: slot ?? '', armor_type, icon, wcl_zone_id: WCL_ZONE_ID });
-        bossRows.push({ wow_item_id: id, boss });
-        console.log(`[OK]   ${id}: ${name} | slot: ${slot ?? '??'} | boss: ${boss}`);
-      } else {
-        console.log(`[SKIP] ${id}: ${name} | Junk with no parseable token name or boss source, skipping`);
-      }
-    } else {
-      itemRows.push({ wow_item_id: id, name, slot: slot ?? '', armor_type, icon, wcl_zone_id: WCL_ZONE_ID });
-      if (boss) bossRows.push({ wow_item_id: id, boss });
-      console.log(`[OK]   ${id}: ${name} | slot: ${slot ?? '??'} | boss: ${boss ?? '(not found)'}`);
-    }
-
-    await sleep(150);
+  const code = process.argv[2];
+  const season = SEASONS[code];
+  if (!season) {
+    console.error(`Usage: node scripts/fetch-items.js <${Object.keys(SEASONS).join('|')}>`);
+    process.exit(1);
   }
+  console.log(`Reading the journal of build ${season.build}...`);
+  const names = ['JournalEncounter', 'JournalEncounterItem', 'ItemSparse', 'Item'];
+  const read = await Promise.all(names.map((n) => table(n, season.build)));
+  const { items, skipped } = raidItems(season, Object.fromEntries(names.map((n, i) => [n, read[i]])));
+  console.log(`${items.length} items. Left out as not gear: ${skipped.join(', ') || 'none'}`);
 
-  const itemsCsv = [
-    'wow_item_id,name,slot,armor_type,sort_id,icon,wcl_zone_id',
-    ...itemRows.map(
-      (r) =>
-        `${r.wow_item_id},${csvEscape(r.name)},${csvEscape(r.slot)},${csvEscape(r.armor_type)},,${csvEscape(r.icon)},${r.wcl_zone_id}`
-    )
-  ].join('\n');
-  writeFileSync('items.csv', itemsCsv, 'utf8');
-
-  // item_bosses uses wow_item_id as a placeholder.
-  // After importing items.csv, replace wow_item_id with the DB-assigned `id`.
-  const bossesCsv = ['wow_item_id,boss', ...bossRows.map((r) => `${r.wow_item_id},${csvEscape(r.boss)}`)].join('\n');
-  writeFileSync('item_bosses_raw.csv', bossesCsv, 'utf8');
-
-  console.log(`\nDone.`);
-  console.log(`  items.csv          -- ${itemRows.length} rows`);
-  console.log(`  item_bosses_raw.csv -- ${bossRows.length} rows`);
-  if (itemRows.some((r) => !r.slot)) {
-    console.log('\nWARNING: Some items have no slot. Check rows with empty slot in items.csv.');
+  const bad = [];
+  for (const item of items) {
+    const { data, isPtr } = await wowheadTooltip(item.id);
+    if (!data?.icon) bad.push(`${item.id} ${item.name}`);
+    else Object.assign(item, { icon: data.icon, isPtr, ...statsFromTooltip(data) });
+    await new Promise((r) => setTimeout(r, 100));
   }
+  if (bad.length) {
+    console.error(`Wowhead has no icon for ${bad.length} items, so nothing was written: ${bad.join('; ')}`);
+    process.exit(1);
+  }
+  mkdirSync('data/sql', { recursive: true });
+  writeFileSync('data/sql/raid-items.sql', raidItemsSql(code, season, items), 'utf8');
+  console.log(
+    `Wrote data/sql/raid-items.sql: ${items.length} items, ${items.filter((i) => i.isPtr).length} still PTR.`
+  );
 }
 
 // Run only when executed directly, so tests can import the module without
-// kicking off the Wowhead fetches.
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-  main();
-}
+// kicking off the fetches.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) main();

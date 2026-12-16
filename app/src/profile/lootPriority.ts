@@ -58,7 +58,7 @@ export const secondaryLabel = (stats: unknown): string =>
         .join(', ')
     : '';
 
-// Where an item's name links to on Wowhead. A still-PTR item needs the ptr/
+// Where an item's name links to on Wowhead. A still-PTR item needs the PTR
 // address, or Wowhead shows it with no stats (#561).
 export type ItemLinkData = { wowId: number; ptr: boolean; icon: string | null };
 

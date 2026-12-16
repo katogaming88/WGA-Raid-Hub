@@ -24,11 +24,13 @@ export function ItemLink({
   children: ReactNode;
   onPick?: () => void;
 }) {
+  // 12.2 is on Wowhead's second PTR site; PTR_ENV in scripts/import/lib/wowhead.js
+  // is the same choice.
   if (!link) return <span className="item-link">{children}</span>;
   return (
     <a
       className="item-link"
-      href={`https://www.wowhead.com/${link.ptr ? 'ptr/' : ''}item=${link.wowId}`}
+      href={`https://www.wowhead.com/${link.ptr ? 'ptr-2/' : ''}item=${link.wowId}`}
       target="_blank"
       rel="noopener noreferrer"
       onFocus={(e) => hover('mouseover', e)}

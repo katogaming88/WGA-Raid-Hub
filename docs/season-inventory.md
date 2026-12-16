@@ -48,7 +48,7 @@ Entries name files and the function, view, trigger or constant inside them, neve
 | `SEASON_CODE_PREFIX`, `SEASON_DISPLAY_PREFIX` (`js/common.js`) | `'MID'`, `'Midnight Season'`; edited at an expansion boundary | `seasonCodeForDisplay()`, `seasonDisplayName()`, `_seasonDisplayPrefix()` (`js/tabs/tab-season.js`) |
 | `SEASON_CODE_PREFIX`, `SEASON_DISPLAY_PREFIX` (`app/src/profile/profile.ts`) | gone since #1388; were the same two values, a second copy | nothing since then; `seasonCode()` and `seasonName()` in the new app read them until then |
 | `SEASON` (`scripts/generate-tier-token-map-sql.js`) | `'MID2'`, the code the tier-token seed stamps | `tierTokenMapRows()` when the seed SQL is generated |
-| `ZONE_ID`, `WCL_ZONE_ID` (`scripts/fetch-items.js`) | the tier's raid ids for the catalog import | the item rows the script writes (`items.wcl_zone_id`), which is how an item belongs to a tier |
+| `SEASONS` (`scripts/fetch-items.js`) | the tier's raid ids for the catalog import | the item rows the script writes (`items.wcl_zone_id`), which is how an item belongs to a tier |
 | `raid_zones` | one row per raid per season name; the only table that ties a raid to a season | the scope check behind every wishlist, BiS and Priority view (section 2) |
 
 Production, 2026-09-14: teams 1 and 2 (`phoenix`, `hellfire`) hold `seasonName = Midnight Season 2`, `seasonView` null, `activeSignupSeason = Midnight Season 2`, one archived entry each (`Midnight Season 1`); teams 3 and 4 (`immolation`, `wrathless`) hold no season key.

@@ -109,9 +109,17 @@ describe('catalogSql', () => {
     expect(sql).toContain('2026-09-02');
     expect(sql).toContain('\nbegin;\n');
     expect(sql.trim().endsWith('commit;')).toBe(true);
-    expect(sql).toContain("(271441, 'Crushing Coiler Coif', 'Head', 'Mail', 'inv_helm', 53, true)");
-    expect(sql).toContain("(271638, 'Bound Serpent''s Jade Eye', 'Neck', null, 'inv_neck', 53, true)");
+    expect(sql).toContain("(271441, 'Crushing Coiler Coif', 'Head', 'Mail', 'inv_helm', 53, true, false)");
+    expect(sql).toContain("(271638, 'Bound Serpent''s Jade Eye', 'Neck', null, 'inv_neck', 53, true, false)");
     expect(sql).toContain('on conflict ((lower(name))) do nothing');
+  });
+
+  it('marks a PTR-only BoE, and clears the mark on the ones found live', () => {
+    const [live, ptr] = entries;
+    const sql = catalogSql([live, { ...ptr, isPtr: true }], new Date(0));
+    expect(sql).toContain('true, true)');
+    expect(sql).toContain(`is_ptr and wow_item_id in (${live.wowItemId})`);
+    expect(catalogSql([{ ...ptr, isPtr: true }], new Date(0))).not.toContain('set is_ptr = false');
   });
 
   it('reports a listed name that exists unflagged rather than flagging it', () => {
