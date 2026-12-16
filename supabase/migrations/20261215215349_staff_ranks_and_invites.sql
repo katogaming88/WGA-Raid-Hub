@@ -112,7 +112,7 @@ begin
   if not public.is_site_admin() then
     raise exception 'Not authorized';
   end if;
-  if p_rank not in ('admin', 'moderator', 'support') then
+  if p_rank is null or p_rank not in ('admin', 'moderator', 'support') then
     raise exception 'That is not a rank an invite can give';
   end if;
   if p_rank = 'admin' and public.staff_rank() <> 'owner' then
@@ -382,7 +382,7 @@ AS $function$
 declare
   v_listed integer;
   v_own integer;
-  v_owner boolean;
+  v_own_rank text;
   v_owned integer[];
 begin
   select id into v_own from people where auth_user_id = new.user_id;
@@ -422,14 +422,17 @@ begin
     update guild_ranks set rank = 'owner' where person_id = v_listed and guild_id = any (v_owned);
     update guild_ranks set person_id = v_listed where person_id = v_own;
 
-    select exists (select 1 from guild_grants where person_id = v_own and staff_rank = 'owner') into v_owner;
+    select coalesce(staff_rank, 'admin') into v_own_rank
+      from guild_grants where person_id = v_own and grant_type = 'site_admin';
     delete from guild_grants o
      where o.person_id = v_own
        and exists (select 1 from guild_grants l
                     where l.person_id = v_listed and l.guild_id = o.guild_id and l.grant_type = o.grant_type);
-    if v_owner then
-      update guild_grants set staff_rank = 'owner' where person_id = v_listed and grant_type = 'site_admin';
-    end if;
+    -- Both held Staff: the person kept keeps the higher rank, so linking never demotes anyone.
+    update guild_grants set staff_rank = v_own_rank
+     where person_id = v_listed and grant_type = 'site_admin' and v_own_rank is not null
+       and array_position(array['owner', 'admin', 'moderator', 'support'], coalesce(staff_rank, 'admin'))
+         > array_position(array['owner', 'admin', 'moderator', 'support'], v_own_rank);
     update guild_grants set person_id = v_listed where person_id = v_own;
 
     update main_swap_requests set reviewed_by = v_listed where reviewed_by = v_own;
@@ -603,7 +606,11 @@ begin
     if tg_op = 'INSERT' and new.staff_rank is not null then
       raise exception 'Staff ranks are given through an invite';
     end if;
-    if tg_op = 'UPDATE' and (new.staff_rank is distinct from old.staff_rank or old.staff_rank = 'owner') then
+    -- A ranked row stays on its person, guild and type too, or an Admin could
+    -- hand a rank to anyone without an invite.
+    if tg_op = 'UPDATE' and (new.staff_rank is distinct from old.staff_rank or old.staff_rank = 'owner'
+        or (old.staff_rank is not null
+            and (new.person_id, new.guild_id, new.grant_type) is distinct from (old.person_id, old.guild_id, old.grant_type))) then
       raise exception 'Staff ranks are given through an invite';
     end if;
   end if;

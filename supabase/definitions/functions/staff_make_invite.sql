@@ -15,7 +15,7 @@ begin
   if not public.is_site_admin() then
     raise exception 'Not authorized';
   end if;
-  if p_rank not in ('admin', 'moderator', 'support') then
+  if p_rank is null or p_rank not in ('admin', 'moderator', 'support') then
     raise exception 'That is not a rank an invite can give';
   end if;
   if p_rank = 'admin' and public.staff_rank() <> 'owner' then

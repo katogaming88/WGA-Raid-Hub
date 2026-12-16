@@ -18,7 +18,11 @@ begin
     if tg_op = 'INSERT' and new.staff_rank is not null then
       raise exception 'Staff ranks are given through an invite';
     end if;
-    if tg_op = 'UPDATE' and (new.staff_rank is distinct from old.staff_rank or old.staff_rank = 'owner') then
+    -- A ranked row stays on its person, guild and type too, or an Admin could
+    -- hand a rank to anyone without an invite.
+    if tg_op = 'UPDATE' and (new.staff_rank is distinct from old.staff_rank or old.staff_rank = 'owner'
+        or (old.staff_rank is not null
+            and (new.person_id, new.guild_id, new.grant_type) is distinct from (old.person_id, old.guild_id, old.grant_type))) then
       raise exception 'Staff ranks are given through an invite';
     end if;
   end if;

@@ -384,3 +384,58 @@ describe('linking Discord when both people hold a guild rank', () => {
     });
   });
 });
+
+describe('review follow-ups', () => {
+  it('an Admin cannot move a ranked row to another person with a plain update', async () => {
+    await withTxn(async (t) => {
+      await withAdmin(t);
+      const code = await makeInvite(t.asUser, SITE_ADMIN, 'moderator');
+      await insertDiscordUser(t.q, NEWBIE.uid, NEWBIE.discord);
+      await t.asUser(NEWBIE.uid, 'select public.staff_accept_invite($1)', [code]);
+      const id = (await t.q("select id from public.staff_invites where status = 'waiting'")).rows[0].id;
+      await t.asUser(SITE_ADMIN, 'select public.staff_approve($1)', [id]);
+      const other = (await t.q('select public.person_for_discord_id($1) as id', [OTHER.discord])).rows[0].id;
+      await expect(
+        t.asUser(ADMIN.uid, "update public.guild_grants set person_id = $1 where staff_rank = 'moderator'", [other])
+      ).rejects.toThrow(/through an invite/);
+    });
+  });
+
+  it('a missing rank is refused plainly', async () => {
+    await withTxn(async (t) => {
+      await expect(t.asUser(SITE_ADMIN, 'select public.staff_make_invite(null)')).rejects.toThrow(/not a rank/);
+    });
+  });
+
+  it('linking Discord never demotes: an Admin joining a Moderator person stays an Admin', async () => {
+    await withTxn(async ({ q }) => {
+      const uid = '00000000-0000-0000-0000-0000000000c7';
+      const discord = 'staff-ranks-keep-higher';
+      await q(
+        `insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values ($1, '{"provider":"battlenet"}', '{}')`,
+        [uid]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ('bn-4', $1::uuid, '{}'::jsonb, 'battlenet', now(), now(), now())`,
+        [uid]
+      );
+      const own = (await q('select id from public.people where auth_user_id = $1', [uid])).rows[0].id;
+      const listed = (await q('select public.person_for_discord_id($1) as id', [discord])).rows[0].id;
+      await q(
+        "insert into public.guild_grants (person_id, guild_id, grant_type, staff_rank) values ($1, (select min(id) from public.guilds), 'site_admin', 'admin'), ($2, (select min(id) from public.guilds), 'site_admin', 'moderator')",
+        [own, listed]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ($1::text, $2::uuid, jsonb_build_object('sub', $2::text, 'provider_id', $1::text), 'discord', now(), now(), now())`,
+        [discord, uid]
+      );
+      const rows = await q(
+        "select person_id, staff_rank from public.guild_grants where grant_type = 'site_admin' and person_id in ($1, $2)",
+        [own, listed]
+      );
+      expect(rows.rows).toEqual([{ person_id: listed, staff_rank: 'admin' }]);
+    });
+  });
+});
