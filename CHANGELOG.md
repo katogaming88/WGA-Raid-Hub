@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.390.0] - 2026-12-16
+
+### Backend
+
+- When signups close by themselves at season start, the close queues one Discord notice for the team's officer channel (#1613). Closing signups by hand queues nothing.
+
+### Functions
+
+- `discord-bot-webhook` posts that notice: who joined the roster, who changed character, who was archived for not signing up, and any signup left for an officer. It pings the team's role only when a signup is waiting (#1613).
+
+### Project
+
+- In the new app, Settings > Discord names the notice "Signups closed" under Latest posts (#1613).
+
 ## [3.389.1] - 2026-12-16
 
 ### Project

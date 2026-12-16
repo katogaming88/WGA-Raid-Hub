@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-16 -- Officers hear when signups close by themselves (#1613)
+
+Shipped: 20261216140523_signups_closed_notice.sql
+
+The hourly job that closes signups at season start (#1608) told nobody. It now queues one `signupsClosed` notice for the team's officer channel, from the plan it carried out: who joined, who changed character, who was archived, and which signups still wait for an officer.
+
+- **Queued with the close, in the same transaction**, so there is one notice per close and none for a close that failed. The issue, written before the post queue (#962), expected a new Edge Function and bot route; neither is needed.
+- **A close by hand queues nothing**: it goes through `promote_season_signups()`, and the leader has just seen the list.
+- **It pings the team's role only when a signup is waiting**, since it posts shortly after midnight Eastern. Quiet hours hold it like any other notice.
+- **A close that changed nobody still posts**, so officers know signups are closed.
+
+[Full discussion -> #1613](https://github.com/katogaming88/WGA-Raid-Hub/issues/1613).
+
+---
+
 ## 2026-12-16 -- The Fabled Titan Framework is on file and never scored; tier pieces come from the game's data (#1988)
 
 Shipped: no migration (catalog data, loaded by hand)

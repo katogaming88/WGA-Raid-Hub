@@ -23,7 +23,17 @@ export type Kind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes';
 
 // The channel posts the queue carries (#962): discord_post_queue.action's
 // list, each with a builder below.
-export const QUEUED_ACTIONS = ['signup', 'addCharacter', 'selfreceived', 'bis', 'mplus', 'rsvp', 'mainswap', 'leave'];
+export const QUEUED_ACTIONS = [
+  'signup',
+  'addCharacter',
+  'selfreceived',
+  'bis',
+  'mplus',
+  'rsvp',
+  'mainswap',
+  'leave',
+  'signupsClosed'
+];
 
 // Who may ask for each action (#959):
 //   cron     a scheduled job, by the optional-rsvp-reminders secret: its DM,
@@ -108,6 +118,24 @@ function signupField(s: Payload, submittedAt: string): Field {
     name: truncate(realm ? `${charName}-${realm}` : charName, 40),
     value: truncate(lines.join('\n'), 250)
   };
+}
+
+// Why a signup was left for an officer when signups closed (#1613):
+// signup_promotion_plan()'s reasons.
+const WAITING_REASONS: Record<string, string> = {
+  several_characters: 'has more than one character on the roster',
+  character_taken: 'another signup uses the same character'
+};
+
+// A list as one field, a line each, with its count in the name. A list too
+// long for Discord ends with how many are left off.
+function listField(name: string, lines: string[]): Field[] {
+  if (!lines.length) return [];
+  let shown = lines.length;
+  const value = () =>
+    [...lines.slice(0, shown), ...(shown < lines.length ? [`and ${lines.length - shown} more`] : [])].join('\n');
+  while (shown > 0 && value().length > EMBED_FIELD_VALUE_MAX) shown--;
+  return [{ name: `${name} (${lines.length})`, value: value() }];
 }
 
 // A channel post, from a queued row's action and payload and the time it was
@@ -248,6 +276,39 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
         ],
         footer: { text: 'Raid nights in range fill in as Extended Leave' }
       });
+    }
+    case 'signupsClosed': {
+      // #1613: signups still open when the season started closed by themselves.
+      const season = text(p.season);
+      need(season);
+      const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v : []);
+      const waiting = list<Payload>(p.waiting);
+      const fields = [
+        ...listField(
+          'Needs an officer',
+          waiting.map((w) => `${text(w.name)}: ${WAITING_REASONS[text(w.reason)] ?? 'could not be added'}`)
+        ),
+        ...listField('Joined the roster', list<string>(p.joined)),
+        ...listField(
+          'Changed character',
+          list<Payload>(p.swapped).map((s) => `${text(s.from)} → ${text(s.to)}`)
+        ),
+        ...listField('Archived, did not sign up', list<string>(p.archived))
+      ];
+      // Pings only when someone has to act: this posts around midnight.
+      return withPing(
+        waiting.length ? roleId : null,
+        waiting.length === 1 ? 'A signup needs an officer.' : `${waiting.length} signups need an officer.`,
+        {
+          color: 0x3498db,
+          title: truncate(`${season} Signups Closed`, 256),
+          description: fields.length
+            ? 'The season started, so signups closed by themselves.'
+            : 'The season started, so signups closed by themselves. Nobody joined or left the roster.',
+          fields,
+          footer: { text: 'Every change is in the Audit Log' }
+        }
+      );
     }
     case 'rsvp': {
       const charName = text(p.charName);

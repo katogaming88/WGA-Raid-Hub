@@ -68,6 +68,15 @@ const startIn = async (q, season, days) => {
 
 const run = (q) => q('select public.close_started_season_signups()');
 
+const officerChannel = async (q, teamId) => {
+  await q("insert into public.team_discord_config (team_id, guild_id) values ($1, '1')", [teamId]);
+  await q("insert into public.team_discord_posts (team_id, kind, channel_id) values ($1, 'officer_requests', '201')", [
+    teamId
+  ]);
+};
+const notices = (q, teamId) =>
+  q('select kind, action, payload from public.discord_post_queue where team_id = $1 order by id', [teamId]);
+
 const player = async (q, teamId, nameRealm) =>
   (await q('select * from public.players where team_id = $1 and name_realm = $2', [teamId, nameRealm])).rows[0];
 
@@ -142,6 +151,81 @@ describe('close_started_season_signups()', () => {
         target_id: s.ids.old,
         detail: `Replaced by ${s.n.next}`
       });
+    });
+  });
+
+  // #1613: the team's officer channel hears of it, once.
+  it('queues one notice saying who joined, swapped, was archived and still waits', async () => {
+    await withTxn(async ({ q }) => {
+      const s = await scene(q);
+      const t = s.team.teamId;
+      await officerChannel(q, t);
+      const joiner = await seedMember(q, { teamId: t });
+      const joined = name('Join');
+      await declared(q, t, s.season, joiner.memberId, joined);
+      await run(q);
+      await run(q);
+      const { rows } = await notices(q, t);
+      expect(rows).toEqual([
+        {
+          kind: 'officer_requests',
+          action: 'signupsClosed',
+          payload: {
+            season: `Season ${s.season}`,
+            joined: [joined],
+            swapped: [{ from: s.n.old, to: s.n.next }],
+            archived: [s.n.quiet],
+            waiting: [{ name: s.n.third, reason: 'several_characters' }]
+          }
+        }
+      ]);
+    });
+  });
+
+  it('a close that changes nobody still sends its notice, with empty lists', async () => {
+    await withTxn(async ({ q }) => {
+      const team = await seedTeam(q);
+      const season = `auto-${randomUUID().slice(0, 8)}`;
+      await seedSeason(q, season, 'Quiet Season');
+      await q('insert into public.team_seasons (team_id, season_code, signups_open) values ($1, $2, true)', [
+        team.teamId,
+        season
+      ]);
+      await officerChannel(q, team.teamId);
+      await run(q);
+      const { rows } = await notices(q, team.teamId);
+      expect(rows.map((r) => r.payload)).toEqual([
+        { season: 'Quiet Season', joined: [], swapped: [], archived: [], waiting: [] }
+      ]);
+    });
+  });
+
+  it('queues nothing with no officer channel, and still closes', async () => {
+    await withTxn(async ({ q }) => {
+      const s = await scene(q);
+      await run(q);
+      expect((await notices(q, s.team.teamId)).rows).toEqual([]);
+      const ts = await q('select signups_open from public.team_seasons where id = $1', [s.teamSeasonId]);
+      expect(ts.rows[0].signups_open).toBe(false);
+    });
+  });
+
+  it('a leader closing by hand queues nothing', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await scene(q);
+      const t = s.team.teamId;
+      await officerChannel(q, t);
+      const plan = await q('select md5(public.signup_promotion_plan($1, $2)::text) as hash', [t, s.season]);
+      await asUser(s.team.leader.uid, 'select public.promote_season_signups($1, $2, $3, $4)', [
+        t,
+        s.season,
+        plan.rows[0].hash,
+        [s.ids.quiet]
+      ]);
+      const ts = await q('select signups_open from public.team_seasons where id = $1', [s.teamSeasonId]);
+      expect(ts.rows[0].signups_open).toBe(false);
+      await run(q);
+      expect((await notices(q, t)).rows).toEqual([]);
     });
   });
 

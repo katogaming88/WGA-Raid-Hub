@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  146 h 28 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  146 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  5 h 48 m |   ~56 h 40 m |
-| Phase 4: Anytime, alongside        |      1 h 40 m |  ~31 h 20 m |
+| Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **325 h 7 m** |             |
+| **All revamp work**                |  **325 h 42 m** |             |
 
 ### By area
 
@@ -39,13 +39,13 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 22 h 25 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
-| Going live | Phase 2 | 0 m | ~7 h 30 m |
+| Going live | Phase 2 | 15 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 13 m | ~5 h |
-| Midnight Season 3 catalog | Phase 4 | 1 h 40 m | ~5 h 30 m |
+| Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
 | BoE sales | Phase 4 | 0 m | ~1 h 20 m |
@@ -1226,7 +1226,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:30-10:49 AM | PR #2173 (#1728): questions on Discord's redirect list, the bot-removed wording changed, the sign-in app's description and icon, merged by Kat, cleanup | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | ~10 m build, ~10 m Kat | 22,400 | |
 | 10:50-11:20 AM | #2003: Season 3's raids, bosses and Mythic+ pool by migration, `fetch-items.js` rewritten to read the game's own data and checked against Season 2, the dungeon list (Kat ran `/wgaloot` on the PTR), the runbook, tests, stamp 3.389.0, changelog, this row | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#2003) | 30 m | ~25 m build, ~5 m Kat | 600,000 | Tokens estimated; review, merge and loading in the next row |
 | 11:28 AM-1:10 PM | PR #2174 (#2003): the raid's BoEs looked up in old builds (eight armor pieces taken back out), #2175 filed to check them on patch day, the fresh-agent migration review and its notes, a re-run of a failed check, merge, Kat's loading of the four files and the check of production | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#2003) | 55 m | ~35 m build, ~20 m Kat | 353,700 | Breaks between loads not counted; tokens include the reviewing agent's 216,800 |
-| 1:19-1:35 PM | #1988: the Fabled Titan Framework on file and unscored (Kat), Season 3's 65 tier pieces and token rows from the game's data, checked against Season 2's on production, three old scripts and their tests deleted, an import tried on the local copy, runbook, decision, tests, stamp 3.389.1, changelog, this row | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#1988) | 15 m | build | 230,000 | Review, merge and loading not yet counted |
+| 1:19-1:35 PM | #1988: the Fabled Titan Framework on file and unscored (Kat), Season 3's 65 tier pieces and token rows from the game's data, checked against Season 2's on production, three old scripts and their tests deleted, an import tried on the local copy, runbook, decision, tests, stamp 3.389.1, changelog, this row | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#1988) | 15 m | build | 230,000 | Review, merge and loading in the next row |
+| 1:35-2:02 PM | PR #2176 (#1988): the checks, the pull request, merge, cleanup, Kat's loading of the file and the check of production; Season 3's upgrade track ids found in the game's data and added to #2004 | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#1988) | 20 m | ~15 m build, ~5 m Kat | 95,800 | |
+| 2:03-2:20 PM | #1613: officers hear in Discord when signups close by themselves at season start; one notice queued with the close, its message, the Settings › Discord label, tests red first, decision, stamp 3.390.0, changelog, this row | Phase 2: Before the new site goes live / Going live (#1613) | 15 m | build | 130,000 | Tokens estimated; review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
