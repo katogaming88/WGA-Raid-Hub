@@ -28,8 +28,7 @@ if (typeof window !== 'undefined') {
       }) as MediaQueryList;
   }
 
-  // jsdom has no ResizeObserver, and lays nothing out, so the sidebar always
-  // fits and never folds; the browser tests cover folding.
+  // jsdom has no ResizeObserver.
   if (!window.ResizeObserver) {
     window.ResizeObserver = class {
       observe() {}

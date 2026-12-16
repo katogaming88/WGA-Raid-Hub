@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.386.0] - 2026-12-15
+
+### Project
+
+- In the new app, the sidebar no longer folds its sections away on a short window (#1983). Every section stays open and the sidebar scrolls instead, so the Site links at the bottom are always reachable.
+
 ## [3.385.0] - 2026-12-15
 
 ### Project
