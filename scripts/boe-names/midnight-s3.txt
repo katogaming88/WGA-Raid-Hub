@@ -1,0 +1,15 @@
+# The Worldcore, Midnight season 3. The first data line is the raid's
+# raid_zones.wcl_zone_id; then one BoE name per line, as Wowhead spells it.
+# Read off the 12.2 PTR's item data (2026-12-16), where nothing names them as
+# BoEs: raid item level, no boss, and the same make-up as season 2's nine (two
+# of each armor type and a neck). Check them against a real drop.
+59
+Corrupted Titansteel Greatbelt
+Cowl of the Forgotten Depths
+Gloaming Deeprunner's Sandals
+Greathelm of Grand Designs
+Handwraps of Threaded Darkness
+Pauldrons of the World's Hymn
+Perpetual Midnight Handguards
+Soul Savior's Tunic
+Voidglass Ritual Stone

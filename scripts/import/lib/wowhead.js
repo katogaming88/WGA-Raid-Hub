@@ -5,6 +5,7 @@
 // one answers "Entity not found". Check it when a new patch reaches the PTR,
 // with the address ItemLink.tsx uses.
 export const PTR_ENV = 10;
+export const PTR_SITE = 'ptr-2';
 const LIVE_ENV = 1;
 
 export async function wowheadTooltipIn(id, env) {

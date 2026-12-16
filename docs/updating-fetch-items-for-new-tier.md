@@ -37,7 +37,7 @@ psql service=wga-admin -X -v ON_ERROR_STOP=1 -f data/sql/raid-items.sql
 
 It adds the items and their bosses, or updates them when they are already there, so it is safe to run again after a PTR build changes the loot. An item dropped from the raid since the last run is not removed. If a name clashes with another catalog item the whole run is undone.
 
-If Wowhead has no data for the items, the patch is on its other PTR site: change `PTR_ENV` in `scripts/import/lib/wowhead.js` and the address in `app/src/components/ItemLink.tsx` together.
+If Wowhead has no data for the items, the patch is on its other PTR site: change `PTR_ENV` and `PTR_SITE` in `scripts/import/lib/wowhead.js` and the address in `app/src/components/ItemLink.tsx` together.
 
 ## BoEs: `fetch-boe-items.js` (#875)
 
@@ -45,7 +45,7 @@ Since #880 the raider form's item field is a list of these rows and nothing type
 
 `fetch-items.js` never sees a raid's Bind-on-Equip drops: the Adventure Guide lists boss loot only, and Wowhead has no trash-drop list to scrape. The BoEs are catalog rows all the same (the found form's picker offers them and `submit_boe_found` links a find to one), so they get their own small route:
 
-1. Add the raid's BoE names to a file under `scripts/boe-names/` (one file per raid, e.g. `midnight-s2.txt`): the raid's `raid_zones.wcl_zone_id` on the first data line, then one name per line as Wowhead spells it. A BoE nobody has found yet is added when it appears.
+1. Add the raid's BoE names to a file under `scripts/boe-names/` (one file per raid, e.g. `midnight-s2.txt`): the raid's `raid_zones.wcl_zone_id` on the first data line, then one name per line as Wowhead spells it. A BoE nobody has found yet is added when it appears. On the PTR they can be read from wago.tools' ItemSparse before anyone finds them: epic gear at the raid's item level that no boss drops, in one run of ids, two of each armor type plus a neck (Seasons 2 and 3). The script looks on Wowhead's live site first and then its PTR one, and marks the PTR ones `is_ptr`; run it again once the tier is live to clear that.
 2. Run `node scripts/fetch-boe-items.js`. Each name goes through Wowhead's search-suggestion endpoint (`/search/suggestions-template?q=<name>&locale=0`), which returns the item id, icon, armor type and slot in one hit; Wowhead's tooltip endpoint confirms the id. A name that does not come back as exactly one item hit is reported and left out, never guessed.
 3. It writes `data/sql/boe-catalog.sql` (gitignored, like every generated SQL here): one transaction that inserts the rows into `items` with `is_boe` set (`on conflict ((lower(name))) do nothing`, so a re-run is a no-op and a name that already exists as a boss drop is reported rather than flagged), then links `boe_items` rows to them by name. (An alias route for misspellings from the Google Form existed until the Form closed; a misspelled row is a manager's Edit now.) Apply it by hand at a checkpoint:
 
