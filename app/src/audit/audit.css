@@ -59,36 +59,42 @@
   color: var(--text-muted);
 }
 
+/* A few choices side by side, the picked one underlined like the tabs. */
 .audit-switch {
   display: inline-flex;
-  border: 1px solid var(--border-strong);
+  flex-wrap: wrap;
+  gap: 0 var(--space-4);
 }
 .audit-switch button {
   min-height: 32px;
-  padding: 0 var(--space-3);
+  padding: 0 2px;
   border: 0;
+  border-bottom: 2px solid transparent;
   background: transparent;
   color: var(--text-muted);
   font: inherit;
   font-size: var(--text-sm);
   cursor: pointer;
 }
+.audit-switch button:hover {
+  color: var(--text);
+}
 .audit-switch button[aria-pressed='true'] {
-  background: var(--nav-selected);
+  border-bottom-color: var(--brand);
   color: var(--text);
   font-weight: 600;
 }
 
-.audit-attention,
-.audit-opened {
-  padding: var(--space-4);
-}
-.audit-attention .card-title {
-  margin: 0 0 var(--space-2);
-}
 .audit-attention ul {
   margin: 0;
-  padding-left: var(--space-4);
+  padding: 0;
+  list-style: none;
+}
+.audit-attention li {
+  padding: 3px 0;
+}
+.audit-attention .audit-ok {
+  margin: 0;
 }
 
 .audit-table-wrap {
@@ -121,7 +127,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
   /* Bigger and brighter than the roster's: these headings are what you read
      the whole table by, and they were easy to miss. */
   color: var(--text);
@@ -151,7 +157,7 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: var(--panel);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
 }
 .audit-table thead tr:nth-child(2) th {
   top: 30px;
@@ -270,9 +276,13 @@
   justify-content: space-between;
   gap: var(--space-3);
 }
-.audit-opened-name {
-  margin: 0;
-  font-size: var(--text-xl);
+.set-group-head .audit-opened-name {
+  font-size: var(--text-lg);
+}
+/* Lighter than a section's strip, so every class color reads on it. */
+.set-group-head.audit-opened-head {
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-strong);
 }
 .audit-opened-head p {
   margin: 0;
@@ -280,15 +290,14 @@
 .audit-week {
   display: grid;
   gap: var(--space-4);
-  margin-top: var(--space-3);
+  padding: 14px var(--space-3);
+  border-bottom: 1px solid var(--border-strong);
 }
 .audit-h {
   margin: 0 0 var(--space-2);
-  color: var(--text-dim);
-  font-size: var(--text-xs);
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 .audit-fix-list,
 .audit-vault-rows,
@@ -367,6 +376,9 @@
   display: grid;
   gap: 2px;
 }
+.audit-week .audit-note {
+  margin-block: var(--space-2);
+}
 .audit-big {
   margin: var(--space-2) 0;
   font-size: var(--text-lg);
@@ -391,10 +403,6 @@
 }
 .audit-own p {
   margin: 0;
-}
-.audit-own .audit-h {
-  letter-spacing: 0;
-  text-transform: none;
 }
 .audit-own p.audit-ok,
 .audit-todo strong {

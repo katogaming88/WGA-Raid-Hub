@@ -1,5 +1,7 @@
 import { useId, useRef, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
@@ -49,74 +51,76 @@ export function TeamsPanel() {
       </div>
       <DataState query={teams} label="the guild's teams">
         {(rows) => (
-          <ul className="guildsettings-list">
-            {rows.map((team) => {
-              const archived = team.archived_at !== null;
-              return (
-                <li key={team.id} className="card guildsettings-row" data-archived={archived}>
-                  <div className="guildsettings-team">
-                    <span className="guildsettings-name">{team.name}</span>
-                    {archived && <span className="text-muted"> (archived)</span>}
-                    {team.unlisted && <span className="text-muted"> - Unlisted</span>}
-                    <div className="text-muted">
-                      /g/{guild.key}/t/{team.slug}
+          <SettingsGroup title="All teams" note={rows.length}>
+            <ul className="guildsettings-list">
+              {rows.map((team) => {
+                const archived = team.archived_at !== null;
+                return (
+                  <li key={team.id} className="guildsettings-row" data-archived={archived}>
+                    <div className="guildsettings-team">
+                      <span className="guildsettings-name">{team.name}</span>
+                      {archived && <span className="text-muted"> (archived)</span>}
+                      {team.unlisted && <span className="text-muted"> - Unlisted</span>}
+                      <div className="text-muted">
+                        /g/{guild.key}/t/{team.slug}
+                      </div>
                     </div>
-                  </div>
-                  {canRename && (
-                    <>
-                      <label className="guildsettings-switch">
-                        <input
-                          type="checkbox"
-                          checked={team.unlisted}
-                          disabled={archived || setUnlisted.isPending}
-                          onChange={(e) =>
-                            setUnlisted.mutate(
-                              { teamId: team.id, unlisted: e.target.checked },
-                              { onError: fail(`change ${team.name}`) }
-                            )
-                          }
-                        />
-                        Unlisted<span className="visually-hidden">: {team.name}</span>
-                      </label>
-                      <button type="button" className="button" onClick={() => setEditing({ kind: 'rename', team })}>
-                        Rename <span className="visually-hidden">{team.name}</span>
+                    {canRename && (
+                      <>
+                        <label className="guildsettings-switch">
+                          <input
+                            type="checkbox"
+                            checked={team.unlisted}
+                            disabled={archived || setUnlisted.isPending}
+                            onChange={(e) =>
+                              setUnlisted.mutate(
+                                { teamId: team.id, unlisted: e.target.checked },
+                                { onError: fail(`change ${team.name}`) }
+                              )
+                            }
+                          />
+                          Unlisted<span className="visually-hidden">: {team.name}</span>
+                        </label>
+                        <button type="button" className="button" onClick={() => setEditing({ kind: 'rename', team })}>
+                          Rename <span className="visually-hidden">{team.name}</span>
+                        </button>
+                        <button type="button" className="button" onClick={() => setEditing({ kind: 'address', team })}>
+                          Change address <span className="visually-hidden">of {team.name}</span>
+                        </button>
+                      </>
+                    )}
+                    {canChangeOwner && !archived && (
+                      <button type="button" className="button" onClick={() => setEditing({ kind: 'owner', team })}>
+                        Change Team Owner <span className="visually-hidden">of {team.name}</span>
                       </button>
-                      <button type="button" className="button" onClick={() => setEditing({ kind: 'address', team })}>
-                        Change address <span className="visually-hidden">of {team.name}</span>
+                    )}
+                    {!canRename ? null : archived ? (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={setArchived.isPending}
+                        onClick={() =>
+                          setArchived.mutate(
+                            { teamId: team.id, archived: false },
+                            {
+                              onSuccess: () => announce('success', `${team.name} is back.`),
+                              onError: fail(`bring back ${team.name}`)
+                            }
+                          )
+                        }
+                      >
+                        Bring back <span className="visually-hidden">{team.name}</span>
                       </button>
-                    </>
-                  )}
-                  {canChangeOwner && !archived && (
-                    <button type="button" className="button" onClick={() => setEditing({ kind: 'owner', team })}>
-                      Change Team Owner <span className="visually-hidden">of {team.name}</span>
-                    </button>
-                  )}
-                  {!canRename ? null : archived ? (
-                    <button
-                      type="button"
-                      className="button"
-                      disabled={setArchived.isPending}
-                      onClick={() =>
-                        setArchived.mutate(
-                          { teamId: team.id, archived: false },
-                          {
-                            onSuccess: () => announce('success', `${team.name} is back.`),
-                            onError: fail(`bring back ${team.name}`)
-                          }
-                        )
-                      }
-                    >
-                      Bring back <span className="visually-hidden">{team.name}</span>
-                    </button>
-                  ) : (
-                    <button type="button" className="button" onClick={() => setEditing({ kind: 'archive', team })}>
-                      Archive <span className="visually-hidden">{team.name}</span>
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+                    ) : (
+                      <button type="button" className="button" onClick={() => setEditing({ kind: 'archive', team })}>
+                        Archive <span className="visually-hidden">{team.name}</span>
+                      </button>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </SettingsGroup>
         )}
       </DataState>
       {can('editBoeSettings') && <BoeSalesSwitch />}
@@ -369,9 +373,8 @@ function BoeSalesSwitch() {
   const { announce } = useStatus();
   if (!read.isSuccess) return null;
   return (
-    <section className="card settings-card" aria-labelledby="boe-sales-title">
-      <h2 id="boe-sales-title">BoE sales</h2>
-      <label className="guildsettings-switch">
+    <SettingsGroup title="BoE sales">
+      <label className="guildsettings-switch set-note">
         <input
           type="checkbox"
           checked={read.data.boe_sales !== false}
@@ -384,6 +387,6 @@ function BoeSalesSwitch() {
         />
         The guild uses the BoE sales page
       </label>
-    </section>
+    </SettingsGroup>
   );
 }

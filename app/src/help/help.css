@@ -1,14 +1,8 @@
-/* Help (#1666): no boxes. Sections are held by rules and thin lines, and each
-   has a shape that fits it: the raid week as columns, loot as one line with
-   four stops, guild setup as a shaded band. A guide opens in a side Dialog. */
+/* Help (#1666, #1769): no boxes. Each section has a heading strip and a shape
+   that fits it: the raid week as columns, loot as one line with four stops. A guide opens in a side Dialog. */
 
 .help-page {
   font-size: var(--text-md);
-}
-
-.help-page h1 {
-  font-size: 30px;
-  font-weight: 700;
 }
 
 .help-page p {
@@ -16,15 +10,23 @@
   max-width: 65ch;
 }
 
-.help-page .page-subtitle {
+.help-heading,
+.help-week-head {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
   font-size: var(--text-lg);
+  font-weight: 650;
 }
 
-.help-heading {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 650;
-  letter-spacing: -0.005em;
+.help-week-head .help-heading {
+  padding: 0;
+  background: none;
+}
+
+.help-week-head p {
+  font-size: var(--text-sm);
+  font-weight: 400;
 }
 
 .help-eyebrow {
@@ -79,7 +81,6 @@
 
 /* The raid week: the first thing on the page. */
 .help-week {
-  border-top: 2px solid var(--brand);
   border-bottom: 1px solid var(--border);
 }
 
@@ -89,7 +90,6 @@
   align-items: baseline;
   justify-content: space-between;
   gap: var(--space-1) var(--space-3);
-  padding-top: var(--space-4);
 }
 
 .help-week-parts {
@@ -98,19 +98,11 @@
 }
 
 .help-week-part {
-  padding: var(--space-3) var(--space-4) var(--space-5);
+  padding: var(--space-3) var(--space-3) var(--space-5);
 }
 
 .help-week-part + .help-week-part {
   border-left: 1px solid var(--border);
-}
-
-.help-week-part:first-child {
-  padding-left: 0;
-}
-
-.help-week-part:last-child {
-  padding-right: 0;
 }
 
 .help-week-part h3 {
@@ -159,12 +151,14 @@
 }
 
 .help-questions {
-  margin-top: var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
 .help-questions details {
-  padding: var(--space-3) 0;
+  padding: var(--space-3);
+}
+
+.help-questions details + details {
   border-top: 1px solid var(--border);
 }
 
@@ -209,12 +203,14 @@
   flex-direction: column;
   align-items: flex-start;
   gap: var(--space-3);
-  padding: var(--space-1) 0 var(--space-1) var(--space-4);
-  border-left: 2px solid var(--brand);
 }
 
 .help-support h2 {
-  text-wrap: balance;
+  align-self: stretch;
+}
+
+.help-support > :not(h2) {
+  margin-inline: var(--space-3);
 }
 
 .help-support p {
@@ -230,13 +226,14 @@
   margin-top: var(--space-6);
 }
 
-.help-loot > p {
-  margin-top: var(--space-1);
+.help-page .help-loot > p,
+.help-page .help-setup-part > p {
+  margin: var(--space-3) var(--space-3) 0;
 }
 
 .help-flow {
   display: flex;
-  margin: var(--space-4) 0 0;
+  margin: var(--space-4) var(--space-3) 0;
   padding: 0;
   list-style: none;
   border-top: 2px solid var(--brand);
@@ -274,26 +271,16 @@
   font-size: var(--text-sm);
 }
 
-/* Guild setup and the guide index: a shaded band to the page's edges. The
-   shadow carries the shade right and down past the column, without scrolling. */
-.help-band {
-  margin: var(--space-6) calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
-  padding: var(--space-6);
-  background: var(--sidebar);
-  border-top: 1px solid var(--border);
-  box-shadow: 0 0 0 100vmax var(--sidebar);
-  clip-path: inset(0 -100vmax -100vmax 0);
-}
-
-.help-band > section > p {
-  margin-top: var(--space-1);
+.help-setup-part,
+.help-index {
+  margin-top: var(--space-6);
 }
 
 .help-setup {
   display: grid;
   grid-template-columns: repeat(6, 1fr);
   gap: var(--space-4);
-  margin: var(--space-4) 0 0;
+  margin: var(--space-4) var(--space-3) 0;
   padding: 0;
   list-style: none;
   counter-reset: step;
@@ -331,25 +318,15 @@
   margin-top: var(--space-1);
 }
 
-.help-band .help-also {
-  margin-top: var(--space-4);
-}
-
 .help-also a {
   text-underline-offset: 2px;
-}
-
-.help-index {
-  margin-top: var(--space-6);
-  padding-top: var(--space-5);
-  border-top: 1px solid var(--border-strong);
 }
 
 .help-topics {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: var(--space-5);
-  margin-top: var(--space-3);
+  margin: var(--space-3) var(--space-3) 0;
   font-size: var(--text-sm);
 }
 
@@ -379,12 +356,7 @@
   }
 
   .help-week-part:nth-child(odd) {
-    padding-left: 0;
     border-left: 0;
-  }
-
-  .help-week-part:nth-child(even) {
-    padding-right: 0;
   }
 
   .help-week-part:nth-child(n + 3) {
@@ -397,22 +369,12 @@
     grid-template-columns: 1fr;
   }
 
-  .help-band {
-    margin-inline: calc(-1 * var(--space-4));
-    margin-bottom: calc(-1 * var(--space-4));
-    padding: var(--space-5) var(--space-4);
-  }
-
   .help-links a {
     padding-block: var(--space-2);
   }
 }
 
 @media (max-width: 640px) {
-  .help-page h1 {
-    font-size: 26px;
-  }
-
   .help-week-parts,
   .help-topics {
     grid-template-columns: 1fr;
@@ -420,7 +382,6 @@
 
   .help-week-part,
   .help-week-part:nth-child(even) {
-    padding-inline: 0;
     border-left: 0;
   }
 
@@ -430,7 +391,7 @@
 
   .help-flow {
     flex-direction: column;
-    margin-left: 5px;
+    margin-left: 17px;
     border-top: 0;
     border-left: 2px solid var(--brand);
   }
@@ -477,9 +438,8 @@
 
 .help-quick {
   margin-bottom: var(--space-3);
-  padding: var(--space-3);
-  border: 1px solid var(--brand);
-  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
 }
 
 .help-quick p {

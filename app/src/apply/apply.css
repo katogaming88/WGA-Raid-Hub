@@ -1,10 +1,10 @@
-/* The public apply pages (#1546). Rules and plain colored text, no pills. */
+/* The public apply pages (#1546, #1769): a heading strip per team or section,
+   plain colored text, no boxes and no pills. */
 
 .apply-page {
   display: flex;
   flex-direction: column;
   gap: var(--space-4);
-  max-width: 1000px;
 }
 
 .apply-filter {
@@ -42,22 +42,35 @@
 .apply-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-4);
+  gap: var(--space-5);
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.apply-card {
+.apply-team-head {
+  align-items: center;
+}
+
+.set-group-head.apply-team-head h2 {
+  font-size: var(--text-lg);
+}
+
+/* What sits under a strip, in line with its words. */
+.apply-body {
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-5);
+  padding: 14px var(--space-3);
 }
 
-.apply-match {
-  border-color: var(--button);
-  outline: 1px solid var(--button);
+.apply-form .apply-body {
+  max-width: 780px;
+}
+
+/* A team that needs the picked role: an orange bar on its strip. */
+.apply-match .apply-team-head {
+  box-shadow: inset 3px 0 0 var(--button);
 }
 
 .apply-faded {
@@ -95,31 +108,31 @@
 }
 
 .apply-needs {
-  color: var(--button);
+  color: var(--ember-text);
   font-size: var(--text-sm);
   font-weight: 700;
 }
 
 .apply-blurb {
   margin: 0;
+  max-width: 100ch;
 }
 
 .apply-columns {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: var(--space-5);
+  gap: var(--space-4) 40px;
 }
 
 .apply-heading {
-  margin: 0 0 var(--space-2);
-  color: var(--text-dim);
-  font-size: var(--text-xs);
+  margin: 0 0 4px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
 }
 
 .apply-rows {
+  max-width: 340px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -148,7 +161,7 @@
 }
 
 .apply-priority-high {
-  color: var(--button);
+  color: var(--ember-text);
 }
 
 .apply-priority-medium {
@@ -161,29 +174,19 @@
 
 .apply-progress {
   margin: 0;
-  color: var(--brand);
   font-size: var(--text-lg);
-  font-weight: 700;
+  font-weight: 650;
 }
 
 .apply-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
-  gap: var(--space-4);
-}
-
-.apply-block {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-  padding: var(--space-5);
-}
-
-.apply-wide {
-  grid-column: 1 / -1;
+  gap: var(--space-5) 28px;
 }
 
 .apply-about {
+  display: block;
+  max-width: 100ch;
   line-height: 1.65;
 }
 
@@ -205,12 +208,6 @@
   gap: var(--space-2);
   margin: 0;
   padding-left: var(--space-4);
-}
-
-@media (max-width: 640px) {
-  .apply-card {
-    padding: var(--space-4);
-  }
 }
 
 /* The application form, the after-send page and My applications (#1547). */
@@ -290,6 +287,7 @@
 }
 
 .apply-send {
+  padding-inline: var(--space-3);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -354,5 +352,5 @@
 }
 
 .apply-under {
-  margin-top: var(--space-2);
+  padding-inline: var(--space-3);
 }

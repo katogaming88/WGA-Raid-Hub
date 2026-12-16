@@ -3452,16 +3452,12 @@ const HELP_SHOT_STATES = {
       '.members-person:has-text("Mira") .icon-button',
       null,
       'role=button[name="Hand over ownership…"]'
-    ]
+    ],
+    frame: 'main .members-group'
   },
   attendance: {
     state: ATTENDANCE_MANAGE,
-    markers: [
-      null,
-      'role=button[name="Refresh from WCL"]',
-      '#attend-night-select',
-      'role=button[name="Commit Attendance Scores"]'
-    ]
+    markers: [null, 'role=button[name="Refresh now"]', '#attend-night-select', 'role=button[name=/^Commit/]']
   }
 };
 

@@ -73,7 +73,7 @@ function Closed({ children, after }: { children: ReactNode; after?: ReactNode })
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Profile</h1>
-      <div className="card placeholder">{children}</div>
+      <div className="placeholder">{children}</div>
       {after}
     </section>
   );

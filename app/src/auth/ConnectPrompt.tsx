@@ -80,13 +80,10 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
   if (!user.hasDiscord) {
     return (
       <>
-        <section className="card connect-card" aria-labelledby="connect-discord-title">
-          <h2 id="connect-discord-title" className="connect-title">
-            Connect your Discord
-          </h2>
+        <section className="connect-card" aria-labelledby="connect-discord-title">
           <p>
-            Your team roles and raid notifications come from Discord. Connect the Discord account you use in the guild
-            to finish setting up.
+            <strong id="connect-discord-title">Connect your Discord.</strong> Your team roles and raid notifications
+            come from Discord. Connect the Discord account you use in the guild to finish setting up.
           </p>
           <div className="connect-actions">
             <button
@@ -108,11 +105,11 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
   }
 
   return (
-    <section className="card connect-card" aria-labelledby="connect-battlenet-title">
-      <h2 id="connect-battlenet-title" className="connect-title">
-        Connect Battle.net
-      </h2>
-      <p>The new WGA Raid Hub signs in with Battle.net. Connect it once, and either login opens this account.</p>
+    <section className="connect-card" aria-labelledby="connect-battlenet-title">
+      <p>
+        <strong id="connect-battlenet-title">Connect Battle.net.</strong> The new WGA Raid Hub signs in with Battle.net.
+        Connect it once, and either login opens this account.
+      </p>
       <div className="connect-actions">
         <button
           type="button"

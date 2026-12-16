@@ -51,7 +51,7 @@ export function OldProfileLink() {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Profile</h1>
-      <div className="card placeholder">{body}</div>
+      <div className="placeholder">{body}</div>
     </section>
   );
 }

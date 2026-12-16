@@ -476,11 +476,9 @@ describe('My applications and the after-send page', () => {
         world
       )
     );
-    const cards = await screen.findAllByRole('region');
-    expect(cards.map((c) => c.getAttribute('aria-label')).filter(Boolean)).toEqual([
-      'Phoenix application',
-      'Hellfire Rollers application'
-    ]);
+    await screen.findByRole('heading', { level: 2, name: 'Phoenix' });
+    const teams = within(screen.getByRole('main')).getAllByRole('heading', { level: 2 });
+    expect(teams.map((h) => h.textContent)).toEqual(['Phoenix', 'Hellfire Rollers']);
     expect(screen.getAllByRole('button', { name: 'Withdraw' })).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Withdraw' }));
     await user.click(screen.getByRole('button', { name: 'Yes, withdraw' }));

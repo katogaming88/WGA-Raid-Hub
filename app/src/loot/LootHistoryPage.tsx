@@ -152,7 +152,7 @@ export function LootHistoryPage() {
                 )}
               </div>
               {shown.length === 0 ? (
-                <div className="card placeholder">
+                <div className="placeholder">
                   <p>{drops.length ? 'Nothing dropped that matches.' : 'No loot imported yet.'}</p>
                 </div>
               ) : by ? (

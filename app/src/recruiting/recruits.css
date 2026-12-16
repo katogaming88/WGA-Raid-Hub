@@ -54,8 +54,17 @@
   flex: 1 1 340px;
   max-width: 460px;
   min-width: 0;
-  padding: var(--space-4) var(--space-5);
-  box-sizing: border-box;
+}
+
+.rcs-who {
+  padding: var(--space-2) var(--space-3);
+  /* Lighter than a section's strip, so every class color reads on it. */
+  background: var(--panel);
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.rcs-panel > :not(.rcs-who) {
+  margin-inline: var(--space-3);
 }
 
 .rcs-table-wrap {
@@ -93,6 +102,10 @@
   padding-left: var(--space-2);
 }
 
+.rcs-table .text-dim {
+  font-weight: 400;
+}
+
 .rcs-recruit {
   font-weight: 600;
   text-decoration: none;
@@ -100,6 +113,13 @@
 
 .rcs-recruit:hover {
   text-decoration: underline;
+}
+
+/* On a phone the realm follows the name in one line, so the link shows as one. */
+@media (max-width: 720px) {
+  .rcs-table .rcs-recruit {
+    text-decoration: underline;
+  }
 }
 
 .rcs-warn {
@@ -203,9 +223,10 @@
   color: var(--ember-text);
 }
 
-.rcs-links {
+.rcs-sites {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-1) var(--space-4);
   margin: var(--space-3) 0 0;
   font-size: var(--text-sm);

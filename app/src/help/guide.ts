@@ -394,17 +394,18 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Mark attendance',
     officers: true,
-    quick: 'Refresh from Warcraft Logs after each raid night, fix what it couldn’t tell, then commit the scores.',
+    quick:
+      'Attendance comes in from Warcraft Logs every hour. Set anything under Needs a look, and the scores go into loot priority on their own.',
     place: { label: 'Manage attendance', to: (b) => `${b.team}/officer/attendance` },
     picture:
-      'The Manage attendance page: Refresh from WCL, the raid night picker, and Commit Attendance Scores, marked in order.',
+      'The Manage attendance page: Refresh now, the raid night picker, and Commit Attendance Scores, marked in order.',
     marked: [1, 2, 3, 4],
     menu: 'officer-manage',
     steps: [
       'In the Officer menu, open Attendance, then Manage.',
-      'After each raid night, choose Refresh from WCL.',
-      'Pick the night and fix any status it couldn’t tell on its own. Use Exclude Report for a log that wasn’t a real raid night.',
-      'Choose Commit Attendance Scores, then Yes, Commit. Loot priority reads these scores.'
+      'The site reads Warcraft Logs every hour. To bring a raid in sooner, choose Refresh now.',
+      'Set a status for anyone listed under Needs a look, or pick a night and change it there. Use Exclude Report for a log that wasn’t a real raid night.',
+      'Once nothing needs a look, the scores go into loot priority on their own. To send them sooner, choose Commit Attendance Scores (Commit anyway while something still needs a look), then Yes, Commit.'
     ]
   }
 ];

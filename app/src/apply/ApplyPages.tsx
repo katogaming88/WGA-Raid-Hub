@@ -22,6 +22,8 @@ import {
 } from './apply';
 import { useCaptureRecruiter } from './recruiterLink';
 import { useRecruitingTeams } from './useApply';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './apply.css';
 
 // The public apply pages (#1546), open to anyone, signed in or not. Looking at
@@ -48,7 +50,7 @@ function JoinButton({ team, guildKey }: { team: RecruitingTeam; guildKey: string
 
 function Status({ team }: { team: RecruitingTeam }) {
   return (
-    <span className={team.taking_applications ? 'apply-status apply-open' : 'apply-status text-dim'}>
+    <span className={team.taking_applications ? 'apply-status apply-open' : 'apply-status text-muted'}>
       {team.taking_applications ? 'Recruiting' : 'Not recruiting'}
     </span>
   );
@@ -104,14 +106,12 @@ function TeamCard({ team, guildKey, role }: { team: RecruitingTeam; guildKey: st
   return (
     <li>
       <section
-        className={`card apply-card${match ? ' apply-match' : ''}${faded ? ' apply-faded' : ''}`}
+        className={`apply-team${match ? ' apply-match' : ''}${faded ? ' apply-faded' : ''}`}
         aria-labelledby={titleId}
       >
-        <div className="apply-card-head">
+        <div className="set-group-head apply-team-head">
           <div className="apply-card-title">
-            <h2 id={titleId} className="section-title">
-              {team.name}
-            </h2>
+            <h2 id={titleId}>{team.name}</h2>
             <Status team={team} />
             {match && role !== 'any' && <span className="apply-needs">{needsTag(role)}</span>}
           </div>
@@ -122,27 +122,29 @@ function TeamCard({ team, guildKey, role }: { team: RecruitingTeam; guildKey: st
             <JoinButton team={team} guildKey={guildKey} />
           </div>
         </div>
-        {team.about && <p className="text-muted apply-blurb">{firstPlainLine(team.about)}</p>}
-        {team.taking_applications && <p className="text-dim apply-line">How to join: {joinNote(team)}</p>}
-        <div className="apply-columns">
-          <div>
-            <h3 className="apply-heading">Raids</h3>
-            <Nights team={team} />
-          </div>
-          <div>
-            <h3 className="apply-heading">Progress</h3>
-            {progress ? (
-              <>
-                <p className="apply-progress">{progress.main}</p>
-                <p className="text-dim apply-line">{progress.sub}</p>
-              </>
-            ) : (
-              <p className="text-muted apply-line">No progress yet.</p>
-            )}
-          </div>
-          <div>
-            <h3 className="apply-heading">Looking for</h3>
-            <Spots team={team} playing={role} />
+        <div className="apply-body">
+          {team.about && <p className="text-muted apply-blurb">{firstPlainLine(team.about)}</p>}
+          {team.taking_applications && <p className="text-dim apply-line">How to join: {joinNote(team)}</p>}
+          <div className="apply-columns">
+            <div>
+              <h3 className="apply-heading">Raids</h3>
+              <Nights team={team} />
+            </div>
+            <div>
+              <h3 className="apply-heading">Progress</h3>
+              {progress ? (
+                <>
+                  <p className="apply-progress">{progress.main}</p>
+                  <p className="text-dim apply-line">{progress.sub}</p>
+                </>
+              ) : (
+                <p className="text-muted apply-line">No progress yet.</p>
+              )}
+            </div>
+            <div>
+              <h3 className="apply-heading">Looking for</h3>
+              <Spots team={team} playing={role} />
+            </div>
           </div>
         </div>
       </section>
@@ -224,47 +226,41 @@ function TeamPage({ team, guildKey }: { team: RecruitingTeam; guildKey: string }
         </div>
         <JoinButton team={team} guildKey={guildKey} />
       </div>
+      {team.about && (
+        <SettingsGroup title="About the team">
+          <div className="apply-body apply-about">
+            <Markdown text={team.about} />
+          </div>
+        </SettingsGroup>
+      )}
       <div className="apply-grid">
-        {team.about && (
-          <section className="card apply-block apply-wide" aria-labelledby="apply-about">
-            <h2 id="apply-about" className="section-title">
-              About the team
-            </h2>
-            <div className="apply-about">
-              <Markdown text={team.about} />
-            </div>
-          </section>
-        )}
-        <section className="card apply-block" aria-labelledby="apply-nights">
-          <h2 id="apply-nights" className="section-title">
-            Raid nights
-          </h2>
-          <Nights team={team} />
-          <p className="text-dim apply-line">{localTimeZoneNote()}</p>
-          {facts.length > 0 && (
+        <SettingsGroup title="Raid nights">
+          <div className="apply-body">
+            <Nights team={team} />
+            <p className="text-dim apply-line">{localTimeZoneNote()}</p>
+            {facts.length > 0 && (
+              <ul className="apply-facts">
+                {facts.map((f) => (
+                  <li key={f}>{f}</li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </SettingsGroup>
+        <SettingsGroup title="What we ask for">
+          <div className="apply-body">
             <ul className="apply-facts">
-              {facts.map((f) => (
-                <li key={f}>{f}</li>
+              {requirements(team).map((r) => (
+                <li key={r}>{r}</li>
               ))}
             </ul>
-          )}
-        </section>
-        <section className="card apply-block" aria-labelledby="apply-ask">
-          <h2 id="apply-ask" className="section-title">
-            What we ask for
-          </h2>
-          <ul className="apply-facts">
-            {requirements(team).map((r) => (
-              <li key={r}>{r}</li>
-            ))}
-          </ul>
-        </section>
-        <section className="card apply-block" aria-labelledby="apply-looking">
-          <h2 id="apply-looking" className="section-title">
-            Looking for
-          </h2>
-          <Spots team={team} playing="any" />
-        </section>
+          </div>
+        </SettingsGroup>
+        <SettingsGroup title="Looking for">
+          <div className="apply-body">
+            <Spots team={team} playing="any" />
+          </div>
+        </SettingsGroup>
       </div>
     </section>
   );

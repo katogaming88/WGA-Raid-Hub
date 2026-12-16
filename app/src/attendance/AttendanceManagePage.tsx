@@ -118,7 +118,7 @@ function Manage({
   const waiting = items.length;
 
   return (
-    <div className="attend-manage-panel card">
+    <div className="attend-manage-panel">
       <div className="attend-manage-header">
         <RefreshLine run={lastRun.data ?? null} loaded={lastRun.isSuccess} waiting={readOnly ? 0 : waiting} />
         {!readOnly && (
@@ -154,7 +154,7 @@ function Manage({
       )}
 
       <section className="attend-section" aria-labelledby="attend-grid-title">
-        <h2 id="attend-grid-title" className="section-title">
+        <h2 id="attend-grid-title" className="strip-title">
           Every night
         </h2>
         {nights.length === 0 ? (
@@ -235,7 +235,7 @@ function LookList({
 
   return (
     <section className="attend-section" aria-labelledby="attend-look-title">
-      <h2 id="attend-look-title" className="section-title">
+      <h2 id="attend-look-title" className="strip-title">
         Needs a look{items.length > 0 && <span className="attend-look-count"> {items.length}</span>}
       </h2>
       {items.length === 0 ? (
@@ -301,7 +301,7 @@ function ReportsList({ teamId, rows, readOnly }: { teamId: number; rows: FullAtt
   const reports = useReports(teamId);
   return (
     <section className="attend-section" aria-labelledby="attend-reports-title">
-      <h2 id="attend-reports-title" className="section-title">
+      <h2 id="attend-reports-title" className="strip-title">
         Reports
       </h2>
       <p className="text-muted">

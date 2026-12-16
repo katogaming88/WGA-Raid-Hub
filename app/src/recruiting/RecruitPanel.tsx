@@ -47,7 +47,7 @@ export function RecruitPanel({
 }) {
   const record = useRecruitRecord(recruit.id);
   return (
-    <section className="card rcs-panel" aria-label={`${recruit.name_realm}'s record`}>
+    <section className="rcs-panel" aria-label={`${recruit.name_realm}'s record`}>
       <DataState query={record} label="this recruit">
         {(rec) => <Panel key={recruit.id} recruit={recruit} list={list} specs={specs} rec={rec} backTo={backTo} />}
       </DataState>
@@ -129,7 +129,7 @@ function Panel({
         <p className="rcs-small rcs-lowline">Under your {list.min_item_level} minimum. They can still be accepted.</p>
       )}
 
-      <div className="rcs-links">
+      <div className="rcs-sites">
         {r.ticket_url && (
           <a href={r.ticket_url} target="_blank" rel="noopener noreferrer">
             Open their ticket<span className="visually-hidden"> (opens in a new tab)</span>

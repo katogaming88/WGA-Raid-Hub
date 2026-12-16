@@ -94,6 +94,58 @@ button {
   font-weight: 650;
 }
 
+/* A section's heading as a shaded strip across the page (#1769). */
+.strip-title {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+/* A table whose rows turn into short blocks on a phone (#1769): the first cell
+   on its own line, the rest after it. A number carries its column's name. */
+@media (max-width: 720px) {
+  .phone-rows thead {
+    display: none;
+  }
+
+  .phone-rows,
+  .phone-rows tbody {
+    display: block;
+  }
+
+  .phone-rows tbody tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 14px;
+    padding: 10px var(--space-3);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .phone-rows tbody tr td {
+    padding: 0;
+    border: 0;
+    text-align: left;
+  }
+
+  .phone-rows tbody td:first-child {
+    flex: 1 0 100%;
+    font-weight: 600;
+  }
+
+  .phone-rows td:empty {
+    display: none;
+  }
+
+  .phone-rows td[data-label]::before {
+    content: attr(data-label) ' ';
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+}
+
 /* Difficulty is written out, so the color is only a second cue (#442). */
 .difficulty {
   font-weight: 600;
