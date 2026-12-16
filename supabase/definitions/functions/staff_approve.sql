@@ -10,7 +10,6 @@ CREATE OR REPLACE FUNCTION public.staff_approve(p_invite_id integer)
 AS $function$
 declare
   v_invite staff_invites%rowtype;
-  v_grant integer;
 begin
   if not public.is_site_admin() then
     raise exception 'Not authorized';
@@ -28,8 +27,7 @@ begin
   end if;
 
   insert into guild_grants (person_id, guild_id, grant_type, staff_rank)
-  values (v_invite.accepted_by, (select min(id) from guilds), 'site_admin', v_invite.rank)
-  returning id into v_grant;
+  values (v_invite.accepted_by, (select min(id) from guilds), 'site_admin', v_invite.rank);
 
   update staff_invites
      set status = 'approved', decided_by = public.my_person_id(), decided_at = now()
