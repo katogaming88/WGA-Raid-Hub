@@ -36,6 +36,24 @@ describe('season_raid_bosses', () => {
   });
 });
 
+describe('Midnight Season 3 (#2003)', () => {
+  it('has its nine bosses, its eight dungeons and only live Warcraft Logs ids', async () => {
+    await withTxn(async ({ q }) => {
+      const journal = await q("select name from public.season_raid_bosses where season = 'MID3' order by sort_order");
+      const logs = await q(
+        `select z.wcl_zone_id, e.wcl_encounter_id, e.name
+           from public.raid_zones z join public.raid_encounters e on e.zone_id = z.id
+          where z.season = 'MID3' order by e.sort_index`
+      );
+      expect(logs.rows.map((r) => r.name)).toEqual(journal.rows.map((r) => r.name));
+      expect(logs.rows.map((r) => r.wcl_encounter_id)).toEqual([3540, 3541, 3542, 3543, 3545, 3544, 3546, 3547, 3549]);
+      expect(new Set(logs.rows.map((r) => r.wcl_zone_id))).toEqual(new Set([59]));
+      const pool = await q("select count(*)::int as n from public.season_mplus_dungeons where season = 'MID3'");
+      expect(pool.rows[0].n).toBe(8);
+    });
+  });
+});
+
 describe('Kith’ix', () => {
   it('is the tenth boss, in a raid of its own that the vault counts', async () => {
     await withTxn(async ({ q }) => {

@@ -14,14 +14,14 @@
 -- ASCII only: the WoW client reads this file.
 
 local DUNGEONS = {
-  "Altar of Fangs",
-  "Den of Nalorakk",
-  "Kings' Rest",
-  "Murder Row",
-  "Ruby Life Pools",
-  "Temple of Sethraliss",
-  "The Blinding Vale",
-  "Voidscar Arena",
+  "Iron Docks",
+  "Magisters' Terrace",
+  "Maisara Caverns",
+  "Sanguine Depths",
+  "The Stonecore",
+  "The Underrot",
+  "Thraegar's Stand",
+  "Uldaman: Legacy of Tyr",
 }
 
 local MYTHIC_DUNGEON = 23 -- difficulty id of "(5) Mythic"

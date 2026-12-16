@@ -96,7 +96,7 @@ describe('dungeonItemsSql', () => {
   });
 
   it('writes null for an item whose icon lookup failed', () => {
-    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null)");
+    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null, false)");
   });
 });
 
@@ -104,7 +104,7 @@ describe('the crafted list filter', () => {
   it('reads the minimum quality and item level from the file, and none when the lines are absent', () => {
     const crafted = parseDungeonLoot(readFileSync('scripts/season-items/MID2-crafted.txt', 'utf8'));
     expect(crafted).toMatchObject({ source: 'crafted', minQuality: 4, minItemLevel: 240 });
-    expect(crafted.items).toHaveLength(203);
+    expect(crafted.items).toHaveLength(201);
     const dungeon = parseDungeonLoot(readFileSync('scripts/season-items/MID2-dungeons.txt', 'utf8'));
     expect(dungeon).toMatchObject({ minQuality: null, minItemLevel: null });
   });

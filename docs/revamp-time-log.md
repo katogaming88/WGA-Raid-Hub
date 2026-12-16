@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  146 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  146 h 28 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  5 h 48 m |   ~56 h 40 m |
-| Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
+| Phase 4: Anytime, alongside        |          30 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **323 h 7 m** |             |
+| **All revamp work**                |  **323 h 57 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 22 h 5 m | ~24 h |
+| What going live changes | Phase 2 | 22 h 25 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -45,6 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 13 m | ~5 h |
+| Midnight Season 3 catalog | Phase 4 | 30 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
 | BoE sales | Phase 4 | 0 m | ~1 h 20 m |
@@ -1221,7 +1222,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:11-10:30 AM | #1728: Settings › Discord offers the server another team in the guild set up, or adds the bot through Discord's own picker; `discord-settings` connect step, the page Discord returns to, tests, Help text, screenshots, the #1769 rows moved to Phase 2, stamp 3.388.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | build | 274,100 | Review and merge not yet counted; tokens to the PR |
+| 10:11-10:30 AM | #1728: Settings › Discord offers the server another team in the guild set up, or adds the bot through Discord's own picker; `discord-settings` connect step, the page Discord returns to, tests, Help text, screenshots, the #1769 rows moved to Phase 2, stamp 3.388.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | build | 274,100 | Review and merge in the next row |
+| 10:30-10:49 AM | PR #2173 (#1728): questions on Discord's redirect list, the bot-removed wording changed, the sign-in app's description and icon, merged by Kat, cleanup | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | ~10 m build, ~10 m Kat | 22,400 | |
+| 10:50-11:20 AM | #2003: Season 3's raids, bosses and Mythic+ pool by migration, `fetch-items.js` rewritten to read the game's own data and checked against Season 2, the dungeon list (Kat ran `/wgaloot` on the PTR), the runbook, tests, stamp 3.389.0, changelog, this row | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#2003) | 30 m | ~25 m build, ~5 m Kat | 600,000 | Tokens estimated; review, merge and loading the items on production not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

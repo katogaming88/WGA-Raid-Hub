@@ -12,6 +12,19 @@ answers to.
 
 ---
 
+## [3.389.0] - 2026-12-16
+
+### Backend
+
+- Midnight Season 3's raids (The Worldcore and The Gearhold), their nine bosses and its eight Mythic+ dungeons are on file, before the season has a date (#2003). They carry Warcraft Logs' live ids from the start, so nothing about them changes on launch day.
+- `scripts/fetch-items.js` reads a season's raid loot from the game's own Adventure Guide data instead of Wowhead's zone page, and writes one file with the items, their bosses, icons, stats and the bosses whose Mythic loot drops at 9/6. It replaces `scripts/item-bosses-sql.js` and the hand-checked spreadsheets.
+- `scripts/dungeon-items-sql.js` finds items that are only on the PTR, marks them as PTR, clears the mark when it is run again after launch, and leaves out cosmetic helms. Season 3's dungeon loot list is in `scripts/season-items/MID3-dungeons.txt`.
+
+### Project
+
+- In the new app, the name of an item that is only on the PTR links to the Wowhead site that has Season 3's items (#2003).
+- `/wgaloot` lists Season 3's dungeons (#2003).
+
 ## [3.388.0] - 2026-12-16
 
 ### Functions

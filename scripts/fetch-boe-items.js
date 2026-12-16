@@ -12,12 +12,11 @@
 //
 //   psql service=wga-admin -X -v ON_ERROR_STOP=1 -f data/sql/boe-catalog.sql
 //
-// Why the suggestion endpoint and not the zone page: the zone page's drops
-// list that fetch-items.js parses holds boss drops only, there is no trash
-// list, so the BoEs are named by hand (one file per raid, the raid's wcl zone
+// Why the suggestion endpoint and not a loot list: the Adventure Guide data
+// fetch-items.js reads holds boss drops only, and nobody lists trash drops, so the BoEs are named by hand (one file per raid, the raid's wcl zone
 // id on the first line) and resolved here. Each name must come back as
 // exactly one item hit; anything else is reported and left out, never
-// guessed. The tooltip endpoint fetch-items.js already uses confirms the id.
+// guessed. Wowhead's tooltip endpoint confirms the id.
 //
 // Usage: node scripts/fetch-boe-items.js
 // Requires Node 18+ (native fetch). No external dependencies.
@@ -26,7 +25,7 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { sqlBool, sqlNumber, sqlString } from './import/lib/sql.js';
-import { fetchIcon } from './fetch-items.js';
+import { wowheadTooltip } from './import/lib/wowhead.js';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const NAMES_DIR = path.join(HERE, 'boe-names');
@@ -182,7 +181,7 @@ async function main() {
         continue;
       }
       try {
-        const confirmed = await fetchIcon(hit.wowItemId);
+        const confirmed = (await wowheadTooltip(hit.wowItemId)).data?.icon;
         if (confirmed && confirmed !== hit.icon) {
           problems.push(file + ': tooltip icon ' + confirmed + ' disagrees with the suggestion for ' + name);
           continue;
