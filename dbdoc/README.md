@@ -59,7 +59,7 @@
 | [public.retired_url_keys](public.retired_url_keys.md) | 5 | Keys a guild (team_id null) or team used to have, so old addresses still resolve. Written only by the key-change triggers on guilds and teams (#1114). guild_id is the guild the key lived under. | BASE TABLE |
 | [public.people](public.people.md) | 4 | One row per human (#942). auth_user_id is their sign-in account, null for a Discord id listed on a grant before its owner signed in. discord_id is null for an account with no Discord linked. Grant tables point here through person_id. | BASE TABLE |
 | [public.seasons](public.seasons.md) | 7 | One row per raid tier (#932). code is the short form every season column references (MID2); display_name is what officers see and type (Midnight Season 2), and nothing keys to it since #936. A tier is added by a migration that closes the outgoing row and inserts the new one. | BASE TABLE |
-| [public.guild_grants](public.guild_grants.md) | 5 | Guild-wide grants, one row per person per grant per guild (#942). Replaced site_admins, guild_officers and boe_managers, which remain as read-only views until cutover. | BASE TABLE |
+| [public.guild_grants](public.guild_grants.md) | 6 | Guild-wide grants, one row per person per grant per guild (#942). Replaced site_admins, guild_officers and boe_managers, which remain as read-only views until cutover. | BASE TABLE |
 | [public.site_admins](public.site_admins.md) | 5 | Read-only view of guild_grants (#942), dropped at cutover (#1105). | VIEW |
 | [public.guild_officers](public.guild_officers.md) | 5 | Read-only view of guild_grants (#942), dropped at cutover (#1105). | VIEW |
 | [public.boe_managers](public.boe_managers.md) | 5 | Read-only view of guild_grants (#942), dropped at cutover (#1105). | VIEW |
@@ -138,6 +138,7 @@
 | [public.viserio_member_links](public.viserio_member_links.md) | 6 | Which Viserio roster member each Member is (#1514). matched_by: character (same character on both), officer (picked by hand), added (we added them to Viserio). fetched_at is when Viserio last confirmed it; a daily job removes links past 29 days, so none is kept 30, per Viserio's API terms. | BASE TABLE |
 | [public.viserio_roster_queue](public.viserio_roster_queue.md) | 6 | Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason. | BASE TABLE |
 | [public.viserio_lineup_setups](public.viserio_lineup_setups.md) | 3 | Viserio setups that Send to Viserio made for a team (#1514); only these are overwritten by a send. fetched_at is when a send last saw the setup in Viserio; the daily remove-stale-viserio-links job removes rows past 29 days, per Viserio's API terms. | BASE TABLE |
+| [public.staff_invites](public.staff_invites.md) | 11 | One-time links that bring a person into Staff (#1520). open: made, not used. waiting: opened and accepted, with no powers until an Owner or Admin approves. The code is stored as a sha256 hash. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -513,6 +514,15 @@
 | public.set_boe_payout_settings | void | p_floor bigint, p_pivot bigint, p_guild_id integer DEFAULT NULL::integer, p_member_rate_pct integer DEFAULT NULL::integer | FUNCTION |
 | public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text | FUNCTION |
 | public.queue_signup_digests | void |  | FUNCTION |
+| public.staff_rank | text |  | FUNCTION |
+| public.is_staff | bool |  | FUNCTION |
+| public.staff_make_invite | text | p_rank text | FUNCTION |
+| public.staff_accept_invite | text | p_code text | FUNCTION |
+| public.staff_list | record |  | FUNCTION |
+| public.staff_approve | void | p_invite_id integer | FUNCTION |
+| public.staff_turn_down | void | p_invite_id integer | FUNCTION |
+| public.staff_remove | void | p_person_id integer | FUNCTION |
+| public.guild_grants_guard_staff | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -759,6 +769,9 @@ erDiagram
 "public.viserio_member_links" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
 "public.viserio_roster_queue" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
 "public.viserio_lineup_setups" }o--|| "public.team_viserio_keys" : "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+"public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (accepted_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (decided_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL"
 
 "public.attendance" {
   integer id
@@ -1393,6 +1406,7 @@ erDiagram
   integer guild_id FK
   text grant_type
   timestamp_with_time_zone created_at
+  text staff_rank
 }
 "public.site_admins" {
   integer id
@@ -2170,6 +2184,19 @@ erDiagram
   integer team_id FK
   text setup_id
   timestamp_with_time_zone fetched_at
+}
+"public.staff_invites" {
+  integer id
+  text code_hash
+  text rank
+  integer made_by FK
+  timestamp_with_time_zone expires_at
+  text status
+  integer accepted_by FK
+  timestamp_with_time_zone accepted_at
+  integer decided_by FK
+  timestamp_with_time_zone decided_at
+  timestamp_with_time_zone created_at
 }
 ```
 

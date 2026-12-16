@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.387.0] - 2026-12-15
+
+### Backend
+
+- Staff have ranks (#1520): Site Owner (one only), Admin, Moderator and Support. Today's two site admins become the Owner and an Admin. New Staff join by a one-time invite link that an Owner or Admin makes (it works once and lasts 24 hours), accept by signing in with Battle.net or Discord, and wait for an Owner or Admin to approve. Only the Owner invites or approves an Admin. Each step is in the audit log, and Staff can be removed at once, including someone who never linked Discord.
+- Linking Discord to a Battle.net sign-in no longer fails when the Battle.net person held a Staff rank, a guild rank or a review; they move to the person kept, and the Owner rank goes with them.
+
+### Project
+
+- In the new app, Site admin lists Staff with their ranks, makes invite links, and approves or turns down people who are waiting. Adding someone by Discord ID is gone there. The invite link opens a page where the person signs in and accepts.
+
 ## [3.386.0] - 2026-12-15
 
 ### Project

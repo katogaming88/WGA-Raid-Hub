@@ -9,7 +9,7 @@ CREATE OR REPLACE FUNCTION public.recruit_actor_access(p_team_id integer, p_pers
  SET search_path TO 'public'
 AS $function$
   select case
-    when exists (select 1 from guild_grants g where g.person_id = p_person_id and g.grant_type = 'site_admin')
+    when exists (select 1 from guild_grants g where g.person_id = p_person_id and g.grant_type = 'site_admin' and coalesce(g.staff_rank, 'admin') in ('owner', 'admin'))
       or exists (select 1 from team_members m
                   where m.team_id = p_team_id and m.person_id = p_person_id and m.archived_at is null
                     and (m.rank = 'owner'

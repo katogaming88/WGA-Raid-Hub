@@ -13,12 +13,14 @@ Guild-wide grants, one row per person per grant per guild (#942). Replaced site_
 | guild_id | integer |  | false |  | [public.guilds](public.guilds.md) |  |
 | grant_type | text |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
+| staff_rank | text |  | true |  |  | A Staff member's rank (#1520): owner, admin, moderator or support. Only on a site_admin row; null counts as admin until the current site retires admin_grant_site_admin(). |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | guild_grants_grant_type_check | CHECK | CHECK ((grant_type = ANY (ARRAY['site_admin'::text, 'guild_officer'::text, 'boe_manager'::text]))) |
+| guild_grants_staff_rank_check | CHECK | CHECK (((staff_rank IS NULL) OR ((grant_type = 'site_admin'::text) AND (staff_rank = ANY (ARRAY['owner'::text, 'admin'::text, 'moderator'::text, 'support'::text]))))) |
 | guild_grants_guild_id_fkey | FOREIGN KEY | FOREIGN KEY (guild_id) REFERENCES guilds(id) |
 | guild_grants_person_id_fkey | FOREIGN KEY | FOREIGN KEY (person_id) REFERENCES people(id) |
 | guild_grants_pkey | PRIMARY KEY | PRIMARY KEY (id) |
@@ -31,12 +33,14 @@ Guild-wide grants, one row per person per grant per guild (#942). Replaced site_
 | guild_grants_pkey | CREATE UNIQUE INDEX guild_grants_pkey ON public.guild_grants USING btree (id) |
 | guild_grants_person_id_guild_id_grant_type_key | CREATE UNIQUE INDEX guild_grants_person_id_guild_id_grant_type_key ON public.guild_grants USING btree (person_id, guild_id, grant_type) |
 | guild_grants_guild_id_idx | CREATE INDEX guild_grants_guild_id_idx ON public.guild_grants USING btree (guild_id) |
+| guild_grants_one_owner | CREATE UNIQUE INDEX guild_grants_one_owner ON public.guild_grants USING btree (grant_type) WHERE (staff_rank = 'owner'::text) |
 
 ## Triggers
 
 | Name | Definition |
 | ---- | ---------- |
 | guild_grants_keep_rank | CREATE TRIGGER guild_grants_keep_rank AFTER INSERT OR DELETE OR UPDATE ON public.guild_grants FOR EACH ROW EXECUTE FUNCTION guild_grants_keep_rank() |
+| guild_grants_guard_staff | CREATE TRIGGER guild_grants_guard_staff BEFORE INSERT OR DELETE OR UPDATE ON public.guild_grants FOR EACH ROW EXECUTE FUNCTION guild_grants_guard_staff() |
 
 ## Relations
 
@@ -52,6 +56,7 @@ erDiagram
   integer guild_id FK
   text grant_type
   timestamp_with_time_zone created_at
+  text staff_rank
 }
 "public.people" {
   integer id

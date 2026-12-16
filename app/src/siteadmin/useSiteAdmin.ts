@@ -1,22 +1,69 @@
 import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
 
 // The Site admin page (#1364): what belongs to the whole site, not to any one
-// guild. Every call here is site-admin only in the database (is_site_admin()
-// inside each admin_* function); the page gate only decides what to show.
+// guild. Every call here is Owner or Admin only in the database (is_site_admin()
+// inside each function); the page gate only decides what to show.
 
-export type SiteAdminRow = { id: number; discord_id: string | null; display_name: string | null };
+// Staff (#1520): the people with a rank, the people waiting for an approval and
+// the invite links not used yet, from staff_list().
+export type StaffRank = 'owner' | 'admin' | 'moderator' | 'support';
+export type StaffRow = {
+  kind: 'staff' | 'waiting' | 'invite';
+  id: number;
+  person_id: number | null;
+  rank: StaffRank;
+  display_name: string | null;
+  discord_id: string | null;
+  expires_at: string | null;
+};
 
-const adminsKey = ['site-admins'] as const;
+const staffKey = ['staff'] as const;
 
-export function useSiteAdmins() {
-  return useSupabaseQuery<SiteAdminRow[]>(adminsKey, (client) => client.rpc('admin_list_site_admins'));
+export function useStaff() {
+  return useSupabaseQuery<StaffRow[]>(staffKey, (client) => client.rpc('staff_list') as never);
 }
 
-// admin_revoke() refuses the last site admin, so the page cannot lock the site out.
-export function useRevokeSiteAdmin() {
-  return useSupabaseMutation<void, { discordId: string }>(
-    (client, v) => client.rpc('admin_revoke_site_admin', { p_discord_id: v.discordId }),
-    { key: ['revoke-site-admin'], refreshes: [adminsKey] }
+// The signed-in person's own rank, to offer only what the database will allow.
+export function useMyStaffRank() {
+  return useSupabaseQuery<StaffRank | null>(['staff-rank'], (client) => client.rpc('staff_rank') as never);
+}
+
+// The code comes back once; the page shows the link and cannot ask again.
+export function useMakeStaffInvite() {
+  return useSupabaseMutation<string, { rank: 'admin' | 'moderator' | 'support' }>(
+    (client, v) => client.rpc('staff_make_invite', { p_rank: v.rank }),
+    { key: ['staff-make-invite'], refreshes: [staffKey] }
+  );
+}
+
+export function useApproveStaff() {
+  return useSupabaseMutation<void, { inviteId: number }>(
+    (client, v) => client.rpc('staff_approve', { p_invite_id: v.inviteId }),
+    { key: ['staff-approve'], refreshes: [staffKey] }
+  );
+}
+
+// Turning down also cancels a link nobody has used.
+export function useTurnDownStaff() {
+  return useSupabaseMutation<void, { inviteId: number }>(
+    (client, v) => client.rpc('staff_turn_down', { p_invite_id: v.inviteId }),
+    { key: ['staff-turn-down'], refreshes: [staffKey] }
+  );
+}
+
+// staff_remove() refuses the Owner and the last Owner or Admin, so the page cannot lock the site out.
+export function useRemoveStaff() {
+  return useSupabaseMutation<void, { personId: number }>(
+    (client, v) => client.rpc('staff_remove', { p_person_id: v.personId }),
+    { key: ['staff-remove'], refreshes: [staffKey] }
+  );
+}
+
+// The page a link opens: accepting puts the person in the waiting list.
+export function useAcceptStaffInvite(code: string) {
+  return useSupabaseMutation<StaffRank, void>(
+    (client) => client.rpc('staff_accept_invite', { p_code: code }) as never,
+    { key: ['staff-accept', code], refreshes: [] }
   );
 }
 

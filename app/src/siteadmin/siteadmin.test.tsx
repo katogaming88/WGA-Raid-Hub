@@ -9,12 +9,37 @@ type ExtraFrom = (read: Read) => ReturnType<NonNullable<FakeHandlers['from']>> |
 import { likePattern } from './useSiteAdmin';
 
 // Site admin (#1364): Staff only, the last item in the sidebar's Site group.
-const KAT = { id: 1, discord_id: '111111111111111111', display_name: 'Kat' };
-const REX = { id: 2, discord_id: '222222222222222222', display_name: 'Rex' };
+const KAT = {
+  kind: 'staff',
+  id: 1,
+  person_id: 10,
+  rank: 'owner',
+  display_name: 'Kat',
+  discord_id: '111',
+  expires_at: null
+};
+const REX = {
+  kind: 'staff',
+  id: 2,
+  person_id: 20,
+  rank: 'admin',
+  display_name: 'Rex',
+  discord_id: '222',
+  expires_at: null
+};
+const WAITING = {
+  kind: 'waiting',
+  id: 7,
+  person_id: 30,
+  rank: 'moderator',
+  display_name: 'Mo',
+  discord_id: '333',
+  expires_at: null
+};
 
 function signedIn(
   siteAdmin: boolean,
-  opts: { admins?: unknown[]; settings?: Record<string, unknown>; extraFrom?: ExtraFrom } = {}
+  opts: { admins?: unknown[]; rank?: string; settings?: Record<string, unknown>; extraFrom?: ExtraFrom } = {}
 ): FakeHandlers {
   const base = seededHandlers();
   return {
@@ -24,7 +49,9 @@ function signedIn(
       if (name === 'current_discord_id') return { data: 'discord-x' };
       if (name === 'resolve_person')
         return { data: { site_admin: siteAdmin, guild_officer: false, boe_manager: false, teams: [] } };
-      if (name === 'admin_list_site_admins') return { data: opts.admins ?? [KAT, REX] };
+      if (name === 'staff_list') return { data: opts.admins ?? [KAT, REX] };
+      if (name === 'staff_rank') return { data: opts.rank ?? 'owner' };
+      if (name === 'staff_make_invite') return { data: 'abc123' };
       if (name.startsWith('admin_')) return { data: null };
       return base.rpc!(name, args);
     },
@@ -60,26 +87,51 @@ describe('the menu item', () => {
   });
 });
 
-describe('site admins', () => {
-  it('lists them, has no way to add one by Discord ID, and removes one after asking', async () => {
+describe('Staff', () => {
+  it('lists them with their rank, has no way to add one by Discord ID, and removes one after asking', async () => {
     const { client } = renderApp('/g/wga/site-admin', signedIn(true));
     expect(await screen.findByText('Rex')).toBeInTheDocument();
-
+    expect(screen.getByText('Site Owner')).toBeInTheDocument();
     expect(screen.queryByLabelText(/Discord ID/)).not.toBeInTheDocument();
-    expect(screen.getByText(/one-time invite link/)).toBeInTheDocument();
+    // The Owner is never removed here.
+    expect(screen.queryByRole('button', { name: 'Remove Kat' })).not.toBeInTheDocument();
 
     await userEvent.click(screen.getByRole('button', { name: 'Remove Rex' }));
-    const dialog = screen.getByRole('dialog');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
-    await waitFor(() =>
-      expect(client.rpcs).toContainEqual(['admin_revoke_site_admin', { p_discord_id: '222222222222222222' }])
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Remove' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['staff_remove', { p_person_id: 20 }]));
+  });
+
+  it('makes a link for a rank and shows it once', async () => {
+    const { client } = renderApp('/g/wga/site-admin', signedIn(true));
+    await userEvent.selectOptions(await screen.findByLabelText('Rank'), 'support');
+    await userEvent.click(screen.getByRole('button', { name: 'Make a link' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['staff_make_invite', { p_rank: 'support' }]));
+    expect(((await screen.findByLabelText('Link (shown once)')) as HTMLInputElement).value).toContain(
+      '/staff-invite/abc123'
     );
   });
 
-  it('does not offer to remove the last one', async () => {
-    renderApp('/g/wga/site-admin', signedIn(true, { admins: [KAT] }));
-    expect(await screen.findByRole('button', { name: 'Remove Kat' })).toBeDisabled();
-    expect(screen.getByText('The last site admin cannot be removed.')).toBeInTheDocument();
+  it('offers an Admin link only to the Owner', async () => {
+    renderApp('/g/wga/site-admin', signedIn(true, { rank: 'admin' }));
+    const rank = await screen.findByLabelText('Rank');
+    await waitFor(() => expect(within(rank).queryByRole('option', { name: 'Admin' })).not.toBeInTheDocument());
+  });
+
+  it('approves or turns down someone waiting', async () => {
+    const { client } = renderApp('/g/wga/site-admin', signedIn(true, { admins: [KAT, WAITING] }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Approve Mo' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['staff_approve', { p_invite_id: 7 }]));
+    await userEvent.click(screen.getByRole('button', { name: 'Turn down Mo' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['staff_turn_down', { p_invite_id: 7 }]));
+  });
+});
+
+describe('the Staff invite page', () => {
+  it('asks a signed-out visitor to sign in, then a signed-in one to accept, and says they wait', async () => {
+    const { client } = renderApp('/staff-invite/abc123', signedIn(false));
+    await userEvent.click(await screen.findByRole('button', { name: 'Accept the invite' }));
+    await waitFor(() => expect(client.rpcs).toContainEqual(['staff_accept_invite', { p_code: 'abc123' }]));
+    expect(await screen.findByText(/waiting for an Owner or Admin/)).toBeInTheDocument();
   });
 });
 

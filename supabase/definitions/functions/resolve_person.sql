@@ -16,6 +16,7 @@ declare
   v_sees_all_teams boolean;
   v_person people%rowtype;
   v_grants text[];
+  v_staff_admin boolean;
   v_result jsonb;
 begin
   v_sees_all_teams := v_is_self or v_is_site_admin;
@@ -25,6 +26,11 @@ begin
   end if;
 
   select * into v_person from people where discord_id = p_discord_id;
+
+  -- A Moderator or Support member is Staff but not a site admin (#1520).
+  select exists (select 1 from guild_grants g where g.person_id = v_person.id
+                  and g.grant_type = 'site_admin' and coalesce(g.staff_rank, 'admin') in ('owner', 'admin'))
+    into v_staff_admin;
 
   select coalesce(array_agg(g.grant_type), '{}') into v_grants
     from guild_grants g
@@ -42,7 +48,7 @@ begin
     'discord_id', p_discord_id,
     'auth_user_id', v_person.auth_user_id,
     'site_admin', case when v_is_self or v_is_site_admin
-                       then 'site_admin' = any (v_grants) end,
+                       then v_staff_admin end,
     'guild_officer', case when v_is_self or v_is_site_admin
                           then 'guild_officer' = any (v_grants) end,
     -- Shown to the callers who saw it before #1646 opened this function to

@@ -74,3 +74,16 @@
   margin-left: auto;
   font-size: var(--text-sm);
 }
+
+.siteadmin-end {
+  margin-left: auto;
+}
+
+/* A field's own bottom margin would lift it off the button beside it. */
+.siteadmin-row {
+  margin-bottom: var(--space-3);
+}
+
+.siteadmin-row .field {
+  margin-bottom: 0;
+}

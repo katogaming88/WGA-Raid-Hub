@@ -165,12 +165,12 @@ from (values
 
 -- Guild-wide grants (#942): one guild_grants row per person per grant. The
 -- identity rows above already made each person, so the lookup finds them.
-insert into public.guild_grants (person_id, guild_id, grant_type)
-select public.person_for_discord_id(g.discord_id), (select id from public.guilds where url_key = 'wga'), g.grant_type
+insert into public.guild_grants (person_id, guild_id, grant_type, staff_rank)
+select public.person_for_discord_id(g.discord_id), (select id from public.guilds where url_key = 'wga'), g.grant_type, g.staff_rank
 from (values
-  ('discord-site-admin', 'site_admin'),
-  ('discord-guildofficer-1', 'guild_officer')
-) as g(discord_id, grant_type);
+  ('discord-site-admin', 'site_admin', 'owner'),
+  ('discord-guildofficer-1', 'guild_officer', null)
+) as g(discord_id, grant_type, staff_rank);
 
 -- The guild's Owner (#1648): a team leader, as Kat is on production.
 -- Immolation's, whom no test leans on as an ungranted leader. The Owner gets

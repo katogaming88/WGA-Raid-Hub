@@ -7473,6 +7473,12 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "staff_rank",
+          "type": "text",
+          "nullable": true,
+          "comment": "A Staff member's rank (#1520): owner, admin, moderator or support. Only on a site_admin row; null counts as admin until the current site retires admin_grant_site_admin()."
         }
       ],
       "indexes": [
@@ -7501,6 +7507,14 @@
           "columns": [
             "guild_id"
           ]
+        },
+        {
+          "name": "guild_grants_one_owner",
+          "def": "CREATE UNIQUE INDEX guild_grants_one_owner ON public.guild_grants USING btree (grant_type) WHERE (staff_rank = 'owner'::text)",
+          "table": "public.guild_grants",
+          "columns": [
+            "grant_type"
+          ]
         }
       ],
       "constraints": [
@@ -7511,6 +7525,17 @@
           "table": "public.guild_grants",
           "referenced_table": "",
           "columns": [
+            "grant_type"
+          ]
+        },
+        {
+          "name": "guild_grants_staff_rank_check",
+          "type": "CHECK",
+          "def": "CHECK (((staff_rank IS NULL) OR ((grant_type = 'site_admin'::text) AND (staff_rank = ANY (ARRAY['owner'::text, 'admin'::text, 'moderator'::text, 'support'::text])))))",
+          "table": "public.guild_grants",
+          "referenced_table": "",
+          "columns": [
+            "staff_rank",
             "grant_type"
           ]
         },
@@ -7567,6 +7592,10 @@
         {
           "name": "guild_grants_keep_rank",
           "def": "CREATE TRIGGER guild_grants_keep_rank AFTER INSERT OR DELETE OR UPDATE ON public.guild_grants FOR EACH ROW EXECUTE FUNCTION guild_grants_keep_rank()"
+        },
+        {
+          "name": "guild_grants_guard_staff",
+          "def": "CREATE TRIGGER guild_grants_guard_staff BEFORE INSERT OR DELETE OR UPDATE ON public.guild_grants FOR EACH ROW EXECUTE FUNCTION guild_grants_guard_staff()"
         }
       ]
     },
@@ -18321,6 +18350,170 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.staff_invites",
+      "type": "BASE TABLE",
+      "comment": "One-time links that bring a person into Staff (#1520). open: made, not used. waiting: opened and accepted, with no powers until an Owner or Admin approves. The code is stored as a sha256 hash.",
+      "columns": [
+        {
+          "name": "id",
+          "type": "integer",
+          "nullable": false,
+          "default": "nextval('staff_invites_id_seq'::regclass)"
+        },
+        {
+          "name": "code_hash",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "rank",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "made_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "nullable": false
+        },
+        {
+          "name": "status",
+          "type": "text",
+          "nullable": false,
+          "default": "'open'::text"
+        },
+        {
+          "name": "accepted_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "decided_by",
+          "type": "integer",
+          "nullable": true
+        },
+        {
+          "name": "decided_at",
+          "type": "timestamp with time zone",
+          "nullable": true
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "staff_invites_pkey",
+          "def": "CREATE UNIQUE INDEX staff_invites_pkey ON public.staff_invites USING btree (id)",
+          "table": "public.staff_invites",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "staff_invites_code_hash_key",
+          "def": "CREATE UNIQUE INDEX staff_invites_code_hash_key ON public.staff_invites USING btree (code_hash)",
+          "table": "public.staff_invites",
+          "columns": [
+            "code_hash"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "staff_invites_rank_check",
+          "type": "CHECK",
+          "def": "CHECK ((rank = ANY (ARRAY['admin'::text, 'moderator'::text, 'support'::text])))",
+          "table": "public.staff_invites",
+          "referenced_table": "",
+          "columns": [
+            "rank"
+          ]
+        },
+        {
+          "name": "staff_invites_status_check",
+          "type": "CHECK",
+          "def": "CHECK ((status = ANY (ARRAY['open'::text, 'waiting'::text, 'approved'::text, 'turned_down'::text])))",
+          "table": "public.staff_invites",
+          "referenced_table": "",
+          "columns": [
+            "status"
+          ]
+        },
+        {
+          "name": "staff_invites_accepted_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (accepted_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.staff_invites",
+          "referenced_table": "public.people",
+          "columns": [
+            "accepted_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "staff_invites_decided_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (decided_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.staff_invites",
+          "referenced_table": "public.people",
+          "columns": [
+            "decided_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "staff_invites_made_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.staff_invites",
+          "referenced_table": "public.people",
+          "columns": [
+            "made_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "staff_invites_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (id)",
+          "table": "public.staff_invites",
+          "referenced_table": "",
+          "columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "staff_invites_code_hash_key",
+          "type": "UNIQUE",
+          "def": "UNIQUE (code_hash)",
+          "table": "public.staff_invites",
+          "referenced_table": "",
+          "columns": [
+            "code_hash"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -21237,6 +21430,45 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (team_id) REFERENCES team_viserio_keys(team_id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.staff_invites",
+      "columns": [
+        "accepted_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (accepted_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.staff_invites",
+      "columns": [
+        "decided_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (decided_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.staff_invites",
+      "columns": [
+        "made_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL"
     }
   ],
   "functions": [
@@ -23457,6 +23689,60 @@
     {
       "name": "public.queue_signup_digests",
       "return_type": "void",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_rank",
+      "return_type": "text",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.is_staff",
+      "return_type": "bool",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_make_invite",
+      "return_type": "text",
+      "arguments": "p_rank text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_accept_invite",
+      "return_type": "text",
+      "arguments": "p_code text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_list",
+      "return_type": "record",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_approve",
+      "return_type": "void",
+      "arguments": "p_invite_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_turn_down",
+      "return_type": "void",
+      "arguments": "p_invite_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.staff_remove",
+      "return_type": "void",
+      "arguments": "p_person_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_grants_guard_staff",
+      "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"
     }

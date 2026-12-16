@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  139 h 13 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  139 h 48 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  10 h 58 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **321 h 22 m** |             |
+| **All revamp work**                |  **321 h 57 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 15 h 50 m | ~24 h |
+| What going live changes | Phase 2 | 16 h 25 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
@@ -1212,7 +1212,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 6:25-6:35 PM | #1769: Streams and Officers | Phase 3: After the new site goes live / The look across the site (#1769) | 10 m | build, ~1 m Kat | 150,700 |  |
 | 7:08-7:35 PM | #1769: Sign up, Import loot, Reassign loot, Reviews, Site admin and About | Phase 3: After the new site goes live / The look across the site (#1769) | 25 m | ~20 m build, ~5 m Kat | 190,300 |  |
 | 8:10-9:10 PM | #1769: Join us, guild Members and Teams, Audit, History, BoE sales, Attendance, recruit panel, Sync link, error pages and Help, with new guide pictures; changelog, checks, these rows and the PR | Phase 3: After the new site goes live / The look across the site (#1769) | 60 m | build, ~2 m Kat | 400,000 | Tokens estimated; Kat's merge not yet counted |
-| 9:22-9:30 PM | #1983: the new app sidebar scrolls on a short window instead of folding its sections; fold code, toggles and tests removed, one browser check added, stamp 3.386.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1983) | 5 m | build | 130,500 | Review and merge not yet counted |
+| 9:22-9:46 PM | #1983: the new app sidebar scrolls on a short window instead of folding its sections; fold code, toggles and tests removed, one browser check added, stamp 3.386.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1983) | 25 m | ~5 m build, ~20 m Kat | 130,500 | Merged 9:46 PM |
+| 9:49-10:05 PM | #1520: Staff ranks and one-time invites (Kat picked: only the Owner approves an Admin, two-factor later, rank table as written); migration with the rank column, the invite table, the six staff functions and the Discord-link merge fix, tests, docs, the Site admin Staff section and the invite page, stamp 3.387.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1520) | 15 m | build, ~2 m Kat | 140,800 | Review and merge not yet counted; tokens to the PR |
 
 ## Not counted (same sessions, not revamp)
 

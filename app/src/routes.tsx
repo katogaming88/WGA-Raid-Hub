@@ -40,6 +40,7 @@ import { GuildOfficersPage } from './officers/GuildOfficersPage';
 import { GuildSettingsIndex, GuildSettingsPage } from './guildsettings/GuildSettingsPage';
 import { TeamOfficersPage } from './officers/TeamOfficersPage';
 import { SiteAdminPage } from './siteadmin/SiteAdminPage';
+import { StaffInvitePage } from './siteadmin/StaffInvitePage';
 import { CreateGuildPage } from './front/CreateGuildPage';
 import { FrontPage } from './front/FrontPage';
 import { JoinRoute } from './join/JoinRoute';
@@ -208,6 +209,12 @@ export const routes: RouteObject[] = [
             handle: { title: 'Joining the Discord' } satisfies RouteHandle
           },
           { path: '/old-profile', element: <OldProfileLink />, handle: { title: 'Profile' } satisfies RouteHandle },
+          // A Staff invite link (#1520).
+          {
+            path: '/staff-invite/:code',
+            element: <StaffInvitePage />,
+            handle: { title: 'Join the Staff' } satisfies RouteHandle
+          },
           { path: '/join/:code', element: <JoinRoute />, handle: { title: 'Join a team' } satisfies RouteHandle },
           // The Sync app's link page (#1452): it opens this, the officer approves.
           {
