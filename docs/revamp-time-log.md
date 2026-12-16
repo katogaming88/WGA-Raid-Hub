@@ -1221,7 +1221,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:11-10:30 AM | #1728: Settings › Discord offers the server another team in the guild set up, or adds the bot through Discord's own picker; `discord-settings` connect step, the page Discord returns to, tests, Help text, screenshots, the #1769 rows moved to Phase 2, stamp 3.388.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | build | 300,000 | Review and merge not yet counted; tokens to the PR |
+| 10:11-10:30 AM | #1728: Settings › Discord offers the server another team in the guild set up, or adds the bot through Discord's own picker; `discord-settings` connect step, the page Discord returns to, tests, Help text, screenshots, the #1769 rows moved to Phase 2, stamp 3.388.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | build | 0 | Review and merge not yet counted; tokens to the PR |
 
 ## Not counted (same sessions, not revamp)
 
