@@ -1,3 +1,29 @@
+/* Import loot (#1769): the paste box and past imports side by side. */
+.loot-import-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: var(--space-5) var(--space-6);
+}
+
+@media (max-width: 1000px) {
+  .loot-import-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.loot-import-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+}
+
+.loot-import-form > p {
+  margin: 0;
+}
+
 .loot-import-paste {
   font-family: ui-monospace, monospace;
   font-size: 0.85rem;
@@ -12,15 +38,24 @@
 
 .loot-import-list > li {
   border-bottom: 1px solid var(--border);
-  padding: var(--space-1) 0;
+}
+
+.loot-import-when {
+  flex: 1;
 }
 
 .loot-import-list summary {
+  padding: 10px var(--space-3);
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-1) var(--space-3);
   cursor: pointer;
   list-style: none;
+}
+
+.loot-import-list summary:hover,
+.loot-review-groups summary:hover {
+  background: var(--hover);
 }
 
 /* A flex summary drops the browser's own arrow, so it is drawn here. */
@@ -41,10 +76,11 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  padding: var(--space-2) 0 var(--space-1) var(--space-3);
+  padding: 0 var(--space-3) var(--space-3) var(--space-6);
 }
 
 .loot-import-detail ul {
+  columns: 240px;
   margin: 0;
   padding-left: var(--space-3);
   color: var(--text-muted);
@@ -59,11 +95,7 @@
 
 .loot-review {
   border-bottom: 1px solid var(--border);
-  padding: var(--space-1) 0;
-}
-
-.loot-review:last-child {
-  border-bottom: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 /* One line per request; columns line up row to row, and wrap on a phone. */
@@ -124,28 +156,23 @@
   white-space: pre-wrap;
 }
 
-/* Each raider is a band of its own, so their name reads as a heading over
-   their items rather than another row (Kat, 2026-10-22). */
-.loot-review-groups {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
+.input.loot-review-search {
+  width: calc(100% - 2 * var(--space-3));
+  max-width: 520px;
+  margin: var(--space-3);
+}
+
+.loot-review-groups > li {
+  border-bottom: 1px solid var(--border);
 }
 
 .loot-review-groups summary {
   display: flex;
   gap: var(--space-2);
   align-items: baseline;
-  padding: var(--space-2) var(--space-3);
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: 6px;
+  padding: 10px var(--space-3);
   cursor: pointer;
   list-style: none;
-}
-
-.loot-review-groups summary:hover {
-  border-color: var(--border-strong);
 }
 
 .loot-review-groups summary strong {
@@ -166,9 +193,12 @@
 }
 
 .loot-review-groups .loot-review-list {
-  margin: var(--space-1) 0 var(--space-2) var(--space-3);
-  padding-left: var(--space-3);
+  margin: 0 0 var(--space-3) var(--space-4);
   border-left: 2px solid var(--border-strong);
+}
+
+.loot-review-groups .loot-review:last-child {
+  border-bottom: 0;
 }
 
 @media (max-width: 640px) {
@@ -180,7 +210,7 @@
   }
 }
 
-/* Outside a card, a select would otherwise fill the page's width. */
+/* A select would otherwise fill the page's width. */
 .loot-season-row .select {
   width: auto;
 }
@@ -201,54 +231,67 @@
   }
 }
 
-.loot-reassign-season {
-  margin-top: var(--space-3);
-}
-
-.loot-reassign-season .loot-summary {
-  font-size: 1rem;
-  font-weight: 400;
-}
-
-/* The raider buttons, one row per role as on the roster. */
-.loot-reassign-roles {
+.loot-reassign {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
+  gap: var(--space-5);
+}
+
+.loot-reassign-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  max-width: 520px;
+}
+
+/* The raiders, one column per role as on the roster. */
+.loot-reassign-roles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4) var(--space-5);
+}
+
+:is(dialog, [role='dialog']) .loot-reassign-roles {
   margin-top: var(--space-3);
 }
 
 .loot-reassign-role {
   display: flex;
+  flex: 1 1 150px;
   flex-direction: column;
-  gap: var(--space-1);
+  min-width: 0;
+  max-width: 420px;
 }
 
 .loot-reassign-role-label {
-  font-size: 0.8rem;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.loot-reassign-raiders {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
-  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  font-weight: 650;
 }
 
 .loot-reassign-raider {
-  justify-content: flex-start;
-  min-width: 0;
+  min-height: 36px;
+  padding: var(--space-1) var(--space-3);
   overflow: hidden;
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
+  cursor: pointer;
+}
+
+.loot-reassign-raider:hover {
+  background: var(--hover);
 }
 
 .loot-reassign-raider[aria-pressed='true'] {
-  background: var(--raised);
-  border-color: currentColor;
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 
 /* What the last import left out (#1579), one disclosure per reason. */

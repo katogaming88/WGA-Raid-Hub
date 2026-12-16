@@ -22,6 +22,7 @@ import {
   type ReassignHistory,
   type ReassignRow
 } from './useReassign';
+import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
 
@@ -55,7 +56,7 @@ export function ReassignPage() {
         </DataState>
       ) : (
         // #607: rclc_loot's officer write leaves guild officers out.
-        <p className="card settings-card">Only this team&apos;s officers can reassign loot.</p>
+        <p className="set-note">Only this team&apos;s officers can reassign loot.</p>
       )}
       <DataState query={history} label="past reassignments">
         {(data) => <HistoryCard history={data} />}
@@ -66,48 +67,45 @@ export function ReassignPage() {
 
 function HistoryCard({ history }: { history: ReassignHistory }) {
   return (
-    <div className="card settings-card">
-      <h2 className="section-title">Past reassignments</h2>
+    <SettingsGroup
+      title="Past reassignments"
+      note={history.rows.length > 0 && `${history.rows.length} so far, newest first. ${localTimeZoneNote()}`}
+    >
       {!history.rows.length ? (
-        <p className="text-muted">No loot reassigned yet.</p>
+        <p className="text-muted set-note">No loot reassigned yet.</p>
       ) : (
-        <>
-          <p className="text-muted">
-            {history.rows.length} so far, newest first. {localTimeZoneNote()}
-          </p>
-          <ul className="loot-review-list">
-            {history.rows.map((row) => {
-              const move = parseMove(row.detail);
-              return (
-                <li key={row.id} className="loot-review">
-                  <div className="loot-review-line">
-                    {move ? (
-                      <>
-                        <span className="loot-review-item">
-                          <ItemLink link={itemLinkData(history.items[move.item])}>{move.item}</ItemLink>
-                        </span>
-                        <span className="loot-reassign-move">
-                          {move.from} <span aria-hidden="true">→</span>
-                          <span className="visually-hidden">to</span> {move.to}
-                        </span>
-                      </>
-                    ) : (
-                      <span className="loot-review-item">{formatAuditDetail(row.detail)}</span>
-                    )}
-                    <span className="text-muted loot-reassign-by">
-                      by {(row.actor_id && history.actorNames[row.actor_id]) || 'an officer'}
-                    </span>
-                    <span className="text-muted loot-review-when" title={formatInstant(row.created_at)}>
-                      {formatInstantShort(row.created_at)}
-                    </span>
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </>
+        <ul className="loot-review-list">
+          {history.rows.map((row) => {
+            const move = parseMove(row.detail);
+            return (
+              <li key={row.id} className="loot-review">
+                <div className="loot-review-line">
+                  {move ? (
+                    <>
+                      <span className="loot-review-item">
+                        <ItemLink link={itemLinkData(history.items[move.item])}>{move.item}</ItemLink>
+                      </span>
+                      <span className="loot-reassign-move">
+                        {move.from} <span aria-hidden="true">→</span>
+                        <span className="visually-hidden">to</span> {move.to}
+                      </span>
+                    </>
+                  ) : (
+                    <span className="loot-review-item">{formatAuditDetail(row.detail)}</span>
+                  )}
+                  <span className="text-muted loot-reassign-by">
+                    by {(row.actor_id && history.actorNames[row.actor_id]) || 'an officer'}
+                  </span>
+                  <span className="text-muted loot-review-when" title={formatInstant(row.created_at)}>
+                    {formatInstantShort(row.created_at)}
+                  </span>
+                </div>
+              </li>
+            );
+          })}
+        </ul>
       )}
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -155,18 +153,20 @@ function Reassign({ teamId, roster }: { teamId: number; roster: PlayerRow[] }) {
   );
 
   return (
-    <div className="card settings-card">
-      <label className="field-label" htmlFor={searchId}>
-        Find a raider or an item
-      </label>
-      <input
-        id={searchId}
-        type="search"
-        className="input"
-        placeholder="For example: Brakkus, or Voidbound Cinch"
-        value={search}
-        onChange={(e) => setSearch(e.target.value)}
-      />
+    <div className="loot-reassign">
+      <div className="loot-reassign-search">
+        <label className="field-label" htmlFor={searchId}>
+          Find a raider or an item
+        </label>
+        <input
+          id={searchId}
+          type="search"
+          className="input"
+          placeholder="For example: Brakkus, or Voidbound Cinch"
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+      </div>
       {/* Every raider at once, by role and in class color, so picking one is a
           single click (Kat, 2026-10-23: the dropdown was slow to go through). */}
       <RaiderButtons players={shown} picked={playerId} onPick={(id) => setPlayerId(id === playerId ? null : id)} />
@@ -183,16 +183,10 @@ function Reassign({ teamId, roster }: { teamId: number; roster: PlayerRow[] }) {
           return (
             <>
               {q && !shown.length && !items.length && (
-                <p className="text-muted loot-reassign-season">
-                  No raider or item matches &ldquo;{search.trim()}&rdquo;.
-                </p>
+                <p className="text-muted set-note">No raider or item matches &ldquo;{search.trim()}&rdquo;.</p>
               )}
               {items.length > 0 && (
-                <section className="loot-reassign-season">
-                  <h3 className="loot-summary">
-                    <span className="num loot-count">{items.length}</span> {items.length === 1 ? 'item' : 'items'} named
-                    like &ldquo;{search.trim()}&rdquo;
-                  </h3>
+                <SettingsGroup title={<>Items named like &ldquo;{search.trim()}&rdquo;</>} note={String(items.length)}>
                   <ul className="loot-review-list">
                     {items.map((row) => {
                       const who = holder(row);
@@ -222,25 +216,29 @@ function Reassign({ teamId, roster }: { teamId: number; roster: PlayerRow[] }) {
                       );
                     })}
                   </ul>
-                </section>
+                </SettingsGroup>
               )}
               {picked &&
                 (!theirs.length ? (
-                  <p className="text-muted loot-reassign-season">No raid loot on file for {pickerName(picked)}.</p>
+                  <p className="text-muted set-note">No raid loot on file for {pickerName(picked)}.</p>
                 ) : (
                   bySeason(theirs, seasons.data ?? []).map(({ code, loot: season }) => {
                     const rowById = new Map(theirs.map((r) => [r.id, r]));
                     return (
-                      <section key={code ?? 'none'} className="loot-reassign-season">
-                        {/* The profile's Items received, one season at a time. */}
-                        <h3 className="loot-summary">
-                          <strong style={{ color: classColor(picked.classes_specs?.class ?? '') }}>
+                      // The profile's Items received, one season at a time.
+                      <SettingsGroup
+                        key={code ?? 'none'}
+                        title={
+                          <span style={{ color: classColor(picked.classes_specs?.class ?? '') }}>
                             {pickerName(picked)}
-                          </strong>
-                          : <span className="num loot-count">{season.count}</span>{' '}
-                          {season.count === 1 ? 'item' : 'items'} in{' '}
-                          <span className="loot-season">{season.season}</span>
-                        </h3>
+                          </span>
+                        }
+                        note={
+                          <>
+                            {season.count} {season.count === 1 ? 'item' : 'items'} in <span>{season.season}</span>
+                          </>
+                        }
+                      >
                         <ul className="loot-review-list">
                           {season.awards.map((a) => {
                             const row = rowById.get(a.key)!;
@@ -263,7 +261,7 @@ function Reassign({ teamId, roster }: { teamId: number; roster: PlayerRow[] }) {
                             );
                           })}
                         </ul>
-                      </section>
+                      </SettingsGroup>
                     );
                   })
                 ))}
@@ -301,26 +299,22 @@ function RaiderButtons({
     <div className="loot-reassign-roles">
       {raidersByRole(players).map(({ label, raiders }) => (
         <div key={label} role="group" aria-label={label} className="loot-reassign-role">
-          <span className="loot-reassign-role-label text-muted" aria-hidden="true">
+          <span className="loot-reassign-role-label" aria-hidden="true">
             {label}
           </span>
-          {/* Equal-width columns, so the names line up row to row (Kat: the
-              wrapped buttons looked messy). */}
-          <div className="loot-reassign-raiders">
-            {raiders.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                className="button loot-reassign-raider"
-                aria-pressed={p.id === picked}
-                title={pickerName(p)}
-                style={{ color: classColor(p.classes_specs?.class ?? '') }}
-                onClick={() => onPick(p.id)}
-              >
-                {pickerName(p)}
-              </button>
-            ))}
-          </div>
+          {raiders.map((p) => (
+            <button
+              key={p.id}
+              type="button"
+              className="loot-reassign-raider"
+              aria-pressed={p.id === picked}
+              title={pickerName(p)}
+              style={{ color: classColor(p.classes_specs?.class ?? '') }}
+              onClick={() => onPick(p.id)}
+            >
+              {pickerName(p)}
+            </button>
+          ))}
         </div>
       ))}
     </div>

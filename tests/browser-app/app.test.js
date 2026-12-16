@@ -1670,7 +1670,7 @@ const STREAMS_PAGE = {
 
 const HELP = { path: '/help', sentinel: 'main:has(.help-week)' };
 const HELP_GUIDE = { path: '/help/wishlist', sentinel: '.dialog-side img' };
-const ABOUT = { path: '/about', sentinel: 'main:has(.about-card)' };
+const ABOUT = { path: '/about', sentinel: 'main:has(.about-parts)' };
 
 // The site front page and the create-your-guild page (#1226). The form only
 // shows once guild creation is open, so that state turns the switch on.

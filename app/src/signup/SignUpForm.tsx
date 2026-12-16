@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import type { Character } from '../auth/access';
 import { useOpenAltsPicker } from '../characters/AltsPicker';
 import { CharacterIcon } from '../characters/CharacterIcon';
@@ -54,8 +55,7 @@ export function SignUpForm({
   rosterCharacters,
   classmates,
   onDone,
-  onSubmitted,
-  sideHost
+  onSubmitted
 }: {
   teamId: number;
   season: string;
@@ -69,9 +69,6 @@ export function SignUpForm({
   // Called on a successful submit, so the page keeps this form (and its
   // confirmation) up while the new signup loads back, until Done.
   onSubmitted: () => void;
-  // The card Submit portals into (#1162), owned by the page so it sits beside
-  // the form as its own box and does not scroll off under a long list.
-  sideHost: HTMLDivElement | null;
 }) {
   const [fields, setFields] = useState<SignupFields>(edit?.fields ?? EMPTY);
   const [error, setError] = useState('');
@@ -137,43 +134,47 @@ export function SignUpForm({
 
   return (
     <>
-      <h2>Sign up for {seasonName}</h2>
-      <p className="text-muted">{CHANGE_UNTIL_CLOSE}</p>
-      <CharacterList saved={saved} rosterCharacters={rosterCharacters} fields={fields} set={set} />
-      {picked && CLASS_SPECS[fields.className] && (
-        <SpecFields fields={fields} set={set} classmates={classmates} id={id} />
-      )}
-      {saved.length > 0 && (
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-notes`}>
-            Anything else officers should know? <span className="text-muted">(optional)</span>
-          </label>
-          <textarea
-            id={`${id}-notes`}
-            className="input"
-            rows={4}
-            placeholder="e.g. applying as a trial, recently changed mains, availability caveats…"
-            value={fields.notes}
-            onChange={(e) => set('notes', e.target.value)}
-          />
-        </div>
-      )}
-      {sideHost &&
-        createPortal(
-          <div className="card signup-side-card">
-            {picked && reading ? (
-              <p className={`signup-reading signup-reading-${reading.kind}`} role="status">
-                <strong>{picked.name}</strong>: {readingLabel(reading)}
-              </p>
+      <p className="text-muted signup-season">
+        <strong>{seasonName}.</strong> {CHANGE_UNTIL_CLOSE}
+      </p>
+      <div className="signup-grid">
+        <SettingsGroup title="Which character will you main?">
+          <CharacterList saved={saved} rosterCharacters={rosterCharacters} fields={fields} set={set} />
+        </SettingsGroup>
+        <div className="signup-side">
+          <SettingsGroup title="Your signup">
+            {picked ? (
+              <div className="signup-picked">
+                <CharacterIcon className={picked.class_name} spec={fields.mainSpec || picked.spec_name} size={40} />
+                <div>
+                  <p className="signup-picked-name" style={{ color: classColorVar(fields.className) }}>
+                    {picked.name}
+                  </p>
+                  {CLASS_SPECS[fields.className] && <Classmates className={fields.className} classmates={classmates} />}
+                </div>
+              </div>
             ) : (
-              <p className="text-muted">Pick a character to sign up with.</p>
+              <p className="text-muted set-note">Pick a character to sign up with.</p>
             )}
-            {error && (
-              <p className="signup-error form-error" role="alert">
-                {error}
-              </p>
+            {picked && CLASS_SPECS[fields.className] && (
+              <SpecFields fields={fields} set={set} classmates={classmates} id={id} />
             )}
-            <div className="signup-actions">
+            {saved.length > 0 && (
+              <div className="field signup-part">
+                <label className="field-label" htmlFor={`${id}-notes`}>
+                  Anything else officers should know? <span className="text-muted">(optional)</span>
+                </label>
+                <textarea
+                  id={`${id}-notes`}
+                  className="input"
+                  rows={3}
+                  placeholder="e.g. applying as a trial, recently changed mains, availability caveats…"
+                  value={fields.notes}
+                  onChange={(e) => set('notes', e.target.value)}
+                />
+              </div>
+            )}
+            <div className="signup-part signup-actions">
               <button
                 type="button"
                 className="button button-primary"
@@ -182,10 +183,20 @@ export function SignUpForm({
               >
                 {declare.isPending ? 'Submitting…' : edit ? 'Save changes' : 'Sign up'}
               </button>
+              {picked && reading && (
+                <p className={`signup-reading signup-reading-${reading.kind}`} role="status">
+                  <strong>{picked.name}</strong>: {readingLabel(reading)}
+                </p>
+              )}
+              {error && (
+                <p className="signup-error form-error" role="alert">
+                  {error}
+                </p>
+              )}
             </div>
-          </div>,
-          sideHost
-        )}
+          </SettingsGroup>
+        </div>
+      </div>
     </>
   );
 }
@@ -236,8 +247,7 @@ function CharacterList({
   }
 
   return (
-    <fieldset className="field">
-      <legend className="field-label">Which character will you main?</legend>
+    <>
       <div className="signup-bnet-list" role="radiogroup" aria-label="Your characters">
         {rows.map((character) => {
           const pickedHere = fields.characterId === character.id;
@@ -271,7 +281,7 @@ function CharacterList({
                   {character.spec_name && ` (${character.spec_name})`}
                 </span>
               </span>
-              {isOnRoster(character) && <span className="status-tag character-tag">Raiding now</span>}
+              {isOnRoster(character) && <span className="text-muted signup-bnet-tag">Raiding now</span>}
               {pickedHere && (
                 <svg className="signup-bnet-check" viewBox="0 0 16 16" aria-hidden="true">
                   <path d="M3 8.5 6.5 12 13 4.5" fill="none" stroke="currentColor" strokeWidth="2" />
@@ -285,7 +295,19 @@ function CharacterList({
         <p className="text-muted">Don’t see the character you want? Import your characters again.</p>
         {importButton}
       </div>
-    </fieldset>
+    </>
+  );
+}
+
+// Who else plays the class, so a raider can see it is already covered.
+function Classmates({ className, classmates }: { className: string; classmates: ClassmateRow[] }) {
+  const same = classmates.filter((c) => c.class === className);
+  return (
+    <p className="text-muted">
+      {same.length
+        ? `Already playing ${className}: ${same.map((c) => c.nameRealm.split('-')[0]).join(', ')}`
+        : `No one else is currently playing ${className}.`}
+    </p>
   );
 }
 
@@ -301,28 +323,18 @@ function SpecFields({
   id: string;
 }) {
   const spec = CLASS_SPECS[fields.className]!;
-  const classmatesInClass = classmates.filter((c) => c.class === fields.className);
   const offSpecOptions = spec.specs.filter((s) => s !== fields.mainSpec);
 
   return (
     <>
-      <h3 style={{ color: classColorVar(fields.className) }}>{fields.className}</h3>
-      {classmatesInClass.length ? (
-        <p className="text-muted">
-          Already playing {fields.className}: {classmatesInClass.map((c) => c.nameRealm.split('-')[0]).join(', ')}
-        </p>
-      ) : (
-        <p className="text-muted">No one else is currently playing {fields.className}.</p>
-      )}
-      <fieldset className="field">
+      <fieldset className="field signup-part">
         <legend className="field-label">Main spec</legend>
-        <div className="signup-chip-group" role="radiogroup" aria-label="Main spec">
+        <div className="signup-options" role="radiogroup" aria-label="Main spec">
           {spec.specs.map((s) => (
-            <label key={s} className="signup-chip">
+            <label key={s} className="signup-option">
               <input
                 type="radio"
                 name={`${id}-mainSpec`}
-                className="visually-hidden"
                 checked={fields.mainSpec === s}
                 onChange={() => set('mainSpec', s)}
               />
@@ -333,18 +345,17 @@ function SpecFields({
         </div>
         <RoleAdvisory fields={fields} classmates={classmates} />
       </fieldset>
-      <fieldset className="field">
+      <fieldset className="field signup-part">
         <legend className="field-label">
           Off spec <span className="text-muted">(optional; select all that apply)</span>
         </legend>
-        <div className="signup-chip-group">
+        <div className="signup-options">
           {offSpecOptions.map((s) => {
             const checked = fields.offSpecs.includes(s);
             return (
-              <label key={s} className="signup-chip">
+              <label key={s} className="signup-option">
                 <input
                   type="checkbox"
-                  className="visually-hidden"
                   checked={checked}
                   onChange={() =>
                     set('offSpecs', checked ? fields.offSpecs.filter((x) => x !== s) : [...fields.offSpecs, s])
@@ -370,7 +381,7 @@ function BackupTicks({ fields, set }: { fields: SignupFields; set: Setter }) {
   const roles = backupRolesFor(fields.className, fields.mainSpec);
   if (!roles.length) return null;
   return (
-    <fieldset className="field">
+    <fieldset className="field signup-part">
       <legend className="field-label">
         Backup roles <span className="text-muted">(optional)</span>
       </legend>

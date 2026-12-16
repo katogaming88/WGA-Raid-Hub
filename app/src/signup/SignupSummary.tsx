@@ -1,4 +1,6 @@
 import { CharacterIcon } from '../characters/CharacterIcon';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { classColor } from '../roster/roster';
 import { CHANGE_UNTIL_CLOSE } from './signup';
 import type { OwnSignupRow } from './useSignup';
@@ -29,88 +31,87 @@ export function SignupSummary({
 
   return (
     <div className="signup-summary">
-      <div className="signup-summary-head">
-        <div>
-          <h2>Your signup</h2>
-          <p className="text-muted">{seasonName}</p>
-        </div>
-      </div>
-
-      <div className="signup-summary-character">
-        <CharacterIcon className={displayClass} spec={displaySpec} size={48} />
-        <div>
-          <p className="signup-summary-name" style={displayClass ? { color: classColor(displayClass) } : undefined}>
-            {name}
-          </p>
-          <p className="text-muted">
-            {realm && `${realm} · `}
-            {displaySpec ? `${displaySpec} ${displayClass}` : (displayClass ?? '–')}
-          </p>
-        </div>
-      </div>
-      {row.main_swap && row.swap_from_name_realm && (
-        <p className="signup-reading signup-reading-new">New main: replaces {row.swap_from_name_realm}</p>
-      )}
-
-      <dl className="signup-summary-facts">
-        <dt>Off specs</dt>
-        <dd>
-          {offSpecs.length ? (
-            <span className="signup-summary-tags">
-              {offSpecs.map((s) => (
-                <span key={s} className="signup-summary-tag">
-                  <CharacterIcon className={displayClass} spec={s} size={18} />
-                  {s}
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="text-muted">None</span>
-          )}
-        </dd>
-        <dt>Backup roles</dt>
-        <dd>
-          {backups.length ? (
-            <span className="signup-summary-tags">
-              {backups.map((b) => (
-                <span key={b as string} className="signup-summary-tag">
-                  {b}
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="text-muted">None</span>
-          )}
-        </dd>
-        {row.player_note && (
-          <>
-            <dt>Note</dt>
-            <dd>{row.player_note}</dd>
-          </>
-        )}
-      </dl>
-
-      {(row.status === 'pending' || row.status === 'approved') && <p className="text-muted">{CHANGE_UNTIL_CLOSE}</p>}
-      <div className="signup-actions">
-        {(row.status === 'pending' || row.status === 'approved') && (
-          <button type="button" className="button button-primary" onClick={onEdit}>
-            Edit signup
-          </button>
-        )}
-        {row.status === 'added' && (
-          <>
-            <p className="text-muted">
-              You are on this season&apos;s roster. You can still change your signup while signups are open.
+      <SettingsGroup title="Your signup" note={seasonName}>
+        <div className="signup-summary-character">
+          <CharacterIcon className={displayClass} spec={displaySpec} size={48} />
+          <div>
+            <p className="signup-summary-name" style={displayClass ? { color: classColor(displayClass) } : undefined}>
+              {name}
             </p>
+            <p className="text-muted">
+              {realm && `${realm} · `}
+              {displaySpec ? `${displaySpec} ${displayClass}` : (displayClass ?? '–')}
+            </p>
+          </div>
+        </div>
+        {row.main_swap && row.swap_from_name_realm && (
+          <p className="signup-reading signup-reading-new">New main: replaces {row.swap_from_name_realm}</p>
+        )}
+
+        <dl className="signup-summary-facts">
+          <dt>Off specs</dt>
+          <dd>
+            {offSpecs.length ? (
+              <span className="signup-summary-tags">
+                {offSpecs.map((s) => (
+                  <span key={s} className="signup-summary-tag">
+                    <CharacterIcon className={displayClass} spec={s} size={18} />
+                    {s}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="text-muted">None</span>
+            )}
+          </dd>
+          <dt>Backup roles</dt>
+          <dd>
+            {backups.length ? (
+              <span className="signup-summary-tags">
+                {backups.map((b) => (
+                  <span key={b as string} className="signup-summary-tag">
+                    {b}
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="text-muted">None</span>
+            )}
+          </dd>
+          {row.player_note && (
+            <>
+              <dt>Note</dt>
+              <dd>{row.player_note}</dd>
+            </>
+          )}
+        </dl>
+
+        {(row.status === 'pending' || row.status === 'approved') && (
+          <p className="text-muted set-note">{CHANGE_UNTIL_CLOSE}</p>
+        )}
+        <div className="set-note signup-actions">
+          {(row.status === 'pending' || row.status === 'approved') && (
             <button type="button" className="button button-primary" onClick={onEdit}>
               Edit signup
             </button>
-          </>
-        )}
-        {row.status === 'rejected' && (
-          <p className="text-muted">An officer removed this signup. Ask an officer on Discord if you have questions.</p>
-        )}
-      </div>
+          )}
+          {row.status === 'added' && (
+            <>
+              <p className="text-muted">
+                You are on this season&apos;s roster. You can still change your signup while signups are open.
+              </p>
+              <button type="button" className="button button-primary" onClick={onEdit}>
+                Edit signup
+              </button>
+            </>
+          )}
+          {row.status === 'rejected' && (
+            <p className="text-muted">
+              An officer removed this signup. Ask an officer on Discord if you have questions.
+            </p>
+          )}
+        </div>
+      </SettingsGroup>
     </div>
   );
 }

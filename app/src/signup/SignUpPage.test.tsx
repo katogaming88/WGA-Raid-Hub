@@ -128,7 +128,7 @@ function formHandlers(
   };
 }
 
-const sideCard = () => screen.getByRole('button', { name: /Sign up|Save changes/ }).closest('.card') as HTMLElement;
+const sideCard = () => screen.getByRole('button', { name: /Sign up|Save changes/ }).closest('section') as HTMLElement;
 
 describe('Sign Up, the one-page form', () => {
   it('offers the import when no characters are saved', async () => {
@@ -141,7 +141,7 @@ describe('Sign Up, the one-page form', () => {
   it('signs up a first main on one page and says so in plain words', async () => {
     const declared: Record<string, unknown>[] = [];
     renderApp('/g/wga/t/phoenix/signup', formHandlers(person(null), [KATORRI], { declared }));
-    await screen.findByRole('heading', { level: 2, name: 'Sign up for Midnight Season 3' });
+    await screen.findByText('Midnight Season 3.');
     expect(screen.queryByText(/Step \d of/)).not.toBeInTheDocument();
     expect(screen.getByText(/close by themselves when the season starts/)).toBeInTheDocument();
 
@@ -405,9 +405,11 @@ describe('Sign Up, a season not coded like MIDn', () => {
         ownSignup: [ownFields]
       })
     );
-    expect(await screen.findByText('The Last Titan Season 1', { selector: '.signup-summary p' })).toBeInTheDocument();
+    expect(
+      await screen.findByText('The Last Titan Season 1', { selector: '.signup-summary span' })
+    ).toBeInTheDocument();
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Signing up for' }), 'MID3');
-    expect(await screen.findByText('Midnight Season 3', { selector: '.signup-summary p' })).toBeInTheDocument();
+    expect(await screen.findByText('Midnight Season 3', { selector: '.signup-summary span' })).toBeInTheDocument();
   });
 });
 
@@ -466,7 +468,7 @@ describe('Signups-open banner', () => {
 
   it('is not on the signup form itself', async () => {
     renderApp('/g/wga/t/phoenix/signup', handlers(person(null)));
-    await screen.findByRole('heading', { level: 2, name: 'Sign up for Midnight Season 3' });
+    await screen.findByText('Midnight Season 3.');
     expect(screen.queryByText(/Signups are open for/)).not.toBeInTheDocument();
   });
 });

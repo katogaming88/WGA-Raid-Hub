@@ -17,6 +17,7 @@ import {
 } from './lootImport';
 import { useImportHistory, useImportLoot, type ImportHistory } from './useLootImport';
 import { useLootAccess } from '../settings/useSettings';
+import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
 
@@ -41,18 +42,21 @@ export function ImportLootPage() {
           several nights at once: awards already on file are skipped.
         </p>
       </div>
-      {can('manageLoot') && leaderOnly ? (
-        <p className="card settings-card">This team leaves importing loot to the team leader.</p>
-      ) : can('manageLoot') ? (
-        <ImportCard teamId={team.id} />
-      ) : (
-        // #607: the import's duplicate check is per team, so only the team's
-        // own officers import.
-        <p className="card settings-card">Only this team&apos;s officers can import loot.</p>
-      )}
-      <DataState query={history} label="past imports">
-        {(data) => <HistoryCard history={data} />}
-      </DataState>
+      {/* Side by side, so an import is seen landing in the list (#1769). */}
+      <div className="loot-import-grid">
+        {can('manageLoot') && leaderOnly ? (
+          <p className="set-note">This team leaves importing loot to the team leader.</p>
+        ) : can('manageLoot') ? (
+          <ImportCard teamId={team.id} />
+        ) : (
+          // #607: the import's duplicate check is per team, so only the team's
+          // own officers import.
+          <p className="set-note">Only this team&apos;s officers can import loot.</p>
+        )}
+        <DataState query={history} label="past imports">
+          {(data) => <HistoryCard history={data} />}
+        </DataState>
+      </div>
     </section>
   );
 }
@@ -92,38 +96,37 @@ function ImportCard({ teamId }: { teamId: number }) {
   };
 
   return (
-    <div className="card settings-card">
-      <h2 className="section-title">Paste an export</h2>
-      <p className="text-muted">
-        Each award is filed under the season of its date. Awards from before the first season, and items that aren't
-        raid gear (toys, decor, recipes, dungeon drops), are left out.
-      </p>
-      <label className="field-label" htmlFor={pasteId}>
-        RCLootCouncil JSON
-      </label>
-      <textarea
-        id={pasteId}
-        className="textarea loot-import-paste"
-        rows={8}
-        spellCheck={false}
-        placeholder='[{"player":"Katorri-Stormrage", ...}]'
-        value={paste}
-        onChange={(e) => setPaste(e.target.value)}
-        aria-invalid={problem ? true : undefined}
-        aria-describedby={problem ? problemId : undefined}
-      />
-      {problem && (
-        <p id={problemId} className="form-error">
-          {problem}
+    <SettingsGroup title="Paste an export">
+      <div className="loot-import-form">
+        <p className="text-muted">
+          Each award is filed under the season of its date. Awards from before the first season, and items that aren't
+          raid gear (toys, decor, recipes, dungeon drops), are left out.
         </p>
-      )}
-      <div className="settings-row">
+        <label className="field-label" htmlFor={pasteId}>
+          RCLootCouncil JSON
+        </label>
+        <textarea
+          id={pasteId}
+          className="textarea loot-import-paste"
+          rows={14}
+          spellCheck={false}
+          placeholder='[{"player":"Katorri-Stormrage", ...}]'
+          value={paste}
+          onChange={(e) => setPaste(e.target.value)}
+          aria-invalid={problem ? true : undefined}
+          aria-describedby={problem ? problemId : undefined}
+        />
+        {problem && (
+          <p id={problemId} className="form-error">
+            {problem}
+          </p>
+        )}
         <button type="button" className="button button-primary" onClick={onImport} disabled={importLoot.isPending}>
           {importLoot.isPending ? 'Importing...' : 'Import'}
         </button>
+        {leftOut.length > 0 && <LeftOut rows={leftOut} />}
       </div>
-      {leftOut.length > 0 && <LeftOut rows={leftOut} />}
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -169,14 +172,14 @@ function HistoryCard({ history }: { history: ImportHistory }) {
     s === UNKNOWN_SEASON ? 'Before seasons were recorded' : (history.seasonNames[s] ?? s);
 
   return (
-    <div className="card settings-card">
-      <h2 className="section-title">Past imports</h2>
-      {!seasons.length ? (
-        <p className="text-muted">No loot imported yet.</p>
-      ) : (
-        <>
-          <div className="settings-row">
-            <label htmlFor={selectId}>Season</label>
+    <SettingsGroup
+      title="Past imports"
+      note={
+        seasons.length > 0 && (
+          <>
+            <label className="visually-hidden" htmlFor={selectId}>
+              Season
+            </label>
             <select id={selectId} className="select" value={season ?? ''} onChange={(e) => setPicked(e.target.value)}>
               {seasons.map((s) => (
                 <option key={s} value={s}>
@@ -184,8 +187,15 @@ function HistoryCard({ history }: { history: ImportHistory }) {
                 </option>
               ))}
             </select>
-          </div>
-          <p className="text-muted">
+          </>
+        )
+      }
+    >
+      {!seasons.length ? (
+        <p className="text-muted set-note">No loot imported yet.</p>
+      ) : (
+        <>
+          <p className="text-muted set-note">
             {events.length} import{events.length === 1 ? '' : 's'}. {localTimeZoneNote()}
           </p>
           <ul className="loot-import-list">
@@ -193,7 +203,7 @@ function HistoryCard({ history }: { history: ImportHistory }) {
               <li key={e.key}>
                 <details>
                   <summary>
-                    <span>{formatInstant(e.at)}</span>
+                    <span className="loot-import-when">{formatInstant(e.at)}</span>
                     <span>{(e.actorId && history.actorNames[e.actorId]) || 'Unknown officer'}</span>
                     <span className="text-muted">
                       {e.itemCount} item{e.itemCount === 1 ? '' : 's'}
@@ -206,7 +216,7 @@ function HistoryCard({ history }: { history: ImportHistory }) {
           </ul>
         </>
       )}
-    </div>
+    </SettingsGroup>
   );
 }
 

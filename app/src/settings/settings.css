@@ -438,6 +438,10 @@
   font-size: var(--text-sm);
 }
 
+.set-group-head .select {
+  width: auto;
+}
+
 .set-row {
   display: grid;
   grid-template-columns: minmax(0, 380px) minmax(0, 1fr);

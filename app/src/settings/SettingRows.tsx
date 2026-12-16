@@ -19,7 +19,7 @@ export function SettingsGroup({
   groupRef,
   children
 }: {
-  title: string;
+  title: ReactNode;
   note?: ReactNode;
   id?: string;
   groupRef?: Ref<HTMLElement>;
