@@ -228,7 +228,7 @@ function readPriority(page) {
       const received = tr.querySelector('.received');
       return {
         slot: tr.dataset.placeholder ? null : text(tr.querySelector('.priority-slot')),
-        item: text(tr.querySelector('.priority-item')),
+        item: text(tr.querySelector('.priority-item .item-link')),
         ranks: [
           standing(tr.querySelector('.priority-heroic'), 'Heroic'),
           standing(tr.querySelector('.priority-mythic'), 'Mythic')
@@ -253,6 +253,7 @@ describe('Profile (new app), loot priority, checked against the current site', (
       // What the current site does not show: how many are ranked, and the
       // crafted pick's own slot. The ring fills one ring slot, so four slots have a pick.
       const hands = opened.page.locator('main .priority-table tbody tr', { hasText: 'Deathgrips' });
+      await expect(hands.locator('.source-tag').textContent()).resolves.toBe('Tier');
       await expect(hands.locator('.priority-heroic').textContent()).resolves.toBe('#2 of 2');
       const crafted = opened.page.locator('main .priority-table tbody tr[data-placeholder]');
       await expect(crafted.locator('.priority-slot').textContent()).resolves.toBe('Wrist');
