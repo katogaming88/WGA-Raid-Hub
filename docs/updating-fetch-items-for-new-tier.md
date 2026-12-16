@@ -13,9 +13,10 @@ In this order. Each step has its own section below.
 5. [Dungeon loot](#m-dungeon-items-wga_lootdump-and-dungeon-items-sqljs-1166): `/wgaloot` and `dungeon-items-sql.js`.
 6. [Crafted gear](#crafted-gear): `/wgacrafts`.
 7. [Stats](#fetching-secondary-stats-main-stats-and-weapon-subtype-560-609): `fetch-item-stats.js`.
-8. [Tier tokens](#tier-set-tokens-tier_token_map-1108): `tier_token_map`.
 
-**Then run the report**, once after step 7 and again after step 8 (it does not need the tokens until the last run):
+Step 3 also fills the [tier tokens](#tier-set-tokens-tier_token_map-1108), `tier_token_map`.
+
+**Then run the report**:
 
 ```
 node scripts/season-catalog-report.js MID3
@@ -35,7 +36,7 @@ The script reads which boss drops which item, and each item's name, slot and arm
 psql service=wga-admin -X -v ON_ERROR_STOP=1 -f data/sql/raid-items.sql
 ```
 
-It adds the items and their bosses, or updates them when they are already there, so it is safe to run again after a PTR build changes the loot. An item dropped from the raid since the last run is not removed. If a name clashes with another catalog item the whole run is undone.
+It adds the items, their bosses and the [tier tokens' class pieces](#tier-set-tokens-tier_token_map-1108), or updates them when they are already there, so it is safe to run again after a PTR build changes the loot. An item dropped from the raid since the last run is not removed. If a name clashes with another catalog item the whole run is undone.
 
 If Wowhead has no data for the items, the patch is on its other PTR site: change `PTR_ENV` and `PTR_SITE` in `scripts/import/lib/wowhead.js` and the address in `app/src/components/ItemLink.tsx` together.
 
@@ -117,10 +118,10 @@ Tier gear drops as a generic per-armor-type token ("Venomwoven Idol"), and each 
 
 Seeding a new tier **adds** rows next to the old season's. Never delete or overwrite the previous season's rows: archived seasons still read them, and nothing else records them.
 
-1. Run `scripts/fetch-tier-resolved-items.js` after updating its item list and `WCL_ZONE_ID` for the new tier. It writes `tier_resolved_items.csv`; import those items with the rest of the tier's catalog.
-2. In `scripts/generate-tier-token-map-sql.js`, update `SEASON` to the new season code (for example `MID3`), the token nouns/suffixes, and each class's piece names. Then run it to get `tier_token_map_insert.sql`.
-3. Import that SQL after both the tokens and the resolved pieces are in `items`. It matches both sides by name.
-4. Check the Priority tab. Until the season the team is generating for has rows, it shows a **"No tier tokens are set up for …"** warning, and **Sync Roster Tier Counts** refuses to run. Those can also appear between the tier launching and the seed being imported; that is expected, and the fix is this section.
+1. `fetch-items.js` writes the pieces and the rows into `data/sql/raid-items.sql` with the raid's loot. Its `tierPieces` for the season is the first and last item id of the class sets: in wago.tools' ItemSparse they are the run of ids with an `ItemSet` and one class in `AllowableClass`. It stops unless all 13 classes have a piece for all five slots and a token for each, and names what is missing. (A new class in the game goes in `CLASSES`.)
+2. Check the Priority tab. Until the season the team is generating for has rows, it shows a **"No tier tokens are set up for …"** warning, and **Sync Roster Tier Counts** refuses to run. Those can also appear between the tier launching and the seed being imported; that is expected, and the fix is this section.
+
+A season can also have a drop that is not gear but makes some, as Season 3's Fabled Titan Framework does (`fabled` in the script). Its slot is `Fabled`, which no wishlist offers, so it is never ranked; loot imports and Loot history know it (#1988).
 
 The `season` column has no default on purpose: an insert without it fails instead of filing the new tier under no season.
 

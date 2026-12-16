@@ -184,6 +184,14 @@ describe('editorSlots', () => {
     expect(names(slots, 'Finger 2')).toEqual(['Ring A', 'Ring B']);
   });
 
+  it('never offers a Fabled drop, which officers hand out themselves (#1988)', () => {
+    const base = input([], { className: null, spec: null, role: null });
+    const catalog = base.catalog.map((i) => (i.name === 'Plate Helm' ? { ...i, slot: 'Fabled' } : i));
+    const offered = editorSlots({ ...base, catalog }).flatMap((s) => s.items.map((i) => i.name));
+    expect(offered).toContain('Cloth Hood');
+    expect(offered).not.toContain('Plate Helm');
+  });
+
   it('offers a shield and healer trinkets to a Holy Paladin, and no second one-hander', () => {
     const slots = editorSlots(input([], { className: 'Paladin', spec: 'Holy', role: 'Heal' }));
     expect(names(slots, 'Off Hand')).toEqual(['Shield']);

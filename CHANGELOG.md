@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.389.1] - 2026-12-16
+
+### Project
+
+- `scripts/fetch-items.js` also writes each class's tier pieces and which token becomes which piece, read from the game's own data, so one file loads all of a raid's loot (#1988). Season 3's 65 pieces are in, and a run stops if any class or slot is missing. It replaces `fetch-tier-resolved-items.js`, `generate-tier-token-map-sql.js` and `items-csv-to-sql.js`.
+- The Fabled Titan Framework from Mythic Xal'atath is in the Season 3 catalog, so a loot import recognizes it. Its slot is Fabled, so it is never on a wishlist or ranked: officers choose who gets it (#1988).
+- The new-season runbook covers tier tokens and the Fabled drop in the raid loot step (#1988).
+
 ## [3.389.0] - 2026-12-16
 
 ### Backend
