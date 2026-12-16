@@ -172,7 +172,6 @@ describe('close_started_season_signups()', () => {
           action: 'signupsClosed',
           payload: {
             season: `Season ${s.season}`,
-            stayed: 1,
             joined: [joined],
             swapped: [{ from: s.n.old, to: s.n.next }],
             archived: [s.n.quiet],
@@ -196,7 +195,7 @@ describe('close_started_season_signups()', () => {
       await run(q);
       const { rows } = await notices(q, team.teamId);
       expect(rows.map((r) => r.payload)).toEqual([
-        { season: 'Quiet Season', stayed: 0, joined: [], swapped: [], archived: [], waiting: [] }
+        { season: 'Quiet Season', joined: [], swapped: [], archived: [], waiting: [] }
       ]);
     });
   });
