@@ -300,16 +300,16 @@ function Lineup({
     const seasonBosses = encounters.filter((e) => e.zone.season === season);
     if (!seasonBosses.length) {
       return (
-        <p className="card calendar-note">
+        <p className="calendar-note">
           No bosses are loaded for this season yet. They arrive with the next Warcraft Logs sync.
         </p>
       );
     }
     if (!canEdit) {
-      return <p className="card calendar-note">Your officers haven’t set the boss lineup for this night yet.</p>;
+      return <p className="calendar-note">Your officers haven’t set the boss lineup for this night yet.</p>;
     }
     return (
-      <section className="card lineup-empty" aria-labelledby="lineup-empty-title">
+      <section className="lineup-empty" aria-labelledby="lineup-empty-title">
         <h2 id="lineup-empty-title">No boss has a default {PLAN_LABELS[half]} group yet.</h2>
         <p className="text-muted">
           Start this night with everyone on the roster in (bench raiders out), set each boss the way you want, then
@@ -576,7 +576,7 @@ function Lineup({
           />
         </div>
         <aside className="lineup-side" aria-label="Tonight and coming nights">
-          <section className="card lineup-panel" aria-labelledby="tonight-title">
+          <section className="lineup-panel" aria-labelledby="tonight-title">
             <h2 id="tonight-title">Tonight</h2>
             {tonight.length ? (
               <>

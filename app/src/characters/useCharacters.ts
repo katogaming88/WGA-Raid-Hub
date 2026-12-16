@@ -144,7 +144,9 @@ export function useEarlierLoot(teamId: number, season: SeasonWindow | null, enab
         (from, to) => {
           let q = client
             .from('rclc_loot')
-            .select('id, player_id, team_id, response, track, season, awarded_at, items(name)')
+            .select(
+              'id, player_id, team_id, response, track, season, awarded_at, items(name, wow_item_id, is_ptr, icon)'
+            )
             .in('player_id', ids);
           if (season?.code) q = q.eq('season', season.code);
           return q.order('id').range(from, to);

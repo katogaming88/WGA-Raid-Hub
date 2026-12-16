@@ -136,7 +136,7 @@ function List({
   const trial = tab === 'trial';
   return (
     <div className="rcs-table-wrap">
-      <table className="rcs-table">
+      <table className="rcs-table phone-rows">
         <thead>
           <tr>
             <th scope="col">Recruit</th>
@@ -171,15 +171,20 @@ function List({
                   {notOnNeeds(r, list.needs, specs) && <div className="text-dim rcs-small">Not on your needs list</div>}
                 </td>
                 <td>{specClass(r) || '—'}</td>
-                <td className={`rcs-num${underMinimum(r, list.min_item_level) ? ' rcs-warn' : ''}`}>
+                <td
+                  data-label="Item level"
+                  className={`rcs-num${underMinimum(r, list.min_item_level) ? ' rcs-warn' : ''}`}
+                >
                   {r.item_level ?? '—'}
                 </td>
-                <td className="rcs-num">{r.logs_best_average ?? '—'}</td>
+                <td data-label="Logs" className="rcs-num">
+                  {r.logs_best_average ?? '—'}
+                </td>
                 <td>
                   <span className={`rcs-where rcs-where-${r.status}`}>{where.label}</span>
                   {where.detail && <span className="text-muted"> {where.detail}</span>}
                 </td>
-                <td>{sentBy(r)}</td>
+                <td data-label="Sent by">{sentBy(r)}</td>
                 {trial && (
                   <td>
                     {list.access === 'manage' ? <Actions r={r} compact /> : <span className="text-dim">{'—'}</span>}

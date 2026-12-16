@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
@@ -8,6 +8,7 @@ import { easternToday } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { currentSeason, visibleSeasons, type SeasonRow } from '../profile/profile';
 import { useWishlistSettings } from '../profile/useProfile';
+import { SettingRow } from './SettingRows';
 import './settings.css';
 
 // Settings > Season > Wishlist editing (#1823): the team leader opens and
@@ -64,7 +65,7 @@ export function WishlistEditingSection() {
       {(list) => (
         <DataState query={settings} label="wishlist editing">
           {(s) => (
-            <WishlistEditingCard
+            <WishlistEditingRow
               teamId={team.id}
               seasons={wishlistSeasonOptions(list, s.openSeasons)}
               openSeasons={s.openSeasons}
@@ -77,7 +78,7 @@ export function WishlistEditingSection() {
   );
 }
 
-function WishlistEditingCard({
+function WishlistEditingRow({
   teamId,
   seasons,
   openSeasons,
@@ -88,7 +89,6 @@ function WishlistEditingCard({
   openSeasons: string[];
   canEdit: boolean;
 }) {
-  const id = useId();
   const { announce } = useStatus();
   const set = useSetWishlistOpen(teamId);
   const [picked, setPicked] = useState('');
@@ -109,45 +109,45 @@ function WishlistEditingCard({
     );
 
   return (
-    <div className="card settings-card signup-settings-card">
-      <h2>Wishlist editing</h2>
-      <p className="text-muted">Raiders can edit their own wishlist while this is on.</p>
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-season`}>
-          Wishlist season
-        </label>
-        <select
-          id={`${id}-season`}
-          className="input signup-settings-select"
-          value={season.code}
-          onChange={(e) => setPicked(e.target.value)}
-        >
-          {seasons.map((s) => (
-            <option key={s.code} value={s.code}>
-              {s.hasRaid ? s.display_name : `${s.display_name} (no raid yet)`}
-            </option>
-          ))}
-        </select>
-      </div>
-      {!season.hasRaid && (
-        <p className="text-muted">
-          This season&rsquo;s raid hasn&rsquo;t been added yet, so wishlists saved here don&rsquo;t show on the priority
-          page. Turn it off, and open it again once the raid is in.
-        </p>
-      )}
+    <SettingRow
+      title="Wishlist editing"
+      hint={
+        canEdit
+          ? 'Raiders can edit their own wishlist while this is on.'
+          : 'Raiders can edit their own wishlist while this is on. Only the team leader can turn wishlist editing on or off.'
+      }
+    >
+      <select
+        aria-label="Wishlist season"
+        className="select"
+        value={season.code}
+        onChange={(e) => setPicked(e.target.value)}
+      >
+        {seasons.map((s) => (
+          <option key={s.code} value={s.code}>
+            {s.hasRaid ? s.display_name : `${s.display_name} (no raid yet)`}
+          </option>
+        ))}
+      </select>
       {canEdit ? (
-        <label>
+        <label className="set-choice">
           <input
             type="checkbox"
             checked={isOpen}
             disabled={set.isPending}
             onChange={(e) => onToggle(e.target.checked)}
-          />{' '}
-          Wishlist editing
+          />
+          Raiders can edit
         </label>
       ) : (
-        <p className="text-muted">Only the team leader can turn wishlist editing on or off.</p>
+        <strong className={isOpen ? 'set-on' : 'text-muted'}>{isOpen ? 'On' : 'Off'}</strong>
       )}
-    </div>
+      {!season.hasRaid && (
+        <p className="text-muted set-full">
+          This season&rsquo;s raid hasn&rsquo;t been added yet, so wishlists saved here don&rsquo;t show on the priority
+          page. Turn it off, and open it again once the raid is in.
+        </p>
+      )}
+    </SettingRow>
   );
 }

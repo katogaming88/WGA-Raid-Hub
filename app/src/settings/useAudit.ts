@@ -1,6 +1,6 @@
 import { readAll, useSupabaseQuery } from '../data/query';
 import type { Client } from '../lib/supabase';
-import { formatAuditDetail, type AuditEntry } from './audit';
+import { auditDetail, type AuditEntry } from './audit';
 
 // Officer Settings: Audit log (#1358, #1103 row 1). audit_log only ever
 // grows: every officer action appends a row and nothing prunes it. Team 1 was
@@ -45,7 +45,7 @@ export function useAuditLog(teamId: number) {
       changedBy: row.automatic ? 'Automatic' : row.actor_id ? (actorNames[row.actor_id] ?? '') : '',
       action: row.action ?? '',
       target: row.target_type === 'players' && row.target_id != null ? (targetNames[row.target_id] ?? '') : '',
-      detail: formatAuditDetail(row.detail)
+      detail: auditDetail(row.detail)
     }));
     entries.sort((a, b) => (a.ts === b.ts ? b.id - a.id : a.ts < b.ts ? 1 : -1));
     return { data: entries, error: null };

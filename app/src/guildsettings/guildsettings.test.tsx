@@ -263,7 +263,7 @@ describe('unlisted teams', () => {
   it('are left off Guild home for someone not on them', async () => {
     renderApp('/g/wga', signedIn({ guildOfficer: true }));
     const main = screen.getByRole('main');
-    expect(await within(main).findByText('Phoenix')).toBeInTheDocument();
+    expect(await within(main).findByRole('row', { name: /^Phoenix/ })).toBeInTheDocument();
     expect(within(main).queryByText('Sandbox')).not.toBeInTheDocument();
   });
 

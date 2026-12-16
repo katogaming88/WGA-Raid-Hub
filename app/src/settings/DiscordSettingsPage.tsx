@@ -48,6 +48,8 @@ import {
   useSetAfterRaid
 } from './useDiscordSettings';
 import '../characters/characters.css';
+import { Icon } from '../components/Icon';
+import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 // Settings › Discord (#994): where the bot posts for this team and whom it
@@ -73,7 +75,6 @@ export function DiscordSettingsPage() {
             teamId={team.id}
             saved={saved}
             read={read}
-            checkedAt={discord.dataUpdatedAt}
             onCheck={() => void discord.refetch()}
             checking={discord.isFetching}
           />
@@ -87,14 +88,12 @@ function DiscordBody({
   teamId,
   saved,
   read,
-  checkedAt,
   onCheck,
   checking
 }: {
   teamId: number;
   saved: DiscordSettings;
   read: DiscordRead;
-  checkedAt: number;
   onCheck: () => void;
   checking: boolean;
 }) {
@@ -103,24 +102,16 @@ function DiscordBody({
   }
   const server = read.server;
   return (
-    <div className="settings-cards">
-      <ServerCard
-        teamId={teamId}
-        server={server}
-        read={read}
-        checkedAt={checkedAt}
-        onCheck={onCheck}
-        checking={checking}
-      />
+    <>
+      <ServerLine teamId={teamId} server={server} read={read} onCheck={onCheck} checking={checking} />
       {server.botIn && (
-        <>
-          <PostsCard teamId={teamId} posts={saved.posts} server={server} />
-          <SheetsCard teamId={teamId} sheets={saved.sheets} afterRaid={saved.after_raid} server={server} />
-          <QuietHoursCard teamId={teamId} saved={saved.quiet_hours} />
-          <ActivityCard teamId={teamId} server={server} />
-        </>
+        <SettingsGroups>
+          <PostsGroup teamId={teamId} saved={saved} server={server} />
+          <QuietHoursGroup teamId={teamId} saved={saved.quiet_hours} />
+          <LatestPostsGroup teamId={teamId} server={server} />
+        </SettingsGroups>
       )}
-    </div>
+    </>
   );
 }
 
@@ -140,46 +131,49 @@ function FirstServer({
   const { connect } = useSession();
   if (!read.hasDiscord) {
     return (
-      <section className="card settings-card discord-card">
-        <h2>Connect Discord first</h2>
-        <p className="text-muted">
-          The page lists the Discord servers you’re in, so it needs your Discord. Connect it, then come back.
-        </p>
-        <button type="button" className="button button-primary" onClick={() => void connect(DISCORD)}>
-          Connect Discord
-        </button>
-      </section>
+      <SettingsGroup title="Connect Discord first">
+        <div className="set-form">
+          <p className="text-muted">
+            The page lists the Discord servers you’re in, so it needs your Discord. Connect it, then come back.
+          </p>
+          <button type="button" className="button button-primary" onClick={() => void connect(DISCORD)}>
+            Connect Discord
+          </button>
+        </div>
+      </SettingsGroup>
     );
   }
   if (read.servers.length === 0) {
     return (
-      <section className="card settings-card discord-card">
-        <h2>Add the bot to your server</h2>
-        <p className="text-muted">
-          The WGA Raid Hub bot isn’t in any Discord server you’re in yet. Add it to your guild’s server, then come back
-          to choose what it posts. You need Manage Server in that server to add it.
-        </p>
-        <AddBot onCheck={onCheck} checking={checking} />
-      </section>
+      <SettingsGroup title="Add the bot to your server">
+        <div className="set-form">
+          <p className="text-muted">
+            The WGA Raid Hub bot isn’t in any Discord server you’re in yet. Add it to your guild’s server, then come
+            back to choose what it posts. You need Manage Server in that server to add it.
+          </p>
+          <AddBot onCheck={onCheck} checking={checking} />
+        </div>
+      </SettingsGroup>
     );
   }
   return (
-    <section className="card settings-card discord-card">
-      <h2>Pick your team’s server</h2>
-      <p className="text-muted">The Discord servers you and the bot are both in.</p>
-      <ServerPicker teamId={teamId} servers={read.servers} />
-      <p className="text-muted">
-        Not listed?{' '}
-        <a href={BOT_INSTALL_URL} target="_blank" rel="noreferrer">
-          Add the bot to it
-        </a>
-        , then{' '}
-        <button type="button" className="link-button" onClick={onCheck} disabled={checking}>
-          check again
-        </button>
-        .
-      </p>
-    </section>
+    <SettingsGroup title="Pick your team’s server">
+      <div className="set-form">
+        <p className="text-muted">The Discord servers you and the bot are both in.</p>
+        <ServerPicker teamId={teamId} servers={read.servers} />
+        <p className="text-muted">
+          Not listed?{' '}
+          <a href={BOT_INSTALL_URL} target="_blank" rel="noreferrer">
+            Add the bot to it
+          </a>
+          , then{' '}
+          <button type="button" className="link-button" onClick={onCheck} disabled={checking}>
+            check again
+          </button>
+          .
+        </p>
+      </div>
+    </SettingsGroup>
   );
 }
 
@@ -253,49 +247,41 @@ function ServerPicker({
   );
 }
 
-function ServerCard({
+function ServerLine({
   teamId,
   server,
   read,
-  checkedAt,
   onCheck,
   checking
 }: {
   teamId: number;
   server: DiscordServer;
   read: DiscordRead;
-  checkedAt: number;
   onCheck: () => void;
   checking: boolean;
 }) {
   const [changing, setChanging] = useState(false);
   const others = read.servers.filter((s) => s.id !== server.id);
   return (
-    <section className="card settings-card discord-card">
-      <h2>Server</h2>
-      <dl className="discord-facts">
-        <dt>Discord server</dt>
-        <dd>
-          <strong>{server.name ?? 'A server the bot has left'}</strong>
-        </dd>
-        <dt>The bot</dt>
-        <dd className={server.botIn ? 'discord-good' : 'discord-problem'}>
-          {server.botIn ? 'In the server' : 'Not in this server any more. Nothing posts until it is added back.'}
-        </dd>
-        <dt>Status</dt>
-        <dd className="text-muted">
-          Discord lists the bot as offline. That’s normal: it posts without staying connected.
-        </dd>
-        <dt>Checked</dt>
-        <dd>{timeAgoLabel(new Date(checkedAt).toISOString()) || 'just now'}</dd>
-      </dl>
+    <div className="discord-server">
+      <p>
+        <strong>{server.name ?? 'A server the bot has left'}</strong>{' '}
+        <span className={server.botIn ? 'discord-good' : 'discord-problem'}>
+          {server.botIn
+            ? '· the bot is in the server'
+            : '· the bot isn’t in it any more. Nothing posts until it is added back.'}
+        </span>
+      </p>
       {!server.botIn && <AddBot onCheck={onCheck} checking={checking} />}
-      <div className="discord-card-foot">
-        <p className="text-muted">Removing the bot from the server stops every post for every team there.</p>
-        <button type="button" className="button" onClick={() => setChanging(true)}>
-          Change server
-        </button>
-      </div>
+      <button type="button" className="button" onClick={() => setChanging(true)}>
+        Change server
+      </button>
+      {server.botIn && (
+        <p className="text-muted discord-server-note">
+          Discord lists the bot as offline. That’s normal: it posts without staying connected. Removing it from the
+          server stops every post for every team there.
+        </p>
+      )}
       {changing && (
         <Dialog title="Change server" onClose={() => setChanging(false)}>
           {others.length > 0 ? (
@@ -318,25 +304,24 @@ function ServerCard({
           )}
         </Dialog>
       )}
-    </section>
+    </div>
   );
 }
 
-function PostsCard({ teamId, posts, server }: { teamId: number; posts: DiscordPost[]; server: DiscordServer }) {
+// Everything the bot posts, in one list: each kind of post, then the raid
+// night posts. Choosing one opens its dialog.
+function PostsGroup({ teamId, saved, server }: { teamId: number; saved: DiscordSettings; server: DiscordServer }) {
   const [open, setOpen] = useState<PostKind | null>(null);
-  const byKind = new Map(posts.map((p) => [p.kind, p]));
+  const [openSheet, setOpenSheet] = useState<SignupSheet | 'new' | null>(null);
+  const { sheets } = saved;
+  const allTaken = DAY_ORDER.every((d) => takenDays(sheets, null).has(d));
+  const byKind = new Map(saved.posts.map((p) => [p.kind, p]));
   const openKind = POST_KINDS.find((k) => k.kind === open);
   return (
-    <section className="card settings-card discord-card">
-      <h2>What the bot posts</h2>
-      <p className="text-muted">Choose one to pick its channel and who it pings.</p>
+    <SettingsGroup title="What the bot posts">
       <ul className="discord-rows">
         {POST_KINDS.map((k) => {
           const post = byKind.get(k.kind);
-          const summary = postSummary(server, {
-            channel_id: post?.channel_id ?? null,
-            ping_role_id: post?.ping_role_id ?? null
-          });
           const when = !post?.channel_id
             ? null
             : k.kind === 'weekly_lineup'
@@ -345,24 +330,42 @@ function PostsCard({ teamId, posts, server }: { teamId: number; posts: DiscordPo
                 ? rsvpWhen(post)
                 : null;
           return (
-            <li key={k.kind}>
-              <button type="button" className="discord-row" onClick={() => setOpen(k.kind)}>
-                <span className="discord-row-main">
-                  <span className="discord-row-title">{k.label}</span>
-                  <span className="text-muted">{k.description}</span>
-                </span>
-                <span className="discord-row-side">
-                  <span className={summary.problem ? 'discord-problem' : undefined}>{summary.text}</span>
-                  {when && <span className="text-muted">{when}</span>}
-                  {post?.last_posted_at && (
-                    <span className="text-muted">Last posted {timeAgoLabel(post.last_posted_at)}</span>
-                  )}
-                </span>
-              </button>
-            </li>
+            <PostRow
+              key={k.kind}
+              title={k.label}
+              description={k.description}
+              summary={postSummary(server, {
+                channel_id: post?.channel_id ?? null,
+                ping_role_id: post?.ping_role_id ?? null
+              })}
+              when={when}
+              lastPostedAt={post?.last_posted_at ?? null}
+              onOpen={() => setOpen(k.kind)}
+            />
           );
         })}
+        {sheets.map((sheet) => (
+          <PostRow
+            key={sheet.id}
+            title="Raid night post"
+            description={`${daysLabel(sheet.raid_days)}, ${sheetTiming(sheet)}`}
+            summary={postSummary(server, sheet)}
+            when={null}
+            lastPostedAt={sheet.last_posted_at}
+            onOpen={() => setOpenSheet(sheet)}
+          />
+        ))}
       </ul>
+      <div className="set-form discord-raid-posts">
+        <button type="button" className="button" onClick={() => setOpenSheet('new')} disabled={allTaken}>
+          <Icon name="plus" /> Add a raid night post
+        </button>
+        <p className="text-muted">
+          One post per raid night with everyone’s RSVP, kept up to date. Add another to give some raid days their own
+          channel.
+        </p>
+      </div>
+      <AfterRaidRow teamId={teamId} saved={saved.after_raid} />
       {openKind && (
         <PostDialog
           teamId={teamId}
@@ -372,7 +375,51 @@ function PostsCard({ teamId, posts, server }: { teamId: number; posts: DiscordPo
           onClose={() => setOpen(null)}
         />
       )}
-    </section>
+      {openSheet && (
+        <SheetDialog
+          teamId={teamId}
+          sheet={openSheet === 'new' ? null : openSheet}
+          sheets={sheets}
+          server={server}
+          onClose={() => setOpenSheet(null)}
+        />
+      )}
+    </SettingsGroup>
+  );
+}
+
+function PostRow({
+  title,
+  description,
+  summary,
+  when,
+  lastPostedAt,
+  onOpen
+}: {
+  title: string;
+  description: string;
+  summary: { text: string; problem: boolean };
+  when: string | null;
+  lastPostedAt: string | null;
+  onOpen: () => void;
+}) {
+  return (
+    <li>
+      <button type="button" className="discord-row" onClick={onOpen}>
+        <span className="discord-row-main">
+          <span className="discord-row-title">{title}</span>
+          <span className="text-muted">{description}</span>
+        </span>
+        <span className="discord-row-side">
+          <span className={summary.problem ? 'discord-problem' : summary.text === 'Off' ? 'text-dim' : undefined}>
+            {summary.text}
+          </span>
+          {when && <span className="text-muted">{when}</span>}
+          {lastPostedAt && <span className="text-muted">Last posted {timeAgoLabel(lastPostedAt)}</span>}
+        </span>
+        <Icon name="chevronRight" />
+      </button>
+    </li>
   );
 }
 
@@ -496,25 +543,23 @@ function PostDialog({
       {rsvp && (
         <fieldset className="field discord-fieldset">
           <legend className="field-label">When to post</legend>
-          <div className="picker-choice">
-            {(
-              [
-                ['now', 'As it happens'],
-                ['daily', 'Once a day'],
-                ['before_raid', 'Before each raid']
-              ] as const
-            ).map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                className="picker-choice-option"
-                aria-pressed={rsvpMode === value}
-                onClick={() => setRsvpMode(value)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          {(
+            [
+              ['now', 'As it happens'],
+              ['daily', 'Once a day'],
+              ['before_raid', 'Before each raid']
+            ] as const
+          ).map(([value, label]) => (
+            <label key={value} className="set-choice">
+              <input
+                type="radio"
+                name={`${fieldId}-rsvp-when`}
+                checked={rsvpMode === value}
+                onChange={() => setRsvpMode(value)}
+              />
+              {label}
+            </label>
+          ))}
           {rsvpMode === 'daily' && (
             <div className="discord-when">
               <div className="field">
@@ -744,75 +789,6 @@ function TestMessage({
   );
 }
 
-function SheetsCard({
-  teamId,
-  sheets,
-  afterRaid,
-  server
-}: {
-  teamId: number;
-  sheets: SignupSheet[];
-  afterRaid: AfterRaid;
-  server: DiscordServer;
-}) {
-  const [open, setOpen] = useState<SignupSheet | 'new' | null>(null);
-  const allTaken = DAY_ORDER.every((d) => takenDays(sheets, null).has(d));
-  return (
-    <section className="card settings-card discord-card">
-      <h2>Raid night posts</h2>
-      <p className="text-muted">
-        One post per raid night with everyone’s RSVP, kept up to date. Give some raid days their own channel by adding a
-        post for them.
-      </p>
-      {sheets.length > 0 && (
-        <ul className="discord-rows">
-          {sheets.map((sheet) => {
-            const name = channelName(server, sheet.channel_id);
-            const problem = channelProblem(server, sheet.channel_id);
-            return (
-              <li key={sheet.id}>
-                <button type="button" className="discord-row" onClick={() => setOpen(sheet)}>
-                  <span className="discord-row-main">
-                    <span className="discord-row-title">{name ?? 'A deleted channel'}</span>
-                    <span className="text-muted">{daysLabel(sheet.raid_days)}</span>
-                  </span>
-                  <span className="discord-row-side">
-                    {problem ? (
-                      <span className="discord-problem">
-                        {name ? `The bot can't post in ${name}` : 'Its channel no longer exists'}
-                      </span>
-                    ) : (
-                      <span>{sheetTiming(sheet)}</span>
-                    )}
-                    {sheet.last_posted_at && (
-                      <span className="text-muted">Last posted {timeAgoLabel(sheet.last_posted_at)}</span>
-                    )}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      <div>
-        <button type="button" className="button" onClick={() => setOpen('new')} disabled={allTaken}>
-          Add a raid night post
-        </button>
-      </div>
-      <AfterRaidChoice teamId={teamId} saved={afterRaid} />
-      {open && (
-        <SheetDialog
-          teamId={teamId}
-          sheet={open === 'new' ? null : open}
-          sheets={sheets}
-          server={server}
-          onClose={() => setOpen(null)}
-        />
-      )}
-    </section>
-  );
-}
-
 function SheetDialog({
   teamId,
   sheet,
@@ -876,18 +852,12 @@ function SheetDialog({
       <ChannelField server={server} value={channelId} onChange={setChannelId} saved={sheet?.channel_id ?? null} />
       <fieldset className="field discord-fieldset">
         <legend className="field-label">Raid days</legend>
-        <div className="picker-choice discord-days">
+        <div className="discord-days">
           {DAY_ORDER.map((d) => (
-            <button
-              key={d}
-              type="button"
-              className="picker-choice-option"
-              aria-pressed={days.includes(d)}
-              disabled={taken.has(d)}
-              onClick={() => toggle(d)}
-            >
+            <label key={d} className="set-choice">
+              <input type="checkbox" checked={days.includes(d)} disabled={taken.has(d)} onChange={() => toggle(d)} />
               {DAY_SHORT[d]}
-            </button>
+            </label>
           ))}
         </div>
         {takenNotes.length > 0 && (
@@ -896,24 +866,14 @@ function SheetDialog({
       </fieldset>
       <fieldset className="field discord-fieldset">
         <legend className="field-label">When to post</legend>
-        <div className="picker-choice">
-          <button
-            type="button"
-            className="picker-choice-option"
-            aria-pressed={!byHours}
-            onClick={() => setByHours(false)}
-          >
-            Keep raids posted
-          </button>
-          <button
-            type="button"
-            className="picker-choice-option"
-            aria-pressed={byHours}
-            onClick={() => setByHours(true)}
-          >
-            Hours before each raid
-          </button>
-        </div>
+        <label className="set-choice">
+          <input type="radio" name={`${hoursId}-when`} checked={!byHours} onChange={() => setByHours(false)} />
+          Keep raids posted
+        </label>
+        <label className="set-choice">
+          <input type="radio" name={`${hoursId}-when`} checked={byHours} onChange={() => setByHours(true)} />
+          Hours before each raid
+        </label>
         {byHours ? (
           <div className="settings-row">
             <input
@@ -964,7 +924,7 @@ function SheetDialog({
           <button
             type="button"
             className="button discord-actions-start"
-            onClick={() => remove.mutate(sheet.id, done('Sheet removed.'))}
+            onClick={() => remove.mutate(sheet.id, done('Post removed.'))}
             disabled={busy}
           >
             Remove post
@@ -991,47 +951,48 @@ const hhmm = (time: string | undefined, fallback: string) => (time ? time.slice(
 
 // What the bot posted for the team, newest first (#1711). A failed post is
 // in red with why.
-function ActivityCard({ teamId, server }: { teamId: number; server: DiscordServer }) {
+function LatestPostsGroup({ teamId, server }: { teamId: number; server: DiscordServer }) {
   const activity = useDiscordActivity(teamId);
   return (
-    <section className="card settings-card discord-card">
-      <h2>Activity</h2>
-      <DataState query={activity} label="the bot's activity">
-        {(data) => (
-          <>
-            <p className="text-muted">
-              {data.total === 0
-                ? 'The bot has not posted anything for this team yet.'
-                : `${data.total} ${data.total === 1 ? 'post' : 'posts'} in the log. ${
-                    data.last_posted_at ? `Last post: ${timeAgoLabel(data.last_posted_at)}.` : 'None has gone out yet.'
-                  }`}
-            </p>
-            {data.rows.length > 0 && (
+    <SettingsGroup title="Latest posts">
+      <DataState query={activity} label="the bot's latest posts">
+        {(data) =>
+          data.total === 0 ? (
+            <p className="text-muted set-note">Nothing posted yet.</p>
+          ) : (
+            <>
+              <p className="text-muted set-note">
+                {`${data.total} ${data.total === 1 ? 'post' : 'posts'} in the log. ${
+                  data.last_posted_at ? `Last post: ${timeAgoLabel(data.last_posted_at)}.` : 'None has gone out yet.'
+                }`}
+              </p>
               <ul className="discord-activity">
                 {data.rows.map((row) => {
                   const line = activityLine(row, server);
                   return (
                     <li key={row.id}>
-                      <span>{line.text}</span>{' '}
-                      {line.detail && (
-                        <span className={line.failed ? 'discord-problem' : 'text-muted'}>{line.detail}</span>
-                      )}{' '}
                       <span className="text-muted">{timeAgoLabel(row.at)}</span>
+                      <span>
+                        {line.text}{' '}
+                        {line.detail && (
+                          <span className={line.failed ? 'discord-problem' : 'text-muted'}>{line.detail}</span>
+                        )}
+                      </span>
                     </li>
                   );
                 })}
               </ul>
-            )}
-          </>
-        )}
+            </>
+          )
+        }
       </DataState>
-    </section>
+    </SettingsGroup>
   );
 }
 
 // What the bot does with a raid's sheet once the raid has passed (#1825), and
 // with the weekly lineup post once the week's raids have. Saved on picking.
-function AfterRaidChoice({ teamId, saved }: { teamId: number; saved: AfterRaid }) {
+function AfterRaidRow({ teamId, saved }: { teamId: number; saved: AfterRaid }) {
   const { announce } = useStatus();
   const save = useSetAfterRaid(teamId);
   const pick = (value: AfterRaid) =>
@@ -1041,47 +1002,40 @@ function AfterRaidChoice({ teamId, saved }: { teamId: number; saved: AfterRaid }
     });
   const shown = save.isPending && save.variables ? save.variables : saved;
   return (
-    <fieldset className="field discord-fieldset discord-after-raid">
-      <legend className="field-label">Once a raid has passed</legend>
-      {(
-        [
-          [
-            'finish',
-            'Mark it as finished',
-            'The post says the raid has finished and loses its dropdown. The roster picture stays as a record.'
-          ],
-          ['delete', 'Delete it', 'The channel only shows raids still to come.']
-        ] as const
-      ).map(([value, label, hint]) => (
-        <label key={value}>
-          <input
-            type="radio"
-            name={`after-raid-${teamId}`}
-            checked={shown === value}
-            disabled={save.isPending}
-            onChange={() => pick(value)}
-          />{' '}
-          <b>{label}</b> <span className="text-muted">{hint}</span>
-        </label>
-      ))}
-      <p className="field-hint">
-        Four hours after the raid starts. The weekly lineup post does the same once the week’s last raid has passed.
-      </p>
-    </fieldset>
+    <SettingRow
+      title="Once a raid has passed"
+      hint="Four hours after it starts. The weekly lineup post does the same after the week’s last raid."
+    >
+      <select
+        aria-label="Once a raid has passed"
+        className="select"
+        value={shown}
+        disabled={save.isPending}
+        onChange={(e) => pick(e.target.value as AfterRaid)}
+      >
+        <option value="finish">Keep the post and mark it finished</option>
+        <option value="delete">Delete the post</option>
+      </select>
+      <span className="text-muted">
+        {shown === 'finish'
+          ? 'It loses its dropdown. The roster picture stays as a record.'
+          : 'The channel only shows raids still to come.'}
+      </span>
+    </SettingRow>
   );
 }
 
-function QuietHoursCard({ teamId, saved }: { teamId: number; saved: DiscordSettings['quiet_hours'] }) {
+function QuietHoursGroup({ teamId, saved }: { teamId: number; saved: DiscordSettings['quiet_hours'] }) {
   const { announce } = useStatus();
-  const startId = useId();
-  const endId = useId();
-  const zoneId = useId();
   const [on, setOn] = useState(saved !== null);
   const [start, setStart] = useState(hhmm(saved?.start, '00:00'));
   const [end, setEnd] = useState(hhmm(saved?.end, '08:00'));
   const [zone, setZone] = useState(saved?.timezone ?? QUIET_ZONES[0]!.id);
   const save = useSetQuietHours(teamId);
   const zones = QUIET_ZONES.some((z) => z.id === zone) ? QUIET_ZONES : [...QUIET_ZONES, { id: zone, label: zone }];
+  const changed =
+    on !== (saved !== null) ||
+    (saved !== null && (start !== hhmm(saved.start, '') || end !== hhmm(saved.end, '') || zone !== saved.timezone));
 
   const onSave = () =>
     save.mutate(on ? { start, end, timezone: zone } : null, {
@@ -1090,64 +1044,57 @@ function QuietHoursCard({ teamId, saved }: { teamId: number; saved: DiscordSetti
     });
 
   return (
-    <section className="card settings-card discord-card">
-      <h2>Quiet hours</h2>
-      <p className="text-muted">
-        The bot posts nothing during quiet hours. Anything that comes up waits and posts when quiet hours end.
-      </p>
-      <div className="settings-row">
-        <div className="picker-choice" role="group" aria-label="Quiet hours">
-          <button type="button" className="picker-choice-option" aria-pressed={!on} onClick={() => setOn(false)}>
-            Off
-          </button>
-          <button type="button" className="picker-choice-option" aria-pressed={on} onClick={() => setOn(true)}>
-            On
-          </button>
-        </div>
-        {on && (
-          <>
-            <label className="visually-hidden" htmlFor={startId}>
-              Quiet hours start
-            </label>
-            <input
-              id={startId}
-              type="time"
-              className="input discord-time"
-              value={start}
-              onChange={(e) => setStart(e.target.value)}
-            />
-            <span>to</span>
-            <label className="visually-hidden" htmlFor={endId}>
-              Quiet hours end
-            </label>
-            <input
-              id={endId}
-              type="time"
-              className="input discord-time"
-              value={end}
-              onChange={(e) => setEnd(e.target.value)}
-            />
-            <label className="visually-hidden" htmlFor={zoneId}>
-              Time zone
-            </label>
-            <select id={zoneId} className="select" value={zone} onChange={(e) => setZone(e.target.value)}>
-              {zones.map((z) => (
-                <option key={z.id} value={z.id}>
-                  {z.label}
-                </option>
-              ))}
-            </select>
-          </>
-        )}
-        <button
-          type="button"
-          className="button button-primary discord-quiet-save"
-          onClick={onSave}
-          disabled={(on && (!start || !end || start === end)) || save.isPending}
+    <SettingsGroup title="Quiet hours">
+      <SettingRow
+        title="No posts overnight"
+        hint="Anything that comes up is posted when quiet hours end."
+        save={{
+          changed,
+          pending: save.isPending,
+          disabled: on && (!start || !end || start === end),
+          onSave
+        }}
+      >
+        <label className="set-choice">
+          <input type="checkbox" checked={on} onChange={(e) => setOn(e.target.checked)} />
+          On
+        </label>
+        <span className="set-pair">
+          <span className="text-muted">from</span>
+          <input
+            aria-label="Quiet hours start"
+            type="time"
+            className="input discord-time"
+            value={start}
+            disabled={!on}
+            onChange={(e) => setStart(e.target.value)}
+          />
+        </span>
+        <span className="set-pair">
+          <span className="text-muted">to</span>
+          <input
+            aria-label="Quiet hours end"
+            type="time"
+            className="input discord-time"
+            value={end}
+            disabled={!on}
+            onChange={(e) => setEnd(e.target.value)}
+          />
+        </span>
+        <select
+          aria-label="Time zone"
+          className="select"
+          value={zone}
+          disabled={!on}
+          onChange={(e) => setZone(e.target.value)}
         >
-          {save.isPending ? 'Saving…' : 'Save'}
-        </button>
-      </div>
-    </section>
+          {zones.map((z) => (
+            <option key={z.id} value={z.id}>
+              {z.label}
+            </option>
+          ))}
+        </select>
+      </SettingRow>
+    </SettingsGroup>
   );
 }

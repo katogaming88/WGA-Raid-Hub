@@ -6,6 +6,8 @@ import { Menu, type MenuAction } from '../components/Menu';
 import { TipArea } from '../components/Tooltip';
 import { useStatus } from '../components/Status';
 import { useAddress } from '../data/address';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { usePageCan } from '../auth/access';
 import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
@@ -136,9 +138,10 @@ export function MembersPanel() {
                 if (group.length === 0) return null;
                 return (
                   <section key={r} className="members-group" aria-label={plural(r, group.length)}>
-                    <h2 className="members-group-title">
-                      {plural(r, group.length)} <span className="text-muted">{group.length}</span>
-                    </h2>
+                    <div className="set-group-head">
+                      <h2>{plural(r, group.length)}</h2>
+                      <span className="text-muted">{group.length}</span>
+                    </div>
                     <TipArea>
                       <ul className="members-dir">
                         {group.map((m) => (
@@ -171,15 +174,16 @@ export function MembersPanel() {
                 );
               })}
               {isOwner && rows.length > 1 && (
-                <section className="members-ownership">
-                  <h2 className="members-group-title">Guild ownership</h2>
-                  <p className="text-muted">
-                    Hand the guild to someone else. You become an Admin, and only they can undo it.
-                  </p>
-                  <button type="button" className="button" onClick={() => setHanding(true)}>
-                    Hand over ownership…
-                  </button>
-                </section>
+                <SettingsGroup title="Guild ownership">
+                  <div className="set-form">
+                    <p className="text-muted">
+                      Hand the guild to someone else. You become an Admin, and only they can undo it.
+                    </p>
+                    <button type="button" className="button" onClick={() => setHanding(true)}>
+                      Hand over ownership…
+                    </button>
+                  </div>
+                </SettingsGroup>
               )}
               {handing && (
                 <HandOverDialog

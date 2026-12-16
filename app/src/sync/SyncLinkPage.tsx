@@ -35,7 +35,7 @@ export function SyncLinkPage() {
 
   if (!request) {
     return (
-      <section className="card sync-card">
+      <section className="sync-card">
         {heading}
         <p>This link is missing something the Sync app should have sent. Start the link again from the Sync app.</p>
       </section>
@@ -43,7 +43,7 @@ export function SyncLinkPage() {
   }
   if (!user) {
     return (
-      <section className="card sync-card">
+      <section className="sync-card">
         {heading}
         <p>Sign in to link the Sync app on {request.device} to your Raid Hub account.</p>
         <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
@@ -54,7 +54,7 @@ export function SyncLinkPage() {
   }
   if (left) {
     return (
-      <section className="card sync-card">
+      <section className="sync-card">
         {heading}
         <p role="status">
           {left === 'approved'
@@ -71,7 +71,7 @@ export function SyncLinkPage() {
   };
 
   return (
-    <section className="card sync-card">
+    <section className="sync-card">
       {heading}
       <p>The Sync app on this computer will act for your account:</p>
       <ul className="sync-does">

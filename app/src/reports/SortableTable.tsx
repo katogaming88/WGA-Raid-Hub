@@ -44,7 +44,7 @@ export function SortableTable<T>({
     // Focusable so a table wider than a phone can be scrolled from the keyboard
     // (axe: scrollable-region-focusable), as the Roster's is.
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
+    <div className="roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
       <table className="roster-table report-table">
         <caption className="visually-hidden">{caption}</caption>
         <thead>

@@ -1,5 +1,6 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
+import { ItemLink } from '../components/ItemLink';
 import { DataState } from '../components/DataState';
 import { charactersOn, useAccess } from '../auth/access';
 import { useAddress, useTeam } from '../data/address';
@@ -11,9 +12,11 @@ import type { SeasonWindow } from '../profile/profile';
 import { lootFeed, mainSpecCount, raiderCount, searchFeed, type FeedRow } from './home';
 import { killDate, pullsText, raidCards, type DifficultyLine, type RaidCard } from './progression';
 import { calendarMonth, raidNights, WEEKDAYS, type CalendarMonth } from '../calendar/nights';
-import { calendarDay } from '../lib/dates';
+import { calendarDay, isoDateShort } from '../lib/dates';
 import { useCalendarMonth, useRaidProgression, useSeasonLoot } from './useHome';
 import { useTeamFeatures } from '../settings/features';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './home.css';
 import { SignupButton } from '../signup/SignupButton';
 import { OpenRosterJoin } from '../join/OpenRosterJoin';
@@ -61,15 +64,19 @@ function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRo
       <div className="home-grid">
         {team.game === 'retail' && <Progression />}
         <Calendar roster={roster} />
+        {loot && (
+          <div className="home-loot">
+            <RecentLoot season={season} feed={feed} />
+          </div>
+        )}
       </div>
-      {loot && <RecentLoot season={season} feed={feed} />}
     </>
   );
 }
 
 function Stat({ label, value }: { label: string; value: number }) {
   return (
-    <div className="card home-stat">
+    <div className="home-stat">
       <dt>{label}</dt>
       <dd className="num">{value}</dd>
     </div>
@@ -81,26 +88,24 @@ function Stat({ label, value }: { label: string; value: number }) {
 function Progression() {
   const team = useTeam();
   const progression = useRaidProgression(team.id);
-  const titleId = useId();
 
   // No raids listed for the season: nothing to show, as today.
   if (progression.isSuccess && progression.data.raids.length === 0) return null;
 
   return (
-    <section className="card home-card home-progression" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        Raid progression
-      </h2>
-      <DataState query={progression} label="raid progression">
-        {({ raids, rows }) => (
-          <div className="raid-list">
-            {raidCards(raids, rows).map((raid, i) => (
-              <Raid key={`${i}-${raid.name}`} raid={raid} />
-            ))}
-          </div>
-        )}
-      </DataState>
-    </section>
+    <div className="home-progression">
+      <SettingsGroup title="Raid progression">
+        <DataState query={progression} label="raid progression">
+          {({ raids, rows }) => (
+            <div className="raid-list">
+              {raidCards(raids, rows).map((raid, i) => (
+                <Raid key={`${i}-${raid.name}`} raid={raid} />
+              ))}
+            </div>
+          )}
+        </DataState>
+      </SettingsGroup>
+    </div>
   );
 }
 
@@ -141,53 +146,70 @@ function Raid({ raid }: { raid: RaidCard }) {
         </p>
       )}
       {raid.bosses.length > 0 && (
-        <ol className="boss-list">
-          {raid.bosses.map((boss) => (
-            <li key={boss.number} className={`boss${boss.mythic?.date ? ' boss-killed' : ''}`}>
-              <span className="boss-number num" aria-hidden="true">
-                {boss.number}
-              </span>
-              <div className="boss-body">
-                {boss.encounterId !== null ? (
-                  <Link className="boss-name" to={`progression/${boss.encounterId}`}>
-                    {boss.name}
-                  </Link>
-                ) : (
-                  <span className="boss-name">{boss.name}</span>
-                )}
-                {boss.mythic && <BossLine difficulty="Mythic" line={boss.mythic} />}
-                {boss.heroic && <BossLine difficulty="Heroic" line={boss.heroic} />}
-              </div>
-            </li>
-          ))}
-        </ol>
+        <table className="boss-table">
+          <thead>
+            <tr>
+              <th scope="col" colSpan={2}>
+                Boss
+              </th>
+              <th scope="col" className="difficulty difficulty-heroic">
+                Heroic
+              </th>
+              <th scope="col" className="difficulty difficulty-mythic">
+                Mythic
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {raid.bosses.map((boss) => (
+              <tr key={boss.number} className="boss">
+                <td className="boss-number num">{boss.number}</td>
+                <th scope="row">
+                  {boss.encounterId !== null ? (
+                    <Link className="boss-name" to={`progression/${boss.encounterId}`}>
+                      {boss.name}
+                    </Link>
+                  ) : (
+                    <span className="boss-name">{boss.name}</span>
+                  )}
+                </th>
+                <BossCell difficulty="heroic" line={boss.heroic} />
+                <BossCell difficulty="mythic" line={boss.mythic} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
     </article>
   );
 }
 
-// "Mythic  Killed Apr 2, 2026  12 pulls", or "Heroic  17 pulls  best 3.2%".
-function BossLine({ difficulty, line }: { difficulty: 'Mythic' | 'Heroic'; line: DifficultyLine }) {
+// "Apr 2  12 pulls" once killed, "best 3.2%  17 pulls" before that.
+function BossCell({ difficulty, line }: { difficulty: 'mythic' | 'heroic'; line: DifficultyLine | null }) {
+  if (!line) return <td className="text-dim">–</td>;
   const pulls = pullsText(line);
   return (
-    <span className="boss-line" data-difficulty={difficulty.toLowerCase()}>
-      <span className={`boss-difficulty difficulty difficulty-${difficulty.toLowerCase()}`}>{difficulty}</span>
-      {line.date && (
-        <span className="boss-killed-on">
-          Killed <time dateTime={line.date}>{killDate(line.date)}</time>
-        </span>
-      )}
-      {pulls &&
-        (line.link ? (
-          <a className="boss-pulls" href={line.link} target="_blank" rel="noopener">
-            {pulls}
-            <span className="visually-hidden"> (Warcraft Logs, opens in a new tab)</span>
-          </a>
+    <td>
+      <span className="boss-line" data-difficulty={difficulty}>
+        {line.date ? (
+          <span>
+            <span className="visually-hidden">Killed </span>
+            <time dateTime={line.date}>{isoDateShort(line.date)}</time>
+          </span>
         ) : (
-          <span className="boss-pulls">{pulls}</span>
-        ))}
-      {line.best !== null && <span className="boss-best">best {line.best}%</span>}
-    </span>
+          line.best !== null && <span className="boss-best text-muted">best {line.best}%</span>
+        )}
+        {pulls &&
+          (line.link ? (
+            <a className="boss-pulls" href={line.link} target="_blank" rel="noopener">
+              {pulls}
+              <span className="visually-hidden"> (Warcraft Logs, opens in a new tab)</span>
+            </a>
+          ) : (
+            <span className="boss-pulls">{pulls}</span>
+          ))}
+      </span>
+    </td>
   );
 }
 
@@ -197,7 +219,6 @@ function Calendar({ roster }: { roster: PlayerRow[] }) {
   const { guild } = useAddress();
   const team = useTeam();
   const access = useAccess();
-  const titleId = useId();
   const [today] = useState(() => new Date());
   const year = today.getFullYear();
   const month = today.getMonth();
@@ -215,22 +236,18 @@ function Calendar({ roster }: { roster: PlayerRow[] }) {
   const base = `/g/${guild.key}/t/${team.key}/calendar`;
 
   return (
-    <section className="card home-card home-calendar" aria-labelledby={titleId}>
-      <h2 id={titleId} className="section-title">
-        Calendar
-      </h2>
-      <DataState query={calendar} label="the raid calendar">
-        {({ schedule, exceptions, mine: answers }) => (
-          <MonthGrid
-            month={calendarMonth(year, month, raidNights(schedule, exceptions, year, month), counts, answers, today)}
-            dayHref={(date) => `${base}?date=${date}`}
-          />
-        )}
-      </DataState>
-      <Link className="home-calendar-more" to={base}>
-        View full calendar
-      </Link>
-    </section>
+    <div className="home-calendar">
+      <SettingsGroup title="Calendar" note={<Link to={base}>View full calendar</Link>}>
+        <DataState query={calendar} label="the raid calendar">
+          {({ schedule, exceptions, mine: answers }) => (
+            <MonthGrid
+              month={calendarMonth(year, month, raidNights(schedule, exceptions, year, month), counts, answers, today)}
+              dayHref={(date) => `${base}?date=${date}`}
+            />
+          )}
+        </DataState>
+      </SettingsGroup>
+    </div>
   );
 }
 
@@ -299,31 +316,23 @@ function MonthGrid({ month, dayHref }: { month: CalendarMonth; dayHref: (date: s
 
 function RecentLoot({ season, feed }: { season: SeasonWindow; feed: FeedRow[] }) {
   const [query, setQuery] = useState('');
-  const searchId = useId();
   const rows = searchFeed(feed, query);
   const searching = query.trim() !== '';
 
   return (
-    <section className="card home-loot" aria-labelledby={`${searchId}-title`}>
-      <div className="home-loot-header">
-        <h2 id={`${searchId}-title`} className="section-title">
-          Recent loot
-        </h2>
-        <div className="home-loot-search">
-          <label className="visually-hidden" htmlFor={searchId}>
-            Search item name
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            className="input"
-            placeholder="Search item name..."
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-        </div>
-      </div>
-
+    <SettingsGroup
+      title="Recent loot"
+      note={
+        <input
+          type="search"
+          className="input"
+          aria-label="Search item name"
+          placeholder="Search item name..."
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+      }
+    >
       {/* What the list is showing right now, announced when a search changes it. */}
       <p className="text-dim home-loot-note" role="status">
         {!feed.length
@@ -356,7 +365,9 @@ function RecentLoot({ season, feed }: { season: SeasonWindow; feed: FeedRow[] })
                     {row.player}
                   </th>
                   <td className="loot-item">
-                    <span className="loot-name">{row.item}</span>
+                    <span className="loot-name">
+                      <ItemLink link={row.link}>{row.item}</ItemLink>
+                    </span>
                     {row.offSpec && (
                       <span className="loot-offspec" title="Its response counts as Off spec, so it is not counted">
                         Off spec
@@ -373,6 +384,6 @@ function RecentLoot({ season, feed }: { season: SeasonWindow; feed: FeedRow[] })
           </table>
         </div>
       )}
-    </section>
+    </SettingsGroup>
   );
 }

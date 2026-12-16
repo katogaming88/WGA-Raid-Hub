@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderApp } from '../test/renderApp';
 import { asMember, seededHandlers } from '../test/fakeSupabase';
+import { classLabel } from './officers';
 
 // Guild officers and Team officers (#1102): the same card shape, two reads.
 
@@ -36,7 +37,7 @@ describe('Guild officers', () => {
     expect(card.getByText('(she/her)')).toBeInTheDocument();
     expect(card.getByText('Katorri')).toBeInTheDocument();
     expect(card.getByText('Loot officer')).toBeInTheDocument();
-    expect(card.getByText('Holy')).toBeInTheDocument();
+    expect(card.getByText('Holy Priest')).toBeInTheDocument();
     expect(card.getByText('Runs the Hub.')).toBeInTheDocument();
   });
 
@@ -64,5 +65,13 @@ describe('Team officers', () => {
   it('says so when nobody is listed', async () => {
     renderApp('/g/wga/t/phoenix/officers', asMember());
     expect(await screen.findByText('No team officers listed yet.')).toBeInTheDocument();
+  });
+});
+
+describe('classLabel', () => {
+  it('says spec and class once each', () => {
+    expect(classLabel('Shaman', 'Restoration')).toBe('Restoration Shaman');
+    expect(classLabel('Shaman', 'Restoration Shaman')).toBe('Restoration Shaman');
+    expect(classLabel('Shaman', '')).toBe('Shaman');
   });
 });

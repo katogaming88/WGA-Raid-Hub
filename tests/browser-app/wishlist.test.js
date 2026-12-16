@@ -475,9 +475,7 @@ describe('Wishlist (new app), the season', () => {
     const opened = await open({ openSeasons: [ODD_SEASON.code], seasons: ODD_NEXT, view: ODD_SEASON.code });
     try {
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${ODD_SEASON.name}`);
-      await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
-        new RegExp(`^${ODD_SEASON.name}: 0 of \\d+ slots`)
-      );
+      await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(/^0 of \d+ slots/);
       // #1344: where the wishlist stands, in words.
       await expect(opened.page.locator('main .wishlist-status').textContent()).resolves.toMatch(/^Not started/);
       expect(opened.pageErrors).toEqual([]);
@@ -492,9 +490,7 @@ describe('Wishlist (new app), the season', () => {
       await showEditor(opened.page);
       expect(await picker(opened.page).count()).toBe(0);
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${NEXT_SEASON.name}`);
-      await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
-        new RegExp(`^${NEXT_SEASON.name}: 0 of 16 slots`)
-      );
+      await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(/^0 of 16 slots/);
     } finally {
       await opened.context.close();
     }

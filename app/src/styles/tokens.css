@@ -28,6 +28,9 @@
   --panel: #131820;
   --raised: #1a2029;
   --hover: #171c24;
+  /* What you type in stands off the page it sits on (#1769). */
+  --field: #1a2029;
+  --field-border: #465165;
   --nav-selected: #1a2029;
   --border: #212833;
   --border-strong: #2c3441;
@@ -80,6 +83,8 @@
   --panel: #f6f8fb;
   --raised: #e6ebf2;
   --hover: #eef2f7;
+  --field: #f9fbfd;
+  --field-border: #8f9db0;
   /* Near-white so the current page stands off the slate sidebar. */
   --nav-selected: #f6f8fb;
   --border: #cfd7e2;

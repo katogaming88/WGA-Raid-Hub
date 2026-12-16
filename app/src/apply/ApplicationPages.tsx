@@ -9,6 +9,8 @@ import { NotFoundPage } from '../pages/NotFoundPage';
 import { applicationFacts, isOpen, STATUS_LABELS, steps, type Step } from './applications';
 import { forgetPending, pendingApplication } from './pending';
 import { useFinishDiscordJoin, useMyApplications, useWithdrawApplication, type MyApplication } from './useApplyForm';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './apply.css';
 
 // The after-send page, My applications and the page Discord sends the
@@ -106,25 +108,27 @@ function Withdraw({ app }: { app: MyApplication }) {
   );
 }
 
-function ApplicationCard({ app, headingLevel = 2 }: { app: MyApplication; headingLevel?: 2 | 3 }) {
-  const H = `h${headingLevel}` as 'h2' | 'h3';
+function ApplicationCard({ app }: { app: MyApplication }) {
   return (
-    <section className="card apply-block" aria-label={`${app.team_name} application`}>
-      <div className="apply-card-head">
-        <H className="section-title">{app.team_name}</H>
-        <span className={isOpen(app) ? 'apply-status apply-open' : 'apply-status text-dim'}>
+    <SettingsGroup
+      title={app.team_name}
+      note={
+        <span className={isOpen(app) ? 'apply-status apply-open' : 'apply-status'}>
           {STATUS_LABELS[app.status] ?? app.status}
         </span>
+      }
+    >
+      <div className="apply-body">
+        <p className="text-dim apply-line">{applicationFacts(app, formatInstantDate)}</p>
+        <Progress list={steps(app)} />
+        {app.join_failed && !app.ticket_url && (
+          <p className="apply-note">
+            We couldn’t add you to the Discord. The officers have been told and will reach out, or ask in the team’s
+            Discord.
+          </p>
+        )}
       </div>
-      <p className="text-dim apply-line">{applicationFacts(app, formatInstantDate)}</p>
-      <Progress list={steps(app)} />
-      {app.join_failed && !app.ticket_url && (
-        <p className="apply-note">
-          We couldn’t add you to the Discord. The officers have been told and will reach out, or ask in the team’s
-          Discord.
-        </p>
-      )}
-    </section>
+    </SettingsGroup>
   );
 }
 

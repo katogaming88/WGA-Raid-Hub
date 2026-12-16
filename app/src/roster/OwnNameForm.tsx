@@ -1,10 +1,12 @@
 import { useId, useState, type FormEvent } from 'react';
 import { useSession } from '../auth/session';
 import { useStatus } from '../components/Status';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { useCreateOwnName } from './useNames';
 
 // Someone on the team who holds no Member makes their own, claimed by them
-// (#1355): on the Roster page as its own card, and inside the invite link's
+// (#1355): on the Roster page as its own section, and inside the invite link's
 // "Which Member is you?" step as a bare form.
 export function OwnNameForm({
   teamId,
@@ -46,7 +48,11 @@ export function OwnNameForm({
             onChange={(e) => setLabel(e.target.value)}
           />
         </div>
-        <button type="submit" className="button" disabled={create.isPending || !label.trim()}>
+        <button
+          type="submit"
+          className={card ? 'button' : 'button button-primary'}
+          disabled={create.isPending || !label.trim()}
+        >
           {create.isPending ? 'Saving…' : 'Add me to the roster'}
         </button>
       </form>
@@ -60,14 +66,13 @@ export function OwnNameForm({
 
   if (!card) return form;
   return (
-    <section className="card own-name-card" aria-labelledby={`${id}-title`}>
-      <h2 id={`${id}-title`} className="card-title">
-        You don’t have a Member yet
-      </h2>
-      <p className="text-muted">
-        If an officer already added you, press Claim under your name in the list. If you’re not listed, make your own.
-      </p>
-      {form}
-    </section>
+    <SettingsGroup title="You don’t have a Member yet">
+      <div className="own-name">
+        <p className="text-muted">
+          If an officer already added you, press Claim under your name in the list. If you’re not listed, make your own.
+        </p>
+        {form}
+      </div>
+    </SettingsGroup>
   );
 }

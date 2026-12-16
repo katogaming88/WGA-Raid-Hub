@@ -45,7 +45,7 @@ export function ProjectedRoster({
         </DataState>
       )}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
-      <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Projected roster">
+      <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Projected roster">
         <table className="roster-table">
           <caption className="visually-hidden">Projected roster</caption>
           <thead>

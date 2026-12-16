@@ -24,7 +24,7 @@ export function ErrorPage({ siteFrame = false }: { siteFrame?: boolean }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Something went wrong on this page</h1>
-      <div className="card problem-card">
+      <div className="problem-card">
         <p>The page ran into a problem and stopped. It has been reported. Reloading the page often fixes it.</p>
         <div className="problem-actions">
           <button type="button" className="button button-primary" onClick={() => window.location.reload()}>

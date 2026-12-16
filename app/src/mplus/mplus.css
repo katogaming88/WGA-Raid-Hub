@@ -1,4 +1,4 @@
-/* M+ Groups (#1529). Plain rows under each group, no boxes inside the card. */
+/* M+ Groups (#1529). Plain rows under each group, a shaded head and no boxes. */
 .mplus-actions {
   display: flex;
   margin-bottom: var(--space-4);
@@ -12,7 +12,12 @@
   list-style: none;
 }
 .mplus-card {
-  padding: var(--space-4);
+  padding-bottom: var(--space-4);
+  border-bottom: 1px solid var(--border);
+}
+.mplus-head {
+  padding: 10px var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
 }
 .mplus-head h2 {
   margin: 0 0 var(--space-1);

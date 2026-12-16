@@ -75,13 +75,13 @@ describe('General settings', () => {
               : undefined
       })
     );
-    await screen.findByRole('heading', { name: 'Trial Promotion Thresholds' });
+    await screen.findByRole('heading', { name: 'Trial promotion' });
     expect((screen.getByLabelText('Weeks on roster') as HTMLInputElement).value).toBe('6');
     // Season View moved to Settings > Season (#1735).
     expect(screen.queryByRole('heading', { name: 'Season View' })).not.toBeInTheDocument();
     // The invite link is on General; the ranks and their grid have their own tabs (#1824).
-    expect(await screen.findByRole('heading', { level: 2, name: 'Invite link' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Ranks' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Invite link' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Ranks' })).not.toBeInTheDocument();
     const tabs = within(screen.getByRole('navigation', { name: 'General settings' }));
     expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual(['General', 'Ranks', 'Rank Permissions']);
     expect(tabs.getByRole('link', { name: 'General' })).toHaveAttribute('aria-current', 'page');
@@ -90,7 +90,7 @@ describe('General settings', () => {
     expect(screen.queryByRole('heading', { name: 'Discord Signup Sheet' })).not.toBeInTheDocument();
   });
 
-  it('saves Trial Promotion Thresholds, clamped into range', async () => {
+  it('saves Trial promotion, clamped into range', async () => {
     const calls: unknown[] = [];
     renderApp(
       '/g/wga/t/phoenix/officer/settings',
@@ -110,17 +110,54 @@ describe('General settings', () => {
         }
       })
     );
-    await screen.findByRole('heading', { name: 'Trial Promotion Thresholds' });
+    await screen.findByRole('heading', { name: 'Trial promotion' });
     const weeksInput = screen.getByLabelText('Weeks on roster');
     await userEvent.clear(weeksInput);
     await userEvent.type(weeksInput, '999');
-    await userEvent.click(within(weeksInput.closest('.settings-card')!).getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Trial promotion' })).getByRole('button', { name: 'Save' })
+    );
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toMatchObject({
       p_team_id: 1,
       p_updates: { trialWeeks: 52, trialAttend: 80 },
       p_skip_audit: true
     });
+  });
+
+  it('saves a Viserio link on its own, and only one on Viserio’s site', async () => {
+    const calls: unknown[] = [];
+    renderApp(
+      '/g/wga/t/phoenix/officer/settings',
+      officerHandlers({
+        from: (read) =>
+          read.table === 'team_settings'
+            ? { data: GENERAL_ROW }
+            : read.table === 'raid_zones'
+              ? { data: [] }
+              : undefined,
+        rpc: (name, args) => {
+          if (name === 'set_team_setting') {
+            calls.push(args);
+            return { data: {} };
+          }
+          return undefined;
+        }
+      })
+    );
+    await screen.findByRole('heading', { name: 'Trial promotion' });
+    const input = screen.getByRole('textbox', { name: 'Viserio link' });
+    await userEvent.type(input, 'https://example.com/x');
+    // Save shows only once something changed.
+    const save = within(screen.getByRole('group', { name: 'Viserio link' })).getByRole('button', { name: 'Save' });
+    expect(save).toBeDisabled();
+    expect(input).toHaveAccessibleDescription(/wowutils\.com/);
+    await userEvent.clear(input);
+    await userEvent.type(input, 'https://wowutils.com/team');
+    await userEvent.click(save);
+    await expect.poll(() => calls.length).toBe(1);
+    // Not inside externalLinks, where it would replace the Warcraft Logs link.
+    expect(calls[0]).toMatchObject({ p_updates: { viserioUrl: 'https://wowutils.com/team' } });
   });
 });
 
@@ -142,7 +179,7 @@ describe('Roster audit rules (#1638)', () => {
   it('a team that never saved is Lenient with no vault rule', async () => {
     calls = [];
     renderApp('/g/wga/t/phoenix/officer/settings', generalWith({}));
-    await screen.findByRole('heading', { name: 'Roster audit' });
+    await screen.findByRole('heading', { name: 'Gear checks' });
     expect(screen.getByRole('radio', { name: /Lenient/ })).toBeChecked();
     for (const row of ['Raid', 'Dungeons', 'World']) {
       expect(screen.getByRole('combobox', { name: row })).toHaveValue('0');
@@ -152,28 +189,29 @@ describe('Roster audit rules (#1638)', () => {
   it('shows the saved rules and saves a change', async () => {
     calls = [];
     renderApp('/g/wga/t/phoenix/officer/settings', generalWith({ enchantCheck: 'casual', vaultRule: { dungeon: 1 } }));
-    await screen.findByRole('heading', { name: 'Roster audit' });
+    await screen.findByRole('heading', { name: 'Gear checks' });
     expect(screen.getByRole('radio', { name: /Casual/ })).toBeChecked();
     expect(screen.getByRole('combobox', { name: 'Dungeons' })).toHaveValue('1');
     await userEvent.click(screen.getByRole('radio', { name: /Strict/ }));
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Raid' }), '2');
-    const card = screen.getByRole('heading', { name: 'Roster audit' }).closest('.settings-card')!;
-    await userEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Save' }));
+    // Each row saves itself and sends the other's saved value, not its draft.
+    const row = (name: string) => within(screen.getByRole('group', { name }));
+    await userEvent.click(row('Enchant and gem check').getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls.length).toBe(1);
-    expect(calls[0]).toEqual({
-      p_team_id: 1,
-      p_enchant_check: 'strict',
-      p_vault_rule: { raid: 2, dungeon: 1, world: 0 }
-    });
+    expect(calls[0]).toMatchObject({ p_enchant_check: 'strict', p_vault_rule: { raid: 0, dungeon: 1, world: 0 } });
+    await userEvent.click(row('Vault rule').getByRole('button', { name: 'Save' }));
+    await expect.poll(() => calls.length).toBe(2);
+    expect(calls[1]).toMatchObject({ p_team_id: 1, p_vault_rule: { raid: 2, dungeon: 1, world: 0 } });
   });
 
   it('every row back at No minimum saves no rule', async () => {
     calls = [];
     renderApp('/g/wga/t/phoenix/officer/settings', generalWith({ vaultRule: { world: 3 } }));
-    await screen.findByRole('heading', { name: 'Roster audit' });
+    await screen.findByRole('heading', { name: 'Gear checks' });
     await userEvent.selectOptions(screen.getByRole('combobox', { name: 'World' }), '0');
-    const card = screen.getByRole('heading', { name: 'Roster audit' }).closest('.settings-card')!;
-    await userEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Save' }));
+    await userEvent.click(
+      within(screen.getByRole('group', { name: 'Vault rule' })).getByRole('button', { name: 'Save' })
+    );
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toMatchObject({ p_enchant_check: 'lenient', p_vault_rule: null });
   });
@@ -187,9 +225,9 @@ describe('General settings for roster editing only (#1735)', () => {
         rpc: (name) => (name === 'my_permissions' ? { data: { team: ['edit_roster'], guild: [] } } : undefined)
       })
     );
-    expect(await screen.findByRole('heading', { level: 2, name: 'Invite link' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Trial Promotion Thresholds' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Ranks' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 3, name: 'Invite link' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Trial promotion' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Ranks' })).not.toBeInTheDocument();
     // An Assistant who can only edit the roster sees General and nothing else (#1824).
     const tabs = within(screen.getByRole('navigation', { name: 'General settings' }));
     expect(tabs.getAllByRole('link').map((a) => a.textContent)).toEqual(['General']);
@@ -202,15 +240,15 @@ describe('General settings tabs (#1824)', () => {
 
   it('opens Ranks and Rank Permissions at their own addresses', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/ranks', officerHandlers({ rpc: promotes }));
-    expect(await screen.findByRole('heading', { level: 2, name: 'Ranks' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: 'Rank permissions' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Ranks' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Rank permissions' })).not.toBeInTheDocument();
     // The sidebar's General item stands for all three tabs.
     expect(
       screen.getAllByRole('link', { name: 'General' }).some((a) => a.getAttribute('aria-current') === 'page')
     ).toBe(true);
     await userEvent.click(screen.getByRole('link', { name: 'Rank Permissions' }));
-    expect(await screen.findByRole('heading', { name: 'Rank permissions' })).toBeInTheDocument();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Ranks' })).not.toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Rank permissions' })).toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Ranks' })).not.toBeInTheDocument();
   });
 
   it('closes the Ranks address to someone who cannot promote assistants', async () => {
@@ -221,7 +259,8 @@ describe('General settings tabs (#1824)', () => {
       })
     );
     await screen.findByRole('heading', { level: 1 });
-    expect(screen.queryByRole('heading', { level: 2, name: 'Ranks' })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Who holds which rank/)).not.toBeInTheDocument();
+    expect(screen.queryByRole('searchbox', { name: 'Search' })).not.toBeInTheDocument();
   });
 });
 
@@ -264,7 +303,7 @@ describe('Season settings', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Season View' })).toBeInTheDocument();
     expect(((await screen.findByLabelText('Season view')) as HTMLSelectElement).value).toBe('MID2');
-    expect(screen.getByRole('heading', { name: 'Season History' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Season history' })).toBeInTheDocument();
   });
 
   it('shows the newest entry with its WCL Performance Baseline row', async () => {
@@ -279,9 +318,9 @@ describe('Season settings', () => {
         }
       })
     );
-    await screen.findByRole('heading', { level: 2, name: 'Season History' });
-    expect(screen.getByText('Midnight Season 1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Fetch WCL Performance' })).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 2, name: 'Season history' });
+    expect(await screen.findByText('Midnight Season 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Fetch performance' })).toBeInTheDocument();
     expect(await screen.findByText('Already fetched (2 players).')).toBeInTheDocument();
   });
 
@@ -297,9 +336,9 @@ describe('Season settings', () => {
         }
       })
     );
-    await screen.findByRole('heading', { level: 2, name: 'Season History' });
+    await screen.findByRole('heading', { level: 2, name: 'Season history' });
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'View Roster' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'View roster' }));
     expect(screen.getByRole('cell', { name: 'Aur-Illidan' })).toBeInTheDocument();
   });
 
@@ -308,7 +347,7 @@ describe('Season settings', () => {
       '/g/wga/t/phoenix/officer/settings/season',
       officerHandlers({ from: (read) => (read.table === 'team_settings' ? { data: {} } : undefined) })
     );
-    expect(await screen.findByText('No tier closed for this team yet.')).toBeInTheDocument();
+    expect(await screen.findByText('No season closed for this team yet.')).toBeInTheDocument();
   });
 });
 
@@ -350,15 +389,16 @@ describe('Audit log', () => {
     });
   }
 
-  it('shows every entry, newest first, with names and detail resolved', async () => {
+  // Each change is a list item under its day.
+  const lines = () => screen.findAllByRole('listitem').then((all) => all.filter((li) => li.closest('.audit-day')));
+
+  it('shows every change in plain words, newest first, with names and detail resolved', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/audit-log', auditHandlers());
-    await screen.findByRole('heading', { name: 'Audit log' });
-    const rows = await screen.findAllByRole('row');
-    // rows[0] is the header row.
-    expect(within(rows[1]!).getByText('Kat')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Torbjorn-Illidan')).toBeInTheDocument();
-    expect(within(rows[1]!).getByText('Target Tank Count: 2, Target Heal Count: 5')).toBeInTheDocument();
-    expect(within(rows[2]!).getByText('Aur')).toBeInTheDocument();
+    await screen.findByText('2 changes.');
+    const rows = await lines();
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent(/Kat.*Torbjorn-Illidan.*Target Tank Count: 2, Target Heal Count: 5/);
+    expect(rows[1]).toHaveTextContent(/Aur.*6 wk \/ 80%/);
   });
 
   it("shows Automatic as who made a scheduled job's change (#1608)", async () => {
@@ -376,25 +416,27 @@ describe('Audit log', () => {
       '/g/wga/t/phoenix/officer/settings/audit-log',
       officerHandlers({ from: (read) => (read.table === 'audit_log' ? { data: [automatic] } : undefined) })
     );
-    const rows = await screen.findAllByRole('row');
-    expect(within(rows[1]!).getByText('Automatic')).toBeInTheDocument();
+    await screen.findByText('1 change.');
+    expect((await lines())[0]).toHaveTextContent('Automatic');
   });
 
-  it('filters as you search, across every column', async () => {
+  it('filters by search, across officer, change and raider, and by officer', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/audit-log', auditHandlers());
-    const table = (await screen.findByRole('table')).closest('.settings-card') as HTMLElement;
-    await within(table).findByText('Aur');
+    await screen.findByText('2 changes.');
     await userEvent.type(screen.getByRole('searchbox'), 'torbjorn');
-    expect(within(table).queryByText('Aur')).not.toBeInTheDocument();
-    expect(within(table).getByText('Kat')).toBeInTheDocument();
+    expect(await lines()).toHaveLength(1);
+    expect((await lines())[0]).toHaveTextContent('Kat');
+    await userEvent.clear(screen.getByRole('searchbox'));
+    await userEvent.selectOptions(screen.getByRole('combobox', { name: 'Officer' }), 'Aur');
+    expect(await lines()).toHaveLength(1);
+    expect((await lines())[0]).toHaveTextContent('6 wk / 80%');
   });
 
   it('says so when a search matches nothing', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/audit-log', auditHandlers());
-    await screen.findByRole('heading', { name: 'Audit log' });
-    await screen.findByText('Kat');
+    await screen.findByText('2 changes.');
     await userEvent.type(screen.getByRole('searchbox'), 'nothing matches this');
-    expect(await screen.findByText('No entries match your search.')).toBeInTheDocument();
+    expect(await screen.findByText('No changes match.')).toBeInTheDocument();
   });
 
   it('pages a long log 50 at a time, resetting to page 1 on a new search', async () => {
@@ -414,27 +456,41 @@ describe('Audit log', () => {
         rpc: (name) => (name === 'resolve_actor_name' ? { data: 'Aur' } : undefined)
       })
     );
-    await screen.findByRole('heading', { name: 'Audit log' });
-    expect(await screen.findByText('60 entries.')).toBeInTheDocument();
-    expect(screen.getAllByText('Page 1 of 2')).toHaveLength(2); // top and bottom pagers
-    expect(screen.getAllByRole('row')).toHaveLength(51); // header + 50 entries
-
-    for (const button of screen.getAllByRole('button', { name: 'Previous' })) expect(button).toBeDisabled();
-    for (const button of screen.getAllByRole('button', { name: 'First' })) expect(button).toBeDisabled();
-
-    await userEvent.click(screen.getAllByRole('button', { name: 'Last' })[0]!);
-    expect(screen.getAllByText('Page 2 of 2')).toHaveLength(2);
-    for (const button of screen.getAllByRole('button', { name: 'Next' })) expect(button).toBeDisabled();
-    for (const button of screen.getAllByRole('button', { name: 'Last' })) expect(button).toBeDisabled();
-
-    await userEvent.click(screen.getAllByRole('button', { name: 'First' })[0]!);
-    expect(screen.getAllByText('Page 1 of 2')).toHaveLength(2);
-
-    await userEvent.click(screen.getAllByRole('button', { name: 'Next' })[0]!);
-    expect(screen.getAllByText('Page 2 of 2')).toHaveLength(2);
-
+    await screen.findByText('60 changes.');
+    expect(screen.getByText('Page 1 of 2')).toBeInTheDocument();
+    expect(await lines()).toHaveLength(50);
+    expect(screen.getByRole('button', { name: 'Previous' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Page 2 of 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next' })).toBeDisabled();
     await userEvent.type(screen.getByRole('searchbox'), 'Action'); // still matches all 60
-    await expect.poll(() => screen.getAllByText('Page 1 of 2').length).toBe(2);
+    expect(await screen.findByText('Page 1 of 2')).toBeInTheDocument();
+  });
+
+  it('folds the same change made again and again into one line that opens', async () => {
+    const rows = Array.from({ length: 4 }, (_, i) => ({
+      id: i + 1,
+      actor_id: 'actor-1',
+      action: 'Trial Thresholds Set',
+      target_type: null,
+      target_id: null,
+      detail: `${i} wk`,
+      created_at: `2026-09-01T12:0${i}:00Z`
+    }));
+    renderApp(
+      '/g/wga/t/phoenix/officer/settings/audit-log',
+      officerHandlers({
+        from: (read) => (read.table === 'audit_log' ? { data: rows } : undefined),
+        rpc: (name) => (name === 'resolve_actor_name' ? { data: 'Aur' } : undefined)
+      })
+    );
+    await screen.findByText('4 changes.');
+    expect(screen.queryByText(/3 wk/)).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show all 4' }));
+    expect(screen.getByText(/3 wk/)).toBeInTheDocument();
+    expect(screen.getByText(/0 wk/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Show less' }));
+    expect(screen.queryByText(/3 wk/)).not.toBeInTheDocument();
   });
 
   it('says so when the log is empty', async () => {
@@ -442,8 +498,7 @@ describe('Audit log', () => {
       '/g/wga/t/phoenix/officer/settings/audit-log',
       officerHandlers({ from: (read) => (read.table === 'audit_log' ? { data: [] } : undefined) })
     );
-    await screen.findByRole('heading', { name: 'Audit log' });
-    expect(await screen.findByText('No audit log entries yet.')).toBeInTheDocument();
+    expect(await screen.findByText('Nothing has been changed yet.')).toBeInTheDocument();
   });
 });
 
@@ -544,9 +599,9 @@ describe('Danger zone', () => {
         }
       })
     );
-    await screen.findByRole('heading', { level: 2, name: 'Archive Season' });
+    await screen.findByRole('heading', { level: 2, name: 'Archive season' });
     expect(screen.getByRole('button', { name: 'Archive season' })).toBeDisabled();
-    expect(screen.getByText('Every tier that has ended is closed for this team.')).toBeInTheDocument();
+    expect(screen.getByText('Every season that has ended is closed for this team.')).toBeInTheDocument();
   });
 });
 
@@ -593,11 +648,12 @@ describe('Loot settings', () => {
         }
       })
     );
-    const save = within(await screen.findByRole('radiogroup')).getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+    const group = within(await screen.findByRole('region', { name: 'Loot system' }));
+    // Nothing to save until another system is picked.
+    expect(group.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     await userEvent.click(screen.getByRole('radio', { name: /^Wishlist/ }));
     expect(screen.getByRole('heading', { name: 'Wishlist' })).toBeInTheDocument();
-    await userEvent.click(save);
+    await userEvent.click(group.getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toMatchObject({ p_team_id: 1, p_updates: { lootSystem: 'wishlist' }, p_skip_audit: true });
   });
@@ -630,7 +686,7 @@ describe('Loot settings', () => {
     );
     await userEvent.click(await screen.findByRole('radio', { name: /Officers only/ }));
     await userEvent.click(screen.getByRole('radio', { name: /Team leader only/ }));
-    const card = screen.getByRole('heading', { name: 'Access' }).closest('.card') as HTMLElement;
+    const card = screen.getByRole('region', { name: 'Access' });
     await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toMatchObject({
@@ -804,12 +860,9 @@ describe('What gets counted as loot received (#1561)', () => {
     expect(screen.getByText('used 2 times')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Disenchant/ })).not.toBeInTheDocument();
 
-    const card = screen.getByRole('heading', { name: 'What gets counted as loot received' }).closest('.card')!;
-    await userEvent.selectOptions(
-      within(card as HTMLElement).getByRole('combobox', { name: 'Mythic+ counts as' }),
-      'off'
-    );
-    await userEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Save' }));
+    const card = screen.getByRole('region', { name: 'What gets counted as loot received' });
+    await userEvent.selectOptions(within(card).getByRole('combobox', { name: 'Mythic+ counts as' }), 'off');
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls.length).toBe(1);
     expect(calls[0]).toMatchObject({
       p_team_id: 1,
@@ -902,12 +955,12 @@ describe('Attendance: a Tentative no-show (#1846)', () => {
         }
       })
     );
-    const select = (await screen.findByLabelText("Said Tentative, then wasn't in the log")) as HTMLSelectElement;
+    const select = (await screen.findByRole('combobox', {
+      name: "Said Tentative, then wasn't in the log"
+    })) as HTMLSelectElement;
     expect(select.value).toBe('No Show');
     await userEvent.selectOptions(select, 'Needs a look (an officer picks)');
-    await userEvent.click(
-      within(select.closest('.settings-card') as HTMLElement).getByRole('button', { name: 'Save' })
-    );
+    await userEvent.click(within(select.closest('.set-row') as HTMLElement).getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls).toEqual([{ p_team_id: 1, p_status: null }]);
   });
 });
@@ -933,11 +986,10 @@ describe('RSVP answers a team offers (#1932)', () => {
     expect(tentative).toBeChecked();
     expect(screen.getByRole('checkbox', { name: 'Late' })).toBeChecked();
     expect(screen.queryByRole('checkbox', { name: 'Absent' })).not.toBeInTheDocument();
-    const card = tentative.closest('.settings-card') as HTMLElement;
-    const save = within(card).getByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
+    const card = tentative.closest('.set-row') as HTMLElement;
+    expect(within(card).queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
     await userEvent.click(tentative);
-    await userEvent.click(save);
+    await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await expect.poll(() => calls).toEqual([{ p_team_id: 1, p_off: ['Tentative'] }]);
     // The bot is asked to bring the team's posted sheets up to date.
     await expect
@@ -993,13 +1045,15 @@ describe('Attendance: how each mark counts (#1525)', () => {
     const excused = (await screen.findByLabelText('Excused')) as HTMLInputElement;
     expect(excused.value).toBe('60');
     expect(screen.getByRole('radio', { name: /From the change on/ })).toBeChecked();
-    const tentative = screen.getByLabelText("Said Tentative, then wasn't in the log") as HTMLSelectElement;
+    const tentative = screen.getByRole('combobox', {
+      name: "Said Tentative, then wasn't in the log"
+    }) as HTMLSelectElement;
     expect([...tentative.options].map((o) => o.textContent)).toContain('Excused (60%)');
 
     await userEvent.clear(excused);
     await userEvent.type(excused, '100');
     await userEvent.click(screen.getByRole('radio', { name: /Recount the season/ }));
-    const card = excused.closest('.settings-card') as HTMLElement;
+    const card = excused.closest('.set-row') as HTMLElement;
     await userEvent.click(within(card).getByRole('button', { name: 'Save' }));
     await expect
       .poll(() => calls)

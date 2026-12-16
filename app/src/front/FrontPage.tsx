@@ -22,12 +22,13 @@ export function FrontPage() {
   return (
     <div className="front-home">
       <section className="front-hero" aria-labelledby="front-title">
-        <Banner />
         <div className="front-hero-inner">
           <div className="front-pitch">
             {/* The site's name over the headline (Kat, 2026-10-17). */}
             <p className="front-name">
-              <LogoMark size={44} />
+              <span className="front-name-mark">
+                <LogoMark size={44} />
+              </span>
               WGA Raid Hub
             </p>
             <h1 id="front-title">Your raid team’s loot, roster and raid nights, in one place.</h1>
@@ -66,12 +67,14 @@ export function FrontPage() {
             )}
             <WorksWith />
           </div>
-          <div className="front-side">
-            <SeasonBox />
-            <NewsBox />
-          </div>
+          <Banner />
         </div>
       </section>
+
+      <div className="front-now">
+        <Season />
+        <LatestNews />
+      </div>
 
       <section className="front-invite" aria-labelledby="front-invite-title">
         <h2 id="front-invite-title">Got an invite link?</h2>
@@ -95,18 +98,18 @@ export function FrontPage() {
         <p className="text-muted">
           Every part of the Hub fits somewhere in the week, from deciding who’s coming to checking it was fair.
         </p>
-        <div className="front-cards">
+        <div className="front-week-rows">
           {WEEK.map((card) => (
-            <article key={card.id} className="front-card">
+            <article key={card.id} className="front-week-row">
               {/* A strip of the real page, from `npm run help:shots`. */}
               <img className="front-shot" src={`${import.meta.env.BASE_URL}front-shots/${card.id}.png`} alt="" />
-              <div className="front-card-body">
-                <p className="front-kicker">{card.when}</p>
+              <div>
+                <p className="front-when">{card.when}</p>
                 <h3>{card.title}</h3>
                 <ul>
                   {card.points.map(([name, text]) => (
                     <li key={name}>
-                      <strong>{name}.</strong> <span className="text-muted">{text}</span>
+                      <strong>{name}</strong> <span className="text-muted">{text}</span>
                     </li>
                   ))}
                 </ul>
@@ -117,10 +120,7 @@ export function FrontPage() {
       </section>
 
       <section className="front-who" aria-labelledby="front-who-title">
-        <div>
-          <p className="front-kicker">Who makes it</p>
-          <h2 id="front-who-title">Made by a raiding guild, for raiding guilds</h2>
-        </div>
+        <h2 id="front-who-title">Made by a raiding guild, for raiding guilds</h2>
         <div className="front-who-text">
           <p>WGA Raid Hub is built by Katorri, an Officer in We Go Again (WGA) on Tichondrius (NA).</p>
           <p>
@@ -170,82 +170,60 @@ function DiscordLink({ className, label }: { className?: string; label: string }
   );
 }
 
-// The Go Again ring logo (picked 2026-09-18), large and faded behind the
-// headline. Same shapes as the logo's SVG master; colors from the theme.
+// The Go Again ring logo (picked 2026-09-18), large and whole beside the
+// headline (Kat, 2026-12-15). Same shapes as the logo's SVG master; colors from the theme.
 function Banner() {
   return (
     <svg className="front-banner" aria-hidden="true" focusable="false" viewBox="0 0 100 100">
-      {/* Fades out at the bottom, so the hero's edge doesn't cut the ring off.
-          Inside the SVG: a CSS mask on it left a faint edge in Chrome. */}
-      <defs>
-        <linearGradient id="front-banner-fade" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0.45" stopColor="#fff" />
-          <stop offset="0.92" stopColor="#fff" stopOpacity="0" />
-        </linearGradient>
-        <mask id="front-banner-mask">
-          <rect width="100" height="100" fill="url(#front-banner-fade)" />
-        </mask>
-      </defs>
-      <g mask="url(#front-banner-mask)">
-        <path className="front-ring" d="M50 6 A44 44 0 1 1 11.9 28" strokeWidth="7" strokeLinecap="round" />
-        <polygon className="front-arrow" points="20.9,12.5 22.2,35.2 0.6,22.7" />
-        <circle className="front-disc" cx="50" cy="50" r="33" />
-        <polyline
-          className="front-w"
-          points="32,39 41,63 50,46 59,63 68,39"
-          strokeWidth="8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </g>
+      <path className="front-ring" d="M50 6 A44 44 0 1 1 11.9 28" strokeWidth="7" strokeLinecap="round" />
+      <polygon className="front-arrow" points="20.9,12.5 22.2,35.2 0.6,22.7" />
+      <circle className="front-disc" cx="50" cy="50" r="33" />
+      <polyline
+        className="front-w"
+        points="32,39 41,63 50,46 59,63 68,39"
+        strokeWidth="8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
     </svg>
   );
 }
 
 function WorksWith() {
   return (
-    <div className="front-works">
-      <span className="front-kicker">Works with</span>
-      <ul>
-        <li>Battle.net</li>
-        <li>Discord</li>
-        <li>Warcraft Logs</li>
-        <li>
-          <a href={ADDON_URL} target="_blank" rel="noopener noreferrer">
-            RCLootCouncil <span className="front-works-extra">· get our addon</span>
-            <span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-        </li>
-      </ul>
-    </div>
+    <p className="front-works text-muted">
+      Works with Battle.net, Discord, Warcraft Logs and{' '}
+      <a href={ADDON_URL} target="_blank" rel="noopener noreferrer">
+        RCLootCouncil (get our addon)
+        <span className="visually-hidden"> (opens in a new tab)</span>
+      </a>
+    </p>
   );
 }
 
-// Nothing shows until the read answers; a failed read drops the box rather than
+// Nothing shows until the read answers; a failed read drops the line rather than
 // putting an error on the front page.
-function SeasonBox() {
+function Season() {
   const seasons = useSeasons();
   const season = seasons.data ? currentSeason(seasons.data) : null;
   if (!season) return null;
   return (
-    <div className="front-box">
-      <span className="front-kicker">Current season</span>
-      <strong>{season.display_name}</strong>
-    </div>
+    <p>
+      <span className="text-muted">Current season</span> <strong>{season.display_name}</strong>
+    </p>
   );
 }
 
-function NewsBox() {
+function LatestNews() {
   const news = useNews();
   const now = useNow();
   const post = news.data ? newestPost(news.data, now) : null;
   if (!post) return null;
   return (
-    <Link className="front-box" to={`/news/${post.slug}`}>
-      <span className="front-kicker">Latest news · {isoDateShort(postDate(post))}</span>
-      <strong>{post.title}</strong>
-      <span className="front-box-more">Read it</span>
-    </Link>
+    <p>
+      <span className="text-muted">Latest news</span> <Link to={`/news/${post.slug}`}>{post.title}</Link>{' '}
+      <span className="text-muted">{isoDateShort(postDate(post))}</span>
+    </p>
   );
 }
 

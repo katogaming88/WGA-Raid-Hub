@@ -1,11 +1,5 @@
 /* Officer Settings: General, Season, Danger zone (#1357, #1103 row 1, #1735). */
 
-.settings-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
 /* A section of a settings page (#1735: Invite link and Ranks on General),
    set off by a rule rather than a box. */
 .settings-section {
@@ -53,10 +47,6 @@
   max-width: 80px;
 }
 
-.settings-url {
-  max-width: 320px;
-}
-
 /* Season History */
 
 .settings-history-list {
@@ -89,18 +79,17 @@
   width: 100%;
   border-collapse: collapse;
   margin-top: var(--space-2);
-  font-size: 0.95rem;
 }
 
 .settings-roster-table th {
   text-align: left;
   color: var(--text-muted);
   border-bottom: 1px solid var(--border);
-  padding: 2px var(--space-2) 2px 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 .settings-roster-table td {
-  padding: 2px var(--space-2) 2px 0;
+  padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
 }
 
@@ -120,118 +109,11 @@
 
 /* Raid progression */
 
-.settings-raid-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-3);
-}
-
-.settings-raid-block {
-  background: var(--raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  padding: var(--space-3);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.settings-raid-name {
-  flex: 1;
-  min-width: 200px;
-}
-
-.settings-mini-check {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  color: var(--text-muted);
-  cursor: pointer;
-  white-space: nowrap;
-}
-
-.settings-date {
-  max-width: 170px;
-}
-
-.settings-boss-label {
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-}
-
-.settings-boss-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-}
-
-.settings-boss-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding: 0.2rem 0;
-}
-
-.settings-boss-row.is-drag-over {
-  outline: 2px dashed var(--border-strong);
-  outline-offset: 2px;
-}
-
-.settings-boss-name {
-  flex: 1;
-  min-width: 140px;
-}
-
-.settings-drag-handle {
-  cursor: grab;
-  color: var(--text-muted);
-}
-
 /* Audit log */
-
-.settings-audit-search {
-  max-width: 320px;
-}
-
-.settings-audit-time {
-  white-space: nowrap;
-}
 
 /* Danger zone */
 
-.settings-danger-card {
-  border-color: var(--bad);
-}
-
 /* Loot settings (#1560) */
-
-.loot-systems {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: var(--space-2);
-}
-
-.loot-system {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-2);
-  min-height: var(--target-min);
-  padding: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  cursor: pointer;
-}
-
-.loot-system:has(input:checked) {
-  border-color: var(--brand);
-  box-shadow: inset 0 0 0 1px var(--brand);
-}
-
-.loot-system:has(input:disabled) {
-  cursor: default;
-}
 
 .loot-system-text {
   display: flex;
@@ -241,81 +123,10 @@
 }
 
 .loot-soon {
-  font-size: var(--text-xs);
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
   color: var(--warn);
 }
 
-.loot-rows {
-  margin: 0;
-}
-
-.loot-row {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  padding: var(--space-2) 0;
-  border-top: 1px solid var(--border);
-}
-
-.loot-row dd {
-  margin: 0;
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-
-.loot-locked {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-  margin: 0;
-  color: var(--text-muted);
-}
-
-.loot-plan {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  padding: 1px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--brand);
-  color: var(--text);
-}
-
 /* What gets counted as loot received (#1561) */
-
-.loot-counts-as {
-  margin: 0;
-  display: grid;
-  gap: 2px;
-  font-size: var(--text-sm);
-  color: var(--text-muted);
-}
-
-.loot-counts-as dt {
-  display: inline;
-  font-weight: 600;
-  color: var(--text);
-}
-
-.loot-counts-as dt::after {
-  content: ': ';
-}
-
-.loot-counts-as dd {
-  display: inline;
-  margin: 0;
-}
-
-.loot-note {
-  margin: 0;
-  padding: var(--space-2);
-  border-radius: var(--radius-md);
-  background: var(--brand-soft);
-}
 
 .loot-subhead {
   margin: var(--space-2) 0 0;
@@ -336,7 +147,7 @@
   align-items: center;
   gap: var(--space-2);
   flex-wrap: wrap;
-  padding: var(--space-1) 0;
+  padding: var(--space-1) var(--space-3);
   border-top: 1px solid var(--border);
 }
 
@@ -360,15 +171,6 @@
 
 .loot-button-actions {
   display: inline-flex;
-  margin-left: auto;
-}
-
-.loot-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border-strong);
 }
 
 .loot-group-head {
@@ -386,48 +188,6 @@
 .loot-button .select,
 .settings-card .settings-row .select {
   width: auto;
-}
-
-/* Settings > Signups (#1342). */
-.signup-settings-card {
-  max-width: 40rem;
-}
-
-/* The card is a flex column, which would stretch its buttons edge to edge. */
-.signup-settings-card > .button {
-  align-self: flex-start;
-}
-
-.signup-settings-card .signup-settings-select {
-  width: auto;
-  align-self: flex-start;
-}
-
-.signup-settings-row {
-  display: flex;
-  align-items: center;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-
-.signup-settings-row .input {
-  width: auto;
-}
-
-.signup-state {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: 3px 10px;
-  border-radius: 999px;
-  border: 1px solid var(--border);
-  color: var(--text-muted);
-}
-
-.signup-state-open {
-  border-color: var(--good);
-  color: var(--good);
 }
 
 .close-signups {
@@ -464,15 +224,6 @@
   padding: 0 var(--space-1);
 }
 
-/* Settings > Discord (#994). */
-.discord-card {
-  max-width: 52rem;
-}
-
-.discord-card > p {
-  margin: 0;
-}
-
 .discord-good {
   color: var(--good);
 }
@@ -481,57 +232,10 @@
   color: var(--bad);
 }
 
-.discord-facts {
-  display: grid;
-  grid-template-columns: max-content 1fr;
-  gap: 4px var(--space-4);
-  margin: 0;
-}
-
-.discord-facts dt {
-  color: var(--text-muted);
-}
-
-.discord-facts dd {
-  margin: 0;
-}
-
-.discord-card-foot {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
 .discord-rows {
   list-style: none;
   margin: 0;
   padding: 0;
-}
-
-.discord-rows li + li {
-  border-top: 1px solid var(--border);
-}
-
-.discord-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 4px var(--space-3);
-  width: 100%;
-  padding: var(--space-2) 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.discord-row:hover .discord-row-title {
-  text-decoration: underline;
 }
 
 .discord-row-main,
@@ -539,10 +243,6 @@
   display: flex;
   flex-direction: column;
   font-size: var(--text-sm);
-}
-
-.discord-row-side {
-  text-align: right;
 }
 
 .discord-row-title {
@@ -556,38 +256,9 @@
   margin-inline: 0;
 }
 
-.discord-days .picker-choice-option:disabled {
-  text-decoration: line-through;
-  cursor: not-allowed;
-}
-
 .settings-row .discord-keep,
 .settings-row .discord-time {
   width: auto;
-}
-
-/* Once a raid has passed (#1825): a native radio a line. */
-.discord-after-raid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--border);
-}
-
-.discord-after-raid label {
-  cursor: pointer;
-}
-
-/* Floated, a legend leaves the fieldset's top line and sits under it. */
-.discord-after-raid legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-}
-
-.discord-fieldset .picker-choice {
-  align-self: flex-start;
 }
 
 .discord-test {
@@ -599,76 +270,40 @@
   margin-right: auto;
 }
 
-.discord-quiet-save {
-  margin-left: auto;
-}
-
 .discord-activity {
   list-style: none;
   margin: 0;
   padding: 0;
 }
 
-.discord-activity li {
-  padding: 0.4rem 0;
-  border-top: 1px solid var(--border);
-}
-
-/* Settings > Ranks (#1651). */
-.ranks-page .settings-section-head p {
-  max-width: 65ch;
+/* Settings > Ranks (#1651, #1769): a strip per rank, its people across the
+   width in as many columns as fit. */
+.ranks-intro {
+  margin: 0 0 var(--space-3);
 }
 
 .ranks-search {
   max-width: 280px;
-  margin: 0;
+  margin: 0 0 var(--space-4);
 }
 
-/* A section per rank, stacked, held by thin lines. Each section's people run
-   across the width in as many columns as fit. */
-.ranks-sections {
-  border-top: 2px solid var(--brand);
-}
-
-.ranks-section {
-  padding-block: var(--space-4);
-  border-bottom: 1px solid var(--border);
-}
-
-.ranks-section-head h2 {
-  margin: 0;
-  font-size: var(--text-lg);
-  font-weight: 650;
-}
-
-.ranks-section-head p {
-  max-width: 75ch;
-  margin: var(--space-1) 0 var(--space-3);
-  font-size: var(--text-xs);
-  line-height: 1.5;
-}
-
-.ranks-section > p {
-  margin: 0;
-}
-
-.ranks-section ul {
+.ranks-people {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 0 var(--space-6);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 0 var(--space-5);
   margin: 0;
-  padding: 0;
+  padding: 0 var(--space-3);
   list-style: none;
 }
 
-.ranks-section li {
+.ranks-people li {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-2);
   min-height: 44px;
   padding-block: var(--space-1);
-  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
 }
 
 .ranks-name {
@@ -688,134 +323,6 @@
 
 /* Roster audit rules (#1638) */
 
-.audit-rules-fieldset {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-width: 0;
-}
-.audit-rules-fieldset + .audit-rules-fieldset {
-  margin-top: var(--space-3);
-}
-
-.audit-checks {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-}
-
-.audit-check {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: start;
-  column-gap: var(--space-2);
-  font-size: var(--text-sm);
-  cursor: pointer;
-}
-
-.audit-check input {
-  grid-row: span 2;
-  min-width: 20px;
-  min-height: 20px;
-  margin: 0;
-}
-
-.audit-check > :last-child {
-  grid-column: 2;
-}
-
-/* Settings > Loot's access card (#1560): two choices, each under its own legend. */
-.loot-access-group {
-  margin: var(--space-3) 0 0;
-  padding: 0;
-  border: 0;
-}
-
-.loot-access-group legend {
-  margin-bottom: var(--space-2);
-  padding: 0;
-  font-weight: 600;
-}
-
-/* Settings > Loot > Sims (#1888). Each card is a fieldset so the whole card
-   goes read-only for an officer; its groups are set off by hairlines. */
-.sims-settings {
-  border: 1px solid var(--border);
-  margin: 0;
-  min-width: 0;
-}
-
-.sims-legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-}
-
-.sims-legend h2 {
-  margin: 0;
-}
-
-.sims-legend + * {
-  clear: both;
-}
-
-.sims-group {
-  border: 0;
-  border-top: 1px solid var(--border);
-  margin: 0;
-  padding: var(--space-2) 0 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  min-width: 0;
-}
-
-.sims-group-first {
-  border-top: 0;
-  padding-top: 0;
-}
-
-.sims-group > legend {
-  float: left;
-  width: 100%;
-  padding: 0;
-}
-
-.sims-group > legend + * {
-  clear: both;
-}
-
-.sims-row-label {
-  min-width: 9.5rem;
-}
-
-.sims-hint {
-  margin: 0;
-  font-size: var(--text-sm);
-}
-
-.sims-check {
-  display: flex;
-  align-items: baseline;
-  flex-wrap: wrap;
-  gap: 0 var(--space-2);
-}
-
-.sims-check strong {
-  white-space: nowrap;
-}
-
-/* A phone keeps the hint under its name, not squeezed beside it. */
-@media (max-width: 600px) {
-  .sims-check .text-muted {
-    flex-basis: 100%;
-    padding-left: calc(1em + var(--space-2));
-  }
-}
-
 .sims-table-wrap {
   position: relative;
   overflow-x: auto;
@@ -823,6 +330,8 @@
 
 /* Wide enough for every column; on a phone it scrolls in its box. */
 .sims-setups {
+  margin-top: 0;
+  font-size: var(--text-md);
   min-width: 620px;
 }
 
@@ -836,6 +345,7 @@
 }
 
 .sims-save {
+  margin-top: var(--space-4);
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
@@ -884,17 +394,436 @@
   flex-wrap: nowrap;
 }
 
-/* RSVP answers (#1932): native checkboxes, one a line. */
-.settings-checks {
+/* Every settings page (#1769): a heading strip per group, one row per setting.
+   Sized by the room the rows have, not the window, for the folding sidebar. */
+.set-groups {
+  container-type: inline-size;
+}
+
+.set-stack,
+.set-bare {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
+  gap: var(--space-5);
+}
+
+.set-bare {
+  margin: 0;
   padding: 0;
   border: 0;
+  min-width: 0;
 }
-.settings-check {
+
+.set-columns > * {
+  margin-bottom: var(--space-5);
+}
+
+.set-group-head {
   display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+}
+
+.set-group-head h2 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.set-group-head > span {
+  font-size: var(--text-sm);
+}
+
+.set-group-head .select {
+  width: auto;
+}
+
+.set-row {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-5);
+  padding: 14px var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.set-row[data-changed] {
+  box-shadow: inset 3px 0 0 var(--button);
+}
+
+.set-row-text h3 {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
+.set-row-text p {
+  margin: 2px 0 0;
+  font-size: var(--text-sm);
+  line-height: 1.45;
+}
+
+.set-row-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) 14px;
+  min-width: 0;
+}
+
+.set-row-controls p {
+  margin: 0;
+}
+
+.set-row-controls .select,
+.set-note .select {
+  width: auto;
+  max-width: 100%;
+}
+
+.set-row .set-wide {
+  flex: 1 1 220px;
+  max-width: 420px;
+}
+
+.set-full {
+  flex-basis: 100%;
+}
+
+/* A label and its box, which wrap together. */
+.set-pair {
+  display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   gap: var(--space-2);
+}
+
+.set-choices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.set-choice {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  cursor: pointer;
+}
+
+.set-row-controls .settings-row {
+  gap: var(--space-2) 14px;
+}
+
+.set-choice:has(input:disabled) {
+  cursor: default;
+}
+
+.set-choice input {
+  flex: none;
+  margin: 0;
+  translate: 0 1px;
+}
+
+.set-on {
+  color: var(--good);
+}
+
+/* Text or buttons of a group that aren't a setting's row. */
+.set-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+}
+
+.set-note strong {
+  color: var(--text);
+}
+
+.set-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  max-width: 640px;
+  padding: var(--space-3);
+}
+
+.set-form > p {
+  margin: 0;
+}
+
+.set-foot {
+  padding: var(--space-3);
+}
+
+@container (min-width: 1500px) {
+  .set-columns {
+    columns: 2;
+    column-gap: 40px;
+  }
+
+  .set-columns > * {
+    break-inside: avoid;
+  }
+
+  .set-columns .set-row {
+    grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+  }
+}
+
+/* Settings > Loot (#1560, #1769): the systems side by side in one strip. */
+.loot-systems {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.loot-system {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-top: 3px solid transparent;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+
+.loot-system:hover:not(:has(input:disabled)) {
+  background: var(--hover);
+}
+
+.loot-system:has(input:checked) {
+  border-top-color: var(--brand);
+  background: var(--brand-soft);
+}
+
+.loot-system:has(input:disabled) {
+  cursor: default;
+}
+
+.loot-rows {
+  margin: 0;
+}
+
+.loot-row {
+  display: grid;
+  grid-template-columns: minmax(0, 380px) minmax(0, 1fr);
+  gap: 0 var(--space-5);
+  padding: 9px var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+.loot-row dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.loot-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  box-shadow: inset 3px 0 0 var(--brand);
+  background: var(--brand-soft);
+}
+
+.loot-group {
+  margin-top: var(--space-3);
+  border-top: 2px solid var(--brand);
+}
+
+/* Settings > Discord (#994, #1769): one line for the server, one list of posts. */
+.discord-server {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.discord-server p {
+  margin: 0;
+}
+
+.discord-server-note {
+  font-size: var(--text-sm);
+}
+
+.discord-row {
+  display: grid;
+  grid-template-columns: minmax(0, 420px) minmax(0, 1fr) 20px;
+  align-items: center;
+  gap: 4px var(--space-4);
+  width: 100%;
+  min-height: 48px;
+  padding: 10px var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--border);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.discord-row:hover {
+  background: var(--hover);
+}
+
+.discord-row > svg {
+  color: var(--text-muted);
+}
+
+.discord-raid-posts {
+  flex-flow: row wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+  max-width: none;
+  border-bottom: 1px solid var(--border);
+}
+
+.discord-raid-posts p {
+  font-size: var(--text-sm);
+}
+
+.discord-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}
+
+.discord-activity li {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: var(--space-3);
+  padding: 9px var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+
+/* Narrow: what it is, then its controls under it. */
+@container (max-width: 700px) {
+  .set-row,
+  .loot-row,
+  .loot-systems {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .loot-system {
+    border-top: 0;
+    border-left: 3px solid transparent;
+  }
+
+  .loot-system:has(input:checked) {
+    border-left-color: var(--brand);
+  }
+
+  .discord-row {
+    grid-template-columns: minmax(0, 1fr) 20px;
+  }
+
+  .discord-row-side {
+    grid-column: 1;
+  }
+
+  .discord-row > svg {
+    grid-area: 1 / 2;
+  }
+}
+
+/* Audit log (#1358, #1769): by day, a line a change. */
+.audit-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+.audit-filters .input {
+  flex: 0 1 300px;
+}
+
+.audit-filters .select {
+  width: auto;
+}
+
+.audit-filters p {
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.audit-day {
+  margin-bottom: var(--space-4);
+}
+
+.audit-rows,
+.audit-run {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.audit-rows > li {
+  border-bottom: 1px solid var(--border);
+}
+
+.audit-row {
+  display: grid;
+  grid-template-columns: 76px 130px minmax(0, 1fr);
+  align-items: baseline;
+  gap: 2px var(--space-3);
+  padding: 9px var(--space-3);
+}
+
+.audit-row > :not(.audit-words),
+.audit-words > :not(strong) {
+  font-size: var(--text-sm);
+}
+
+.audit-words {
+  overflow-wrap: anywhere;
+}
+
+.audit-words strong {
+  font-weight: 600;
+}
+
+.audit-words .link-button {
+  min-height: 0;
+}
+
+.audit-run {
+  margin: 0 var(--space-3) var(--space-2) calc(76px + 130px + 3 * var(--space-3));
+  border-left: 2px solid var(--border-strong);
+}
+
+.audit-run li {
+  padding: 3px var(--space-3);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.audit-pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-3);
+}
+
+@media (max-width: 700px) {
+  .audit-row {
+    grid-template-columns: 70px minmax(0, 1fr);
+  }
+
+  .audit-words {
+    grid-column: 2;
+  }
+
+  .audit-run {
+    margin-left: calc(70px + 2 * var(--space-3));
+  }
 }

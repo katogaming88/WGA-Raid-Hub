@@ -32,6 +32,8 @@ import { specIcon } from './specIcons';
 import { CharacterIcon } from '../characters/CharacterIcon';
 import { altCountLabel, altsOf, earlierOwners, type SavedCharacter } from '../characters/characters';
 import { useEarlierLoot, useTeamAlts } from '../characters/useCharacters';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import { useGeneralSettings, useLootCouncil } from '../settings/useSettings';
 import { needsALook, newJoiners } from './lookLines';
 import { AccountsLine, QuickClaim } from './AccountsLine';
@@ -369,12 +371,8 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
     ...shownNoSpec.map((r) => ({ playerId: r.playerId, name: r.name }))
   ];
 
-  // The filter sits above both columns, so the summary panel starts level with
-  // the table rather than with the filter (Kat, 2026-09-14).
   const page = (
     <div className="roster-current">
-      {/* Everything waiting on an officer (#1360), main swaps (#631) included. */}
-      {officer && <NeedsALook teamId={team.id} lines={lookLines} />}
       {namesQuery.isError && (
         <DataState query={namesQuery} label="the team's Names">
           {() => null}
@@ -382,52 +380,44 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
       )}
       {/* Bare Names (#1355): officers add one ahead of a raider having an
           account, optionally with a role guess so it sits under that tab. */}
-      {officer && <CreateNameForm teamId={team.id} />}
+      {officer && (
+        <div className="roster-top">
+          {/* Everything waiting on an officer (#1360), main swaps (#631) included. */}
+          <NeedsALook teamId={team.id} lines={lookLines} />
+          <CreateNameForm teamId={team.id} />
+        </div>
+      )}
       {/* On the team with no Member of their own (#1355): claim theirs from the
           list, or make one rather than wait for an officer. */}
       {ownMember !== undefined && namesQuery.isSuccess && !holdsName && <OwnNameForm teamId={team.id} />}
       {groups.length === 0 && nameRows.length === 0 && noSpec.length === 0 ? (
-        <div className="card placeholder">
+        <div className="placeholder">
           <p>No one is on this team’s roster yet.</p>
         </div>
       ) : (
         <>
-          <div className="role-filter" role="group" aria-label="Show role">
-            {(['All', ...ROLE_ORDER] as Filter[]).map((f) => (
-              <button
-                key={f}
-                type="button"
-                className="role-filter-option"
-                aria-pressed={filter === f}
-                onClick={() => setFilter(f)}
-              >
-                {f === 'All' ? 'Everyone' : ROLE_LABELS[f]}
-              </button>
-            ))}
-          </div>
-          {officer && (
-            <div className="alts-toggle">
-              <div className="role-filter" role="group" aria-label="Alts">
+          <RosterSummaryPanel summary={summary} />
+          <div className="list-bar">
+            <div className="role-filter" role="group" aria-label="Show role">
+              {(['All', ...ROLE_ORDER] as Filter[]).map((f) => (
                 <button
+                  key={f}
                   type="button"
                   className="role-filter-option"
-                  aria-pressed={showAlts}
-                  onClick={() => setShowAlts(true)}
+                  aria-pressed={filter === f}
+                  onClick={() => setFilter(f)}
                 >
-                  Show alts
+                  {f === 'All' ? 'Everyone' : ROLE_LABELS[f]}
                 </button>
-                <button
-                  type="button"
-                  className="role-filter-option"
-                  aria-pressed={!showAlts}
-                  onClick={() => setShowAlts(false)}
-                >
-                  Hide alts
-                </button>
-              </div>
-              <span>Only officers see this switch and the rows under a raider.</span>
+              ))}
             </div>
-          )}
+            {officer && (
+              <label className="alts-toggle">
+                <input type="checkbox" checked={showAlts} onChange={(e) => setShowAlts(e.target.checked)} />
+                Show alts <span className="text-dim">(only officers see them)</span>
+              </label>
+            )}
+          </div>
           {officer && officerData.isError && (
             <DataState query={officerData} label="attendance and items">
               {() => null}
@@ -443,29 +433,24 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
               {() => null}
             </DataState>
           )}
-          <div className="roster-layout">
-            <div className="roster-main">
-              <RosterTable
-                groups={shown}
-                caption="Current roster"
-                details
-                profileLink={profileLink}
-                stats={stats}
-                alts={alts}
-                showAlts={showAlts}
-                teamId={team.id}
-                officer={officer}
-                nameRows={shownNameRows}
-                noSpecRows={shownNoSpec}
-                accounts={accountLinks.data ?? null}
-                watchNotes={welcomeBack.data ?? null}
-                leaves={leaves}
-                quickClaim={!holdsName}
-                ownMember={ownMember}
-              />
-            </div>
-            <RosterSummaryPanel summary={summary} />
-          </div>
+          <RosterTable
+            groups={shown}
+            caption="Current roster"
+            details
+            profileLink={profileLink}
+            stats={stats}
+            alts={alts}
+            showAlts={showAlts}
+            teamId={team.id}
+            officer={officer}
+            nameRows={shownNameRows}
+            noSpecRows={shownNoSpec}
+            accounts={accountLinks.data ?? null}
+            watchNotes={welcomeBack.data ?? null}
+            leaves={leaves}
+            quickClaim={!holdsName}
+            ownMember={ownMember}
+          />
         </>
       )}
     </div>
@@ -509,43 +494,45 @@ function CreateNameForm({ teamId }: { teamId: number }) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="create-name-form">
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-label`}>
-          Add a Member
-        </label>
-        <input
-          id={`${id}-label`}
-          ref={inputRef}
-          className="input"
-          type="text"
-          placeholder="Raider's display name"
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-        />
-      </div>
-      <div className="field">
-        <label className="field-label" htmlFor={`${id}-role`}>
-          Role
-        </label>
-        <select id={`${id}-role`} className="input" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="">Not sure yet</option>
-          {ROLE_ORDER.map((r) => (
-            <option key={r} value={r}>
-              {ROLE_LABELS[r]}
-            </option>
-          ))}
-        </select>
-      </div>
-      {create.isError && (
-        <p className="form-error" role="alert">
-          That did not save: {create.error.message}
-        </p>
-      )}
-      <button type="submit" className="button" disabled={create.isPending || !label.trim()}>
-        {create.isPending ? 'Adding…' : 'Add Member'}
-      </button>
-    </form>
+    <SettingsGroup title="Add a Member">
+      <form onSubmit={onSubmit} noValidate className="create-name-form">
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-label`}>
+            Name
+          </label>
+          <input
+            id={`${id}-label`}
+            ref={inputRef}
+            className="input"
+            type="text"
+            placeholder="Raider's display name"
+            value={label}
+            onChange={(e) => setLabel(e.target.value)}
+          />
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor={`${id}-role`}>
+            Role
+          </label>
+          <select id={`${id}-role`} className="input" value={role} onChange={(e) => setRole(e.target.value)}>
+            <option value="">Not sure yet</option>
+            {ROLE_ORDER.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r]}
+              </option>
+            ))}
+          </select>
+        </div>
+        {create.isError && (
+          <p className="form-error" role="alert">
+            That did not save: {create.error.message}
+          </p>
+        )}
+        <button type="submit" className="button" disabled={create.isPending || !label.trim()}>
+          {create.isPending ? 'Adding…' : 'Add Member'}
+        </button>
+      </form>
+    </SettingsGroup>
   );
 }
 
@@ -610,7 +597,7 @@ function RosterTable({
     // Focusable, so the table can be scrolled from the keyboard when it is wider
     // than the screen (axe: scrollable-region-focusable).
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
+    <div className="roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
       <table className="roster-table">
         <caption className="visually-hidden">{caption}</caption>
         <thead>
@@ -789,7 +776,7 @@ function RosterRow({
       </th>
       {details && (
         <>
-          <td className="col-num num">
+          <td className="col-num num" data-label="ilvl">
             {raider.itemLevel === null ? (
               <span className="text-dim" title="No gear synced from Blizzard yet">
                 <span aria-hidden="true">–</span>
@@ -799,13 +786,17 @@ function RosterRow({
               raider.itemLevel.toFixed(1)
             )}
           </td>
-          <td>
+          <td data-label="tier">
             <TierPieces count={raider.tierPieces} />
           </td>
           {stats !== undefined && (
             <>
-              <td className="col-num num roster-attendance">{stats ? `${stats.attendancePct.toFixed(1)}%` : '–'}</td>
-              <td className="col-num num roster-items">{stats ? stats.items : '–'}</td>
+              <td className="col-num num roster-attendance" data-label="attendance">
+                {stats ? `${stats.attendancePct.toFixed(1)}%` : '–'}
+              </td>
+              <td className="col-num num roster-items" data-label={stats?.items === 1 ? 'item' : 'items'}>
+                {stats ? stats.items : '–'}
+              </td>
             </>
           )}
           <td className="status-cell">
@@ -1058,7 +1049,9 @@ function AltRow({ alt, of, withStats }: { alt: SavedCharacter; of: string; withS
         <span className="visually-hidden">, alt of {of}</span>
         <span className="raider-spec">{[alt.spec_name, alt.realm].filter(Boolean).join(' · ')}</span>
       </th>
-      <td className="col-num num text-muted">{alt.item_level ?? none}</td>
+      <td className="col-num num text-muted" data-label="ilvl">
+        {alt.item_level ?? none}
+      </td>
       <td className="text-dim">{none}</td>
       {withStats && (
         <>
@@ -1095,65 +1088,36 @@ function TierPieces({ count }: { count: number | null }) {
   );
 }
 
+// One line of numbers above the table (#1769).
 function RosterSummaryPanel({ summary }: { summary: RosterSummary }) {
-  const compositionId = useId();
-  const itemLevelId = useId();
-  const armorId = useId();
+  const itemLevels: [string, string | number][] =
+    summary.averageItemLevel === null
+      ? []
+      : [
+          ['average item level', summary.averageItemLevel.toFixed(1)],
+          ...(summary.lowest
+            ? [[`lowest, ${summary.lowest.name}`, summary.lowest.itemLevel.toFixed(1)] as [string, string]]
+            : []),
+          ...(summary.withoutGear > 0 ? [['not synced', summary.withoutGear] as [string, number]] : [])
+        ];
   return (
-    <aside className="roster-side" aria-label="Roster summary">
-      <section className="card side-card" aria-labelledby={compositionId}>
-        <h2 id={compositionId} className="side-title">
-          Composition
-        </h2>
-        <dl className="side-list">
-          {summary.roles.map((r) => (
-            <div key={r.role}>
-              <dt>{r.label}</dt>
-              <dd className="num">{r.count}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-      <section className="card side-card" aria-labelledby={itemLevelId}>
-        <h2 id={itemLevelId} className="side-title">
-          Item level
-        </h2>
-        {summary.averageItemLevel === null ? (
-          <p className="text-muted side-note">No gear synced yet.</p>
-        ) : (
-          <dl className="side-list">
-            <div>
-              <dt>Average</dt>
-              <dd className="num">{summary.averageItemLevel.toFixed(1)}</dd>
-            </div>
-            {summary.lowest && (
-              <div>
-                <dt>Lowest, {summary.lowest.name}</dt>
-                <dd className="num">{summary.lowest.itemLevel.toFixed(1)}</dd>
-              </div>
-            )}
-            {summary.withoutGear > 0 && (
-              <div>
-                <dt>Not synced</dt>
-                <dd className="num">{summary.withoutGear}</dd>
-              </div>
-            )}
-          </dl>
-        )}
-      </section>
-      <section className="card side-card" aria-labelledby={armorId}>
-        <h2 id={armorId} className="side-title">
-          Armor types
-        </h2>
-        <dl className="side-list">
-          {summary.armor.map((a) => (
-            <div key={a.type}>
-              <dt>{a.type}</dt>
-              <dd className="num">{a.count}</dd>
-            </div>
-          ))}
-        </dl>
-      </section>
-    </aside>
+    <section className="roster-summary" aria-label="Roster summary">
+      <Numbers list={summary.roles.map((r) => [r.label, r.count])} />
+      {itemLevels.length ? <Numbers list={itemLevels} /> : <p className="text-muted">No gear synced yet.</p>}
+      <Numbers list={summary.armor.map((a) => [a.type, a.count])} />
+    </section>
+  );
+}
+
+function Numbers({ list }: { list: [label: string, value: string | number][] }) {
+  return (
+    <dl>
+      {list.map(([label, value]) => (
+        <div key={label}>
+          <dt>{label}</dt>
+          <dd className="num">{value}</dd>
+        </div>
+      ))}
+    </dl>
   );
 }

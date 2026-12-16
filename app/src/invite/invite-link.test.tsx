@@ -40,7 +40,7 @@ function handlers(
 describe('the Invite link page', () => {
   it('says there is no link yet, and offers to generate one', async () => {
     renderApp('/g/wga/t/phoenix/officer/invite', handlers(null));
-    await screen.findByRole('heading', { level: 2, name: 'Invite link' });
+    await screen.findByRole('heading', { level: 3, name: 'Invite link' });
     expect(await screen.findByText('Phoenix has no invite link yet.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Generate link' })).toBeInTheDocument();
   });

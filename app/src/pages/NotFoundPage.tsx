@@ -17,7 +17,7 @@ export function NotInTestPage({ testTeam }: { testTeam: WayOn }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Not part of the test</h1>
-      <div className="card problem-card">
+      <div className="problem-card">
         <p>This page isn’t part of the test. Your test team is the {testTeam.label}.</p>
         <div className="problem-actions">
           <Link className="button button-primary" to={testTeam.to}>
@@ -34,7 +34,7 @@ export function FeatureOffPage({ name, home }: { name: string; home: string }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Not in use</h1>
-      <div className="card problem-card">
+      <div className="problem-card">
         <p>{name} doesn’t use this part of the site. It can be turned back on in Settings.</p>
         <div className="problem-actions">
           <Link className="button button-primary" to={home}>
@@ -55,7 +55,7 @@ export function NotFoundPage({ home }: { home?: WayOn }) {
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Page not found</h1>
-      <div className="card problem-card">
+      <div className="problem-card">
         <p>There is nothing at this address. The link may have a typo, or the page may have moved.</p>
         <div className="problem-actions">
           <Link className="button button-primary" to={way.to}>

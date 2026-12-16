@@ -308,7 +308,7 @@ describe('Bench fairness page, with boss lineups (#1247)', () => {
     renderApp(BENCH, handlers({ ...TABLES, attendance: [] }));
     const melee = await screen.findByRole('region', { name: 'Melee' });
     const zuggz = within(melee).getByText('Zuggz').closest('li')!;
-    expect(zuggz).toHaveTextContent('Boss slots sat out: 3 (of 5, mostly Imperator Averzian, Vorasius)');
+    expect(zuggz).toHaveTextContent('Boss slots sat out: 3of 5, mostly Imperator Averzian, Vorasius');
     expect(screen.queryByText(/nights benched/i, { selector: '.fairness-legend' })).toBeNull();
   });
 

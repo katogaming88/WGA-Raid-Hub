@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  139 h 8 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   5 h 48 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  10 h 58 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **316 h 7 m** |             |
+| **All revamp work**                |  **321 h 17 m** |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
-| The look across the site | Phase 3 | 13 m | ~5 h |
+| The look across the site | Phase 3 | 5 h 23 m | ~5 h |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
 | BoE sales | Phase 4 | 0 m | ~1 h 20 m |
@@ -1199,6 +1199,19 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:40-9:55 PM | PR #2158 (#1312) merged by Kat, cleanup, #1487 rows. #1632: the reload bar when the live build.json names another build (on tab focus, every 5 minutes, on a failed read), tests, screenshots, stamp 3.381.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1312, #1632) | 15 m | build, ~1 m Kat | 150,000 | Tokens estimated; Kat's look and merge of #1632 not yet counted |
 | 10:00-10:15 PM | PR #2159 (#1632) merged by Kat, cleanup, #1487 row, #1312's deploy check. #1314: the version on the News nav item (Kat's pick), tests, screenshots, stamp 3.381.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1632, #1314) | 15 m | build, ~1 m Kat | 120,000 | Tokens estimated; Kat's look and merge of #1314 not yet counted |
 | 10:20-10:50 PM | PR #2160 (#1314) merged by Kat, cleanup, #1487 row. #1413: the new app signs in with PKCE; dev:login prints a token-hash link the app's development build verifies; tests, local check (dev:login, sign-out, the Battle.net code challenge), setup doc, stamp 3.382.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1314, #1413) | 30 m | build, ~1 m Kat | 300,000 | Tokens estimated; Kat's real Battle.net and Discord check and merge not yet counted |
+
+### 2026-12-15
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:20-11:10 AM | PR #2167 (#1972) merged by Kat. #1769, My profile: two mockups on the real page (Kat picked the few-boxes one with the BiS list above gear), real tables, full width, gear tooltips, icon links to Warcraft Logs, Raider.IO and the Armory, a Viserio link per team, tests, Help pictures, screenshots, stamp 3.385.0, changelog, this row | Phase 3: After the new site goes live / The look across the site (#1769) | 50 m | ~40 m build, ~10 m Kat | 700,000 | Times and tokens estimated; Kat pulled this group in before go-live; the merge not yet counted |
+| 11:10-11:34 AM | #1769: Loot priority finished (bigger buttons), the Calendar and boss lineups from mockups to built | Phase 3: After the new site goes live / The look across the site (#1769) | 25 m | ~20 m build, ~5 m Kat | 295,000 |  |
+| 11:34 AM-12:22 PM | #1769: full-width pages, every Settings page, mockups for Create your guild and Join | Phase 3: After the new site goes live / The look across the site (#1769) | 50 m | ~40 m build, ~10 m Kat | 1,110,500 |  |
+| 3:34-4:33 PM | #1769: Create your guild and Join, Guild home, team Home and the front page, Wowhead tooltips on recent loot and items received | Phase 3: After the new site goes live / The look across the site (#1769) | 60 m | ~45 m build, ~15 m Kat | 577,200 |  |
+| 5:22-5:50 PM | #1769: Roster and Reports | Phase 3: After the new site goes live / The look across the site (#1769) | 30 m | ~25 m build, ~5 m Kat | 206,900 |  |
+| 6:25-6:35 PM | #1769: Streams and Officers | Phase 3: After the new site goes live / The look across the site (#1769) | 10 m | build, ~1 m Kat | 150,700 |  |
+| 7:08-7:35 PM | #1769: Sign up, Import loot, Reassign loot, Reviews, Site admin and About | Phase 3: After the new site goes live / The look across the site (#1769) | 25 m | ~20 m build, ~5 m Kat | 190,300 |  |
+| 8:10-9:10 PM | #1769: Join us, guild Members and Teams, Audit, History, BoE sales, Attendance, recruit panel, Sync link, error pages and Help, with new guide pictures; changelog, checks, these rows and the PR | Phase 3: After the new site goes live / The look across the site (#1769) | 60 m | build, ~2 m Kat | 400,000 | Tokens estimated; Kat's merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -50,9 +50,8 @@ export type GeneralSettings = {
   seasonView: string | null;
   trialWeeks: number;
   trialAttend: number;
-  targetTankCount: number | null;
-  targetHealCount: number | null;
   warcraftLogsUrl: string;
+  viserioUrl: string;
   enchantCheck: EnchantCheck;
   vaultRule: VaultRule | null;
   // #1846: what a Tentative RSVP becomes when the raider isn't in the log; null: Needs a look.
@@ -68,7 +67,7 @@ export function useGeneralSettings(teamId: number) {
     const result = await client
       .from('team_settings')
       .select(
-        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, targetTankCount:config->targetTankCount, targetHealCount:config->targetHealCount, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
+        'seasonView:config->>seasonView, trialWeeks:config->trialWeeks, trialAttend:config->trialAttend, warcraftLogsUrl:config->externalLinks->>warcraftLogsUrl, viserioUrl:config->>viserioUrl, enchantCheck:config->>enchantCheck, vaultRule:config->vaultRule, attendanceTentative:config->>attendanceTentative, rsvpOff:config->rsvpOff'
       )
       .eq('team_id', teamId)
       .maybeSingle();
@@ -83,9 +82,8 @@ export function useGeneralSettings(teamId: number) {
         seasonView: row.seasonView ?? null,
         trialWeeks: row.trialWeeks ?? 4,
         trialAttend: row.trialAttend ?? 75,
-        targetTankCount: row.targetTankCount ?? null,
-        targetHealCount: row.targetHealCount ?? null,
         warcraftLogsUrl: row.warcraftLogsUrl ?? '',
+        viserioUrl: row.viserioUrl ?? '',
         enchantCheck: asEnchantCheck(row.enchantCheck),
         vaultRule: asVaultRule(row.vaultRule),
         attendanceTentative: row.attendanceTentative ?? null,
@@ -136,23 +134,6 @@ export function useSaveTrialThresholds(teamId: number) {
   );
 }
 
-export function useSaveRosterTargets(teamId: number) {
-  return useSupabaseMutation<null, { tank: number | null; heal: number | null }>(
-    async (client, { tank, heal }) => {
-      const result = await setTeamSetting(client, teamId, { targetTankCount: tank, targetHealCount: heal }, true);
-      if (result.error) return { data: null, error: result.error };
-      await writeAuditLog(
-        client,
-        teamId,
-        'Roster Targets Set',
-        `${tank == null ? '-' : tank} tank / ${heal == null ? '-' : heal} heal`
-      );
-      return { data: null, error: null };
-    },
-    { key: ['save-roster-targets', teamId], refreshes: [generalKey(teamId), ['role-targets', teamId]] }
-  );
-}
-
 export function useSaveWclUrl(teamId: number) {
   return useSupabaseMutation<null, string>(
     async (client, url) => {
@@ -161,7 +142,21 @@ export function useSaveWclUrl(teamId: number) {
       await writeAuditLog(client, teamId, 'WarcraftLogs Guild URL Set', url);
       return { data: null, error: null };
     },
-    { key: ['save-wcl-url', teamId], refreshes: [generalKey(teamId)] }
+    { key: ['save-wcl-url', teamId], refreshes: [generalKey(teamId), ['guild-team-cards']] }
+  );
+}
+
+// Its own setting, not beside warcraftLogsUrl in externalLinks: saving one
+// there replaces the whole of externalLinks, which would erase the other.
+export function useSaveViserioUrl(teamId: number) {
+  return useSupabaseMutation<null, string>(
+    async (client, url) => {
+      const result = await setTeamSetting(client, teamId, { viserioUrl: url }, true);
+      if (result.error) return { data: null, error: result.error };
+      await writeAuditLog(client, teamId, 'Viserio Link Set', url);
+      return { data: null, error: null };
+    },
+    { key: ['save-viserio-url', teamId], refreshes: [generalKey(teamId), ['guild-team-cards']] }
   );
 }
 

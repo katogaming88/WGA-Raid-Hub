@@ -12,13 +12,11 @@
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
 }
 
 .guildsettings-row {
-  padding: var(--space-3);
+  padding: 10px var(--space-3);
+  border-bottom: 1px solid var(--border);
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -65,29 +63,27 @@
   margin: 0;
   flex: 1 1 160px;
   min-width: 0;
+  max-width: 320px;
 }
 
-.members-group-title {
-  font-size: var(--text-md);
-  font-weight: 600;
-  margin: var(--space-4) 0 var(--space-1);
+.members-group + .members-group,
+.members-group + .set-group {
+  margin-top: var(--space-5);
 }
 
+/* Names in columns with a line under each, not a box (Kat 2026-12-15). */
 .members-dir {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: var(--space-2);
+  column-gap: var(--space-5);
 }
 
-/* A box per person (Kat 2026-12-10), in the same columns. */
 .members-dir > li {
   padding: var(--space-1) var(--space-3) var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  background: var(--panel);
+  border-bottom: 1px solid var(--border);
 }
 
 .members-person {
@@ -96,7 +92,7 @@
   gap: var(--space-1);
 }
 
-/* The settings icon sits at the right of the box. */
+/* The settings icon sits at the right of the column. */
 .members-person .menu {
   margin-left: auto;
   margin-right: calc(-1 * var(--space-2));
@@ -106,16 +102,12 @@
   margin: var(--space-2) 0 0;
 }
 
-.members-ownership {
-  margin-top: var(--space-4);
-}
-
-/* The rank permissions grid (#1652). Fits a phone without sideways scrolling:
-   the label column takes what the four rank columns leave. */
+/* The rank permissions grid (#1652, #1769): a strip per group of switches, the
+   switches beside their names. Fits a phone without sideways scrolling: the
+   label column takes what the rank columns leave. */
 .rank-grid {
   width: 100%;
   border-collapse: collapse;
-  font-size: var(--text-sm);
 }
 
 .rank-grid th,
@@ -124,32 +116,49 @@
 }
 
 .rank-grid thead th {
+  width: 480px;
+  padding: var(--space-2) var(--space-3);
   text-align: left;
   color: var(--text-muted);
-  font-weight: 500;
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
-}
-
-.rank-grid thead .rank-grid-col {
-  width: 96px;
-  padding-right: 0;
-  text-align: center;
-}
-
-.rank-grid-group {
-  padding: var(--space-3) 0 var(--space-1);
-  text-align: left;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
+.rank-grid thead .rank-grid-col {
+  width: 112px;
+  padding-inline: 0;
+  text-align: center;
+}
+
+/* Owner, last, takes the width that is left. */
+.rank-grid thead .rank-grid-col:last-child,
+.rank-grid-cell:last-child {
+  width: auto;
+  padding-left: var(--space-4);
+  text-align: left;
+}
+
+.rank-grid-group {
+  padding: var(--space-2) var(--space-3);
+  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  text-align: left;
+  font-size: var(--text-md);
+  font-weight: 650;
+}
+
 .rank-grid-row {
-  padding: var(--space-1) var(--space-1) var(--space-1) 0;
+  padding: var(--space-1) var(--space-3);
   text-align: left;
   font-weight: 400;
 }
 
+.rank-grid tr:has(.rank-grid-check):hover {
+  background: var(--hover);
+}
+
 .rank-grid-hint {
   display: block;
+  font-size: var(--text-sm);
 }
 
 .rank-grid-cell {
@@ -181,8 +190,23 @@
 }
 
 @media (max-width: 600px) {
-  .rank-grid thead .rank-grid-col {
-    width: 52px;
+  .rank-grid thead th {
+    width: auto;
+    padding-left: var(--space-2);
+  }
+
+  .rank-grid thead .rank-grid-col,
+  .rank-grid thead .rank-grid-col:last-child,
+  .rank-grid-cell:last-child {
+    width: 56px;
+    padding-inline: 0;
+    text-align: center;
+    font-size: var(--text-xs);
+  }
+
+  .rank-grid-row,
+  .rank-grid-group {
+    padding-inline: var(--space-2);
   }
 }
 

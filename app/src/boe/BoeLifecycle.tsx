@@ -104,12 +104,12 @@ function BoeLifecycleView({ items, listings }: { items: BoeItemRow[]; listings: 
 
       <p className="text-dim">{localTimeZoneNote()}</p>
 
-      <h2 className="boe-section-heading">Open</h2>
+      <h2 className="strip-title boe-section-heading">Open</h2>
       {sections.open.length === 0 ? (
         <p className="text-muted boe-empty">No open BoEs. Found items land here from the raider form.</p>
       ) : (
         <div className="boe-table-wrap">
-          <table className="boe-table">
+          <table className="boe-table phone-rows">
             <thead>
               <tr>
                 <th scope="col">Item</th>
@@ -161,7 +161,7 @@ function BoeLifecycleView({ items, listings }: { items: BoeItemRow[]; listings: 
         </div>
       )}
 
-      <h2 className="boe-section-heading">Awaiting Payout</h2>
+      <h2 className="strip-title boe-section-heading">Awaiting Payout</h2>
       {sections.awaiting.length === 0 ? (
         <p className="text-muted boe-empty">Nothing awaiting payout.</p>
       ) : (
@@ -174,7 +174,7 @@ function BoeLifecycleView({ items, listings }: { items: BoeItemRow[]; listings: 
         />
       )}
 
-      <h2 className="boe-section-heading">History</h2>
+      <h2 className="strip-title boe-section-heading">History</h2>
       {sections.history.length === 0 ? (
         <p className="text-muted boe-empty">No paid or retired BoEs yet.</p>
       ) : (
@@ -309,7 +309,7 @@ function AwaitingTable({
   const showActions = manage || rows.some((item) => settle(item.team_id));
   return (
     <div className="boe-table-wrap">
-      <table className="boe-table">
+      <table className="boe-table phone-rows">
         <thead>
           <tr>
             <th scope="col">Item</th>
@@ -331,10 +331,10 @@ function AwaitingTable({
               <td className="text-muted">{teamName(item.team_id)}</td>
               <td>{item.finder_name || ''}</td>
               <td>{boeDate(item.sold_at)}</td>
-              <td>{boeMoney(item.sale_price)}</td>
-              <td>{boeMoney(item.ah_fee)}</td>
-              <td>{boeMoney(item.finder_payout)}</td>
-              <td>{boeMoney(item.guild_cut)}</td>
+              <td data-label="Sale">{boeMoney(item.sale_price)}</td>
+              <td data-label="AH fee">{boeMoney(item.ah_fee)}</td>
+              <td data-label="Finder payout">{boeMoney(item.finder_payout)}</td>
+              <td data-label="Guild cut">{boeMoney(item.guild_cut)}</td>
               <td>{statusBadge(item)}</td>
               {showActions && (
                 <td>
@@ -384,7 +384,7 @@ function HistoryTable({
   const showActions = manage || rows.some((item) => item.status === 'paid' && settle(item.team_id));
   return (
     <div className="boe-table-wrap">
-      <table className="boe-table">
+      <table className="boe-table phone-rows">
         <thead>
           <tr>
             <th scope="col">Item</th>
@@ -407,10 +407,10 @@ function HistoryTable({
               <td>{item.finder_name || ''}</td>
               <td>{statusBadge(item)}</td>
               <td>{boeDate(item.payout_paid_at || item.retired_at)}</td>
-              <td>{boeMoney(item.sale_price)}</td>
-              <td>{boeMoney(item.ah_fee)}</td>
-              <td>{boeMoney(finderPaid(item))}</td>
-              <td>{boeMoney(guildKept(item))}</td>
+              <td data-label="Sale">{boeMoney(item.sale_price)}</td>
+              <td data-label="AH fee">{boeMoney(item.ah_fee)}</td>
+              <td data-label="Finder payout">{boeMoney(finderPaid(item))}</td>
+              <td data-label="Guild cut">{boeMoney(guildKept(item))}</td>
               {showActions && (
                 <td>
                   <div className="boe-actions">

@@ -152,6 +152,11 @@ function Pill({ kind, children }: { kind: Kind; children: ReactNode }) {
   );
 }
 
+// An answer as a plain coloured word, for lists that carry their own marks.
+function Word({ kind, children }: { kind: Kind; children: ReactNode }) {
+  return <span className={`night-word night-word-${kind}`}>{children}</span>;
+}
+
 // The month
 
 function MonthPage({ month: monthValue }: { month: string | null }) {
@@ -397,13 +402,13 @@ function Month({
 
   return (
     <>
-      {!viewer.signedIn && <p className="card calendar-note">Sign in to see who’s coming and to give your answer.</p>}
+      {!viewer.signedIn && <p className="calendar-note">Sign in to see who’s coming and to give your answer.</p>}
       {viewer.signedIn && !seesAnswers && viewer.ready && (
-        <p className="card calendar-note">Only this team’s raiders and officers can see who’s coming.</p>
+        <p className="calendar-note">Only this team’s raiders and officers can see who’s coming.</p>
       )}
 
       {nextUp && nextStatus && (
-        <section className="card next-raid" aria-labelledby="next-raid-title">
+        <section className="next-raid" aria-labelledby="next-raid-title">
           <h2 id="next-raid-title" className="eyebrow">
             Your next raid
           </h2>
@@ -423,14 +428,13 @@ function Month({
               {nextCounts.flagged ? ` (${nextCounts.flagged} late or unsure)` : ''} · {nextCounts.out} out
             </span>
           )}
-          <span className="grow" />
           <Link className="button" to={`${base}?date=${nextUp.date}`}>
             Open night
           </Link>
         </section>
       )}
 
-      <section className="card month-grid-card" aria-label={`Raid nights in ${monthLabel(year, month)}`}>
+      <section className="month-grid-card" aria-label={`Raid nights in ${monthLabel(year, month)}`}>
         <div className="month-weekdays" aria-hidden="true">
           {WEEKDAYS.map((w) => (
             <span key={w}>{w}</span>
@@ -445,7 +449,7 @@ function Month({
               <span className="month-daynum num" aria-hidden="true">
                 {d.day}
               </span>
-              {d.date === todayIso && <span className="visually-hidden">Today</span>}
+              {d.date === todayIso && <span className="month-today">Today</span>}
               {d.inMonth &&
                 entries
                   .filter((e) => e.date === d.date)
@@ -472,7 +476,7 @@ function Month({
       </section>
 
       {/* On a phone the grid is a list of the month's nights. */}
-      <ol className="card month-list" aria-label={`Raid nights in ${monthLabel(year, month)}`}>
+      <ol className="month-list" aria-label={`Raid nights in ${monthLabel(year, month)}`}>
         {entries.map((e, i) => {
           const showToday = e.date >= todayIso && (i === 0 || entries[i - 1]!.date < todayIso);
           const d = new Date(`${e.date}T00:00:00`);
@@ -608,14 +612,14 @@ function NightPage({ date, view }: { date: string; view: NightTab }) {
             if (cancelled) return <CancelledNightCard cancelled={cancelled} officer={changesSchedule} />;
             return (
               <>
-                <p className="card calendar-note">The team has no raid on this date.</p>
+                <p className="calendar-note">The team has no raid on this date.</p>
                 {changesSchedule && <AddNightForm date={date} teamMemberId={viewer.teamMemberId} />}
               </>
             );
           }
           if (viewer.access.kind === 'none') {
             return (
-              <p className="card calendar-note">
+              <p className="calendar-note">
                 {viewer.signedIn
                   ? 'Only this team’s raiders and officers can see who’s coming.'
                   : 'Sign in to see who’s coming and to give your answer.'}
@@ -756,18 +760,14 @@ function Coming({
 
   const row = (r: NightRow) => (
     <li key={r.player.id} className={`night-row${r.status.kind === 'apart' ? ' night-row-apart' : ''}`}>
+      <Mark kind={r.status.kind} />
       <span className="night-name" style={{ color: classColor(r.player.classes_specs?.class ?? '') }}>
         {r.name}
       </span>
       {r.status.kind === 'in' && !r.status.answered ? (
-        <span className="night-status" title={PRESENT}>
-          <Mark kind="in" />
-          <span className="visually-hidden">{PRESENT}</span>
-        </span>
+        <span className="visually-hidden">{PRESENT}</span>
       ) : (
-        <span className="night-status">
-          <Pill kind={r.status.kind}>{r.status.label}</Pill>
-        </span>
+        <Word kind={r.status.kind}>{r.status.label}</Word>
       )}
       {officerTools && <EditButton name={r.name} onClick={() => setEditing(r)} />}
     </li>
@@ -775,31 +775,10 @@ function Coming({
 
   return (
     <>
-      {viewer.me && <YourBosses night={night} me={viewer.me} className="your-bosses-narrow" />}
       <div className="night-layout">
-        <aside className="card night-rail" aria-label="Your answer and tonight’s numbers">
+        <aside className="night-rail" aria-label="Your answer and your bosses">
           {canAnswer && mine && <OwnAnswer night={night} answer={mine.answer} />}
-          <section aria-labelledby="tonight-title" className="rail-section">
-            {/* The total coming heads the panel; each row below is its own
-                group, so the rows add up to the roster (Kat, 2026-10-06). */}
-            <div className="tonight-head">
-              <h2 id="tonight-title" className="eyebrow">
-                Tonight
-              </h2>
-              <span className="tonight-total num">
-                {comingOf(view.counts.in, night).text} available
-                {comingOf(view.counts.in, night).over > 0 && (
-                  <span className="over-cap"> · {comingOf(view.counts.in, night).over} over the raid's size</span>
-                )}
-              </span>
-            </div>
-            <dl className="night-counts">
-              <Count kind="in" label="On time" value={view.counts.in - view.counts.flagged} />
-              <Count kind="flag" label="Late, leaving early or tentative" value={view.counts.flagged} />
-              <Count kind="out" label="Out" value={view.counts.out} />
-              <Count kind="apart" label="Bench" value={view.counts.apart} />
-            </dl>
-          </section>
+          {viewer.me && <YourBosses night={night} me={viewer.me} />}
           {view.latest.length > 0 && (
             <section aria-labelledby="latest-title" className="rail-section">
               <h2 id="latest-title" className="eyebrow">
@@ -813,7 +792,7 @@ function Coming({
                       <span className="night-name" style={{ color: classColor(r.player.classes_specs?.class ?? '') }}>
                         {r.name}
                       </span>
-                      <Pill kind={r.status.kind}>{r.status.label}</Pill>
+                      <Word kind={r.status.kind}>{r.status.label}</Word>
                     </span>
                     <time className="text-dim" dateTime={r.updatedAt!} title={formatInstant(r.updatedAt)}>
                       {ago(r.updatedAt!, now)}
@@ -826,33 +805,28 @@ function Coming({
         </aside>
 
         <div className="night-main">
-          {viewer.me && <YourBosses night={night} me={viewer.me} className="your-bosses-wide" />}
-          <section className="card heads-up" aria-labelledby="heads-up-title">
-            <h2 id="heads-up-title" className="eyebrow">
-              Heads up
-            </h2>
-            <div className="heads-up-groups">
-              <HeadsUpGroup
-                title="Out"
-                kind="out"
-                rows={view.headsUp.out}
-                officerTools={officerTools}
-                onEdit={setEditing}
-              />
-              <HeadsUpGroup
-                title="Late, leaving early or tentative"
-                kind="flag"
-                rows={view.headsUp.flagged}
-                officerTools={officerTools}
-                onEdit={setEditing}
-              />
-            </div>
-          </section>
+          <h2 className="visually-hidden">Tonight’s numbers</h2>
+          <ul className="night-counts num">
+            <li className="tonight-total">
+              <b>{comingOf(view.counts.in, night).text}</b> available
+              {comingOf(view.counts.in, night).over > 0 && (
+                <span className="over-cap"> · {comingOf(view.counts.in, night).over} over the raid's size</span>
+              )}
+            </li>
+            {view.counts.flagged > 0 && <Count kind="flag" label="late or unsure" value={view.counts.flagged} />}
+            <Count kind="out" label="out" value={view.counts.out} />
+            {view.counts.apart > 0 && <Count kind="apart" label="on the bench" value={view.counts.apart} />}
+          </ul>
+          <HeadsUp
+            rows={[...view.headsUp.out, ...view.headsUp.flagged]}
+            officerTools={officerTools}
+            onEdit={setEditing}
+          />
 
           <div className="role-columns">
             {view.groups.map((g) => (
-              <section key={g.role} className="card role-column" aria-labelledby={`role-${g.role}`}>
-                <h2 id={`role-${g.role}`} className="role-title">
+              <section key={g.role} className="role-column" aria-labelledby={`role-${g.role}`}>
+                <h2 id={`role-${g.role}`} className="calendar-strip">
                   {g.label}
                   <span className="text-muted num" aria-label={`${g.coming} of ${g.total} available`}>
                     {g.coming}/{g.total}
@@ -878,60 +852,50 @@ function Coming({
 
 function Count({ kind, label, value }: { kind: Kind; label: string; value: number }) {
   return (
-    <div className="night-count-row" data-kind={kind}>
-      <dt>
-        <Mark kind={kind} />
-        {label}
-      </dt>
-      <dd className="num">{value}</dd>
-    </div>
+    <li className={value ? `night-word-${kind}` : undefined} data-kind={kind}>
+      {value} {label}
+    </li>
   );
 }
 
-function HeadsUpGroup({
-  title,
-  kind,
+function HeadsUp({
   rows,
   officerTools,
   onEdit
 }: {
-  title: string;
-  kind: Kind;
   rows: NightRow[];
   officerTools: boolean;
   onEdit: (row: NightRow) => void;
 }) {
-  const id = useId();
   return (
-    <div className="heads-up-group">
-      <h3 id={id} className="heads-up-title">
-        <Mark kind={kind} />
-        {title}
+    <section className="heads-up" aria-label="Out or late">
+      <h2 className="calendar-strip">
+        Out or late
         <span className="text-muted num">{rows.length}</span>
-      </h3>
+      </h2>
       {rows.length ? (
-        <ul className="heads-up-list" aria-labelledby={id}>
+        <ul className="heads-up-list">
           {rows.map((r) => (
-            <li key={r.player.id} className={`heads-up-item heads-up-${kind}`}>
-              <span className="heads-up-line">
-                <span className="night-name" style={{ color: classColor(r.player.classes_specs?.class ?? '') }}>
-                  {r.name}
-                </span>
-                <span className="text-dim heads-up-role">
-                  {ROLE_WORD[r.role]} · {r.player.classes_specs?.spec}
-                </span>
-                <span className="grow" />
-                <Pill kind={r.status.kind}>{r.status.label}</Pill>
-                {officerTools && <EditButton name={r.name} onClick={() => onEdit(r)} />}
+            <li key={r.player.id} className={`heads-up-item${r.note ? ' has-note' : ''}`}>
+              <span className="night-name" style={{ color: classColor(r.player.classes_specs?.class ?? '') }}>
+                {r.name}
+              </span>
+              <span className="text-muted heads-up-role">
+                {ROLE_WORD[r.role]} · {r.player.classes_specs?.spec}
+              </span>
+              <span className="heads-up-answer">
+                <Mark kind={r.status.kind} />
+                <Word kind={r.status.kind}>{r.status.label}</Word>
               </span>
               {r.note && <span className="heads-up-note">“{r.note}”</span>}
+              {officerTools && <EditButton name={r.name} onClick={() => onEdit(r)} />}
             </li>
           ))}
         </ul>
       ) : (
-        <p className="text-dim heads-up-empty">Nobody</p>
+        <p className="text-muted heads-up-empty">Nobody is out or late.</p>
       )}
-    </div>
+    </section>
   );
 }
 

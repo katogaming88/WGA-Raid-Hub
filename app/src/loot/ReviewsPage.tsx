@@ -24,6 +24,7 @@ import {
   type ReviewRow
 } from './reviews';
 import { useDecide, useDeleteReview, useReviews, type Decision } from './useReviews';
+import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
 
@@ -116,15 +117,14 @@ function Reviews({
           ))}
         </select>
       </div>
-      <div className="card settings-card">
-        <h2 className="section-title">Waiting for review</h2>
-        {!waiting.length ? (
-          <p className="text-muted">Nothing waiting this season.</p>
-        ) : (
-          <>
-            <p className="text-muted">
-              {waiting.length} waiting. {localTimeZoneNote()}
-            </p>
+      <div className="set-stack">
+        <SettingsGroup
+          title="Waiting for review"
+          note={waiting.length > 0 && `${waiting.length} waiting. ${localTimeZoneNote()}`}
+        >
+          {!waiting.length ? (
+            <p className="text-muted set-note">Nothing waiting this season.</p>
+          ) : (
             <ul className="loot-review-list">
               {waiting.map((row) => (
                 <ReviewLine key={row.id} row={row} who={raiderName(row)}>
@@ -151,71 +151,76 @@ function Reviews({
                 </ReviewLine>
               ))}
             </ul>
-          </>
-        )}
-      </div>
+          )}
+        </SettingsGroup>
 
-      <div className="card settings-card">
-        <h2 className="section-title">Decided</h2>
-        {!decided.length ? (
-          <p className="text-muted">No decisions this season.</p>
-        ) : (
-          <>
-            <label className="visually-hidden" htmlFor={searchId}>
-              Search by raider, item, source or note
-            </label>
-            <input
-              id={searchId}
-              type="search"
-              className="input"
-              placeholder="Search by raider, item, source or note..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            <p className="text-muted" role="status">
-              {groups.length
-                ? `${groups.length} raider${groups.length === 1 ? '' : 's'}.`
-                : 'No decisions match your search.'}
-            </p>
-            <ul className="loot-review-groups">
-              {groups.map((g) => (
-                <li key={g.key}>
-                  {/* One raider open at a time, as the officer menu (#869); a search
+        <SettingsGroup
+          title="Decided"
+          note={
+            decided.length > 0 && (
+              <span role="status">
+                {groups.length
+                  ? `${groups.length} raider${groups.length === 1 ? '' : 's'}.`
+                  : 'No decisions match your search.'}
+              </span>
+            )
+          }
+        >
+          {!decided.length ? (
+            <p className="text-muted set-note">No decisions this season.</p>
+          ) : (
+            <>
+              <label className="visually-hidden" htmlFor={searchId}>
+                Search by raider, item, source or note
+              </label>
+              <input
+                id={searchId}
+                type="search"
+                className="input loot-review-search"
+                placeholder="Search by raider, item, source or note..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+              <ul className="loot-review-groups">
+                {groups.map((g) => (
+                  <li key={g.key}>
+                    {/* One raider open at a time, as the officer menu (#869); a search
                       opens every raider it found instead, so the matches show. */}
-                  <details open={searching || undefined} name={searching ? undefined : 'review-raiders'}>
-                    <summary onClick={keepInPlace}>
-                      <strong style={{ color: classColor(g.className) }}>{g.name}</strong>
-                      <span className="text-muted">{groupCounts(g)}</span>
-                    </summary>
-                    <ul className="loot-review-list">
-                      {g.rows.map((row) => (
-                        <ReviewLine key={row.id} row={row} status>
-                          {officer && (
-                            <Menu
-                              label={`More actions for ${g.name}'s ${itemName(row)}`}
-                              actions={[
-                                {
-                                  label: 'Back to waiting',
-                                  disabled: busy,
-                                  onSelect: () =>
-                                    onDecide(
-                                      { row, to: 'pending' },
-                                      `${g.name}'s ${itemName(row)} is waiting for review again.`
-                                    )
-                                },
-                                { label: 'Delete', disabled: busy, onSelect: () => setDeleting(row) }
-                              ]}
-                            />
-                          )}
-                        </ReviewLine>
-                      ))}
-                    </ul>
-                  </details>
-                </li>
-              ))}
-            </ul>
-          </>
-        )}
+                    <details open={searching || undefined} name={searching ? undefined : 'review-raiders'}>
+                      <summary onClick={keepInPlace}>
+                        <strong style={{ color: classColor(g.className) }}>{g.name}</strong>
+                        <span className="text-muted">{groupCounts(g)}</span>
+                      </summary>
+                      <ul className="loot-review-list">
+                        {g.rows.map((row) => (
+                          <ReviewLine key={row.id} row={row} status>
+                            {officer && (
+                              <Menu
+                                label={`More actions for ${g.name}'s ${itemName(row)}`}
+                                actions={[
+                                  {
+                                    label: 'Back to waiting',
+                                    disabled: busy,
+                                    onSelect: () =>
+                                      onDecide(
+                                        { row, to: 'pending' },
+                                        `${g.name}'s ${itemName(row)} is waiting for review again.`
+                                      )
+                                  },
+                                  { label: 'Delete', disabled: busy, onSelect: () => setDeleting(row) }
+                                ]}
+                              />
+                            )}
+                          </ReviewLine>
+                        ))}
+                      </ul>
+                    </details>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </SettingsGroup>
       </div>
 
       {rejecting && (

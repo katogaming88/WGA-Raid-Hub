@@ -165,11 +165,11 @@ function Scores({
       )}
 
       {scores.length === 0 ? (
-        <div className="card placeholder">
+        <div className="placeholder priority-none">
           <p>Nobody on the roster yet.</p>
         </div>
       ) : (
-        <div className="card priority-scoring-table-wrap">
+        <div className="priority-scoring-table-wrap">
           <table ref={tableRef} className="priority-scoring-table">
             <caption className="visually-hidden">Performance scores, out of 100</caption>
             <thead>

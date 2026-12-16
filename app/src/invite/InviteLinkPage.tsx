@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
@@ -6,6 +6,7 @@ import { useTeam } from '../data/address';
 import { useHashTarget } from '../lib/useHashTarget';
 import { formatInstantDate, localTimeZoneNote } from '../lib/dates';
 import { useInviteLink, useResetInviteLink, useRevokeInviteLink, type InviteLink } from './useInviteLink';
+import { SettingRow } from '../settings/SettingRows';
 import './invite-link.css';
 
 // The officer invite-link panel (#1264 step 2): copy the team's link, set how
@@ -41,34 +42,27 @@ export function removalDate(expiresAt: Date): Date {
   return run;
 }
 
-// A section of Settings > General (#1735), for whoever can edit the roster.
-export function InviteLinkSection() {
+// A row of Settings > General (#1735, #1769), for whoever can edit the roster.
+export function InviteLinkRow() {
   const team = useTeam();
   const link = useInviteLink(team.id);
-  const ref = useHashTarget('invite-link');
+  const ref = useHashTarget<HTMLDivElement>('invite-link');
 
   return (
-    <section
+    <SettingRow
       id="invite-link"
-      ref={ref}
-      className="settings-section invite-link-section"
-      aria-labelledby="invite-link-title"
+      rowRef={ref}
+      title="Invite link"
+      hint={`Anyone who opens it joins ${team.name}, no approval needed. Resetting it stops the old one working right away.`}
     >
-      <div className="settings-section-head">
-        <h2 id="invite-link-title">Invite link</h2>
-        <p className="text-muted">
-          Share this link so a raider can join {team.name} straight from it -- no approval needed, since opening the
-          link is the approval. Resetting it stops the old one working immediately.
-        </p>
-      </div>
       <DataState query={link} label="the invite link">
-        {(current) => <InviteLinkCard teamId={team.id} teamName={team.name} current={current} />}
+        {(current) => <InviteLinkControls teamId={team.id} teamName={team.name} current={current} />}
       </DataState>
-    </section>
+    </SettingRow>
   );
 }
 
-function InviteLinkCard({
+function InviteLinkControls({
   teamId,
   teamName,
   current
@@ -77,7 +71,6 @@ function InviteLinkCard({
   teamName: string;
   current: InviteLink | null;
 }) {
-  const id = useId();
   const { announce } = useStatus();
   const [days, setDays] = useState<number>(30);
   const [copied, setCopied] = useState(false);
@@ -107,26 +100,25 @@ function InviteLinkCard({
   };
 
   return (
-    <div className="card invite-link-card">
+    <div className="set-choices invite-link">
       {current ? (
-        <div className="invite-link-current">
-          <label className="field-label" htmlFor={`${id}-url`}>
-            Current link
-          </label>
+        <>
           <div className="invite-link-row">
-            <input id={`${id}-url`} className="input" type="text" readOnly value={joinUrl(current.code)} />
+            <input
+              aria-label="Current link"
+              className="input set-wide"
+              type="text"
+              readOnly
+              value={joinUrl(current.code)}
+            />
             <button type="button" className="button" onClick={onCopy}>
               {copied ? 'Copied' : 'Copy'}
             </button>
           </div>
-          <p className="text-muted invite-link-expiry">
-            {expiryLabel(current.expiresAt)} ·{' '}
-            <button type="button" className="link-button" onClick={() => setConfirmRemove(true)}>
-              Remove link
-            </button>
+          <p className="text-muted">
+            {expiryLabel(current.expiresAt)}. {localTimeZoneNote()}
           </p>
-          <p className="text-dim">{localTimeZoneNote()}</p>
-        </div>
+        </>
       ) : (
         <p className="text-muted">{teamName} has no invite link yet.</p>
       )}
@@ -171,33 +163,33 @@ function InviteLinkCard({
         </Dialog>
       )}
 
-      <form onSubmit={onSubmit} noValidate className="invite-link-form">
-        <div className="field">
-          <label className="field-label" htmlFor={`${id}-expiry`}>
+      <form onSubmit={onSubmit} noValidate className="invite-link-row">
+        <label className="set-pair">
+          <span className="text-muted">
             {current ? 'Reset with a new link that lasts' : 'Generate a link that lasts'}
-          </label>
-          <select
-            id={`${id}-expiry`}
-            className="input"
-            value={String(days)}
-            onChange={(e) => setDays(Number(e.target.value))}
-          >
+          </span>
+          <select className="select" value={String(days)} onChange={(e) => setDays(Number(e.target.value))}>
             {DURATIONS.map((d) => (
               <option key={d.label} value={d.days}>
                 {d.label}
               </option>
             ))}
           </select>
-        </div>
-        {reset.isError && (
-          <p className="form-error" role="alert">
-            That did not save: {reset.error.message}
-          </p>
-        )}
-        <button type="submit" className="button button-primary" disabled={reset.isPending}>
+        </label>
+        <button type="submit" className={current ? 'button' : 'button button-primary'} disabled={reset.isPending}>
           {reset.isPending ? 'Saving…' : current ? 'Reset link' : 'Generate link'}
         </button>
+        {current && (
+          <button type="button" className="link-button" onClick={() => setConfirmRemove(true)}>
+            Remove link
+          </button>
+        )}
       </form>
+      {reset.isError && (
+        <p className="form-error" role="alert">
+          That did not save: {reset.error.message}
+        </p>
+      )}
     </div>
   );
 }

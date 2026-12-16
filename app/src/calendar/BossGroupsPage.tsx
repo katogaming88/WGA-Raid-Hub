@@ -114,7 +114,7 @@ export function UsualGroups() {
     <>
       {touch ? (
         // Officer changes need a computer (Kat, 2026-09-16), like the boss lineup.
-        <p className="card calendar-note">The default lineup can be changed on a computer.</p>
+        <p className="calendar-note">The default lineup can be changed on a computer.</p>
       ) : (
         <DataState query={page} label="the default lineup">
           {([[[[seasons, encounters], players], [groups, coming]], [targets, pullOrder]]) => (
@@ -212,7 +212,7 @@ function Groups({
 
   if (!raids.length) {
     return (
-      <p className="card calendar-note">
+      <p className="calendar-note">
         No bosses are loaded for this season yet. They arrive with the next Warcraft Logs sync.
       </p>
     );
@@ -350,11 +350,11 @@ function Groups({
       {capBoss && <CapDialog boss={capBoss} raidCap={raid.cap} onClose={() => setCapBoss(null)} />}
 
       {unset && readOnly ? (
-        <p className="card calendar-note">
+        <p className="calendar-note">
           No boss in {raid.name} has a default {PLAN_LABELS[plan]} group yet.
         </p>
       ) : unset ? (
-        <section className="card lineup-empty" aria-labelledby="groups-empty-title">
+        <section className="lineup-empty" aria-labelledby="groups-empty-title">
           <h2 id="groups-empty-title">
             No boss in {raid.name} has a default {PLAN_LABELS[plan]} group yet.
           </h2>
@@ -603,7 +603,7 @@ function GroupsGrid({
       </div>
 
       <aside className="lineup-side" aria-label="Group checks">
-        <section className="card lineup-panel" aria-labelledby="coming-title">
+        <section className="lineup-panel" aria-labelledby="coming-title">
           <h2 id="coming-title">Coming nights</h2>
           {nights.length ? (
             <>

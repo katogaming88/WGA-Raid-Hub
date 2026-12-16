@@ -109,7 +109,7 @@ export function HelpPage() {
         </section>
 
         <section className="help-support" aria-labelledby="help-support">
-          <h2 id="help-support" className="section-title">
+          <h2 id="help-support" className="help-heading">
             Still stuck, or something looks wrong?
           </h2>
           <p className="text-muted">
@@ -137,58 +137,56 @@ export function HelpPage() {
         </ol>
       </section>
 
-      <div className="help-band">
-        <section aria-labelledby="help-setup">
-          <h2 id="help-setup" className="help-heading">
-            Bringing your guild here
-          </h2>
-          <p className="text-muted">
-            For whoever runs the guild: from nothing to your first raid night. Joining a guild that’s already here? Just
-            do step 1.
-          </p>
-          <ol className="help-setup">
-            {SETUP.map((step) => (
-              <li key={step.title}>
-                <b>{step.title}</b>
-                <span className="text-muted">{step.text}</span>
-                <span className="help-links">
-                  <GuideLink id={step.guide} />
-                </span>
-              </li>
-            ))}
-          </ol>
-          <p className="text-muted help-also">
-            Also for officers:{' '}
-            {SETUP_ALSO.map((id, i) => (
-              <Fragment key={id}>
-                {i > 0 && ' · '}
-                <GuideLink id={id} />
-              </Fragment>
-            ))}
-          </p>
-        </section>
+      <section className="help-setup-part" aria-labelledby="help-setup">
+        <h2 id="help-setup" className="help-heading">
+          Bringing your guild here
+        </h2>
+        <p className="text-muted">
+          For whoever runs the guild: from nothing to your first raid night. Joining a guild that’s already here? Just
+          do step 1.
+        </p>
+        <ol className="help-setup">
+          {SETUP.map((step) => (
+            <li key={step.title}>
+              <b>{step.title}</b>
+              <span className="text-muted">{step.text}</span>
+              <span className="help-links">
+                <GuideLink id={step.guide} />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="text-muted help-also">
+          Also for officers:{' '}
+          {SETUP_ALSO.map((id, i) => (
+            <Fragment key={id}>
+              {i > 0 && ' · '}
+              <GuideLink id={id} />
+            </Fragment>
+          ))}
+        </p>
+      </section>
 
-        <section className="help-index" aria-labelledby="help-index">
-          <h2 id="help-index" className="section-title">
-            All {GUIDES.length} guides
-          </h2>
-          <div className="help-topics">
-            {TOPICS.map((topic) => (
-              <div key={topic.id}>
-                <h3>{topic.title}</h3>
-                <ul className="help-links">
-                  {GUIDES.filter((g) => g.topic === topic.id).map((g) => (
-                    <li key={g.id}>
-                      <GuideLink id={g.id} />
-                      {g.officers && <span className="help-for-officers">Officers</span>}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </section>
-      </div>
+      <section className="help-index" aria-labelledby="help-index">
+        <h2 id="help-index" className="help-heading">
+          All {GUIDES.length} guides
+        </h2>
+        <div className="help-topics">
+          {TOPICS.map((topic) => (
+            <div key={topic.id}>
+              <h3>{topic.title}</h3>
+              <ul className="help-links">
+                {GUIDES.filter((g) => g.topic === topic.id).map((g) => (
+                  <li key={g.id}>
+                    <GuideLink id={g.id} />
+                    {g.officers && <span className="help-for-officers">Officers</span>}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      </section>
 
       {open && (
         <Dialog title={open.title} onClose={() => void navigate('/help')} side>

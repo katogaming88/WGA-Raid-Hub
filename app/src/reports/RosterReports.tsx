@@ -80,7 +80,7 @@ function Unclaimed({ players, names }: { players: PlayerRow[]; names: NameRow[] 
   ];
   if (rows.length === 0) {
     return (
-      <div className="card placeholder">
+      <div className="placeholder">
         <p>Everyone on the roster is claimed.</p>
       </div>
     );
@@ -140,7 +140,7 @@ export function WishlistCompletenessPage() {
               zones={zones}
             />
           ) : (
-            <div className="card placeholder">
+            <div className="placeholder">
               <p>No season has started yet.</p>
             </div>
           )
@@ -212,7 +212,7 @@ function Completeness({
       </p>
       <RoleFilter value={role} onChange={setRole} />
       {shown.length === 0 ? (
-        <div className="card placeholder">
+        <div className="placeholder">
           <p>No one in this role.</p>
         </div>
       ) : (

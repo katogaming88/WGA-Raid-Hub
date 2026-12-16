@@ -13,6 +13,7 @@ import {
   type TeamMemberRank,
   type TeamRank
 } from './useRanks';
+import { SettingsGroup } from './SettingRows';
 import { TeamGridPanel } from './TeamGridPanel';
 import { OfficerRecordWarning } from '../roster/ArchivedRoster';
 import { useWelcomeBack } from '../roster/useRoster';
@@ -94,14 +95,11 @@ export function RanksSection() {
   const ranks = useTeamMemberRanks(team.id);
   const ref = useHashTarget('ranks');
   return (
-    <section id="ranks" ref={ref} className="settings-section ranks-page" aria-labelledby="ranks-title">
-      <div className="settings-section-head">
-        <h2 id="ranks-title">Ranks</h2>
-        <p className="text-muted">
-          Who holds which rank on {team.name}. The Team Owner makes someone an Officer, and Officers make someone an
-          Assistant. A guild Owner or Admin changes the Team Owner.
-        </p>
-      </div>
+    <section id="ranks" ref={ref} aria-label="Ranks">
+      <p className="text-muted ranks-intro">
+        Who holds which rank on {team.name}. The Team Owner makes someone an Officer, and Officers make someone an
+        Assistant. A guild Owner or Admin changes the Team Owner.
+      </p>
       <DataState query={ranks} label="the team's ranks">
         {(rows) => <RanksTable teamId={team.id} rows={rows} />}
       </DataState>
@@ -115,7 +113,6 @@ function RanksTable({ teamId, rows }: { teamId: number; rows: TeamMemberRank[] }
   const grid = useTeamRankGrid(teamId);
   const setRank = useSetTeamRank(teamId);
   const searchId = useId();
-  const listId = useId();
   const [search, setSearch] = useState('');
   // Making someone an Officer or taking it away asks first.
   const [confirming, setConfirming] = useState<{ member: TeamMemberRank; to: SettableTeamRank } | null>(null);
@@ -175,22 +172,17 @@ function RanksTable({ teamId, rows }: { teamId: number; rows: TeamMemberRank[] }
       {matching.length === 0 ? (
         <p className="text-muted">Nobody on the team matches that.</p>
       ) : (
-        <div className="ranks-sections" ref={sections}>
+        <div className="set-stack" ref={sections}>
           {GROUPS.map(({ rank, heading }) => {
             const members = matching.filter((m) => m.rank === rank);
             // While searching, only the sections with a match.
             if (term && members.length === 0) return null;
             return (
-              <section key={rank} className="ranks-section" aria-labelledby={`${listId}-${rank}`}>
-                <div className="ranks-section-head">
-                  <h3 id={`${listId}-${rank}`}>
-                    {heading} {members.length}
-                  </h3>
-                  {grid.isSuccess && <p className="text-muted">{rankLine(rank, grid.data)}</p>}
-                  {grid.isError && <p className="text-muted">Couldn’t load what this rank can do.</p>}
-                </div>
-                {members.length === 0 && !term && <p className="text-muted">Nobody yet.</p>}
-                <ul>
+              <SettingsGroup key={rank} title={`${heading} ${members.length}`}>
+                {grid.isSuccess && <p className="set-note text-muted">{rankLine(rank, grid.data)}</p>}
+                {grid.isError && <p className="set-note text-muted">Couldn’t load what this rank can do.</p>}
+                {members.length === 0 && !term && <p className="set-note">Nobody yet.</p>}
+                <ul className="ranks-people">
                   {members.map((m) => {
                     const choices = rankChoices(m.rank, teamOwner, promotes);
                     return (
@@ -224,7 +216,7 @@ function RanksTable({ teamId, rows }: { teamId: number; rows: TeamMemberRank[] }
                     );
                   })}
                 </ul>
-              </section>
+              </SettingsGroup>
             );
           })}
         </div>

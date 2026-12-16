@@ -269,6 +269,24 @@ export const questionPayload = (list: OwnDraft[]) =>
 export const sameQuestions = (a: OwnDraft[], b: OwnDraft[]) =>
   JSON.stringify(questionPayload(a)) === JSON.stringify(questionPayload(b));
 
+// How many things the save bar says are not saved. The team's own questions
+// count once, since moving one changes them all.
+export function changeCount(from: Draft, to: Draft): number {
+  const starters = Object.keys(to.starters).filter(
+    (k) => JSON.stringify(from.starters[k]) !== JSON.stringify(to.starters[k])
+  ).length;
+  const spotKey = (s: Spot) => `${s.role}:${s.class_spec_id}`;
+  const before = new Map(from.spots.map((s) => [spotKey(s), s.priority]));
+  const after = new Map(to.spots.map((s) => [spotKey(s), s.priority]));
+  const spots = [...new Set([...before.keys(), ...after.keys()])].filter((k) => before.get(k) !== after.get(k)).length;
+  return (
+    Object.keys(changes(from.settings, to.settings)).length +
+    starters +
+    spots +
+    (sameQuestions(from.questions, to.questions) ? 0 : 1)
+  );
+}
+
 // ---------------------------------------------------------------------------
 // Why it can't save yet
 
@@ -375,23 +393,11 @@ export type Heading = { status: string; done: boolean };
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// What "How you raid" still needs: the note, the languages and the alts. The
-// raid nights come from the schedule, and extra night, split runs and PTR
-// testing start at "none", which is also a real answer, so none of those is
-// ever something left to add (#2066).
-export function raidLeft(s: Settings): string[] {
-  return [
-    !s.schedule_note?.trim() && 'a note',
-    s.raid_languages.length === 0 && 'languages',
-    s.alts_expected === null && 'alts'
-  ].filter((x): x is string => !!x);
-}
-
+// "How you raid" is done once a language is picked. The schedule note and alts
+// are optional (#1769), raid nights come from the schedule, and "none" for
+// extra night, split runs and PTR testing is a real answer (#2066).
 export function raidStatus(s: Settings): Heading {
-  const left = raidLeft(s);
-  if (left.length === 0) return { status: 'Done', done: true };
-  const list = left.length > 1 ? `${left.slice(0, -1).join(', ')} and ${left[left.length - 1]}` : left[0];
-  return { status: `Add ${list}`, done: false };
+  return s.raid_languages.length > 0 ? { status: 'Done', done: true } : { status: 'Add languages', done: false };
 }
 
 export function askSummary(s: Settings): string {

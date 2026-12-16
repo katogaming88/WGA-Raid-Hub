@@ -1,10 +1,10 @@
 import type { OfficerBio } from '../guild/guild';
 import type { PlayerRow } from '../roster/roster';
 
-// A class badge reads "Restoration Shaman" from the spec (already the full
-// name on the current site's editor) or, with no spec set, just the class.
-export function classBadgeLabel(classKey: string, spec: string): string {
-  return spec || classKey;
+// "Demonology Warlock". A spec saved with its class already in it ("Restoration
+// Shaman", as the current site's editor allows) is not said twice.
+export function classLabel(classKey: string, spec: string): string {
+  return !spec || spec.toLowerCase().endsWith(classKey.toLowerCase()) ? spec || classKey : `${spec} ${classKey}`;
 }
 
 // Editing bios in place (#1361), ported from the current site's officer

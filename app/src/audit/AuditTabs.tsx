@@ -73,7 +73,7 @@ export function Name({ r }: { r: AuditRaider }) {
 export function Scroller({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="card audit-table-wrap audit-tab-table" tabIndex={0} role="region" aria-label={label}>
+    <div className="audit-table-wrap audit-tab-table" tabIndex={0} role="region" aria-label={label}>
       {children}
     </div>
   );

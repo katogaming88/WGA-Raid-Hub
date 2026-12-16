@@ -194,14 +194,14 @@ export const GUIDES: Guide[] = [
     title: 'Set up your team',
     officers: true,
     quick:
-      'Officer Settings › General holds your team’s Warcraft Logs guild, roster size targets and invite link. Ranks and Rank Permissions are tabs beside it.',
+      'Officer Settings › General holds your team’s Warcraft Logs page, raid night rules and invite link. Ranks and Rank Permissions are tabs beside it.',
     place: { label: 'Settings', to: (b) => `${b.team}/officer/settings` },
     picture: 'The General settings page, with the Warcraft Logs guild address marked.',
     marked: [1, 2],
     menu: 'officer-settings',
     steps: [
       'In the Officer menu, open Settings.',
-      'On General, add your team’s Warcraft Logs guild page and the roster size targets, then choose Save. The invite link your raiders join with is further down the same page.'
+      'On General, add your team’s Warcraft Logs page, then choose Save beside it. The invite link your raiders join with is further down the same page.'
     ]
   },
   {
@@ -347,13 +347,13 @@ export const GUIDES: Guide[] = [
     title: 'See if you’re in or benched',
     quick: 'On a raid night in the Calendar, Your bosses tonight shows which bosses you’re in for.',
     place: { label: 'Calendar', to: (b) => `${b.team}/calendar` },
-    picture: 'A raid night with the Your bosses tonight card marked: each boss with In or Sitting out.',
+    picture: 'A raid night with the Your bosses tonight list marked: the bosses you sit out are crossed out.',
     marked: [1, 2],
     menu: 'calendar',
     steps: [
       'Open the Calendar and pick the raid night.',
-      'Your bosses tonight lists each boss with In or Sitting out. The label at the top says whether it comes from the default lineup or your officers set it.',
-      'If there’s no card, your team doesn’t plan that night boss by boss.'
+      'Your bosses tonight lists every boss, with the ones you sit out crossed out. The line under it says whether it comes from the default lineup or your officers set it.',
+      'If there’s no list, your team doesn’t plan that night boss by boss.'
     ]
   },
   {
@@ -394,17 +394,18 @@ export const GUIDES: Guide[] = [
     topic: 'raid',
     title: 'Mark attendance',
     officers: true,
-    quick: 'Refresh from Warcraft Logs after each raid night, fix what it couldn’t tell, then commit the scores.',
+    quick:
+      'Attendance comes in from Warcraft Logs every hour. Set anything under Needs a look, and the scores go into loot priority on their own.',
     place: { label: 'Manage attendance', to: (b) => `${b.team}/officer/attendance` },
     picture:
-      'The Manage attendance page: Refresh from WCL, the raid night picker, and Commit Attendance Scores, marked in order.',
+      'The Manage attendance page: Refresh now, the raid night picker, and Commit Attendance Scores, marked in order.',
     marked: [1, 2, 3, 4],
     menu: 'officer-manage',
     steps: [
       'In the Officer menu, open Attendance, then Manage.',
-      'After each raid night, choose Refresh from WCL.',
-      'Pick the night and fix any status it couldn’t tell on its own. Use Exclude Report for a log that wasn’t a real raid night.',
-      'Choose Commit Attendance Scores, then Yes, Commit. Loot priority reads these scores.'
+      'The site reads Warcraft Logs every hour. To bring a raid in sooner, choose Refresh now.',
+      'Set a status for anyone listed under Needs a look, or pick a night and change it there. Use Exclude Report for a log that wasn’t a real raid night.',
+      'Once nothing needs a look, the scores go into loot priority on their own. To send them sooner, choose Commit Attendance Scores (Commit anyway while something still needs a look), then Yes, Commit.'
     ]
   }
 ];
@@ -470,7 +471,7 @@ export const SETUP: { title: string; text: string; guide: string }[] = [
   },
   {
     title: 'Set up your team',
-    text: 'Warcraft Logs guild and roster sizes, in officer Settings.',
+    text: 'Warcraft Logs guild and raid night rules, in officer Settings.',
     guide: 'team-setup'
   },
   { title: 'Bring in your people', text: 'Send one invite link; raiders claim their name.', guide: 'invite' },

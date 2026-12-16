@@ -16,6 +16,8 @@ import {
   type ViserioMember,
   type ViserioSettings
 } from './useViserioSettings';
+import { Icon } from '../components/Icon';
+import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
 type Connected = Extract<ViserioSettings, { connected: true }>;
@@ -44,20 +46,21 @@ export function ViserioSettingsPage() {
       <DataState query={settings} label="your Viserio settings">
         {(saved) =>
           saved.connected ? (
-            <div className="settings-cards">
+            <SettingsGroups>
               <ConnectionCard teamId={team.id} saved={saved} />
               <LineupsCard teamId={team.id} saved={saved.lineup_setups} />
               <MembersCard teamId={team.id} members={saved.members} />
-            </div>
+            </SettingsGroups>
           ) : (
-            <section className="card settings-card discord-card">
-              <h2>Add your Viserio key</h2>
-              <p className="text-muted">
-                In Viserio, open your group’s settings, turn on API sharing and make a key. Paste it here. The roster is
-                sent as soon as it’s saved.
-              </p>
-              <KeyForm teamId={team.id} />
-            </section>
+            <SettingsGroup title="Add your Viserio key">
+              <div className="set-form">
+                <p className="text-muted">
+                  In Viserio, open your group’s settings, turn on API sharing and make a key. Paste it here. The roster
+                  is sent as soon as it’s saved.
+                </p>
+                <KeyForm teamId={team.id} />
+              </div>
+            </SettingsGroup>
           )
         }
       </DataState>
@@ -116,43 +119,46 @@ function KeyForm({ teamId, onDone }: { teamId: number; onDone?: () => void }) {
 function ConnectionCard({ teamId, saved }: { teamId: number; saved: Connected }) {
   const [open, setOpen] = useState<'replace' | 'remove' | null>(null);
   return (
-    <section className="card settings-card discord-card">
-      <h2>Connection</h2>
-      <dl className="discord-facts">
-        <dt>Viserio group</dt>
-        <dd>
-          <strong>{saved.group_name}</strong>
-        </dd>
-        <dt>Key</dt>
-        <dd>Ends in {saved.key_hint}</dd>
-        <dt>Last sent</dt>
-        <dd>{saved.last_sent_at ? timeAgoLabel(saved.last_sent_at) : 'Not yet'}</dd>
+    <SettingsGroup title="Connection">
+      <dl className="loot-rows">
+        <div className="loot-row">
+          <dt>Viserio group</dt>
+          <dd>
+            <strong>{saved.group_name}</strong>
+          </dd>
+        </div>
+        <div className="loot-row">
+          <dt>Key</dt>
+          <dd>Ends in {saved.key_hint}</dd>
+        </div>
+        <div className="loot-row">
+          <dt>Last sent</dt>
+          <dd>{saved.last_sent_at ? timeAgoLabel(saved.last_sent_at) : 'Not yet'}</dd>
+        </div>
         {saved.waiting > 0 && (
-          <>
+          <div className="loot-row">
             <dt>Waiting</dt>
             <dd>{saved.waiting === 1 ? '1 Member' : `${saved.waiting} Members`} to send in the next minute</dd>
-          </>
+          </div>
         )}
         {saved.last_error && (
-          <>
+          <div className="loot-row">
             <dt>Problem</dt>
             <dd className="discord-problem">
               {saved.last_error}
               {saved.last_error_at && <span className="text-muted"> ({timeAgoLabel(saved.last_error_at)})</span>}
             </dd>
-          </>
+          </div>
         )}
       </dl>
-      <div className="discord-card-foot">
+      <div className="set-form discord-raid-posts">
+        <button type="button" className="button" onClick={() => setOpen('replace')}>
+          Replace key
+        </button>
+        <button type="button" className="button" onClick={() => setOpen('remove')}>
+          Remove key
+        </button>
         <p className="text-muted">Removing the key stops sending. Viserio’s roster stays as it is.</p>
-        <div className="settings-row">
-          <button type="button" className="button" onClick={() => setOpen('replace')}>
-            Replace key
-          </button>
-          <button type="button" className="button" onClick={() => setOpen('remove')}>
-            Remove key
-          </button>
-        </div>
       </div>
       {open === 'replace' && (
         <Dialog title="Replace key" onClose={() => setOpen(null)}>
@@ -161,7 +167,7 @@ function ConnectionCard({ teamId, saved }: { teamId: number; saved: Connected })
         </Dialog>
       )}
       {open === 'remove' && <RemoveDialog teamId={teamId} onClose={() => setOpen(null)} />}
-    </section>
+    </SettingsGroup>
   );
 }
 
@@ -183,20 +189,16 @@ const SETUPS: Array<{ value: LineupSetups; name: string; hint: string }> = [
 function LineupsCard({ teamId, saved }: { teamId: number; saved: LineupSetups }) {
   const { announce } = useStatus();
   const save = useSetLineupSetups(teamId);
-  const titleId = useId();
   return (
-    <section className="card settings-card discord-card" aria-labelledby={titleId}>
-      <h2 id={titleId}>Lineups</h2>
-      <p className="text-muted">
-        Send to Viserio on Boss Lineup puts the night’s saved lineup into the newest week plan you’ve published in
-        Viserio. Your own setups there are never changed.
-      </p>
-      <fieldset className="loot-access-group">
-        <legend>Each send goes to</legend>
-        <div className="loot-systems">
+    <SettingsGroup title="Lineups">
+      <SettingRow
+        title="Each send goes to"
+        hint="Send to Viserio on Boss Lineup puts the night’s saved lineup into the newest week plan you’ve published in Viserio. Your own setups there are never changed."
+      >
+        <div className="set-choices">
           {SETUPS.map((c) => (
             // eslint-disable-next-line jsx-a11y/label-has-associated-control -- the text is c.name below; the rule can't see through a prop
-            <label key={c.value} className="loot-system">
+            <label key={c.value} className="set-choice">
               <input
                 type="radio"
                 name="viserio-lineup-setups"
@@ -210,15 +212,14 @@ function LineupsCard({ teamId, saved }: { teamId: number; saved: LineupSetups })
                   })
                 }
               />
-              <span className="loot-system-text">
-                <strong>{c.name}</strong>
-                <span className="text-muted">{c.hint}</span>
+              <span>
+                <strong>{c.name}</strong> <span className="text-muted">{c.hint}</span>
               </span>
             </label>
           ))}
         </div>
-      </fieldset>
-    </section>
+      </SettingRow>
+    </SettingsGroup>
   );
 }
 
@@ -254,9 +255,8 @@ function RemoveDialog({ teamId, onClose }: { teamId: number; onClose: () => void
 function MembersCard({ teamId, members }: { teamId: number; members: ViserioMember[] }) {
   const [open, setOpen] = useState<ViserioMember | null>(null);
   return (
-    <section className="card settings-card discord-card">
-      <h2>Members</h2>
-      <p className="text-muted">
+    <SettingsGroup title="Members">
+      <p className="text-muted set-note">
         Who each Member is in Viserio. A Member with no match is added to Viserio on the next send. Choose one to pick
         their Viserio member yourself.
       </p>
@@ -277,12 +277,13 @@ function MembersCard({ teamId, members }: { teamId: number; members: ViserioMemb
                   <span className="text-muted">Not matched yet</span>
                 )}
               </span>
+              <Icon name="chevronRight" />
             </button>
           </li>
         ))}
       </ul>
       {open && <MatchDialog teamId={teamId} member={open} onClose={() => setOpen(null)} />}
-    </section>
+    </SettingsGroup>
   );
 }
 

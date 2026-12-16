@@ -5,11 +5,11 @@ import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
 import { Markdown, firstPlainLine } from '../lib/markdown';
 import {
+  changeCount,
   changes,
   draftAbout,
   headings,
   problems,
-  raidLeft,
   raidStatus,
   withCurrent,
   type Draft,
@@ -182,16 +182,11 @@ describe('the recruiting rules', () => {
     ]);
   });
 
-  it('says what "How you raid" still needs, and is done once it is answered', () => {
-    expect(raidLeft(SETTINGS)).toEqual(['a note', 'alts']);
-    expect(raidStatus(SETTINGS)).toEqual({ status: 'Add a note and alts', done: false });
-    expect(raidStatus({ ...SETTINGS, raid_languages: [] })).toEqual({
-      status: 'Add a note, languages and alts',
-      done: false
-    });
-    expect(raidStatus({ ...SETTINGS, schedule_note: 'x' })).toEqual({ status: 'Add alts', done: false });
-    // "none" for extra night, split runs and PTR testing is an answer, not a gap.
-    expect(raidStatus({ ...SETTINGS, schedule_note: 'x', alts_expected: 1 })).toEqual({ status: 'Done', done: true });
+  it('counts "How you raid" as done once a language is picked, the note and alts being optional', () => {
+    expect(SETTINGS.schedule_note).toBeNull();
+    expect(SETTINGS.alts_expected).toBeNull();
+    expect(raidStatus(SETTINGS)).toEqual({ status: 'Done', done: true });
+    expect(raidStatus({ ...SETTINGS, raid_languages: [] })).toEqual({ status: 'Add languages', done: false });
     const h = headings(
       draftOf(
         { ...SETTINGS, about: 'Hello' },
@@ -204,11 +199,25 @@ describe('the recruiting rules', () => {
       )
     );
     expect(h.about).toEqual({ status: '5 / 2,000', done: true });
-    expect(h.raid).toEqual({ status: 'Add a note and alts', done: false });
+    expect(h.raid).toEqual({ status: 'Done', done: true });
     expect(h.looking).toEqual({ status: '2 spots, 1 high', done: true });
     expect(h.ask.status).toBe('265 item level, 90% attendance, 14-day trial, logs');
     expect(headings(draftOf(SETTINGS)).about).toEqual({ status: 'Not written yet', done: false });
     expect(headings(draftOf(SETTINGS)).looking.status).toBe('Full, not listed');
+  });
+
+  it('counts what is not saved: each setting, question and spot, and the own questions once', () => {
+    const from = draftOf(SETTINGS, { spots: [{ key: 1, role: 'tank', class_spec_id: 3, priority: 'high' }] });
+    expect(changeCount(from, from)).toBe(0);
+    const to: Draft = {
+      ...from,
+      settings: { ...SETTINGS, about: 'Hi', alts_expected: 1 },
+      spots: [
+        { key: 1, role: 'tank', class_spec_id: 3, priority: 'low' },
+        { key: 2, role: 'healer', class_spec_id: null, priority: 'low' }
+      ]
+    };
+    expect(changeCount(from, to)).toBe(4);
   });
 
   it('drafts an About text from the raid nights and the high spots', () => {
@@ -404,7 +413,7 @@ describe('the Recruiting settings page', () => {
         screen.getByRole('button', { name: new RegExp(`^${n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`) })
       ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^About the team.*Not written yet/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /^How you raid.*Add a note and alts/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^How you raid.*Done/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Application questions.*4 questions/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Who you're looking for.*1 spot, 1 high/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Discord.*Private ticket/ })).toBeInTheDocument();
@@ -430,7 +439,7 @@ describe('the Recruiting settings page', () => {
     expect(screen.getByRole('button', { name: 'Discard' })).toBeDisabled();
     await user.click(screen.getByRole('checkbox', { name: /List on the guild's apply page/ }));
     expect(save).toBeEnabled();
-    expect(screen.getByText('You have unsaved changes.')).toBeInTheDocument();
+    expect(screen.getByText('1 change not saved.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Discard' }));
     expect(save).toBeDisabled();
   });
@@ -515,7 +524,8 @@ describe('the Recruiting settings page', () => {
     await user.click(within(why).getByRole('checkbox', { name: /Required/ }));
     const line = screen.getByText('A line about themselves').closest('.rec-question') as HTMLElement;
     await user.click(within(line).getByRole('checkbox', { name: /A line about themselves/ }));
-    expect(within(line).getByRole('checkbox', { name: /Required/ })).toBeDisabled();
+    expect(within(line).queryByRole('checkbox', { name: /Required/ })).not.toBeInTheDocument();
+    expect(within(line).getByText('Not asked')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Save settings' }));
     await expect.poll(() => w.rpcs.length).toBe(1);
     expect(w.rpcs[0]).toEqual([
@@ -547,7 +557,7 @@ describe('the Recruiting settings page', () => {
     await user.type(box, 'Why raid with {{team}?');
     await user.click(screen.getByRole('button', { name: 'Done editing Why this team' }));
     expect(within(why).getByText('Reworded')).toBeInTheDocument();
-    expect(within(why).getByText(/Why raid with \{team\}\?/)).toBeInTheDocument();
+    expect(within(why).getByText('Why raid with Phoenix?')).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Reset to the starter wording: Why this team' }));
     expect(within(why).queryByText('Reworded')).not.toBeInTheDocument();
@@ -702,7 +712,7 @@ describe('the Recruiting settings page', () => {
     renderApp(PATH, handlers(w, { settings: { ...SETTINGS, discord_mode: 'officer_post' } }));
     await open(/^Discord/);
     await user.click(await screen.findByRole('radio', { name: /Private ticket/ }));
-    expect(await screen.findByLabelText('Find my ticket channel')).toBeDisabled();
+    expect(await screen.findByRole('combobox', { name: 'Find my ticket channel' })).toBeDisabled();
     expect(screen.getByText('Save settings first, then pick the channel.')).toBeInTheDocument();
     expect(w.invokes.some((b) => b['action'] === 'find_ticket')).toBe(false);
   });
@@ -712,7 +722,7 @@ describe('the Recruiting settings page', () => {
     const w = world();
     renderApp(PATH, handlers(w));
     await open(/^Discord/);
-    await user.selectOptions(await screen.findByLabelText('Find my ticket channel'), '#start-here');
+    await user.selectOptions(await screen.findByRole('combobox', { name: 'Find my ticket channel' }), '#start-here');
     await expect
       .poll(() => w.invokes.some((b) => b['action'] === 'find_ticket' && b['channelId'] === '202'))
       .toBe(true);

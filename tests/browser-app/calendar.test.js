@@ -115,12 +115,12 @@ const readNight = async (page) =>
       const text = (el) => (el ? el.textContent.trim() : '');
       const rows = [...document.querySelectorAll('.night-row')].map((row) => ({
         name: text(row.querySelector('.night-name')),
-        status: text(row.querySelector('.pill')) || 'Present',
+        status: text(row.querySelector('.night-word')) || 'Present',
         note: ''
       }));
       const headsUp = [...document.querySelectorAll('.heads-up-item')].map((item) => ({
         name: text(item.querySelector('.night-name')),
-        status: text(item.querySelector('.pill')),
+        status: text(item.querySelector('.night-word')),
         note: text(item.querySelector('.heads-up-note')).replace(/^“|”$/g, '')
       }));
       return [...rows, ...headsUp];
@@ -128,9 +128,9 @@ const readNight = async (page) =>
   ).sort((a, b) => a.name.localeCompare(b.name));
 
 const readCounts = async (page) => ({
-  // Everyone coming, late or not: the total that heads the Tonight panel.
+  // Everyone coming, late or not: the total that heads the roster.
   in: parseInt(await page.locator('.tonight-total').textContent(), 10),
-  out: Number(await page.locator('.night-count-row[data-kind="out"] dd').textContent())
+  out: parseInt(await page.locator('.night-counts [data-kind="out"]').textContent(), 10)
 });
 
 let server;

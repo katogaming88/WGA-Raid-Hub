@@ -186,7 +186,7 @@ describe('Mark Received (new app), checked against the current site', () => {
           lefts: [...table.querySelectorAll('.mark-received')].map((b) => Math.round(b.getBoundingClientRect().left))
         };
       });
-      expect(layout.headers).toEqual(['Item', 'Heroic', 'Mythic', 'Status', 'Mark received']);
+      expect(layout.headers).toEqual(['Slot', 'Item', 'Heroic', 'Mythic', 'Status', 'Mark received']);
       expect(layout.inOwnCell).toBe(true);
       expect(new Set(layout.lefts).size).toBe(1);
     } finally {

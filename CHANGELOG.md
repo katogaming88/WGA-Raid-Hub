@@ -12,6 +12,36 @@ answers to.
 
 ---
 
+## [3.385.0] - 2026-12-15
+
+### Project
+
+- In the new app, My profile has a new look with far fewer boxes (#1769). Item level, attendance, tier pieces and items this season sit under your name on every tab. Your week puts the Great Vault beside M+, raid and crests. **BiS List & Loot priority** now comes before **Equipped gear**, both are real tables, and they sit side by side on a wide screen. On a phone each BiS pick stacks, so its status is no longer cut off.
+- Equipped gear shows each item's icon and its Wowhead tooltip, like the BiS list. The M+ and Crafted tags have their own colors.
+- Links to Warcraft Logs, Raider.IO and the Armory are now icons, on profiles, Guild home, Boss pulls and the recruit panel.
+- A team can add its Viserio link under Settings, General. It shows as an icon on the team's card on Guild home.
+- Fixed: the Help guide link on My profile ran into the character's name.
+- Loot priority has the same new look (#1769): no boxes, with the slots down the left, that slot's items beside them, and the picked item's order on the right. Each slot shows how many of its items need a look. On a wide screen the raiders who could be added sit beside the order. Unmanaged, Contested, Notes, Missing sims and Scoring match.
+- On Loot priority, clicking an item's name in the list opens its order instead of Wowhead. Wowhead's tooltip still shows there, and the open item's title still links to it.
+- Item stats (Crit, Haste and so on) show as tags on Loot priority and the Wishlist.
+- The Calendar has the same new look (#1769): the month is lines instead of boxes, with today marked by name. On a raid night your answer and your bosses run down the left, with the number coming and everyone out or late at the top of the roster. The bosses you sit out are crossed out.
+- Tonight's lineup and Default lineup are one joined-up table instead of a box per cell. Raiders show their spec icon without the spec name beside it; hover the icon to see the name.
+- Pages now use the full width of the window instead of stopping partway across. Forms and long text keep a readable width.
+- Every other page has the same look (#1769): a shaded strip for each heading and lines between rows instead of boxes. On phones most tables show each row as a short block instead of squeezing or scrolling sideways.
+- Settings lists each setting on its own row, and text boxes are easier to spot. Recruiting is a list of sections, and a schedule note and the number of alts expected are optional there, so leaving them blank no longer reads as unfinished.
+- **Target roster sizes** is gone from Settings. The signup form tells a tank or healer when 2 tanks or 5 healers have already signed up.
+- Creating a guild and its first team is one page, and joining is a set of steps down the page.
+- Guild home lists the teams in one table. Team Home shows progression boss by boss beside a bigger calendar. The front page leads with its logo and pictures.
+- Recent loot on team Home and Items received on the profile show Wowhead's tooltips.
+- "Ask to raid on this one" on the profile is a button.
+- The Roster is one table, and the loot fairness report is one list.
+- Streams puts whoever is live at the top. Officers show one to a row.
+- Sign up shows who else is playing your class beside the form. Reassign loot lists raiders in columns, and Import loot shows the paste box and its preview side by side.
+- Join us gives each team its own section, with raids, progress and what it is looking for side by side.
+- The prompt to connect Battle.net or Discord is a slim strip instead of a card.
+- Help has the same strips, its guide pictures show the new pages, and the **Mark attendance** guide now describes the hourly refresh.
+- Fixed: the Warcraft Logs, Raider.IO and Armory icons on a recruit's record were stacked instead of in a row.
+
 ## [3.384.1] - 2026-12-15
 
 ### Project

@@ -36,7 +36,7 @@ export function ScheduleEditor({ id, onClose }: { id: string; onClose: () => voi
   const editor = useScheduleEditor(team.id, true);
   const titleId = useId();
   return (
-    <section id={id} className="card schedule-editor" aria-labelledby={titleId}>
+    <section id={id} className="schedule-editor" aria-labelledby={titleId}>
       <div className="schedule-editor-head">
         <h2 id={titleId} className="schedule-editor-title">
           Raid schedule

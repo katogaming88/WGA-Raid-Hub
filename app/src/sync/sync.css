@@ -1,4 +1,4 @@
-/* /sync/link (#1452): one narrow card, the way the join page sits. */
+/* /sync/link (#1452): one narrow column, the way the join page sits. */
 .sync-card {
   max-width: 32rem;
   margin: var(--space-6) auto;

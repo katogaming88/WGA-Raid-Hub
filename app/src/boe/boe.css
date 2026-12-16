@@ -1,24 +1,31 @@
 /* BoE sales (#1304 report card, #1305 lifecycle view). */
 
 .boe-report-form {
-  max-width: 520px;
-  padding: var(--space-4);
   display: flex;
   flex-direction: column;
+}
+
+.boe-report-form > :not(h2) {
+  width: min(520px, 100% - 2 * var(--space-3));
+  margin-inline: var(--space-3);
+}
+
+.boe-report-form > .button {
+  width: auto;
+  align-self: flex-start;
 }
 
 .boe-lifecycle {
   margin-top: var(--space-6);
 }
 
-.boe-section-heading {
-  font-size: var(--text-lg);
-  font-weight: 650;
-  margin: var(--space-5) 0 var(--space-2);
+.strip-title.boe-section-heading {
+  margin: var(--space-5) 0 0;
 }
 
 .boe-empty {
   margin: 0;
+  padding: var(--space-2) var(--space-3);
 }
 
 .boe-summary {
@@ -56,15 +63,19 @@
   text-align: left;
   color: var(--text-muted);
   font-weight: 500;
-  padding: var(--space-1) var(--space-2) var(--space-1) 0;
+  padding: var(--space-2);
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
 }
 
 .boe-table td {
-  padding: var(--space-2) var(--space-2) var(--space-2) 0;
+  padding: var(--space-2);
   border-bottom: 1px solid var(--border);
   vertical-align: top;
+}
+
+.boe-table :is(th, td):first-child {
+  padding-left: var(--space-3);
 }
 
 .boe-badge {
@@ -108,6 +119,14 @@
   display: flex;
   gap: var(--space-1);
   flex-wrap: wrap;
+}
+
+/* Tighter in the table, so a row of them stays on one line. */
+@media (min-width: 721px) {
+  .boe-actions .button {
+    padding-inline: 9px;
+    font-size: var(--text-sm);
+  }
 }
 
 .boe-pager {

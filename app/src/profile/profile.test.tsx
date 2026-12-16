@@ -109,10 +109,16 @@ describe('header helpers', () => {
         { equipment_slot: 'NECK', wow_item_id: 9, item_level: 300, track: null }
       ],
       new Map([
-        [1, 'Helm'],
-        [2, 'Trinket']
+        [1, { name: 'Helm', icon: 'inv_helm', is_ptr: false }],
+        [2, { name: 'Trinket', icon: null, is_ptr: true }]
       ])
     );
+    // The link Wowhead's tooltip reads, as on the BiS list (#1769).
+    expect(gear.map((g) => g.link)).toEqual([
+      { wowId: 1, ptr: false, icon: 'inv_helm' },
+      { wowId: 9, ptr: false, icon: null },
+      { wowId: 2, ptr: true, icon: null }
+    ]);
     expect(gear.map((g) => [g.slot, g.item])).toEqual([
       ['Head', 'Helm'],
       ['Neck', 'Item #9'],
@@ -228,7 +234,7 @@ describe('Profile page', () => {
     expect(screen.getByText('Frost Death Knight')).toBeInTheDocument();
     expect(screen.getByText('Backup Tank')).toBeInTheDocument();
     expect(screen.getByText('Joined Aug 10, 2026')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Raider.IO' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /^Raider\.IO/ })).toHaveAttribute(
       'href',
       'https://raider.io/characters/us/illidan/Torbjorn'
     );
@@ -470,6 +476,26 @@ describe('Profile page', () => {
     renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', 11)));
     await screen.findByRole('heading', { level: 1, name: 'Raz' });
     expect(screen.queryByRole('heading', { name: 'Linked devices' })).not.toBeInTheDocument();
+  });
+
+  it('links a received item to Wowhead, which gives it its tooltip', async () => {
+    const award = {
+      id: 1,
+      team_id: 1,
+      response: 'BiS',
+      track: 'Mythic',
+      season: null,
+      awarded_at: '2026-12-08T01:00:00Z',
+      items: { name: 'Ashwarden Greatshield', wow_item_id: 250001 }
+    };
+    renderApp(
+      '/g/wga/t/phoenix/me/loot',
+      profileHandlers(person('raider', 11), { rclc_loot: () => ({ data: [award] }), seasons: () => ({ data: [] }) })
+    );
+    expect(await screen.findByRole('link', { name: /^Ashwarden Greatshield/ })).toHaveAttribute(
+      'href',
+      'https://www.wowhead.com/item=250001'
+    );
   });
 
   it('shows a failed read in its own card with a way to retry', async () => {

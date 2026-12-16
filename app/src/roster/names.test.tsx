@@ -238,7 +238,7 @@ describe('Names on the Roster page', () => {
   it('an officer sees the Add a Member form, with a role picker', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
     await rosterTable();
-    expect(screen.getByLabelText('Add a Member')).toBeInTheDocument();
+    expect(screen.getByLabelText('Name')).toBeInTheDocument();
     expect(screen.getByLabelText('Role')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Add Member' })).toBeInTheDocument();
   });
@@ -246,7 +246,7 @@ describe('Names on the Roster page', () => {
   it('a raider does not see the Add a Member form', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider' }));
     await rosterTable();
-    expect(screen.queryByLabelText('Add a Member')).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Add a Member' })).not.toBeInTheDocument();
   });
 
   it('a raider sees no "..." menu on an already-claimed row, but gets Claim-only on a bare one', async () => {
@@ -661,7 +661,7 @@ describe('a duplicate label', () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', write: () => DUPLICATE }));
     await rosterTable();
-    await user.type(screen.getByLabelText('Add a Member'), 'Raz');
+    await user.type(screen.getByLabelText('Name'), 'Raz');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
     expect(await screen.findByText(SENTENCE)).toHaveAttribute('role', 'alert');
   });
@@ -697,7 +697,7 @@ describe('the officer writes and their audit rows', () => {
     const user = userEvent.setup();
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
     await rosterTable();
-    await user.type(screen.getByLabelText('Add a Member'), 'Thalindra');
+    await user.type(screen.getByLabelText('Name'), 'Thalindra');
     await user.selectOptions(screen.getByLabelText('Role'), 'Heal');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
     await screen.findByText('Thalindra added.');
@@ -1026,7 +1026,7 @@ describe('Add a Member and focus', () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
     await rosterTable();
-    const input = screen.getByLabelText('Add a Member');
+    const input = screen.getByLabelText('Name');
     await user.type(input, 'Thalindra');
     await user.click(screen.getByRole('button', { name: 'Add Member' }));
     await screen.findByText('Thalindra added.');

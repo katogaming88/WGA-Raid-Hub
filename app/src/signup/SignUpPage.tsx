@@ -11,7 +11,7 @@ import { useRosterPlayers, useSignupSeasons, type SignupSeason } from '../roster
 import { SignUpForm, type FormEdit } from './SignUpForm';
 import { SignupSummary } from './SignupSummary';
 import { classmatesPool, type ClassmateRow } from './signup';
-import { useIncomingWithSwap, useOwnSignup, useRoleTargets } from './useSignup';
+import { useIncomingWithSwap, useOwnSignup } from './useSignup';
 import './signup.css';
 
 // Sign Up (#1102): the multi-step form, ported from js/signup.js. Reachable
@@ -28,18 +28,14 @@ export function SignUpPage() {
         <h1 id="page-title">Sign up</h1>
       </div>
       {!user ? (
-        <div className="card signup-card">
-          <p>You must sign in to do this.</p>
-        </div>
+        <p className="placeholder">You must sign in to do this.</p>
       ) : (
         <DataState query={seasons} label="the open seasons">
           {(open) =>
             open.length ? (
               <SignUpForTier teamId={team.id} seasons={open} />
             ) : (
-              <div className="card signup-card">
-                <p className="text-muted">Signups are not open for this team right now.</p>
-              </div>
+              <p className="placeholder">Signups are not open for this team right now.</p>
             )
           }
         </DataState>
@@ -53,11 +49,6 @@ function SignUpForTier({ teamId, seasons }: { teamId: number; seasons: SignupSea
   const picked = seasons.find((s) => s.code === tierOverride) ?? seasons[0]!;
   const tier = picked.code;
   const [editing, setEditing] = useState(false);
-  // Where the form's Sign up box portals to (#1162): its own card beside the
-  // form, not appended under it, so it never scrolls off with a long
-  // character list. Only the form uses it; the summary's one button needs no
-  // side box.
-  const [sideHost, setSideHost] = useState<HTMLDivElement | null>(null);
 
   const access = useAccess();
   const ownSignup = useOwnSignup(teamId, tier);
@@ -67,12 +58,11 @@ function SignUpForTier({ teamId, seasons }: { teamId: number; seasons: SignupSea
   // classmatesPool()'s roster-inclusion rule. Same cache entry the profile
   // page reads.
   const liveSeason = useCurrentSeason(teamId);
-  const targets = useRoleTargets(teamId);
   const saved = useMySavedCharacters();
 
   const page = bothQueries(
     bothQueries(bothQueries(access, ownSignup), bothQueries(roster, incoming)),
-    bothQueries(liveSeason, bothQueries(targets, saved))
+    bothQueries(liveSeason, saved)
   );
 
   const tierPicker = seasons.length > 1 && (
@@ -100,7 +90,7 @@ function SignUpForTier({ teamId, seasons }: { teamId: number; seasons: SignupSea
 
   return (
     <DataState query={page} label="your signup">
-      {([[[accessData, own], [rosterRows, incomingRows]], [liveSeason, [targetsData, savedRows]]]) => {
+      {([[[accessData, own], [rosterRows, incomingRows]], [liveSeason, savedRows]]) => {
         const liveSeasonCode = liveSeason.code;
         const rosterCharacters = charactersOn(accessData, teamId);
         const rosterAsClassmates: ClassmateRow[] = rosterRows.map((p) => ({
@@ -118,7 +108,7 @@ function SignUpForTier({ teamId, seasons }: { teamId: number; seasons: SignupSea
 
         if (own && !editing) {
           return (
-            <div className="card signup-card">
+            <div>
               {tierPicker}
               <SignupSummary row={own} seasonName={picked.name} onEdit={() => setEditing(true)} />
             </div>
@@ -148,24 +138,19 @@ function SignUpForTier({ teamId, seasons }: { teamId: number; seasons: SignupSea
           : null;
 
         return (
-          <div className="signup-grid">
-            <div className="card signup-card">
-              {tierPicker}
-              <SignUpForm
-                teamId={teamId}
-                season={tier}
-                seasonName={picked.name}
-                edit={edit}
-                saved={savedRows}
-                rosterCharacters={rosterCharacters}
-                classmates={classmates}
-                roleTargets={targetsData}
-                onDone={() => setEditing(false)}
-                onSubmitted={() => setEditing(true)}
-                sideHost={sideHost}
-              />
-            </div>
-            <div className="signup-side-host" ref={setSideHost} />
+          <div>
+            {tierPicker}
+            <SignUpForm
+              teamId={teamId}
+              season={tier}
+              seasonName={picked.name}
+              edit={edit}
+              saved={savedRows}
+              rosterCharacters={rosterCharacters}
+              classmates={classmates}
+              onDone={() => setEditing(false)}
+              onSubmitted={() => setEditing(true)}
+            />
           </div>
         );
       }}

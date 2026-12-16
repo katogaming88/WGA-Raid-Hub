@@ -1,3 +1,4 @@
+import { itemLinkData, type CatalogItem, type ItemLinkData } from './lootPriority';
 import { awardDate, easternToday } from '../lib/dates';
 
 // What a player profile shows, worked out from its reads (#868 part 1). The
@@ -102,7 +103,7 @@ export type LootRow = {
   track: string | null;
   season: string | null;
   awarded_at: string;
-  items: { name: string } | null;
+  items: ({ name: string } & Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 'icon'>) | null;
   // Where an earlier character received it (#942 step 5b): an old main's name,
   // or the team they left. Null or missing for the character's own loot.
   from?: string | null;
@@ -115,6 +116,7 @@ export type Difficulty = 'Mythic' | 'Heroic' | 'Normal' | 'Other';
 export type Award = {
   key: number;
   name: string;
+  link: ItemLinkData | null;
   difficulty: Difficulty;
   date: string;
   awardedAt: string;
@@ -141,6 +143,7 @@ export function seasonLoot(rows: LootRow[], season: SeasonWindow): SeasonLoot {
     .map((r) => ({
       key: r.id,
       name: r.items?.name ?? 'Unknown Item',
+      link: itemLinkData(r.items),
       difficulty: difficultyOf(r.track),
       date: awardDate(r.awarded_at),
       awardedAt: r.awarded_at,
@@ -187,17 +190,29 @@ export const EQUIPMENT_SLOTS: [string, string][] = [
   ['OFF_HAND', 'Off Hand']
 ];
 
-export type EquippedItem = { slot: string; item: string; itemLevel: number | null; track: string | null };
+export type EquippedItem = {
+  slot: string;
+  item: string;
+  link: ItemLinkData | null;
+  itemLevel: number | null;
+  track: string | null;
+};
 
-export function equippedGear(rows: GearRow[], namesByWowId: Map<number, string>): EquippedItem[] {
+// What the catalog knows of a worn item: its name, and its icon for the link.
+export type WornItem = { name: string; icon: string | null; is_ptr: boolean };
+
+export function equippedGear(rows: GearRow[], itemsByWowId: Map<number, WornItem>): EquippedItem[] {
   const bySlot = new Map(rows.map((r) => [r.equipment_slot, r]));
   const gear: EquippedItem[] = [];
   for (const [key, label] of EQUIPMENT_SLOTS) {
     const row = bySlot.get(key);
     if (!row) continue;
+    const id = row.wow_item_id;
+    const known = id === null ? undefined : itemsByWowId.get(id);
     gear.push({
       slot: label,
-      item: (row.wow_item_id != null && namesByWowId.get(row.wow_item_id)) || `Item #${row.wow_item_id}`,
+      item: known?.name || `Item #${id}`,
+      link: id === null ? null : { wowId: id, ptr: known?.is_ptr ?? false, icon: known?.icon ?? null },
       itemLevel: row.item_level,
       track: row.track
     });

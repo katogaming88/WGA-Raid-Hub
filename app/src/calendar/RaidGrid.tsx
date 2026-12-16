@@ -26,6 +26,7 @@ import {
   type RoleTargets
 } from './lineup';
 import { useStatus } from '../components/Status';
+import { TipArea } from '../components/Tooltip';
 import { useBossSetups, useCellStyle, useSaveCellStyle, type BossSetups, type CellStyle } from './useCalendar';
 import { useTeam } from '../data/address';
 
@@ -358,7 +359,7 @@ export function RaidGrid({
         </section>
       )}
 
-      <div className="blg-wrap">
+      <TipArea className="blg-wrap">
         {/* The column highlight is pointer-only decoration; nothing to do from a keyboard. */}
         {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
         <table className="blg-grid" data-style={cellStyle} onMouseLeave={() => setHot(null)}>
@@ -641,7 +642,16 @@ export function RaidGrid({
                               }
                             : {})}
                         >
-                          {icon && <img className="blg-spec-icon" src={icon} alt="" width={16} height={16} />}
+                          {icon && (
+                            <img
+                              className="blg-spec-icon"
+                              src={icon}
+                              alt={spec?.spec ?? ''}
+                              data-tip={spec?.spec}
+                              width={16}
+                              height={16}
+                            />
+                          )}
                           {canEdit && onWholeNight ? (
                             <button
                               type="button"
@@ -658,7 +668,6 @@ export function RaidGrid({
                               {name}
                             </span>
                           )}
-                          <span className="text-dim blg-raider-spec">{spec?.spec}</span>
                           {tag && (
                             <span className="lineup-tag" data-tone={tagTone}>
                               {tag}
@@ -812,7 +821,7 @@ export function RaidGrid({
             );
           })}
         </table>
-      </div>
+      </TipArea>
 
       {tip &&
         createPortal(
@@ -866,7 +875,7 @@ export function RaidGrid({
       </p>
 
       {canEdit && showBuffs && (
-        <section id="all-buffs" className="card lineup-panel" aria-labelledby="all-buffs-title">
+        <section id="all-buffs" className="lineup-panel" aria-labelledby="all-buffs-title">
           <h2 id="all-buffs-title">All buffs, by boss</h2>
           <p className="text-dim lineup-buff-key">
             One square per boss tonight, left to right: {view.live.map((b) => b.short).join(', ')}. A check is covered,

@@ -1185,7 +1185,7 @@ const SETTINGS_GENERAL = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings',
-  sentinel: 'main:has(.settings-cards) .invite-link-section',
+  sentinel: 'main:has(.set-group) .set-row:has-text("Invite link")',
   tables: SETTINGS_GENERAL_TABLES,
   rpc: {
     team_member_ranks: [
@@ -1291,7 +1291,7 @@ const SETTINGS_SIMS = {
 };
 const SETTINGS_LOOT_LEADER = {
   ...SETTINGS_LOOT,
-  sentinel: 'main:has(.loot-systems) button:text("Save")',
+  sentinel: 'main .loot-systems:has(input:enabled)',
   person: {
     discordId: PEOPLE.officer.discordId,
     person: { ...PEOPLE.officer.person, teams: [{ ...PEOPLE.officer.person.teams[0], role: 'team_leader' }] }
@@ -1305,7 +1305,7 @@ const SETTINGS_SIGNUPS = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/season',
-  sentinel: 'main:has(.signup-settings-row) button:text("Close signups")',
+  sentinel: 'main .set-row button:text("Close signups")',
   person: SETTINGS_LOOT_LEADER.person,
   tables: {
     seasons: [
@@ -1481,7 +1481,7 @@ const SETTINGS_DANGER = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/danger',
-  sentinel: 'main:has(.settings-danger-card)',
+  sentinel: 'main button:text("Archive season")',
   tables: {
     seasons: [
       { code: 'MID1', display_name: 'Midnight Season 1', starts_at: '2026-01-01', ends_at: '2026-03-31' },
@@ -1603,7 +1603,7 @@ const SETTINGS_AUDIT_LOG = {
   session: OFFICER,
   who: 'officer',
   path: '/g/wga/t/phoenix/officer/settings/audit-log',
-  sentinel: 'main:has(.settings-audit-time)',
+  sentinel: 'main .audit-row',
   rpc: { resolve_actor_name: 'Aurelith' },
   tables: {
     audit_log: [
@@ -1670,7 +1670,7 @@ const STREAMS_PAGE = {
 
 const HELP = { path: '/help', sentinel: 'main:has(.help-week)' };
 const HELP_GUIDE = { path: '/help/wishlist', sentinel: '.dialog-side img' };
-const ABOUT = { path: '/about', sentinel: 'main:has(.about-card)' };
+const ABOUT = { path: '/about', sentinel: 'main:has(.about-parts)' };
 
 // The site front page and the create-your-guild page (#1226). The form only
 // shows once guild creation is open, so that state turns the switch on.
@@ -1973,6 +1973,15 @@ const JOIN_MEMBER_STEP = {
     ]
   }
 };
+// Its last step: pick a character, one of them somebody else's.
+const JOIN_CHARACTER_STEP = {
+  ...JOIN_MEMBER_STEP,
+  sentinel: 'main .join-characters',
+  session: storedSession({ battlenet: 'Grihz#1', discord: 'Grihz', providerToken: 'battlenet-token' }),
+  sessionStorage: { 'wga-auth-intent': 'signup-character', 'wga-auth-provider': 'custom:battlenet' },
+  functionAnswers: { 'battlenet-characters': PICKER_ANSWER },
+  tables: { names: [{ id: 3, label: 'Corvin', team_member_id: 60, role: null }] }
+};
 // The Sync app's link page (#1452): an officer approving the Sync app on KATO.
 const SYNC_LINK = {
   path: '/sync/link?device=KATO&system=Windows&challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&port=51234',
@@ -2028,7 +2037,7 @@ const RANKS_PAGE = {
 };
 const ROSTER_OWN_NAME = {
   path: '/g/wga/t/phoenix/roster',
-  sentinel: '.own-name-card',
+  sentinel: '.own-name',
   session: OFFICER,
   person: NO_MEMBER,
   tables: rosterWithNames()
@@ -2132,6 +2141,9 @@ const STATES = [
   { label: 'join, which Member is you', ...JOIN_MEMBER_STEP },
   { label: 'join, which Member is you, light', ...JOIN_MEMBER_STEP, colorScheme: 'light' },
   { label: 'join, which Member is you, on a phone', ...JOIN_MEMBER_STEP, viewport: NARROW },
+  { label: 'join, pick a character', ...JOIN_CHARACTER_STEP },
+  { label: 'join, pick a character, light', ...JOIN_CHARACTER_STEP, colorScheme: 'light' },
+  { label: 'join, pick a character, on a phone', ...JOIN_CHARACTER_STEP, viewport: NARROW },
   { label: 'roster, no Member yet', ...ROSTER_OWN_NAME },
   { label: 'roster, no Member yet, light', ...ROSTER_OWN_NAME, colorScheme: 'light' },
   { label: 'roster, no Member yet, on a phone', ...ROSTER_OWN_NAME, viewport: NARROW },
@@ -2233,7 +2245,7 @@ const STATES = [
   {
     label: 'streams, nobody live',
     ...STREAMS_PAGE,
-    sentinel: 'main:has(.stream-directory)',
+    sentinel: 'main:has(.stream-table)',
     tables: { streamers: DIRECTORY_OFFLINE }
   },
   { label: 'guild home, member', ...GUILD },
@@ -2540,7 +2552,7 @@ const STATES = [
   {
     label: 'settings season, officer, roster shown',
     ...SETTINGS_SEASON,
-    click: 'role=button[name="View Roster"]'
+    click: 'role=button[name="View roster"]'
   },
   { label: 'settings loot, officer', ...SETTINGS_LOOT },
   { label: 'settings loot, officer, light', ...SETTINGS_LOOT, colorScheme: 'light' },
@@ -2660,7 +2672,7 @@ const STATES = [
     session: OFFICER,
     who: 'officer',
     tables: rosterWithAlts(),
-    click: 'role=button[name="Show alts"]'
+    click: 'role=checkbox[name=/Show alts/]'
   },
   {
     label: 'BoE sales, member',
@@ -2743,7 +2755,7 @@ const STATES = [
   {
     label: 'roster, officer, Needs a look',
     path: '/g/wga/t/phoenix/roster',
-    sentinel: '.needs-a-look',
+    sentinel: '.look-list',
     session: OFFICER,
     who: 'officer',
     clock: '2026-10-10T16:00:00Z',
@@ -3367,8 +3379,8 @@ const katProfile = () => asKat(profileState('', 'torbjorn', 'torbjorn'));
 const HELP_SHOT_STATES = {
   'team-setup': {
     state: SETTINGS_GENERAL,
-    markers: [null, '#wcl-url-input'],
-    frame: '.settings-cards > :has(#wcl-url-input)'
+    markers: [null, 'input[aria-label="Warcraft Logs page"]'],
+    frame: '.set-row:has(input[aria-label="Warcraft Logs page"])'
   },
   'what-you-got': {
     state: asKat(
@@ -3440,16 +3452,12 @@ const HELP_SHOT_STATES = {
       '.members-person:has-text("Mira") .icon-button',
       null,
       'role=button[name="Hand over ownership…"]'
-    ]
+    ],
+    frame: 'main .members-group'
   },
   attendance: {
     state: ATTENDANCE_MANAGE,
-    markers: [
-      null,
-      'role=button[name="Refresh from WCL"]',
-      '#attend-night-select',
-      'role=button[name="Commit Attendance Scores"]'
-    ]
+    markers: [null, 'role=button[name="Refresh now"]', '#attend-night-select', 'role=button[name=/^Commit/]']
   }
 };
 
@@ -3689,17 +3697,52 @@ describe.runIf(process.env.HELP_SHOTS)('help guide pictures', () => {
 // `npm run help:shots`: a strip of the real page for each raid-week card
 // (front-shots/<card>.png), and the link preview Discord shows for a pasted
 // address (og-banner.png, 1200x630: the front page's hero on its own).
-// `frame`: the part of the page shown, from its left edge; `at`, when given,
-// where the picture starts down the page, so it shows the page's working part
-// rather than its title (Kat, 2026-10-17).
+// `at`: where the picture starts down the page, so it shows the page's working
+// part rather than its title (Kat, 2026-10-17).
+// The guild's picture: made-up teams partway through a season.
+const FRONT_BOSSES = Array.from({ length: 8 }, (_, i) => ({
+  name: `Boss ${i + 1}`,
+  wcl_encounter_id: i + 1,
+  sort_index: i
+}));
+const FRONT_TEAMS = [
+  { name: 'Dawnwatch', days: [2, 4], at: '20:00:00', heroic: 8, mythic: 5, raiders: 24 },
+  { name: 'Night Shift', days: [1, 3], at: '22:00:00', heroic: 8, mythic: 2, raiders: 22 },
+  { name: 'Weekend Crew', days: [6], at: '19:00:00', heroic: 6, mythic: 0, raiders: 18 }
+].map((t, i) => ({ ...t, team: GUILD_TEAMS[i] }));
+const FRONT_GUILD = {
+  ...GUILD,
+  clock: CAL_TODAY,
+  teams: FRONT_TEAMS.map(({ team, name }) => ({ ...team, name })),
+  rpc: { current_season: 'S1' },
+  tables: {
+    ...GUILD_TABLES,
+    streamers: [],
+    raid_zones: [{ name: 'Raid', is_mini_raid: false, wcl_zone_id: 1, sort_index: 0, raid_encounters: FRONT_BOSSES }],
+    raid_schedule: FRONT_TEAMS.flatMap(({ team, days, at }) =>
+      days.map((weekday) => ({ team_id: team.id, weekday, start_time: at, duration_minutes: 180, is_optional: false }))
+    ),
+    team_raid_progress: FRONT_TEAMS.flatMap(({ team, heroic, mythic }) =>
+      FRONT_BOSSES.slice(0, heroic).map((b, i) => ({
+        team_id: team.id,
+        heroic_date: '2026-04-01',
+        mythic_date: i < mythic ? '2026-05-01' : null,
+        raid_encounters: { ...b, raid_zones: { wcl_zone_id: 1 } }
+      }))
+    ),
+    players: FRONT_TEAMS.flatMap(({ team, raiders }) =>
+      Array.from({ length: raiders }, () => ({ team_id: team.id, classes_specs: { role: 'Melee' } }))
+    )
+  }
+};
 const FRONT_SHOTS = {
-  'before-raid': { state: CAL_MONTH, frame: '.month-grid-card', at: '.month-grid-card .night-chip' },
-  'raid-night': { state: katProfile(), frame: '.card:has(.priority-table)', at: '.priority-table thead' },
+  'before-raid': { state: CAL_MONTH, at: '.month-weekdays' },
+  'raid-night': { state: PRIORITY, at: 'main .priority-editor' },
   'after-raid': {
     state: { ...REPORT, path: '/g/wga/t/phoenix/officer/reports/loot-fairness' },
-    frame: '.card.fairness'
+    at: '.fairness'
   },
-  'across-the-guild': { state: asMember(GUILD), frame: 'main', at: '.guild-team' }
+  'across-the-guild': { state: asMember(FRONT_GUILD), at: '.guild-main' }
 };
 const FRONT_FILLED = {
   ...FRONT,
@@ -3707,23 +3750,25 @@ const FRONT_FILLED = {
 };
 
 describe.runIf(process.env.HELP_SHOTS)('front page pictures', () => {
-  for (const [id, { state, frame, at }] of Object.entries(FRONT_SHOTS)) {
+  for (const [id, { state, at }] of Object.entries(FRONT_SHOTS)) {
     it(`takes ${id}`, async () => {
       const { context, page } = await openApp(browser, server.port, {
         ...state,
         scale: 2,
-        viewport: { width: 1000, height: 800 }
+        viewport: { width: 792, height: 900 }
       });
       try {
-        await page.addStyleTag({ content: '.stream-widget { display: none !important; }' });
-        // A window a little wider than a card, so the words stay sharp
-        // rather than shrunk and blurry.
-        const box = await page.locator(frame).first().boundingBox();
-        const y = at ? (await page.locator(at).first().boundingBox()).y - 12 : box.y;
+        // The page without its sidebar, at the width the picture shows it, nor
+        // item icons, which come from Wowhead and don't load here.
+        await page.addStyleTag({
+          content: `.stream-widget, .sidebar, .connect-card, .item-link-icon { display: none !important; }
+            .shell { display: block !important; }`
+        });
+        const box = await page.locator(at).first().boundingBox();
         await page.screenshot({
           path: `${DIST}/../public/front-shots/${id}.png`,
           fullPage: true,
-          clip: { x: box.x, y: Math.max(box.y, y), width: Math.min(box.width, 600), height: 214 }
+          clip: { x: 0, y: Math.max(0, box.y - 12), width: 792, height: 396 }
         });
       } finally {
         await context.close();
@@ -3740,8 +3785,8 @@ describe.runIf(process.env.HELP_SHOTS)('front page pictures', () => {
       await page.addStyleTag({
         content: `.sidebar, .topbar, .connect-card, .stream-widget { display: none !important; }
           .shell { display: block !important; }
-          .content { padding: 28px 56px !important; }
-          .front-hero { border-bottom: 0; }
+          .content { padding: 0 !important; }
+          .front-hero { display: grid; align-items: center; min-height: 100vh; margin: 0; padding: 0 56px; border: 0; }
           .front-home > :not(.front-hero) { display: none !important; }`
       });
       await page.screenshot({ path: `${DIST}/../public/og-banner.png` });

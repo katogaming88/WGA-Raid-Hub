@@ -17,7 +17,7 @@ import {
   type SiteSwitches,
   type TeamHit
 } from './useSiteAdmin';
-// .button-danger lives with the officer settings pages.
+import { SettingRow, SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './siteadmin.css';
 
@@ -29,9 +29,11 @@ export function SiteAdminPage() {
     <section className="page siteadmin-page" aria-labelledby="page-title">
       <div className="page-header">
         <h1 id="page-title">Site admin</h1>
+        <p className="text-muted page-subtitle">
+          For Staff only. Changes here apply to the whole site, every guild included.
+        </p>
       </div>
-      <p className="text-muted">For Staff only. Changes here apply to the whole site, every guild included.</p>
-      <div className="siteadmin-cards">
+      <div className="set-groups set-stack">
         <SiteAdminsCard />
         <SwitchesCard />
         <LookupCard />
@@ -43,12 +45,11 @@ export function SiteAdminPage() {
 function SiteAdminsCard() {
   const admins = useSiteAdmins();
   return (
-    <div className="card siteadmin-card">
-      <h2>Site admins</h2>
+    <SettingsGroup title="Site admins">
       <DataState query={admins} label="the site admins">
         {(rows) => <SiteAdminsList rows={rows} />}
       </DataState>
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -95,9 +96,9 @@ function SiteAdminsList({ rows }: { rows: SiteAdminRow[] }) {
           </li>
         ))}
       </ul>
-      {onlyOne && <p className="text-muted">The last site admin cannot be removed.</p>}
+      {onlyOne && <p className="text-muted set-note">The last site admin cannot be removed.</p>}
 
-      <p className="text-muted">
+      <p className="text-muted set-note">
         Adding someone to Staff is coming with Staff ranks and a one-time invite link that another Staff member approves
         (#1520).
       </p>
@@ -126,12 +127,11 @@ function SiteAdminsList({ rows }: { rows: SiteAdminRow[] }) {
 function SwitchesCard() {
   const switches = useSiteSwitches();
   return (
-    <div className="card siteadmin-card">
-      <h2>Site switches</h2>
+    <SettingsGroup title="Site switches">
       <DataState query={switches} label="the site switches">
         {(data) => <Switches data={data} />}
       </DataState>
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -159,15 +159,16 @@ function Switches({ data }: { data: SiteSwitches }) {
 
   return (
     <>
-      <div className="siteadmin-switch">
-        <h3>Maintenance mode</h3>
-        <p>
-          <span className={on ? 'siteadmin-on' : 'siteadmin-off'}>{on ? 'On' : 'Off'}</span>
-          <span className="text-muted">
+      <SettingRow
+        title="Maintenance mode"
+        hint={
+          <>
+            <span className={on ? 'siteadmin-on' : 'siteadmin-off'}>{on ? 'On' : 'Off'}</span>
             {on ? ' Visitors see the maintenance message instead of the site.' : ' The site is open as usual.'}
-          </span>
-        </p>
-        <div className="field">
+          </>
+        }
+      >
+        <div className="field siteadmin-message">
           <label className="field-label" htmlFor="siteadmin-maintenance">
             Message visitors see
           </label>
@@ -206,17 +207,13 @@ function Switches({ data }: { data: SiteSwitches }) {
             </button>
           )}
         </div>
-      </div>
+      </SettingRow>
 
-      <div className="siteadmin-switch">
-        <h3>New guilds can sign up</h3>
-        <p>
-          <span className={data.guildCreationOpen ? 'siteadmin-on' : 'siteadmin-off'}>
-            {data.guildCreationOpen ? 'Open' : 'Shut'}
-          </span>
-          <span className="text-muted"> Stays shut until the multi-guild work is done.</span>
-        </p>
-      </div>
+      <SettingRow title="New guilds can sign up" hint="Stays shut until the multi-guild work is done.">
+        <span className={data.guildCreationOpen ? 'siteadmin-on' : 'siteadmin-off'}>
+          {data.guildCreationOpen ? 'Open' : 'Shut'}
+        </span>
+      </SettingRow>
 
       {confirming && (
         <Dialog title="Turn on maintenance mode" onClose={() => setConfirming(false)} busy={save.isPending}>
@@ -252,12 +249,11 @@ function LookupCard() {
   };
 
   return (
-    <div className="card siteadmin-card">
-      <h2>Look someone up</h2>
-      <p className="text-muted">
+    <SettingsGroup title="Look someone up">
+      <p className="text-muted set-note">
         Find a character, team or guild by name, for when someone asks for help in the support Discord. Read-only.
       </p>
-      <form className="siteadmin-row" onSubmit={onSearch} role="search">
+      <form className="siteadmin-row siteadmin-search" onSubmit={onSearch} role="search">
         <label className="visually-hidden" htmlFor="siteadmin-lookup">
           Name to look up
         </label>
@@ -278,7 +274,7 @@ function LookupCard() {
           {(result) => <LookupResults result={result} />}
         </DataState>
       )}
-    </div>
+    </SettingsGroup>
   );
 }
 
@@ -287,7 +283,7 @@ const ROLE_LABEL: Record<string, string> = { team_leader: 'Team leader', officer
 function LookupResults({ result }: { result: LookupResult }) {
   const { characters, teams, guilds } = result;
   if (!characters.length && !teams.length && !guilds.length) {
-    return <p className="text-muted">Nothing matches that name.</p>;
+    return <p className="text-muted set-note">Nothing matches that name.</p>;
   }
   return (
     <div className="siteadmin-results">
@@ -391,5 +387,7 @@ function TeamPlanBox({ team }: { team: TeamHit }) {
 }
 
 function MoreNote() {
-  return <p className="text-muted">Showing the first {LOOKUP_LIMIT}. Type more of the name to narrow it down.</p>;
+  return (
+    <p className="text-muted set-note">Showing the first {LOOKUP_LIMIT}. Type more of the name to narrow it down.</p>
+  );
 }

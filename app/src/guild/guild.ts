@@ -51,10 +51,19 @@ export function guildIntro(teamCount: number, realm: string | null): string {
 // ---------------------------------------------------------------------------
 // Team cards
 
+// A link to Viserio, which lives on wowutils.com. Anyone can open Guild home,
+// so an address anywhere else is never shown under Viserio's icon.
+export function isViserioUrl(url: string): boolean {
+  if (!URL.canParse(url)) return false;
+  const { protocol, hostname } = new URL(url);
+  return protocol === 'https:' && (hostname === 'wowutils.com' || hostname.endsWith('.wowutils.com'));
+}
+
 // What Guild home reads from each team's settings.
 export type TeamSettingsRow = {
   team_id: number;
   logs: string | null;
+  viserio?: string | null;
   raids: SeasonRaid[] | null;
 };
 
@@ -75,6 +84,7 @@ export type TeamCard = {
   mine: boolean;
   signup: boolean;
   logs: string | null;
+  viserio: string | null;
   schedule: string;
   next: string | null;
   progress: { text: string; pips: { name: string; kill: Pip }[] } | null;
@@ -160,6 +170,7 @@ export function teamCards(teams: TeamInput[], data: TeamData, myTeamIds: Set<num
       mine: myTeamIds.has(team.id),
       signup: own(data.seasons).some((r) => r.signups_open === true),
       logs: settings?.logs || null,
+      viserio: settings?.viserio && isViserioUrl(settings.viserio) ? settings.viserio : null,
       schedule: scheduleLine(rules),
       next: nextRaid(rules, own(data.changes), today),
       // Retail Heroic and Mythic progress means nothing on a WoW: Forever team,

@@ -6,6 +6,8 @@ import { PlayerSettingsButton } from '../roster/PlayerSettings';
 import { useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { Link, Navigate, useNavigate, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
+import { ItemLink } from '../components/ItemLink';
+import { SiteLink } from '../components/SiteLink';
 import { bothQueries } from '../data/query';
 import { useAddress, useTeam } from '../data/address';
 import { charactersOn, useAccess, usePageCan, usePreviewTeams } from '../auth/access';
@@ -19,7 +21,9 @@ import {
   formatPct,
   profileTags,
   seasonLoot,
-  type Award
+  type Award,
+  type GearRow,
+  type WornItem
 } from './profile';
 import {
   useAttendance,
@@ -69,7 +73,7 @@ function Closed({ children, after }: { children: ReactNode; after?: ReactNode })
   return (
     <section className="page" aria-labelledby="page-title">
       <h1 id="page-title">Profile</h1>
-      <div className="card placeholder">{children}</div>
+      <div className="placeholder">{children}</div>
       {after}
     </section>
   );
@@ -440,11 +444,20 @@ function Profile({
 
   return (
     <section className="page profile-page" aria-labelledby="page-title">
-      <header className="card profile-header">
+      <header className="card profile-header" style={{ borderTopColor: cs ? classColor(cs.class) : undefined }}>
         <div className="profile-identity">
-          <h1 id="page-title" className="profile-name" style={{ color: cs ? classColor(cs.class) : undefined }}>
-            {name}
-          </h1>
+          <div className="profile-title">
+            <h1 id="page-title" className="profile-name" style={{ color: cs ? classColor(cs.class) : undefined }}>
+              {name}
+            </h1>
+            {links && (
+              <nav className="profile-links" aria-label={`${character} on other sites`}>
+                <SiteLink site="warcraftLogs" href={links.warcraftLogs} />
+                <SiteLink site="raiderIo" href={links.raiderIo} />
+                <SiteLink site="armory" href={links.armory} />
+              </nav>
+            )}
+          </div>
           <p className="profile-line">
             {cs && (
               <>
@@ -453,14 +466,22 @@ function Profile({
                 </span>
                 <span className="profile-sep" aria-hidden="true">
                   ·
-                </span>
+                </span>{' '}
                 <span className="profile-role">{cs.role}</span>
                 <span className="profile-sep" aria-hidden="true">
                   ·
-                </span>
+                </span>{' '}
               </>
             )}
             <span className="profile-character">{player.name_realm}</span>
+            {player.join_date && (
+              <>
+                <span className="profile-sep" aria-hidden="true">
+                  ·
+                </span>{' '}
+                <span className="profile-joined">Joined {formatJoinDate(player.join_date)}</span>
+              </>
+            )}
             {own && (
               <>
                 {' '}
@@ -468,7 +489,7 @@ function Profile({
               </>
             )}
           </p>
-          {(tags.length > 0 || alsoOnNames.length > 0 || player.join_date) && (
+          {(tags.length > 0 || alsoOnNames.length > 0) && (
             <p className="profile-meta">
               {tags.map((t) => (
                 <span key={t} className="status-tag profile-tag">
@@ -480,7 +501,6 @@ function Profile({
                   Also on {n}
                 </span>
               ))}
-              {player.join_date && <span className="profile-joined">Joined {formatJoinDate(player.join_date)}</span>}
             </p>
           )}
           {signup && (
@@ -493,21 +513,18 @@ function Profile({
           )}
           {own && <SignupButton />}
         </div>
-        {links && (
-          <nav className="profile-links" aria-label={`${character} on other sites`}>
-            <a href={links.warcraftLogs} target="_blank" rel="noopener noreferrer" data-site="warcraftLogs">
-              Warcraft Logs
-            </a>
-            <a href={links.raiderIo} target="_blank" rel="noopener noreferrer" data-site="raiderIo">
-              Raider.IO
-            </a>
-            <a href={links.armory} target="_blank" rel="noopener noreferrer" data-site="armory">
-              Armory
-            </a>
-          </nav>
-        )}
         {/* Officers change this player's settings from here too (#1360). */}
         {officerView && <PlayerSettingsButton teamId={teamId} target={{ playerId: player.id, name }} />}
+        {/* On every tab, so the tabs under it stay put as you switch. */}
+        <dl className="profile-stats">
+          <Stat label="Item level" value={itemLevel === null ? '–' : itemLevel.toFixed(1)} />
+          {on.attendance && <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />}
+          <Stat
+            label="Tier pieces"
+            value={player.tier_pieces_equipped === null ? '–' : `${player.tier_pieces_equipped}/5`}
+          />
+          {on.loot && <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />}
+        </dl>
       </header>
 
       <ProfileTabs base={base} current={tab} tabs={tabs} />
@@ -524,35 +541,26 @@ function Profile({
               <div className="profile-main">
                 {own && !signup && <OwnWeekCard teamId={teamId} playerId={player.id} />}
 
-                <dl className="profile-stats">
-                  <Stat label="Item level" value={itemLevel === null ? '–' : itemLevel.toFixed(1)} />
-                  {on.attendance && <Stat label="Attendance" value={attend ? formatPct(attend.pct) : '–'} />}
-                  <Stat
-                    label="Tier pieces"
-                    value={player.tier_pieces_equipped === null ? '–' : `${player.tier_pieces_equipped}/5`}
-                  />
-                  {on.loot && (
-                    <Stat label="Items this season" value={seasonAwards ? String(seasonAwards.count) : '–'} />
+                {/* Side by side on a wide screen (Kat, 2026-12-15). */}
+                <div className={on.loot && !council ? 'profile-lists is-pair' : 'profile-lists'}>
+                  {!on.loot ? null : council ? (
+                    <CouncilCard />
+                  ) : (
+                    <LootPriorityCard player={player} teamId={teamId} season={season} loot={loot} own={own} />
                   )}
-                </dl>
 
-                {/* Equipped gear on the Overview, laid out like the character pane. It
+                  {/* Equipped gear on the Overview, laid out like the character pane. It
                     sits beside the side column (#1907) and stacks into one
                     column when the main column is narrow, so it never scrolls. */}
-                <section className="card profile-card" aria-labelledby="gear-title">
-                  <h2 id="gear-title" className="card-title">
-                    Equipped gear
-                  </h2>
-                  <DataState query={gear} label="equipped gear">
-                    {({ rows, names }) => <EquippedGear rows={rows} names={names} />}
-                  </DataState>
-                </section>
-
-                {!on.loot ? null : council ? (
-                  <CouncilCard />
-                ) : (
-                  <LootPriorityCard player={player} teamId={teamId} season={season} loot={loot} own={own} />
-                )}
+                  <section className="card profile-card" aria-labelledby="gear-title">
+                    <h2 id="gear-title" className="card-title">
+                      Equipped gear
+                    </h2>
+                    <DataState query={gear} label="equipped gear">
+                      {({ rows, items }) => <EquippedGear rows={rows} items={items} />}
+                    </DataState>
+                  </section>
+                </div>
               </div>
 
               <aside className="profile-side" aria-label="Characters, wishlist, attendance and M+">
@@ -687,7 +695,7 @@ function CouncilCard() {
 
 function Stat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="card profile-stat">
+    <div className="profile-stat">
       <dt>{label}</dt>
       <dd className="num">{value}</dd>
     </div>
@@ -710,24 +718,12 @@ function ItemsReceived({ loot }: { loot: ReturnType<typeof seasonLoot> }) {
             in <span className="loot-season">{loot.season}</span>
           </>
         )}
+        {loot.last && (
+          <>
+            , the last on <span className="loot-last-date">{loot.last.date}</span>
+          </>
+        )}
       </p>
-      {loot.last && (
-        <div className="loot-last">
-          <h3 className="loot-last-title">
-            Last received <span className="loot-last-date">{loot.last.date}</span>
-          </h3>
-          <ul className="loot-last-items">
-            {loot.last.awards.map((a) => (
-              <li key={a.key}>
-                <span className="loot-name">{a.name}</span>{' '}
-                <span className={difficultyClass(a.difficulty)}>{a.difficulty}</span>
-                <ReceivedOn from={a.from} />
-                <NotCounted award={a} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
       <div className="profile-table-wrap">
         <table className="profile-table loot-table">
           <caption className="visually-hidden">Items received this season, newest first</caption>
@@ -742,7 +738,7 @@ function ItemsReceived({ loot }: { loot: ReturnType<typeof seasonLoot> }) {
             {loot.awards.map((a) => (
               <tr key={a.key}>
                 <th scope="row" className="loot-name">
-                  {a.name}
+                  <ItemLink link={a.link}>{a.name}</ItemLink>
                   <ReceivedOn from={a.from} />
                   <NotCounted award={a} />
                 </th>
@@ -780,26 +776,20 @@ function ReceivedOn({ from }: { from: string | null }) {
 }
 
 // Laid out like the in-game character pane (Kat, 2026-09-14): Head through
-// Wrist on the left, Hands through the trinkets on the right, weapons across
-// the bottom (Kat preferred this to one weapon under each column). Each group
-// is its own small table, read left, right, bottom.
+// Wrist on the left, Hands through the trinkets on the right. The weapons sit
+// under Wrist, so both sides have eight rows and read as one table (#1769).
 const RIGHT_COLUMN = new Set(['Hands', 'Waist', 'Legs', 'Feet', 'Finger 1', 'Finger 2', 'Trinket 1', 'Trinket 2']);
 
-function EquippedGear({ rows, names }: { rows: Parameters<typeof equippedGear>[0]; names: Map<number, string> }) {
-  const gear = equippedGear(rows, names);
+function EquippedGear({ rows, items }: { rows: GearRow[]; items: Map<number, WornItem> }) {
+  const gear = equippedGear(rows, items);
   if (!gear.length) return <p className="text-muted card-note">No gear synced from Blizzard yet.</p>;
   const columns = [
     {
       key: 'left',
-      caption: 'Equipped gear, head to wrists',
-      items: gear.filter((g) => !RIGHT_COLUMN.has(g.slot) && g.slot !== 'Main Hand' && g.slot !== 'Off Hand')
+      caption: 'Equipped gear, head to wrists and weapons',
+      items: gear.filter((g) => !RIGHT_COLUMN.has(g.slot))
     },
-    { key: 'right', caption: 'Equipped gear, hands to trinkets', items: gear.filter((g) => RIGHT_COLUMN.has(g.slot)) },
-    {
-      key: 'weapons',
-      caption: 'Equipped weapons',
-      items: gear.filter((g) => g.slot === 'Main Hand' || g.slot === 'Off Hand')
-    }
+    { key: 'right', caption: 'Equipped gear, hands to trinkets', items: gear.filter((g) => RIGHT_COLUMN.has(g.slot)) }
   ].filter((c) => c.items.length > 0);
   return (
     <div className="gear-columns">
@@ -830,7 +820,9 @@ function EquippedGear({ rows, names }: { rows: Parameters<typeof equippedGear>[0
                   <th scope="row" className="gear-slot">
                     {g.slot}
                   </th>
-                  <td className="gear-item">{g.item}</td>
+                  <td className="gear-item">
+                    <ItemLink link={g.link}>{g.item}</ItemLink>
+                  </td>
                   <td className="col-num num gear-level">{g.itemLevel ?? '–'}</td>
                   <td className="gear-track">{g.track ?? ''}</td>
                 </tr>

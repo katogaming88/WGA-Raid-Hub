@@ -25,6 +25,8 @@ import { AuditTabView, type AuditTab } from './AuditTabs';
 import { RaidLine, RaiderWeek } from './RaiderWeek';
 import { useAuditData } from './useAudit';
 import '../reports/reports.css';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './audit.css';
 
 const GROUPS: { id: GroupBy; label: string }[] = [
@@ -95,23 +97,22 @@ export function AuditPage({ tab = 'summary' }: { tab?: AuditTab }) {
                     </div>
                   </div>
 
-                  <section aria-labelledby="attention-title" className="card audit-attention">
-                    <h2 id="attention-title" className="card-title">
-                      Needs attention
-                    </h2>
-                    {attention.length === 0 ? (
-                      <p className="audit-ok">Nothing needs a look.</p>
-                    ) : (
-                      <ul>
-                        {attention.map((a) => (
-                          <li key={a.id}>
-                            <strong className={a.id === 'stale' ? 'audit-warn' : 'audit-bad'}>{a.count}</strong>{' '}
-                            {a.label} <span className="text-muted">&middot; {a.who.join(', ')}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
+                  <SettingsGroup title="Needs attention">
+                    <div className="set-note audit-attention">
+                      {attention.length === 0 ? (
+                        <p className="audit-ok">Nothing needs a look.</p>
+                      ) : (
+                        <ul>
+                          {attention.map((a) => (
+                            <li key={a.id}>
+                              <strong className={a.id === 'stale' ? 'audit-warn' : 'audit-bad'}>{a.count}</strong>{' '}
+                              {a.label} <span className="text-muted">&middot; {a.who.join(', ')}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </div>
+                  </SettingsGroup>
 
                   <div className="audit-controls">
                     <label>
@@ -136,8 +137,8 @@ export function AuditPage({ tab = 'summary' }: { tab?: AuditTab }) {
                   </div>
 
                   {opened && (
-                    <section className="card audit-opened" aria-labelledby="opened-title">
-                      <div className="audit-opened-head">
+                    <section className="audit-opened" aria-labelledby="opened-title">
+                      <div className="set-group-head audit-opened-head">
                         <div>
                           <h2
                             id="opened-title"
@@ -229,7 +230,7 @@ function SummaryTable({
   const groups = groupRaiders(raiders, group, mode);
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="card audit-table-wrap" tabIndex={0} role="region" aria-label="Audit summary">
+    <div className="audit-table-wrap" tabIndex={0} role="region" aria-label="Audit summary">
       <table className="audit-table">
         <thead>
           <tr className="audit-sections">

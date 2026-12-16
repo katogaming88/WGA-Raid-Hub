@@ -2,14 +2,15 @@ import { useState } from 'react';
 import { DataState } from '../components/DataState';
 import { localTimeZoneNote } from '../lib/dates';
 import { useCurrentSeason } from '../profile/useProfile';
-import { ago, buildAudit, mplusFigures, weekOf } from './audit';
-import { CrestsRow, RaidLine, VaultGrid, slotLabel } from './RaiderWeek';
+import { ago, buildAudit, mplusFigures, raidCounts, weekOf } from './audit';
+import { CrestsRow, VaultGrid, slotLabel } from './RaiderWeek';
 import { useAuditData, useItemNames } from './useAudit';
 import './audit.css';
 
 // The raider's own week on My profile (#1639): what to fix before raid, then
-// item level, crests, M+, raid and the Great Vault, in a column that reads on a
-// phone. The same pieces and numbers as the audit page.
+// M+, raid and crests beside the Great Vault, in one column on a phone. The same
+// pieces and numbers as the audit page. Item level is in the header's figures
+// (#1769), so it shows here only when better gear is sitting in their bags.
 export function OwnWeekCard({ teamId, playerId }: { teamId: number; playerId: number }) {
   const season = useCurrentSeason(teamId);
   const code = season.isSuccess ? season.data.code : null;
@@ -29,45 +30,52 @@ export function OwnWeekCard({ teamId, playerId }: { teamId: number; playerId: nu
           return (
             <>
               <WeekTodo raider={raider} todo={todo} />
-              <dl className="audit-own-facts">
-                <div>
-                  <dt>Item level</dt>
-                  <dd>
-                    {raider.highestIlvl == null ? '–' : Math.round(raider.highestIlvl)}
+              <div className="audit-own-columns">
+                <div className="audit-own-column">
+                  <dl className="audit-own-facts">
                     {raider.wornIlvl != null &&
                       raider.highestIlvl != null &&
                       raider.wornIlvl < raider.highestIlvl - 0.5 && (
-                        <span className="text-muted"> ({Math.round(raider.wornIlvl)} worn)</span>
+                        <div>
+                          <dt>Best item level</dt>
+                          <dd>
+                            {Math.round(raider.highestIlvl)}
+                            <span className="text-muted"> ({Math.round(raider.wornIlvl)} worn)</span>
+                          </dd>
+                        </div>
                       )}
-                  </dd>
+                    <div>
+                      <dt>M+ this week</dt>
+                      <dd>
+                        {(() => {
+                          const m = mplusFigures(raider.week);
+                          return m === null ? '–' : m.runs ? `${m.runs} runs · best +${m.best}` : 'None yet';
+                        })()}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>Raid this week</dt>
+                      <dd>
+                        {(() => {
+                          const raid = raidCounts(raider.week);
+                          return raid === null ? '–' : `${raid.heroic} Heroic, ${raid.mythic} Mythic`;
+                        })()}
+                      </dd>
+                    </div>
+                    <div>
+                      <dt>M+ rating</dt>
+                      <dd>{raider.rating == null ? '–' : Math.round(raider.rating).toLocaleString('en-US')}</dd>
+                    </div>
+                  </dl>
+                  <div>
+                    <h3 className="audit-h">Crests this season</h3>
+                    <CrestsRow week={raider.thisWeek ?? raider.lastWeek} seasonCode={code} />
+                  </div>
                 </div>
-                <div>
-                  <dt>M+ this week</dt>
-                  <dd>
-                    {(() => {
-                      const m = mplusFigures(raider.week);
-                      return m === null ? '–' : m.runs ? `${m.runs} runs · best +${m.best}` : 'None yet';
-                    })()}
-                  </dd>
+                <div className="audit-own-column">
+                  <h3 className="audit-h">Great Vault</h3>
+                  <VaultGrid week={raider.week} compact />
                 </div>
-                <div>
-                  <dt>Raid this week</dt>
-                  <dd>
-                    <RaidLine week={raider.week} />
-                  </dd>
-                </div>
-                <div>
-                  <dt>M+ rating</dt>
-                  <dd>{raider.rating == null ? '–' : Math.round(raider.rating).toLocaleString('en-US')}</dd>
-                </div>
-              </dl>
-              <div>
-                <h3 className="audit-h">Crests this season</h3>
-                <CrestsRow week={raider.thisWeek ?? raider.lastWeek} seasonCode={code} />
-              </div>
-              <div>
-                <h3 className="audit-h">Great Vault</h3>
-                <VaultGrid week={raider.week} compact />
               </div>
               <p className="text-muted audit-note">
                 From Blizzard, updated {ago(raider.updatedAt, now)}. Week of {weekOf(now)}. {localTimeZoneNote()}

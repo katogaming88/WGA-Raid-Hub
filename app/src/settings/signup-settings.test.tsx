@@ -112,7 +112,7 @@ describe('Signup settings', () => {
 
   it('is read-only for an officer', async () => {
     renderApp(PATH, handlers({ role: 'officer', startsIn: 5, open: true }));
-    expect(await screen.findByText('Only the team leader can open or close signups.')).toBeInTheDocument();
+    expect(await screen.findByText(/Only the team leader can open or close signups\./)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Close signups/ })).not.toBeInTheDocument();
   });
 

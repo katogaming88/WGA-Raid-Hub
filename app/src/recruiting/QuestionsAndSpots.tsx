@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { fillPrompt } from '../apply/form';
+import { timeRange } from '../calendar/calendar';
+import { WEEKDAY_NAMES } from '../calendar/schedule';
 import { classColor } from '../roster/roster';
 import { specIcon } from '../roster/specIcons';
 import {
@@ -18,6 +21,7 @@ import {
   type Starter,
   type StarterAnswer
 } from './recruiting';
+import { SettingRow } from '../settings/SettingRows';
 import type { Set } from './RecruitingSections';
 
 // "Application questions" and "Who you're looking for" (#1548).
@@ -36,7 +40,9 @@ export function QuestionsSection({
   onStarter,
   own,
   onOwn,
-  joinsByForm
+  joinsByForm,
+  team,
+  nights
 }: {
   starters: Starter[];
   answers: Record<string, StarterAnswer>;
@@ -44,7 +50,16 @@ export function QuestionsSection({
   own: OwnDraft[];
   onOwn: (list: OwnDraft[]) => void;
   joinsByForm: boolean;
+  team: string;
+  nights: { weekday: number; start_time: string; duration_minutes: number }[];
 }) {
+  // As an applicant reads it, the nights in the team's own times.
+  const nightText =
+    nights
+      .map(
+        (n) => `${WEEKDAY_NAMES[n.weekday]} ${timeRange({ start: n.start_time, durationMinutes: n.duration_minutes })}`
+      )
+      .join(', ') || 'your raid nights';
   const groups = [...new Set(starters.map((s) => s.group))];
   const [editing, setEditing] = useState<string[]>([]);
   const change = (key: number, patch: Partial<OwnDraft>) =>
@@ -63,10 +78,6 @@ export function QuestionsSection({
           These are only used with "Application on Raid Hub". Your apply page says "Discord ticket only" now.
         </p>
       )}
-      <p className="text-dim rec-note">
-        Always included, no question needed: their character, item level, M+ score, best and median logs, and their
-        Discord account.
-      </p>
       {groups.map((group) => (
         <fieldset key={group} className="rec-group">
           <legend className="rec-sub">{group}</legend>
@@ -77,28 +88,50 @@ export function QuestionsSection({
               const reworded = a.prompt.trim() !== s.starter_prompt;
               const open = editing.includes(s.key);
               return (
-                <div key={s.key} className="rec-question">
-                  <div className="rec-question-head">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={a.on}
-                        onChange={(e) =>
-                          onStarter(s.key, { ...a, on: e.target.checked, required: e.target.checked && a.required })
-                        }
-                      />{' '}
-                      <b>{s.label}</b>
-                    </label>
-                    <span className="text-dim rec-type">{TYPE_LABELS[s.answer_type] ?? s.answer_type}</span>
+                <div key={s.key} className="rec-question" data-off={!a.on || undefined}>
+                  <label className="rec-ask">
+                    <input
+                      type="checkbox"
+                      checked={a.on}
+                      onChange={(e) =>
+                        onStarter(s.key, { ...a, on: e.target.checked, required: e.target.checked && a.required })
+                      }
+                    />
+                    <b>{s.label}</b> <span className="text-muted">{TYPE_LABELS[s.answer_type] ?? s.answer_type}</span>
+                    {reworded && <span className="rec-reworded"> Reworded</span>}
+                  </label>
+                  {a.on ? (
                     <label className="rec-required">
                       <input
                         type="checkbox"
                         checked={a.required}
-                        disabled={!a.on}
                         onChange={(e) => onStarter(s.key, { ...a, required: e.target.checked })}
                       />{' '}
                       Required
                     </label>
+                  ) : (
+                    <span className="rec-required">Not asked</span>
+                  )}
+                  <div className="rec-question-actions">
+                    <button
+                      type="button"
+                      className="link-button"
+                      aria-expanded={open}
+                      aria-label={open ? `Done editing ${s.label}` : `Edit wording: ${s.label}`}
+                      onClick={() => setEditing(open ? editing.filter((k) => k !== s.key) : [...editing, s.key])}
+                    >
+                      {open ? 'Done' : 'Edit wording'}
+                    </button>
+                    {reworded && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        aria-label={`Reset to the starter wording: ${s.label}`}
+                        onClick={() => onStarter(s.key, { ...a, prompt: s.starter_prompt })}
+                      >
+                        Reset
+                      </button>
+                    )}
                   </div>
                   {open ? (
                     <div className="field rec-reword">
@@ -119,32 +152,8 @@ export function QuestionsSection({
                       </span>
                     </div>
                   ) : (
-                    <p className="text-dim rec-prompt">
-                      {a.prompt}
-                      {reworded && <span className="rec-reworded"> Reworded</span>}
-                    </p>
+                    <p className="text-muted rec-prompt">{fillPrompt(a.prompt, team, nightText)}</p>
                   )}
-                  <div className="rec-own-actions">
-                    <button
-                      type="button"
-                      className="link-button"
-                      aria-expanded={open}
-                      aria-label={open ? `Done editing ${s.label}` : `Edit wording: ${s.label}`}
-                      onClick={() => setEditing(open ? editing.filter((k) => k !== s.key) : [...editing, s.key])}
-                    >
-                      {open ? 'Done' : 'Edit wording'}
-                    </button>
-                    {reworded && (
-                      <button
-                        type="button"
-                        className="link-button"
-                        aria-label={`Reset to the starter wording: ${s.label}`}
-                        onClick={() => onStarter(s.key, { ...a, prompt: s.starter_prompt })}
-                      >
-                        Reset to the starter wording
-                      </button>
-                    )}
-                  </div>
                 </div>
               );
             })}
@@ -152,7 +161,7 @@ export function QuestionsSection({
       ))}
 
       <h3 className="rec-sub">Your own questions</h3>
-      {own.length === 0 && <p className="text-dim rec-note">None yet.</p>}
+      {own.length === 0 && <p className="text-muted rec-note">None yet.</p>}
       {own.map((q, i) => (
         <fieldset key={q.key} className="rec-own">
           <legend className="visually-hidden">Question {i + 1}</legend>
@@ -268,7 +277,7 @@ export function QuestionsSection({
           </div>
         </fieldset>
       ))}
-      <div>
+      <div className="rec-add">
         <button
           type="button"
           className="button"
@@ -304,10 +313,6 @@ export function SpotsSection({
     onSpots(withPriority(spots, role, id, v === 'none' ? null : (v as Priority)));
   return (
     <>
-      <p className="text-dim rec-note">
-        High shows first, and gets an orange "Needs you" tag when an applicant picks that role. None means you are not
-        looking for it.
-      </p>
       <fieldset className="rec-group">
         <legend className="rec-sub">Any spec of a role</legend>
         <div className="rec-spec-grid">
@@ -322,11 +327,14 @@ export function SpotsSection({
           ))}
         </div>
       </fieldset>
-      <BulkUpdate spots={spots} onSpots={onSpots} specs={specs} />
+      <div className="rec-sub rec-specs-head">
+        <h3>Each spec</h3>
+        <BulkUpdate spots={spots} onSpots={onSpots} specs={specs} />
+      </div>
       <div className="rec-classes">
         {specsByClass(specs).map(([cls, list]) => (
           <fieldset key={cls} className="rec-group rec-class">
-            <legend className="rec-sub" style={{ color: classColor(cls) }}>
+            <legend className="rec-class-name" style={{ color: classColor(cls) }}>
               {cls}
             </legend>
             <div>
@@ -350,29 +358,27 @@ export function SpotsSection({
           </fieldset>
         ))}
       </div>
-      <label className="rec-check">
-        <input
-          type="checkbox"
-          checked={s.exceptional_line_on}
-          onChange={(e) => set('exceptional_line_on', e.target.checked)}
-        />{' '}
-        <b>Welcome exceptional players of any class or spec</b>
-      </label>
-      <p className="text-dim rec-note">Adds a line under your list. You can reword it:</p>
-      {s.exceptional_line_on && (
-        <div className="field">
-          <label className="visually-hidden" htmlFor="rec-exceptional">
-            Exceptional players line
-          </label>
+      <SettingRow title="Exceptional players" hint="Adds a line under your list, in your own words.">
+        <label className="set-choice">
           <input
-            id="rec-exceptional"
-            className="input"
-            maxLength={200}
-            value={s.exceptional_line}
-            onChange={(e) => set('exceptional_line', e.target.value)}
+            type="checkbox"
+            checked={s.exceptional_line_on}
+            onChange={(e) => set('exceptional_line_on', e.target.checked)}
           />
-        </div>
-      )}
+          Welcome exceptional players of any class or spec
+        </label>
+        {s.exceptional_line_on && (
+          <label className="field set-full">
+            <span className="field-label">What applicants read</span>
+            <input
+              className="input"
+              maxLength={200}
+              value={s.exceptional_line}
+              onChange={(e) => set('exceptional_line', e.target.value)}
+            />
+          </label>
+        )}
+      </SettingRow>
     </>
   );
 }
@@ -414,6 +420,7 @@ function PriorityRow({
       <select
         id={`prio-${id}`}
         className="select"
+        data-priority={value}
         aria-label={`Priority for ${name}`}
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -439,8 +446,8 @@ function BulkUpdate({ spots, onSpots, specs }: { spots: Spot[]; onSpots: (list: 
         .reduce((list, sp) => withPriority(list, role, sp.id, prio === 'none' ? null : (prio as Priority)), spots)
     );
   return (
-    <div className="rec-inline rec-bulk">
-      <span className="rec-sub">Set a whole role</span>
+    <div className="rec-bulk">
+      <span>Set all</span>
       <label className="visually-hidden" htmlFor="rec-bulk-role">
         Role
       </label>
@@ -451,6 +458,7 @@ function BulkUpdate({ spots, onSpots, specs }: { spots: Spot[]; onSpots: (list: 
           </option>
         ))}
       </select>
+      <span>to</span>
       <label className="visually-hidden" htmlFor="rec-bulk-prio">
         Priority
       </label>

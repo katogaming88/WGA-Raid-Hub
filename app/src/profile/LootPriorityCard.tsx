@@ -57,20 +57,22 @@ export function LootPriorityCard({
     bothQueries(bothQueries(ranks, tiers), bothQueries(loot, selfReceived))
   );
 
+  const updated = selfReceived.isSuccess ? timeAgoLabel(latestSelfReceivedUpdate(selfReceived.data)) : '';
+
   return (
     <section className="card profile-card" aria-labelledby="priority-title">
-      <div className="card-heading">
+      <div className="priority-heading">
         <h2 id="priority-title" className="card-title">
           BiS List & Loot priority
         </h2>
         <p className="text-muted card-note">Where this raider stands for each BiS pick this season.</p>
+        {updated && <p className="priority-updated">Updated {updated}</p>}
       </div>
       <DataState query={reads} label="BiS list and personal loot priority">
         {([[[s, w], [c, z]], [[r, t], [l, sr]]]) => (
           <PriorityTable
             player={player}
             canReport={canReport}
-            updatedLabel={timeAgoLabel(latestSelfReceivedUpdate(sr))}
             rows={lootPriority({
               playerId: player.id,
               wishlist: w,
@@ -109,33 +111,39 @@ function StandingCell({ standing }: { standing: Standing | undefined }) {
 function PriorityTable({
   rows,
   player,
-  canReport,
-  updatedLabel
+  canReport
 }: {
   rows: PriorityRow[];
   player: ProfilePlayer;
   canReport: boolean;
-  updatedLabel: string;
 }) {
   if (!rows.length) {
     return <p className="text-muted card-note">No BiS picks on the wishlist for this season yet.</p>;
   }
   return (
     <div className="profile-table-wrap">
-      {updatedLabel && <p className="priority-updated">Updated {updatedLabel}</p>}
       <table className="profile-table priority-table">
         <caption className="visually-hidden">Loot priority for each BiS pick</caption>
         <thead>
           <tr>
-            <th scope="col">Item</th>
-            <th scope="col">Heroic</th>
-            <th scope="col">Mythic</th>
+            <th scope="col" className="priority-slot">
+              Slot
+            </th>
+            <th scope="col" className="priority-name">
+              Item
+            </th>
+            <th scope="col" className="priority-heroic">
+              Heroic
+            </th>
+            <th scope="col" className="priority-mythic">
+              Mythic
+            </th>
             <th scope="col">Status</th>
             {/* Its own column so the buttons line up, whatever the status
                 reads (#1195). Left out entirely when there is nothing to
                 mark, rather than leaving an empty column on every row. */}
             {canReport && (
-              <th scope="col">
+              <th scope="col" className="priority-action">
                 <span className="visually-hidden">Mark received</span>
               </th>
             )}
@@ -144,12 +152,14 @@ function PriorityTable({
         <tbody>
           {rows.map((row) => (
             <tr key={row.key} data-placeholder={row.placeholder || undefined}>
-              <th scope="row">
+              <td className="priority-slot">{row.slot}</td>
+              <th scope="row" className="priority-name">
                 <span className="priority-item">
                   <ItemLink link={row.link}>{row.item}</ItemLink>
-                  {sourceTag(row.source) && <span className="source-tag">{sourceTag(row.source)}</span>}
+                  {sourceTag(row.source) && (
+                    <span className={`source-tag source-${row.source}`}>{sourceTag(row.source)}</span>
+                  )}
                 </span>
-                <span className="priority-slot">{row.slot}</span>
               </th>
               <td className="priority-heroic">
                 <StandingCell standing={row.ranks.find((r) => r.track === 'Heroic')} />
@@ -190,18 +200,34 @@ function PriorityTable({
 // shows (`seasonOf`), and names the season it counts by its stored name. On
 // the Wishlist tab it waits for the reads that decide that season, so it never
 // shows another season's count first, or in place of those reads failing.
-export function WishlistSummaryCard({
-  player,
-  season,
-  owner,
-  seasonOf
-}: {
+export function WishlistSummaryCard(props: WishlistCountProps) {
+  return (
+    <section className="card profile-card" aria-labelledby="wishlist-title">
+      <h2 id="wishlist-title" className="card-title">
+        Wishlist
+      </h2>
+      <WishlistCount {...props} />
+    </section>
+  );
+}
+
+type WishlistCountProps = {
   player: ProfilePlayer;
   season: UseQueryResult<SeasonWindow>;
   // A signup's picks in place of the character's (#1609).
   owner?: WishlistOwner;
   seasonOf?: { reads: UseQueryResult<unknown>; code: string | null; name: string | null };
-}) {
+};
+
+// The count on its own, for the Wishlist tab, where the line above it already
+// names the season (`named` false).
+export function WishlistCount({
+  player,
+  season,
+  owner,
+  seasonOf,
+  named = true
+}: WishlistCountProps & { named?: boolean }) {
   const reads = bothQueries(
     bothQueries(
       bothQueries(season, useWishlistOf(owner ?? { playerId: player.id })),
@@ -211,40 +237,35 @@ export function WishlistSummaryCard({
     seasonOf ? seasonOf.reads : season
   );
   return (
-    <section className="card profile-card" aria-labelledby="wishlist-title">
-      <h2 id="wishlist-title" className="card-title">
-        Wishlist
-      </h2>
-      <DataState query={reads} label="the wishlist">
-        {([[[s, w], [c, z]]]) => {
-          const code = seasonOf ? seasonOf.code : s.code;
-          const name = seasonOf ? seasonOf.name : s.name;
-          const summary = wishlistSummary(w, c, z, code);
-          const progress = wishlistProgress(w, c, z, code);
-          return (
-            <div className="wishlist-block">
-              <p className="wishlist-summary">
-                {code && <>{name}: </>}
-                <span className="num wishlist-bis">{summary.bis}</span> of {summary.total} slots have a BiS pick
-                {summary.pass > 0 && (
-                  <>
-                    , <span className="num wishlist-pass">{summary.pass}</span> passed
-                  </>
-                )}
-                .
-              </p>
-              {/* Where it stands, the officers' report read for this raider (#1344). */}
-              <p className="wishlist-status">
-                {progress.state === 'not-started'
-                  ? 'Not started: pick a BiS item or a Pass for each slot.'
-                  : progress.state === 'done'
-                    ? 'Done: every slot has a BiS pick or a Pass.'
-                    : `Partly done: ${progress.done} of ${progress.total} slots, counting Passes.`}
-              </p>
-            </div>
-          );
-        }}
-      </DataState>
-    </section>
+    <DataState query={reads} label="the wishlist">
+      {([[[s, w], [c, z]]]) => {
+        const code = seasonOf ? seasonOf.code : s.code;
+        const name = seasonOf ? seasonOf.name : s.name;
+        const summary = wishlistSummary(w, c, z, code);
+        const progress = wishlistProgress(w, c, z, code);
+        return (
+          <div className="wishlist-block">
+            <p className="wishlist-summary">
+              {named && code && <>{name}: </>}
+              <span className="num wishlist-bis">{summary.bis}</span> of {summary.total} slots have a BiS pick
+              {summary.pass > 0 && (
+                <>
+                  , <span className="num wishlist-pass">{summary.pass}</span> passed
+                </>
+              )}
+              .
+            </p>
+            {/* Where it stands, the officers' report read for this raider (#1344). */}
+            <p className="wishlist-status">
+              {progress.state === 'not-started'
+                ? 'Not started: pick a BiS item or a Pass for each slot.'
+                : progress.state === 'done'
+                  ? 'Done: every slot has a BiS pick or a Pass.'
+                  : `Partly done: ${progress.done} of ${progress.total} slots, counting Passes.`}
+            </p>
+          </div>
+        );
+      }}
+    </DataState>
   );
 }

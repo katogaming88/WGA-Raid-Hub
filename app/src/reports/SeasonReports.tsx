@@ -28,31 +28,33 @@ export function SeasonReport({
 }) {
   const seasons = useSeasons();
   const [picked, setPicked] = useState<string | null>(null);
+  const today = easternToday();
+  const rows = (seasons.data ?? []).filter((s) => s.starts_at !== null && s.starts_at <= today);
+  const season = picked ?? currentSeason(rows, today)?.code ?? null;
   return (
-    <ReportPage title={title} intro={intro}>
+    <ReportPage
+      title={title}
+      intro={intro}
+      picker={
+        season && (
+          <SeasonPicker
+            seasons={[...rows].reverse().map((s) => ({ code: s.code, name: s.display_name }))}
+            value={season}
+            onChange={setPicked}
+          />
+        )
+      }
+    >
       <DataState query={seasons} label="the seasons">
-        {(all) => {
-          const today = easternToday();
-          const rows = all.filter((s) => s.starts_at !== null && s.starts_at <= today);
-          const season = picked ?? currentSeason(rows, today)?.code ?? null;
-          if (!season) {
-            return (
-              <div className="card placeholder">
-                <p>No seasons are set up yet.</p>
-              </div>
-            );
-          }
-          return (
-            <>
-              <SeasonPicker
-                seasons={[...rows].reverse().map((s) => ({ code: s.code, name: s.display_name }))}
-                value={season}
-                onChange={setPicked}
-              />
-              {children(season, rows)}
-            </>
-          );
-        }}
+        {() =>
+          season ? (
+            children(season, rows)
+          ) : (
+            <div className="placeholder">
+              <p>No seasons are set up yet.</p>
+            </div>
+          )
+        }
       </DataState>
     </ReportPage>
   );
@@ -115,7 +117,7 @@ function BisDemand({ teamId, season, seasonName }: { teamId: number; season: str
           awarded: r.awarded_count ?? 0
         }));
         return shown.length === 0 ? (
-          <div className="card placeholder">
+          <div className="placeholder">
             <p>No one on the roster has marked a raid item BiS for {seasonName}.</p>
           </div>
         ) : (
@@ -206,12 +208,12 @@ function LootPace({ teamId, season, seasons }: { teamId: number; season: string;
               </div>
             </div>
             {weeks.length === 0 ? (
-              <div className="card placeholder">
+              <div className="placeholder">
                 <p>No loot awarded yet for this choice.</p>
               </div>
             ) : (
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrolls on a phone, as the Roster's table
-              <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label="Loot pace">
+              <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Loot pace">
                 <table className="roster-table report-table">
                   <caption className="visually-hidden">Items awarded per week</caption>
                   <thead>
@@ -373,7 +375,7 @@ function SimpleTable({
 }) {
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrolls on a phone, as the Roster's table
-    <div className="card roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
+    <div className="roster-table-wrap" tabIndex={0} role="region" aria-label={caption}>
       <table className="roster-table report-table">
         <caption className="visually-hidden">{caption}</caption>
         <thead>

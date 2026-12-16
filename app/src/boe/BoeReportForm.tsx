@@ -75,7 +75,8 @@ export function BoeReportForm() {
   const error = tried ? boeFieldError(fields) : null;
 
   return (
-    <form className="card boe-report-form" onSubmit={onSubmit} noValidate>
+    <form className="boe-report-form" onSubmit={onSubmit} noValidate>
+      <h2 className="strip-title">Report a find</h2>
       <p className="text-muted">
         Report here before depositing it in the guild bank. Once it's in the bank, it shows a base item level with no
         track or upgrade rank, so fill this out first while it's still on your character.

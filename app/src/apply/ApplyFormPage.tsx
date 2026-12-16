@@ -40,6 +40,8 @@ import {
 } from './useApplyForm';
 import { useRecruitingTeams } from './useApply';
 import { rememberPending } from './pending';
+import { SettingsGroup } from '../settings/SettingRows';
+import '../settings/settings.css';
 import './apply.css';
 
 // /g/<guild>/apply/<team>/form (#1547): about five minutes. Pick a character,
@@ -108,36 +110,37 @@ function Form({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) {
     return (
       <section className="page apply-page" aria-labelledby="page-title">
         {header}
-        <div className="card apply-block">
-          <h2 className="section-title">1. Your character</h2>
-          <p className="text-muted">
-            Battle.net needs to confirm it’s you before your characters can be read. Nothing is sent until you press
-            Send application.
-          </p>
-          <div>
-            {!user ? (
-              <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
-                Sign in with Battle.net
-              </button>
-            ) : user.hasBattlenet ? (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => void refreshBattlenet('signup-character')}
-              >
-                Choose your character from Battle.net
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="button button-primary"
-                onClick={() => void connect(BATTLENET, 'signup-character')}
-              >
-                Connect Battle.net
-              </button>
-            )}
+        <SettingsGroup title="1. Your character">
+          <div className="apply-body">
+            <p className="text-muted">
+              Battle.net needs to confirm it’s you before your characters can be read. Nothing is sent until you press
+              Send application.
+            </p>
+            <div>
+              {!user ? (
+                <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
+                  Sign in with Battle.net
+                </button>
+              ) : user.hasBattlenet ? (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => void refreshBattlenet('signup-character')}
+                >
+                  Choose your character from Battle.net
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="button button-primary"
+                  onClick={() => void connect(BATTLENET, 'signup-character')}
+                >
+                  Connect Battle.net
+                </button>
+              )}
+            </div>
           </div>
-        </div>
+        </SettingsGroup>
       </section>
     );
   }
@@ -316,117 +319,118 @@ function Picked({
         onSend();
       }}
     >
-      <section className="card apply-block" aria-labelledby="f-char">
-        <h2 id="f-char" className="section-title">
-          1. Your character
-        </h2>
-        <p className="text-dim apply-line">From your Battle.net account.</p>
-        <div className="field">
-          <label className="field-label" htmlFor="character">
-            Character
-          </label>
-          <select
-            id="character"
-            className="input"
-            value={blizzardId ?? ''}
-            onChange={(e) => pick(Number(e.target.value))}
-            aria-invalid={tried && !character ? true : undefined}
-          >
-            <option value="" disabled>
-              Pick a character
-            </option>
-            {choosable.map((c) => (
-              <option key={c.blizzard_id} value={c.blizzard_id}>
-                {c.name} - {c.realm} ({[c.spec_name, c.class_name].filter(Boolean).join(' ')})
+      <SettingsGroup title="1. Your character">
+        <div className="apply-body">
+          <p className="text-dim apply-line">From your Battle.net account.</p>
+          <div className="field">
+            <label className="field-label" htmlFor="character">
+              Character
+            </label>
+            <select
+              id="character"
+              className="input"
+              value={blizzardId ?? ''}
+              onChange={(e) => pick(Number(e.target.value))}
+              aria-invalid={tried && !character ? true : undefined}
+            >
+              <option value="" disabled>
+                Pick a character
               </option>
-            ))}
-          </select>
-          {tried && !character && <p className="form-error">Pick the character you’d raid on.</p>}
-        </div>
-        {character && (
-          <>
-            <Stats stats={stats} character={character} />
-            {stats && belowItemLevel(team.min_item_level, stats.character.item_level ?? character.item_level) && (
-              <p className="apply-note">
-                {team.name} asks for item level {team.min_item_level}+. You can still apply; the officers will see this.
-              </p>
-            )}
-            {!wanted && classSpecs.isSuccess && (
-              <p className="apply-note">
-                {classNote(team.name, character.class_name ?? '', team.exceptional_line !== null)}
-              </p>
-            )}
-            {others.length > 0 && (
-              <fieldset className="apply-choices">
-                <legend className="field-label" style={{ color: classColor(character.class_name ?? '') }}>
-                  Other specs you can play well
-                </legend>
-                {others.map((spec) => (
-                  <label key={spec}>
-                    <input
-                      type="checkbox"
-                      checked={specs.includes(spec)}
-                      onChange={(e) => setSpecs(e.target.checked ? [...specs, spec] : specs.filter((s) => s !== spec))}
-                    />{' '}
-                    {spec}
-                  </label>
-                ))}
-              </fieldset>
-            )}
-          </>
-        )}
-      </section>
-
-      <section className="card apply-block" aria-labelledby="f-about">
-        <h2 id="f-about" className="section-title">
-          2. About you
-        </h2>
-        <p className="text-dim apply-line">Anything marked optional can be skipped.</p>
-        {questions.map((q) =>
-          q.type === 'recruiter' ? (
-            <SentBy
-              key={q.key}
-              question={q}
-              team={team}
-              recruiters={recruiterList}
-              choice={sentChoice}
-              onChoice={setChoice}
-              fromLink={fromLink}
-              friend={friend}
-              onFriend={setFriend}
-              friendProblem={tried ? friendWhy : null}
-              nights={nights}
-            />
-          ) : (
-            <QuestionField
-              key={q.key}
-              question={q}
-              team={team}
-              nights={nights}
-              value={answers[q.key]}
-              problem={tried ? (found[q.key] ?? null) : null}
-              onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
-              userId={userId}
-            />
-          )
-        )}
-        <div className="field">
-          <span className="field-label">Discord</span>
-          {discord ? (
-            <p className="apply-discord">
-              <b>Linked.</b> When you send this, we add you to the team’s Discord and open your ticket with the
-              officers. That’s why Discord asks to “join servers for you”.
-            </p>
-          ) : (
-            <div className="apply-discord">
-              <p>Link your Discord account first: the team’s officers talk to you there.</p>
-              <button type="button" className="button" onClick={onConnectDiscord}>
-                Connect Discord
-              </button>
-            </div>
+              {choosable.map((c) => (
+                <option key={c.blizzard_id} value={c.blizzard_id}>
+                  {c.name} - {c.realm} ({[c.spec_name, c.class_name].filter(Boolean).join(' ')})
+                </option>
+              ))}
+            </select>
+            {tried && !character && <p className="form-error">Pick the character you’d raid on.</p>}
+          </div>
+          {character && (
+            <>
+              <Stats stats={stats} character={character} />
+              {stats && belowItemLevel(team.min_item_level, stats.character.item_level ?? character.item_level) && (
+                <p className="apply-note">
+                  {team.name} asks for item level {team.min_item_level}+. You can still apply; the officers will see
+                  this.
+                </p>
+              )}
+              {!wanted && classSpecs.isSuccess && (
+                <p className="apply-note">
+                  {classNote(team.name, character.class_name ?? '', team.exceptional_line !== null)}
+                </p>
+              )}
+              {others.length > 0 && (
+                <fieldset className="apply-choices">
+                  <legend className="field-label" style={{ color: classColor(character.class_name ?? '') }}>
+                    Other specs you can play well
+                  </legend>
+                  {others.map((spec) => (
+                    <label key={spec}>
+                      <input
+                        type="checkbox"
+                        checked={specs.includes(spec)}
+                        onChange={(e) =>
+                          setSpecs(e.target.checked ? [...specs, spec] : specs.filter((s) => s !== spec))
+                        }
+                      />{' '}
+                      {spec}
+                    </label>
+                  ))}
+                </fieldset>
+              )}
+            </>
           )}
         </div>
-      </section>
+      </SettingsGroup>
+
+      <SettingsGroup title="2. About you">
+        <div className="apply-body">
+          <p className="text-dim apply-line">Anything marked optional can be skipped.</p>
+          {questions.map((q) =>
+            q.type === 'recruiter' ? (
+              <SentBy
+                key={q.key}
+                question={q}
+                team={team}
+                recruiters={recruiterList}
+                choice={sentChoice}
+                onChoice={setChoice}
+                fromLink={fromLink}
+                friend={friend}
+                onFriend={setFriend}
+                friendProblem={tried ? friendWhy : null}
+                nights={nights}
+              />
+            ) : (
+              <QuestionField
+                key={q.key}
+                question={q}
+                team={team}
+                nights={nights}
+                value={answers[q.key]}
+                problem={tried ? (found[q.key] ?? null) : null}
+                onChange={(v) => setAnswers((a) => ({ ...a, [q.key]: v }))}
+                userId={userId}
+              />
+            )
+          )}
+          <div className="field">
+            <span className="field-label">Discord</span>
+            {discord ? (
+              <p className="apply-discord">
+                <b>Linked.</b> When you send this, we add you to the team’s Discord and open your ticket with the
+                officers. That’s why Discord asks to “join servers for you”.
+              </p>
+            ) : (
+              <div className="apply-discord">
+                <p>Link your Discord account first: the team’s officers talk to you there.</p>
+                <button type="button" className="button" onClick={onConnectDiscord}>
+                  Connect Discord
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </SettingsGroup>
 
       {send.isError && (
         <p className="form-error" role="alert">

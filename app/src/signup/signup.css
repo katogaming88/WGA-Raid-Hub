@@ -1,106 +1,102 @@
-/* Sign Up (#1102): a card holding either the wizard or the summary. */
+/* Sign up (#1102, #1769): the characters on the left, the signup on the right,
+   split by lines. The right side stays in view beside a long character list. */
 
-.signup-page {
-  max-width: 980px;
+.signup-season {
+  margin: 0 0 var(--space-4);
 }
 
-.signup-card {
-  padding: var(--space-4);
+.signup-season strong {
+  color: var(--text);
 }
 
-/* The wizard's card and its Back/Next/Submit card (Kat, 2026-09-22): Step 1's
-   Battle.net list can run to dozens of rows, and scrolling the actions off
-   with it left no visible way to move on. A separate card beside the step
-   content, not one wide box, so the step card keeps its usual width and the
-   actions stay put (sticky) in the same spot across every step. Wide enough
-   (Kat, 2026-09-22) that the differs warning text doesn't wrap to one word a
-   line. */
 .signup-grid {
   display: grid;
-  grid-template-columns: minmax(0, 640px) minmax(280px, 320px);
-  gap: var(--space-4);
+  grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
   align-items: start;
+  gap: var(--space-5) var(--space-6);
 }
 
-.signup-side-card {
+.signup-side {
   position: sticky;
   top: var(--space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-4);
 }
 
 @media (max-width: 980px) {
   .signup-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
-  .signup-side-card {
+  .signup-side {
     position: static;
   }
 }
 
-.signup-tier-picker {
-  margin-bottom: var(--space-3);
+.signup-picked {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
-/* <fieldset>/<legend> for Main spec/Off spec/Backup roles, without the
-   browser's own default border box around each (Kat, 2026-09-22). More room
-   than a plain .field: a legend reads as a heading over a button group, not
-   a label tight against a single input, so both gaps are opened up a step
-   past .field's label-to-input defaults (Kat, 2026-09-22). */
-.signup-card fieldset {
+.signup-picked p {
+  margin: 0;
+}
+
+.signup-picked .signup-picked-name {
+  font-size: var(--text-lg);
+  font-weight: 650;
+}
+
+.signup-part {
+  min-width: 0;
+  margin: 0;
+  padding: var(--space-3);
   border: 0;
-  padding: 0;
-  gap: var(--space-2);
+}
+
+.signup-tier-picker {
+  max-width: 320px;
   margin-bottom: var(--space-4);
 }
 
-.signup-card legend {
-  padding: 0;
+/* A legend sits on its fieldset's top edge, above the padding. */
+.signup-part legend {
+  padding: var(--space-3) 0 0;
 }
 
-.signup-card h2 {
-  margin: 0 0 var(--space-2);
+fieldset.signup-part {
+  padding-top: 0;
+  padding-bottom: 0;
 }
 
-/* What the pick means (#1466), beside Next. A new main changes the roster,
+/* What the pick means (#1466), beside Sign up. A new main changes the roster,
    so it gets the warning edge; the same main and a first one do not. */
 .signup-reading {
-  margin: var(--space-2) 0;
-  padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--raised);
+  margin: 0;
 }
 
 .signup-reading-new {
-  border-color: var(--warn);
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--warn);
 }
 
-.signup-chip-group {
+.signup-options {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 0 var(--space-5);
 }
 
-.signup-chip {
+.signup-option {
   display: inline-flex;
   align-items: center;
   gap: var(--space-2);
   min-height: var(--target-min);
-  padding: 0 var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: 999px;
-  background: var(--raised);
   cursor: pointer;
 }
 
-.signup-chip:has(input:checked) {
-  border-color: var(--brand);
-  background: var(--nav-selected);
-  font-weight: 600;
+.signup-option input {
+  margin: 0;
 }
 
 .signup-role-info {
@@ -115,29 +111,17 @@
 
 .signup-actions {
   display: flex;
-  flex-direction: column-reverse;
-  gap: var(--space-2);
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
 }
 
-.signup-actions .button {
-  width: 100%;
-}
-
-@media (max-width: 980px) {
-  .signup-actions {
-    flex-direction: row;
-  }
-
-  .signup-actions .button {
-    width: auto;
-  }
-}
-
-.signup-confirm {
-  text-align: center;
+.signup-actions p {
+  margin: 0;
 }
 
 .signup-confirm-check {
+  margin: 0;
   font-size: 2rem;
   color: var(--good);
 }
@@ -148,24 +132,7 @@
    (that grid is built for the profile card's icon/tag/level columns, not a
    plain radio button). */
 .signup-bnet-picker {
-  margin-bottom: var(--space-3);
-}
-
-.signup-bnet-list {
-  margin-bottom: var(--space-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-}
-
-/* The invite page's long list scrolls inside its own box, so the Join button
-   under it is always in view. A cut-off row and a scrollbar show there is more. */
-.join-characters {
-  max-height: min(24rem, 45vh);
-  overflow-y: scroll;
-}
-
-.signup-bnet-list button + button {
-  border-top: 1px solid var(--border);
+  padding: var(--space-3);
 }
 
 .signup-bnet-row {
@@ -175,6 +142,7 @@
   gap: 10px;
   padding: var(--space-2) var(--space-3);
   border: 0;
+  border-bottom: 1px solid var(--border);
   background: transparent;
   color: inherit;
   font: inherit;
@@ -186,25 +154,29 @@
   background: var(--raised);
 }
 
-/* A plain background-tint match today's other "selected" rows, but a raider
-   scanning a scrollable list of near-identical names (Kat, 2026-09-22: dozens
-   of Katorri-ish alts) needs more than a faint tint to find the one they
-   picked -- an outline ring plus a checkmark at the end of the row. */
+/* Dozens of near-identical alt names (Kat, 2026-09-22) need more than a faint
+   tint to find the pick: the blue edge, plus a check at the end of the row. */
 .signup-bnet-row[aria-checked='true'] {
-  background: var(--nav-selected);
-  outline: 2px solid var(--brand);
-  outline-offset: -2px;
+  background: var(--brand-soft);
+  box-shadow: inset 3px 0 0 var(--brand);
 }
 
 .signup-bnet-row[aria-checked='true'] .character-name {
   color: var(--brand);
 }
 
+.signup-bnet-row .character-text {
+  flex: 1;
+}
+
+.signup-bnet-tag {
+  font-size: var(--text-sm);
+}
+
 .signup-bnet-check {
   flex-shrink: 0;
   width: 18px;
   height: 18px;
-  margin-left: auto;
   color: var(--brand);
 }
 
@@ -217,8 +189,13 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  font-size: var(--text-xs);
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-3);
+  font-size: var(--text-sm);
+}
+
+.signup-bnet-help p {
+  margin: 0;
 }
 
 /* The way into Sign up on team Home, the Roster and My profile: its own
@@ -229,16 +206,8 @@
 
 /* The signup summary (#1466): the character first, as the form's list shows
    it, then the rest as labelled rows. */
-.signup-summary-head {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.signup-summary-head h2 {
-  margin: 0;
+.signup-summary {
+  max-width: 900px;
 }
 
 .signup-summary-character {
@@ -246,9 +215,7 @@
   align-items: center;
   gap: var(--space-3);
   padding: var(--space-3);
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius-md);
-  background: var(--raised);
+  border-bottom: 1px solid var(--border);
 }
 
 .signup-summary-character p {
@@ -265,7 +232,9 @@
   grid-template-columns: max-content 1fr;
   gap: var(--space-2) var(--space-4);
   align-items: center;
-  margin: var(--space-4) 0;
+  margin: 0;
+  padding: var(--space-3);
+  border-bottom: 1px solid var(--border);
 }
 
 .signup-summary-facts dt {
@@ -293,36 +262,6 @@
 .signup-summary-tag:not(:last-child)::after {
   content: ',';
   margin-left: calc(-1 * var(--space-1));
-}
-
-/* The invite link's "Which Member is you?" list (#1355): one bare Member per
-   line, its "That's me" at the right end, boxed like the character list. */
-.join-members {
-  list-style: none;
-  margin: 0 0 var(--space-3);
-  padding: 0;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  /* About five rows and a half, so a cut-off row and an always-showing
-     scrollbar tell you there are more. The form below stays in view. */
-  max-height: 17rem;
-  overflow-y: scroll;
-}
-
-.join-members li {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  padding: var(--space-2) var(--space-3);
-}
-
-.join-members li + li {
-  border-top: 1px solid var(--border);
-}
-
-.join-skip {
-  margin-top: var(--space-2);
 }
 
 /* The strip across the top of a team's pages while its signups are open

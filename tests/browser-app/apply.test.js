@@ -58,7 +58,7 @@ const TICKET = {
 
 const CLOSED = { ...TEAM, team_id: 3, name: 'Wrathless', slug: 'wrathless', taking_applications: false };
 
-const GUILD = { path: '/g/wga/apply', sentinel: '.apply-card', rpc: { team_recruiting_page: [TEAM, TICKET, CLOSED] } };
+const GUILD = { path: '/g/wga/apply', sentinel: '.apply-team', rpc: { team_recruiting_page: [TEAM, TICKET, CLOSED] } };
 const TEAM_PAGE = { path: '/g/wga/apply/phoenix', sentinel: '.apply-grid', rpc: { team_recruiting_page: [TEAM] } };
 
 const WCAG_21_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'];

@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  auditDayLabel,
+  auditDays,
+  auditDetail,
+  auditKind,
+  auditLines,
+  auditWords,
+  burstWords,
   filterAuditEntries,
   formatAuditDetail,
   humanizeAuditKey,
@@ -116,5 +123,58 @@ describe('paginateAuditEntries', () => {
     const result = paginateAuditEntries([], 0, 10);
     expect(result.totalPages).toBe(1);
     expect(result.rows).toEqual([]);
+  });
+});
+
+describe('a change in plain words (#1769)', () => {
+  it('uses its own wording, and turns an unlisted action round', () => {
+    expect(auditWords('Player Added', 'Aur')).toBe('Added Aur to the roster');
+    expect(auditWords('Self-Received Auto-Approved')).toBe('A raider marked an item received');
+    expect(auditWords('Nickname Changed', 'Aur')).toBe('Changed the nickname for Aur');
+    expect(auditWords('M+ Exclusion Revoked')).toBe('Took away the M+ exclusion');
+    expect(auditWords('something_new')).toBe('something_new');
+  });
+
+  it('sorts actions into kinds, Settings for the rest', () => {
+    expect(auditKind('Discord Post Set')).toBe('Discord');
+    expect(auditKind('Set Boss Cap')).toBe('Raid nights and lineups');
+    expect(auditKind('Player Added')).toBe('Roster');
+    expect(auditKind('Viserio URL Set')).toBe('Settings');
+  });
+
+  it('leaves ids out of the detail and says what a value is now', () => {
+    expect(auditDetail({ item: 'Cloak', track: 'Heroic', player_id: 4 })).toBe('Cloak (Heroic)');
+    expect(auditDetail({ from: 'finish', to: 'delete' })).toBe('now delete, was finish');
+    expect(auditDetail({ from: null, to: '100000000000000001' })).toBe('');
+  });
+});
+
+describe('auditLines and auditDays', () => {
+  const at = (id: number, ts: string, action = 'Set Boss Group', changedBy = 'Aur'): AuditEntry => ({
+    id,
+    ts,
+    changedBy,
+    action,
+    target: '',
+    detail: ''
+  });
+
+  it('folds three or more of the same change in a row, not two, another person or a long gap', () => {
+    const run = [at(1, '2026-09-01T12:10:00'), at(2, '2026-09-01T12:05:00'), at(3, '2026-09-01T12:00:00')];
+    expect(auditLines(run)).toEqual([run]);
+    expect(burstWords(run)).toBe('Changed a boss in the default lineup, 3 times');
+    expect(auditLines(run.slice(0, 2))).toHaveLength(2);
+    expect(auditLines([run[0]!, at(4, '2026-09-01T12:06:00', 'Set Boss Group', 'Kat'), ...run.slice(1)])).toHaveLength(
+      4
+    );
+    expect(auditLines([...run.slice(0, 2), at(5, '2026-09-01T11:00:00')])).toHaveLength(3);
+  });
+
+  it('groups lines by day, and names today', () => {
+    const days = auditDays([[at(1, '2026-09-02T12:00:00')], [at(2, '2026-09-01T12:00:00')]]);
+    expect(days).toHaveLength(2);
+    const now = new Date('2026-09-02T20:00:00');
+    expect(auditDayLabel(days[0]!.ts, now)).toBe('Today, September 2');
+    expect(auditDayLabel('2025-09-02T12:00:00', now)).toMatch(/September 2, 2025$/);
   });
 });
