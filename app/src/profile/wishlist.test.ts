@@ -1,6 +1,6 @@
 import { withSeasons } from './useProfile';
 import { describe, expect, it } from 'vitest';
-import type { CatalogItem } from './lootPriority';
+import { sourceTag, type CatalogItem } from './lootPriority';
 import type { SeasonWindow } from './profile';
 import {
   editorSeason,
@@ -182,6 +182,12 @@ describe('editorSlots', () => {
     expect(names(slots, 'Off Hand')).toEqual(['Axe']);
     expect(names(slots, 'Trinket 1')).toEqual(['Strength Trinket']);
     expect(names(slots, 'Finger 2')).toEqual(['Ring A', 'Ring B']);
+  });
+
+  it('tags the tier piece, and no other raid item (#2177)', () => {
+    const items = editorSlots(input([])).flatMap((s) => s.items);
+    expect(items.filter((i) => sourceTag(i.source) === 'Tier').map((i) => i.name)).toEqual(['Class Gloves']);
+    expect(sourceTag(items.find((i) => i.name === 'Plate Helm')!.source)).toBeNull();
   });
 
   it('never offers a Fabled drop, which officers hand out themselves (#1988)', () => {

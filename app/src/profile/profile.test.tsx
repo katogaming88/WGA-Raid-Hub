@@ -665,6 +665,9 @@ describe('lootPriority', () => {
       ],
       wishlist: [pick(1, 'Hands'), pick(2, 'Finger 1'), pick(3, 'Wrist'), pick(5, 'Waist')]
     });
+    // The class piece reads as tier (#2177); a raid ring does not.
+    expect(rows.find((r) => r.itemId === 1)!.source).toBe('tier');
+    expect(rows.find((r) => r.itemId === 2)!.source).toBe('raid');
     expect(rows.map((r) => [r.item, r.link])).toEqual([
       ['Crafted', null],
       ['Grave-Knight Deathgrips', { wowId: 260001, ptr: false, icon: 'inv_dk_gloves' }],

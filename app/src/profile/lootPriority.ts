@@ -67,7 +67,8 @@ export const itemLinkData = (item: Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 
 
 // Not from a raid: never ranked, and in season only where its `seasons` says.
 // The small tag a dungeon or crafted item wears; a raid item has none.
-export const sourceTag = (source: string) => (source === 'dungeon' ? 'M+' : source === 'crafted' ? 'Crafted' : null);
+const SOURCE_TAGS: Record<string, string> = { tier: 'Tier', dungeon: 'M+', crafted: 'Crafted' };
+export const sourceTag = (source: string): string | null => SOURCE_TAGS[source] ?? null;
 
 export const offRaid = (item: CatalogItem) => !!item.source && item.source !== 'raid';
 export type ZoneRow = { wcl_zone_id: number | null; season: string | null };
@@ -113,7 +114,8 @@ export type PriorityRow = {
   placeholder: boolean;
   // Mark Received offers Mythic 9/6 (#2086).
   mythTop: boolean;
-  // raid, dungeon or crafted; the last two are never ranked (#1166).
+  // raid, tier (a tier token, #2177), dungeon or crafted; the last two are never
+  // ranked (#1166).
   source: string;
   ranks: Standing[];
   received: Received | null;
@@ -230,7 +232,7 @@ export function lootPriority(input: {
         link: item.is_placeholder ? null : (itemLinkData(piece) ?? itemLinkData(item)),
         placeholder: item.is_placeholder,
         mythTop: !!item.drops_myth_top,
-        source: item.source ?? 'raid',
+        source: piece ? 'tier' : (item.source ?? 'raid'),
         // Crafted and M+ picks are not council loot and are never ranked.
         ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),
         received: received(item, slot, input.loot, input.selfReceived)

@@ -371,6 +371,7 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
   // A tier piece is offered as its token, named for the wearer's class, since
   // the token is what drops and what priority is kept for.
   const resolvedIds = new Set(tokens.map((t) => t.resolved_item_id));
+  const tokenIds = new Set(tokens.map((t) => t.token_item_id));
   const tokenPiece = new Map(
     tokens.filter((t) => t.class === wearer.className).map((t) => [t.token_item_id, byId.get(t.resolved_item_id)])
   );
@@ -386,7 +387,7 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
       offered.get(row)?.push({
         itemId: item.id,
         name: tokenPiece.get(item.id)?.name ?? item.name,
-        source: item.source ?? 'raid',
+        source: tokenIds.has(item.id) ? 'tier' : (item.source ?? 'raid'),
         link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item),
         stats: secondaryLabel((tokenPiece.get(item.id) ?? item).secondary_stats)
       });
