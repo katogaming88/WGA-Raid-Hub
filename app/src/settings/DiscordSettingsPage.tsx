@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
-import { Link } from 'react-router';
+import { Link, useLocation } from 'react-router';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
 import { DataState } from '../components/DataState';
@@ -10,7 +10,6 @@ import { DISCORD, useSession } from '../auth/session';
 import { errorMessage } from '../lib/errors';
 import { timeAgoLabel } from '../profile/profile';
 import {
-  BOT_INSTALL_URL,
   DAY_ORDER,
   DAY_SHORT,
   POST_KINDS,
@@ -25,11 +24,13 @@ import {
   rsvpWhen,
   sheetTiming,
   takenDays,
+  teamsThere,
   type AfterRaid,
   type DiscordPost,
   type DiscordRead,
   type DiscordServer,
   type DiscordSettings,
+  type GuildServer,
   type PostKind,
   type SignupSheet
 } from './discord';
@@ -47,6 +48,7 @@ import {
   useSetQuietHours,
   useSetAfterRaid
 } from './useDiscordSettings';
+import { addBot } from './connectServer';
 import '../characters/characters.css';
 import { Icon } from '../components/Icon';
 import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
@@ -70,40 +72,20 @@ export function DiscordSettingsPage() {
         <Link to="/help/discord-setup">Set up Discord for your team</Link>. <HelpLink />
       </p>
       <DataState query={bothQueries(settings, discord)} label="your Discord settings">
-        {([saved, read]) => (
-          <DiscordBody
-            teamId={team.id}
-            saved={saved}
-            read={read}
-            onCheck={() => void discord.refetch()}
-            checking={discord.isFetching}
-          />
-        )}
+        {([saved, read]) => <DiscordBody teamId={team.id} saved={saved} read={read} />}
       </DataState>
     </section>
   );
 }
 
-function DiscordBody({
-  teamId,
-  saved,
-  read,
-  onCheck,
-  checking
-}: {
-  teamId: number;
-  saved: DiscordSettings;
-  read: DiscordRead;
-  onCheck: () => void;
-  checking: boolean;
-}) {
+function DiscordBody({ teamId, saved, read }: { teamId: number; saved: DiscordSettings; read: DiscordRead }) {
   if (!saved.server_id || !read.server) {
-    return <FirstServer teamId={teamId} read={read} onCheck={onCheck} checking={checking} />;
+    return <FirstServer teamId={teamId} read={read} />;
   }
   const server = read.server;
   return (
     <>
-      <ServerLine teamId={teamId} server={server} read={read} onCheck={onCheck} checking={checking} />
+      <ServerLine teamId={teamId} server={server} read={read} />
       {server.botIn && (
         <SettingsGroups>
           <PostsGroup teamId={teamId} saved={saved} server={server} />
@@ -115,43 +97,14 @@ function DiscordBody({
   );
 }
 
-// No server yet: connect Discord, add the bot, or pick one of the servers
-// the officer and the bot share.
-function FirstServer({
-  teamId,
-  read,
-  onCheck,
-  checking
-}: {
-  teamId: number;
-  read: DiscordRead;
-  onCheck: () => void;
-  checking: boolean;
-}) {
-  const { connect } = useSession();
+// No server yet: connect Discord, then use the server another team in the guild
+// has, or add the bot to one in Discord (#1728).
+function FirstServer({ teamId, read }: { teamId: number; read: DiscordRead }) {
   if (!read.hasDiscord) {
     return (
       <SettingsGroup title="Connect Discord first">
         <div className="set-form">
-          <p className="text-muted">
-            The page lists the Discord servers you’re in, so it needs your Discord. Connect it, then come back.
-          </p>
-          <button type="button" className="button button-primary" onClick={() => void connect(DISCORD)}>
-            Connect Discord
-          </button>
-        </div>
-      </SettingsGroup>
-    );
-  }
-  if (read.servers.length === 0) {
-    return (
-      <SettingsGroup title="Add the bot to your server">
-        <div className="set-form">
-          <p className="text-muted">
-            The WGA Raid Hub bot isn’t in any Discord server you’re in yet. Add it to your guild’s server, then come
-            back to choose what it posts. You need Manage Server in that server to add it.
-          </p>
-          <AddBot onCheck={onCheck} checking={checking} />
+          <ConnectDiscord />
         </div>
       </SettingsGroup>
     );
@@ -159,53 +112,31 @@ function FirstServer({
   return (
     <SettingsGroup title="Pick your team’s server">
       <div className="set-form">
-        <p className="text-muted">The Discord servers you and the bot are both in.</p>
-        <ServerPicker teamId={teamId} servers={read.servers} />
-        <p className="text-muted">
-          Not listed?{' '}
-          <a href={BOT_INSTALL_URL} target="_blank" rel="noreferrer">
-            Add the bot to it
-          </a>
-          , then{' '}
-          <button type="button" className="link-button" onClick={onCheck} disabled={checking}>
-            check again
-          </button>
-          .
-        </p>
+        <ServerChoices teamId={teamId} servers={read.servers} />
       </div>
     </SettingsGroup>
   );
 }
 
-function AddBot({ onCheck, checking }: { onCheck: () => void; checking: boolean }) {
+function ConnectDiscord() {
+  const { connect } = useSession();
   return (
-    <div className="settings-row">
-      <a className="button button-primary" href={BOT_INSTALL_URL} target="_blank" rel="noreferrer">
-        Add WGA Raid Hub to Discord
-      </a>
-      <button type="button" className="button" onClick={onCheck} disabled={checking}>
-        {checking ? 'Checking…' : 'I’ve added it'}
+    <>
+      <p className="text-muted">Choosing your team’s server needs your Discord account. Connect it, then come back.</p>
+      <button type="button" className="button button-primary" onClick={() => void connect(DISCORD)}>
+        Connect Discord
       </button>
-    </div>
+    </>
   );
 }
 
-function ServerPicker({
-  teamId,
-  servers,
-  warn = false,
-  onDone
-}: {
-  teamId: number;
-  servers: { id: string; name: string }[];
-  warn?: boolean;
-  onDone?: () => void;
-}) {
+// The servers the guild's other teams use, one click each, and Discord's own
+// picker for any other.
+function ServerChoices({ teamId, servers, onDone }: { teamId: number; servers: GuildServer[]; onDone?: () => void }) {
   const { announce } = useStatus();
-  const id = useId();
-  const [serverId, setServerId] = useState(servers[0]?.id ?? '');
+  const { pathname } = useLocation();
   const save = useSetDiscordServer(teamId);
-  const onSave = () =>
+  const onUse = (serverId: string) =>
     save.mutate(serverId, {
       onSuccess: () => {
         announce('success', 'Saved.');
@@ -213,66 +144,75 @@ function ServerPicker({
       },
       onError: (error) => announce('error', errorMessage(error))
     });
+  const add = () => addBot(teamId, pathname);
+  const note =
+    'Discord opens to let you pick the server, then brings you back here. You need the Manage Server permission there.';
+
+  if (servers.length === 0) {
+    return (
+      <>
+        <button type="button" className="button button-primary" onClick={add}>
+          Add the bot to your server
+        </button>
+        <p className="text-muted">{note} If the bot is already there, that’s fine: pick it anyway.</p>
+      </>
+    );
+  }
   return (
     <>
-      <div className="field">
-        <label className="field-label" htmlFor={id}>
-          Discord server
-        </label>
-        <select id={id} className="select" value={serverId} onChange={(e) => setServerId(e.target.value)}>
-          {servers.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </select>
-        {warn && (
-          <p className="field-hint">
-            Changing the server turns off every kind of post and removes the raid night posts, since their channels
-            belong to the old server.
-          </p>
-        )}
-      </div>
-      <div className="dialog-actions">
-        {onDone && (
-          <button type="button" className="button" onClick={onDone} disabled={save.isPending}>
-            Cancel
-          </button>
-        )}
-        <button type="button" className="button button-primary" onClick={onSave} disabled={!serverId || save.isPending}>
-          {save.isPending ? 'Saving…' : 'Save'}
+      <ul className="discord-choices">
+        {servers.map((s) => (
+          <li key={s.id}>
+            <span>
+              <strong>{s.name}</strong>
+              <span className="text-muted">{teamsThere(s.teams)}</span>
+            </span>
+            <button
+              type="button"
+              className="button button-primary"
+              aria-label={`Use this: ${s.name}`}
+              onClick={() => onUse(s.id)}
+              disabled={save.isPending}
+            >
+              {save.isPending && save.variables === s.id ? 'Saving…' : 'Use this'}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <p className="text-muted">
+        A different server?{' '}
+        <button type="button" className="link-button" onClick={add}>
+          Add the bot to it
         </button>
-      </div>
+        . {note}
+      </p>
     </>
   );
 }
 
-function ServerLine({
-  teamId,
-  server,
-  read,
-  onCheck,
-  checking
-}: {
-  teamId: number;
-  server: DiscordServer;
-  read: DiscordRead;
-  onCheck: () => void;
-  checking: boolean;
-}) {
+function ServerLine({ teamId, server, read }: { teamId: number; server: DiscordServer; read: DiscordRead }) {
   const [changing, setChanging] = useState(false);
+  const { pathname } = useLocation();
   const others = read.servers.filter((s) => s.id !== server.id);
   return (
     <div className="discord-server">
-      <p>
-        <strong>{server.name ?? 'A server the bot has left'}</strong>{' '}
-        <span className={server.botIn ? 'discord-good' : 'discord-problem'}>
-          {server.botIn
-            ? '· the bot is in the server'
-            : '· the bot isn’t in it any more. Nothing posts until it is added back.'}
-        </span>
-      </p>
-      {!server.botIn && <AddBot onCheck={onCheck} checking={checking} />}
+      {server.botIn ? (
+        <p>
+          <strong>{server.name}</strong> <span className="discord-good">· the bot is in the server</span>
+        </p>
+      ) : (
+        // Discord won't name a server the bot isn't in.
+        <p>
+          <strong className="discord-problem">The bot was removed from your team’s Discord server.</strong> Nothing
+          posts until it is added back.
+        </p>
+      )}
+      {!server.botIn && !read.hasDiscord && <ConnectDiscord />}
+      {!server.botIn && read.hasDiscord && (
+        <button type="button" className="button button-primary" onClick={() => addBot(teamId, pathname, server.id)}>
+          Add the bot back
+        </button>
+      )}
       <button type="button" className="button" onClick={() => setChanging(true)}>
         Change server
       </button>
@@ -284,24 +224,20 @@ function ServerLine({
       )}
       {changing && (
         <Dialog title="Change server" onClose={() => setChanging(false)}>
-          {others.length > 0 ? (
-            <ServerPicker teamId={teamId} servers={others} warn onDone={() => setChanging(false)} />
+          <p>
+            Changing the server turns off every kind of post and removes the raid night posts, since their channels
+            belong to the old server.
+          </p>
+          {read.hasDiscord ? (
+            <ServerChoices teamId={teamId} servers={others} onDone={() => setChanging(false)} />
           ) : (
-            <>
-              <p>
-                The bot isn’t in any other server you’re in.{' '}
-                <a href={BOT_INSTALL_URL} target="_blank" rel="noreferrer">
-                  Add it to one
-                </a>
-                , then open this page again.
-              </p>
-              <div className="dialog-actions">
-                <button type="button" className="button" onClick={() => setChanging(false)}>
-                  Close
-                </button>
-              </div>
-            </>
+            <ConnectDiscord />
           )}
+          <div className="dialog-actions">
+            <button type="button" className="button" onClick={() => setChanging(false)}>
+              Cancel
+            </button>
+          </div>
         </Dialog>
       )}
     </div>

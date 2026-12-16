@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.388.0] - 2026-12-16
+
+### Functions
+
+- `discord-settings` offers a team the Discord servers its guild's other teams already use, instead of checking every server the bot is in (#1728). It also finishes adding the bot through Discord's own server picker, and refuses when the Discord account used there isn't the one connected to the person signed in.
+
+### Project
+
+- In the new app, Settings › Discord shows the server another team in the guild already set up, with one click to use it (#1728). The guild's first team, or a team that wants a different server, adds the bot on Discord's own page, picks the server there and comes back with it saved.
+
 ## [3.387.0] - 2026-12-15
 
 ### Backend

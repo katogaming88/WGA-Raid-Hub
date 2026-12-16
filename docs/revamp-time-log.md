@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     58 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  139 h 48 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  10 h 58 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  146 h 8 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  5 h 48 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |           0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **321 h 57 m** |             |
+| **All revamp work**                |  **323 h 7 m** |             |
 
 ### By area
 
@@ -36,15 +36,15 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 22 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 26 h 19 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 16 h 25 m | ~24 h |
+| The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
+| What going live changes | Phase 2 | 22 h 5 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 0 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 0 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
-| The look across the site | Phase 3 | 5 h 23 m | ~5 h |
+| The look across the site | Phase 3 | 13 m | ~5 h |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
 | BoE sales | Phase 4 | 0 m | ~1 h 20 m |
@@ -1204,16 +1204,24 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:20-11:10 AM | PR #2167 (#1972) merged by Kat. #1769, My profile: two mockups on the real page (Kat picked the few-boxes one with the BiS list above gear), real tables, full width, gear tooltips, icon links to Warcraft Logs, Raider.IO and the Armory, a Viserio link per team, tests, Help pictures, screenshots, stamp 3.385.0, changelog, this row | Phase 3: After the new site goes live / The look across the site (#1769) | 50 m | ~40 m build, ~10 m Kat | 700,000 | Times and tokens estimated; Kat pulled this group in before go-live; the merge not yet counted |
-| 11:10-11:34 AM | #1769: Loot priority finished (bigger buttons), the Calendar and boss lineups from mockups to built | Phase 3: After the new site goes live / The look across the site (#1769) | 25 m | ~20 m build, ~5 m Kat | 295,000 |  |
-| 11:34 AM-12:22 PM | #1769: full-width pages, every Settings page, mockups for Create your guild and Join | Phase 3: After the new site goes live / The look across the site (#1769) | 50 m | ~40 m build, ~10 m Kat | 1,110,500 |  |
-| 3:34-4:33 PM | #1769: Create your guild and Join, Guild home, team Home and the front page, Wowhead tooltips on recent loot and items received | Phase 3: After the new site goes live / The look across the site (#1769) | 60 m | ~45 m build, ~15 m Kat | 577,200 |  |
-| 5:22-5:50 PM | #1769: Roster and Reports | Phase 3: After the new site goes live / The look across the site (#1769) | 30 m | ~25 m build, ~5 m Kat | 206,900 |  |
-| 6:25-6:35 PM | #1769: Streams and Officers | Phase 3: After the new site goes live / The look across the site (#1769) | 10 m | build, ~1 m Kat | 150,700 |  |
-| 7:08-7:35 PM | #1769: Sign up, Import loot, Reassign loot, Reviews, Site admin and About | Phase 3: After the new site goes live / The look across the site (#1769) | 25 m | ~20 m build, ~5 m Kat | 190,300 |  |
-| 8:10-9:10 PM | #1769: Join us, guild Members and Teams, Audit, History, BoE sales, Attendance, recruit panel, Sync link, error pages and Help, with new guide pictures; changelog, checks, these rows and the PR | Phase 3: After the new site goes live / The look across the site (#1769) | 60 m | build, ~2 m Kat | 400,000 | Tokens estimated; Kat's merge not yet counted |
+| 10:20-11:10 AM | PR #2167 (#1972) merged by Kat. #1769, My profile: two mockups on the real page (Kat picked the few-boxes one with the BiS list above gear), real tables, full width, gear tooltips, icon links to Warcraft Logs, Raider.IO and the Armory, a Viserio link per team, tests, Help pictures, screenshots, stamp 3.385.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1769) | 50 m | ~40 m build, ~10 m Kat | 700,000 | Times and tokens estimated; Kat pulled this group in before go-live; the merge not yet counted |
+| 11:10-11:34 AM | #1769: Loot priority finished (bigger buttons), the Calendar and boss lineups from mockups to built | Phase 2: Before the new site goes live / What going live changes (#1769) | 25 m | ~20 m build, ~5 m Kat | 295,000 |  |
+| 11:34 AM-12:22 PM | #1769: full-width pages, every Settings page, mockups for Create your guild and Join | Phase 2: Before the new site goes live / What going live changes (#1769) | 50 m | ~40 m build, ~10 m Kat | 1,110,500 |  |
+| 3:34-4:33 PM | #1769: Create your guild and Join, Guild home, team Home and the front page, Wowhead tooltips on recent loot and items received | Phase 2: Before the new site goes live / What going live changes (#1769) | 60 m | ~45 m build, ~15 m Kat | 577,200 |  |
+| 5:22-5:50 PM | #1769: Roster and Reports | Phase 2: Before the new site goes live / What going live changes (#1769) | 30 m | ~25 m build, ~5 m Kat | 206,900 |  |
+| 6:25-6:35 PM | #1769: Streams and Officers | Phase 2: Before the new site goes live / What going live changes (#1769) | 10 m | build, ~1 m Kat | 150,700 |  |
+| 7:08-7:35 PM | #1769: Sign up, Import loot, Reassign loot, Reviews, Site admin and About | Phase 2: Before the new site goes live / What going live changes (#1769) | 25 m | ~20 m build, ~5 m Kat | 190,300 |  |
+| 8:10-9:10 PM | #1769: Join us, guild Members and Teams, Audit, History, BoE sales, Attendance, recruit panel, Sync link, error pages and Help, with new guide pictures; changelog, checks, these rows and the PR | Phase 2: Before the new site goes live / What going live changes (#1769) | 60 m | build, ~2 m Kat | 400,000 | Tokens estimated; Kat's merge not yet counted |
 | 9:22-9:46 PM | #1983: the new app sidebar scrolls on a short window instead of folding its sections; fold code, toggles and tests removed, one browser check added, stamp 3.386.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1983) | 25 m | ~5 m build, ~20 m Kat | 130,500 | Merged 9:46 PM |
-| 9:49-10:05 PM | #1520: Staff ranks and one-time invites (Kat picked: only the Owner approves an Admin, two-factor later, rank table as written); migration with the rank column, the invite table, the six staff functions and the Discord-link merge fix, tests, docs, the Site admin Staff section and the invite page, stamp 3.387.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1520) | 15 m | build, ~2 m Kat | 140,800 | Review and merge not yet counted; tokens to the PR |
+| 9:49-10:05 PM | #1520: Staff ranks and one-time invites (Kat picked: only the Owner approves an Admin, two-factor later, rank table as written); migration with the rank column, the invite table, the six staff functions and the Discord-link merge fix, tests, docs, the Site admin Staff section and the invite page, stamp 3.387.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1520) | 15 m | build, ~2 m Kat | 140,800 | Review and merge in the next row |
+| 10:15-11:29 PM | PR #2172 (#1520): the button lined up with its dropdown, one failing check, two CodeRabbit rounds, the fresh-agent migration review (two rounds), merged by Kat | Phase 2: Before the new site goes live / What going live changes (#1520) | 45 m | ~40 m build, ~5 m Kat | 150,500 | The wait for CodeRabbit (10:17-10:46 PM) left out; the reviewing agent's own tokens not included |
+| 11:29-11:35 PM | #1520: cleanup after the merge, #1487 brought up to date, where-we-left-off note | Phase 2: Before the new site goes live / What going live changes (#1520) | 5 m | build | 10,200 | |
+
+### 2026-12-16
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:11-10:30 AM | #1728: Settings › Discord offers the server another team in the guild set up, or adds the bot through Discord's own picker; `discord-settings` connect step, the page Discord returns to, tests, Help text, screenshots, the #1769 rows moved to Phase 2, stamp 3.388.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1728) | 20 m | build | 274,100 | Review and merge not yet counted; tokens to the PR |
 
 ## Not counted (same sessions, not revamp)
 

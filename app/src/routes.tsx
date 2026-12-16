@@ -20,6 +20,7 @@ import { SeasonSettingsPage } from './settings/SeasonSettingsPage';
 import { LootSettingsPage } from './settings/LootSettingsPage';
 import { SimsSettingsPage } from './settings/SimsSettingsPage';
 import { DiscordSettingsPage } from './settings/DiscordSettingsPage';
+import { DiscordServerReturnPage } from './settings/DiscordServerReturnPage';
 import { ViserioSettingsPage } from './settings/ViserioSettingsPage';
 import { AuditPage } from './audit/AuditPage';
 import { AuditLogPage } from './settings/AuditLogPage';
@@ -207,6 +208,12 @@ export const routes: RouteObject[] = [
             path: '/apply/discord',
             element: <DiscordReturnPage />,
             handle: { title: 'Joining the Discord' } satisfies RouteHandle
+          },
+          // Back from Discord's server picker (#1728).
+          {
+            path: '/discord/server',
+            element: <DiscordServerReturnPage />,
+            handle: { title: 'Adding your Discord server' } satisfies RouteHandle
           },
           { path: '/old-profile', element: <OldProfileLink />, handle: { title: 'Profile' } satisfies RouteHandle },
           // A Staff invite link (#1520).
