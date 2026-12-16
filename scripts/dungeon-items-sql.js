@@ -167,6 +167,7 @@ async function main() {
   const kept = [];
   const dropped = [];
   const unreadable = [];
+  const failed = [];
   for (const item of parsed.items) {
     let facts = { icon: null, quality: null, itemLevel: null };
     try {
@@ -175,7 +176,7 @@ async function main() {
       facts = itemFacts(data);
       item.isPtr = isPtr;
     } catch (err) {
-      console.error(`[WARN] ${item.id} ${item.name}: lookup failed (${err.message})`);
+      failed.push(`${item.id} ${item.name} (${err.message})`);
     }
     icons[item.id] = facts.icon;
     const filtered = parsed.minQuality != null || parsed.minItemLevel != null;
@@ -183,6 +184,11 @@ async function main() {
     else if (keepsItem(facts, parsed)) kept.push(item);
     else dropped.push(`${item.name} (quality ${facts.quality}, item level ${facts.itemLevel})`);
     await new Promise((r) => setTimeout(r, 150));
+  }
+  // A missed lookup would go in with no icon and marked live.
+  if (failed.length) {
+    console.error(`Wowhead lookup failed for ${failed.length} items, so nothing was written: ${failed.join('; ')}`);
+    process.exit(1);
   }
   if (unreadable.length) {
     console.error(

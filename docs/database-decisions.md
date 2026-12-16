@@ -17,7 +17,7 @@ Shipped: 20261216105758_season_3_raids_and_dungeons.sql
 #2003 and #2004 first planned to tag Season 3's items with the PTR's zone, then add the raid and re-tag every item on launch day. Warcraft Logs already lists The Worldcore's live zone (59) beside its PTR one (60), and the boss ids are the game's own, so the live ids go in now.
 
 - **No PTR zone or PTR boss id is ever stored**, so there is nothing to re-tag and no leftover to hunt for, as happened with 12.1's zone 57. What is left for launch day is the season's date and `items.is_ptr`.
-- **An undated season is never current** (#1717), so nothing a team sees for this season changes.
+- **An undated season is never current** (#1717), so no page or job picks Season 3 by itself. It does become a choice where a season can be picked: Season view, Wishlist editing and the current site's report filters.
 - **The Gearhold's boss sits under The Worldcore's zone**, where Warcraft Logs files a mini raid's boss.
 - **No raid-size cap is set on Noctinaxx** (`raid_encounters.cap`): Season 2's two mini-raid bosses take 25 on Mythic, but Blizzard has not said so for this one.
 
