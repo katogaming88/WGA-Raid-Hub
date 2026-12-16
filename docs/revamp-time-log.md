@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  146 h 43 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |   147 h 8 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  5 h 58 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **325 h 52 m** |             |
+| **All revamp work**                |  **326 h 17 m** |             |
 
 ### By area
 
@@ -39,7 +39,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 22 h 25 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
-| Going live | Phase 2 | 15 m | ~7 h 30 m |
+| Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 10 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1141,7 +1141,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:30-3:15 PM | #2050: an expired invite link is removed after 14 days by a daily pg_cron job (remove_expired_invite_links()); Guild home's Needs your attention shows "Invite link expired" to roster editors; the Invite link section gives the removal date; rls and app tests, decision log, RLS doc, stamp 3.366.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2050) | 45 m | build | 400,000 | Tokens estimated |
 | 3:15-3:50 PM | #2050 finished: CodeRabbit's review, the fresh-agent migration review and its fixes (the notice clears at once on reset, the removal date follows the job's real run, RLS doc wording, a time-zone-proof test), CI's browser timeouts (the test harness answers the invite-link read), screenshots into the PR, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / The guild test (#2050) | 35 m | review | 300,000 | Times and tokens estimated |
 | 3:50-5:15 PM | sync #21 (Sync repo): each release attaches a download and the README opens with install steps (Sync PR #22); Kat asked for the download on our site, so the file name stays fixed for a latest-version link and #2116 was filed (Help section plus an Officer Settings link, Kat picked both); 0.3.0 shipped no download because the release job read a missing PR and failed, fixed with the app as one exe with its fonts built in (Sync #23, PR #24, Kat picked a single exe over an installer); 0.4.0 checked with its exe; Kat's three warning screenshots marked and added to the README (PR #26); Sync #27 filed for an installer later | Phase 2: Before the new site goes live / The guild test (sync #21) | 1 h 45 m | build, Kat decisions | 700,000 | Times and tokens estimated |
-| 5:15-5:30 PM | #2111: My recruits' "Not sure yet" link is "Any team (guild page)", the line under the list and the Help guide say who it is for; app tests, stamp, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2111) | 15 m | build | 80,000 | Tokens estimated; review and merge not yet counted |
+| 5:15-5:30 PM | #2111: My recruits' "Not sure yet" link is "Any team (guild page)", the line under the list and the Help guide say who it is for; app tests, stamp, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2111) | 15 m | build | 80,000 | Tokens estimated; review and merge in the 2:33 PM row |
 | 5:32-5:42 PM | #1697: the recorder signs in as Kat on the Sandbox, records in dark mode, hides the Streams popup and the dev sign-in's Battle.net prompt, speaks a line per page (edge-tts) and holds each page until it ends, and takes one screenshot per stop to check; the Sandbox had no loot, Kat picked adding it first (#2118 filed, #1697 waits on it); BoE sales left out of the tour (Kat) | Phase 2: Before the new site goes live / The guild test (#1697) | 10 m | build, Kat decisions | 250,000 | Tokens estimated |
 | 5:42-6:00 PM | #2118: a migration gives the Sandbox's fake raiders and Kat's Sandbox character some of their BiS boss drops this season and Heroic priority lists for what two or more still want; tried twice on the local prod copy, the pages checked; rls test, decision log, stamp 3.367.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2118) | 18 m | build | 300,000 | Tokens estimated; review and merge not yet counted |
 | 6:00-7:20 PM | #2118 finished: CodeRabbit's points (a two-slot wish counted twice, a test that passed on no awards) and Kat's pick of Heroic and Mythic loot with Upgrade and off-spec responses; the fresh-agent review's four notes (worn gear counts as owned, lists from any wish but a pass, the out-of-date badge in the decision log, the second-run test); screenshots into the PR, Kat's merge, cleanup. #1514 part 1: Viserio's API read, Kat's picks (three PRs, roster right away, free for now); the key, member links and roster queue tables, the change_viserio_settings permission, team_viserio_settings(), the 30-day link cleanup; rls tests (the before-delete trigger was cancelling deletes, caught and fixed), decision log, RLS doc, stamp 3.368.0, changelog, this row | Phase 2: Before the new site goes live / The guild test (#2118) 40 m, What going live changes (#1514) 40 m | 1 h 20 m | build, review, Kat decisions | 900,000 | Times and tokens estimated |
@@ -1230,6 +1230,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 1:35-2:02 PM | PR #2176 (#1988): the checks, the pull request, merge, cleanup, Kat's loading of the file and the check of production; Season 3's upgrade track ids found in the game's data and added to #2004 | Phase 4: Anytime, alongside / Midnight Season 3 catalog (#1988) | 20 m | ~15 m build, ~5 m Kat | 95,800 | |
 | 2:03-2:15 PM | #1613: officers hear in Discord when signups close by themselves at season start; one notice queued with the close, its message, the Settings › Discord label, tests red first, decision, stamp 3.390.0, changelog, this row | Phase 2: Before the new site goes live / Going live (#1613) | 15 m | build | 130,000 | Tokens estimated; review and merge not yet counted |
 | 2:15-2:25 PM | #2177 (Kat): tier pieces carry a Tier tag on wishlists and the loot priority list, tests, pictures on Season 2 and Season 3 data, stamp 3.390.1, changelog, this row | Phase 3: After the new site goes live / Revamp 3 extras (#2177) | 10 m | build | 60,000 | Tokens estimated; review and merge not yet counted |
+| 2:33-2:58 PM | PR #2178 (#1613): CodeRabbit answered, the fresh-agent migration review, its two notes fixed, merge, cleanup | Phase 2: Before the new site goes live / Going live (#1613) | 25 m | ~20 m build, ~5 m Kat | 187,900 | Tokens include the reviewing agent's 164,600 |
 
 ## Not counted (same sessions, not revamp)
 
