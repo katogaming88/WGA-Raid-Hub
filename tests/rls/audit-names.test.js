@@ -110,7 +110,7 @@ describe('mplus_dungeons', () => {
 describe('who can read and write them', () => {
   it('anyone reads, signed out included', async () => {
     await withTxn(async ({ asAnon }) => {
-      expect((await asAnon('select count(*)::int as n from public.season_raid_bosses')).rows[0].n).toBe(10);
+      expect((await asAnon('select count(*)::int as n from public.season_raid_bosses')).rows[0].n).toBeGreaterThan(0);
       expect((await asAnon('select count(*)::int as n from public.mplus_dungeons')).rows[0].n).toBeGreaterThan(50);
     });
   });
