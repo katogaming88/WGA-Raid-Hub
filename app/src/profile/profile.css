@@ -421,12 +421,11 @@
   font-weight: 400;
 }
 
+/* A long name wraps beside its tag, which stays on the row. */
 .priority-item {
+  display: flex;
+  align-items: center;
   font-weight: 600;
-}
-
-.priority-item > * {
-  vertical-align: middle;
 }
 
 /* Wraps: "Held In Off-hand" is wider than the column. */
@@ -914,7 +913,7 @@
 
   .wishlist-item .source-tag {
     display: inline-block;
-    margin-left: var(--space-2);
+    margin-inline: var(--space-2);
     vertical-align: middle;
   }
 
@@ -981,6 +980,10 @@
 }
 
 /* Not the Heroic or Mythic colors, which mean a difficulty. */
+.source-tier {
+  color: var(--ember-text);
+}
+
 .source-dungeon {
   color: var(--brand);
 }

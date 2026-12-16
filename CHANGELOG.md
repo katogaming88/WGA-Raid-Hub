@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.390.1] - 2026-12-16
+
+### Project
+
+- In the new app, tier pieces carry a Tier tag on wishlists and on the profile's loot priority list, beside the M+ and Crafted ones (#2177). A long item name there wraps beside its tag.
+
 ## [3.390.0] - 2026-12-16
 
 ### Backend

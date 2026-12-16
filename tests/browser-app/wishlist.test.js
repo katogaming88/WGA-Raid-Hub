@@ -127,7 +127,7 @@ async function readEditor(page) {
           notFromRaid: text(panel.querySelector('.wishlist-not-raid strong'))
         };
         for (const li of panel.querySelectorAll('.wishlist-item')) {
-          const name = text(li.querySelector('.wishlist-item-name'));
+          const name = text(li.querySelector('.wishlist-item-name .item-link'));
           entry.items.push(name);
           const taken = text(li.querySelector('.wishlist-taken'));
           if (taken) entry.taken.push({ item: name, by: /^Your (.*) BiS$/.exec(taken)[1] });

@@ -159,7 +159,7 @@ describe('Mark Received (new app), checked against the current site', () => {
       const names = await opened.page.evaluate(() =>
         [...document.querySelectorAll('main .priority-table tbody tr')]
           .filter((tr) => tr.querySelector('.mark-received'))
-          .map((tr) => tr.querySelector('.priority-item').textContent.trim())
+          .map((tr) => tr.querySelector('.priority-item .item-link').textContent.trim())
       );
       expect(names.sort()).toEqual([...MARKABLE].sort());
       expect(opened.unexpected).toEqual([]);
