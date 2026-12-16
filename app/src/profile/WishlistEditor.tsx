@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent } from 'react';
+import { flushSync } from 'react-dom';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DataState } from '../components/DataState';
 import { ItemLink } from '../components/ItemLink';
@@ -366,7 +367,9 @@ function SlotTabs({
               : null;
     if (next === null) return;
     event.preventDefault();
-    setChosen(slots[next]!.slot);
+    // Drawn first: the chosen tab is bold, so wider, and focusing it scrolls it
+    // fully into the row only once it has that width.
+    flushSync(() => setChosen(slots[next]!.slot));
     refs.current[next]?.focus();
   };
 
