@@ -196,14 +196,17 @@ function ServerLine({ teamId, server, read }: { teamId: number; server: DiscordS
   const others = read.servers.filter((s) => s.id !== server.id);
   return (
     <div className="discord-server">
-      <p>
-        <strong>{server.name ?? 'A server the bot has left'}</strong>{' '}
-        <span className={server.botIn ? 'discord-good' : 'discord-problem'}>
-          {server.botIn
-            ? '· the bot is in the server'
-            : '· the bot isn’t in it any more. Nothing posts until it is added back.'}
-        </span>
-      </p>
+      {server.botIn ? (
+        <p>
+          <strong>{server.name}</strong> <span className="discord-good">· the bot is in the server</span>
+        </p>
+      ) : (
+        // Discord won't name a server the bot isn't in.
+        <p>
+          <strong className="discord-problem">The bot was removed from your team’s Discord server.</strong> Nothing
+          posts until it is added back.
+        </p>
+      )}
       {!server.botIn && !read.hasDiscord && <ConnectDiscord />}
       {!server.botIn && read.hasDiscord && (
         <button type="button" className="button button-primary" onClick={() => addBot(teamId, pathname, server.id)}>
