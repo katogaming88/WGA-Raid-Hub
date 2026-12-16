@@ -117,9 +117,8 @@ Deno.test('closing joins two managers with or', () => {
   );
 });
 
-Deno.test('soldPost is the pinned body: one username, the content, and only the finder allowed to ping', () => {
+Deno.test('soldPost is the pinned body: the content, and only the finder allowed to ping', () => {
   assertEquals(soldPost(SOLD_ROW, FINDER_ID, [MANAGER_ID]), {
-    username: 'BoE Sales',
     content: RESOLVED_CONTENT,
     allowed_mentions: { parse: [], users: ['100000000000000001'] }
   });
@@ -154,7 +153,6 @@ Deno.test('soldPost clamps a longer content to 1997 characters and an ellipsis',
 
 Deno.test('soldPost from a local stack leads with the marker and allows nobody to ping', () => {
   assertEquals(soldPost(SOLD_ROW, FINDER_ID, [MANAGER_ID], 'local'), {
-    username: 'BoE Sales',
     content: '[local]\n' + RESOLVED_CONTENT,
     allowed_mentions: { parse: [], users: [] }
   });

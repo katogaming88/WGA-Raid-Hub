@@ -64,7 +64,6 @@ export type SaleRow = {
 };
 
 export type SoldPost = {
-  username: string;
   content: string;
   allowed_mentions: { parse: never[]; users: string[] };
 };
@@ -153,7 +152,7 @@ export function closing(payoutDonated: boolean | null | undefined, managerIds: s
     : 'Please get in touch with your raid leaders or ' + managerText + ' ' + PAYOUT_WINDOW + ' to receive your gold.';
 }
 
-// The webhook body. Only the finder is notified, and only ever the finder.
+// The message body. Only the finder is notified, and only ever the finder.
 // parse is empty, so @everyone, @here and every role are suppressed whatever
 // ends up in the content, and the users allowlist is the sole thing that can
 // ping: one finder, or nobody. The manager mention renders as a clickable
@@ -179,10 +178,6 @@ export function soldPost(
     '\n\n' +
     closing(row.payout_donated, managerIds);
   return {
-    // One name across the found and sold posts (#918). Without it Discord
-    // shows whatever the webhook is called in the channel's integration
-    // settings, which a rename there would silently change.
-    username: 'BoE Sales',
     content: content.length > 2000 ? content.slice(0, 1997) + '...' : content,
     allowed_mentions: allowedMentions(source, finderId ? [finderId] : [])
   };

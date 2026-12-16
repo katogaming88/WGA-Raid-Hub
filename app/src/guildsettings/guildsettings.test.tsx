@@ -25,6 +25,8 @@ function signedIn(opts: {
   return {
     ...base,
     session: fakeSession({ discord: { id: 'discord-x', name: 'Someone' } }),
+    // The BoE channels on the Teams tab (#1087): no Discord server picked yet.
+    invoke: () => ({ data: { success: true, posts: [], servers: [] } }),
     rpc(name, args) {
       if (name === 'current_discord_id') return { data: 'discord-x' };
       if (name === 'my_permissions' && opts.guildPermissions) {
@@ -291,5 +293,96 @@ describe('the BoE sales switch (#2021)', () => {
     renderApp('/g/wga/settings/teams', signedIn({ guildOfficer: false, guildPermissions: ['create_teams'] }));
     await screen.findByRole('heading', { level: 1, name: 'Teams' });
     expect(screen.queryByRole('checkbox', { name: 'The guild uses the BoE sales page' })).not.toBeInTheDocument();
+  });
+});
+
+describe('the BoE post channels (#1087)', () => {
+  const channel = (id: string, name: string, missing: string[] = []) => ({ id, name, category: 'Guild', missing });
+  const WGA = {
+    id: '100000000000000001',
+    name: 'We Go Again',
+    channels: [
+      channel('500000000000000001', 'boe-finds'),
+      channel('500000000000000002', 'boe-sales'),
+      channel('500000000000000003', 'officers', ['Send Messages'])
+    ]
+  };
+  const FINDS = { kind: 'boe_found', server_id: WGA.id, channel_id: '500000000000000001' };
+  const open = (answer: unknown, invokes: unknown[] = []) => {
+    const base = signedIn({ guildOfficer: true });
+    return renderApp('/g/wga/settings/teams', {
+      ...base,
+      rpc: (name, args) => (name === 'set_guild_discord_post' ? { data: null } : base.rpc!(name, args)),
+      invoke(_name, args) {
+        invokes.push((args as { body: unknown }).body);
+        return { data: answer };
+      }
+    });
+  };
+  const finds = () => screen.findByRole('combobox', { name: 'Finds channel' });
+  const sales = () => screen.findByRole('combobox', { name: 'Sales channel' });
+  const row = (name: string) => within(screen.getByRole('group', { name }));
+
+  it('shows what is saved, and saves a newly picked channel with the server it is in', async () => {
+    const { client } = open({ posts: [FINDS], servers: [WGA] });
+    expect(await finds()).toHaveDisplayValue('#boe-finds');
+    expect(await sales()).toHaveDisplayValue('Off: don’t post');
+    await userEvent.selectOptions(await sales(), '#boe-sales');
+    await userEvent.click(row('Sales').getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'set_guild_discord_post',
+        { p_guild_id: 1, p_kind: 'boe_sold', p_server_id: WGA.id, p_channel_id: '500000000000000002' }
+      ])
+    );
+  });
+
+  it('Off saves no channel', async () => {
+    const { client } = open({ posts: [FINDS], servers: [WGA] });
+    await userEvent.selectOptions(await finds(), 'Off: don’t post');
+    await userEvent.click(row('Finds').getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'set_guild_discord_post',
+        { p_guild_id: 1, p_kind: 'boe_found', p_server_id: null, p_channel_id: null }
+      ])
+    );
+  });
+
+  it('sends a test to the picked channel, saved or not', async () => {
+    const invokes: unknown[] = [];
+    open({ posts: [], servers: [WGA] }, invokes);
+    const button = async () => row('Sales').getByRole('button', { name: /Send a test/ });
+    await sales();
+    expect(await button()).toBeDisabled();
+    await userEvent.selectOptions(await sales(), '#boe-sales');
+    await userEvent.click(await button());
+    await waitFor(() =>
+      expect(invokes).toContainEqual({
+        guildId: 1,
+        action: 'guild_test',
+        kind: 'boe_sold',
+        channelId: '500000000000000002'
+      })
+    );
+  });
+
+  it('a channel the bot can’t post in says what to fix and can’t be saved', async () => {
+    open({ posts: [], servers: [WGA] });
+    await userEvent.selectOptions(await finds(), '#officers');
+    expect(row('Finds').getByText(/The bot can't post here.*Send Messages on/)).toBeInTheDocument();
+    expect(row('Finds').getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('a deleted channel says so, and can be turned off', async () => {
+    open({ posts: [{ ...FINDS, channel_id: '500000000000000009' }], servers: [WGA] });
+    expect(await finds()).toHaveDisplayValue('A deleted channel');
+    await userEvent.selectOptions(await finds(), 'Off: don’t post');
+    expect(row('Finds').getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('with no Discord server on any team, says where to pick one', async () => {
+    open({ posts: [], servers: [] });
+    expect(await screen.findByText(/first pick a server on one of your teams/)).toBeInTheDocument();
   });
 });

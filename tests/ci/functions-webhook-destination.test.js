@@ -54,7 +54,7 @@ describe('Discord destinations resolve through the shared module (#1081)', () =>
       }
     }
     expect(bad).toEqual([]);
-    expect(named.length).toBeGreaterThanOrEqual(3);
+    expect(named.length).toBeGreaterThanOrEqual(1);
     expect([...new Set(named)].sort()).toEqual(Object.keys(DESTINATIONS).sort());
   });
 

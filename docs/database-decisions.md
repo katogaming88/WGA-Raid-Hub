@@ -10,6 +10,23 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-16 -- Each guild picks its BoE channels, and the bot posts there (#1087, #1695)
+
+Shipped: 20261216160820_guild_discord_posts.sql
+
+The BoE Found and BoE Sold channels were two webhook URLs among the Edge Function secrets, one pair for the whole site. The issue, written when the site had one guild, planned a one-row `guild_discord_config`. `guild_discord_posts` holds a row per guild and kind of post instead, as `team_discord_posts` does per team.
+
+- **Picked on Guild settings, in this same change** (Kat, 2026-12-16), from the channels of the servers the guild's teams already use. No one types an id, and the function refuses any other server, so a guild can't aim its posts at another guild's Discord. The posters check the channel is still in that server before they post.
+- **Who may change it: Edit BoE payout settings**, the permission behind the BoE sales switch beside it, or a site admin.
+- **No Sales channel means sales post nowhere** (Kat, 2026-12-16). The issue had them fall back to the Finds channel, which would leave no way to turn them off.
+- **The posts carry the bot's name and picture** (Kat, 2026-12-16), not "BoE Sales": a bot can't rename itself for one message.
+- **#1695 came along**, because every guild's sales now post. A finder's name is only looked up in the find's own guild, and the post names only that guild's BoE managers.
+- **Nothing is carried over from the secrets**: a webhook URL doesn't say which channel it belongs to, so the channels are picked once after the deploy.
+
+[Full discussion -> #1087](https://github.com/katogaming88/WGA-Raid-Hub/issues/1087).
+
+---
+
 ## 2026-12-16 -- Officers hear when signups close by themselves (#1613)
 
 Shipped: 20261216140523_signups_closed_notice.sql

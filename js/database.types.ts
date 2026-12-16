@@ -1068,6 +1068,38 @@ export type Database = {
         }
         Relationships: []
       }
+      guild_discord_posts: {
+        Row: {
+          channel_id: string
+          guild_id: number
+          kind: string
+          server_id: string
+          updated_at: string
+        }
+        Insert: {
+          channel_id: string
+          guild_id: number
+          kind: string
+          server_id: string
+          updated_at?: string
+        }
+        Update: {
+          channel_id?: string
+          guild_id?: number
+          kind?: string
+          server_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "guild_discord_posts_guild_id_fkey"
+            columns: ["guild_id"]
+            isOneToOne: false
+            referencedRelation: "guilds"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       guild_grants: {
         Row: {
           created_at: string
@@ -7459,6 +7491,7 @@ export type Database = {
         }[]
       }
       guild_creation_open: { Args: never; Returns: boolean }
+      guild_discord_settings: { Args: { p_guild_id: number }; Returns: Json }
       guild_members: {
         Args: { p_guild_id: number }
         Returns: {
@@ -8089,6 +8122,15 @@ export type Database = {
       }
       set_guild_boe_sales: {
         Args: { p_guild_id: number; p_on: boolean }
+        Returns: undefined
+      }
+      set_guild_discord_post: {
+        Args: {
+          p_channel_id: string
+          p_guild_id: number
+          p_kind: string
+          p_server_id: string
+        }
         Returns: undefined
       }
       set_guild_officer_bios: {

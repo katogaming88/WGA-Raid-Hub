@@ -599,8 +599,8 @@ production should already have failed the run and posted; reading it by hand
 is for the times you want to see it rather than trust it.
 
 **Point the functions at it.** A function decides where its Discord post
-goes from where it is running (#1081): on a local stack the three webhook
-posters (`boe-webhook`, `boe-sold-webhook`, `contact-webhook`) and
+goes from where it is running (#1081): on a local stack the two BoE
+posters (`boe-webhook`, `boe-sold-webhook`), `contact-webhook` and
 `discord-bot-webhook`'s notices (#959) send to `DISCORD_TEST_WEBHOOK_URL`,
 marked `[local]` with nobody pinged, and never to a live name or as the bot,
 whatever the file holds. Copy `supabase/functions/.env.example`
@@ -661,7 +661,8 @@ curl -X POST "http://127.0.0.1:54321/functions/v1/boe-webhook" \
 
 That answers `{"success":true}` and the post prints in the sink's terminal
 with `[local]` as its first line; the serve terminal logs
-`discord destination boe-found: local via DISCORD_TEST_WEBHOOK_URL`. `id` is
+`boe-found posted: local`. A local stack posts whether or not the guild has a
+channel picked (#1087). `id` is
 a row in `boe_items`; the seed ships two. The posters carry no test mode
 (#1086), so what prints is the real post: the found post claims its row
 (`found_posted_at`), and a second post of the same id answers

@@ -48,7 +48,7 @@ begin
     end if;
   end if;
 
-  -- 3. The name, matched across every team.
+  -- 3. The name, matched across every team of the find's own guild (#1695).
   --
   -- Compare first name segments: a finder_name may be bare ("Brugamen") or
   -- carry a realm ("Glizzygary-Dalaran", "Warbird-Burning Blade"), so neither
@@ -72,9 +72,11 @@ begin
   select count(distinct pe.discord_id), min(pe.discord_id)
   into v_distinct, v_discord_id
   from public.players p
+  join public.teams t on t.id = p.team_id
   join public.team_members tm on tm.id = p.team_member_id
   join public.people pe on pe.id = tm.person_id
-  where lower(btrim(split_part(p.name_realm, '-', 1))) = v_first;
+  where t.guild_id = (select f.guild_id from public.teams f where f.id = v_row.team_id)
+    and lower(btrim(split_part(p.name_realm, '-', 1))) = v_first;
 
   if v_distinct = 1 then
     return v_discord_id;

@@ -51,6 +51,7 @@ import {
 import { addBot } from './connectServer';
 import '../characters/characters.css';
 import { Icon } from '../components/Icon';
+import { ChannelOptions } from './ChannelOptions';
 import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
@@ -602,7 +603,6 @@ function ChannelField({
 }) {
   const id = useId();
   const problem = value ? channelProblem(server, value) : null;
-  const categories = [...new Set(server.channels.map((c) => c.category))];
   const gone = saved && !server.channels.some((c) => c.id === saved);
   return (
     <div className="field">
@@ -619,22 +619,7 @@ function ChannelField({
       >
         <option value="">Pick a channel</option>
         {gone && <option value={saved}>A deleted channel</option>}
-        {categories.map((category) => {
-          const options = server.channels
-            .filter((c) => c.category === category)
-            .map((c) => (
-              <option key={c.id} value={c.id}>
-                #{c.name}
-              </option>
-            ));
-          return category ? (
-            <optgroup key={category} label={category}>
-              {options}
-            </optgroup>
-          ) : (
-            options
-          );
-        })}
+        <ChannelOptions channels={server.channels} />
       </select>
       {problem && (
         <p id={`${id}-problem`} className="field-hint discord-problem">

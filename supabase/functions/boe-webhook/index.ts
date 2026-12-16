@@ -1,9 +1,8 @@
 // boe-webhook (#746): the BoE Found submit card posts here after
 // submit_boe_found succeeds, replacing the Google Form -> Apps Script ->
-// relay bot hop with a single direct post to a Discord native incoming
-// webhook. Every team's report lands in the same channel, so there is no
-// per-team routing, and the call site is fire-and-forget: the RPC insert is
-// the write of record and this is a best-effort notification.
+// relay bot hop. The bot posts every team's report in the channel their guild
+// picked on Guild settings (#1087), and the call site is fire-and-forget: the
+// RPC insert is the write of record and this is a best-effort notification.
 //
 // It takes a row id and reads the row (#956). It used to post its request
 // body, and the card is a public unauthenticated form, so whatever reached
@@ -26,7 +25,8 @@
 // decorative. The note is still raider text once it is on the row, so both
 // sanitisers below stay.
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
-import { marker, resolveDestination } from '../_shared/discord-destination.ts';
+import { type BoeChannel, boeId, NO_CHANNEL, postBoe, sourceOf } from '../_shared/boe-post.ts';
+import { marker, resolveBot } from '../_shared/discord-destination.ts';
 import { truncate } from '../_shared/discord-text.ts';
 import { VERSION } from './version.ts';
 
@@ -95,17 +95,17 @@ Deno.serve(async (req) => {
   };
 
   try {
-    const { id } = await req.json();
-    numericId = Number(id);
-    if (id === undefined || id === null || id === '' || !Number.isInteger(numericId) || numericId <= 0) {
+    const id = boeId((await req.json())?.id);
+    if (id === null) {
       return jsonResponse({ success: false, error: 'Missing id' }, 400);
     }
+    numericId = id;
 
-    // Where this goes is the resolver's call (#1081): the found channel on
-    // production, the test webhook on a local stack, nowhere with nothing set.
-    const dest = resolveDestination(Deno.env, { destination: 'boe-found' });
+    // Who posts it is the resolver's call (#1081): the bot on production, the
+    // test webhook on a local stack.
+    const dest = resolveBot(Deno.env);
     if (dest.kind === 'skip') {
-      if (dest.reason) console.warn('discord destination boe-found: skipped, ' + dest.reason);
+      if (dest.reason) console.warn('boe-found: skipped, ' + dest.reason);
       return jsonResponse({ success: true, skipped: true, ...(dest.reason ? { reason: dest.reason } : {}) });
     }
 
@@ -127,7 +127,33 @@ Deno.serve(async (req) => {
     // A second read rather than a teams(name) embed: an embed's shape depends
     // on how PostgREST reads the relationship, and nothing in CI parses this
     // file to catch getting it wrong.
-    const { data: team } = await db.from('teams').select('name').eq('id', row.team_id).maybeSingle();
+    const { data: team, error: teamError } = await db
+      .from('teams')
+      .select('name, guild_id')
+      .eq('id', row.team_id)
+      .maybeSingle();
+    if (teamError || !team) {
+      console.error('boe-webhook team read failed:', teamError?.message ?? 'no team ' + row.team_id);
+      return jsonResponse({ success: false, error: 'Could not read the find' }, 500);
+    }
+
+    // The find's own guild's channel (#1087). No channel is off, and it is
+    // checked before the claim, so a find is never marked posted when it wasn't.
+    let channel: BoeChannel | null = null;
+    if (dest.kind === 'bot') {
+      const { data: picked, error: pickedError } = await db
+        .from('guild_discord_posts')
+        .select('server_id, channel_id')
+        .eq('guild_id', team.guild_id)
+        .eq('kind', 'boe_found')
+        .maybeSingle();
+      if (pickedError) {
+        console.error('boe-webhook channel read failed:', pickedError.message);
+        return jsonResponse({ success: false, error: 'Could not read the channel' }, 500);
+      }
+      if (!picked) return jsonResponse({ success: true, skipped: true, reason: NO_CHANNEL });
+      channel = { serverId: picked.server_id, channelId: picked.channel_id };
+    }
 
     const rankText = row.upgrade_rank ? oneLine(row.upgrade_rank) : '';
     // Track is nullable on rows predating #865, so the chunk drops out.
@@ -144,7 +170,7 @@ Deno.serve(async (req) => {
     const lines = [
       '## BoE Found',
       '**Finder:** ' + truncate(oneLine(row.finder_name) || 'Unknown', 200),
-      '**Team:** ' + (oneLine(team?.name) || 'Unknown'),
+      '**Team:** ' + (oneLine(team.name) || 'Unknown'),
       '**Item:** ' + itemText
     ];
 
@@ -179,35 +205,26 @@ Deno.serve(async (req) => {
     }
     claimTaken = true;
 
-    const mark = marker(dest.source);
+    const mark = marker(sourceOf(dest));
     if (mark) lines.unshift(mark);
     const content = lines.join('\n');
 
-    const response = await fetch(dest.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        // One name across the found and sold posts (#918). Without it Discord
-        // shows whatever the webhook is called in the channel's integration
-        // settings, which a rename there would silently change.
-        username: 'BoE Sales',
-        content: content.length > 2000 ? content.slice(0, 1997) + '...' : content,
-        // Nothing on this post pings anyone: not a user, not a role, and not
-        // @everyone or @here. The finder is a character name rather than a
-        // Discord id here, and the note is raider text, so there is nothing
-        // this post has any business notifying.
-        allowed_mentions: { parse: [] }
-      })
+    const problem = await postBoe({ fetch: globalThis.fetch, env: Deno.env }, dest, channel, {
+      content: content.length > 2000 ? content.slice(0, 1997) + '...' : content,
+      // Nothing on this post pings anyone: not a user, not a role, and not
+      // @everyone or @here. The finder is a character name rather than a
+      // Discord id here, and the note is raider text, so there is nothing
+      // this post has any business notifying.
+      allowed_mentions: { parse: [] }
     });
-
-    if (!response.ok) {
-      console.error('Discord webhook error: ' + response.status + ' - ' + (await response.text()));
+    if (problem) {
+      console.error('boe-found not posted for guild ' + team.guild_id + ': ' + problem);
       await releaseClaim();
-      return jsonResponse({ success: false, error: 'Discord responded with ' + response.status });
+      return jsonResponse({ success: false, error: problem });
     }
 
     // Once per post Discord took, never the URL.
-    console.info('discord destination boe-found: ' + dest.source + ' via ' + dest.via);
+    console.info('boe-found posted: ' + sourceOf(dest));
     return jsonResponse({ success: true });
   } catch (err) {
     console.error('boe-webhook error:', err);

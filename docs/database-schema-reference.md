@@ -227,6 +227,12 @@ Find my ticket, per Discord server ([#1542](https://github.com/katogaming88/WGA-
 
 ---
 
+## `guild_discord_posts`
+
+The Discord channel each of a guild's BoE posts goes to ([#1087](https://github.com/katogaming88/WGA-Raid-Hub/issues/1087)): `guild_id` and `kind` (`boe_found` or `boe_sold`; together the PK), `server_id`, `channel_id`, `updated_at`. No row means that post is off. Picked on Guild settings.
+
+---
+
 ## `recruit_applications`
 
 Recruit records ([#1539](https://github.com/katogaming88/WGA-Raid-Hub/issues/1539)): one per person per team per attempt, from the form (`source` `application`) or added by an officer for someone who came in through a Discord ticket (`added_by_officer`). One open (`closed_at` null) per person per team.

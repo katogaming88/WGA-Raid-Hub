@@ -42,3 +42,8 @@ export function discordNoContent(): Response {
 export function discordError(status: number, text = ''): Response {
   return new Response(text, { status });
 }
+
+// What Discord answers the bot's read of a channel with (#1087).
+export function discordChannel(guildId: string): Response {
+  return new Response(JSON.stringify({ guild_id: guildId }), { status: 200 });
+}

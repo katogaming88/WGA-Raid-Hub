@@ -18,13 +18,11 @@
 // real ones and index.ts is the one line that serves it. The text of the
 // post is format.ts.
 import { type SaleRow, soldPost } from './format.ts';
-import { type Env, resolveDestination } from '../_shared/discord-destination.ts';
+import { type BoeChannel, boeId, NO_CHANNEL, postBoe, sourceOf } from '../_shared/boe-post.ts';
+import { type Env, resolveBot } from '../_shared/discord-destination.ts';
 import { VERSION } from './version.ts';
 
 export type { SaleRow };
-
-// We Go Again's guilds.id, whose Discord the sold channel is (#1647).
-const BOE_CHANNEL_GUILD_ID = 1;
 
 // One method per read the function performs. Production implements it over
 // supabase-js in deps.ts; a test hands in a plain object.
@@ -37,12 +35,15 @@ export interface SaleDb {
   // Read as the caller, so a find they cannot read is null too.
   readSale(authHeader: string, id: number): Promise<SaleRow | null>;
   resolveFinderDiscordId(authHeader: string, id: number): Promise<string | null>;
-  managerDiscordIds(): Promise<string[]>;
+  // The find's guild's managers only (#1695).
+  managerDiscordIds(guildId: number): Promise<string[]>;
+  // Where the guild's sold posts go (#1087); null when it has them off.
+  soldChannel(guildId: number): Promise<BoeChannel | null>;
 }
 
 export type { Env };
 
-export type Deps = { fetch: typeof fetch; env: Env; db: SaleDb };
+export type Deps = { fetch: typeof fetch; env: Env; db: SaleDb; sleep?: (ms: number) => Promise<unknown> };
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -65,8 +66,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   try {
-    const { id } = await req.json();
-    if (id === undefined || id === null || Number.isNaN(Number(id))) {
+    const id = boeId((await req.json())?.id);
+    if (id === null) {
       return jsonResponse({ success: false, error: 'Missing id' }, 400);
     }
 
@@ -92,18 +93,18 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return jsonResponse({ success: false, error: 'Not authorized' }, 403);
     }
 
-    // Where this goes is the resolver's call (#1081): the sold chain on
-    // production, the test webhook on a local stack. With nothing to post to
-    // it no-ops, the way the found function does.
-    const dest = resolveDestination(deps.env, { destination: 'boe-sold' });
+    // Who posts it is the resolver's call (#1081): the bot on production, the
+    // test webhook on a local stack. With no test webhook it no-ops, the way
+    // the found function does.
+    const dest = resolveBot(deps.env);
     if (dest.kind === 'skip') {
-      if (dest.reason) console.warn('discord destination boe-sold: skipped, ' + dest.reason);
+      if (dest.reason) console.warn('boe-sold: skipped, ' + dest.reason);
       return jsonResponse({ success: true, skipped: true, ...(dest.reason ? { reason: dest.reason } : {}) });
     }
 
     let row: SaleRow | null;
     try {
-      row = await deps.db.readSale(authHeader, Number(id));
+      row = await deps.db.readSale(authHeader, id);
     } catch (err) {
       console.error('boe-sold-webhook row read failed:', err instanceof Error ? err.message : err);
       return jsonResponse({ success: false, error: 'Could not read the find' }, 500);
@@ -114,16 +115,16 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (isSiteAdmin !== true && !boeTeamIds.includes(row.team_id)) {
       return jsonResponse({ success: false, error: 'Not authorized' }, 403);
     }
-    // The BoE channels this posts to are We Go Again's, so another guild's
-    // sale goes nowhere until each guild has its own (#1695).
-    if (row.guild_id !== BOE_CHANNEL_GUILD_ID) {
-      return jsonResponse({ success: true, skipped: true, reason: "not this channel's guild" });
-    }
     // Only a sold row is news. A replay after Undo Sale, or an id that has
     // since been paid or retired, posts nothing rather than announcing a sale
     // that is no longer standing.
     if (row.status !== 'sold') {
       return jsonResponse({ success: true, skipped: true, reason: 'not sold' });
+    }
+    // The find's own guild's channel (#1087). No channel is off.
+    const channel = dest.kind === 'bot' ? await deps.db.soldChannel(row.guild_id) : null;
+    if (dest.kind === 'bot' && !channel) {
+      return jsonResponse({ success: true, skipped: true, reason: NO_CHANNEL });
     }
 
     // The finder's Discord id, in one call (#918): the id stamped on the row
@@ -134,25 +135,20 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // people, and the finder's name renders in bold with no ping instead.
     // On the caller's session rather than the service role, so the
     // function's own gate does real work.
-    const finderId = await deps.db.resolveFinderDiscordId(authHeader, Number(id));
+    const finderId = await deps.db.resolveFinderDiscordId(authHeader, id);
 
     // The manager list is read at post time, so it follows the grant without
     // anyone editing this file.
-    const managerIds = await deps.db.managerDiscordIds();
+    const managerIds = await deps.db.managerDiscordIds(row.guild_id);
 
-    const response = await deps.fetch(dest.url, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(soldPost(row, finderId, managerIds, dest.source))
-    });
-
-    if (!response.ok) {
-      console.error('Discord webhook error: ' + response.status + ' - ' + (await response.text()));
-      return jsonResponse({ success: false, error: 'Discord responded with ' + response.status });
+    const problem = await postBoe(deps, dest, channel, soldPost(row, finderId, managerIds, sourceOf(dest)));
+    if (problem) {
+      console.error('boe-sold not posted for guild ' + row.guild_id + ': ' + problem);
+      return jsonResponse({ success: false, error: problem });
     }
 
     // Once per post Discord took, never the URL.
-    console.info('discord destination boe-sold: ' + dest.source + ' via ' + dest.via);
+    console.info('boe-sold posted: ' + sourceOf(dest));
     return jsonResponse({ success: true });
   } catch (err) {
     console.error('boe-sold-webhook error:', err);

@@ -8,7 +8,7 @@ One row per guild. url_key is the /g/<key> segment of an address: readable for W
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer |  | false | [public.teams](public.teams.md) [public.retired_url_keys](public.retired_url_keys.md) [public.guild_grants](public.guild_grants.md) [public.guild_rank_permissions](public.guild_rank_permissions.md) [public.guild_ranks](public.guild_ranks.md) [public.guild_recruiters](public.guild_recruiters.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.welcome_back](public.welcome_back.md) |  |  |
+| id | integer |  | false | [public.teams](public.teams.md) [public.retired_url_keys](public.retired_url_keys.md) [public.guild_grants](public.guild_grants.md) [public.guild_rank_permissions](public.guild_rank_permissions.md) [public.guild_ranks](public.guild_ranks.md) [public.guild_recruiters](public.guild_recruiters.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.welcome_back](public.welcome_back.md) [public.guild_discord_posts](public.guild_discord_posts.md) |  |  |
 | name | text |  | false |  |  | The guild's display name. A label only: guilds are identified by url_key and id, so two guilds may share a name (#1226). |
 | url_key | text | new_url_code() | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
@@ -60,6 +60,7 @@ erDiagram
 "public.guild_recruiters" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
 "public.discord_find_ticket" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
 "public.welcome_back" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
+"public.guild_discord_posts" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
 
 "public.guilds" {
   integer id
@@ -142,6 +143,13 @@ erDiagram
   integer welcomed_by FK
   timestamp_with_time_zone welcomed_at
   boolean officer_record
+}
+"public.guild_discord_posts" {
+  integer guild_id FK
+  text kind
+  text server_id
+  text channel_id
+  timestamp_with_time_zone updated_at
 }
 ```
 

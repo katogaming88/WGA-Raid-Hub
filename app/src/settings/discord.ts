@@ -140,10 +140,12 @@ export function sheetTiming(sheet: Pick<SignupSheet, 'keep_raids_posted' | 'hour
   return `${sheet.hours_before} hours before each raid`;
 }
 
-const channelOf = (server: DiscordServer, id: string) => server.channels.find((c) => c.id === id);
+type HasChannels = Pick<DiscordServer, 'channels'>;
+
+const channelOf = (server: HasChannels, id: string) => server.channels.find((c) => c.id === id);
 
 // The channel's name as Discord has it now, or null when it is gone.
-export function channelName(server: DiscordServer, id: string): string | null {
+export function channelName(server: HasChannels, id: string): string | null {
   const channel = channelOf(server, id);
   return channel ? `#${channel.name}` : null;
 }
@@ -155,7 +157,7 @@ export function roleName(server: DiscordServer, id: string): string | null {
 
 // What is wrong with a picked channel, in words an officer can act on in
 // Discord, or null when the bot can post there.
-export function channelProblem(server: DiscordServer, id: string): string | null {
+export function channelProblem(server: HasChannels, id: string): string | null {
   const channel = channelOf(server, id);
   if (!channel) return 'This channel no longer exists in the server. Pick another.';
   if (channel.missing.length === 0) return null;

@@ -26,9 +26,10 @@ export function supabaseDb(): SaleDb {
     return client;
   };
 
-  // Service role for the manager list only: boe_managers has no
-  // authenticated grant at all, so a manager holding only the grant would
-  // read an empty list and the closing line would name nobody. The row is
+  // Service role for the manager list and the guild's channel: guild_grants
+  // and guild_discord_posts have no authenticated read that would do, so a
+  // manager holding only the grant would read an empty list and the closing
+  // line would name nobody. The row is
   // read as the caller (#1647, CodeRabbit), so another guild's find reads as
   // no find at all. The finder
   // used to need it too, for the same shape of reason; that walk now happens
@@ -73,11 +74,27 @@ export function supabaseDb(): SaleDb {
       const { data } = await caller(authHeader).rpc('resolve_boe_finder_discord_id', { p_boe_id: id });
       return data || null;
     },
-    async managerDiscordIds() {
+    async managerDiscordIds(guildId) {
       // A grant that is not yet active still carries a discord_id, so the
       // mention works before that person has ever signed in.
-      const { data } = await db().from('boe_managers').select('discord_id').not('discord_id', 'is', null);
-      return (data || []).map((m: { discord_id: string }) => m.discord_id);
+      const { data } = await db()
+        .from('guild_grants')
+        .select('people!inner(discord_id)')
+        .eq('grant_type', 'boe_manager')
+        .eq('guild_id', guildId)
+        .not('people.discord_id', 'is', null);
+      return ((data ?? []) as unknown as { people: { discord_id: string } }[]).map((m) => m.people.discord_id);
+    },
+    async soldChannel(guildId) {
+      const { data, error } = await db()
+        .from('guild_discord_posts')
+        .select('server_id, channel_id')
+        .eq('guild_id', guildId)
+        .eq('kind', 'boe_sold')
+        .maybeSingle();
+      if (error) throw new Error(error.message);
+      const row = data as { server_id: string; channel_id: string } | null;
+      return row ? { serverId: row.server_id, channelId: row.channel_id } : null;
     }
   };
 }

@@ -147,6 +147,7 @@ const OFFICER_GRID = [
   'edit_recruiting'
 ];
 const ADMIN_GRID = [
+  'edit_boe_settings',
   'create_teams',
   'rename_archive_teams',
   'change_team_owner',

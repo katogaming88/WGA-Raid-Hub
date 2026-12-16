@@ -18514,6 +18514,107 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.guild_discord_posts",
+      "type": "BASE TABLE",
+      "comment": "The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it with the service key.",
+      "columns": [
+        {
+          "name": "guild_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "kind",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "server_id",
+          "type": "text",
+          "nullable": false,
+          "comment": "The Discord server the channel is in. The posting functions check the channel is still there before they post."
+        },
+        {
+          "name": "channel_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "guild_discord_posts_pkey",
+          "def": "CREATE UNIQUE INDEX guild_discord_posts_pkey ON public.guild_discord_posts USING btree (guild_id, kind)",
+          "table": "public.guild_discord_posts",
+          "columns": [
+            "guild_id",
+            "kind"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "guild_discord_posts_channel_id",
+          "type": "CHECK",
+          "def": "CHECK ((channel_id ~ '^[0-9]{17,20}$'::text))",
+          "table": "public.guild_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "channel_id"
+          ]
+        },
+        {
+          "name": "guild_discord_posts_kind",
+          "type": "CHECK",
+          "def": "CHECK ((kind = ANY (ARRAY['boe_found'::text, 'boe_sold'::text])))",
+          "table": "public.guild_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "kind"
+          ]
+        },
+        {
+          "name": "guild_discord_posts_server_id",
+          "type": "CHECK",
+          "def": "CHECK ((server_id ~ '^[0-9]{17,20}$'::text))",
+          "table": "public.guild_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "server_id"
+          ]
+        },
+        {
+          "name": "guild_discord_posts_guild_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE",
+          "table": "public.guild_discord_posts",
+          "referenced_table": "public.guilds",
+          "columns": [
+            "guild_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "guild_discord_posts_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (guild_id, kind)",
+          "table": "public.guild_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "guild_id",
+            "kind"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -21469,6 +21570,19 @@
       ],
       "parent_cardinality": "zero_or_one",
       "def": "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.guild_discord_posts",
+      "columns": [
+        "guild_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.guilds",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
     }
   ],
   "functions": [
@@ -23744,6 +23858,18 @@
       "name": "public.guild_grants_guard_staff",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_discord_settings",
+      "return_type": "jsonb",
+      "arguments": "p_guild_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_guild_discord_post",
+      "return_type": "void",
+      "arguments": "p_guild_id integer, p_kind text, p_server_id text, p_channel_id text",
       "type": "FUNCTION"
     }
   ],

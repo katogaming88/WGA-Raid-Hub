@@ -1,4 +1,6 @@
 import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
+import type { ServerChannel } from '../settings/discord';
+import { invoke } from '../settings/useDiscordSettings';
 
 // Guild settings' writes (#1644). Each function asks the guild grid's
 // Create teams or Rename and archive teams (#1647); the page gate only
@@ -46,6 +48,49 @@ export function useSetGuildBoeSales(guildId: number) {
   return useSupabaseMutation<void, boolean>(
     (client, on) => client.rpc('set_guild_boe_sales', { p_guild_id: guildId, p_on: on }),
     { key: ['set-guild-boe-sales', guildId], refreshes: [['guild', guildId]] }
+  );
+}
+
+// Where the bot posts the guild's BoE finds and sales (#1087): the saved
+// channels, and the Discord servers its teams post in, read live from Discord.
+export type BoePostKind = 'boe_found' | 'boe_sold';
+export type GuildDiscord = {
+  posts: { kind: BoePostKind; server_id: string; channel_id: string }[];
+  servers: { id: string; name: string; channels: ServerChannel[] }[];
+};
+
+const guildDiscordKey = (guildId: number) => ['guild-discord', guildId] as const;
+
+export function useGuildDiscord(guildId: number) {
+  return useSupabaseQuery<GuildDiscord>(guildDiscordKey(guildId), (client) =>
+    invoke<GuildDiscord>(client, { guildId, action: 'guild_load' })
+  );
+}
+
+// No channel turns the post off. The generated types mark every function
+// argument as non-null; this one takes null on purpose.
+export function useSetGuildDiscordPost(guildId: number) {
+  return useSupabaseMutation<null, { kind: BoePostKind; channel: { serverId: string; channelId: string } | null }>(
+    async (client, { kind, channel }) => {
+      const result = await client.rpc('set_guild_discord_post', {
+        p_guild_id: guildId,
+        p_kind: kind,
+        p_server_id: (channel?.serverId ?? null) as string,
+        p_channel_id: (channel?.channelId ?? null) as string
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['set-guild-discord-post', guildId], refreshes: [guildDiscordKey(guildId)] }
+  );
+}
+
+export function useTestGuildPost(guildId: number) {
+  return useSupabaseMutation<null, { kind: BoePostKind; channelId: string }>(
+    async (client, { kind, channelId }) => {
+      const result = await invoke<unknown>(client, { guildId, action: 'guild_test', kind, channelId });
+      return { data: null, error: result.error };
+    },
+    { key: ['test-guild-post', guildId], refreshes: [] }
   );
 }
 

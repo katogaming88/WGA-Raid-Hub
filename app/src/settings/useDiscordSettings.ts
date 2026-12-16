@@ -26,7 +26,7 @@ export function useDiscordActivity(teamId: number) {
   });
 }
 
-async function invoke<T>(client: Client, body: Record<string, unknown>) {
+export async function invoke<T>(client: Client, body: Record<string, unknown>) {
   const { data, error } = await client.functions.invoke('discord-settings', { body });
   if (error) return { data: null, error: await refusalOf(error as { message: string; context?: unknown }) };
   return { data: data as T, error: null };
