@@ -155,7 +155,6 @@ begin
       perform public.queue_discord_post(v_open.team_id, 'officer_requests', 'signupsClosed', (
         select jsonb_build_object(
                  'season', v_open.display_name,
-                 'stayed', count(*) filter (where x.kind = 'stays'),
                  'joined', coalesce(jsonb_agg(x.name_realm order by x.name_realm)
                                     filter (where x.kind in ('first_mains', 'joins')), '[]'),
                  'swapped', coalesce(jsonb_agg(jsonb_build_object('from', x.from_name_realm, 'to', x.name_realm) order by x.name_realm)

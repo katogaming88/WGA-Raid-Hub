@@ -40,11 +40,13 @@ export const PAYLOADS: Record<string, Record<string, unknown>> = {
   },
   signupsClosed: {
     season: 'Midnight Season 3',
-    stayed: 12,
     joined: ['@everyone'],
     swapped: [{ from: 'Katorrí-Stormrage', to: 'Katalt-Stormrage' }],
     archived: ['@here'],
-    waiting: [{ name: 'Dknixy-Area52', reason: 'several_characters' }]
+    waiting: [
+      { name: 'Dknixy-Area52', reason: 'several_characters' },
+      { name: 'Shared-Illidan', reason: 'character_taken' }
+    ]
   }
 };
 
@@ -188,17 +190,17 @@ Deno.test('leave says who set it, the dates and why; an end says only who and wh
 
 Deno.test('signups closing by themselves lists who joined, swapped, left and waits (#1613)', () => {
   const message = buildPost('signupsClosed', PAYLOADS.signupsClosed, ROLE, AT);
-  assertEquals(message.content, `<@&${ROLE}> A signup needs an officer.`);
+  assertEquals(message.content, `<@&${ROLE}> 2 signups need an officer.`);
   const [embed] = message.embeds;
   assertEquals(embed.title, 'Midnight Season 3 Signups Closed');
-  assertEquals(
-    embed.description,
-    'The season started, so signups closed by themselves. 12 raiders already on the roster signed up and stay.'
-  );
+  assertEquals(embed.description, 'The season started, so signups closed by themselves.');
   assertEquals(
     embed.fields?.map((f) => [f.name, f.value]),
     [
-      ['Needs an officer (1)', 'Dknixy-Area52: has more than one character on the roster'],
+      [
+        'Needs an officer (2)',
+        'Dknixy-Area52: has more than one character on the roster\nShared-Illidan: another signup uses the same character'
+      ],
       ['Joined the roster (1)', '@everyone'],
       ['Changed character (1)', 'Katorrí-Stormrage → Katalt-Stormrage'],
       ['Archived, did not sign up (1)', '@here']
@@ -207,11 +209,11 @@ Deno.test('signups closing by themselves lists who joined, swapped, left and wai
 });
 
 Deno.test('signups closing with nobody waiting pings no one and leaves out empty lists (#1613)', () => {
-  const message = buildPost('signupsClosed', { season: 'Midnight Season 3', stayed: 1, archived: [] }, ROLE, AT);
+  const message = buildPost('signupsClosed', { season: 'Midnight Season 3', archived: [] }, ROLE, AT);
   assertEquals(message.content, undefined);
   assertEquals(message.allowed_mentions.roles, []);
   assertEquals(message.embeds[0].fields, []);
-  assertStringIncludes(message.embeds[0].description!, '1 raider already on the roster signed up and stays.');
+  assertStringIncludes(message.embeds[0].description!, 'Nobody joined or left the roster.');
 });
 
 Deno.test('a long list of names says how many are left off, and cuts no name (#1613)', () => {

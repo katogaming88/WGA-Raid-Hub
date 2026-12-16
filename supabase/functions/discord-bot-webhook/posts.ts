@@ -283,7 +283,18 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
       need(season);
       const list = <T>(v: unknown): T[] => (Array.isArray(v) ? v : []);
       const waiting = list<Payload>(p.waiting);
-      const stayed = Number(p.stayed) || 0;
+      const fields = [
+        ...listField(
+          'Needs an officer',
+          waiting.map((w) => `${text(w.name)}: ${WAITING_REASONS[text(w.reason)] ?? 'could not be added'}`)
+        ),
+        ...listField('Joined the roster', list<string>(p.joined)),
+        ...listField(
+          'Changed character',
+          list<Payload>(p.swapped).map((s) => `${text(s.from)} → ${text(s.to)}`)
+        ),
+        ...listField('Archived, did not sign up', list<string>(p.archived))
+      ];
       // Pings only when someone has to act: this posts around midnight.
       return withPing(
         waiting.length ? roleId : null,
@@ -291,23 +302,10 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
         {
           color: 0x3498db,
           title: truncate(`${season} Signups Closed`, 256),
-          description: `The season started, so signups closed by themselves. ${stayed} ${
-            stayed === 1
-              ? 'raider already on the roster signed up and stays.'
-              : 'raiders already on the roster signed up and stay.'
-          }`,
-          fields: [
-            ...listField(
-              'Needs an officer',
-              waiting.map((w) => `${text(w.name)}: ${WAITING_REASONS[text(w.reason)] ?? 'could not be added'}`)
-            ),
-            ...listField('Joined the roster', list<string>(p.joined)),
-            ...listField(
-              'Changed character',
-              list<Payload>(p.swapped).map((s) => `${text(s.from)} → ${text(s.to)}`)
-            ),
-            ...listField('Archived, did not sign up', list<string>(p.archived))
-          ],
+          description: fields.length
+            ? 'The season started, so signups closed by themselves.'
+            : 'The season started, so signups closed by themselves. Nobody joined or left the roster.',
+          fields,
           footer: { text: 'Every change is in the Audit Log' }
         }
       );
