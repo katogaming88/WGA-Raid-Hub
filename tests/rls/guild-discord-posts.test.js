@@ -25,10 +25,9 @@ const useServer = (q, team, server) =>
      on conflict (team_id) do update set guild_id = excluded.guild_id`,
     [team, server]
   );
-// Only team 1 has a Discord server, so what a case sees is what it set.
+// The seed gives no team a Discord server, so what a case sees is what it set.
 const txn = (fn) =>
   withTxn(async (ctx) => {
-    await ctx.q('delete from public.team_discord_config');
     await useServer(ctx.q, 1, SERVER);
     return fn(ctx);
   });

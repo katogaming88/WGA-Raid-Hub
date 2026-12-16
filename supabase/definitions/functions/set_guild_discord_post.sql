@@ -21,8 +21,9 @@ begin
   if p_kind is null or p_kind not in ('boe_found', 'boe_sold') then
     raise exception 'That is not a kind of post';
   end if;
-  -- Locked, so two saves at once each log the change they made.
-  perform 1 from guilds g where g.id = p_guild_id for update;
+  -- Locked, so two saves at once each log the change they made. No key update,
+  -- so adding a team to the guild meanwhile doesn't wait.
+  perform 1 from guilds g where g.id = p_guild_id for no key update;
   if not found then
     raise exception 'There is no such guild';
   end if;
