@@ -4,7 +4,7 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
-import { formatInstantDate } from '../lib/dates';
+import { formatInstant, localTimeZoneNote } from '../lib/dates';
 import {
   LOOKUP_LIMIT,
   useLookup,
@@ -244,9 +244,7 @@ function StaffList({ rows, myRank }: { rows: StaffRow[]; myRank: StaffRank | nul
           {open.map((row) => (
             <li key={row.id}>
               <span className="siteadmin-name">{RANK_NAMES[row.rank]} link, not used yet</span>
-              <span className="text-muted">
-                Lasts until {row.expires_at ? formatInstantDate(new Date(row.expires_at)) : ''}
-              </span>
+              <span className="text-muted">Lasts until {formatInstant(row.expires_at)}</span>
               {(row.rank !== 'admin' || isOwner) && (
                 <button
                   type="button"
@@ -267,6 +265,8 @@ function StaffList({ rows, myRank }: { rows: StaffRow[]; myRank: StaffRank | nul
           ))}
         </ul>
       )}
+
+      {open.length > 0 && <p className="text-muted set-note">{localTimeZoneNote()}</p>}
 
       {removing && (
         <Dialog title="Remove from Staff" onClose={() => setRemoving(null)} busy={remove.isPending}>
