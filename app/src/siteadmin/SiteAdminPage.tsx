@@ -4,16 +4,22 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
+import { formatInstantDate } from '../lib/dates';
 import {
   LOOKUP_LIMIT,
   useLookup,
-  useRevokeSiteAdmin,
+  useApproveStaff,
+  useMakeStaffInvite,
+  useMyStaffRank,
+  useRemoveStaff,
+  useStaff,
+  useTurnDownStaff,
   useSetMaintenance,
   useSetTeamPlan,
-  useSiteAdmins,
   useSiteSwitches,
   type LookupResult,
-  type SiteAdminRow,
+  type StaffRank,
+  type StaffRow,
   type SiteSwitches,
   type TeamHit
 } from './useSiteAdmin';
@@ -42,80 +48,236 @@ export function SiteAdminPage() {
   );
 }
 
+const RANK_NAMES: Record<StaffRank, string> = {
+  owner: 'Site Owner',
+  admin: 'Admin',
+  moderator: 'Moderator',
+  support: 'Support'
+};
+
+function staffLink(code: string): string {
+  return `${window.location.origin}/staff-invite/${code}`;
+}
+
+// Staff (#1520): who has a rank, who is waiting for an approval, and the link
+// maker. Nobody is added by typing a Discord ID.
 function SiteAdminsCard() {
-  const admins = useSiteAdmins();
+  const staff = useStaff();
+  const mine = useMyStaffRank();
   return (
-    <SettingsGroup title="Site admins">
-      <DataState query={admins} label="the site admins">
-        {(rows) => <SiteAdminsList rows={rows} />}
+    <SettingsGroup title="Staff">
+      <DataState query={staff} label="the Staff">
+        {(rows) => <StaffList rows={rows} myRank={mine.data ?? null} />}
       </DataState>
     </SettingsGroup>
   );
 }
 
-function SiteAdminsList({ rows }: { rows: SiteAdminRow[] }) {
+function who(row: StaffRow): string {
+  return row.display_name || (row.discord_id ? `Discord ID ${row.discord_id}` : 'Signed in with Battle.net');
+}
+
+function StaffList({ rows, myRank }: { rows: StaffRow[]; myRank: StaffRank | null }) {
   const { announce } = useStatus();
-  const revoke = useRevokeSiteAdmin();
-  const [removing, setRemoving] = useState<SiteAdminRow | null>(null);
-  const onlyOne = rows.length <= 1;
+  const remove = useRemoveStaff();
+  const approve = useApproveStaff();
+  const turnDown = useTurnDownStaff();
+  const make = useMakeStaffInvite();
+  const [removing, setRemoving] = useState<StaffRow | null>(null);
+  const [rank, setRank] = useState<'admin' | 'moderator' | 'support'>('moderator');
+  const [link, setLink] = useState<string | null>(null);
+  const staff = rows.filter((r) => r.kind === 'staff');
+  const waiting = rows.filter((r) => r.kind === 'waiting');
+  const open = rows.filter((r) => r.kind === 'invite');
+  const isOwner = myRank === 'owner';
+
+  const fail = (what: string) => (error: unknown) => announce('error', `Could not ${what}: ${errorMessage(error)}`);
 
   const onRemove = () => {
     const row = removing;
-    if (!row?.discord_id) return;
-    revoke.mutate(
-      { discordId: row.discord_id },
+    if (row?.person_id == null) return;
+    remove.mutate(
+      { personId: row.person_id },
       {
         onSuccess: () => {
           setRemoving(null);
-          announce('success', 'Site admin removed.');
+          announce('success', 'Removed from Staff.');
         },
         onError: (error) => {
           setRemoving(null);
-          announce('error', `Could not remove: ${errorMessage(error)}`);
+          fail('remove')(error);
         }
       }
     );
   };
 
+  const onMake = () =>
+    make.mutate(
+      { rank },
+      {
+        onSuccess: (code) => {
+          setLink(staffLink(code));
+          announce('success', 'Invite link made. It works once and lasts 24 hours.');
+        },
+        onError: fail('make the link')
+      }
+    );
+
   return (
     <>
       <ul className="siteadmin-list">
-        {rows.map((row) => (
+        {staff.map((row) => (
           <li key={row.id}>
-            <span className="siteadmin-name">{row.display_name || 'Not signed in yet'}</span>
-            <span className="text-muted">Discord ID {row.discord_id ?? 'unknown'}</span>
-            <button
-              type="button"
-              className="button"
-              disabled={onlyOne || !row.discord_id}
-              onClick={() => setRemoving(row)}
-              aria-label={`Remove ${row.display_name || row.discord_id || 'this site admin'}`}
-            >
-              Remove
-            </button>
+            <span className="siteadmin-name">{who(row)}</span>
+            <span className="text-muted">{RANK_NAMES[row.rank]}</span>
+            {row.rank !== 'owner' && (
+              <button
+                type="button"
+                className="button"
+                onClick={() => setRemoving(row)}
+                aria-label={`Remove ${who(row)}`}
+              >
+                Remove
+              </button>
+            )}
           </li>
         ))}
       </ul>
-      {onlyOne && <p className="text-muted set-note">The last site admin cannot be removed.</p>}
 
+      {waiting.length > 0 && (
+        <>
+          <h3 className="section-title">Waiting for approval</h3>
+          <ul className="siteadmin-list">
+            {waiting.map((row) => (
+              <li key={row.id}>
+                <span className="siteadmin-name">{who(row)}</span>
+                <span className="text-muted">Asked to be {RANK_NAMES[row.rank]}</span>
+                {row.rank === 'admin' && !isOwner ? (
+                  <span className="text-muted siteadmin-end">Only the Owner decides on an Admin.</span>
+                ) : (
+                  <span className="siteadmin-end">
+                    <button
+                      type="button"
+                      className="button button-primary"
+                      disabled={approve.isPending || turnDown.isPending}
+                      onClick={() =>
+                        approve.mutate(
+                          { inviteId: row.id },
+                          {
+                            onSuccess: () => announce('success', `${who(row)} is now ${RANK_NAMES[row.rank]}.`),
+                            onError: fail('approve')
+                          }
+                        )
+                      }
+                      aria-label={`Approve ${who(row)}`}
+                    >
+                      Approve
+                    </button>{' '}
+                    <button
+                      type="button"
+                      className="button"
+                      disabled={approve.isPending || turnDown.isPending}
+                      onClick={() =>
+                        turnDown.mutate(
+                          { inviteId: row.id },
+                          {
+                            onSuccess: () => announce('success', 'Turned down.'),
+                            onError: fail('turn down')
+                          }
+                        )
+                      }
+                      aria-label={`Turn down ${who(row)}`}
+                    >
+                      Turn down
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+
+      <h3 className="section-title">Invite someone</h3>
       <p className="text-muted set-note">
-        Adding someone to Staff is coming with Staff ranks and a one-time invite link that another Staff member approves
-        (#1520).
+        A link works once and lasts 24 hours. Whoever opens it signs in, then waits here for an approval.
       </p>
+      <div className="siteadmin-row">
+        <div className="field">
+          <label className="field-label" htmlFor="staff-rank">
+            Rank
+          </label>
+          <select
+            id="staff-rank"
+            className="input"
+            value={rank}
+            onChange={(e) => setRank(e.target.value as typeof rank)}
+          >
+            {isOwner && <option value="admin">Admin</option>}
+            <option value="moderator">Moderator</option>
+            <option value="support">Support</option>
+          </select>
+        </div>
+        <button type="button" className="button button-primary" onClick={onMake} disabled={make.isPending}>
+          {make.isPending ? 'Making…' : 'Make a link'}
+        </button>
+      </div>
+      {link && (
+        <div className="siteadmin-row">
+          <div className="field">
+            <label className="field-label" htmlFor="staff-link">
+              Link (shown once)
+            </label>
+            <input id="staff-link" className="input" readOnly value={link} onFocus={(e) => e.currentTarget.select()} />
+          </div>
+          <button
+            type="button"
+            className="button"
+            onClick={() => void navigator.clipboard.writeText(link).then(() => announce('success', 'Link copied.'))}
+          >
+            Copy
+          </button>
+        </div>
+      )}
+      {open.length > 0 && (
+        <ul className="siteadmin-list">
+          {open.map((row) => (
+            <li key={row.id}>
+              <span className="siteadmin-name">{RANK_NAMES[row.rank]} link, not used yet</span>
+              <span className="text-muted">
+                Lasts until {row.expires_at ? formatInstantDate(new Date(row.expires_at)) : ''}
+              </span>
+              {(row.rank !== 'admin' || isOwner) && (
+                <button
+                  type="button"
+                  className="button siteadmin-end"
+                  disabled={turnDown.isPending}
+                  onClick={() =>
+                    turnDown.mutate(
+                      { inviteId: row.id },
+                      { onSuccess: () => announce('success', 'Link cancelled.'), onError: fail('cancel the link') }
+                    )
+                  }
+                  aria-label={`Cancel the ${RANK_NAMES[row.rank]} link`}
+                >
+                  Cancel
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      )}
 
       {removing && (
-        <Dialog title="Remove site admin" onClose={() => setRemoving(null)} busy={revoke.isPending}>
-          <p>
-            Remove {removing.display_name || `Discord ID ${removing.discord_id}`} as a site admin? They keep their guild
-            and team ranks.
-          </p>
+        <Dialog title="Remove from Staff" onClose={() => setRemoving(null)} busy={remove.isPending}>
+          <p>Remove {who(removing)} from Staff? They keep their guild and team ranks.</p>
           <div className="dialog-actions">
             <span className="grow" />
-            <button type="button" className="button" onClick={() => setRemoving(null)} disabled={revoke.isPending}>
+            <button type="button" className="button" onClick={() => setRemoving(null)} disabled={remove.isPending}>
               Cancel
             </button>
-            <button type="button" className="button button-danger" onClick={onRemove} disabled={revoke.isPending}>
-              {revoke.isPending ? 'Removing…' : 'Remove'}
+            <button type="button" className="button button-danger" onClick={onRemove} disabled={remove.isPending}>
+              {remove.isPending ? 'Removing…' : 'Remove'}
             </button>
           </div>
         </Dialog>

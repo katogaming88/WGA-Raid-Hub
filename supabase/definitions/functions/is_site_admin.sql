@@ -13,5 +13,6 @@ AS $function$
       join people p on p.id = g.person_id
      where p.auth_user_id = auth.uid()
        and g.grant_type = 'site_admin'
+       and coalesce(g.staff_rank, 'admin') in ('owner', 'admin')
   );
 $function$;

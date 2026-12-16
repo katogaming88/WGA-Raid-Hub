@@ -101,6 +101,7 @@ erDiagram
   integer guild_id FK
   text grant_type
   timestamp_with_time_zone created_at
+  text staff_rank
 }
 "public.guild_rank_permissions" {
   integer guild_id FK

@@ -1932,7 +1932,7 @@ const SIGNUP_SUMMARY = {
   }
 };
 
-// Site admin (#1364): Staff only, with two admins listed and the switches off.
+// Site admin (#1364): Staff only, with two admins, someone waiting and an unused link listed (#1520), and the switches off.
 const SITE_ADMIN = {
   path: '/site-admin',
   sentinel: 'main .siteadmin-list li',
@@ -1942,10 +1942,45 @@ const SITE_ADMIN = {
     person: { site_admin: true, guild_officer: false, boe_manager: false, teams: [] }
   },
   rpc: {
-    admin_list_site_admins: [
-      { id: 1, discord_id: '111111111111111111', auth_user_id: null, display_name: 'Kat' },
-      { id: 2, discord_id: '222222222222222222', auth_user_id: null, display_name: 'Rex' }
-    ]
+    staff_list: [
+      {
+        kind: 'staff',
+        id: 1,
+        person_id: 10,
+        rank: 'owner',
+        display_name: 'Kat',
+        discord_id: '111111111111111111',
+        expires_at: null
+      },
+      {
+        kind: 'staff',
+        id: 2,
+        person_id: 20,
+        rank: 'admin',
+        display_name: 'Rex',
+        discord_id: '222222222222222222',
+        expires_at: null
+      },
+      {
+        kind: 'waiting',
+        id: 7,
+        person_id: 30,
+        rank: 'moderator',
+        display_name: 'Mo',
+        discord_id: '333333333333333333',
+        expires_at: null
+      },
+      {
+        kind: 'invite',
+        id: 8,
+        person_id: null,
+        rank: 'support',
+        display_name: null,
+        discord_id: null,
+        expires_at: '2099-01-02T00:00:00Z'
+      }
+    ],
+    staff_rank: 'owner'
   },
   tables: { site_settings: [{ maintenance_mode: false, maintenance_message: null, guild_creation_open: false }] }
 };

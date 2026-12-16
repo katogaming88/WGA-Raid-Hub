@@ -74,3 +74,7 @@
   margin-left: auto;
   font-size: var(--text-sm);
 }
+
+.siteadmin-end {
+  margin-left: auto;
+}

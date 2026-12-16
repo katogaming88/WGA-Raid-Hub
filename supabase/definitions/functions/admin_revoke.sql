@@ -16,9 +16,18 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  if p_grant_type = 'site_admin'
-     and (select count(*) from guild_grants where grant_type = 'site_admin') <= 1 then
-    raise exception 'Cannot revoke the last remaining site admin';
+  if p_grant_type = 'site_admin' then
+    if exists (select 1 from guild_grants g join people p on p.id = g.person_id
+                where p.discord_id = p_discord_id and g.grant_type = 'site_admin' and g.staff_rank = 'owner') then
+      raise exception 'The Owner cannot be removed, only handed over';
+    end if;
+    if (select count(*) from guild_grants
+         where grant_type = 'site_admin' and coalesce(staff_rank, 'admin') in ('owner', 'admin')) <= 1
+       and exists (select 1 from guild_grants g join people p on p.id = g.person_id
+                    where p.discord_id = p_discord_id and g.grant_type = 'site_admin'
+                      and coalesce(g.staff_rank, 'admin') in ('owner', 'admin')) then
+      raise exception 'Cannot revoke the last remaining site admin';
+    end if;
   end if;
 
   if p_grant_type <> 'site_admin' then

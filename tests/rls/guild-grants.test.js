@@ -54,7 +54,9 @@ describe('guild_grants rows', () => {
   });
 
   it('revoking the last site admin is still refused', async () => {
-    await withTxn(async ({ asUser }) => {
+    await withTxn(async ({ q, asUser }) => {
+      // The seed's site admin is the Owner (#1520), who is refused on their own; unranked, it is the last Admin.
+      await q("update public.guild_grants set staff_rank = null where grant_type = 'site_admin'");
       await expect(asUser(SITE_ADMIN, "select public.admin_revoke_site_admin('discord-site-admin')")).rejects.toThrow(
         /last remaining site admin/
       );

@@ -1075,6 +1075,7 @@ export type Database = {
           guild_id: number
           id: number
           person_id: number
+          staff_rank: string | null
         }
         Insert: {
           created_at?: string
@@ -1082,6 +1083,7 @@ export type Database = {
           guild_id: number
           id?: never
           person_id: number
+          staff_rank?: string | null
         }
         Update: {
           created_at?: string
@@ -1089,6 +1091,7 @@ export type Database = {
           guild_id?: number
           id?: never
           person_id?: number
+          staff_rank?: string | null
         }
         Relationships: [
           {
@@ -4534,6 +4537,70 @@ export type Database = {
         }
         Relationships: []
       }
+      staff_invites: {
+        Row: {
+          accepted_at: string | null
+          accepted_by: number | null
+          code_hash: string
+          created_at: string
+          decided_at: string | null
+          decided_by: number | null
+          expires_at: string
+          id: number
+          made_by: number | null
+          rank: string
+          status: string
+        }
+        Insert: {
+          accepted_at?: string | null
+          accepted_by?: number | null
+          code_hash: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: number | null
+          expires_at: string
+          id?: number
+          made_by?: number | null
+          rank: string
+          status?: string
+        }
+        Update: {
+          accepted_at?: string | null
+          accepted_by?: number | null
+          code_hash?: string
+          created_at?: string
+          decided_at?: string | null
+          decided_by?: number | null
+          expires_at?: string
+          id?: number
+          made_by?: number | null
+          rank?: string
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "staff_invites_accepted_by_fkey"
+            columns: ["accepted_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_invites_decided_by_fkey"
+            columns: ["decided_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "staff_invites_made_by_fkey"
+            columns: ["made_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       streamers: {
         Row: {
           created_at: string
@@ -7467,6 +7534,7 @@ export type Database = {
       }
       is_own_player: { Args: { p_player_id: number }; Returns: boolean }
       is_site_admin: { Args: never; Returns: boolean }
+      is_staff: { Args: never; Returns: boolean }
       is_team_leader_anywhere: { Args: never; Returns: boolean }
       kills_before_night: {
         Args: {
@@ -8266,6 +8334,24 @@ export type Database = {
         Args: { p_kill_ids: number[] }
         Returns: undefined
       }
+      staff_accept_invite: { Args: { p_code: string }; Returns: string }
+      staff_approve: { Args: { p_invite_id: number }; Returns: undefined }
+      staff_list: {
+        Args: never
+        Returns: {
+          discord_id: string
+          display_name: string
+          expires_at: string
+          id: number
+          kind: string
+          person_id: number
+          rank: string
+        }[]
+      }
+      staff_make_invite: { Args: { p_rank: string }; Returns: string }
+      staff_rank: { Args: never; Returns: string }
+      staff_remove: { Args: { p_person_id: number }; Returns: undefined }
+      staff_turn_down: { Args: { p_invite_id: number }; Returns: undefined }
       start_recruit_trial: {
         Args: { p_application_id: number }
         Returns: number

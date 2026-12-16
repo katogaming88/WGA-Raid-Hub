@@ -4971,3 +4971,21 @@ Shipped: `20261213181529_crafted_items_per_expansion.sql`.
 - **`scripts/dungeon-items-sql.js`**: a crafted list sets the season's expansion on new items and links no season. A season with no expansion stops the run. New crafted items in a later season are added the same way.
 
 [Full discussion -> #1335](https://github.com/katogaming88/WGA-Raid-Hub/issues/1335).
+
+---
+
+## #1520 -- Staff ranks, and joining Staff by a one-time invite
+
+Shipped: `20261215215349_staff_ranks_and_invites.sql`.
+
+**Decided by Kat on 2026-12-15** (the rest was decided on 2026-10-14): only the Owner approves an Admin, the rank table in the issue is final, and two-factor for Staff is its own issue.
+
+- **A rank on the grant, not a new table.** Staff stay the `site_admin` rows of `guild_grants`; `staff_rank` (owner, admin, moderator, support) says which. A row with no rank counts as Admin, so the current site's Grant button and the seeds keep working until it retires. One Owner for the site, held by a unique index.
+- **`is_site_admin()` now means Owner or Admin.** Every Staff-only function and rule keeps its meaning for today's two people. `is_staff()` and `staff_rank()` answer for any rank, for what a Moderator or Support member may do once #1515, #1951 and #1954 build it. News stays Owner and Admin until then.
+- **The invite is a table nobody reads or writes directly**, `staff_invites`: a link is made by an Owner or Admin (an Admin only for Moderator and Support), works once, expires after 24 hours, and is stored as a hash. Accepting it only puts the person in a waiting state; `staff_approve()` gives the rank. Turning down also cancels a link not used. Make, accept, approve, turn down and remove each write an audit row with no team.
+- **Remove is by person, not by Discord id**, so a Staff member who never linked Discord can be removed. The Owner cannot be removed (handing over is not built yet); the last Owner or Admin cannot go.
+- **Today's two site admins**: the one made first becomes the Owner (Kat, grant 1 on production), the other an Admin (Rex).
+- **The old Discord-id route stays** (`admin_grant_site_admin()`) because the current site calls it, and it makes an unranked Admin. Retire it at the cutover.
+- **Linking Discord no longer fails on a grant.** `link_auth_user_to_member()` moves the Battle.net person's grants, guild ranks and reviews to the person it keeps before deleting the other, and the Owner rank goes with them. Memberships need no move: their person always follows the Discord id. If both persons hold the same grant, the kept person's stays.
+
+[Full discussion -> #1520](https://github.com/katogaming88/WGA-Raid-Hub/issues/1520).
