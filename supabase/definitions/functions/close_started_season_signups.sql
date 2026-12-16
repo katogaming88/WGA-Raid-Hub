@@ -138,6 +138,25 @@ begin
       values (v_open.team_id, null, true, 'Signups Closed', 'team_seasons', v_open.id::integer,
               jsonb_build_object('season', v_open.season_code));
 
+      -- One notice per close (#1613): queued with the close, so a retry after
+      -- a failure never adds a second. Nothing is queued for a team with no
+      -- officer channel.
+      perform public.queue_discord_post(v_open.team_id, 'officer_requests', 'signupsClosed', (
+        select jsonb_build_object(
+                 'season', v_open.display_name,
+                 'stayed', count(*) filter (where x.kind = 'stays'),
+                 'joined', coalesce(jsonb_agg(x.name_realm order by x.name_realm)
+                                    filter (where x.kind in ('first_mains', 'joins')), '[]'),
+                 'swapped', coalesce(jsonb_agg(jsonb_build_object('from', x.from_name_realm, 'to', x.name_realm) order by x.name_realm)
+                                     filter (where x.kind = 'swaps'), '[]'),
+                 'archived', coalesce(jsonb_agg(x.name_realm order by x.name_realm)
+                                      filter (where x.kind = 'archives'), '[]'),
+                 'waiting', coalesce(jsonb_agg(jsonb_build_object('name', x.name_realm, 'reason', x.reason) order by x.name_realm)
+                                     filter (where x.kind = 'skipped'), '[]')
+               )
+          from jsonb_to_recordset(v_plan) as x(kind text, name_realm text, from_name_realm text, reason text)
+      ));
+
       v_closed := v_closed + 1;
     exception when others then
       raise warning 'Closing % signups for team % failed: %', v_open.season_code, v_open.team_id, sqlerrm;

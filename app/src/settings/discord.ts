@@ -214,7 +214,8 @@ export const QUIET_ZONES: { id: string; label: string }[] = [
 export type ActivityRow = {
   id: number;
   kind: Exclude<PostKind, 'weekly_lineup'>;
-  action: 'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp' | 'mainswap' | 'leave';
+  action:
+    'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp' | 'mainswap' | 'leave' | 'signupsClosed';
   status: 'queued' | 'posted' | 'skipped' | 'failed';
   attempts: number;
   at: string;
@@ -232,7 +233,8 @@ const ACTION_LABELS: Record<ActivityRow['action'], string> = {
   mplus: 'M+ request',
   rsvp: 'RSVP change',
   mainswap: 'Main change request',
-  leave: 'Leave notice'
+  leave: 'Leave notice',
+  signupsClosed: 'Signups closed'
 };
 
 // "RSVP change, #phoenix-attendance", and what went wrong in words an officer

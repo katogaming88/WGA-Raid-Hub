@@ -483,8 +483,8 @@ describe('Settings › Discord (#994)', () => {
     expect(second).toHaveTextContent('Season signup, #phoenix-officers');
   });
 
-  it('names main change and leave posts (#2137)', async () => {
-    const rows: Activity['rows'] = (['mainswap', 'leave'] as const).map((action, id) => ({
+  it('names main change, leave and signups closed posts (#2137, #1613)', async () => {
+    const rows: Activity['rows'] = (['mainswap', 'leave', 'signupsClosed'] as const).map((action, id) => ({
       id,
       kind: 'officer_requests',
       action,
@@ -494,10 +494,11 @@ describe('Settings › Discord (#994)', () => {
       error: null,
       channel_id: '201'
     }));
-    renderApp(PATH, handlers({ activity: { total: 2, last_posted_at: null, rows } }));
+    renderApp(PATH, handlers({ activity: { total: 3, last_posted_at: null, rows } }));
     const card = (await screen.findByRole('heading', { name: 'Latest posts' })).closest('section')!;
-    const [first, second] = await within(card).findAllByRole('listitem');
+    const [first, second, third] = await within(card).findAllByRole('listitem');
     expect(first).toHaveTextContent('Main change request, #phoenix-officers');
     expect(second).toHaveTextContent('Leave notice, #phoenix-officers');
+    expect(third).toHaveTextContent('Signups closed, #phoenix-officers');
   });
 });
