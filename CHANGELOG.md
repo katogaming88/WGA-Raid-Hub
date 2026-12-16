@@ -29,7 +29,7 @@ answers to.
 - Pages now use the full width of the window instead of stopping partway across. Forms and long text keep a readable width.
 - Every other page has the same look (#1769): a shaded strip for each heading and lines between rows instead of boxes. On phones most tables show each row as a short block instead of squeezing or scrolling sideways.
 - Settings lists each setting on its own row, and text boxes are easier to spot. Recruiting is a list of sections, and a schedule note and the number of alts expected are optional there, so leaving them blank no longer reads as unfinished.
-- **Target roster sizes** is gone from Settings. Signups point it out when more than 2 tanks or 5 healers have signed up.
+- **Target roster sizes** is gone from Settings. The signup form tells a tank or healer when 2 tanks or 5 healers have already signed up.
 - Creating a guild and its first team is one page, and joining is a set of steps down the page.
 - Guild home lists the teams in one table. Team Home shows progression boss by boss beside a bigger calendar. The front page leads with its logo and pictures.
 - Recent loot on team Home and Items received on the profile show Wowhead's tooltips.
