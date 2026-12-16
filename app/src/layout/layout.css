@@ -35,9 +35,10 @@
   overflow-y: auto;
   background: var(--sidebar);
   border-right: 1px solid var(--border);
-  /* Folding keeps it from overflowing (Kat, 2026-10-18); on a window too
-     short even for that, it still scrolls, without a bar. */
-  scrollbar-width: none;
+  /* A window shorter than the menu scrolls the sidebar, not the page
+     (Kat, 2026-12-01). */
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
 }
 
 .brand {
@@ -188,43 +189,13 @@ button.team-option {
   text-transform: uppercase;
 }
 
-/* A section's heading, and the button folding it when the sidebar would
-   otherwise scroll (Kat, 2026-10-18). */
+/* A section's heading. */
 .nav-section-label {
   display: flex;
   align-items: center;
   min-height: 28px;
   padding: 0 10px;
   color: var(--text-dim);
-}
-
-.nav-section-toggle {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 0;
-  border-radius: var(--radius-md);
-  background: none;
-  color: var(--text-dim);
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
-}
-
-.nav-section-toggle:hover {
-  color: var(--text);
-}
-
-.nav-section-toggle svg {
-  transition: transform var(--duration) var(--ease);
-}
-
-.nav-section-toggle[aria-expanded='true'] svg {
-  transform: rotate(90deg);
 }
 
 .nav-item {
@@ -522,10 +493,6 @@ button.team-option {
 .sidebar-links a:hover,
 .sidebar-links a[aria-current='page'] {
   color: var(--text);
-}
-
-.sidebar::-webkit-scrollbar {
-  display: none;
 }
 
 /* Asks a tab on an old build to reload (#1632). Wraps on a phone. */

@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLootCouncil } from '../settings/useSettings';
 import { flushSync } from 'react-dom';
 import { Link, Navigate, NavLink, Outlet, useLocation, useMatches, useParams } from 'react-router';
@@ -26,7 +26,7 @@ import { guidesFor } from '../help/guide';
 import { HelpPanel, PageHelpContext, helpTo } from '../help/HelpPanel';
 import { useSession } from '../auth/session';
 import { useMyApplications } from '../apply/useApplyForm';
-import { navGroups, pageHolds, type NavGroup, type NavItem } from './nav';
+import { navGroups, pageHolds, type NavItem } from './nav';
 import { defaultGuildKey, forgetGuild, lastGuildKey, lastTeamKey, rememberGuild, rememberTeam } from './lastGuild';
 import { TeamSwitcher } from './TeamSwitcher';
 import { StreamWidget } from '../streams/StreamWidget';
@@ -193,50 +193,6 @@ export function AppShell() {
     if (!holder) setOpenMenu(null);
   }
 
-  // The sidebar never shows a scrollbar (Kat, 2026-10-18), folding sections
-  // only as far as it must, one at a time from the top (Kat, 2026-10-19):
-  // level N folds the top N sections, never the open one. Site is at the
-  // bottom, so it stays open whenever it can.
-  // Going up a level, the overflow is measured exactly and kept for this page
-  // and open group. Coming back down, the kept height (or an estimate before
-  // there is one) decides. An estimate that is short steps down once,
-  // overflows, and keeps the real height, so folding never loops.
-  const [level, setLevel] = useState(0);
-  const headings = groups.map((g) => g.heading);
-  const headingsKey = headings.join('|');
-  const kept = useRef<{ key: string; heights: number[] }>({ key: '', heights: [] });
-  const layoutKey = `${location.pathname}|${openMenu}|${groups.length}`;
-  const here = sectionOf(groups, location.pathname);
-  const [openSection, setOpenSection] = useState<string | null>(here ?? 'Team');
-  const [sectionAt, setSectionAt] = useState('');
-  if (here && sectionAt !== location.pathname) {
-    setSectionAt(location.pathname);
-    setOpenSection(here);
-  }
-  useLayoutEffect(() => {
-    const el = sidebar.current;
-    if (!el) return;
-    const key = `${layoutKey}|${openSection}`;
-    if (kept.current.key !== key) kept.current = { key, heights: [] };
-    const order = headingsKey.split('|');
-    const check = () => {
-      const foldable = order.filter((h) => h !== openSection).length;
-      if (el.scrollHeight > el.clientHeight && level < foldable) {
-        kept.current.heights[level] = el.scrollHeight;
-        setLevel(level + 1);
-        return;
-      }
-      if (level === 0) return;
-      const below = level - 1;
-      const height = kept.current.heights[below] ?? estimatedHeight(el, (h) => !folded(below, h, openSection, order));
-      if (height <= el.clientHeight) setLevel(below);
-    };
-    check();
-    const watch = new ResizeObserver(check);
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, [level, layoutKey, openSection, headingsKey]);
-
   // Following a link closes the drawer.
   if (drawerOpen && location.pathname !== openedAt) {
     setDrawerOpen(false);
@@ -395,33 +351,16 @@ export function AppShell() {
           {groups.map((group) => (
             <div key={group.heading} className="nav-group">
               <h2 className="nav-heading">
-                {folded(level, group.heading, openSection, headings) ||
-                (group.heading === openSection && folded(level, group.heading, null, headings)) ? (
-                  <button
-                    type="button"
-                    className="nav-section-toggle"
-                    aria-expanded={openSection === group.heading}
-                    aria-controls={`section-${group.heading}`}
-                    onClick={() => setOpenSection(openSection === group.heading ? null : group.heading)}
-                  >
-                    {group.heading}
-                    <Icon name="chevronRight" size={12} />
-                  </button>
-                ) : (
-                  <span className="nav-section-label">{group.heading}</span>
-                )}
+                <span className="nav-section-label">{group.heading}</span>
               </h2>
-              <ul id={`section-${group.heading}`} hidden={folded(level, group.heading, openSection, headings)}>
+              <ul id={`section-${group.heading}`}>
                 {group.items.map((item) =>
                   item.pages ? (
                     <NavDisclosure
                       key={item.label}
                       item={item}
                       open={openMenu === item.label}
-                      onToggle={() => {
-                        setOpenMenu(openMenu === item.label ? null : item.label);
-                        setOpenSection(group.heading);
-                      }}
+                      onToggle={() => setOpenMenu(openMenu === item.label ? null : item.label)}
                     />
                   ) : (
                     <li key={item.to}>
@@ -552,40 +491,6 @@ export function AppShell() {
       </div>
     </div>
   );
-}
-
-// Whether a section's links are folded away at a fold level: it is one of the
-// top `level` sections, counting past the open one. A folded section's
-// heading is a button that opens it, and so is the open section's when it
-// would fold if closed.
-function folded(level: number, heading: string, open: string | null, headings: string[]): boolean {
-  if (heading === open) return false;
-  return headings.filter((h) => h !== open).indexOf(heading) < level;
-}
-
-// The sidebar's height at a lower fold level, estimated: its height now, plus
-// a row for each link a section folded now would show (a closed officer
-// group's pages stay hidden either way).
-function estimatedHeight(el: HTMLElement, shownBelow: (heading: string) => boolean): number {
-  const row = el.querySelector<HTMLElement>('nav .nav-item')?.offsetHeight ?? 0;
-  let hidden = 0;
-  for (const ul of el.querySelectorAll<HTMLElement>('nav [id^="section-"][hidden]')) {
-    if (!shownBelow(ul.id.slice('section-'.length))) continue;
-    hidden += ul.querySelectorAll('.nav-item').length - ul.querySelectorAll('.nav-sub[hidden] .nav-item').length;
-  }
-  return el.scrollHeight + hidden * row;
-}
-
-// The sidebar section holding a page: an item's address or one below it (an
-// `end` item only its own), or one of a group's pages or their tabs.
-function sectionOf(groups: NavGroup[], pathname: string): string | null {
-  const holds = (i: NavItem) =>
-    i.pages
-      ? i.pages.some((p) => pageHolds(p, pathname))
-      : pathname === i.to ||
-        (!i.end && pathname.startsWith(`${i.to}/`)) ||
-        !!i.under?.some((p) => pageHolds(p, pathname));
-  return groups.find((g) => g.items.some(holds))?.heading ?? null;
 }
 
 function NavDisclosure({ item, open, onToggle }: { item: NavItem; open: boolean; onToggle: () => void }) {

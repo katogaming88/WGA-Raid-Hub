@@ -3003,88 +3003,33 @@ describe('narrow-screen drawer', () => {
   });
 });
 
-// The sidebar never shows a scrollbar (Kat, 2026-10-18), folding one section
-// at a time from the top, never the open one (Kat, 2026-10-19), so Site at
-// the bottom folds last. Clicking through a folded sidebar once looped forever.
-describe('sidebar folding', () => {
-  const at = (height) => ({
-    ...TABLE_REPORT,
-    path: '/g/wga/t/phoenix/officer/reports/bis-demand',
-    viewport: { width: 1280, height }
-  });
-  const sidebarState = (page) =>
-    page.evaluate(() => {
-      const el = document.getElementById('sidebar');
-      return {
-        overflow: el.scrollHeight - el.clientHeight,
-        folds: document.querySelectorAll('.nav-section-toggle').length,
-        open: [...document.querySelectorAll('[id^="section-"]:not([hidden])')].map((ul) => ul.id.slice(8))
-      };
+// On a short window the sidebar scrolls and keeps every section open (Kat,
+// 2026-12-01); it used to fold sections from the top.
+describe('sidebar on a short window', () => {
+  it('keeps every section open and scrolls to the last one, with Loot current on any of its report tabs', async () => {
+    const { context, page } = await openApp(browser, server.port, {
+      ...TABLE_REPORT,
+      path: '/g/wga/t/phoenix/officer/reports/bis-demand',
+      viewport: { width: 1280, height: 700 }
     });
-
-  it('keeps every section open when they fit, with Loot current on any of its report tabs', async () => {
-    const { context, page } = await openApp(browser, server.port, at(1400));
     try {
-      expect(await sidebarState(page)).toEqual({
-        overflow: 0,
-        folds: 0,
-        open: ['Guild', 'You', 'Team', 'Officer', 'Site']
+      const state = await page.evaluate(() => {
+        const el = document.getElementById('sidebar');
+        return {
+          scrolls: el.scrollHeight > el.clientHeight,
+          folds: document.querySelectorAll('.nav-section-toggle').length,
+          open: [...document.querySelectorAll('[id^="section-"]:not([hidden])')].map((ul) => ul.id.slice(8))
+        };
       });
+      expect(state).toEqual({ scrolls: true, folds: 0, open: ['Guild', 'You', 'Team', 'Officer', 'Site'] });
       const nav = page.locator('#sidebar nav');
+      const last = nav.locator('#section-Site .nav-item').last();
+      await last.scrollIntoViewIfNeeded();
+      expect(await last.isVisible()).toBe(true);
+      expect(await page.evaluate(() => document.documentElement.scrollTop)).toBe(0);
       expect(await nav.getByRole('link', { name: 'Loot', exact: true }).getAttribute('aria-current')).toBe('page');
       const tabs = page.getByRole('navigation', { name: 'Reports on this page' });
       expect(await tabs.getByRole('link', { name: 'BiS demand' }).getAttribute('aria-current')).toBe('page');
-    } finally {
-      await context.close();
-    }
-  });
-
-  it('folds only the top section when that is enough', async () => {
-    // 1080, not 1000: the Officer menu gained its Recruiting item (#1548) and
-    // the Team menu its Audit item (#1639), a row each to fit before a second
-    // section has to fold. 1115 since Default lineup under Calendar (#2093).
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(1115));
-    try {
-      await expect
-        .poll(() => sidebarState(page))
-        .toEqual({ overflow: 0, folds: 1, open: ['You', 'Team', 'Officer', 'Site'] });
-      expect(pageErrors).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  });
-
-  it('folds more sections from the top as needed, and clicks through without looping', async () => {
-    // 1015, not 980: Default lineup under Calendar (#2093) is a row more.
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(1015));
-    try {
-      const nav = page.locator('#sidebar nav');
-      await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 3, open: ['Officer', 'Site'] });
-      await nav.getByRole('button', { name: 'Team', exact: true }).click();
-      await nav.getByRole('link', { name: 'Roster', exact: true }).click();
-      // Roster closes the officer menus, so the sidebar is short enough to
-      // fold only Guild again.
-      await expect
-        .poll(() => sidebarState(page))
-        .toEqual({ overflow: 0, folds: 1, open: ['You', 'Team', 'Officer', 'Site'] });
-      await nav.getByRole('button', { name: 'Settings', exact: true }).click();
-      await nav.getByRole('link', { name: 'General', exact: true }).click();
-      // Settings is the longest officer menu (six pages since #1735), so the
-      // sections above it fold again, and Site still fits.
-      await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 3, open: ['Officer', 'Site'] });
-      expect(pageErrors).toEqual([]);
-    } finally {
-      await context.close();
-    }
-  });
-
-  it('folds Site too only when the window is too short for it', async () => {
-    // 770, not 720: the Reports menu gained its Unclaimed item (#1344), a row
-    // more. Officer alone fits from 740, and Site stays folded to 800.
-    const { context, page, pageErrors } = await openApp(browser, server.port, at(770));
-    try {
-      await expect.poll(() => sidebarState(page)).toEqual({ overflow: 0, folds: 5, open: ['Officer'] });
-      expect(pageErrors).toEqual([]);
     } finally {
       await context.close();
     }
@@ -3471,7 +3416,7 @@ const HELP_MENU_SHOTS = {
   // Signed out: the button at the bottom of the sidebar, on the front page,
   // since a team's pages send anyone signed out there (#1264).
   'sign-in': { state: FRONT, item: '.sidebar >> role=button[name="Sign in with Battle.net"]' },
-  // The Officer menu's: a folded section holds a hidden "Settings" too.
+  // The Officer menu's.
   'officer-settings': { state: SETTINGS_GENERAL, item: '.sidebar >> role=button[name="Settings"] >> text="Settings"' },
   roster: { state: katOnPage('/g/wga/t/phoenix/roster', '.sidebar'), item: '.sidebar >> role=link[name="Roster"]' },
   'my-profile': { state: katProfile(), item: '.sidebar >> role=link[name="My profile"]' },
