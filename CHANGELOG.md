@@ -27,6 +27,20 @@ answers to.
 - The Calendar has the same new look (#1769): the month is lines instead of boxes, with today marked by name. On a raid night your answer and your bosses run down the left, with the number coming and everyone out or late at the top of the roster. The bosses you sit out are crossed out.
 - Tonight's lineup and Default lineup are one joined-up table instead of a box per cell. Raiders show their spec icon without the spec name beside it; hover the icon to see the name.
 - Pages now use the full width of the window instead of stopping partway across. Forms and long text keep a readable width.
+- Every other page has the same look (#1769): a shaded strip for each heading and lines between rows instead of boxes. On phones most tables show each row as a short block instead of squeezing or scrolling sideways.
+- Settings lists each setting on its own row, and text boxes are easier to spot. Recruiting is a list of sections, and a schedule note and the number of alts expected are optional there, so leaving them blank no longer reads as unfinished.
+- **Target roster sizes** is gone from Settings. Signups point it out when more than 2 tanks or 5 healers have signed up.
+- Creating a guild and its first team is one page, and joining is a set of steps down the page.
+- Guild home lists the teams in one table. Team Home shows progression boss by boss beside a bigger calendar. The front page leads with its logo and pictures.
+- Recent loot on team Home and Items received on the profile show Wowhead's tooltips.
+- "Ask to raid on this one" on the profile is a button.
+- The Roster is one table, and the loot fairness report is one list.
+- Streams puts whoever is live at the top. Officers show one to a row.
+- Sign up shows who else is playing your class beside the form. Reassign loot lists raiders in columns, and Import loot shows the paste box and its preview side by side.
+- Join us gives each team its own section, with raids, progress and what it is looking for side by side.
+- The prompt to connect Battle.net or Discord is a slim strip instead of a card.
+- Help has the same strips, its guide pictures show the new pages, and the **Mark attendance** guide now describes the hourly refresh.
+- Fixed: the Warcraft Logs, Raider.IO and Armory icons on a recruit's record were stacked instead of in a row.
 
 ## [3.384.1] - 2026-12-15
 
