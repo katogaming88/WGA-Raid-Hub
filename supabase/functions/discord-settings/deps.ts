@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Deps, SettingsDb } from './handler.ts';
 import type { FindTicketDb } from './find-ticket.ts';
+import { serversOf, type TeamServerRow } from './connect.ts';
 
 function supabaseDb(): SettingsDb {
   // The caller's own token answers who they are and whether they may see the
@@ -53,6 +54,20 @@ function supabaseDb(): SettingsDb {
         .from('discord_server_access')
         .upsert(serverIds.map((id) => ({ person_id: personId, server_id: id, verified_at: now })));
       if (error) throw new Error(error.message);
+    },
+    async guildServers(teamId) {
+      const own = await db().from('teams').select('guild_id').eq('id', teamId).single();
+      if (own.error) throw new Error(own.error.message);
+      const { data, error } = await db()
+        .from('teams')
+        .select('name, unlisted, team_discord_config!inner(guild_id)')
+        .eq('guild_id', (own.data as { guild_id: number }).guild_id)
+        .neq('id', teamId)
+        .is('archived_at', null)
+        .not('team_discord_config.guild_id', 'is', null)
+        .order('id');
+      if (error) throw new Error(error.message);
+      return serversOf(data as unknown as TeamServerRow[]);
     },
     async teamName(teamId) {
       const { data, error } = await db().from('teams').select('name').eq('id', teamId).single();
@@ -155,10 +170,13 @@ function findTicketDb(): FindTicketDb {
 }
 
 export function productionDeps(): Deps {
+  const clientId = Deno.env.get('DISCORD_APPLICATION_ID');
+  const clientSecret = Deno.env.get('DISCORD_BOT_CLIENT_SECRET');
   return {
     fetch: globalThis.fetch,
     db: supabaseDb(),
     botToken: Deno.env.get('DISCORD_BOT_TOKEN'),
+    botApp: clientId && clientSecret ? { clientId, clientSecret } : undefined,
     findTicket: findTicketDb()
   };
 }

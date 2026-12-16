@@ -55,9 +55,11 @@ export type DiscordServer = {
   categories: ServerCategory[];
   roles: ServerRole[];
 };
+export type GuildServer = { id: string; name: string; teams: string[] };
 export type DiscordRead = {
   hasDiscord: boolean;
-  servers: { id: string; name: string }[];
+  // The servers the guild's other teams use, and which teams (#1728).
+  servers: GuildServer[];
   server: DiscordServer | null;
 };
 
@@ -164,6 +166,12 @@ export function roleProblem(server: DiscordServer, id: string): string | null {
   return server.roles.some((r) => r.id === id) ? null : 'This role no longer exists in the server. Pick another.';
 }
 
+// "Phoenix and Immolation post here", under a server another team uses.
+export function teamsThere(teams: string[]): string {
+  if (teams.length === 0) return 'Another team in your guild posts here';
+  return `${listOf(teams)} ${teams.length === 1 ? 'posts' : 'post'} here`;
+}
+
 function listOf(names: string[]): string {
   return names.length < 2 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
@@ -201,12 +209,6 @@ export const QUIET_ZONES: { id: string; label: string }[] = [
   { id: 'America/Denver', label: 'Mountain time' },
   { id: 'America/Los_Angeles', label: 'Pacific time' }
 ];
-
-// The bot's install page with the permissions already ticked (#1706): the
-// four it posts with, Mention Everyone so a team's ping roles always notify,
-// and what recruiting and later features use (Kat, 2026-10-29, on #963).
-export const BOT_INSTALL_URL =
-  'https://discord.com/oauth2/authorize?client_id=1546653048972251309&scope=bot%20applications.commands&permissions=581085184912465';
 
 // Activity (#1711): what the bot posted for the team, from team_discord_activity().
 export type ActivityRow = {

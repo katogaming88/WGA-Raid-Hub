@@ -32,9 +32,9 @@ async function invoke<T>(client: Client, body: Record<string, unknown>) {
   return { data: data as T, error: null };
 }
 
-// What Discord says now (#994): the servers this officer shares with the bot,
-// and the team's server with its channels and roles. Read again on "Check
-// again", after the server changes, and when the page opens.
+// What Discord says now (#994): the servers the guild's other teams use, and
+// the team's server with its channels and roles. Read again after the server
+// changes and when the page opens.
 export function useDiscordServer(teamId: number) {
   return useSupabaseQuery<DiscordRead>(serverKey(teamId), (client) =>
     invoke<DiscordRead>(client, { teamId, action: 'load' })
@@ -48,6 +48,23 @@ export function useSetDiscordServer(teamId: number) {
       return { data: null, error: result.error };
     },
     { key: ['set-discord-server', teamId], refreshes: [settingsKey(teamId), serverKey(teamId)] }
+  );
+}
+
+// Back from Discord's own picker (#1728): the code says which server it was,
+// and that becomes the team's.
+export function useConnectDiscordServer(teamId: number) {
+  return useSupabaseMutation<null, { code: string; redirectUri: string }>(
+    async (client, { code, redirectUri }) => {
+      const answer = await invoke<{ serverId: string }>(client, { teamId, action: 'connect', code, redirectUri });
+      if (answer.error) return { data: null, error: answer.error };
+      const result = await client.rpc('set_team_discord_server', {
+        p_team_id: teamId,
+        p_server_id: answer.data.serverId
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['connect-discord-server', teamId], refreshes: [settingsKey(teamId), serverKey(teamId)] }
   );
 }
 

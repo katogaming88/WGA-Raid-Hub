@@ -2,19 +2,24 @@
 // the bot, so no officer ever copies an id out of Discord.
 //
 // POST { teamId, action: 'load' } answers
-//   - servers: the Discord servers the caller and the bot are both in, each
-//     recorded in discord_server_access, which set_team_discord_server()
-//     needs within the hour before it takes one;
+//   - servers: the Discord servers the guild's other teams already use, with
+//     those teams' names (#1728), that the bot is still in and the caller is a
+//     member of. Each is recorded in discord_server_access, which
+//     set_team_discord_server() needs within the hour before it takes one;
 //   - server: the team's saved server, with whether the bot is still in it,
 //     its text channels (each with what the bot is missing there), its
 //     categories (for the ticket category, #1541, each with what the bot lacks
 //     there to make ticket channels, #1814) and its roles; null when the team has none yet.
 // POST { teamId, action: 'find_ticket', ... } is Find my ticket's channel (#1542),
 //   find-ticket.ts's, asked for on Recruiting settings with its own gate.
+// POST { teamId, action: 'connect', code, redirectUri } finishes adding the bot
+//   through Discord's own server picker (#1728): connect.ts swaps the code,
+//   checks it came from the caller's own Discord account, and records the
+//   server it names. Answers serverId, for set_team_discord_server().
 // POST { teamId, action: 'test', channelId, kind } posts a short test message
 //   in a channel of the team's saved server, pinging nobody.
 //
-// Both are for whoever team_discord_settings() lets read the team's settings
+// All but find_ticket are for whoever team_discord_settings() lets read the team's settings
 // (Change Discord settings on the team's grid, or a site admin): it is called
 // with the caller's own token, so the database decides. The bot token never
 // leaves this function.
@@ -32,8 +37,11 @@ import {
   shownChannels,
   shownRoles
 } from './discord.ts';
+import { API, type BotApp, connectServer, DiscordDown } from './connect.ts';
 import { type FindTicketDb, findTicket } from './find-ticket.ts';
 import { VERSION } from './version.ts';
+
+export { API };
 
 export interface SettingsDb {
   getUser(authHeader: string): Promise<{ id: string } | null>;
@@ -42,6 +50,9 @@ export interface SettingsDb {
   teamServer(authHeader: string, teamId: number): Promise<{ serverId: string | null } | 'forbidden'>;
   person(userId: string): Promise<{ id: number; discordId: string | null } | null>;
   recordAccess(personId: number, serverIds: string[]): Promise<void>;
+  // The servers the guild's other teams (not archived) have saved, each once,
+  // with the names of the teams there. An unlisted team's name is left out.
+  guildServers(teamId: number): Promise<Array<{ serverId: string; teams: string[] }>>;
   teamName(teamId: number): Promise<string>;
 }
 
@@ -49,11 +60,11 @@ export type Deps = {
   fetch: typeof fetch;
   db: SettingsDb;
   botToken: string | undefined;
+  // The bot app's OAuth2 client, for connect (#1728).
+  botApp?: BotApp;
   // Find my ticket's channel (#1542), asked for on Recruiting settings.
   findTicket?: FindTicketDb;
 };
-
-export const API = 'https://discord.com/api/v10';
 
 export const NOT_SET_UP = 'The Discord bot is not set up on this site yet.';
 export const DISCORD_DOWN = 'Discord did not answer. Try again in a minute.';
@@ -88,8 +99,6 @@ function jsonResponse(body: unknown, status = 200) {
 }
 
 const refuse = (error: string, status: number) => jsonResponse({ success: false, error }, status);
-
-class DiscordDown extends Error {}
 
 // One Discord REST call as the bot. 404 reads as null (a server the person
 // isn't in, a channel that is gone); 403 as 'forbidden'; anything else that
@@ -149,7 +158,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   const authHeader = req.headers.get('Authorization');
   if (!authHeader) return refuse('Not signed in', 401);
 
-  let body: { teamId?: unknown; action?: unknown; channelId?: unknown; kind?: unknown };
+  let body: {
+    teamId?: unknown;
+    action?: unknown;
+    channelId?: unknown;
+    kind?: unknown;
+    code?: unknown;
+    redirectUri?: unknown;
+  };
   try {
     body = await req.json();
   } catch {
@@ -157,7 +173,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
   const teamId = body?.teamId;
   if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return refuse('Missing team', 400);
-  if (body.action !== 'load' && body.action !== 'test' && body.action !== 'find_ticket') {
+  if (!['load', 'connect', 'test', 'find_ticket'].includes(body.action as string)) {
     return refuse('Bad request', 400);
   }
 
@@ -210,21 +226,32 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     }
 
     const person = await deps.db.person(user.id);
-    const botGuilds = (await api<Array<{ id: string; name: string }>>('/users/@me/guilds')) || [];
-    if (botGuilds === 'forbidden') throw new DiscordDown();
 
-    let servers: Array<{ id: string; name: string }> = [];
+    if (body.action === 'connect') {
+      if (!deps.botApp) return refuse(NOT_SET_UP, 500);
+      const { code, redirectUri } = body;
+      if (typeof code !== 'string' || !code || typeof redirectUri !== 'string' || !redirectUri) {
+        return refuse('Bad request', 400);
+      }
+      const answer = await connectServer(deps.fetch, deps.botApp, person?.discordId ?? null, code, redirectUri);
+      if ('error' in answer) return refuse(answer.error, answer.status);
+      await deps.db.recordAccess(person!.id, [answer.serverId]);
+      return jsonResponse({ success: true, serverId: answer.serverId });
+    }
+
+    let servers: Array<{ id: string; name: string; teams: string[] }> = [];
     if (person?.discordId) {
-      // ponytail: one member read per server the bot is in, all at once.
-      // Fine while the bot is in a handful of servers; near Discord's global
-      // 50 requests a second, batch these and honor 429's retry_after.
+      // The member read is a 403 or 404 when the bot is gone from the server
+      // too, so it answers both questions.
       const found = await Promise.all(
-        botGuilds.map(async (g) => {
-          const member = await api<DiscordMember>(`/guilds/${g.id}/members/${person.discordId}`);
-          return member && member !== 'forbidden' ? g : null;
+        (await deps.db.guildServers(teamId)).map(async ({ serverId, teams }) => {
+          const member = await api<DiscordMember>(`/guilds/${serverId}/members/${person.discordId}`);
+          if (!member || member === 'forbidden') return null;
+          const guild = await api<DiscordGuild>(`/guilds/${serverId}`);
+          return guild && guild !== 'forbidden' ? { id: serverId, name: guild.name, teams } : null;
         })
       );
-      servers = found.filter((g) => g !== null).map((g) => ({ id: g.id, name: g.name }));
+      servers = found.filter((s) => s !== null);
       if (servers.length > 0) {
         await deps.db.recordAccess(
           person.id,
@@ -237,15 +264,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (team.serverId) {
       const serverId = team.serverId;
       server = { id: serverId, name: null, botIn: false, channels: [], categories: [], roles: [] };
-      if (botGuilds.some((g) => g.id === serverId)) {
-        const [guild, channels, me] = await Promise.all([
-          api<DiscordGuild>(`/guilds/${serverId}`),
+      // A server the bot was removed from is a 403 or 404.
+      const guild = await api<DiscordGuild>(`/guilds/${serverId}`);
+      if (guild && guild !== 'forbidden') {
+        const [channels, me] = await Promise.all([
           api<DiscordChannel[]>(`/guilds/${serverId}/channels`),
           api<{ id: string }>('/users/@me')
         ]);
-        if (!guild || guild === 'forbidden' || !channels || channels === 'forbidden' || !me || me === 'forbidden') {
-          throw new DiscordDown();
-        }
+        if (!channels || channels === 'forbidden' || !me || me === 'forbidden') throw new DiscordDown();
         const bot = await api<DiscordMember>(`/guilds/${serverId}/members/${me.id}`);
         if (!bot || bot === 'forbidden') throw new DiscordDown();
         server = {

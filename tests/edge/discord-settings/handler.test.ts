@@ -1,6 +1,6 @@
 // discord-settings' handler against injected dependencies: the database's
-// gate on the team, the servers the caller shares with the bot (and their
-// record), the saved server's lists, and the test message staying inside the
+// gate on the team, the servers the guild's other teams use (and their record),
+// adding the bot through Discord's picker, the saved server's lists, and the test message staying inside the
 // team's own server.
 import { assertEquals } from 'jsr:@std/assert@1';
 import {
@@ -13,6 +13,12 @@ import {
   type SettingsDb,
   handle
 } from '../../../supabase/functions/discord-settings/handler.ts';
+import {
+  BAD_CODE,
+  type BotApp,
+  OTHER_ACCOUNT,
+  serversOf
+} from '../../../supabase/functions/discord-settings/connect.ts';
 import { VERSION } from '../../../supabase/functions/discord-settings/version.ts';
 import { GUILD } from './discord.test.ts';
 
@@ -28,6 +34,7 @@ type State = {
   user?: { id: string } | null;
   server?: { serverId: string | null } | 'forbidden';
   person?: { id: number; discordId: string | null } | null;
+  guildServers?: Array<{ serverId: string; teams: string[] }>;
 };
 
 function fakeDb(state: State = {}): SettingsDb & { recorded: string[][] } {
@@ -41,6 +48,7 @@ function fakeDb(state: State = {}): SettingsDb & { recorded: string[][] } {
       recorded.push(ids);
       return Promise.resolve();
     },
+    guildServers: () => Promise.resolve(state.guildServers ?? [{ serverId: SERVER, teams: ['Immolation'] }]),
     teamName: () => Promise.resolve('Phoenix')
   };
 }
@@ -69,10 +77,6 @@ const post = (body: unknown, auth: string | null = AUTH) =>
   });
 
 const serverRoutes = {
-  'GET /users/@me/guilds': ok([
-    { id: SERVER, name: 'We Go Again' },
-    { id: OTHER, name: 'Somewhere Else' }
-  ]),
   [`GET /guilds/${SERVER}/members/${DISCORD_ID}`]: ok({ roles: [] }),
   [`GET /guilds/${SERVER}`]: ok(GUILD),
   [`GET /guilds/${SERVER}/channels`]: ok([
@@ -87,10 +91,11 @@ const run = (
   body: unknown,
   db = fakeDb(),
   routes: Record<string, () => Response> = serverRoutes,
-  botToken: string | undefined = 'bot-token'
+  botToken: string | undefined = 'bot-token',
+  botApp: BotApp | undefined = { clientId: 'client-id', clientSecret: 'client-secret' }
 ) => {
   const discord = fakeDiscord(routes);
-  return handle(post(body), { fetch: discord.fetch, db, botToken }).then(async (res) => ({
+  return handle(post(body), { fetch: discord.fetch, db, botToken, botApp }).then(async (res) => ({
     status: res.status,
     body: await res.json(),
     calls: discord.calls,
@@ -98,11 +103,11 @@ const run = (
   }));
 };
 
-Deno.test('load: shared servers recorded, and the saved server read with its channels and roles', async () => {
+Deno.test("load: the guild's servers recorded, and the saved server read with its channels and roles", async () => {
   const { status: code, body, calls, db } = await run({ teamId: 1, action: 'load' });
   assertEquals(code, 200);
   assertEquals(body.hasDiscord, true);
-  assertEquals(body.servers, [{ id: SERVER, name: 'We Go Again' }]);
+  assertEquals(body.servers, [{ id: SERVER, name: 'We Go Again', teams: ['Immolation'] }]);
   assertEquals(db.recorded, [[SERVER]]);
   assertEquals(body.server.name, 'We Go Again');
   assertEquals(body.server.botIn, true);
@@ -123,9 +128,118 @@ Deno.test('load: shared servers recorded, and the saved server read with its cha
     calls.every((c) => c.auth === 'Bot bot-token'),
     true
   );
+  // Never every server the bot is in (#1728).
+  assertEquals(
+    calls.some((c) => c.key === 'GET /users/@me/guilds'),
+    false
+  );
 });
 
-Deno.test('load: a team with no server yet gets the shared servers and no lists', async () => {
+Deno.test("load: a guild server the bot has left, or the caller isn't in, is not offered", async () => {
+  const db = fakeDb({
+    server: { serverId: null },
+    guildServers: [
+      { serverId: SERVER, teams: ['Phoenix'] },
+      { serverId: OTHER, teams: ['Immolation'] },
+      { serverId: '100000000000000888', teams: ['Wrathless'] }
+    ]
+  });
+  const { body } = await run({ teamId: 1, action: 'load' }, db, {
+    ...serverRoutes,
+    [`GET /guilds/${OTHER}/members/${DISCORD_ID}`]: status(403),
+    [`GET /guilds/100000000000000888/members/${DISCORD_ID}`]: status(404)
+  });
+  assertEquals(
+    body.servers.map((s: { id: string }) => s.id),
+    [SERVER]
+  );
+  assertEquals(db.recorded, [[SERVER]]);
+});
+
+Deno.test("the guild's servers: each once, an unlisted team left unnamed", () => {
+  const row = (name: string, guild_id: string, unlisted = false) => ({
+    name,
+    unlisted,
+    team_discord_config: { guild_id }
+  });
+  assertEquals(
+    serversOf([
+      row('Phoenix', SERVER),
+      row('Immolation', SERVER),
+      row('Hidden', SERVER, true),
+      row('Alone', OTHER, true)
+    ]),
+    [
+      { serverId: SERVER, teams: ['Phoenix', 'Immolation'] },
+      { serverId: OTHER, teams: [] }
+    ]
+  );
+});
+
+const CONNECT = { teamId: 1, action: 'connect', code: 'c1', redirectUri: 'https://hub.test/discord/server' };
+const connectRoutes = {
+  'POST /oauth2/token': ok({ access_token: 'user-token', guild: { id: OTHER, name: 'Somewhere Else' } }),
+  'GET /users/@me': ok({ id: DISCORD_ID }),
+  'POST /oauth2/token/revoke': ok({})
+};
+
+Deno.test('connect: the server Discord names is recorded and answered, and the token handed back', async () => {
+  const { status: code, body, calls, db } = await run(CONNECT, fakeDb({ server: { serverId: null } }), connectRoutes);
+  assertEquals([code, body], [200, { success: true, serverId: OTHER }]);
+  assertEquals(db.recorded, [[OTHER]]);
+  assertEquals(
+    calls.map((c) => [c.key, c.auth]),
+    [
+      ['POST /oauth2/token', null],
+      ['GET /users/@me', 'Bearer user-token'],
+      ['POST /oauth2/token/revoke', null]
+    ]
+  );
+  const sent = new URLSearchParams(calls[0].body!);
+  assertEquals([sent.get('code'), sent.get('redirect_uri')], ['c1', CONNECT.redirectUri]);
+});
+
+Deno.test('connect: another Discord account, or none on the person, is refused and nothing recorded', async () => {
+  for (const person of [{ id: 7, discordId: '400000000000000999' }, { id: 7, discordId: null }, null]) {
+    const db = fakeDb({ person });
+    const { status: code, body, calls } = await run(CONNECT, db, connectRoutes);
+    assertEquals([code, body.error], [403, OTHER_ACCOUNT]);
+    assertEquals(db.recorded, []);
+    assertEquals(calls.at(-1)!.key, 'POST /oauth2/token/revoke');
+  }
+});
+
+Deno.test('connect: a bad or reused code, or one that names no server, is refused', async () => {
+  const db = fakeDb();
+  const bad = await run(CONNECT, db, { ...connectRoutes, 'POST /oauth2/token': status(400) });
+  assertEquals([bad.status, bad.body.error], [409, BAD_CODE]);
+  const noServer = await run(CONNECT, db, {
+    ...connectRoutes,
+    'POST /oauth2/token': ok({ access_token: 'user-token' })
+  });
+  assertEquals([noServer.status, noServer.body.error], [409, BAD_CODE]);
+  assertEquals(db.recorded, []);
+});
+
+Deno.test(
+  "connect: the missing secret, a missing code and a team the caller can't change never reach Discord",
+  async () => {
+    const discord = fakeDiscord(connectRoutes);
+    const unset = await handle(post(CONNECT), { fetch: discord.fetch, db: fakeDb(), botToken: 'x' });
+    assertEquals([unset.status, (await unset.json()).error, discord.calls.length], [500, NOT_SET_UP, 0]);
+    const noCode = await run({ ...CONNECT, code: '' }, fakeDb(), connectRoutes);
+    assertEquals([noCode.status, noCode.calls.length], [400, 0]);
+    const notTheirs = await run(CONNECT, fakeDb({ server: 'forbidden' }), connectRoutes);
+    assertEquals([notTheirs.status, notTheirs.calls.length], [403, 0]);
+  }
+);
+
+Deno.test('connect: Discord down is a 502', async () => {
+  const { status: code, body } = await run(CONNECT, fakeDb(), { ...connectRoutes, 'POST /oauth2/token': status(503) });
+  assertEquals([code, body.error], [502, DISCORD_DOWN]);
+});
+
+Deno.test("load: a team with no server yet gets the guild's servers and no lists", async () => {
   const { body, calls } = await run({ teamId: 1, action: 'load' }, fakeDb({ server: { serverId: null } }));
   assertEquals(body.servers.length, 1);
   assertEquals(body.server, null);
@@ -181,7 +295,7 @@ Deno.test('no bot token on the site: a plain message', async () => {
 Deno.test('Discord down or rate limited: 502', async () => {
   const { status: code, body } = await run({ teamId: 1, action: 'load' }, fakeDb(), {
     ...serverRoutes,
-    'GET /users/@me/guilds': status(429)
+    [`GET /guilds/${SERVER}`]: status(429)
   });
   assertEquals(code, 502);
   assertEquals(body.error, DISCORD_DOWN);

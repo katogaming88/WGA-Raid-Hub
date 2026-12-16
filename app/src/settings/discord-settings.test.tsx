@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
+import { discordTrip } from './connectServer';
 import type { Activity, DiscordRead, DiscordSettings } from './discord';
 
 // Settings › Discord (#994): an officer picks the server, each kind of post's
@@ -49,7 +50,7 @@ const SAVED: DiscordSettings = {
 
 const READ: DiscordRead = {
   hasDiscord: true,
-  servers: [{ id: SERVER_ID, name: 'We Go Again' }],
+  servers: [{ id: SERVER_ID, name: 'We Go Again', teams: ['Immolation', 'Wrathless'] }],
   server: {
     id: SERVER_ID,
     name: 'We Go Again',
@@ -106,12 +107,18 @@ function handlers({
       if (name !== 'discord-settings') return undefined as never;
       const body = (args as { body: { action: string } }).body;
       invokes.push(body);
+      if (body.action === 'connect') return { data: { success: true, serverId: '100000000000000002' } };
       return { data: body.action === 'load' ? read : { success: true } };
     }
   });
 }
 
 describe('Settings › Discord (#994)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+    sessionStorage.clear();
+  });
+
   it('shows the server, each kind of post, the sheets and quiet hours, by name', async () => {
     renderApp(PATH, handlers());
     expect(await screen.findByRole('heading', { name: 'Discord settings' })).toBeInTheDocument();
@@ -340,24 +347,83 @@ describe('Settings › Discord (#994)', () => {
       ]);
   });
 
-  it('a team with no server yet picks one of the servers the officer shares with the bot', async () => {
+  it('a team with no server yet uses the one another team in the guild has, in one click (#1728)', async () => {
     const rpcs: [string, Record<string, unknown>][] = [];
     renderApp(
       PATH,
       handlers({ rpcs, saved: { ...SAVED, server_id: null, posts: [], sheets: [] }, read: { ...READ, server: null } })
     );
     expect(await screen.findByRole('heading', { name: 'Pick your team’s server' })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByText('Immolation and Wrathless post here')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Use this: We Go Again' }));
     await expect.poll(() => rpcs[0]).toEqual(['set_team_discord_server', { p_team_id: 1, p_server_id: SERVER_ID }]);
   });
 
-  it('offers to add the bot when it is in none of the officer’s servers', async () => {
-    renderApp(
+  it('sends the guild’s first team to Discord’s picker, and back to its settings with the server saved (#1728)', async () => {
+    const go = vi.spyOn(discordTrip, 'go').mockImplementation(() => {});
+    const { view } = renderApp(
       PATH,
       handlers({ saved: { ...SAVED, server_id: null }, read: { hasDiscord: true, servers: [], server: null } })
     );
-    const add = await screen.findByRole('link', { name: 'Add WGA Raid Hub to Discord' });
-    expect(add.getAttribute('href')).toMatch(/^https:\/\/discord\.com\/oauth2\/authorize\?client_id=/);
+    await userEvent.click(await screen.findByRole('button', { name: 'Add the bot to your server' }));
+    const url = new URL(go.mock.calls[0]![0]);
+    expect(url.searchParams.get('response_type')).toBe('code');
+    expect(url.searchParams.get('scope')).toBe('bot applications.commands identify');
+    expect(url.searchParams.get('redirect_uri')).toBe(`${window.location.origin}/discord/server`);
+    expect(url.searchParams.has('guild_id')).toBe(false);
+    view.unmount();
+
+    const rpcs: [string, Record<string, unknown>][] = [];
+    const invokes: unknown[] = [];
+    renderApp(`/discord/server?code=c1&state=${url.searchParams.get('state')}`, handlers({ rpcs, invokes }));
+    expect(await screen.findByRole('heading', { name: 'Discord settings' })).toBeInTheDocument();
+    expect(invokes[0]).toEqual({
+      teamId: 1,
+      action: 'connect',
+      code: 'c1',
+      redirectUri: `${window.location.origin}/discord/server`
+    });
+    expect(rpcs).toEqual([['set_team_discord_server', { p_team_id: 1, p_server_id: '100000000000000002' }]]);
+  });
+
+  it('a return that doesn’t match this tab’s trip sends nothing (#1728)', async () => {
+    sessionStorage.setItem('wga-pending-discord-server', JSON.stringify({ state: 's1', teamId: 1, path: PATH }));
+    const invokes: unknown[] = [];
+    renderApp('/discord/server?code=c1&state=other', handlers({ invokes }));
+    expect(await screen.findByText(/doesn’t match/)).toBeInTheDocument();
+    expect(invokes).toEqual([]);
+  });
+
+  it('backing out in Discord changes nothing and leads back (#1728)', async () => {
+    sessionStorage.setItem('wga-pending-discord-server', JSON.stringify({ state: 's1', teamId: 1, path: PATH }));
+    const invokes: unknown[] = [];
+    renderApp('/discord/server?error=access_denied&state=s1', handlers({ invokes }));
+    expect(await screen.findByText(/nothing changed/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to Discord settings' })).toHaveAttribute('href', PATH);
+    expect(invokes).toEqual([]);
+  });
+
+  it('Change server warns, and offers the guild’s other servers or the picker (#1728)', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    const other = { id: '100000000000000003', name: 'Raid Planning', teams: [] };
+    renderApp(PATH, handlers({ rpcs, read: { ...READ, servers: [...READ.servers, other] } }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Change server' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Change server' });
+    expect(within(dialog).getByText(/turns off every kind of post/)).toBeInTheDocument();
+    expect(within(dialog).queryByText('We Go Again')).not.toBeInTheDocument();
+    expect(within(dialog).getByText('Another team in your guild posts here')).toBeInTheDocument();
+    expect(within(dialog).getByRole('button', { name: 'Add the bot to it' })).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Use this: Raid Planning' }));
+    await expect.poll(() => rpcs[0]).toEqual(['set_team_discord_server', { p_team_id: 1, p_server_id: other.id }]);
+  });
+
+  it('puts the bot back in the server it left, and only that one (#1728)', async () => {
+    const go = vi.spyOn(discordTrip, 'go').mockImplementation(() => {});
+    renderApp(PATH, handlers({ read: { ...READ, server: { ...READ.server!, name: null, botIn: false } } }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Add the bot back' }));
+    const url = new URL(go.mock.calls[0]![0]);
+    expect(url.searchParams.get('guild_id')).toBe(SERVER_ID);
+    expect(url.searchParams.get('disable_guild_select')).toBe('true');
   });
 
   it('asks for Discord first on an account without it', async () => {

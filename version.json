@@ -1,5 +1,5 @@
 {
-  "version": "3.387.0",
+  "version": "3.388.0",
   "pieces": {
     "frontend": "3.373.0",
     "db": "3.387.0",
@@ -15,7 +15,7 @@
       "discord-bot-webhook": "3.379.0",
       "discord-interactions": "3.342.1",
       "discord-join": "3.262.1",
-      "discord-settings": "3.342.1",
+      "discord-settings": "3.388.0",
       "forever-raids-sync": "3.345.0",
       "optional-rsvp-reminders": "3.240.0",
       "recruit-reminders": "3.263.0",

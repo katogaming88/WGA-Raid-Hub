@@ -1398,7 +1398,7 @@ const SETTINGS_DISCORD = {
     'discord-settings': {
       success: true,
       hasDiscord: true,
-      servers: [{ id: '100000000000000001', name: 'We Go Again' }],
+      servers: [{ id: '100000000000000001', name: 'We Go Again', teams: ['Immolation'] }],
       server: {
         id: '100000000000000001',
         name: 'We Go Again',
@@ -1421,6 +1421,25 @@ const SETTINGS_DISCORD_POST = {
   ...SETTINGS_DISCORD,
   click: 'button.discord-row:has-text("RSVP changes")',
   afterClick: 'role=dialog >> .discord-problem'
+};
+// The guild's first look at it (#1728): no server yet, another team's offered.
+const SETTINGS_DISCORD_FIRST = {
+  ...SETTINGS_DISCORD,
+  sentinel: 'main:has(.discord-choices) button:text("Use this")',
+  rpc: {
+    ...SETTINGS_DISCORD.rpc,
+    team_discord_settings: { server_id: null, after_raid: 'finish', quiet_hours: null, posts: [], sheets: [] }
+  },
+  functionAnswers: {
+    'discord-settings': { ...SETTINGS_DISCORD.functionAnswers['discord-settings'], server: null }
+  }
+};
+// Back from Discord in a tab that never left for it.
+const DISCORD_SERVER_RETURN = {
+  session: OFFICER,
+  who: 'officer',
+  path: '/discord/server?code=c1&state=s1',
+  sentinel: 'main .form-error'
 };
 const SETTINGS_DISCORD_SHEET = {
   ...SETTINGS_DISCORD,
@@ -2608,6 +2627,9 @@ const STATES = [
   { label: 'settings discord, officer, light', ...SETTINGS_DISCORD, colorScheme: 'light' },
   { label: 'settings discord, post dialog', ...SETTINGS_DISCORD_POST },
   { label: 'settings discord, post dialog, light', ...SETTINGS_DISCORD_POST, colorScheme: 'light' },
+  { label: 'settings discord, no server yet', ...SETTINGS_DISCORD_FIRST },
+  { label: 'settings discord, no server yet, light', ...SETTINGS_DISCORD_FIRST, colorScheme: 'light' },
+  { label: 'back from Discord, no match', ...DISCORD_SERVER_RETURN },
   { label: 'settings discord, sheet dialog', ...SETTINGS_DISCORD_SHEET },
   { label: 'settings viserio, officer', ...SETTINGS_VISERIO },
   { label: 'settings viserio, officer, light', ...SETTINGS_VISERIO, colorScheme: 'light' },
