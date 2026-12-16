@@ -165,10 +165,14 @@ describe('invites', () => {
       ).toBe(1);
       await expect(t.asUser(OFFICER_T1, 'select * from public.staff_invites')).rejects.toThrow(/permission denied/);
 
-      // Signed out is refused every one of them too.
+      // Signed out is refused every one of them too, with valid targets (a
+      // second, open invite is made to accept), and nothing changes.
+      const open = await makeInvite(t.asUser, SITE_ADMIN, 'support');
+      const count = async () => (await t.q('select count(*)::int n from public.staff_invites')).rows[0].n;
+      const before = await count();
       for (const [sql, args] of [
         ["select public.staff_make_invite('support')", []],
-        ["select public.staff_accept_invite('x')", []],
+        ['select public.staff_accept_invite($1)', [open]],
         ['select * from public.staff_list()', []],
         ['select public.staff_approve($1)', [id]],
         ['select public.staff_turn_down($1)', [id]],
@@ -176,6 +180,17 @@ describe('invites', () => {
       ]) {
         await expect(t.asAnon(sql, args)).rejects.toThrow(/permission denied/);
       }
+      // Refused creation made no invite, and no refused call changed a row.
+      expect(await count()).toBe(before);
+      const states = await t.q(
+        'select status, count(*)::int n from public.staff_invites group by status order by status'
+      );
+      expect(states.rows).toEqual([
+        { status: 'open', n: 1 },
+        { status: 'waiting', n: 1 }
+      ]);
+      const grants = await t.q("select count(*)::int n from public.guild_grants where grant_type = 'site_admin'");
+      expect(grants.rows[0].n).toBe(1);
     });
   });
 
@@ -326,6 +341,46 @@ describe('linking Discord as a guild Owner', () => {
           .rows
       ).toHaveLength(1);
       expect((await q('select 1 from public.people where id = $1', [own])).rows).toHaveLength(0);
+    });
+  });
+});
+
+describe('linking Discord when both people hold a guild rank', () => {
+  it('keeps the guild Owner, on the person kept', async () => {
+    await withTxn(async ({ q }) => {
+      const uid = '00000000-0000-0000-0000-0000000000c6';
+      const discord = 'staff-ranks-guild-owner-2';
+      await q(
+        `insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values ($1, '{"provider":"battlenet"}', '{}')`,
+        [uid]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ('bn-3', $1::uuid, '{}'::jsonb, 'battlenet', now(), now(), now())`,
+        [uid]
+      );
+      const own = (await q('select id from public.people where auth_user_id = $1', [uid])).rows[0].id;
+      const guild = (await q('select min(id) as id from public.guilds')).rows[0].id;
+      const listed = (await q('select public.person_for_discord_id($1) as id', [discord])).rows[0].id;
+      await q('delete from public.guild_ranks where rank = $1', ['owner']);
+      await q(
+        "insert into public.guild_ranks (guild_id, person_id, rank) values ($1, $2, 'member'), ($1, $3, 'owner')",
+        [guild, listed, own]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ($1::text, $2::uuid, jsonb_build_object('sub', $2::text, 'provider_id', $1::text), 'discord', now(), now(), now())`,
+        [discord, uid]
+      );
+      const owner = await q('select person_id from public.guild_ranks where guild_id = $1 and rank = $2', [
+        guild,
+        'owner'
+      ]);
+      expect(owner.rows).toEqual([{ person_id: listed }]);
+      const grant = await q("select 1 from public.guild_grants where person_id = $1 and grant_type = 'guild_officer'", [
+        listed
+      ]);
+      expect(grant.rows).toHaveLength(1);
     });
   });
 });

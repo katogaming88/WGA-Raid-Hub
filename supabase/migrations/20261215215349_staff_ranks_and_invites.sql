@@ -383,6 +383,7 @@ declare
   v_listed integer;
   v_own integer;
   v_owner boolean;
+  v_owned integer[];
 begin
   select id into v_own from people where auth_user_id = new.user_id;
 
@@ -409,9 +410,16 @@ begin
 
     -- The Battle.net person held the Owner rank: the person kept takes it.
     -- Guild ranks first: a guild Owner's officer grant moves only once the Owner row has.
+    -- Both hold a rank in the same guild and the Battle.net one is its Owner:
+    -- the person kept becomes the Owner.
+    select coalesce(array_agg(o.guild_id), '{}') into v_owned
+      from guild_ranks o
+     where o.person_id = v_own and o.rank = 'owner'
+       and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
     delete from guild_ranks o
      where o.person_id = v_own
        and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
+    update guild_ranks set rank = 'owner' where person_id = v_listed and guild_id = any (v_owned);
     update guild_ranks set person_id = v_listed where person_id = v_own;
 
     select exists (select 1 from guild_grants where person_id = v_own and staff_rank = 'owner') into v_owner;
