@@ -28,10 +28,8 @@ begin
     raise exception 'Cannot revoke the last remaining site admin';
   end if;
 
-  delete from guild_grants where id = v_grant.id;
+  perform write_audit_log(null, 'staff_removed', 'guild_grant', v_grant.id, jsonb_build_object('rank', coalesce(v_grant.staff_rank, 'admin'), 'person_id', p_person_id));
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_removed', 'guild_grant', v_grant.id,
-          jsonb_build_object('rank', coalesce(v_grant.staff_rank, 'admin'), 'person_id', p_person_id));
+  delete from guild_grants where id = v_grant.id;
 end;
 $function$;

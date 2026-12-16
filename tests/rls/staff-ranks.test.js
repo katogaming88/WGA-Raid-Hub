@@ -123,6 +123,12 @@ describe('invites', () => {
       const id = (await t.q("select id from public.staff_invites where status = 'waiting'")).rows[0].id;
       await t.asUser(SITE_ADMIN, 'select public.staff_turn_down($1)', [id]);
       expect((await t.asUser(NEWBIE.uid, 'select public.is_staff() as s')).rows[0].s).toBe(false);
+      expect((await t.q('select status from public.staff_invites where id = $1', [id])).rows[0].status).toBe(
+        'turned_down'
+      );
+      expect(
+        (await t.asUser(SITE_ADMIN, "select * from public.staff_list() where kind = 'waiting'")).rows
+      ).toHaveLength(0);
 
       await makeInvite(t.asUser, SITE_ADMIN, 'support');
       const open = (await t.asUser(SITE_ADMIN, "select id from public.staff_list() where kind = 'invite'")).rows;
@@ -136,12 +142,40 @@ describe('invites', () => {
 
   it('nobody else can use these, and the table is closed to everyone', async () => {
     await withTxn(async (t) => {
-      await expect(t.asUser(OFFICER_T1, "select public.staff_make_invite('support')")).rejects.toThrow(
-        /Not authorized/
-      );
-      await expect(t.asUser(OFFICER_T1, 'select * from public.staff_list()')).rejects.toThrow(/Not authorized/);
+      await insertDiscordUser(t.q, NEWBIE.uid, NEWBIE.discord);
+      const code = await makeInvite(t.asUser, SITE_ADMIN, 'support');
+      await t.asUser(NEWBIE.uid, 'select public.staff_accept_invite($1)', [code]);
+      const id = (await t.q("select id from public.staff_invites where status = 'waiting'")).rows[0].id;
+      const staffPerson = (await t.q("select person_id from public.guild_grants where grant_type = 'site_admin'"))
+        .rows[0].person_id;
+
+      // A raider-level account (not Staff) is refused every Staff-only call.
+      for (const [sql, args] of [
+        ["select public.staff_make_invite('support')", []],
+        ['select * from public.staff_list()', []],
+        ['select public.staff_approve($1)', [id]],
+        ['select public.staff_turn_down($1)', [id]],
+        ['select public.staff_remove($1)', [staffPerson]]
+      ]) {
+        await expect(t.asUser(OFFICER_T1, sql, args)).rejects.toThrow(/Not authorized/);
+      }
+      expect((await t.q('select status from public.staff_invites where id = $1', [id])).rows[0].status).toBe('waiting');
+      expect(
+        (await t.q("select count(*)::int n from public.guild_grants where grant_type = 'site_admin'")).rows[0].n
+      ).toBe(1);
       await expect(t.asUser(OFFICER_T1, 'select * from public.staff_invites')).rejects.toThrow(/permission denied/);
-      await expect(t.asAnon("select public.staff_make_invite('support')")).rejects.toThrow(/permission denied/);
+
+      // Signed out is refused every one of them too.
+      for (const [sql, args] of [
+        ["select public.staff_make_invite('support')", []],
+        ["select public.staff_accept_invite('x')", []],
+        ['select * from public.staff_list()', []],
+        ['select public.staff_approve($1)', [id]],
+        ['select public.staff_turn_down($1)', [id]],
+        ['select public.staff_remove($1)', [staffPerson]]
+      ]) {
+        await expect(t.asAnon(sql, args)).rejects.toThrow(/permission denied/);
+      }
     });
   });
 
@@ -212,6 +246,85 @@ describe('merging two people', () => {
         [own, listed]
       );
       expect(grants.rows).toEqual([{ person_id: listed, staff_rank: 'moderator' }]);
+      expect((await q('select 1 from public.people where id = $1', [own])).rows).toHaveLength(0);
+    });
+  });
+});
+
+describe('the table guard', () => {
+  it('an Admin cannot update or delete the Owner row, or hand out a rank, with plain writes', async () => {
+    await withTxn(async (t) => {
+      await withAdmin(t);
+      await expect(t.asUser(ADMIN.uid, "delete from public.guild_grants where staff_rank = 'owner'")).rejects.toThrow(
+        /Owner cannot be removed/
+      );
+      await expect(
+        t.asUser(ADMIN.uid, "update public.guild_grants set staff_rank = 'admin' where staff_rank = 'owner'")
+      ).rejects.toThrow(/through an invite/);
+      await expect(
+        t.asUser(
+          ADMIN.uid,
+          "update public.guild_grants set staff_rank = 'owner' where grant_type = 'site_admin' and staff_rank is null"
+        )
+      ).rejects.toThrow(/through an invite/);
+      expect((await t.asUser(SITE_ADMIN, 'select public.staff_rank() as r')).rows[0].r).toBe('owner');
+    });
+  });
+});
+
+describe('a Moderator is not a site admin anywhere', () => {
+  it('the recruiting checks and resolve_person agree', async () => {
+    await withTxn(async (t) => {
+      await insertDiscordUser(t.q, NEWBIE.uid, NEWBIE.discord);
+      const code = await makeInvite(t.asUser, SITE_ADMIN, 'moderator');
+      await t.asUser(NEWBIE.uid, 'select public.staff_accept_invite($1)', [code]);
+      const id = (await t.q("select id from public.staff_invites where status = 'waiting'")).rows[0].id;
+      await t.asUser(SITE_ADMIN, 'select public.staff_approve($1)', [id]);
+      const person = (await t.q('select id from public.people where discord_id = $1', [NEWBIE.discord])).rows[0].id;
+      expect((await t.q('select public.recruit_actor_access(1, $1) as a', [person])).rows[0].a).toBeNull();
+      const me = (await t.asUser(NEWBIE.uid, 'select public.resolve_person($1) as r', [NEWBIE.discord])).rows[0].r;
+      expect(me.site_admin).toBe(false);
+      const owner = (await t.q("select person_id from public.guild_grants where staff_rank = 'owner'")).rows[0]
+        .person_id;
+      expect((await t.q('select public.recruit_actor_access(1, $1) as a', [owner])).rows[0].a).toBe('manage');
+    });
+  });
+});
+
+describe('linking Discord as a guild Owner', () => {
+  it('moves the Owner rank and its officer grant to the person kept', async () => {
+    await withTxn(async ({ q }) => {
+      const uid = '00000000-0000-0000-0000-0000000000c5';
+      const discord = 'staff-ranks-guild-owner';
+      await q(
+        `insert into auth.users (id, raw_app_meta_data, raw_user_meta_data) values ($1, '{"provider":"battlenet"}', '{}')`,
+        [uid]
+      );
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ('bn-2', $1::uuid, '{}'::jsonb, 'battlenet', now(), now(), now())`,
+        [uid]
+      );
+      const own = (await q('select id from public.people where auth_user_id = $1', [uid])).rows[0].id;
+      // The Battle.net person is the guild's Owner (the officer grant follows by trigger).
+      await q('delete from public.guild_ranks where rank = $1', ['owner']);
+      await q(
+        "insert into public.guild_ranks (guild_id, person_id, rank) values ((select min(id) from public.guilds), $1, 'owner')",
+        [own]
+      );
+      const listed = (await q('select public.person_for_discord_id($1) as id', [discord])).rows[0].id;
+      await q(
+        `insert into auth.identities (provider_id, user_id, identity_data, provider, last_sign_in_at, created_at, updated_at)
+         values ($1::text, $2::uuid, jsonb_build_object('sub', $2::text, 'provider_id', $1::text), 'discord', now(), now(), now())`,
+        [discord, uid]
+      );
+      expect((await q('select rank from public.guild_ranks where person_id = $1', [listed])).rows).toEqual([
+        { rank: 'owner' }
+      ]);
+      expect(
+        (await q("select 1 from public.guild_grants where person_id = $1 and grant_type = 'guild_officer'", [listed]))
+          .rows
+      ).toHaveLength(1);
       expect((await q('select 1 from public.people where id = $1', [own])).rows).toHaveLength(0);
     });
   });

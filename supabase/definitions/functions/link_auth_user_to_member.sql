@@ -32,7 +32,17 @@ begin
   elsif v_own is null then
     update people set auth_user_id = new.user_id where id = v_listed and auth_user_id is null;
   elsif v_listed <> v_own then
+    -- Hold the Battle.net person still, so an invite accepted at this moment either
+    -- lands before the sweep below or fails on the person being gone.
+    perform 1 from people where id = v_own for update;
+
     -- The Battle.net person held the Owner rank: the person kept takes it.
+    -- Guild ranks first: a guild Owner's officer grant moves only once the Owner row has.
+    delete from guild_ranks o
+     where o.person_id = v_own
+       and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
+    update guild_ranks set person_id = v_listed where person_id = v_own;
+
     select exists (select 1 from guild_grants where person_id = v_own and staff_rank = 'owner') into v_owner;
     delete from guild_grants o
      where o.person_id = v_own
@@ -42,11 +52,6 @@ begin
       update guild_grants set staff_rank = 'owner' where person_id = v_listed and grant_type = 'site_admin';
     end if;
     update guild_grants set person_id = v_listed where person_id = v_own;
-
-    delete from guild_ranks o
-     where o.person_id = v_own
-       and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
-    update guild_ranks set person_id = v_listed where person_id = v_own;
 
     update main_swap_requests set reviewed_by = v_listed where reviewed_by = v_own;
     update staff_invites set made_by = v_listed where made_by = v_own;

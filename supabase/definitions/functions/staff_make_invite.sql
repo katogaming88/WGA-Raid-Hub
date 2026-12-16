@@ -27,8 +27,7 @@ begin
   values (encode(sha256(convert_to(v_code, 'utf8')), 'hex'), p_rank, public.my_person_id(), now() + interval '24 hours')
   returning id into v_id;
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_invite_made', 'staff_invite', v_id, jsonb_build_object('rank', p_rank));
+  perform write_audit_log(null, 'staff_invite_made', 'staff_invite', v_id, jsonb_build_object('rank', p_rank));
 
   return v_code;
 end;

@@ -522,6 +522,7 @@
 | public.staff_approve | void | p_invite_id integer | FUNCTION |
 | public.staff_turn_down | void | p_invite_id integer | FUNCTION |
 | public.staff_remove | void | p_person_id integer | FUNCTION |
+| public.guild_grants_guard_staff | trigger |  | FUNCTION |
 
 ## Enums
 

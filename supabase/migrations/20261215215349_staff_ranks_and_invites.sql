@@ -124,8 +124,7 @@ begin
   values (encode(sha256(convert_to(v_code, 'utf8')), 'hex'), p_rank, public.my_person_id(), now() + interval '24 hours')
   returning id into v_id;
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_invite_made', 'staff_invite', v_id, jsonb_build_object('rank', p_rank));
+  perform write_audit_log(null, 'staff_invite_made', 'staff_invite', v_id, jsonb_build_object('rank', p_rank));
 
   return v_code;
 end;
@@ -238,9 +237,7 @@ begin
      set status = 'approved', decided_by = public.my_person_id(), decided_at = now()
    where id = v_invite.id;
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_approved', 'staff_invite', v_invite.id,
-          jsonb_build_object('rank', v_invite.rank, 'person_id', v_invite.accepted_by));
+  perform write_audit_log(null, 'staff_approved', 'staff_invite', v_invite.id, jsonb_build_object('rank', v_invite.rank, 'person_id', v_invite.accepted_by));
 end;
 $function$;
 
@@ -269,9 +266,7 @@ begin
      set status = 'turned_down', decided_by = public.my_person_id(), decided_at = now()
    where id = v_invite.id;
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_turned_down', 'staff_invite', v_invite.id,
-          jsonb_build_object('rank', v_invite.rank, 'was', v_invite.status, 'person_id', v_invite.accepted_by));
+  perform write_audit_log(null, 'staff_turned_down', 'staff_invite', v_invite.id, jsonb_build_object('rank', v_invite.rank, 'was', v_invite.status, 'person_id', v_invite.accepted_by));
 end;
 $function$;
 
@@ -303,11 +298,9 @@ begin
     raise exception 'Cannot revoke the last remaining site admin';
   end if;
 
-  delete from guild_grants where id = v_grant.id;
+  perform write_audit_log(null, 'staff_removed', 'guild_grant', v_grant.id, jsonb_build_object('rank', coalesce(v_grant.staff_rank, 'admin'), 'person_id', p_person_id));
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_removed', 'guild_grant', v_grant.id,
-          jsonb_build_object('rank', coalesce(v_grant.staff_rank, 'admin'), 'person_id', p_person_id));
+  delete from guild_grants where id = v_grant.id;
 end;
 $function$;
 
@@ -410,7 +403,17 @@ begin
   elsif v_own is null then
     update people set auth_user_id = new.user_id where id = v_listed and auth_user_id is null;
   elsif v_listed <> v_own then
+    -- Hold the Battle.net person still, so an invite accepted at this moment either
+    -- lands before the sweep below or fails on the person being gone.
+    perform 1 from people where id = v_own for update;
+
     -- The Battle.net person held the Owner rank: the person kept takes it.
+    -- Guild ranks first: a guild Owner's officer grant moves only once the Owner row has.
+    delete from guild_ranks o
+     where o.person_id = v_own
+       and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
+    update guild_ranks set person_id = v_listed where person_id = v_own;
+
     select exists (select 1 from guild_grants where person_id = v_own and staff_rank = 'owner') into v_owner;
     delete from guild_grants o
      where o.person_id = v_own
@@ -420,11 +423,6 @@ begin
       update guild_grants set staff_rank = 'owner' where person_id = v_listed and grant_type = 'site_admin';
     end if;
     update guild_grants set person_id = v_listed where person_id = v_own;
-
-    delete from guild_ranks o
-     where o.person_id = v_own
-       and exists (select 1 from guild_ranks l where l.person_id = v_listed and l.guild_id = o.guild_id);
-    update guild_ranks set person_id = v_listed where person_id = v_own;
 
     update main_swap_requests set reviewed_by = v_listed where reviewed_by = v_own;
     update staff_invites set made_by = v_listed where made_by = v_own;
@@ -438,3 +436,175 @@ begin
   return new;
 end;
 $function$;
+
+-- The two recruiting checks the Discord bot uses took any site_admin row as a
+-- site admin. Only an Owner or Admin counts (#1520).
+CREATE OR REPLACE FUNCTION public.recruit_actor_access(p_team_id integer, p_person_id integer)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when exists (select 1 from guild_grants g where g.person_id = p_person_id and g.grant_type = 'site_admin' and coalesce(g.staff_rank, 'admin') in ('owner', 'admin'))
+      or exists (select 1 from team_members m
+                  where m.team_id = p_team_id and m.person_id = p_person_id and m.archived_at is null
+                    and (m.rank = 'owner'
+                         or exists (select 1 from team_rank_permissions k
+                                     where k.team_id = m.team_id and k.rank = m.rank
+                                       and k.permission = 'edit_recruiting'))) then 'manage'
+    when exists (select 1 from team_recruiting r
+                   join team_members m on m.team_id = r.team_id
+                  where r.team_id = p_team_id and r.visible_to_team_assistants
+                    and m.person_id = p_person_id and m.archived_at is null and m.rank = 'assistant') then 'note'
+  end;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.recruit_trial_bot_actor(p_application_id integer, p_actor_discord_id text)
+ RETURNS integer
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor integer := bot_actor(p_actor_discord_id);
+begin
+  perform bot_check(p_application_id, v_actor, false);
+  if not exists (select 1 from guild_grants g where g.person_id = v_actor and g.grant_type = 'site_admin' and coalesce(g.staff_rank, 'admin') in ('owner', 'admin'))
+     and not exists (select 1 from recruit_applications a
+                       join team_members m on m.team_id = a.team_id
+                      where a.id = p_application_id and m.person_id = v_actor and m.archived_at is null
+                        and (m.rank = 'owner'
+                             or exists (select 1 from team_rank_permissions k
+                                         where k.team_id = m.team_id and k.rank = m.rank
+                                           and k.permission = 'edit_roster'))) then
+    raise exception 'Not authorized';
+  end if;
+  return v_actor;
+end;
+$function$;
+
+-- The site admin flag resolve_person() returns follows the same rule.
+CREATE OR REPLACE FUNCTION public.resolve_person(p_discord_id text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_is_self boolean := p_discord_id is not distinct from public.current_discord_id();
+  v_is_site_admin boolean := public.is_site_admin();
+  -- The guild grid's view_every_team (#1647).
+  v_guild_team_ids integer[] := public.my_guild_permission_team_ids('view_every_team');
+  v_sees_all_teams boolean;
+  v_person people%rowtype;
+  v_grants text[];
+  v_staff_admin boolean;
+  v_result jsonb;
+begin
+  v_sees_all_teams := v_is_self or v_is_site_admin;
+
+  if not (v_sees_all_teams or cardinality(public.my_permission_team_ids('edit_roster')) > 0 or cardinality(v_guild_team_ids) > 0) then
+    raise exception 'Not authorized';
+  end if;
+
+  select * into v_person from people where discord_id = p_discord_id;
+
+  -- A Moderator or Support member is Staff but not a site admin (#1520).
+  select exists (select 1 from guild_grants g where g.person_id = v_person.id
+                  and g.grant_type = 'site_admin' and coalesce(g.staff_rank, 'admin') in ('owner', 'admin'))
+    into v_staff_admin;
+
+  select coalesce(array_agg(g.grant_type), '{}') into v_grants
+    from guild_grants g
+   where g.person_id = v_person.id;
+
+  if p_discord_id is null
+     or not (
+       exists (select 1 from team_members where person_id = v_person.id)
+       or cardinality(v_grants) > 0
+     ) then
+    return null;
+  end if;
+
+  select jsonb_build_object(
+    'discord_id', p_discord_id,
+    'auth_user_id', v_person.auth_user_id,
+    'site_admin', case when v_is_self or v_is_site_admin
+                       then v_staff_admin end,
+    'guild_officer', case when v_is_self or v_is_site_admin
+                          then 'guild_officer' = any (v_grants) end,
+    -- Shown to the callers who saw it before #1646 opened this function to
+    -- edit_roster: the person, site admins, team officers, and (#1647)
+    -- view_every_team, which today's guild officers hold as Admins.
+    'boe_manager', ('boe_manager' = any (v_grants))
+                   and (v_sees_all_teams or public.is_any_team_officer() or cardinality(v_guild_team_ids) > 0),
+    'teams', coalesce((
+      select jsonb_agg(
+               jsonb_build_object(
+                 'team_id', tm.team_id,
+                 'team_member_id', tm.id,
+                 'role', tm.role,
+                 'archived_at', tm.archived_at,
+                 'characters', coalesce((
+                   select jsonb_agg(
+                            jsonb_build_object(
+                              'player_id', p.id,
+                              'name_realm', p.name_realm,
+                              'url_code', p.url_code,
+                              'archived_at', p.archived_at
+                            )
+                            order by p.archived_at desc nulls first, p.name_realm
+                          )
+                     from players p
+                    where p.team_member_id = tm.id
+                 ), '[]'::jsonb)
+               )
+               order by tm.team_id
+             )
+        from team_members tm
+       where tm.person_id = v_person.id
+         and (v_sees_all_teams
+              or tm.team_id = any (v_guild_team_ids)
+              or public.has_team_permission(tm.team_id, 'edit_roster'))
+    ), '[]'::jsonb)
+  )
+  into v_result;
+
+  return v_result;
+end;
+$function$;
+
+-- A client cannot write Staff ranks or take the Owner's row directly: an Admin
+-- could otherwise update or delete it under the table's write rule. The
+-- staff_* functions run as their owner and pass. Not SECURITY DEFINER, like
+-- team_members_guard_rank(), so it sees the caller.
+CREATE OR REPLACE FUNCTION public.guild_grants_guard_staff()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if current_user = 'authenticated' then
+    if tg_op = 'DELETE' then
+      if old.staff_rank = 'owner' then
+        raise exception 'The Owner cannot be removed, only handed over';
+      end if;
+      return old;
+    end if;
+    if tg_op = 'INSERT' and new.staff_rank is not null then
+      raise exception 'Staff ranks are given through an invite';
+    end if;
+    if tg_op = 'UPDATE' and (new.staff_rank is distinct from old.staff_rank or old.staff_rank = 'owner') then
+      raise exception 'Staff ranks are given through an invite';
+    end if;
+  end if;
+  return coalesce(new, old);
+end;
+$function$;
+
+revoke execute on function public.guild_grants_guard_staff() from public, anon, authenticated;
+
+create trigger guild_grants_guard_staff
+  before insert or update or delete on public.guild_grants
+  for each row execute function public.guild_grants_guard_staff();

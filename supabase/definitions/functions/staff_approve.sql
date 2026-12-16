@@ -33,8 +33,6 @@ begin
      set status = 'approved', decided_by = public.my_person_id(), decided_at = now()
    where id = v_invite.id;
 
-  insert into audit_log (team_id, actor_id, action, target_type, target_id, detail)
-  values (null, auth.uid(), 'staff_approved', 'staff_invite', v_invite.id,
-          jsonb_build_object('rank', v_invite.rank, 'person_id', v_invite.accepted_by));
+  perform write_audit_log(null, 'staff_approved', 'staff_invite', v_invite.id, jsonb_build_object('rank', v_invite.rank, 'person_id', v_invite.accepted_by));
 end;
 $function$;
