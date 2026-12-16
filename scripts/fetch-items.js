@@ -2,6 +2,8 @@
 // A season's raid loot, ready for the catalog (#2003): reads which boss drops
 // which item, and each item's name, slot and armor type, from the game's own
 // journal tables (wago.tools), then each item's icon and stats from Wowhead.
+// It also adds each class's tier pieces, and which token becomes which piece
+// (tier_token_map, #1988).
 // Requires Node 18+ (uses native fetch). No external dependencies.
 //
 //   node scripts/fetch-items.js MID3
@@ -28,6 +30,11 @@ import { statsFromTooltip } from './fetch-item-stats.js';
 //   under the main raid's zone.
 // tokenSlots: a tier token's noun -> slot, from its Wowhead page ("Create a
 //   soulbound set hand item"). curio: the any-slot token's name.
+// tierPieces: the first and last item id of the season's class sets, which sit
+//   together in ItemSparse (ItemSet set, AllowableClass one class).
+// fabled: the name of a group-loot drop that makes a Fabled item at the Catalyst.
+//   Its slot is 'Fabled', which no wishlist offers, so it is never ranked; it is
+//   in the catalog for loot imports and history (#1988).
 // mythTop: the bosses whose Mythic loot drops at the 9/6 step (#2086): on Wowhead
 //   it shows a higher item level than the other bosses' and no upgrade level.
 const SEASONS = {
@@ -37,6 +44,7 @@ const SEASONS = {
     wclZoneId: 53,
     tokenSlots: { Effigy: 'Head', Icon: 'Chest', Idol: 'Hands', Relic: 'Legs', Remnant: 'Shoulder' },
     curio: 'Slumbering Coil Curio',
+    tierPieces: [271451, 271567],
     mythTop: ["Ula'tek", 'The Coiled Altar']
   },
   MID3: {
@@ -51,6 +59,8 @@ const SEASONS = {
       Blueprint: 'Shoulder'
     },
     curio: 'Aberrant Titan Curio',
+    tierPieces: [281752, 281868],
+    fabled: 'Fabled Titan Framework',
     mythTop: ['Echo of Archaedas', "Xal'atath"]
   }
 };
@@ -60,6 +70,23 @@ const SEASONS = {
 const TOKEN_ARMOR = { cast: 'Mail', cured: 'Leather', forged: 'Plate', woven: 'Cloth' };
 
 const ARMOR_SUBCLASS = { 1: 'Cloth', 2: 'Leather', 3: 'Mail', 4: 'Plate' };
+
+// AllowableClass is one bit per class, Warrior the first.
+const CLASSES = [
+  'Warrior',
+  'Paladin',
+  'Hunter',
+  'Rogue',
+  'Priest',
+  'Death Knight',
+  'Shaman',
+  'Mage',
+  'Warlock',
+  'Monk',
+  'Druid',
+  'Demon Hunter',
+  'Evoker'
+];
 
 // Blizzard's InventoryType -> the words items.slot holds. 0 is not equippable:
 // a tier token, or a mount, decor or currency that is left out.
@@ -143,6 +170,7 @@ export function raidItems(season, tables) {
     // Subclass 5 is cosmetic: a transmog helm, worn by nobody for its stats.
     if (kind?.ClassID === '4' && kind.SubclassID === '5') slot = null;
     if (inv === 0 && name === season.curio) slot = 'Curio';
+    else if (inv === 0 && season.fabled && name === season.fabled) slot = 'Fabled';
     else if (inv === 0 && token && tokenArmor) [slot, armorType] = [token[1], tokenArmor[1]];
     if (!slot) skipped.push(name);
     else {
@@ -153,6 +181,7 @@ export function raidItems(season, tables) {
         slot,
         armorType,
         bosses: from,
+        isToken: inv === 0 && !!armorType,
         mythTop: from.some((b) => season.mythTop.includes(b))
       });
     }
@@ -160,6 +189,37 @@ export function raidItems(season, tables) {
   const unnamed = [...drops.keys()].filter((id) => !found.has(id));
   if (unnamed.length) throw new Error(`No name in ItemSparse for ${unnamed.join(', ')}`);
   return { items: items.sort((a, b) => a.id - b.id), skipped };
+}
+
+// Every class's tier pieces, each with the id of the token it is made from.
+// items: what raidItems returned, which holds the tokens. Throws unless every
+// class has one piece for each of the five slots, so a wrong id range or a
+// missing token can't file half a tier.
+export function tierPieces(season, tables, items) {
+  const [first, last] = season.tierPieces;
+  const inRange = (r) => Number(r.ID) >= first && Number(r.ID) <= last;
+  const kinds = new Map(tables.Item.filter(inRange).map((i) => [i.ID, i]));
+  const slots = Object.values(season.tokenSlots);
+  const pieces = tables.ItemSparse.filter((r) => inRange(r) && r.ItemSet !== '0').map((r) => {
+    const slot = INVTYPE_SLOT[Number(r.InventoryType)];
+    const armorType = ARMOR_SUBCLASS[kinds.get(r.ID)?.SubclassID];
+    const token = items.find((i) => i.isToken && i.slot === slot && i.armorType === armorType);
+    return {
+      id: Number(r.ID),
+      name: r.Display_lang,
+      slot,
+      armorType,
+      bosses: [],
+      mythTop: false,
+      className: CLASSES[Math.log2(Number(r.AllowableClass))],
+      tokenId: token?.id
+    };
+  });
+  const have = new Set(pieces.filter((p) => p.tokenId).map((p) => `${p.className} ${p.slot}`));
+  const missing = CLASSES.flatMap((c) => slots.map((s) => `${c} ${s}`)).filter((k) => !have.has(k));
+  if (missing.length || pieces.length !== have.size)
+    throw new Error(`${pieces.length} tier pieces, ${have.size} usable. Missing: ${missing.join(', ') || 'none'}`);
+  return pieces;
 }
 
 export function raidItemsSql(code, season, items) {
@@ -179,6 +239,7 @@ export function raidItemsSql(code, season, items) {
       ].join(', ')})`
   );
   const drops = items.flatMap((i) => i.bosses.map((b) => `  (${sqlNumber(i.id)}, ${sqlString(b)})`));
+  const tier = items.filter((i) => i.tokenId);
   const cols =
     'wow_item_id, name, slot, armor_type, icon, is_ptr, secondary_stats, main_stats, weapon_subtype, drops_myth_top';
   return [
@@ -209,6 +270,17 @@ export function raidItemsSql(code, season, items) {
     ' where b.item_id = i.id and i.wow_item_id = n.wow_item_id;',
     'insert into public.item_bosses (item_id, boss)',
     'select i.id, b.boss from incoming_bosses b join public.items i on i.wow_item_id = b.wow_item_id;',
+    // Added beside earlier seasons' rows, which archived seasons still read (#1108).
+    ...(tier.length
+      ? [
+          'insert into public.tier_token_map (season, token_item_id, class, resolved_item_id)',
+          `select ${sqlString(code)}, t.id, m.class, r.id from (values`,
+          tier.map((i) => `  (${sqlNumber(i.tokenId)}, ${sqlString(i.className)}, ${sqlNumber(i.id)})`).join(',\n'),
+          ') as m (token, class, piece)',
+          'join public.items t on t.wow_item_id = m.token join public.items r on r.wow_item_id = m.piece',
+          'on conflict (season, token_item_id, class) do update set resolved_item_id = excluded.resolved_item_id;'
+        ]
+      : []),
     'commit;',
     ''
   ].join('\n');
@@ -230,8 +302,13 @@ async function main() {
   console.log(`Reading the journal of build ${season.build}...`);
   const names = ['JournalEncounter', 'JournalEncounterItem', 'ItemSparse', 'Item'];
   const read = await Promise.all(names.map((n) => table(n, season.build)));
-  const { items, skipped } = raidItems(season, Object.fromEntries(names.map((n, i) => [n, read[i]])));
-  console.log(`${items.length} items. Left out as not gear: ${skipped.join(', ') || 'none'}`);
+  const tables = Object.fromEntries(names.map((n, i) => [n, read[i]]));
+  const { items, skipped } = raidItems(season, tables);
+  const pieces = tierPieces(season, tables, items);
+  items.push(...pieces);
+  console.log(
+    `${items.length} items, ${pieces.length} of them tier pieces. Left out as not gear: ${skipped.join(', ') || 'none'}`
+  );
 
   const bad = [];
   for (const item of items) {

@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-16 -- The Fabled Titan Framework is on file and never scored; tier pieces come from the game's data (#1988)
+
+Shipped: no migration (catalog data, loaded by hand)
+
+Season 3's Fabled Titan Framework drops from Mythic Xal'atath, one per kill, as group loot. It makes a Fabled item at the Catalyst but is not gear, so it has no slot or armor type.
+
+- **Left out of the priority scoring** (Kat, 2026-12-16). The site records who got it, and officers choose by hand: at most one a week, for Mythic teams that reach the last boss, is too few to build scoring for.
+- **Its `items.slot` is `Fabled`**, a word no wishlist slot offers, so nobody can wish for it and it is never ranked. An import matches it by item id like any other drop, and Loot history shows and filters it as Fabled. Filing it as a `Curio` would have read as a tier token.
+- **The Resplendent Fabled Ember is not in the catalog**: it is untradeable personal loot and never reaches the loot council.
+- **`tier_token_map` and the class pieces come from the game's item table** (`scripts/fetch-items.js`), one class and one slot per piece, in place of a hand-typed list of names. Run on Season 2 it gives production's 65 rows exactly.
+
+[Full discussion -> #1988](https://github.com/katogaming88/WGA-Raid-Hub/issues/1988).
+
+---
+
 ## 2026-12-16 -- A season's raid goes on file under its live Warcraft Logs ids while it is still on the PTR (#2003)
 
 Shipped: 20261216105758_season_3_raids_and_dungeons.sql

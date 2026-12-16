@@ -47,7 +47,7 @@ Entries name files and the function, view, trigger or constant inside them, neve
 | `CURRENT_SEASON` (`js/common.js`) | gone since #938's fourth pull request; was `{ code: 'MID2', displayName: 'Midnight Season 2' }`, edited once per tier | `executeArchiveSeason()` wrote its `displayName` into the team's `seasonName` until the third pull request, and `tierSeasonCode()` fell back to its `code` before team settings loaded (#1108); both read the `seasons` rows now |
 | `SEASON_CODE_PREFIX`, `SEASON_DISPLAY_PREFIX` (`js/common.js`) | `'MID'`, `'Midnight Season'`; edited at an expansion boundary | `seasonCodeForDisplay()`, `seasonDisplayName()`, `_seasonDisplayPrefix()` (`js/tabs/tab-season.js`) |
 | `SEASON_CODE_PREFIX`, `SEASON_DISPLAY_PREFIX` (`app/src/profile/profile.ts`) | gone since #1388; were the same two values, a second copy | nothing since then; `seasonCode()` and `seasonName()` in the new app read them until then |
-| `SEASON` (`scripts/generate-tier-token-map-sql.js`) | `'MID2'`, the code the tier-token seed stamps | `tierTokenMapRows()` when the seed SQL is generated |
+| `SEASONS` (`scripts/fetch-items.js`) | one entry per season, keyed by its code | `raidItemsSql()`, which stamps the code on the tier-token rows; the code is named on the command line |
 | `SEASONS` (`scripts/fetch-items.js`) | the tier's raid ids for the catalog import | the item rows the script writes (`items.wcl_zone_id`), which is how an item belongs to a tier |
 | `raid_zones` | one row per raid per season name; the only table that ties a raid to a season | the scope check behind every wishlist, BiS and Priority view (section 2) |
 
@@ -148,7 +148,7 @@ Retired with the table in #935's second PR (2026-09-20, `20260920234054_retire_b
 
 ### `tier_token_map.season`
 
-- **Writers.** The seed SQL from `scripts/generate-tier-token-map-sql.js` (its `SEASON` constant). `20260914113413_tier_token_map_season.sql` added the column and backfilled `MID2`. No runtime writer.
+- **Writers.** The SQL from `scripts/fetch-items.js <code>` (#1988). `20260914113413_tier_token_map_season.sql` added the column and backfilled `MID2`. No runtime writer.
 - **Readers.** `generate_priority_order()` matches `ttm.season = p_season` in both of its lookups and checks that the season being generated has rows at all. `fetchSupabaseTierTokenMap()` (`js/common.js`) loads every season for display; `tierSeasonCode()` picks one for the tier-piece counter behind `syncRosterTierCounts()` and `buildPriorityTierSetupBannerHtml()` (`js/tabs/tab-priority.js`). The app's `useTierTokens()` and `useSeasonTierTokens()` filter on the season code.
 - **Format.** Code. **Meaning.** Tier: a guild-wide seed.
 - **Next tier, nothing changed.** No rows under the new code until the seed is regenerated with the new token names; the Priority tab says so and Sync Roster Tier Counts refuses to run (#1108). Converts in #932 (foreign key).
@@ -290,7 +290,7 @@ Retired by #938's fourth pull request (`20260921201717_retire_season_name.sql`, 
 
 Derived from the entries above, in the order the tier would hit them.
 
-1. `CURRENT_SEASON` in `js/common.js`, `SEASON` in `scripts/generate-tier-token-map-sql.js` and the two copies of the prefixes are edited by hand, and the token seed is regenerated; until it is, Sync Roster Tier Counts refuses (#1108). #932 makes the tier a row; #939 gives every team a default.
+1. `CURRENT_SEASON` in `js/common.js`, the season's entry in `scripts/fetch-items.js` and the two copies of the prefixes are edited by hand, and the token seed is regenerated; until it is, Sync Roster Tier Counts refuses (#1108). #932 makes the tier a row; #939 gives every team a default.
 2. Each team typed the next name (Start New Season wrote it until #938's third pull request, on 2026-09-21); a team that does not keeps stamping the old name into `boe_items`, `item_preferences` and `raid_zones`, and its priority, loot and scoring writes stay under the old code. #938 moves that flow to codes; #939 replaces the keys with `team_seasons` rows.
 3. `raid_zones` has no row for the new tier until a team with the new `seasonName` runs `wcl-progression-sync`; a team without one lands the rows under `Unknown`. Until the row exists Season View cannot select the tier and the scope check fails open. #933.
 4. Teams 3 and 4 have no cycle: their BoE finds stamp null (five rows today), and a signup submitted while `activeSignupSeason` is absent stamps null (one row today). #937 borrows the guild's tier for finds (shipped); #934 stamps the tier the raider picked from the ones the team opened (shipped); #936 scopes the wishlist.

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseCsv, raidItems, raidItemsSql } from '../../scripts/fetch-items.js';
+import { parseCsv, raidItems, raidItemsSql, tierPieces } from '../../scripts/fetch-items.js';
 import { isStub } from '../../scripts/import/lib/wowhead.js';
 
 // Importing the module is itself a check (#301): a stray require() made it throw
@@ -10,6 +10,8 @@ const SEASON = {
   wclZoneId: 59,
   tokenSlots: { Matrix: 'Head', Framework: 'Hands' },
   curio: 'Titan Curio',
+  tierPieces: [200, 300],
+  fabled: 'Fabled Titan Framework',
   mythTop: ["Xal'atath"]
 };
 const drop = (JournalEncounterID, ItemID) => ({ JournalEncounterID, ItemID });
@@ -65,20 +67,72 @@ describe('parseCsv', () => {
 });
 
 describe('raidItems', () => {
-  it("takes the season's gear, tokens and curio with their bosses, and leaves the rest out", () => {
+  it("takes the season's gear, tokens, curio and Fabled drop with their bosses, and leaves the rest out", () => {
     const { items, skipped } = raidItems(SEASON, tables());
     expect(items.map((i) => [i.id, i.slot, i.armorType, i.bosses, i.mythTop])).toEqual([
       [100, 'Chest', 'Cloth', ['Azhemoth'], false],
       [101, 'Back', null, ['Azhemoth', "Xal'atath"], true],
       [102, 'Curio', null, ["Xal'atath"], true],
       [103, 'Head', 'Mail', ['Azhemoth'], false],
+      [104, 'Fabled', null, ['Azhemoth'], false],
       [106, 'One-Hand', null, ['Azhemoth'], false]
     ]);
-    expect(skipped).toEqual(['Fabled Titan Framework', 'Show Helm']);
+    expect(skipped).toEqual(['Show Helm']);
   });
 
   it('stops when the game names no such item', () => {
     expect(() => raidItems(SEASON, tables({ ItemSparse: [] }))).toThrow(/No name in ItemSparse for 100/);
+  });
+});
+
+describe('tierPieces', () => {
+  // Every class's armor type, in the game's class order: 1 cloth to 4 plate.
+  const ARMOR = [4, 4, 3, 2, 1, 4, 3, 1, 1, 2, 2, 2, 3];
+  const NAMES = { 1: 'Cloth', 2: 'Leather', 3: 'Mail', 4: 'Plate' };
+  const tokens = [1, 2, 3, 4].flatMap((a) =>
+    ['Head', 'Hands'].map((slot, s) => ({ id: a * 10 + s, slot, armorType: NAMES[a], isToken: true }))
+  );
+  const piece = (c, s) => ({
+    ...named(String(200 + c * 2 + s), `Piece ${c}-${s}`, s ? '10' : '1'),
+    ItemSet: '5',
+    AllowableClass: String(2 ** c)
+  });
+  const sets = {
+    ItemSparse: [
+      ...ARMOR.flatMap((_, c) => [piece(c, 0), piece(c, 1)]),
+      { ...named('290', 'Matching Cloak', '16'), ItemSet: '0', AllowableClass: '1' },
+      { ...piece(0, 0), ID: '400' }
+    ],
+    Item: ARMOR.flatMap((a, c) => [0, 1].map((s) => kind(String(200 + c * 2 + s), '4', String(a))))
+  };
+
+  it("gives each class the piece its armor type's token becomes, and nothing outside the sets", () => {
+    const pieces = tierPieces(SEASON, sets, tokens);
+    expect(pieces).toHaveLength(26);
+    expect(pieces.filter((p) => p.className === 'Evoker').map((p) => [p.slot, p.armorType, p.tokenId])).toEqual([
+      ['Head', 'Mail', 30],
+      ['Hands', 'Mail', 31]
+    ]);
+    expect(pieces.find((p) => p.className === 'Death Knight').armorType).toBe('Plate');
+  });
+
+  it('stops on a missing piece or a missing token, and says which', () => {
+    const short = { ...sets, ItemSparse: sets.ItemSparse.slice(1) };
+    expect(() => tierPieces(SEASON, short, tokens)).toThrow(/Missing: Warrior Head$/);
+    expect(() => tierPieces(SEASON, sets, tokens.slice(1))).toThrow(/Missing: Priest Head, Mage Head, Warlock Head$/);
+  });
+
+  it("is written as that season's token rows, beside other seasons'", () => {
+    const row = { icon: 'x', isPtr: true, stats: [], mainStats: [], weaponSubtype: null };
+    const sql = raidItemsSql(
+      'MID3',
+      SEASON,
+      tierPieces(SEASON, sets, tokens).map((p) => ({ ...p, ...row }))
+    );
+    expect(sql).toContain("select 'MID3', t.id, m.class, r.id from");
+    expect(sql).toContain("(30, 'Evoker', 224)");
+    expect(sql).toContain('on conflict (season, token_item_id, class) do update');
+    expect(sql).not.toContain('delete from public.tier_token_map');
   });
 });
 
