@@ -182,7 +182,7 @@ describe('Attendance Manage (new app): the per-night grid', () => {
     expect(statuses).toEqual(['Present', 'Excused', 'Present', 'Bench', '', 'Present']);
     await expect(opened.page.locator('.attend-grid-rows .attend-late-flag').textContent()).resolves.toBe('WCL (Late?)');
     // The night's Late? is on the Needs a look list, set right there.
-    await expect(opened.page.getByLabel("Frostvale's status for Thu May 14").count()).resolves.toBe(1);
+    await expect(opened.page.getByLabel("Frostvale's status for Thu May 14", { exact: true }).count()).resolves.toBe(1);
     expect(opened.unexpected).toEqual([]);
     expect(opened.pageErrors).toEqual([]);
   });
