@@ -11,7 +11,7 @@ import type { FakeHandlers } from '../test/fakeSupabase';
 // Home is the page these data-layer checks run through, so it needs a roster
 // and a season to render. Two raiders with a role and one without, which is
 // what the page counts.
-const raiders = async () => (await screen.findByText('Raiders')).parentElement!.querySelector('dd')!;
+const raiders = () => screen.findByText(/^\d+ raiders?$/);
 
 const homeHandlers = (): FakeHandlers => {
   const base = seededHandlers();
