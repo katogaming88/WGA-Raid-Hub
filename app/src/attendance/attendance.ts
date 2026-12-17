@@ -190,6 +190,11 @@ export function nightLabel(date: string): string {
   return calendarDay(new Date(y!, m! - 1, d!), 'short').replace(',', '');
 }
 
+// A night in the picker: its date, then the report's title. A report with no
+// title has the raw date as one, so it shows the date alone (#1895).
+export const nightName = ({ date, title }: Pick<Night, 'date' | 'title'>): string =>
+  title === date ? nightLabel(date) : `${nightLabel(date)} - ${title}`;
+
 // The last hourly run, as team_settings.attendance_sync_last_run saves it.
 export type LastRun = {
   started_at: string;

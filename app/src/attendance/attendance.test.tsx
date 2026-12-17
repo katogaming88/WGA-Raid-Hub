@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read, type Write } from '../test/fakeSupabase';
-import { firstLineupBoss, needsALook, nightLabel } from './attendance';
+import { firstLineupBoss, needsALook, nightLabel, nightName } from './attendance';
 
 // Manage attendance's Needs a look list (#1846): what the hourly refresh left
 // for an officer, set right in the list, with the refresh and the scores'
@@ -365,6 +365,8 @@ describe('needsALook', () => {
 
   it('labels a night by its calendar day', () => {
     expect(nightLabel('2026-11-10')).toBe('Tue Nov 10');
+    expect(nightName({ date: '2026-11-10', title: 'The Voidspire' })).toBe('Tue Nov 10 - The Voidspire');
+    expect(nightName({ date: '2026-11-10', title: '2026-11-10' })).toBe('Tue Nov 10');
   });
 });
 

@@ -16,6 +16,7 @@ import {
   buildGrid,
   needsALook,
   nightLabel,
+  nightName,
   type FullAttendanceRow,
   type LastRun,
   type LookContext,
@@ -466,7 +467,7 @@ function NightGrid({
         >
           {nights.map((n, i) => (
             <option key={n.date} value={i}>
-              {n.title}
+              {nightName(n)}
               {n.excluded ? ' [EXCLUDED]' : ''}
             </option>
           ))}
@@ -501,7 +502,7 @@ function NightGrid({
               <span className="attend-grid-name">{p.name}</span>
               <span className={`attend-grid-source${isLateFlag ? ' attend-late-flag' : ''}`}>{p.source || ''}</span>
               <label className="visually-hidden" htmlFor={`attend-status-${night.date}-${p.playerId}`}>
-                {p.name}'s status for {night.title}
+                {p.name}'s status for {nightName(night)}
               </label>
               <select
                 id={`attend-status-${night.date}-${p.playerId}`}

@@ -12,6 +12,15 @@ answers to.
 
 ---
 
+## [3.392.2] - 2026-12-17
+
+### Project
+
+- Manage attendance's night picker starts every night with its date, so two reports with the same title can be told apart (#1895).
+- `docs/revamp-time-log.md` has the merge of #2184 and this change.
+
+---
+
 ## [3.392.1] - 2026-12-17
 
 ### Functions
