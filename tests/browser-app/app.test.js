@@ -1448,8 +1448,8 @@ const SETTINGS_DISCORD_SHEET = {
 };
 
 // Settings > Viserio (#1514): a connected team with a problem and two Members
-// waiting, one matched by character, one by an officer, one not matched yet;
-// then the dialog that picks a Member's Viserio member.
+// waiting, one matched by character, one by an officer, one not matched yet
+// and one added from here; then that last one's match dialog.
 const SETTINGS_VISERIO = {
   session: OFFICER,
   who: 'officer',
@@ -1475,7 +1475,9 @@ const SETTINGS_VISERIO = {
           viserio_name: 'Katorri',
           matched_by: 'character'
         },
-        { team_member_id: 3, name: 'Torbjorn', viserio_member_id: null, viserio_name: null, matched_by: null }
+        { team_member_id: 3, name: 'Torbjorn', viserio_member_id: null, viserio_name: null, matched_by: null },
+        // In Viserio twice (#2125): the copy we added, and their old main below.
+        { team_member_id: 4, name: 'Velmira', viserio_member_id: 'v4', viserio_name: 'Velmira', matched_by: 'added' }
       ]
     }
   },
@@ -1485,14 +1487,16 @@ const SETTINGS_VISERIO = {
       members: [
         { memberId: 'v1', displayName: 'Katorri', characters: ['katorri-stormrage', 'katorrí-stormrage'] },
         { memberId: 'v2', displayName: 'Aure', characters: ['aurelith-illidan'] },
-        { memberId: 'v3', displayName: 'Torb', characters: ['torbjorn-area52'] }
+        { memberId: 'v3', displayName: 'Torb', characters: ['torbjorn-area52'] },
+        { memberId: 'v4', displayName: 'Velmira', characters: ['velmira-stormrage'] },
+        { memberId: 'v5', displayName: 'Vel', characters: ['velhunt-stormrage'] }
       ]
     }
   }
 };
 const SETTINGS_VISERIO_MATCH = {
   ...SETTINGS_VISERIO,
-  click: 'button.discord-row:has-text("Torbjorn")',
+  click: 'button.discord-row:has-text("Velmira")',
   afterClick: 'role=dialog >> select'
 };
 

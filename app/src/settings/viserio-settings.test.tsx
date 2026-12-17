@@ -28,7 +28,8 @@ const CONNECTED: ViserioSettings = {
       viserio_name: 'Katorri',
       matched_by: 'character'
     },
-    { team_member_id: 2, name: 'Aeglos', viserio_member_id: null, viserio_name: null, matched_by: null }
+    { team_member_id: 2, name: 'Aeglos', viserio_member_id: null, viserio_name: null, matched_by: null },
+    { team_member_id: 3, name: 'Newbie', viserio_member_id: 'v3', viserio_name: 'Newbie', matched_by: 'added' }
   ]
 };
 
@@ -118,6 +119,18 @@ describe('Settings › Viserio (#1514)', () => {
     await userEvent.selectOptions(await within(dialog).findByLabelText('Viserio member'), 'v2');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     expect(invokes).toContainEqual({ teamId: 1, action: 'match', teamMemberId: 2, viserioMemberId: 'v2' });
+  });
+
+  it('says the extra entry goes, only for a Member added from here (#2125)', async () => {
+    renderApp(PATH, handlers());
+    await userEvent.click(await screen.findByRole('button', { name: /Newbie.*Added from here/ }));
+    const added = await screen.findByRole('dialog', { name: 'Newbie in Viserio' });
+    expect(await within(added).findByText(/the extra entry is deleted from Viserio/)).toBeInTheDocument();
+    await userEvent.click(within(added).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(screen.getByRole('button', { name: /Katorri.*Same character/ }));
+    const matched = await screen.findByRole('dialog', { name: 'Katorri in Viserio' });
+    await within(matched).findByLabelText('Viserio member');
+    expect(within(matched).queryByText(/the extra entry is deleted/)).not.toBeInTheDocument();
   });
 
   it('saves where Send to Viserio puts lineups as soon as it is picked', async () => {

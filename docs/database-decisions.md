@@ -4878,6 +4878,7 @@ Shipped: `20261210202840_viserio_sender.sql`, with the `viserio` Edge Function.
 
 **Fresh-agent review.**
 - A queued Viserio id that an officer has since paired with another Member is never used to update or remove that entry. The Member it left is queued again and matched or added on the same send.
+- **Fixing a match removes the copy we added** (#2125, 2026-12-17). When an officer moves a Member off a Viserio member with `matched_by = 'added'`, that member is deleted from Viserio first, then the link moves. If Viserio refuses, nothing changes here. A match that deletes waits for a running send, which would otherwise find the copy gone and add it again. One matched by character or picked by an officer is never deleted, since it may have been there before us.
 - One team's failure no longer stops the other teams' sends.
 - The Viserio group's GM is never sent a lower rank.
 - "Viserio Key Added" no longer stores the Viserio group's name.

@@ -322,8 +322,14 @@ function MatchDialog({ teamId, member, onClose }: { teamId: number; member: Vise
                   </option>
                 ))}
               </select>
+              {member.matched_by === 'added' && (
+                <p className="field-hint">
+                  {member.name} wasn’t found in Viserio, so the Raid Hub added them. If they were already there under
+                  another character, pick that person here and the extra entry is deleted from Viserio.
+                </p>
+              )}
               <p className="field-hint">
-                If someone else here was matched to them, that Member is matched again or added on the same send.
+                If another Member is already matched to the person you pick, the Raid Hub finds that Member a new match.
               </p>
             </div>
             <div className="dialog-actions">

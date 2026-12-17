@@ -11,7 +11,8 @@
 // POST { teamId, action: 'roster' }: Viserio's roster members (id, name,
 //   characters) for picking a match by hand. Not kept.
 // POST { teamId, action: 'match', teamMemberId, viserioMemberId }: an
-//   officer pairs a Member with a Viserio member, and they are sent.
+//   officer pairs a Member with a Viserio member, and they are sent. If we
+//   had added the Member to Viserio, that copy is removed there (#2125).
 // POST { teamId, action: 'lineup', date, plan }: Send to Viserio on Boss
 //   Lineup. One raid night's saved lineup goes into a setup in the newest
 //   Viserio week plan (lineup.ts). For whoever may save the lineup
@@ -24,7 +25,7 @@
 // as recruit-reminders does. Deploy with --no-verify-jwt.
 import { VERSION } from './version.ts';
 import { type LineupSetups, type Plan, type SavedBoss, sendLineup } from './lineup.ts';
-import { type SendDb, VISERIO_BUSY, ViserioStop, blockedUntil, rosterOf, sendTeam, viserio } from './viserio.ts';
+import { type SendDb, VISERIO_BUSY, ViserioStop, blockedUntil, rosterOf, sendTeam, viserio, why } from './viserio.ts';
 
 export interface ViserioDb extends SendDb {
   getUser(authHeader: string): Promise<{ id: string } | null>;
@@ -63,6 +64,7 @@ export type Deps = { fetch: typeof fetch; db: ViserioDb; cronSecret: string | un
 export const SENDING = 'A send to Viserio is running. Try again in a minute.';
 export const NO_KEY = "Add the team's Viserio key first.";
 export const NOT_THAT_ROSTER = "That member is not on the team's Viserio roster.";
+export const COPY_STAYS = 'Nothing changed: Viserio would not delete the extra entry';
 export const SAVE_FIRST = 'Save the lineup first. Only a saved lineup goes to Viserio.';
 
 const CORS_HEADERS = {
@@ -171,8 +173,22 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!(await deps.db.isMember(teamId, memberId))) return refuse('Not on this team', 404);
     const picked = roster.find((m) => m.memberId === viserioId);
     if (!picked) return refuse(NOT_THAT_ROSTER, 404);
+    const links = await deps.db.links(teamId);
+    // The Member's current match, when it is a copy we added: they were in
+    // Viserio all along, so the copy goes (#2125). First, so a refusal leaves
+    // everything as it was. Never one Viserio already had.
+    const copy = links.find(
+      (l) => l.team_member_id === memberId && l.matched_by === 'added' && l.viserio_member_id !== viserioId
+    );
+    if (copy) {
+      // A running send would find the copy gone and add it again.
+      if ((await deps.db.connection(teamId))?.sending) return refuse(SENDING, 409);
+      const path = `/v1/groups/${key.groupId}/roster/members/${copy.viserio_member_id}`;
+      const res = await viserio(deps.fetch, key.apiKey)('DELETE', path);
+      if (res.status !== 200 && res.status !== 404) return refuse(`${COPY_STAYS}${why(res)}`, 502);
+    }
     // A Viserio member is paired with one Member: the pick moves it.
-    for (const l of await deps.db.links(teamId)) {
+    for (const l of links) {
       if (l.viserio_member_id === viserioId && l.team_member_id !== memberId) {
         // The Member it leaves is matched again (or added) on this send.
         await deps.db.deleteLink(teamId, l.team_member_id);
