@@ -25,7 +25,7 @@ export function BoeChannels({ guildId }: { guildId: number }) {
   return (
     <DataState query={discord} label="your Discord channels">
       {(read) =>
-        read.servers.length === 0 ? (
+        read.servers.length === 0 && read.posts.length === 0 ? (
           <p className="text-muted set-note">
             To post finds and sales in Discord, first pick a server on one of your teams’ Settings, under Discord.
           </p>
@@ -49,7 +49,13 @@ function ChannelRow({ guildId, post, read }: { guildId: number; post: (typeof PO
   const channelId = draft ?? saved;
   const all = { channels: read.servers.flatMap((s) => s.channels) };
   const server = read.servers.find((s) => s.channels.some((c) => c.id === channelId));
-  const problem = channelId ? channelProblem(all, channelId) : null;
+  // Its channel was deleted, or no team uses its server any more.
+  const gone = channelId !== '' && !server;
+  const problem = gone
+    ? 'The bot can’t post in this channel any more. Pick another, or turn this off.'
+    : channelId
+      ? channelProblem(all, channelId)
+      : null;
   const several = read.servers.length > 1;
 
   const onSave = () =>
@@ -88,7 +94,7 @@ function ChannelRow({ guildId, post, read }: { guildId: number; post: (typeof PO
         onChange={(e) => setDraft(e.target.value)}
       >
         <option value="">Off: don’t post</option>
-        {saved && !all.channels.some((c) => c.id === saved) && <option value={saved}>A deleted channel</option>}
+        {saved && !all.channels.some((c) => c.id === saved) && <option value={saved}>A channel that’s gone</option>}
         {read.servers.map((s) => (
           <ChannelOptions key={s.id} channels={s.channels} server={several ? s.name : undefined} />
         ))}

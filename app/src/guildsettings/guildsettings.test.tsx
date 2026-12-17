@@ -376,9 +376,22 @@ describe('the BoE post channels (#1087)', () => {
 
   it('a deleted channel says so, and can be turned off', async () => {
     open({ posts: [{ ...FINDS, channel_id: '500000000000000009' }], servers: [WGA] });
-    expect(await finds()).toHaveDisplayValue('A deleted channel');
+    expect(await finds()).toHaveDisplayValue('A channel that’s gone');
+    expect(row('Finds').getByText(/can’t post in this channel any more/)).toBeInTheDocument();
     await userEvent.selectOptions(await finds(), 'Off: don’t post');
     expect(row('Finds').getByRole('button', { name: 'Save' })).toBeEnabled();
+  });
+
+  it('a saved channel can be turned off after the last team leaves its server', async () => {
+    const { client } = open({ posts: [FINDS], servers: [] });
+    await userEvent.selectOptions(await finds(), 'Off: don’t post');
+    await userEvent.click(row('Finds').getByRole('button', { name: 'Save' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'set_guild_discord_post',
+        { p_guild_id: 1, p_kind: 'boe_found', p_server_id: null, p_channel_id: null }
+      ])
+    );
   });
 
   it('with no Discord server on any team, says where to pick one', async () => {

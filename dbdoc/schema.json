@@ -18518,7 +18518,7 @@
     {
       "name": "public.guild_discord_posts",
       "type": "BASE TABLE",
-      "comment": "The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it with the service key.",
+      "comment": "The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel().",
       "columns": [
         {
           "name": "guild_id",
@@ -23870,6 +23870,12 @@
       "name": "public.set_guild_discord_post",
       "return_type": "void",
       "arguments": "p_guild_id integer, p_kind text, p_server_id text, p_channel_id text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_discord_post_channel",
+      "return_type": "record",
+      "arguments": "p_guild_id integer, p_kind text",
       "type": "FUNCTION"
     }
   ],

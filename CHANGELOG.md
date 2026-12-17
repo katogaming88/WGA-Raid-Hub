@@ -21,7 +21,7 @@ answers to.
 
 ### Functions
 
-- BoE found and sold posts come from the WGA Raid Hub bot, with its name and picture instead of "BoE Sales", in the channels the guild picked (#1087). The text and the ping are the same, and a post whose channel is off goes nowhere.
+- BoE found and sold posts come from the WGA Raid Hub bot, with its name and picture instead of "BoE Sales", in the channels the guild picked (#1087). The text and the ping are the same, and a post whose channel is off, or in a Discord server none of the guild's teams uses any more, goes nowhere.
 - Every guild's sales can post, not only We Go Again's, and the sold post names only that guild's BoE managers (#1695).
 - `boe-sold-webhook` refuses the same bad ids `boe-webhook` does (#1087).
 - `discord-settings` lists a guild's channels for those posts and sends a test message (#1087).

@@ -16,7 +16,7 @@ Shipped: 20261216160820_guild_discord_posts.sql
 
 The BoE Found and BoE Sold channels were two webhook URLs among the Edge Function secrets, one pair for the whole site. The issue, written when the site had one guild, planned a one-row `guild_discord_config`. `guild_discord_posts` holds a row per guild and kind of post instead, as `team_discord_posts` does per team.
 
-- **Picked on Guild settings, in this same change** (Kat, 2026-12-16), from the channels of the servers the guild's teams already use. No one types an id, and the function refuses any other server, so a guild can't aim its posts at another guild's Discord. The posters check the channel is still in that server before they post.
+- **Picked on Guild settings, in this same change** (Kat, 2026-12-16), from the channels of the servers the guild's teams already use. No one types an id, and the function refuses any other server, so a guild can't aim its posts at another guild's Discord. The posters check the channel is still in that server before they post, and `guild_discord_post_channel()` stops a guild's posts once none of its current teams uses that server, so a server the guild left stops hearing about its finds.
 - **Who may change it: Edit BoE payout settings**, the permission behind the BoE sales switch beside it, or a site admin.
 - **No Sales channel means sales post nowhere** (Kat, 2026-12-16). The issue had them fall back to the Finds channel, which would leave no way to turn them off.
 - **The posts carry the bot's name and picture** (Kat, 2026-12-16), not "BoE Sales": a bot can't rename itself for one message.

@@ -142,11 +142,8 @@ Deno.serve(async (req) => {
     let channel: BoeChannel | null = null;
     if (dest.kind === 'bot') {
       const { data: picked, error: pickedError } = await db
-        .from('guild_discord_posts')
-        .select('server_id, channel_id')
-        .eq('guild_id', team.guild_id)
-        .eq('kind', 'boe_found')
-        .maybeSingle();
+        .rpc('guild_discord_post_channel', { p_guild_id: team.guild_id, p_kind: 'boe_found' })
+        .maybeSingle<{ server_id: string; channel_id: string }>();
       if (pickedError) {
         console.error('boe-webhook channel read failed:', pickedError.message);
         return jsonResponse({ success: false, error: 'Could not read the channel' }, 500);

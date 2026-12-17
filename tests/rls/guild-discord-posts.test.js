@@ -46,7 +46,16 @@ describe('guild_discord_posts (#1087)', () => {
         await expect(asUser(uid, 'delete from public.guild_discord_posts')).rejects.toMatchObject({ code: RLS_DENIED });
       }
       await expect(asAnon('select * from public.guild_discord_posts')).rejects.toMatchObject({ code: RLS_DENIED });
-      await expect(asAnon('select public.guild_discord_settings(1)')).rejects.toMatchObject({ code: RLS_DENIED });
+      for (const call of [
+        'guild_discord_settings(1)',
+        `set_guild_discord_post(1, 'boe_found', '${SERVER}', '${FINDS}')`,
+        "guild_discord_post_channel(1, 'boe_found')"
+      ]) {
+        await expect(asAnon(`select public.${call}`)).rejects.toMatchObject({ code: RLS_DENIED });
+      }
+      await expect(
+        asUser(SITE_ADMIN, "select public.guild_discord_post_channel(1, 'boe_found')")
+      ).rejects.toMatchObject({ code: RLS_DENIED });
     });
   });
 
@@ -99,9 +108,38 @@ describe('guild_discord_posts (#1087)', () => {
       await expect(set(asUser, GUILD_OFFICER, 'boe_found', FINDS, OTHER_SERVER, other)).rejects.toThrow(
         /Not authorized/
       );
+      await expect(read(asUser, GUILD_OFFICER, other)).rejects.toThrow(/Not authorized/);
       await q('update public.teams set archived_at = now() where id = 1');
       await expect(set(asUser, GUILD_OFFICER, 'boe_found', FINDS)).rejects.toThrow(refused);
       expect((await read(asUser, GUILD_OFFICER)).server_ids).toEqual([]);
+    });
+  });
+
+  it("posts go to the saved channel only while one of the guild's current teams uses its server", async () => {
+    await txn(async ({ q, asUser }) => {
+      const goesTo = async (kind = 'boe_found') => {
+        await q('set local role service_role');
+        const { rows } = await q('select * from public.guild_discord_post_channel(1, $1)', [kind]);
+        await q('reset role');
+        return rows;
+      };
+      const saved = [{ server_id: SERVER, channel_id: FINDS }];
+      await set(asUser, GUILD_OFFICER, 'boe_found', FINDS);
+      expect(await goesTo()).toEqual(saved);
+      expect(await goesTo('boe_sold')).toEqual([]);
+
+      // Another of the guild's teams still uses the server: nothing changes.
+      const { teamId: second } = await seedTeam(q, { name: 'Second' });
+      await useServer(q, second, SERVER);
+      await useServer(q, 1, OTHER_SERVER);
+      expect(await goesTo()).toEqual(saved);
+      await q('update public.teams set archived_at = now() where id = $1', [second]);
+      expect(await goesTo()).toEqual([]);
+
+      // Another guild's team using it doesn't count.
+      const other = (await q("insert into public.guilds (name) values ('Other Guild') returning id")).rows[0].id;
+      await q('update public.teams set archived_at = null, guild_id = $1 where id = $2', [other, second]);
+      expect(await goesTo()).toEqual([]);
     });
   });
 

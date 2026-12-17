@@ -27,8 +27,8 @@ export function supabaseDb(): SaleDb {
   };
 
   // Service role for the manager list and the guild's channel: guild_grants
-  // and guild_discord_posts have no authenticated read that would do, so a
-  // manager holding only the grant would read an empty list and the closing
+  // has no authenticated read that would do and guild_discord_post_channel()
+  // is the service role's alone, so a manager holding only the grant would read an empty list and the closing
   // line would name nobody. The row is
   // read as the caller (#1647, CodeRabbit), so another guild's find reads as
   // no find at all. The finder
@@ -87,10 +87,7 @@ export function supabaseDb(): SaleDb {
     },
     async soldChannel(guildId) {
       const { data, error } = await db()
-        .from('guild_discord_posts')
-        .select('server_id, channel_id')
-        .eq('guild_id', guildId)
-        .eq('kind', 'boe_sold')
+        .rpc('guild_discord_post_channel', { p_guild_id: guildId, p_kind: 'boe_sold' })
         .maybeSingle();
       if (error) throw new Error(error.message);
       const row = data as { server_id: string; channel_id: string } | null;

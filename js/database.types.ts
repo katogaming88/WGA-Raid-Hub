@@ -7491,6 +7491,13 @@ export type Database = {
         }[]
       }
       guild_creation_open: { Args: never; Returns: boolean }
+      guild_discord_post_channel: {
+        Args: { p_guild_id: number; p_kind: string }
+        Returns: {
+          channel_id: string
+          server_id: string
+        }[]
+      }
       guild_discord_settings: { Args: { p_guild_id: number }; Returns: Json }
       guild_members: {
         Args: { p_guild_id: number }

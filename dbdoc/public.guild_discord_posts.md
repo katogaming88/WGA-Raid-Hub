@@ -2,7 +2,7 @@
 
 ## Description
 
-The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it with the service key.
+The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel().
 
 ## Columns
 

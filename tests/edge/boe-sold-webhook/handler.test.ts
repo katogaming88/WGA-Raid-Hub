@@ -257,6 +257,13 @@ Deno.test('a rate limit is waited out and the post tried once more', async () =>
   });
 });
 
+Deno.test('a post Discord took is never reported as failed, even when its answer breaks off', async () => {
+  const db = fakeDb({ rows: [SOLD_ROW] });
+  const broken = new Response(new ReadableStream({ start: (c) => c.error(new Error('timed out')) }), { status: 200 });
+  const { deps } = testDeps({ db, responses: [discordChannel(SERVER_ID), broken] });
+  assertEquals((await json(await handle(post({ id: 41 }), deps))).body, { success: true });
+});
+
 Deno.test('a body that is not JSON is the catch-all: a 200 that says it failed', async () => {
   const { deps, calls } = happyPath();
   const res = await handle(post('not json'), deps);

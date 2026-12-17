@@ -139,7 +139,7 @@
 | [public.viserio_roster_queue](public.viserio_roster_queue.md) | 6 | Members whose roster entry changed and has not reached Viserio yet (#1514). viserio_member_id is kept for a Member removed outright, whose link goes with them, with the link's fetched_at: the daily job clears an id before it is 30 days old. removed_characters is the name-realm of each character such a Member had, our own data, so the removal can still find them in Viserio's roster after the id is cleared. No team_members foreign key, for the same reason. | BASE TABLE |
 | [public.viserio_lineup_setups](public.viserio_lineup_setups.md) | 3 | Viserio setups that Send to Viserio made for a team (#1514); only these are overwritten by a send. fetched_at is when a send last saw the setup in Viserio; the daily remove-stale-viserio-links job removes rows past 29 days, per Viserio's API terms. | BASE TABLE |
 | [public.staff_invites](public.staff_invites.md) | 11 | One-time links that bring a person into Staff (#1520). open: made, not used. waiting: opened and accepted, with no powers until an Owner or Admin approves. The code is stored as a sha256 hash. | BASE TABLE |
-| [public.guild_discord_posts](public.guild_discord_posts.md) | 5 | The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it with the service key. | BASE TABLE |
+| [public.guild_discord_posts](public.guild_discord_posts.md) | 5 | The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel(). | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -526,6 +526,7 @@
 | public.guild_grants_guard_staff | trigger |  | FUNCTION |
 | public.guild_discord_settings | jsonb | p_guild_id integer | FUNCTION |
 | public.set_guild_discord_post | void | p_guild_id integer, p_kind text, p_server_id text, p_channel_id text | FUNCTION |
+| public.guild_discord_post_channel | record | p_guild_id integer, p_kind text | FUNCTION |
 
 ## Enums
 

@@ -1,6 +1,7 @@
 // What the two BoE posters share (#1087): which id they take, and the one post
-// they send. The guild's channel comes from guild_discord_posts and the bot
-// posts there; a local stack posts to the test webhook, whatever is picked.
+// they send. The guild's channel comes from guild_discord_post_channel() and
+// the bot posts there; a local stack posts to the test webhook, whatever is
+// picked.
 import type { Env, Source } from './discord-destination.ts';
 
 export const API = 'https://discord.com/api/v10';
@@ -72,8 +73,12 @@ export async function postBoe(
   } else {
     res = await send(dest.url, {}, body);
   }
-  const answer = await res.text();
-  if (res.ok) return null;
-  console.error('Discord error: ' + res.status + ' - ' + answer);
+  // Discord took it, so nothing after this may call it a failure: the found
+  // post would give up its claim and go out twice.
+  if (res.ok) {
+    res.body?.cancel().catch(() => {});
+    return null;
+  }
+  console.error('Discord error: ' + res.status + ' - ' + (await res.text().catch(() => '')));
   return 'Discord responded with ' + res.status;
 }

@@ -18,7 +18,7 @@ create table public.guild_discord_posts (
 );
 
 comment on table public.guild_discord_posts is
-  'The Discord channel each of a guild''s own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it with the service key.';
+  'The Discord channel each of a guild''s own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel().';
 comment on column public.guild_discord_posts.server_id is
   'The Discord server the channel is in. The posting functions check the channel is still there before they post.';
 
@@ -119,10 +119,30 @@ end;
 $$;
 
 comment on function public.set_guild_discord_post(integer, text, text, text) is
-  'Sets the Discord channel one of a guild''s BoE posts goes to, or turns it off with no channel (#1087). Edit BoE payout settings, or a site admin.';
+  'Sets the Discord channel one of a guild''s BoE posts goes to, or turns it off with no channel (#1087). The server must be one the guild''s teams use; whether the channel is in it is Discord''s to say, so the posting functions check that before they post. Edit BoE payout settings, or a site admin.';
 
 revoke all on function public.set_guild_discord_post(integer, text, text, text) from public, anon;
 grant execute on function public.set_guild_discord_post(integer, text, text, text) to authenticated;
+
+-- Where a post goes right now. A saved channel counts only while one of the
+-- guild's current teams still uses its server, so posts stop when the last one
+-- leaves it, whichever way it left: moved, archived or disconnected.
+create function public.guild_discord_post_channel(p_guild_id integer, p_kind text)
+returns table (server_id text, channel_id text)
+language sql stable set search_path = public as $$
+  select p.server_id, p.channel_id
+    from guild_discord_posts p
+   where p.guild_id = p_guild_id and p.kind = p_kind
+     and exists (select 1 from team_discord_config c
+                   join teams t on t.id = c.team_id
+                  where t.guild_id = p.guild_id and t.archived_at is null and c.guild_id = p.server_id);
+$$;
+
+comment on function public.guild_discord_post_channel(integer, text) is
+  'The channel one of a guild''s BoE posts goes to now (#1087): no row when it is off, or when none of the guild''s current teams uses that Discord server any more. For the BoE posting functions, service role only.';
+
+revoke all on function public.guild_discord_post_channel(integer, text) from public, anon, authenticated;
+grant execute on function public.guild_discord_post_channel(integer, text) to service_role;
 
 -- Another guild's sales post now too, so a finder's name is only looked up in
 -- the find's own guild (#1695): the guild check on step 3 is the one change.
