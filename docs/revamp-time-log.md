@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  149 h 38 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  149 h 53 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **328 h 57 m** |             |
+| **All revamp work**                |  **329 h 12 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 24 h 55 m | ~24 h |
+| What going live changes | Phase 2 | 25 h 10 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
@@ -1245,6 +1245,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:22-12:40 PM | #2125: fixing a Viserio match removes the copy the Raid Hub added; tests, the dialog's note, docs, stamp 3.392.1, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2125) | 15 m | build | 100,000 | Tokens estimated; review and merge not yet counted |
 | 12:40-12:47 PM | PR #2184 (#2125): the dialog's wording redone with Kat, CI, merge, cleanup, #1487 | Phase 2: Before the new site goes live / What going live changes (#2125) | 10 m | ~5 m build, ~5 m Kat | 60,000 | Tokens estimated |
 | 12:47-1:00 PM | #1895: Manage attendance's night picker starts every night with its date; tests, Help picture, stamp 3.392.2, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1895) | 10 m | build | 50,000 | Tokens estimated; review and merge not yet counted |
+| 4:21-4:23 PM | PR #2185 (#1895): screenshots added, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / What going live changes (#1895) | 5 m | Kat review | 112,200 | |
+| 4:23-4:33 PM | #2169: an alt run leaves its night out of attendance; migration, database tests, docs, stamp 3.392.3, decision log, this row | Phase 2: Before the new site goes live / What going live changes (#2169) | 10 m | build | 55,100 | Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

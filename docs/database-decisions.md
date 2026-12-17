@@ -5054,3 +5054,17 @@ Shipped: `20261215215349_staff_ranks_and_invites.sql`.
 - **Linking Discord no longer fails on a grant.** `link_auth_user_to_member()` moves the Battle.net person's grants, guild ranks and reviews to the person it keeps before deleting the other, and the Owner rank goes with them. Memberships need no move: their person always follows the Discord id. The Battle.net person is locked first, so an invite accepted at the same moment either lands before the move or fails on the person being gone. A guild Owner's rank moves before their officer grant, so the Owner guard on that grant lets it pass. If both persons hold Staff, the kept person keeps the higher rank, so linking never demotes anyone; for other grants the kept person's stays. Saved Battle.net characters are not moved; a link has always dropped them, and they are fetched again.
 
 [Full discussion -> #1520](https://github.com/katogaming88/WGA-Raid-Hub/issues/1520).
+
+---
+
+## #2169 -- An alt run leaves its night out of attendance
+
+Shipped: `20261217162345_alt_run_excludes_night.sql`.
+
+- **The night is excluded, not deleted.** It uses `report_excluded`, so statuses an officer set stay and Needs a look and scores already skip it.
+- **`attendance.excluded_for_alt`** records that the alt mark did it. Only those nights come back when the report is the team's raid again; any change to `report_excluded` by hand clears it.
+- **Triggers, not a new `set_report_kind()`.** The one write to `kind_override` is the event. A second trigger excludes rows added to such a night later.
+- **A night with another report that is the team's raid stays counted.** A second report that arrives by sync after the night was excluded does not bring it back by itself; an officer presses Include.
+- **Nights already marked as alt runs** are excluded by the migration.
+
+[Full discussion -> #2169](https://github.com/katogaming88/WGA-Raid-Hub/issues/2169).

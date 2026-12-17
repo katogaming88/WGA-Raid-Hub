@@ -13,6 +13,7 @@
 | report_id | text |  | true |  |  |  |
 | source | text | 'Officer'::text | false |  |  |  |
 | report_title | text |  | true |  |  |  |
+| excluded_for_alt | boolean | false | false |  |  | True where report_excluded was set because the night's reports became alt runs (#2169); cleared by any other change to report_excluded. |
 
 ## Constraints
 
@@ -39,6 +40,7 @@
 | trg_attendance_team_id_check | CREATE TRIGGER trg_attendance_team_id_check BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION check_team_id_matches_player() |
 | trg_keep_officer_attendance | CREATE TRIGGER trg_keep_officer_attendance BEFORE UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION keep_officer_attendance() |
 | attendance_skip_when_off | CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off() |
+| attendance_alt_exclusion | CREATE TRIGGER attendance_alt_exclusion BEFORE INSERT OR UPDATE OF report_excluded ON public.attendance FOR EACH ROW EXECUTE FUNCTION attendance_alt_exclusion() |
 
 ## Relations
 
@@ -58,6 +60,7 @@ erDiagram
   text report_id
   text source
   text report_title
+  boolean excluded_for_alt
 }
 "public.teams" {
   integer id

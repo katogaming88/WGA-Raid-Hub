@@ -57,7 +57,7 @@ CREATE VIEW rnlsi AS (
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
 | [public.rclc_loot](public.rclc_loot.md) | 11 |  | BASE TABLE |
-| [public.attendance](public.attendance.md) | 9 |  | BASE TABLE |
+| [public.attendance](public.attendance.md) | 10 |  | BASE TABLE |
 | [public.players](public.players.md) | 25 |  | BASE TABLE |
 | [public.classes_specs](public.classes_specs.md) | 4 |  | BASE TABLE |
 | [LATERAL](LATERAL.md) | 0 |  |  |

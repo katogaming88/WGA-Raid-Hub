@@ -207,7 +207,8 @@ export function useOverriders(teamId: number, personIds: number[]) {
 }
 
 // set_report_kind() (#1472): main or alt, or null for the title's verdict.
-// The plan, the progression card and the report list follow in the same call.
+// The plan, the progression card, the report list and the night's attendance
+// follow in the same call.
 export function useSetReportKind(teamId: number) {
   return useSupabaseMutation<null, { reportCode: string; kind: ReportKind | null }>(
     async (client, { reportCode, kind }) => {
@@ -219,7 +220,7 @@ export function useSetReportKind(teamId: number) {
       });
       return result.error ? { data: null, error: result.error } : { data: null, error: null };
     },
-    { key: ['set-report-kind', teamId], refreshes: [reportsKey(teamId), rowsKey(teamId)] }
+    { key: ['set-report-kind', teamId], refreshes: [reportsKey(teamId), rowsKey(teamId), waitingKey(teamId)] }
   );
 }
 

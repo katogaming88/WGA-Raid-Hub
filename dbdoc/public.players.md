@@ -154,6 +154,7 @@ erDiagram
   text report_id
   text source
   text report_title
+  boolean excluded_for_alt
 }
 "public.bis_requests" {
   integer id

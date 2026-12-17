@@ -85,6 +85,7 @@ export type Database = {
       }
       attendance: {
         Row: {
+          excluded_for_alt: boolean
           id: number
           player_id: number | null
           raid_date: string
@@ -96,6 +97,7 @@ export type Database = {
           team_id: number
         }
         Insert: {
+          excluded_for_alt?: boolean
           id?: number
           player_id?: number | null
           raid_date: string
@@ -107,6 +109,7 @@ export type Database = {
           team_id: number
         }
         Update: {
+          excluded_for_alt?: boolean
           id?: number
           player_id?: number | null
           raid_date?: string
