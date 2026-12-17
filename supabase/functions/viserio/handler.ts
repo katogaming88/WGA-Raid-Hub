@@ -64,7 +64,7 @@ export type Deps = { fetch: typeof fetch; db: ViserioDb; cronSecret: string | un
 export const SENDING = 'A send to Viserio is running. Try again in a minute.';
 export const NO_KEY = "Add the team's Viserio key first.";
 export const NOT_THAT_ROSTER = "That member is not on the team's Viserio roster.";
-export const COPY_STAYS = 'Nothing changed: Viserio would not remove the copy the Raid Hub added';
+export const COPY_STAYS = 'Nothing changed: Viserio would not delete the extra entry';
 export const SAVE_FIRST = 'Save the lineup first. Only a saved lineup goes to Viserio.';
 
 const CORS_HEADERS = {

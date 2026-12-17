@@ -121,16 +121,16 @@ describe('Settings › Viserio (#1514)', () => {
     expect(invokes).toContainEqual({ teamId: 1, action: 'match', teamMemberId: 2, viserioMemberId: 'v2' });
   });
 
-  it('says the copy added from here goes when someone else is picked, and only then (#2125)', async () => {
+  it('says the extra entry goes, only for a Member added from here (#2125)', async () => {
     renderApp(PATH, handlers());
     await userEvent.click(await screen.findByRole('button', { name: /Newbie.*Added from here/ }));
     const added = await screen.findByRole('dialog', { name: 'Newbie in Viserio' });
-    expect(await within(added).findByText(/that copy is removed from Viserio/)).toBeInTheDocument();
+    expect(await within(added).findByText(/the extra entry is deleted from Viserio/)).toBeInTheDocument();
     await userEvent.click(within(added).getByRole('button', { name: 'Cancel' }));
     await userEvent.click(screen.getByRole('button', { name: /Katorri.*Same character/ }));
     const matched = await screen.findByRole('dialog', { name: 'Katorri in Viserio' });
     await within(matched).findByLabelText('Viserio member');
-    expect(within(matched).queryByText(/that copy is removed/)).not.toBeInTheDocument();
+    expect(within(matched).queryByText(/the extra entry is deleted/)).not.toBeInTheDocument();
   });
 
   it('saves where Send to Viserio puts lineups as soon as it is picked', async () => {
