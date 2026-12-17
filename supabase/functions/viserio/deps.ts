@@ -194,10 +194,10 @@ function supabaseDb(): ViserioDb {
     async links(teamId) {
       const { data, error } = await db()
         .from('viserio_member_links')
-        .select('team_member_id, viserio_member_id')
+        .select('team_member_id, viserio_member_id, matched_by')
         .eq('team_id', teamId);
       if (error) throw new Error(error.message);
-      return data as Array<{ team_member_id: number; viserio_member_id: string }>;
+      return data as Array<{ team_member_id: number; viserio_member_id: string; matched_by: string }>;
     },
     async refreshLinks(teamId, members) {
       const names = new Map(members.map((m) => [m.memberId, m.displayName]));

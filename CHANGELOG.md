@@ -12,6 +12,19 @@ answers to.
 
 ---
 
+## [3.392.1] - 2026-12-17
+
+### Functions
+
+- Fixing who a Member is in Viserio removes the copy the Raid Hub had added, so nobody is left in Viserio twice (#2125). Someone Viserio already had is never removed. If Viserio refuses, the match stays as it was and the officer is told.
+
+### Project
+
+- The match dialog on Settings > Viserio says when picking someone else removes a copy added from here (#2125).
+- `docs/revamp-time-log.md` has the merge of #2182, the Phase 3 check and this change.
+
+---
+
 ## [3.392.0] - 2026-12-16
 
 ### Frontend

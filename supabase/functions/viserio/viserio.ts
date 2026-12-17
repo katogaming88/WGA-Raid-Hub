@@ -117,7 +117,7 @@ export interface SendDb {
   // id: null while another send holds it, or before Viserio's Retry-After.
   claim(teamId: number): Promise<string | null>;
   pending(teamId: number): Promise<Pending[]>;
-  links(teamId: number): Promise<Array<{ team_member_id: number; viserio_member_id: string }>>;
+  links(teamId: number): Promise<Array<{ team_member_id: number; viserio_member_id: string; matched_by: string }>>;
   // Each link whose Viserio member is still there is confirmed now (with
   // its current name); a link whose member is gone is removed.
   refreshLinks(teamId: number, members: ViserioMember[]): Promise<void>;
@@ -282,7 +282,7 @@ export async function sendTeam(db: SendDb, fetchFn: typeof fetch, teamId: number
 }
 
 // Viserio's errors read { error: { code, message, characterName } }.
-function why(res: Answer) {
+export function why(res: Answer) {
   const message = (res.body?.error as { message?: unknown } | undefined)?.message;
   return typeof message === 'string' ? `: ${message}` : '';
 }

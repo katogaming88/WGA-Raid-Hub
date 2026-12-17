@@ -2,7 +2,13 @@
 // cron gate, matching by character, adding, removing, a refused character,
 // Viserio being busy, and the officer actions' gate, key check and match.
 import { assertEquals } from 'jsr:@std/assert@1';
-import { SAVE_FIRST, SENDING, type ViserioDb, handle } from '../../../supabase/functions/viserio/handler.ts';
+import {
+  COPY_STAYS,
+  SAVE_FIRST,
+  SENDING,
+  type ViserioDb,
+  handle
+} from '../../../supabase/functions/viserio/handler.ts';
 import {
   NOT_IN_SETUP,
   NOT_OURS,
@@ -121,7 +127,13 @@ function fakeDb(
     queuedTeams: () => Promise.resolve(queue.length ? [T] : []),
     pending: () => Promise.resolve([...queue]),
     links: () =>
-      Promise.resolve(links.map(({ team_member_id, viserio_member_id }) => ({ team_member_id, viserio_member_id }))),
+      Promise.resolve(
+        links.map(({ team_member_id, viserio_member_id, matched_by }) => ({
+          team_member_id,
+          viserio_member_id,
+          matched_by
+        }))
+      ),
     refreshLinks: (_t, members) => {
       links = links.filter((l) => members.some((m) => m.memberId === l.viserio_member_id));
       return Promise.resolve();
@@ -529,6 +541,66 @@ Deno.test('match queues the Member a Viserio member was taken from, so they are 
       [2, 'vm-1']
     ]
   );
+});
+
+// Member 2 is in Viserio twice (#2125): vm-old, there before us, and vm-copy.
+function twice(matched_by: string, removal: Response, held = false) {
+  const f = fakeDb({
+    held,
+    links: [{ team_member_id: 2, viserio_member_id: 'vm-copy', viserio_name: 'Katorri', matched_by }]
+  });
+  const both = () => roster(member('vm-old', 'Kat', ['oldmain-illidan']), member('vm-copy', 'Katorri', []));
+  const v = fakeViserio({
+    [R]: [both(), both()],
+    [`DELETE ${M}/vm-copy`]: removal,
+    [`PUT ${M}/vm-old`]: json({ memberId: 'vm-old', member: { displayName: 'Katorri' } }),
+    [`PUT ${M}/vm-copy`]: json({ memberId: 'vm-copy', member: { displayName: 'Katorri' } })
+  });
+  const pick = (viserioMemberId: string) =>
+    officer({ fetch: v.fetch, db: f.db, cronSecret: SECRET }, { action: 'match', teamMemberId: 2, viserioMemberId });
+  const link = () => f.links().map((l) => [l.viserio_member_id, l.matched_by]);
+  return { f, pick, link, keys: () => v.calls.map((c) => c.key) };
+}
+
+Deno.test('match removes the copy we added once the Member is someone else in Viserio (#2125)', async () => {
+  // 404: someone already removed it there by hand.
+  for (const removal of [json({ memberId: 'vm-copy' }), json({ error: { message: 'Not found' } }, 404)]) {
+    const t = twice('added', removal);
+    assertEquals((await t.pick('vm-old')).status, 200);
+    assertEquals(t.keys(), [R, `DELETE ${M}/vm-copy`, R, `PUT ${M}/vm-old`]);
+    assertEquals(t.link(), [['vm-old', 'officer']]);
+  }
+});
+
+Deno.test('match never removes a Viserio member we did not add, or the one picked (#2125)', async () => {
+  for (const [by, pick] of [
+    ['character', 'vm-old'],
+    ['officer', 'vm-old'],
+    ['added', 'vm-copy']
+  ]) {
+    const t = twice(by, json({ memberId: 'vm-copy' }));
+    assertEquals((await t.pick(pick)).status, 200);
+    assertEquals(
+      t.keys().some((k) => k.startsWith('DELETE')),
+      false
+    );
+    assertEquals(t.link(), [[pick, 'officer']]);
+  }
+});
+
+Deno.test('a copy Viserio will not remove, or a send running, leaves the match as it was (#2125)', async () => {
+  const no = twice('added', json({ error: { message: 'Not allowed now' } }, 400));
+  const res = await no.pick('vm-old');
+  assertEquals([res.status, (await res.json()).error], [502, `${COPY_STAYS}: Not allowed now`]);
+  assertEquals(no.link(), [['vm-copy', 'added']]);
+  assertEquals([no.f.log, no.f.queue], [[], []]);
+
+  // A running send would miss the copy and add it again.
+  const busy = twice('added', json({ memberId: 'vm-copy' }), true);
+  const wait = await busy.pick('vm-old');
+  assertEquals([wait.status, (await wait.json()).error], [409, SENDING]);
+  assertEquals(busy.keys(), [R]);
+  assertEquals(busy.link(), [['vm-copy', 'added']]);
 });
 
 Deno.test('a send that fails for another reason keeps a wait Viserio asked for', async () => {

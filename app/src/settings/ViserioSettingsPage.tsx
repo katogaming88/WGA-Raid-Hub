@@ -325,6 +325,12 @@ function MatchDialog({ teamId, member, onClose }: { teamId: number; member: Vise
               <p className="field-hint">
                 If someone else here was matched to them, that Member is matched again or added on the same send.
               </p>
+              {member.matched_by === 'added' && (
+                <p className="field-hint">
+                  The Raid Hub added {member.viserio_name ?? member.name} to Viserio. If you pick someone else, that
+                  copy is removed from Viserio.
+                </p>
+              )}
             </div>
             <div className="dialog-actions">
               <button type="button" className="button" onClick={onClose} disabled={match.isPending}>
