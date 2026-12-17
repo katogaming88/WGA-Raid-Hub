@@ -3,7 +3,8 @@
 // step ran and not only the step under test. A fake that omits a method
 // turns a throw into silent truncation; the log is what catches that.
 import type { Deps, Env, SaleDb, SaleRow } from '../../../supabase/functions/boe-sold-webhook/handler.ts';
-import { MANAGER_USER_ID, SOLD_WEBHOOK_URL, production } from './corpus.ts';
+import type { BoeChannel } from '../../../supabase/functions/_shared/boe-post.ts';
+import { BOT_TOKEN, MANAGER_USER_ID, SERVER_ID, SOLD_CHANNEL_ID, production } from './corpus.ts';
 import { recordingFetch } from './fetch.ts';
 
 export type FakeDbState = {
@@ -17,6 +18,8 @@ export type FakeDbState = {
   readFails?: string;
   finderId?: string | null;
   managerIds?: string[];
+  // undefined means the picked sold channel; null means the guild has it off.
+  channel?: BoeChannel | null;
 };
 
 export type DbCall = { method: keyof SaleDb; args: unknown[] };
@@ -49,20 +52,25 @@ export function fakeDb(state: FakeDbState = {}): FakeDb {
       record('resolveFinderDiscordId', authHeader, id);
       return Promise.resolve(state.finderId ?? null);
     },
-    managerDiscordIds() {
-      record('managerDiscordIds');
+    managerDiscordIds(guildId) {
+      record('managerDiscordIds', guildId);
       return Promise.resolve(state.managerIds ?? []);
+    },
+    soldChannel(guildId) {
+      record('soldChannel', guildId);
+      return Promise.resolve(
+        state.channel === undefined ? { serverId: SERVER_ID, channelId: SOLD_CHANNEL_ID } : state.channel
+      );
     }
   };
 }
 
-// The default env is production with the sold webhook set, so every case
-// written before #1081 means what it meant; a case about the stack passes
-// production(...) or local(...) from the corpus.
+// The default env is production with the bot's token; a case about the stack
+// passes production(...) or local(...) from the corpus.
 export function testDeps(opts: { db?: FakeDb; env?: Env; responses?: Response[] } = {}) {
   const { fetch, calls } = recordingFetch(opts.responses ?? []);
   const db: FakeDb = opts.db ?? fakeDb();
-  const env = opts.env ?? production({ BOE_SOLD_WEBHOOK_URL: SOLD_WEBHOOK_URL });
-  const deps: Deps = { fetch, env, db };
+  const env = opts.env ?? production({ DISCORD_BOT_TOKEN: BOT_TOKEN });
+  const deps: Deps = { fetch, env, db, sleep: () => Promise.resolve() };
   return { deps, calls, db };
 }

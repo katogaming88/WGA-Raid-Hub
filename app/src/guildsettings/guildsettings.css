@@ -44,6 +44,11 @@
   gap: 6px;
 }
 
+/* Under the row's buttons, so Save stays where it was (#1087). */
+.boe-channel-problem {
+  order: 1;
+}
+
 /* The Members directory (#1650, #2083): names in columns under each guild
    rank, one column on a phone. */
 .members-controls {

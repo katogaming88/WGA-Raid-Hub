@@ -1740,11 +1740,31 @@ const GUILD_OFFICERS_EDITING = {
 // team and an archived one.
 const GUILD_SETTINGS = {
   path: '/g/wga/settings/teams',
-  sentinel: 'main .guildsettings-row',
+  sentinel: 'main .set-row select',
   session: OFFICER,
   person: {
     discordId: 'discord-officer-1',
     person: { site_admin: false, guild_officer: true, boe_manager: false, teams: [] }
+  },
+  // Where the bot posts BoE finds and sales (#1087): one set, one the bot can't post in.
+  functionAnswers: {
+    'discord-settings': {
+      success: true,
+      posts: [
+        { kind: 'boe_found', server_id: '100000000000000001', channel_id: '500000000000000001' },
+        { kind: 'boe_sold', server_id: '100000000000000001', channel_id: '500000000000000002' }
+      ],
+      servers: [
+        {
+          id: '100000000000000001',
+          name: 'We Go Again',
+          channels: [
+            { id: '500000000000000001', name: 'boe-finds', category: 'Guild', missing: [] },
+            { id: '500000000000000002', name: 'boe-sales', category: 'Guild', missing: ['Send Messages'] }
+          ]
+        }
+      ]
+    }
   },
   teams: [
     { id: 1, name: 'Phoenix', slug: 'phoenix', archived_at: null, unlisted: false },

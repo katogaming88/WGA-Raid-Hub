@@ -12,6 +12,24 @@ answers to.
 
 ---
 
+## [3.391.0] - 2026-12-16
+
+### Backend
+
+- Each guild has its own Discord channels for BoE finds and sales, picked from the servers its teams already use (#1087). They were two secrets that only someone with the Supabase dashboard could change.
+- A BoE finder's name is only looked up in their own guild, so a sold post can't ping someone with the same name in another one (#1695).
+
+### Functions
+
+- BoE found and sold posts come from the WGA Raid Hub bot, with its name and picture instead of "BoE Sales", in the channels the guild picked (#1087). The text and the ping are the same, and a post whose channel is off, or in a Discord server none of the guild's teams uses any more, goes nowhere.
+- Every guild's sales can post, not only We Go Again's, and the sold post names only that guild's BoE managers (#1695).
+- `boe-sold-webhook` refuses the same bad ids `boe-webhook` does (#1087).
+- `discord-settings` lists a guild's channels for those posts and sends a test message (#1087).
+
+### Project
+
+- In the new app, Guild settings has a Finds and a Sales channel under BoE sales, each with a Send a test button (#1087).
+
 ## [3.390.1] - 2026-12-16
 
 ### Project

@@ -4,6 +4,7 @@
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Deps, SettingsDb } from './handler.ts';
 import type { FindTicketDb } from './find-ticket.ts';
+import type { GuildPostsDb, GuildSettings } from './guild-posts.ts';
 import { serversOf, type TeamServerRow } from './connect.ts';
 
 function supabaseDb(): SettingsDb {
@@ -169,6 +170,23 @@ function findTicketDb(): FindTicketDb {
   };
 }
 
+// A guild's BoE post channels (#1087), read as the caller, so the database
+// decides who may.
+function guildPostsDb(): GuildPostsDb {
+  return {
+    async settings(authHeader, guildId) {
+      const { data, error } = await createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+        global: { headers: { Authorization: authHeader } }
+      }).rpc('guild_discord_settings', { p_guild_id: guildId });
+      if (error) {
+        if (/Not authorized|Not signed in/.test(error.message)) return 'forbidden';
+        throw new Error(error.message);
+      }
+      return data as GuildSettings;
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   const clientId = Deno.env.get('DISCORD_APPLICATION_ID');
   const clientSecret = Deno.env.get('DISCORD_BOT_CLIENT_SECRET');
@@ -177,6 +195,7 @@ export function productionDeps(): Deps {
     db: supabaseDb(),
     botToken: Deno.env.get('DISCORD_BOT_TOKEN'),
     botApp: clientId && clientSecret ? { clientId, clientSecret } : undefined,
-    findTicket: findTicketDb()
+    findTicket: findTicketDb(),
+    guildPosts: guildPostsDb()
   };
 }

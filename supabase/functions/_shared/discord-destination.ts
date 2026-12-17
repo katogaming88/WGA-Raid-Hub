@@ -2,8 +2,8 @@
 // SUPABASE_URL, which the platform sets and nothing else can: the one
 // production host posts to the poster's live name, and anything else is a
 // local stack that posts to DISCORD_TEST_WEBHOOK_URL marked [local] with
-// nobody pinged. The three webhook posters resolve here, and so does
-// discord-bot-webhook's bot (#959): on production it posts as the bot, and a
+// nobody pinged. The contact form's webhook resolves here, and so does the bot
+// (#959, the BoE posts since #1087): on production it posts as the bot, and a
 // local stack never holds the bot token.
 
 export const PLATFORM_URL = 'SUPABASE_URL';
@@ -13,11 +13,8 @@ export const PRODUCTION_HOST = 'kxgjqnpwfklbgrxdgmmv.supabase.co';
 
 export const TEST_WEBHOOK = 'DISCORD_TEST_WEBHOOK_URL';
 
-// Each key's env chain on production, first set name wins; BOE-Found-Webhook
-// is the name the prod secret was created under.
+// Each key's env chain on production, first set name wins.
 export const DESTINATIONS = {
-  'boe-found': ['BOE_WEBHOOK_URL', 'BOE-Found-Webhook'],
-  'boe-sold': ['BOE_SOLD_WEBHOOK_URL', 'BOE_WEBHOOK_URL', 'BOE-Found-Webhook'],
   contact: ['CONTACT_WEBHOOK_URL']
 } as const;
 

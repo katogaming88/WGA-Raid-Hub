@@ -17,30 +17,18 @@ import {
 import {
   CONTACT_WEBHOOK_URL,
   FINDER_ID,
-  FOUND_WEBHOOK_URL,
-  LEGACY_WEBHOOK_URL,
   LOCAL_STACK_SUPABASE_URL,
   PRODUCTION_SUPABASE_URL,
-  SOLD_WEBHOOK_URL,
   TEST_WEBHOOK_URL,
   envOf,
   local,
   production
 } from '../_support/corpus.ts';
 
-const LIVE_NAMES = {
-  BOE_SOLD_WEBHOOK_URL: SOLD_WEBHOOK_URL,
-  BOE_WEBHOOK_URL: FOUND_WEBHOOK_URL,
-  'BOE-Found-Webhook': LEGACY_WEBHOOK_URL,
-  CONTACT_WEBHOOK_URL
-};
+const LIVE_NAMES = { CONTACT_WEBHOOK_URL };
 
-Deno.test('the registry names the three posters and their env chains, sold falling through to found', () => {
-  assertEquals(DESTINATIONS, {
-    'boe-found': ['BOE_WEBHOOK_URL', 'BOE-Found-Webhook'],
-    'boe-sold': ['BOE_SOLD_WEBHOOK_URL', 'BOE_WEBHOOK_URL', 'BOE-Found-Webhook'],
-    contact: ['CONTACT_WEBHOOK_URL']
-  });
+Deno.test('only the contact form still posts by webhook: the BoE posts go out as the bot (#1087)', () => {
+  assertEquals(DESTINATIONS, { contact: ['CONTACT_WEBHOOK_URL'] });
 });
 
 Deno.test('only the exact production host is production; scheme, case and port are ignored', () => {
@@ -71,44 +59,6 @@ Deno.test('any other host, an absent URL or an unparsable one is a local stack',
   assertEquals(isLocalStack(envOf({})), true);
 });
 
-Deno.test('on production the sold post takes the first set name in its chain', () => {
-  const rows: [Record<string, string>, string, string][] = [
-    [LIVE_NAMES, SOLD_WEBHOOK_URL, 'BOE_SOLD_WEBHOOK_URL'],
-    [
-      { BOE_WEBHOOK_URL: FOUND_WEBHOOK_URL, 'BOE-Found-Webhook': LEGACY_WEBHOOK_URL },
-      FOUND_WEBHOOK_URL,
-      'BOE_WEBHOOK_URL'
-    ],
-    [{ 'BOE-Found-Webhook': LEGACY_WEBHOOK_URL }, LEGACY_WEBHOOK_URL, 'BOE-Found-Webhook']
-  ];
-  for (const [values, url, via] of rows) {
-    assertEquals(resolveDestination(production(values), { destination: 'boe-sold' }), {
-      kind: 'post',
-      url,
-      source: 'production',
-      via
-    });
-  }
-});
-
-Deno.test('on production the found post reads the documented name, then the dashboard one', () => {
-  assertEquals(resolveDestination(production(LIVE_NAMES), { destination: 'boe-found' }), {
-    kind: 'post',
-    url: FOUND_WEBHOOK_URL,
-    source: 'production',
-    via: 'BOE_WEBHOOK_URL'
-  });
-  assertEquals(
-    resolveDestination(production({ 'BOE-Found-Webhook': LEGACY_WEBHOOK_URL }), { destination: 'boe-found' }),
-    {
-      kind: 'post',
-      url: LEGACY_WEBHOOK_URL,
-      source: 'production',
-      via: 'BOE-Found-Webhook'
-    }
-  );
-});
-
 Deno.test('on production the contact post reads its one name', () => {
   assertEquals(resolveDestination(production(LIVE_NAMES), { destination: 'contact' }), {
     kind: 'post',
@@ -119,14 +69,14 @@ Deno.test('on production the contact post reads its one name', () => {
 });
 
 Deno.test('on production with nothing set the post is skipped with no reason, as today', () => {
-  for (const destination of ['boe-found', 'boe-sold', 'contact'] as const) {
+  for (const destination of ['contact'] as const) {
     assertEquals(resolveDestination(production(), { destination }), { kind: 'skip' }, destination);
   }
 });
 
 Deno.test('on production the test webhook is never the destination, even when it is the only name set', () => {
   assertEquals(
-    resolveDestination(production({ DISCORD_TEST_WEBHOOK_URL: TEST_WEBHOOK_URL }), { destination: 'boe-found' }),
+    resolveDestination(production({ DISCORD_TEST_WEBHOOK_URL: TEST_WEBHOOK_URL }), { destination: 'contact' }),
     {
       kind: 'skip'
     }
@@ -135,7 +85,7 @@ Deno.test('on production the test webhook is never the destination, even when it
 
 Deno.test('on a local stack every post goes to the test webhook, whatever live names are set', () => {
   const env = local(LIVE_NAMES);
-  for (const destination of ['boe-found', 'boe-sold', 'contact'] as const) {
+  for (const destination of ['contact'] as const) {
     assertEquals(
       resolveDestination(env, { destination }),
       { kind: 'post', url: TEST_WEBHOOK_URL, source: 'local', via: 'DISCORD_TEST_WEBHOOK_URL' },
@@ -148,7 +98,7 @@ Deno.test('on a local stack with no test webhook the post is skipped naming the 
   // Built without the preset: a preset cannot unset a value, and a missing
   // test webhook is the whole case.
   const env = envOf({ SUPABASE_URL: LOCAL_STACK_SUPABASE_URL, ...LIVE_NAMES });
-  for (const destination of ['boe-found', 'boe-sold', 'contact'] as const) {
+  for (const destination of ['contact'] as const) {
     assertEquals(
       resolveDestination(env, { destination }),
       { kind: 'skip', reason: 'DISCORD_TEST_WEBHOOK_URL is not set on this local stack' },

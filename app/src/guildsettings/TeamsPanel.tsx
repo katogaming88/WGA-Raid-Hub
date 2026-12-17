@@ -1,6 +1,6 @@
 import { useId, useRef, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
-import { SettingsGroup } from '../settings/SettingRows';
+import { SettingsGroup, SettingsGroups } from '../settings/SettingRows';
 import '../settings/settings.css';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
@@ -8,6 +8,7 @@ import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { useAddress, useGuild, useGuildTeams, type GuildTeamRow } from '../data/address';
 import { errorMessage } from '../lib/errors';
+import { BoeChannels } from './BoeChannels';
 import { NewTeamDialog } from './NewTeamDialog';
 import { useChangeTeamOwner, useTeamMemberRanks } from '../settings/useRanks';
 import { OfficerRecordWarning } from '../roster/ArchivedRoster';
@@ -372,21 +373,25 @@ function BoeSalesSwitch() {
   const save = useSetGuildBoeSales(guild.id);
   const { announce } = useStatus();
   if (!read.isSuccess) return null;
+  const on = read.data.boe_sales !== false;
   return (
-    <SettingsGroup title="BoE sales">
-      <label className="guildsettings-switch set-note">
-        <input
-          type="checkbox"
-          checked={read.data.boe_sales !== false}
-          disabled={save.isPending}
-          onChange={(e) =>
-            save.mutate(e.target.checked, {
-              onError: (error) => announce('error', `Could not change BoE sales: ${errorMessage(error)}`)
-            })
-          }
-        />
-        The guild uses the BoE sales page
-      </label>
-    </SettingsGroup>
+    <SettingsGroups>
+      <SettingsGroup title="BoE sales">
+        <label className="guildsettings-switch set-note">
+          <input
+            type="checkbox"
+            checked={on}
+            disabled={save.isPending}
+            onChange={(e) =>
+              save.mutate(e.target.checked, {
+                onError: (error) => announce('error', `Could not change BoE sales: ${errorMessage(error)}`)
+              })
+            }
+          />
+          The guild uses the BoE sales page
+        </label>
+        {on && <BoeChannels guildId={guild.id} />}
+      </SettingsGroup>
+    </SettingsGroups>
   );
 }

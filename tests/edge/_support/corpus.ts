@@ -17,9 +17,10 @@ export const MANAGER_AUTH = 'Bearer manager-session';
 
 // Webhook URLs, one per env name a poster reads, and the test channel's,
 // where a local stack sends everything (#1081).
-export const SOLD_WEBHOOK_URL = 'https://discord.test/api/webhooks/sold';
-export const FOUND_WEBHOOK_URL = 'https://discord.test/api/webhooks/found';
-export const LEGACY_WEBHOOK_URL = 'https://discord.test/api/webhooks/legacy';
+// The sold channel We Go Again picked, and the server it is in (#1087).
+export const SERVER_ID = '600000000000000006';
+export const SOLD_CHANNEL_ID = '500000000000000005';
+export const BOT_TOKEN = 'bot-token';
 export const CONTACT_WEBHOOK_URL = 'https://discord.test/api/webhooks/contact';
 export const TEST_WEBHOOK_URL = 'https://discord.test/api/webhooks/test-channel';
 

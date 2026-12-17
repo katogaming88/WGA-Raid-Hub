@@ -18,8 +18,11 @@
 //   server it names. Answers serverId, for set_team_discord_server().
 // POST { teamId, action: 'test', channelId, kind } posts a short test message
 //   in a channel of the team's saved server, pinging nobody.
+// POST { guildId, action: 'guild_load' | 'guild_test', ... } is a guild's BoE
+//   post channels (#1087), guild-posts.ts's, for Guild settings with its own
+//   gate.
 //
-// All but find_ticket are for whoever team_discord_settings() lets read the team's settings
+// The team's, all but find_ticket, are for whoever team_discord_settings() lets read the team's settings
 // (Change Discord settings on the team's grid, or a site admin): it is called
 // with the caller's own token, so the database decides. The bot token never
 // leaves this function.
@@ -39,6 +42,7 @@ import {
 } from './discord.ts';
 import { API, type BotApp, connectServer, DiscordDown } from './connect.ts';
 import { type FindTicketDb, findTicket } from './find-ticket.ts';
+import { type GuildPostsDb, guildPosts } from './guild-posts.ts';
 import { VERSION } from './version.ts';
 
 export { API };
@@ -64,6 +68,8 @@ export type Deps = {
   botApp?: BotApp;
   // Find my ticket's channel (#1542), asked for on Recruiting settings.
   findTicket?: FindTicketDb;
+  // A guild's BoE post channels (#1087).
+  guildPosts?: GuildPostsDb;
 };
 
 export const NOT_SET_UP = 'The Discord bot is not set up on this site yet.';
@@ -160,6 +166,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   let body: {
     teamId?: unknown;
+    guildId?: unknown;
     action?: unknown;
     channelId?: unknown;
     kind?: unknown;
@@ -170,6 +177,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     body = await req.json();
   } catch {
     return refuse('Bad request', 400);
+  }
+  if (body?.action === 'guild_load' || body?.action === 'guild_test') {
+    if (!(await deps.db.getUser(authHeader))) return refuse('Not signed in', 401);
+    if (!deps.botToken || !deps.guildPosts) return refuse(NOT_SET_UP, 500);
+    try {
+      const answer = await guildPosts(deps.guildPosts, call(deps.fetch, deps.botToken), authHeader, body);
+      return jsonResponse(answer.body, answer.status);
+    } catch (e) {
+      if (e instanceof DiscordDown) return refuse(DISCORD_DOWN, 502);
+      throw e;
+    }
   }
   const teamId = body?.teamId;
   if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return refuse('Missing team', 400);
