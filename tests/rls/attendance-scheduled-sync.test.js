@@ -226,9 +226,9 @@ describe('alt runs and attendance', () => {
     );
   const mark = (asUser, code, kind) => asUser(OFFICER_T1, 'select public.set_report_kind(1, $1, $2)', [code, kind]);
   const excluded = async (q) =>
-    (
-      await q('select status, report_excluded as x from public.attendance where team_id = 1 order by id')
-    ).rows.map((r) => [r.status, r.x]);
+    (await q('select status, report_excluded as x from public.attendance where team_id = 1 order by id')).rows.map(
+      (r) => [r.status, r.x]
+    );
   const toggle = (q, value) =>
     q('update public.attendance set report_excluded = $1 where team_id = 1 and raid_date = $2', [value, DATE]);
 
