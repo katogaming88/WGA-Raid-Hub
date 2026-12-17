@@ -167,7 +167,7 @@
         },
         {
           "name": "attendance_alt_exclusion",
-          "def": "CREATE TRIGGER attendance_alt_exclusion BEFORE INSERT OR UPDATE OF report_excluded ON public.attendance FOR EACH ROW EXECUTE FUNCTION attendance_alt_exclusion()"
+          "def": "CREATE TRIGGER attendance_alt_exclusion BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION attendance_alt_exclusion()"
         }
       ]
     },
@@ -10216,7 +10216,7 @@
         },
         {
           "name": "alt_report_attendance",
-          "def": "CREATE TRIGGER alt_report_attendance AFTER UPDATE OF kind_override ON public.team_raid_reports FOR EACH ROW WHEN ((old.effective_kind IS DISTINCT FROM new.effective_kind)) EXECUTE FUNCTION alt_report_attendance()"
+          "def": "CREATE TRIGGER alt_report_attendance AFTER INSERT OR UPDATE ON public.team_raid_reports FOR EACH ROW EXECUTE FUNCTION alt_report_attendance()"
         }
       ]
     },

@@ -18,6 +18,10 @@ answers to.
 
 - Marking a report as an alt run also excludes its night from attendance, unless another report that night is the team's raid; marking it back brings the night back (#2169). Statuses are kept, and a night excluded by hand stays excluded. Nights already marked as alt runs are excluded too.
 
+### Functions
+
+- The attendance refresh leaves excluding a night to the database, so it can't put back an exclusion an officer just cleared (#2169).
+
 ### Project
 
 - Manage attendance updates its Needs a look count and says what an alt run does to attendance (#2169).

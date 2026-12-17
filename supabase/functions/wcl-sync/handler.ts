@@ -963,7 +963,7 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
   const existingStatusRows = await readAllRows((from, to) =>
     supabase
       .from('attendance')
-      .select('id, player_id, raid_date, source, report_excluded')
+      .select('id, player_id, raid_date, source')
       .eq('team_id', teamId)
       .order('id')
       .range(from, to)
@@ -971,15 +971,6 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
   const officerLocked = new Set(
     existingStatusRows.filter((r: any) => r.source === 'Officer').map((r: any) => `${r.raid_date}|${r.player_id}`)
   );
-  // toggleReportExcluded marks a whole raid_date excluded team-wide, but a
-  // later sync run (e.g. a player added to the roster after the toggle, or
-  // any re-sync of that date) used to hardcode report_excluded: false on
-  // every row it upserted, silently un-excluding the night for just that
-  // row -- one straggler row with report_excluded: false was enough to make
-  // _teamRaidNightsByMonth() (js/common.js) still count the whole night.
-  // Any existing row with the flag set means an officer excluded this date,
-  // so new rows for that date must preserve it rather than default to false.
-  const excludedDates = new Set(existingStatusRows.filter((r: any) => r.report_excluded).map((r: any) => r.raid_date));
 
   // #1846: RSVPs made before each night's start, for the nights this run
   // reads (a report already saved is never read again), and what the team
@@ -1175,8 +1166,8 @@ async function refreshAttendance(token: Wcl, guildId: number, teamId: number, su
         player_id: player.playerId,
         raid_date: date,
         report_id: report.code,
-        report_title: report.title,
-        report_excluded: excludedDates.has(date)
+        // No report_excluded: the database gives a new row its night's (#2169).
+        report_title: report.title
       };
 
       const key = `${player.playerId}|${date}`;

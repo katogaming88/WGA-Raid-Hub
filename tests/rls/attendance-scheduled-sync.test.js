@@ -230,7 +230,10 @@ describe('alt runs and attendance', () => {
       (r) => [r.status, r.x]
     );
   const toggle = (q, value) =>
-    q('update public.attendance set report_excluded = $1 where team_id = 1 and raid_date = $2', [value, DATE]);
+    q(
+      'update public.attendance set report_excluded = $1, excluded_for_alt = false where team_id = 1 and raid_date = $2',
+      [value, DATE]
+    );
 
   it('excludes the night, brings it back, and leaves statuses and hand exclusions alone', async () => {
     await withTxn(async ({ q, asUser }) => {
@@ -279,6 +282,20 @@ describe('alt runs and attendance', () => {
       await mark(asUser, 'one', 'alt');
       expect(await excluded(q)).toEqual([['Present', false]]);
       await mark(asUser, 'two', 'alt');
+      expect(await excluded(q)).toEqual([['Present', true]]);
+      // A team raid report that syncs in later brings the night back.
+      await report(q, 'three');
+      expect(await excluded(q)).toEqual([['Present', false]]);
+    });
+  });
+
+  it('excludes the first rows saved for a night already all alt runs', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await fresh(q);
+      const a = await seedPlayer(q, { teamId: 1 });
+      await report(q, 'one');
+      await mark(asUser, 'one', 'alt');
+      await att(q, a, DATE, 'Present');
       expect(await excluded(q)).toEqual([['Present', true]]);
     });
   });

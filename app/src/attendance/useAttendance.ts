@@ -253,7 +253,9 @@ export function useToggleReportExcluded(teamId: number) {
     async (client, { raidDate, excluded }) => {
       const result = await client
         .from('attendance')
-        .update({ report_excluded: excluded })
+        // A hand decision, so no longer the alt mark's to undo (#2169), even when
+        // the night was excluded by it since this page loaded.
+        .update({ report_excluded: excluded, excluded_for_alt: false })
         .eq('team_id', teamId)
         .eq('raid_date', raidDate);
       if (result.error) return result;

@@ -5063,8 +5063,10 @@ Shipped: `20261217162345_alt_run_excludes_night.sql`.
 
 - **The night is excluded, not deleted.** It uses `report_excluded`, so statuses an officer set stay and Needs a look and scores already skip it.
 - **`attendance.excluded_for_alt`** records that the alt mark did it. Only those nights come back when the report is the team's raid again; any change to `report_excluded` by hand clears it.
-- **Triggers, not a new `set_report_kind()`.** The one write to `kind_override` is the event. A second trigger excludes rows added to such a night later.
-- **A night with another report that is the team's raid stays counted.** A second report that arrives by sync after the night was excluded does not bring it back by itself; an officer presses Include.
+- **Triggers, not a new `set_report_kind()`.** A change of a report's `effective_kind` is the event, from the button or from the sync.
+- **The database gives a new row its night's exclusion**, not `wcl-sync`: the sync's upsert carried a flag read before an officer's last change and could put an exclusion back.
+- **A night with a report that is the team's raid stays counted**, including one that syncs in after the night was excluded.
+- **Not handled:** a score already committed for a player whose only night is excluded stays, as with Exclude Report before this; and a team with Attendance switched off keeps its rows as they are.
 - **Nights already marked as alt runs** are excluded by the migration.
 
 [Full discussion -> #2169](https://github.com/katogaming88/WGA-Raid-Hub/issues/2169).
