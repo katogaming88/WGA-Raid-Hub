@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |   148 h 3 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  148 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **327 h 22 m** |             |
+| **All revamp work**                |  **328 h 2 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 23 h 20 m | ~24 h |
+| What going live changes | Phase 2 | 24 h 0 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h | ~1 h 40 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
@@ -1232,7 +1232,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:15-2:25 PM | #2177 (Kat): tier pieces carry a Tier tag on wishlists and the loot priority list, tests, pictures on Season 2 and Season 3 data, stamp 3.390.1, changelog, this row | Phase 3: After the new site goes live / Revamp 3 extras (#2177) | 10 m | build | 60,000 | Tokens estimated; review and merge in the 3:17 PM row |
 | 2:33-2:58 PM | PR #2178 (#1613): CodeRabbit answered, the fresh-agent migration review, its two notes fixed, merge, cleanup | Phase 2: Before the new site goes live / Going live (#1613) | 25 m | ~20 m build, ~5 m Kat | 187,900 | Tokens include the reviewing agent's 164,600 |
 | 3:17-3:40 PM | PR #2179 (#2177): the browser tests' item names fixed for the new tag, Kat's merge, cleanup, #1487 | Phase 3: After the new site goes live / Revamp 3 extras (#2177) | 10 m | build | 18,800 | The wait for CI not counted |
-| 3:41-4:35 PM | #1087, with #1695: each guild's BoE channels picked on Guild settings, two mockups (Kat picked the dropdowns on the page, the bot as the author, and Off meaning off), migration, both posters moved to the bot, the settings function, tests, both posts tried on the local stack, docs, stamp 3.391.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1087) | 55 m | ~50 m build, ~5 m Kat | 385,000 | The issue was backend only; the picker was added (Kat). Review and merge not yet counted |
+| 3:41-4:35 PM | #1087, with #1695: each guild's BoE channels picked on Guild settings, two mockups (Kat picked the dropdowns on the page, the bot as the author, and Off meaning off), migration, both posters moved to the bot, the settings function, tests, both posts tried on the local stack, docs, stamp 3.391.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#1087) | 55 m | ~50 m build, ~5 m Kat | 385,000 | The issue was backend only; the picker was added (Kat). Review and merge in the 8:11 PM row |
+| 8:11-9:25 PM | PR #2180 (#1087, #1695): CodeRabbit answered (posts stop once no team uses that Discord server), the fresh-agent migration review, Kat's merge, cleanup, #1487, #2181 filed | Phase 2: Before the new site goes live / What going live changes (#1087) | 25 m | ~20 m build, ~5 m Kat | 360,500 | The break from 8:38 to 9:21 PM not counted; tokens include the reviewing agent's 187,800 |
+| 9:25-9:40 PM | #2048: Team home's raiders and items move into its header, Raid progression and Calendar start level, and a Next raid night block goes under the Calendar; tests, pictures on the production backup, stamp 3.392.0, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2048) | 15 m | build | 170,000 | Tokens estimated; review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

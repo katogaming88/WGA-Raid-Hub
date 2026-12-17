@@ -97,8 +97,8 @@ describe('joining an open roster', () => {
   it('shows no loot count, loot feed or raid progression on the team Home', async () => {
     renderApp('/g/wga/t/forever', handlers());
     await screen.findByRole('region', { name: 'Join We Go Forever' });
-    await screen.findByText('Raiders');
-    expect(screen.queryByText('Items this season')).not.toBeInTheDocument();
+    await screen.findByText(/^\d+ raiders?$/);
+    expect(screen.queryByText(/items? this season/)).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Recent loot' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Raid progression' })).not.toBeInTheDocument();
   });

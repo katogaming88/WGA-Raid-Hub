@@ -12,6 +12,19 @@ answers to.
 
 ---
 
+## [3.392.0] - 2026-12-16
+
+### Frontend
+
+- Team home shows the raider and item counts in its header, beside the season, so Raid progression and Calendar start at the top of the page (#2048).
+- Team home has a Next raid night block under the Calendar: the date, time, difficulty and how many are available (#2048).
+
+### Project
+
+- `docs/revamp-time-log.md` has the review of #2180 and this change (#2048).
+
+---
+
 ## [3.391.0] - 2026-12-16
 
 ### Backend

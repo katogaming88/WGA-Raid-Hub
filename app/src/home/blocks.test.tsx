@@ -3,7 +3,8 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { asMember, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
-import { calendarMonth, raidNights, type RsvpRow } from '../calendar/nights';
+import { longDay } from '../calendar/calendar';
+import { calendarMonth, isoDate, raidNights, type RsvpRow } from '../calendar/nights';
 import { killDate, raidCards, type ProgressRow } from './progression';
 import { liveStreams, liveText, type StreamerRow } from '../streams/streams';
 
@@ -237,6 +238,67 @@ describe('the Home page’s progression and calendar', () => {
     expect(await card.findByRole('alert')).toHaveTextContent('Couldn’t load the raid calendar.');
     expect(await screen.findByRole('region', { name: 'Recent loot' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Raid progression' })).toBeInTheDocument();
+  });
+});
+
+describe('the next raid night (#2048)', () => {
+  const now = new Date();
+  const day = (n: number) => isoDate(new Date(now.getFullYear(), now.getMonth(), now.getDate() + n));
+  const nightly = [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+    weekday,
+    start_time: '20:00:00',
+    duration_minutes: 180,
+    is_optional: false,
+    difficulty: 'heroic'
+  }));
+  const open = (options: { schedule?: unknown[]; changes?: unknown[]; otherTeam?: boolean } = {}) => {
+    const base = handlers();
+    const given: FakeHandlers = {
+      ...base,
+      rpc: (name, args) =>
+        name === 'team_rsvp_answers'
+          ? { data: [{ player_id: 2, raid_date: day(1), status: 'Absent', updated_at: '2026-01-01T00:00:00Z' }] }
+          : base.rpc!(name, args),
+      from: (read) => {
+        if (read.table === 'raid_schedule') return { data: options.schedule ?? nightly };
+        if (read.table === 'raid_schedule_exceptions') return { data: options.changes ?? [] };
+        return base.from!(read);
+      }
+    };
+    return renderApp('/g/wga/t/phoenix', options.otherTeam ? asMember(given, 2) : given);
+  };
+  const offTonight = [{ raid_date: day(0), exception_type: 'cancelled', is_optional: false }];
+
+  it('skips a cancelled night, and shows the next one with who is available', async () => {
+    open({ changes: offTonight });
+    const card = await region('Next raid night');
+    expect(await card.findByRole('link', { name: longDay(day(1)) })).toHaveAttribute(
+      'href',
+      `/g/wga/t/phoenix/calendar?date=${day(1)}`
+    );
+    expect(card.getByText('8:00 PM to 11:00 PM Eastern')).toBeInTheDocument();
+    expect(card.getByText('Heroic')).toBeInTheDocument();
+    expect(await card.findByText('1 available · 1 out')).toBeInTheDocument();
+  });
+
+  it('counts tonight, and says it is today', async () => {
+    open();
+    const card = await region('Next raid night');
+    expect(await card.findByRole('link', { name: longDay(day(0)) })).toBeInTheDocument();
+    expect(card.getByText(/\(today\)/)).toBeInTheDocument();
+  });
+
+  it('shows the night without a count to a raider on another team', async () => {
+    open({ otherTeam: true });
+    const card = await region('Next raid night');
+    expect(await card.findByText('8:00 PM to 11:00 PM Eastern')).toBeInTheDocument();
+    expect(card.queryByText(/available/)).not.toBeInTheDocument();
+  });
+
+  it('says so when no raid night is scheduled', async () => {
+    open({ schedule: [] });
+    const card = await region('Next raid night');
+    expect(await card.findByText('No raid nights in the next two weeks.')).toBeInTheDocument();
   });
 });
 

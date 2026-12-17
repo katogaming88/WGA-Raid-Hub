@@ -39,11 +39,11 @@ const STATE = asMember({
 
 // The shapes tests/behavior/home.js describes, read from the new markup.
 const readStats = (page) =>
-  page.locator('.home-stat').evaluateAll((els) =>
-    els.map((el) => ({
-      label: el.querySelector('dt').textContent.trim(),
-      value: Number(el.querySelector('dd').textContent.trim())
-    }))
+  page.locator('.home-facts span').evaluateAll((els) =>
+    els
+      .map((el) => /^(\d+) (.+)$/.exec(el.textContent))
+      .filter(Boolean)
+      .map(([, value, label]) => ({ label, value: Number(value) }))
   );
 
 const readFeed = (page) =>

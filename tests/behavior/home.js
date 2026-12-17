@@ -67,13 +67,14 @@ export const SCENARIO = {
   loot: [...THIS_SEASON, LAST_SEASON_AWARD]
 };
 
-// The two numbers the stats row shows. The new page renames the second one:
+// The two numbers the stats row shows. The new page has them in its header
+// (#2048), and renames the second one:
 // "tier" now means class tier-set gear, and raid content is a "season", so the
 // label follows the words the rest of the app uses. An intentional difference,
 // recorded here rather than left for someone to notice (#1102 step 3).
 export const STATS = { raiders: 6, items: 11 };
 export const CURRENT_STAT_LABELS = ['Raiders', 'Items This Tier'];
-export const NEW_STAT_LABELS = ['Raiders', 'Items this season'];
+export const NEW_STAT_LABELS = ['raiders', 'items this season'];
 
 export const expectedStats = (labels) => [
   { label: labels[0], value: STATS.raiders },

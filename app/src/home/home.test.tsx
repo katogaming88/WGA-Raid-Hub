@@ -151,20 +151,19 @@ const handlers = (loot: FeedLootRow[]): FakeHandlers => {
   });
 };
 
-const statValue = (label: string) => screen.getByText(label).parentElement!.querySelector('dd')!.textContent;
 const searchBox = () => screen.getByRole('searchbox', { name: 'Search item name' });
 // The loot card, once the page's reads have landed. Scoped, because the shell
 // keeps a status region of its own.
 const lootCard = async () => within(await screen.findByRole('region', { name: 'Recent loot' }));
 
 describe('the Home page', () => {
-  it('names the team and its season, and shows both numbers', async () => {
+  it('names the team, with its season and both numbers on one line', async () => {
     renderApp('/g/wga/t/phoenix', asMember(handlers(AWARDS)));
     await lootCard();
     expect(screen.getByRole('heading', { level: 1, name: 'Phoenix' })).toBeInTheDocument();
-    expect(screen.getByText('Midnight Season 3')).toBeInTheDocument();
-    expect(statValue('Raiders')).toBe('2');
-    expect(statValue('Items this season')).toBe('3');
+    expect(screen.getByText('Midnight Season 3').parentElement).toHaveTextContent(
+      /^Midnight Season 3 · 2 raiders · 3 items this season$/
+    );
   });
 
   it('reads the season’s loot for this team only', async () => {

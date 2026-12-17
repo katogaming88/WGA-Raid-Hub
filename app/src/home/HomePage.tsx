@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { ItemLink } from '../components/ItemLink';
 import { DataState } from '../components/DataState';
@@ -11,7 +11,10 @@ import type { PlayerRow } from '../roster/roster';
 import type { SeasonWindow } from '../profile/profile';
 import { lootFeed, mainSpecCount, raiderCount, searchFeed, type FeedRow } from './home';
 import { killDate, pullsText, raidCards, type DifficultyLine, type RaidCard } from './progression';
-import { calendarMonth, raidNights, WEEKDAYS, type CalendarMonth } from '../calendar/nights';
+import { comingOf, longDay, monthCounts, nightHeading, nightsBetween, timeRange } from '../calendar/calendar';
+import { calendarMonth, isoDate, raidNights, WEEKDAYS, type CalendarMonth } from '../calendar/nights';
+import { useAnswers, useSchedule, useScheduleChanges } from '../calendar/useCalendar';
+import { useViewer } from '../calendar/useViewer';
 import { calendarDay, isoDateShort } from '../lib/dates';
 import { useCalendarMonth, useRaidProgression, useSeasonLoot } from './useHome';
 import { useTeamFeatures } from '../settings/features';
@@ -21,8 +24,8 @@ import './home.css';
 import { SignupButton } from '../signup/SignupButton';
 import { OpenRosterJoin } from '../join/OpenRosterJoin';
 
-// The team's Home page (#1102): the stats row, raid progression, this month's
-// calendar and the recent loot feed, checked against the current site's
+// The team's Home page (#1102): raiders and items in the header, raid progression, this month's
+// calendar, the next raid night and the recent loot feed, checked against the current site's
 // landing view in tests/browser-app/home.test.js. The live stream widget sits
 // in the shell, on every team page.
 export function HomePage() {
@@ -31,54 +34,71 @@ export function HomePage() {
   const players = useRosterPlayers(team.id);
   const loot = useSeasonLoot(team.id, season.data ?? null);
   const page = bothQueries(bothQueries(season, players), loot);
+  const lootOn = useTeamFeatures(team.id).data?.loot ?? true;
+  // The season, then how many raiders and items it has (#2048).
+  const facts: string[] = [];
+  if (season.data?.name) facts.push(season.data.name);
+  if (page.isSuccess) {
+    const [[seasonWindow, roster], awards] = page.data;
+    facts.push(counted(raiderCount(roster), 'raider'));
+    if (lootOn) facts.push(`${counted(mainSpecCount(lootFeed(awards, seasonWindow)), 'item')} this season`);
+  }
 
   return (
     <section className="page home-page" aria-labelledby="page-title">
       <div className="page-header">
         <h1 id="page-title">{team.name}</h1>
-        {season.isSuccess && season.data.name && <p className="text-muted page-subtitle">{season.data.name}</p>}
+        {facts.length > 0 && (
+          <p className="text-muted page-subtitle home-facts">
+            {facts.map((fact, i) => (
+              <Fragment key={fact}>
+                {i > 0 && ' · '}
+                <span>{fact}</span>
+              </Fragment>
+            ))}
+          </p>
+        )}
         <SignupButton />
       </div>
       <OpenRosterJoin />
 
       <DataState query={page} label="the team’s season">
         {([[seasonWindow, roster], awards]) => (
-          <Home season={seasonWindow} roster={roster} feed={lootFeed(awards, seasonWindow)} />
+          <Home season={seasonWindow} roster={roster} feed={lootFeed(awards, seasonWindow)} lootOn={lootOn} />
         )}
       </DataState>
     </section>
   );
 }
 
+const counted = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
 // A team with Loot switched off (#2021) shows no loot count or feed, and a WoW:
 // Forever team no raid progression, which reads retail's raids.
-function Home({ season, roster, feed }: { season: SeasonWindow; roster: PlayerRow[]; feed: FeedRow[] }) {
+function Home({
+  season,
+  roster,
+  feed,
+  lootOn
+}: {
+  season: SeasonWindow;
+  roster: PlayerRow[];
+  feed: FeedRow[];
+  lootOn: boolean;
+}) {
   const team = useTeam();
-  const loot = useTeamFeatures(team.id).data?.loot ?? true;
   return (
-    <>
-      <dl className="home-stats">
-        <Stat label="Raiders" value={raiderCount(roster)} />
-        {loot && <Stat label="Items this season" value={mainSpecCount(feed)} />}
-      </dl>
-      <div className="home-grid">
-        {team.game === 'retail' && <Progression />}
+    <div className="home-grid">
+      {team.game === 'retail' && <Progression />}
+      <div className="home-side">
         <Calendar roster={roster} />
-        {loot && (
-          <div className="home-loot">
-            <RecentLoot season={season} feed={feed} />
-          </div>
-        )}
+        <NextRaidNight roster={roster} />
       </div>
-    </>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="home-stat">
-      <dt>{label}</dt>
-      <dd className="num">{value}</dd>
+      {lootOn && (
+        <div className="home-loot">
+          <RecentLoot season={season} feed={feed} />
+        </div>
+      )}
     </div>
   );
 }
@@ -309,6 +329,62 @@ function MonthGrid({ month, dayHref }: { month: CalendarMonth; dayHref: (date: s
         ))}
       </ul>
     </div>
+  );
+}
+
+// Next raid night (#2048): the first night from today, counting today, within
+// two weeks, as Guild home says it. How many are available reads as it does on
+// the Calendar page, for whoever may see the team's answers there.
+
+function NextRaidNight({ roster }: { roster: PlayerRow[] }) {
+  const { guild } = useAddress();
+  const team = useTeam();
+  const [today] = useState(() => new Date());
+  const from = isoDate(today);
+  const to = isoDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 14));
+  const viewer = useViewer(roster);
+  const schedule = useSchedule(team.id);
+  const changes = useScheduleChanges(team.id, from, to);
+  const answers = useAnswers(team.id, from, to, viewer.access, viewer.ready);
+
+  return (
+    <SettingsGroup title="Next raid night">
+      <DataState query={bothQueries(bothQueries(schedule, changes), answers)} label="the next raid night">
+        {([[weekly, { changes: dayChanges, titles }], rows]) => {
+          const night = nightsBetween(weekly.rules, dayChanges, from, to, weekly.teamDefault, titles).nights[0];
+          if (!night) return <p className="next-night text-muted">No raid nights in the next two weeks.</p>;
+          const { title, titleClass, word, level } = nightHeading(night);
+          const counts = viewer.access.kind === 'none' ? null : monthCounts(roster, night, rows);
+          return (
+            <div className="next-night">
+              <p>
+                <Link to={`/g/${guild.key}/t/${team.key}/calendar?date=${night.date}`}>{longDay(night.date)}</Link>
+                {night.date === from && ' (today)'} · <span>{timeRange(night)}</span>
+              </p>
+              <p>
+                <span className={titleClass || undefined}>{title}</span>
+                {word && ` · ${word}`}
+                {level && (
+                  <>
+                    {' · '}
+                    <span className={level.className}>{level.label}</span>
+                  </>
+                )}
+                {counts && (
+                  <>
+                    {' · '}
+                    <span className="text-muted num">
+                      {comingOf(counts.in, night).text} available
+                      {counts.out ? ` · ${counts.out} out` : ''}
+                    </span>
+                  </>
+                )}
+              </p>
+            </div>
+          );
+        }}
+      </DataState>
+    </SettingsGroup>
   );
 }
 
