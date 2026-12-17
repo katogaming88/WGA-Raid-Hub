@@ -214,3 +214,89 @@ describe('an officer row stays an officer row', () => {
     });
   });
 });
+
+// #2169: a night whose reports are all alt runs is left out of attendance.
+describe('alt runs and attendance', () => {
+  const DATE = '2026-09-01';
+  const report = (q, code) =>
+    q(
+      `insert into public.team_raid_reports (team_id, report_code, title, started_at, raid_date, boss_pulls, boss_kills, kind)
+       values (1, $1, 'Raid', $2::date, $2::date, 1, 0, 'main')`,
+      [code, DATE]
+    );
+  const mark = (asUser, code, kind) => asUser(OFFICER_T1, 'select public.set_report_kind(1, $1, $2)', [code, kind]);
+  const excluded = async (q) =>
+    (await q('select status, report_excluded as x from public.attendance where team_id = 1 order by id')).rows.map(
+      (r) => [r.status, r.x]
+    );
+  const toggle = (q, value) =>
+    q(
+      'update public.attendance set report_excluded = $1, excluded_for_alt = false where team_id = 1 and raid_date = $2',
+      [value, DATE]
+    );
+
+  it('excludes the night, brings it back, and leaves statuses and hand exclusions alone', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await fresh(q);
+      const a = await seedPlayer(q, { teamId: 1 });
+      const b = await seedPlayer(q, { teamId: 1 });
+      await report(q, 'one');
+      await att(q, a, DATE, 'Present');
+
+      await mark(asUser, 'one', 'alt');
+      await att(q, b, DATE, 'Excused');
+      expect(await excluded(q)).toEqual([
+        ['Present', true],
+        ['Excused', true]
+      ]);
+
+      await mark(asUser, 'one', null);
+      expect(await excluded(q)).toEqual([
+        ['Present', false],
+        ['Excused', false]
+      ]);
+
+      // Excluded by hand: stays excluded through both directions.
+      await toggle(q, true);
+      await mark(asUser, 'one', 'alt');
+      await mark(asUser, 'one', 'main');
+      expect((await excluded(q)).map(([, x]) => x)).toEqual([true, true]);
+
+      // Included by hand, then excluded by hand: the alt mark no longer owns it.
+      await toggle(q, false);
+      await mark(asUser, 'one', 'alt');
+      await toggle(q, false);
+      await toggle(q, true);
+      await mark(asUser, 'one', 'main');
+      expect((await excluded(q)).map(([, x]) => x)).toEqual([true, true]);
+    });
+  });
+
+  it('keeps a night that still has a team raid report', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await fresh(q);
+      const a = await seedPlayer(q, { teamId: 1 });
+      await report(q, 'one');
+      await report(q, 'two');
+      await att(q, a, DATE, 'Present');
+      await mark(asUser, 'one', 'alt');
+      expect(await excluded(q)).toEqual([['Present', false]]);
+      await mark(asUser, 'two', 'alt');
+      expect(await excluded(q)).toEqual([['Present', true]]);
+      // A team raid report that syncs in later brings the night back.
+      await report(q, 'three');
+      expect(await excluded(q)).toEqual([['Present', false]]);
+    });
+  });
+
+  it('excludes the first rows saved for a night already all alt runs', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await fresh(q);
+      const a = await seedPlayer(q, { teamId: 1 });
+      await report(q, 'one');
+      await mark(asUser, 'one', 'alt');
+      await att(q, a, DATE, 'Present');
+      expect(await excluded(q)).toEqual([['Present', true]]);
+    });
+  });
+});

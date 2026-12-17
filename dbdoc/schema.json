@@ -53,6 +53,13 @@
           "name": "report_title",
           "type": "text",
           "nullable": true
+        },
+        {
+          "name": "excluded_for_alt",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "True where report_excluded was set because the night's reports became alt runs (#2169); cleared by any other change to report_excluded."
         }
       ],
       "indexes": [
@@ -157,6 +164,10 @@
         {
           "name": "attendance_skip_when_off",
           "def": "CREATE TRIGGER attendance_skip_when_off BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION skip_attendance_when_off()"
+        },
+        {
+          "name": "attendance_alt_exclusion",
+          "def": "CREATE TRIGGER attendance_alt_exclusion BEFORE INSERT OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION attendance_alt_exclusion()"
         }
       ]
     },
@@ -10202,6 +10213,10 @@
         {
           "name": "trg_team_raid_reports_updated_at",
           "def": "CREATE TRIGGER trg_team_raid_reports_updated_at BEFORE UPDATE ON public.team_raid_reports FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+          "name": "alt_report_attendance",
+          "def": "CREATE TRIGGER alt_report_attendance AFTER INSERT OR UPDATE ON public.team_raid_reports FOR EACH ROW EXECUTE FUNCTION alt_report_attendance()"
         }
       ]
     },
@@ -23876,6 +23891,18 @@
       "name": "public.guild_discord_post_channel",
       "return_type": "record",
       "arguments": "p_guild_id integer, p_kind text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.attendance_alt_exclusion",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.alt_report_attendance",
+      "return_type": "trigger",
+      "arguments": "",
       "type": "FUNCTION"
     }
   ],

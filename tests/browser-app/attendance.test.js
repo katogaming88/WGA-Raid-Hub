@@ -256,7 +256,7 @@ describe('Attendance Manage (new app): excluding a report', () => {
       const calls = recordRestCalls(opened.page, 'attendance', 'PATCH');
       await opened.page.getByRole('button', { name: 'Exclude Report' }).click();
       await expect.poll(() => calls.length).toBe(1);
-      expect(calls[0]).toEqual({ report_excluded: true });
+      expect(calls[0]).toEqual({ report_excluded: true, excluded_for_alt: false });
       expect(opened.unexpected).toEqual([]);
       expect(opened.pageErrors).toEqual([]);
     } finally {

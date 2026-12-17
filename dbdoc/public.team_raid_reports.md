@@ -48,6 +48,7 @@ Every Warcraft Logs report the progression sync reads for a team (#1469), one ro
 | Name | Definition |
 | ---- | ---------- |
 | trg_team_raid_reports_updated_at | CREATE TRIGGER trg_team_raid_reports_updated_at BEFORE UPDATE ON public.team_raid_reports FOR EACH ROW EXECUTE FUNCTION set_updated_at() |
+| alt_report_attendance | CREATE TRIGGER alt_report_attendance AFTER INSERT OR UPDATE ON public.team_raid_reports FOR EACH ROW EXECUTE FUNCTION alt_report_attendance() |
 
 ## Relations
 

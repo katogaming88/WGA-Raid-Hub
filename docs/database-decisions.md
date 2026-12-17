@@ -5054,3 +5054,19 @@ Shipped: `20261215215349_staff_ranks_and_invites.sql`.
 - **Linking Discord no longer fails on a grant.** `link_auth_user_to_member()` moves the Battle.net person's grants, guild ranks and reviews to the person it keeps before deleting the other, and the Owner rank goes with them. Memberships need no move: their person always follows the Discord id. The Battle.net person is locked first, so an invite accepted at the same moment either lands before the move or fails on the person being gone. A guild Owner's rank moves before their officer grant, so the Owner guard on that grant lets it pass. If both persons hold Staff, the kept person keeps the higher rank, so linking never demotes anyone; for other grants the kept person's stays. Saved Battle.net characters are not moved; a link has always dropped them, and they are fetched again.
 
 [Full discussion -> #1520](https://github.com/katogaming88/WGA-Raid-Hub/issues/1520).
+
+---
+
+## #2169 -- An alt run leaves its night out of attendance
+
+Shipped: `20261217162345_alt_run_excludes_night.sql`.
+
+- **The night is excluded, not deleted.** It uses `report_excluded`, so statuses an officer set stay and Needs a look and scores already skip it.
+- **`attendance.excluded_for_alt`** records that the alt mark did it. Only those nights come back when the report is the team's raid again; any change to `report_excluded` by hand clears it.
+- **Triggers, not a new `set_report_kind()`.** A change of a report's `effective_kind` is the event, from the button or from the sync.
+- **The database gives a new row its night's exclusion**, not `wcl-sync`: the sync's upsert carried a flag read before an officer's last change and could put an exclusion back.
+- **A night with a report that is the team's raid stays counted**, including one that syncs in after the night was excluded.
+- **Not handled:** a score already committed for a player whose only night is excluded stays, as with Exclude Report before this; and a team with Attendance switched off keeps its rows as they are.
+- **Nights already marked as alt runs** are excluded by the migration.
+
+[Full discussion -> #2169](https://github.com/katogaming88/WGA-Raid-Hub/issues/2169).

@@ -134,6 +134,7 @@ erDiagram
   text report_id
   text source
   text report_title
+  boolean excluded_for_alt
 }
 "public.audit_log" {
   integer id

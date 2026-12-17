@@ -307,7 +307,8 @@ function ReportsList({ teamId, rows, readOnly }: { teamId: number; rows: FullAtt
       </h2>
       <p className="text-muted">
         Every Warcraft Logs report the site has read, and whether it counts as the team's raid. A report marked as an
-        alt run is left out of the lineup's killed bosses, the progression card and attendance.
+        alt run is left out of the lineup's killed bosses and the progression card, and a night with only alt runs is
+        excluded from attendance.
       </p>
       <DataState query={reports} label="reports">
         {(list) => <ReportRows teamId={teamId} reports={list} rows={rows} readOnly={readOnly} />}

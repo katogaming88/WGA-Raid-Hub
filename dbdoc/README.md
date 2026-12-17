@@ -4,7 +4,7 @@
 
 | Name | Columns | Comment | Type |
 | ---- | ------- | ------- | ---- |
-| [public.attendance](public.attendance.md) | 9 |  | BASE TABLE |
+| [public.attendance](public.attendance.md) | 10 |  | BASE TABLE |
 | [public.audit_log](public.audit_log.md) | 9 |  | BASE TABLE |
 | [public.bis_requests](public.bis_requests.md) | 8 |  | BASE TABLE |
 | [public.classes_specs](public.classes_specs.md) | 4 |  | BASE TABLE |
@@ -527,6 +527,8 @@
 | public.guild_discord_settings | jsonb | p_guild_id integer | FUNCTION |
 | public.set_guild_discord_post | void | p_guild_id integer, p_kind text, p_server_id text, p_channel_id text | FUNCTION |
 | public.guild_discord_post_channel | record | p_guild_id integer, p_kind text | FUNCTION |
+| public.attendance_alt_exclusion | trigger |  | FUNCTION |
+| public.alt_report_attendance | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -788,6 +790,7 @@ erDiagram
   text report_id
   text source
   text report_title
+  boolean excluded_for_alt
 }
 "public.audit_log" {
   integer id
