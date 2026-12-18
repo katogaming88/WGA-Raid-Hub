@@ -12,6 +12,15 @@ answers to.
 
 ---
 
+## [3.393.0] - 2026-12-17
+
+### Project
+
+- New app: Terms, Privacy and Cookies pages, readable without signing in, linked at the foot of the sidebar and the front page (part of #1527).
+- `docs/revamp-time-log.md` has the merge of #2186 and this change.
+
+---
+
 ## [3.392.3] - 2026-12-17
 
 ### Backend

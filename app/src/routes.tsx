@@ -33,6 +33,7 @@ import { NewsPostPage } from './news/NewsPostPage';
 import { StreamsPage } from './streams/StreamsPage';
 import { HelpPage } from './help/HelpPage';
 import { AboutPage } from './about/AboutPage';
+import { CookiesPage, PrivacyPage, TermsPage } from './legal/LegalPages';
 import { BossPullsPage } from './progression/BossPullsPage';
 import { HistoryPage } from './history/HistoryPage';
 import { LootHistoryPage } from './loot/LootHistoryPage';
@@ -145,6 +146,9 @@ const BUILT_SITE_PAGES: Record<string, ReactElement> = {
   news: <NewsPage />,
   about: <AboutPage />,
   help: <HelpPage />,
+  terms: <TermsPage />,
+  privacy: <PrivacyPage />,
+  cookies: <CookiesPage />,
   'site-admin': (
     <RequireAbility ability="adminSite" title={SITE_PAGES['site-admin']!} forWhom="Staff">
       <SiteAdminPage />

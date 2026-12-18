@@ -1694,6 +1694,7 @@ const STREAMS_PAGE = {
 const HELP = { path: '/help', sentinel: 'main:has(.help-week)' };
 const HELP_GUIDE = { path: '/help/wishlist', sentinel: '.dialog-side img' };
 const ABOUT = { path: '/about', sentinel: 'main:has(.about-parts)' };
+const PRIVACY = { path: '/privacy', sentinel: 'main:has(.legal-page)' };
 
 // The site front page and the create-your-guild page (#1226). The form only
 // shows once guild creation is open, so that state turns the switch on.
@@ -2252,6 +2253,10 @@ const STATES = [
   },
   { label: 'about', ...ABOUT },
   { label: 'about, light', ...ABOUT, colorScheme: 'light' },
+  { label: 'privacy', ...PRIVACY },
+  { label: 'privacy, light', ...PRIVACY, colorScheme: 'light' },
+  { label: 'terms', path: '/terms', sentinel: PRIVACY.sentinel },
+  { label: 'cookies', path: '/cookies', sentinel: PRIVACY.sentinel },
   { label: 'front page', ...FRONT },
   { label: 'front page, light', ...FRONT, colorScheme: 'light' },
   { label: 'create your guild', ...NEW_GUILD },
