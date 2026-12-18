@@ -12,6 +12,7 @@ import {
   boeSummary,
   formatGold,
   groupByStatus,
+  memberPrice,
   olderOpenTwin,
   twinWarning,
   parseGoldInput,
@@ -29,6 +30,7 @@ import {
   useMarkPaid,
   useRecordListing,
   useRecordSale,
+  useBoeMemberRate,
   useRetireBoe,
   useRevertBoe
 } from './useBoe';
@@ -331,7 +333,7 @@ function AwaitingTable({
               <td className="text-muted">{teamName(item.team_id)}</td>
               <td>{item.finder_name || ''}</td>
               <td>{boeDate(item.sold_at)}</td>
-              <td data-label="Sale">{boeMoney(item.sale_price)}</td>
+              <td data-label="Sale">{saleCell(item)}</td>
               <td data-label="AH fee">{boeMoney(item.ah_fee)}</td>
               <td data-label="Finder payout">{boeMoney(item.finder_payout)}</td>
               <td data-label="Guild cut">{boeMoney(item.guild_cut)}</td>
@@ -407,7 +409,7 @@ function HistoryTable({
               <td>{item.finder_name || ''}</td>
               <td>{statusBadge(item)}</td>
               <td>{boeDate(item.payout_paid_at || item.retired_at)}</td>
-              <td data-label="Sale">{boeMoney(item.sale_price)}</td>
+              <td data-label="Sale">{saleCell(item)}</td>
               <td data-label="AH fee">{boeMoney(item.ah_fee)}</td>
               <td data-label="Finder payout">{boeMoney(finderPaid(item))}</td>
               <td data-label="Guild cut">{boeMoney(guildKept(item))}</td>
@@ -607,9 +609,25 @@ function ListingDialog({ item, onClose }: { item: BoeItemRow; onClose: () => voi
   );
 }
 
+// A guild member sale shows what they paid, then who and the auction house price.
+function saleCell(item: BoeItemRow) {
+  if (item.sale_channel !== 'guild_member') return boeMoney(item.sale_price);
+  return (
+    <>
+      {boeMoney(item.sale_price)}
+      <div className="text-muted">
+        {item.buyer_name} (AH price {boeMoney(item.ah_price)})
+      </div>
+    </>
+  );
+}
+
 function SaleDialog({ item, items, onClose }: { item: BoeItemRow; items: BoeItemRow[]; onClose: () => void }) {
   const record = useRecordSale();
   const [price, setPrice] = useState('');
+  const [toMember, setToMember] = useState(false);
+  const [buyer, setBuyer] = useState('');
+  const rate = useBoeMemberRate(useAddress().guild.id);
   const [tried, setTried] = useState(false);
   const [warned, setWarned] = useState(false);
   const id = useId();
@@ -618,7 +636,12 @@ function SaleDialog({ item, items, onClose }: { item: BoeItemRow; items: BoeItem
 
   const submit = (priceValue: number, rowId = item.id) =>
     record.mutate(
-      { id: rowId, price: priceValue, ...(rowId !== item.id ? { fromId: item.id } : {}) },
+      {
+        id: rowId,
+        price: priceValue,
+        ...(toMember ? { buyerName: buyer.trim() } : {}),
+        ...(rowId !== item.id ? { fromId: item.id } : {})
+      },
       { onSuccess: onClose }
     );
   const pendingOn = record.isPending ? record.variables?.id : null;
@@ -626,7 +649,7 @@ function SaleDialog({ item, items, onClose }: { item: BoeItemRow; items: BoeItem
   const onSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setTried(true);
-    if (parsed === null || parsed <= 0) return;
+    if (parsed === null || parsed <= 0 || (toMember && !buyer.trim())) return;
     if (twin && !warned) {
       setWarned(true);
       return;
@@ -669,19 +692,56 @@ function SaleDialog({ item, items, onClose }: { item: BoeItemRow; items: BoeItem
         </>
       ) : (
         <form onSubmit={onSubmit} noValidate>
+          <fieldset className="field">
+            <legend className="field-label">Who bought it?</legend>
+            <label>
+              <input type="radio" name={`${id}-who`} checked={!toMember} onChange={() => setToMember(false)} /> The
+              auction house
+            </label>{' '}
+            <label>
+              <input type="radio" name={`${id}-who`} checked={toMember} onChange={() => setToMember(true)} /> A guild
+              member
+            </label>
+          </fieldset>
           <div className="field">
             <label className="field-label" htmlFor={`${id}-price`}>
-              Sale price in gold
+              {toMember ? 'Auction house price in gold' : 'Sale price in gold'}
             </label>
             <input
               id={`${id}-price`}
               className="input"
               value={price}
-              placeholder="Sale price, like 250,000"
+              placeholder={toMember ? 'Auction house price, like 190,000' : 'Sale price, like 250,000'}
               aria-invalid={tried && (parsed === null || parsed <= 0)}
               onChange={(e) => setPrice(e.target.value)}
             />
           </div>
+          {toMember && (
+            <div className="field">
+              <label className="field-label" htmlFor={`${id}-buyer`}>
+                Buyer
+              </label>
+              <input
+                id={`${id}-buyer`}
+                className="input"
+                value={buyer}
+                placeholder="Character name"
+                aria-invalid={tried && !buyer.trim()}
+                onChange={(e) => setBuyer(e.target.value)}
+              />
+              {parsed !== null && parsed > 0 && (
+                <p className="text-muted">
+                  They pay {boeMoney(memberPrice(parsed, rate))} ({rate}% of the auction house price, rounded down to
+                  the nearest 1,000g).
+                </p>
+              )}
+              {tried && !buyer.trim() && (
+                <p className="form-error" role="alert">
+                  Enter who bought it.
+                </p>
+              )}
+            </div>
+          )}
           {tried && (parsed === null || parsed <= 0) && (
             <p className="form-error" role="alert">
               Enter a price in gold, like 250,000.

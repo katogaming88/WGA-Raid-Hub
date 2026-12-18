@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.394.6] - 2026-12-18
+
+### Project
+
+- New app: the BoE sale dialog can record a sale to a guild member. It asks for the auction house price and the buyer, previews what they pay (the guild's rate, rounded down to 1,000g), and Awaiting Payout and History show the buyer and auction house price on those rows (#1597).
+
 ## [3.394.5] - 2026-12-18
 
 ### Backend

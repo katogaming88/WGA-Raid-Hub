@@ -23,7 +23,11 @@ const row = (id: number, finder: string, foundAt: string) => ({
   finder_payout: null,
   guild_cut: null,
   ah_fee: null,
-  payout_donated: false
+  payout_donated: false,
+  sale_channel: null,
+  ah_price: null,
+  buyer_name: null,
+  member_rate_pct: null
 });
 
 function boeManager(): FakeHandlers {
@@ -71,6 +75,25 @@ async function openWarningOnNewerFind() {
   expect(within(alert).getByText('Second-Illidan', { selector: 'strong' })).toBeInTheDocument();
   return client;
 }
+
+describe('Record Sale to a guild member (#1597)', () => {
+  it('previews what they pay and sends the buyer with the auction house price', async () => {
+    const { client } = renderApp('/g/wga/boe', boeManager());
+    const row2 = (await screen.findByText('Firstfinder-Dalaran')).closest('tr')!;
+    await userEvent.click(within(row2).getByRole('button', { name: 'Record Sale' }));
+    await userEvent.click(screen.getByLabelText('A guild member'));
+    await userEvent.type(screen.getByLabelText('Auction house price in gold'), '190000');
+    await userEvent.type(screen.getByLabelText('Buyer'), 'Raider-Dalaran');
+    expect(screen.getByText(/They pay 114,000g/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Confirm Sale' }));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual([
+        'boe_record_sale',
+        { p_id: 1, p_sale_price: 190000, p_buyer_name: 'Raider-Dalaran' }
+      ])
+    );
+  });
+});
 
 describe('Record Sale on a newer copy of an open item (#1205)', () => {
   it('records the sale on the first finder’s find from the main button', async () => {

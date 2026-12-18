@@ -8,6 +8,7 @@ import {
   finderPaid,
   formatGold,
   groupByStatus,
+  memberPrice,
   guildKept,
   olderOpenTwin,
   parseGoldInput,
@@ -85,6 +86,13 @@ describe('defaultBoeTeamId', () => {
   });
 });
 
+describe('memberPrice (#1597)', () => {
+  it('takes the rate and rounds down to 1,000g', () => {
+    expect(memberPrice(190000, 60)).toBe(114000);
+    expect(memberPrice(199999, 60)).toBe(119000);
+  });
+});
+
 // The lifecycle view (#1305), pure logic ported from
 // tests/frontend/boe-manage.test.js's money math and FCFS matching.
 function boeRow(over: Partial<BoeItemRow>): BoeItemRow {
@@ -106,6 +114,10 @@ function boeRow(over: Partial<BoeItemRow>): BoeItemRow {
     guild_cut: null,
     ah_fee: null,
     payout_donated: false,
+    sale_channel: null,
+    ah_price: null,
+    buyer_name: null,
+    member_rate_pct: null,
     ...over
   };
 }

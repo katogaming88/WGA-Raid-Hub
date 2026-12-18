@@ -64,7 +64,7 @@ export function useBoeItems(enabled = true) {
         client
           .from('boe_items')
           .select(
-            'id, team_id, finder_name, item_name, track, upgrade_rank, note, status, found_at, sold_at, payout_paid_at, retired_at, sale_price, finder_payout, guild_cut, ah_fee, payout_donated'
+            'id, team_id, finder_name, item_name, track, upgrade_rank, note, status, found_at, sold_at, payout_paid_at, retired_at, sale_price, finder_payout, guild_cut, ah_fee, payout_donated, sale_channel, ah_price, buyer_name, member_rate_pct'
           )
           .order('id', { ascending: true })
           .range(from, to)
@@ -96,16 +96,27 @@ export function useRecordListing() {
   );
 }
 
+// The guild member rate (#1597), a column on the guild; 60 until it loads.
+export function useBoeMemberRate(guildId: number) {
+  const q = useSupabaseQuery<number>(['boe-member-rate', guildId], async (client) => {
+    const r = await client.from('guilds').select('boe_member_rate_pct').eq('id', guildId).maybeSingle();
+    if (r.error) return { data: null, error: r.error };
+    return { data: r.data?.boe_member_rate_pct ?? 60, error: null };
+  });
+  return q.data ?? 60;
+}
+
 export type SaleSplit = { sale_price: number; finder_payout: number; guild_cut: number; ah_fee: number };
 
 export function useRecordSale() {
   // fromId: the row the officer started from when the sale goes on an older
   // find (#1519); the same call puts that row back to Found if it was Listed.
-  return useSupabaseMutation<SaleSplit[], { id: number; price: number; fromId?: number }>(
+  return useSupabaseMutation<SaleSplit[], { id: number; price: number; fromId?: number; buyerName?: string }>(
     async (client, v) => {
       const result = await client.rpc('boe_record_sale', {
         p_id: v.id,
         p_sale_price: v.price,
+        ...(v.buyerName ? { p_buyer_name: v.buyerName } : {}),
         ...(v.fromId ? { p_from_id: v.fromId } : {})
       });
       if (result.error) return result;
