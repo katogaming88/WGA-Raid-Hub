@@ -1,8 +1,8 @@
 {
-  "version": "3.393.3",
+  "version": "3.394.0",
   "pieces": {
     "frontend": "3.373.0",
-    "db": "3.392.3",
+    "db": "3.394.0",
     "bot": "3.225.0",
     "functions": {
       "battlenet-characters": "3.340.0",

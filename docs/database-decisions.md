@@ -10,6 +10,24 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-17 -- Record on older find puts the newer find back to Found (#1519)
+
+Shipped: 20261217234946_boe_sale_resets_newer_find.sql
+
+When two finds of one item at one rank are open and the newer one's listing sells, the guild's rule records the sale on the older find (#1518). The newer row was left at Listed with nothing on the auction house, and officers could not fix it: `boe_revert()` refuses a Listed row that has listing rows.
+
+- **One call** (Kat, 2026-11-22): `boe_record_sale()` takes an optional `p_from_id`, the row the officer pressed Record Sale on. When that row is Listed, the same transaction records the sale on the older find and puts the newer one back to Found, so neither half can happen alone. A Found row is left as it is.
+- **Listing history kept**: the newer find's `boe_listings` rows stay, each with its price and date. Found is what the next Record Listing starts from.
+- **Undo Sale** on the older find reverts that sale as before and leaves the newer find at Found.
+- **`boe_revert()`'s "Delete the listing rows first" refusal stays** for its own case; this path never goes through it.
+- The reset writes its own `BoE Reverted` audit row on the newer find, saying why.
+- **Only a newer find of the same item** (CodeRabbit on the PR): same guild, same name and track, the same rank or one not recorded, and the sold row found first, the pair the Record Sale warning offers. Any other row is refused, so the call can never reset an unrelated listing. A starting row that is already Sold, Paid or Retired is refused too (fresh-agent review): from a stale page, the sale was most likely recorded already. Both rows are locked lowest id first, so two calls on one pair from opposite ends cannot deadlock.
+- **Not guarded: a relist in the same moment.** If another officer records a new listing on the newer find just before the sale lands, that listing is reset too. It needs two officers on one row within a second; the officer would see it at Found and list it again.
+
+[Full discussion -> #1519](https://github.com/katogaming88/WGA-Raid-Hub/issues/1519#issuecomment-7081796942).
+
+---
+
 ## 2026-12-16 -- Each guild picks its BoE channels, and the bot posts there (#1087, #1695)
 
 Shipped: 20261216160820_guild_discord_posts.sql
