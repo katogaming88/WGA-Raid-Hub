@@ -8,13 +8,14 @@ export interface WishlistSetupStatusRow {
   name_realm: string;
   discord_id: string;
   wishlist_count: number;
+  // Still returned by wishlist_setup_status() (dropped with #1890); the nudge no longer asks for it (#2207).
   bis_link: string | null;
   missing_bis_rows: string[];
   season: string;
   season_name: string;
 }
 
-export type NudgeCategory = 'no-wishlist' | 'no-bis-link' | 'incomplete-wishlist';
+export type NudgeCategory = 'no-wishlist' | 'incomplete-wishlist';
 
 // One season a raider is chased for: the categories its wishlist raises and
 // the BiS rows it is missing.
@@ -39,30 +40,20 @@ export interface NudgeCandidate {
 
 // The order a raider's categories are listed in, and so the order of the
 // lines in their DM.
-const CATEGORY_ORDER: NudgeCategory[] = ['no-wishlist', 'no-bis-link', 'incomplete-wishlist'];
+const CATEGORY_ORDER: NudgeCategory[] = ['no-wishlist', 'incomplete-wishlist'];
 
 const NUDGE_MESSAGES: Record<NudgeCategory, (season: string | null) => string> = {
   'no-wishlist': (season) =>
     season ? `You haven't submitted a wishlist for ${season} yet.` : "You haven't submitted a wishlist yet.",
-  'no-bis-link': () => "You haven't submitted a BiS source link yet.",
   'incomplete-wishlist': (season) =>
     `Your ${season ? `${season} ` : ''}wishlist is missing a real BiS pick for one or more slots.`
 };
 
-// The profile tab each category's fix lives on. A missing BiS link is fixed
-// on the BiS tab, not the Wishlist one, easy to get backwards.
-const CATEGORY_SUBTAB: Record<NudgeCategory, string> = {
-  'no-wishlist': 'wishlist',
-  'incomplete-wishlist': 'wishlist',
-  'no-bis-link': 'bis'
-};
-
-// Only one link fits in the DM, so it follows the first category; every
-// category is still listed in the text.
+// Both categories are fixed on the Wishlist tab. Only one link fits in the DM,
+// so it follows the first category; every category is still listed in the text.
 export function profileDeepLink(siteUrl: string, firstName: string, categories: NudgeCategory[]): string | null {
   if (categories.length === 0) return null;
-  const subtab = CATEGORY_SUBTAB[categories[0]];
-  return `${siteUrl.replace(/\/$/, '')}/#profile/${encodeURIComponent(firstName)}/${subtab}`;
+  return `${siteUrl.replace(/\/$/, '')}/#profile/${encodeURIComponent(firstName)}/wishlist`;
 }
 
 // One candidate per character, whatever the number of seasons, so one run
@@ -84,8 +75,7 @@ export function nudgeCandidatesFromRows(rows: WishlistSetupStatusRow[]): NudgeCa
           seasons: [],
           nameSeasons
         },
-        // The BiS link is the raider's, not a season's, so it is raised once.
-        raised: new Set<NudgeCategory>(row.bis_link ? [] : ['no-bis-link'])
+        raised: new Set<NudgeCategory>()
       };
       byPlayer.set(row.player_id, entry);
     }
@@ -110,10 +100,6 @@ export function nudgeCandidatesFromRows(rows: WishlistSetupStatusRow[]): NudgeCa
 export function nudgeLines(candidate: NudgeCandidate, due: NudgeCategory[]): string[] {
   const lines: string[] = [];
   for (const cat of due) {
-    if (cat === 'no-bis-link') {
-      lines.push(`- ${NUDGE_MESSAGES[cat](null)}`);
-      continue;
-    }
     for (const season of candidate.seasons) {
       if (!season.categories.includes(cat)) continue;
       const message = NUDGE_MESSAGES[cat](candidate.nameSeasons ? season.seasonName : null);
