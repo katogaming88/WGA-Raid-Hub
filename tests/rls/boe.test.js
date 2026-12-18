@@ -1683,3 +1683,68 @@ describe('boe_edit_item writes its own audit entry and needs the manager grant (
 });
 
 afterAll(() => pool.end());
+
+// #1519: Record on older find. The newer find's listing sold as the older
+// find, so the same call puts the newer one back to Found, keeping its
+// listing rows.
+describe('a sale recorded on the older find from a newer one', () => {
+  const addNewerListed = async (q, asUser, team = 1) => {
+    const id = (
+      await q(
+        "insert into public.boe_items (team_id, item_name, finder_name) values ($1, 'Seed Twin', 'Newer-Illidan') returning id",
+        [team]
+      )
+    ).rows[0].id;
+    await asUser(OFFICER_T1, 'select public.boe_record_listing($1, 180000)', [id]);
+    return id;
+  };
+
+  it('sells the older find and puts the newer Listed find back to Found, listings kept', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const newer = await addNewerListed(q, asUser);
+      await asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, $1)', [newer]);
+      expect((await q('select status from public.boe_items where id = 1')).rows[0].status).toBe('sold');
+      expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('found');
+      const listings = await q('select price::int as price from public.boe_listings where boe_item_id = $1', [newer]);
+      expect(listings.rows.map((r) => r.price)).toEqual([180000]);
+      const audit = await q(
+        "select detail #>> '{}' as detail from public.audit_log where target_type = 'boe_items' and target_id = $1 and action = 'BoE Reverted'",
+        [newer]
+      );
+      expect(audit.rows.map((r) => r.detail)).toEqual([
+        'Seed Twin: listed back to found (its sale was recorded on the older find)'
+      ]);
+    });
+  });
+
+  it('Undo Sale on the older find leaves the newer find at Found, and it can be listed again', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const newer = await addNewerListed(q, asUser);
+      await asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, $1)', [newer]);
+      const res = await asUser(OFFICER_T1, 'select public.boe_revert(1) as status');
+      expect(res.rows[0].status).toBe('found');
+      expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('found');
+      await asUser(OFFICER_T1, 'select public.boe_record_listing($1, 170000)', [newer]);
+      expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('listed');
+    });
+  });
+
+  it('a Found newer find stays Found', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const newer = (
+        await q("insert into public.boe_items (team_id, item_name) values (1, 'Seed Twin') returning id")
+      ).rows[0].id;
+      await asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, $1)', [newer]);
+      expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('found');
+    });
+  });
+
+  it('an unknown newer row stops the whole call, so the older find is not sold', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      await expect(
+        asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, 999999)')
+      ).rejects.toThrow(/BoE item not found/);
+      expect((await q('select status from public.boe_items where id = 1')).rows[0].status).toBe('found');
+    });
+  });
+});

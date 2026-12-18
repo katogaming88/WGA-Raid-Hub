@@ -99,9 +99,15 @@ export function useRecordListing() {
 export type SaleSplit = { sale_price: number; finder_payout: number; guild_cut: number; ah_fee: number };
 
 export function useRecordSale() {
-  return useSupabaseMutation<SaleSplit[], { id: number; price: number }>(
+  // fromId: the row the officer started from when the sale goes on an older
+  // find (#1519); the same call puts that row back to Found if it was Listed.
+  return useSupabaseMutation<SaleSplit[], { id: number; price: number; fromId?: number }>(
     async (client, v) => {
-      const result = await client.rpc('boe_record_sale', { p_id: v.id, p_sale_price: v.price });
+      const result = await client.rpc('boe_record_sale', {
+        p_id: v.id,
+        p_sale_price: v.price,
+        ...(v.fromId ? { p_from_id: v.fromId } : {})
+      });
       if (result.error) return result;
       // The finder hears their BoE sold from Discord (#873), fire and forget:
       // the row update above is the write of record, and an outage here must

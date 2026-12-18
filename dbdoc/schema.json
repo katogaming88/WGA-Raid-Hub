@@ -23810,12 +23810,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.boe_record_sale",
-      "return_type": "record",
-      "arguments": "p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.queue_signup_digests",
       "return_type": "void",
       "arguments": "",
@@ -23903,6 +23897,12 @@
       "name": "public.alt_report_attendance",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.boe_record_sale",
+      "return_type": "record",
+      "arguments": "p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer",
       "type": "FUNCTION"
     }
   ],

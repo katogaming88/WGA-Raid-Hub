@@ -7138,6 +7138,7 @@ export type Database = {
       boe_record_sale: {
         Args: {
           p_buyer_name?: string
+          p_from_id?: number
           p_id: number
           p_sale_price: number
           p_sold_at?: string

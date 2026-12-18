@@ -617,7 +617,10 @@ function SaleDialog({ item, items, onClose }: { item: BoeItemRow; items: BoeItem
   const twin = useMemo(() => olderOpenTwin(items, item), [items, item]);
 
   const submit = (priceValue: number, rowId = item.id) =>
-    record.mutate({ id: rowId, price: priceValue }, { onSuccess: onClose });
+    record.mutate(
+      { id: rowId, price: priceValue, ...(rowId !== item.id ? { fromId: item.id } : {}) },
+      { onSuccess: onClose }
+    );
   const pendingOn = record.isPending ? record.variables?.id : null;
 
   const onSubmit = (e: React.FormEvent) => {

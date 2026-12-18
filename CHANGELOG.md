@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.394.0] - 2026-12-17
+
+### Backend
+
+- BoE: when a sale is recorded on the older find from a newer find's Record Sale, the newer find goes back from Listed to Found in the same step, ready for its next listing. Its listing history is kept, and Undo Sale on the older find leaves it at Found (#1519).
+
+### Project
+
+- New app: the Record on older find button passes the row it started from, so the newer find no longer stays Listed after its listing sold (#1519).
+
+---
+
 ## [3.393.3] - 2026-12-17
 
 ### Project

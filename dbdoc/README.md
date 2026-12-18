@@ -513,7 +513,6 @@
 | public.names_keep_carrying_member | trigger |  | FUNCTION |
 | public.set_guild_boe_sales | void | p_guild_id integer, p_on boolean | FUNCTION |
 | public.set_boe_payout_settings | void | p_floor bigint, p_pivot bigint, p_guild_id integer DEFAULT NULL::integer, p_member_rate_pct integer DEFAULT NULL::integer | FUNCTION |
-| public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text | FUNCTION |
 | public.queue_signup_digests | void |  | FUNCTION |
 | public.staff_rank | text |  | FUNCTION |
 | public.is_staff | bool |  | FUNCTION |
@@ -529,6 +528,7 @@
 | public.guild_discord_post_channel | record | p_guild_id integer, p_kind text | FUNCTION |
 | public.attendance_alt_exclusion | trigger |  | FUNCTION |
 | public.alt_report_attendance | trigger |  | FUNCTION |
+| public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer | FUNCTION |
 
 ## Enums
 

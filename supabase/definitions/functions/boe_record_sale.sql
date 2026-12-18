@@ -2,7 +2,7 @@
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
 -- execute (site roles): authenticated
 
-CREATE OR REPLACE FUNCTION public.boe_record_sale(p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text)
+CREATE OR REPLACE FUNCTION public.boe_record_sale(p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer)
  RETURNS TABLE(sale_price bigint, finder_payout bigint, guild_cut bigint, ah_fee bigint, sale_channel text, ah_price bigint, buyer_name text, member_rate_pct integer)
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -29,6 +29,9 @@ declare
   v_paid bigint;
   v_fee bigint;
   v_payout bigint;
+  v_from_team_id integer;
+  v_from_status text;
+  v_from_item_name text;
 begin
   select b.team_id, b.status, b.item_name into v_team_id, v_status, v_item_name
   from public.boe_items b where b.id = p_id for update;
@@ -43,6 +46,20 @@ begin
   end if;
   if p_sale_price is null or p_sale_price <= 0 then
     raise exception 'Sale price must be positive';
+  end if;
+
+  -- The row the officer pressed Record Sale on, when the sale goes on an
+  -- older find instead (#1519). Locked and gated the same way as the sold
+  -- row, before anything is written.
+  if p_from_id is not null and p_from_id <> p_id then
+    select b.team_id, b.status, b.item_name into v_from_team_id, v_from_status, v_from_item_name
+    from public.boe_items b where b.id = p_from_id for update;
+    if not found then
+      raise exception 'BoE item not found';
+    end if;
+    if not (v_from_team_id = any (public.my_guild_permission_team_ids('record_boe')) or public.is_site_admin()) then
+      raise exception 'Not authorized';
+    end if;
   end if;
 
   if p_buyer_name is not null then
@@ -115,6 +132,17 @@ begin
       else v_item_name || ' sold for ' || public.format_boe_gold(v_paid) ||
         'g; finder payout ' || public.format_boe_gold(v_payout) || 'g'
     end));
+
+  -- Its listing just sold as the older find, so nothing of it is on the
+  -- auction house. Back to Found; its boe_listings rows stay. A Found row
+  -- needs nothing, and any other status is left alone.
+  if v_from_status = 'listed' then
+    update public.boe_items b set status = 'found' where b.id = p_from_id;
+
+    insert into public.audit_log (team_id, actor_id, action, target_type, target_id, detail)
+    values (v_from_team_id, auth.uid(), 'BoE Reverted', 'boe_items', p_from_id,
+      to_jsonb(v_from_item_name || ': listed back to found (its sale was recorded on the older find)'));
+  end if;
 
   return query select v_paid, v_payout, v_paid - v_fee - v_payout, v_fee,
     v_channel, v_ah, v_buyer, v_rate;
