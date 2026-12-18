@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.394.9] - 2026-12-18
+
+### Project
+
+- New app: Help has guides for importing the night's loot, clearing waiting reviews and fixing a drop given to the wrong person, each with steps, a "Take me there" button and pictures. The raid week list links to all three and no longer has a "guide coming" line (#2183).
+
 ## [3.394.8] - 2026-12-18
 
 ### Project

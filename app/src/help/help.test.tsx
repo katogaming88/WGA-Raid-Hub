@@ -73,15 +73,9 @@ describe('the Help page', () => {
 
     await user.click(screen.getByRole('checkbox', { name: 'Show officer jobs' }));
     for (const job of WEEK.flatMap((part) => part.jobs).filter(isOfficerJob)) {
-      if (typeof job === 'string') {
-        expect(week.getByRole('link', { name: guideById(job).title })).toHaveAttribute('href', `/help/${job}`);
-      } else {
-        // No guide yet: plain text saying so, not a link to the page.
-        const item = week.getByText(job.coming);
-        expect(item.closest('a')).toBeNull();
-        expect(item).toHaveTextContent('guide coming');
-      }
+      expect(week.getByRole('link', { name: guideById(job).title })).toHaveAttribute('href', `/help/${job}`);
     }
+    expect(week.queryByText('guide coming')).not.toBeInTheDocument();
 
     await user.click(week.getByRole('link', { name: 'Mark attendance' }));
     await user.keyboard('{Escape}');

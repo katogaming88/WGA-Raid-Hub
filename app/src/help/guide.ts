@@ -1,7 +1,6 @@
 // The Help page's content (#1526, laid out by #1666): one page for everyone,
-// with officer jobs behind a checkbox. Steps name what the screen shows today; a guide for a page that is
-// still a placeholder (Import, Reviews, Reassign) waits until that page is
-// built. Pictures for each guide come from the screenshot script (#1526 part 2).
+// with officer jobs behind a checkbox. Steps name what the screen shows today.
+// Pictures for each guide come from the screenshot script (#1526 part 2).
 
 // Where a guide's "Take me there" goes, below the team or guild the sidebar
 // points at. The Help page's own links only ever open guides (Kat,
@@ -44,6 +43,9 @@ export const MENUS = {
   roster: 'Roster in the sidebar',
   'officer-settings': 'Settings in the sidebar’s Officer menu',
   'officer-manage': 'Manage under Attendance in the sidebar’s Officer menu',
+  'officer-import': 'Import under Loot in the sidebar’s Officer menu',
+  'officer-reviews': 'Reviews under Loot in the sidebar’s Officer menu',
+  'officer-reassign': 'Reassign under Loot in the sidebar’s Officer menu',
   'new-team': 'New team at the bottom of the team picker, open at the top of the sidebar'
 };
 
@@ -407,6 +409,61 @@ export const GUIDES: Guide[] = [
       'Set a status for anyone listed under Needs a look, or pick a night and change it there. Use Exclude Report for a log that wasn’t a real raid night.',
       'Once nothing needs a look, the scores go into loot priority on their own. To send them sooner, choose Commit Attendance Scores (Commit anyway while something still needs a look), then Yes, Commit.'
     ]
+  },
+  {
+    id: 'import-loot',
+    topic: 'loot',
+    title: 'Import the night’s loot',
+    officers: true,
+    quick:
+      'Export the night’s loot from RCLootCouncil in game, paste it into Import, and the awards go on each raider.',
+    place: { label: 'Import loot', to: (b) => `${b.team}/officer/import` },
+    picture: 'The Import loot page: the paste box and the Import button, marked in order.',
+    marked: [1, 3, 4],
+    menu: 'officer-import',
+    steps: [
+      'In the Officer menu, open Loot, then Import.',
+      'In game, open RCLootCouncil, choose Export, then JSON, and copy what it shows.',
+      'Paste it into the RCLootCouncil JSON box. You can paste several nights at once: awards already on file are skipped.',
+      'Choose Import. Anything left out, such as toys, recipes and dungeon drops, is listed under Left out of the last import with the reason. Past imports lists each import, season by season.'
+    ]
+  },
+  {
+    id: 'reviews',
+    topic: 'loot',
+    title: 'Clear waiting reviews',
+    officers: true,
+    quick:
+      'Items raiders say they got outside the raids wait here. Approve one and it counts as received; the raider is told either way.',
+    place: { label: 'Reviews', to: (b) => `${b.team}/officer/reviews` },
+    picture: 'The Reviews page: a waiting item, with its Approve and Reject buttons marked.',
+    marked: [1, 2, 3, 4],
+    menu: 'officer-reviews',
+    steps: [
+      'In the Officer menu, open Loot, then Reviews.',
+      'Under Waiting for review, each line is an item a raider says they got outside the team’s raids, such as the Great Vault. Use Season at the top to look at another season.',
+      'Choose Approve and the item counts as received.',
+      'Or choose Reject, write a reason if you want to (the raider sees it), and choose Reject again. Decided, below, lists what has been decided, and a decision can be deleted from there.'
+    ]
+  },
+  {
+    id: 'reassign-loot',
+    topic: 'loot',
+    title: 'Fix a drop given to the wrong person',
+    officers: true,
+    quick:
+      'Find the item or the raider who has it on file and move it to the right raider. Everywhere received items show follows.',
+    place: { label: 'Reassign loot', to: (b) => `${b.team}/officer/reassign` },
+    picture: 'The Reassign loot page: the search box and the raiders by role, marked in order.',
+    marked: [1, 2, 3],
+    menu: 'officer-reassign',
+    steps: [
+      'In the Officer menu, open Loot, then Reassign.',
+      'Type the item or the raider in Find a raider or an item.',
+      'Choose the raider who has it on file. Their loot for each season appears; or search for the item and its matches are listed.',
+      'Choose Reassign beside the item, pick who it goes to under Give it to, and choose Reassign again.',
+      'The change shows everywhere received items show, and the move is listed under Past reassignments.'
+    ]
   }
 ];
 
@@ -414,30 +471,23 @@ export const guideById = (id: string) => GUIDES.find((g) => g.id === id)!;
 
 // The raid week (#1526, Kat's pick from the mockups; #1666): what to do, in the
 // order it comes up. A job is a guide's id, shown under the guide's own title
-// and for officers if the guide is. A job with no guide yet is an officer job,
-// plain text marked "guide coming", never a link straight to the page.
-export type WeekJob = string | { coming: string };
+// and for officers if the guide is.
+export type WeekJob = string;
 
 export const WEEK: { title: string; jobs: WeekJob[] }[] = [
   { title: 'First time here', jobs: ['sign-in', 'claim'] },
   {
     title: 'Before raid',
-    jobs: ['rsvp', 'wishlist', 'priority', 'boss-groups', { coming: 'Clear waiting reviews' }]
+    jobs: ['rsvp', 'wishlist', 'priority', 'boss-groups', 'reviews']
   },
   { title: 'Raid night', jobs: ['bench', 'lineup'] },
   {
     title: 'After raid',
-    jobs: [
-      'what-you-got',
-      'received',
-      { coming: 'Import the night’s loot' },
-      { coming: 'Fix a drop given to the wrong person' },
-      'attendance'
-    ]
+    jobs: ['what-you-got', 'received', 'import-loot', 'reassign-loot', 'attendance']
   }
 ];
 
-export const isOfficerJob = (job: WeekJob) => typeof job !== 'string' || guideById(job).officers === true;
+export const isOfficerJob = (job: WeekJob) => guideById(job).officers === true;
 
 // How Loot priority works: one line with four stops.
 export const LOOT_FLOW: { who: string; title: string; text: string }[] = [

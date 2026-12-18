@@ -236,18 +236,11 @@ function GuideLink({ id }: { id: string }) {
 function JobList({ jobs }: { jobs: WeekJob[] }) {
   return (
     <ul className="help-links">
-      {jobs.map((job) =>
-        typeof job === 'string' ? (
-          <li key={job}>
-            <GuideLink id={job} />
-          </li>
-        ) : (
-          <li key={job.coming} className="text-muted">
-            {job.coming}
-            <span className="help-coming">guide coming</span>
-          </li>
-        )
-      )}
+      {jobs.map((job) => (
+        <li key={job}>
+          <GuideLink id={job} />
+        </li>
+      ))}
     </ul>
   );
 }
