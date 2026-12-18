@@ -26,7 +26,7 @@ const LINKS = [
   'https://www.wowhead.com'
 ];
 // Only ever shown as a picture: img-src takes any https image.
-const IMAGES = ['https://assets.rpglogs.com'];
+const IMAGES = ['https://assets.rpglogs.com', 'https://render.worldofwarcraft.com'];
 
 function sources(dir) {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
