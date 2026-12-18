@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.394.1] - 2026-12-18
+
+### Project
+
+- New app: the Roster's Player settings panel no longer shows an empty band and a line above its first section after a Settings page has been opened in the same visit (#2198).
+
+---
+
 ## [3.394.0] - 2026-12-17
 
 ### Backend
