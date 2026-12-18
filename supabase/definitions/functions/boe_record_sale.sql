@@ -33,6 +33,11 @@ declare
   v_from_status text;
   v_from_item_name text;
 begin
+  -- Both rows are locked up front, lowest id first, so two calls naming the
+  -- same pair in opposite directions wait on each other instead of
+  -- deadlocking (#1519). Without p_from_id this is the one row, as before.
+  perform 1 from public.boe_items b where b.id in (p_id, p_from_id) order by b.id for update;
+
   select b.team_id, b.status, b.item_name into v_team_id, v_status, v_item_name
   from public.boe_items b where b.id = p_id for update;
   if not found then
@@ -59,6 +64,25 @@ begin
     end if;
     if not (v_from_team_id = any (public.my_guild_permission_team_ids('record_boe')) or public.is_site_admin()) then
       raise exception 'Not authorized';
+    end if;
+    -- Only a newer find of the same item, the pair the Record Sale warning
+    -- offers (olderOpenTwin in the new app): same guild, same name and
+    -- track, the same rank or one not recorded, and the sold row found first.
+    -- Any other row is refused, so this can never reset an unrelated listing.
+    if not exists (
+      select 1
+      from public.boe_items s
+      join public.teams st on st.id = s.team_id
+      cross join public.boe_items f
+      join public.teams ft on ft.id = f.team_id
+      where s.id = p_id and f.id = p_from_id
+        and st.guild_id = ft.guild_id
+        and lower(s.item_name) = lower(f.item_name)
+        and s.track is not distinct from f.track
+        and (s.upgrade_rank is null or f.upgrade_rank is null or s.upgrade_rank = f.upgrade_rank)
+        and s.found_at < f.found_at
+    ) then
+      raise exception 'A sale goes on an older find only from a newer find of the same item';
     end if;
   end if;
 

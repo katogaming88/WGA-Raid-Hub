@@ -1691,7 +1691,7 @@ describe('a sale recorded on the older find from a newer one', () => {
   const addNewerListed = async (q, asUser, team = 1) => {
     const id = (
       await q(
-        "insert into public.boe_items (team_id, item_name, finder_name) values ($1, 'Seed Twin', 'Newer-Illidan') returning id",
+        "insert into public.boe_items (team_id, item_name, track, finder_name) values ($1, 'seed test staff', 'Hero', 'Newer-Illidan') returning id",
         [team]
       )
     ).rows[0].id;
@@ -1712,7 +1712,7 @@ describe('a sale recorded on the older find from a newer one', () => {
         [newer]
       );
       expect(audit.rows.map((r) => r.detail)).toEqual([
-        'Seed Twin: listed back to found (its sale was recorded on the older find)'
+        'seed test staff: listed back to found (its sale was recorded on the older find)'
       ]);
     });
   });
@@ -1731,8 +1731,11 @@ describe('a sale recorded on the older find from a newer one', () => {
 
   it('a Found newer find stays Found', async () => {
     await withTxn(async ({ q, asUser }) => {
-      const newer = (await q("insert into public.boe_items (team_id, item_name) values (1, 'Seed Twin') returning id"))
-        .rows[0].id;
+      const newer = (
+        await q(
+          "insert into public.boe_items (team_id, item_name, track) values (1, 'Seed Test Staff', 'Hero') returning id"
+        )
+      ).rows[0].id;
       await asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, $1)', [newer]);
       expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('found');
     });
@@ -1744,6 +1747,62 @@ describe('a sale recorded on the older find from a newer one', () => {
         asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, 999999)')
       ).rejects.toThrow(/BoE item not found/);
       expect((await q('select status from public.boe_items where id = 1')).rows[0].status).toBe('found');
+    });
+  });
+  const sale = (from) => `select * from public.boe_record_sale(1, 100000, null, null, ${from})`;
+  const statuses = async (q, ids) =>
+    (await q('select status from public.boe_items where id = any($1) order by id', [ids])).rows.map((r) => r.status);
+
+  it('refuses a row that is not a newer find of the same item, and changes neither', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const listed = async (sql) => {
+        const id = (await q(sql)).rows[0].id;
+        await asUser(OFFICER_T1, 'select public.boe_record_listing($1, 180000)', [id]);
+        return id;
+      };
+      const cases = [
+        "insert into public.boe_items (team_id, item_name, track) values (1, 'Other Item', 'Hero') returning id",
+        "insert into public.boe_items (team_id, item_name, track) values (1, 'Seed Test Staff', 'Myth') returning id",
+        "insert into public.boe_items (team_id, item_name, track, found_at) values (1, 'Seed Test Staff', 'Hero', '2025-12-01') returning id"
+      ];
+      for (const sql of cases) {
+        const id = await listed(sql);
+        await expect(asUser(OFFICER_T1, sale(id))).rejects.toThrow(/only from a newer find of the same item/);
+        expect(await statuses(q, [1, id])).toEqual(['found', 'listed']);
+      }
+    });
+  });
+
+  it('refuses a same-named find in another guild, even to the site admin', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const guild = (await q("insert into public.guilds (name) values ('Other Guild') returning id")).rows[0].id;
+      const team = (
+        await q("insert into public.teams (name, guild_id) values ('Other Team', $1) returning id", [guild])
+      ).rows[0].id;
+      const other = (
+        await q(
+          "insert into public.boe_items (team_id, item_name, track, status) values ($1, 'Seed Test Staff', 'Hero', 'listed') returning id",
+          [team]
+        )
+      ).rows[0].id;
+      await expect(asUser(SITE_ADMIN, sale(other))).rejects.toThrow(/only from a newer find of the same item/);
+      await expect(asUser(GUILD_OFFICER, sale(other))).rejects.toThrow(/Not authorized/);
+      expect(await statuses(q, [1, other])).toEqual(['found', 'listed']);
+      const audit = await q(
+        "select count(*)::int as n from public.audit_log where target_type = 'boe_items' and target_id = any($1)",
+        [[1, other]]
+      );
+      expect(audit.rows[0].n).toBe(0);
+    });
+  });
+
+  it('refuses the five-argument call to a wrong role and the signed out', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const newer = await addNewerListed(q, asUser);
+      await expect(asUser(TEAM_LEADER_T1, sale(newer))).rejects.toThrow(/Not authorized/);
+      await expect(asUser(RAIDER_T1, sale(newer))).rejects.toThrow(/Not authorized/);
+      await expect(asAnon(sale(newer))).rejects.toThrow(/permission denied|Not signed in/);
+      expect(await statuses(q, [1, newer])).toEqual(['found', 'listed']);
     });
   });
 });
