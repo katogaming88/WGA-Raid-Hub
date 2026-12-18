@@ -98,6 +98,9 @@ export function PriorityPage() {
 }
 
 function PriorityLists({ teamId }: { teamId: number }) {
+  const team = useTeam();
+  const { guild } = useAddress();
+  const { can } = usePageCan();
   const where = bothQueries(bothQueries(useCurrentSeason(teamId), useWishlistSettings(teamId)), useSeasons());
   return (
     <section className="page priority-page" aria-labelledby="page-title">
@@ -106,11 +109,27 @@ function PriorityLists({ teamId }: { teamId: number }) {
           // The season an officer pinned, else the one being raided: the
           // season every officer view is on (#1351).
           const season = editorSeason(settings.view, current);
-          const seasonName = seasons.find((s) => s.code === season)?.display_name ?? season;
+          const nameOf = (code: string | null) => seasons.find((s) => s.code === code)?.display_name ?? code;
+          const seasonName = nameOf(season);
+          // Raiders are picking for another season, so their marks aren't here (#2204).
+          const open = settings.openSeasons.find((code) => code !== season);
           const title = (
             <div className="priority-head-title">
               <h1 id="page-title">Loot priority</h1>
               {seasonName && <p className="text-muted page-subtitle">{seasonName}</p>}
+              {season && open && (
+                <p className="text-muted page-subtitle">
+                  Wishlists are open for {nameOf(open)}. This page shows {seasonName}.
+                  {can('leadTeam') && (
+                    <>
+                      {' '}
+                      <Link to={`/g/${guild.key}/t/${team.key}/officer/settings/season`}>
+                        Change it in Season settings
+                      </Link>
+                    </>
+                  )}
+                </p>
+              )}
             </div>
           );
           return (

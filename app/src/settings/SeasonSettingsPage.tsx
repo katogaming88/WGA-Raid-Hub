@@ -82,7 +82,7 @@ function SeasonViewRow({
   return (
     <SettingRow
       title="Season View"
-      hint="The season Loot priority and wishlists show. Live season follows the raid on its own. It doesn’t affect signups."
+      hint="The season Loot priority shows, and the wishlist you see on a raider’s profile. Live season follows the raid on its own. It doesn’t change which wishlists raiders edit, or signups."
       save={{ changed: value !== saved, pending: save.isPending, onSave }}
     >
       <select aria-label="Season view" className="select" value={value} onChange={(e) => setValue(e.target.value)}>

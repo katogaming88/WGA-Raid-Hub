@@ -408,18 +408,18 @@ describe('Wishlist (new app), Sidegrade and notes', () => {
   });
 });
 
-// The raider's own wishlist follows the officer's Season View, with no picker.
+// The raider's own wishlist is on the season the team opened, not Season View
+// (#2204).
 describe('Wishlist (new app), with an officer’s Season View on another season', () => {
-  it('shows the pinned season, read-only while its switch is off', async () => {
+  it('stays on the open season, editable', async () => {
     const opened = await open({ view: PINNED_ELSEWHERE.seasonView, openSeasons: [SEASON.code] });
     try {
       await showEditor(opened.page);
       expect(await opened.page.locator('main select#wishlist-season').count()).toBe(0);
       await expect(opened.page.locator('main .wishlist-season-name').textContent()).resolves.toBe(
-        `Wishlist for ${EARLIER_SEASON.name}`
+        `Wishlist for ${SEASON.name}`
       );
-      await opened.page.waitForSelector('main .wishlist-closed');
-      expect(await enabledMarks(opened.page)).toBe(0);
+      expect(await enabledMarks(opened.page)).toBeGreaterThan(0);
       expect(opened.pageErrors).toEqual([]);
     } finally {
       await opened.context.close();
@@ -427,7 +427,7 @@ describe('Wishlist (new app), with an officer’s Season View on another season'
   });
 });
 
-// A raider's wishlist is on the officer's season, whatever else is open.
+// A raider's own wishlist is on the team's open season, else the live one.
 describe('Wishlist (new app), the season', () => {
   const picker = (page) => page.locator('main select#wishlist-season');
   const bisCount = (page) => page.locator('main .wishlist-summary .wishlist-bis').textContent();
@@ -445,18 +445,7 @@ describe('Wishlist (new app), the season', () => {
     }
   });
 
-  // A switch left on for a finished tier, which nothing turns off.
-  it('does not offer a season before the live tier, even while it is open', async () => {
-    const opened = await open({ openSeasons: [SEASON.code, EARLIER_SEASON.code] });
-    try {
-      await showEditor(opened.page);
-      expect(await picker(opened.page).count()).toBe(0);
-      await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${SEASON.name}`);
-    } finally {
-      await opened.context.close();
-    }
-  });
-
+  // A switch left on for a finished season, which nothing turns off.
   it('stays on the live tier, read-only, when only a season before it is open', async () => {
     const opened = await open({ openSeasons: [EARLIER_SEASON.code] });
     try {
@@ -472,7 +461,7 @@ describe('Wishlist (new app), the season', () => {
 
   // The name on file, whatever the code looks like (#1368).
   it('names a season by its stored name, not one worked out from its code', async () => {
-    const opened = await open({ openSeasons: [ODD_SEASON.code], seasons: ODD_NEXT, view: ODD_SEASON.code });
+    const opened = await open({ openSeasons: [ODD_SEASON.code], seasons: ODD_NEXT });
     try {
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${ODD_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(/^0 of \d+ slots/);
@@ -484,13 +473,14 @@ describe('Wishlist (new app), the season', () => {
     }
   });
 
-  it('names the next season when the officer pinned it', async () => {
-    const opened = await open({ openSeasons: [NEXT_SEASON.code], view: NEXT_SEASON.code });
+  it('is on the next season when the team opened it, whatever Season View shows (#2204)', async () => {
+    const opened = await open({ openSeasons: [NEXT_SEASON.code], view: SEASON.code });
     try {
       await showEditor(opened.page);
       expect(await picker(opened.page).count()).toBe(0);
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${NEXT_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(/^0 of 16 slots/);
+      expect(await enabledMarks(opened.page)).toBeGreaterThan(0);
     } finally {
       await opened.context.close();
     }

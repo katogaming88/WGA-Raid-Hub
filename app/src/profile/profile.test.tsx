@@ -238,14 +238,26 @@ describe('a raider an officer unlocked', () => {
     expect(screen.queryByText(CLOSED)).toBeNull();
   });
 
-  it('cannot edit another season', async () => {
+  // Season View is the officers' (#2204): it moves neither the unlock nor the
+  // season the team opened.
+  it('stays on the live season, editable, with Season View on another', async () => {
     page('MID3', []);
-    expect(await screen.findByText(CLOSED)).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /^BiS/ })).toBeInTheDocument();
+    expect(document.querySelector('.wishlist-season-name')).toHaveTextContent(`Wishlist for ${SEASON.name}`);
   });
 
-  it('cannot edit the live season while another is open', async () => {
+  it('is on the season the team opened, with Season View on the live one', async () => {
     page(null, ['MID3']);
+    await waitFor(() =>
+      expect(document.querySelector('.wishlist-season-name')).toHaveTextContent('Wishlist for Midnight Season 3')
+    );
+    expect(screen.queryByText(CLOSED)).toBeNull();
+  });
+
+  it('cannot edit the live season while only a finished one is open', async () => {
+    page(null, ['MID1']);
     expect(await screen.findByText(CLOSED)).toBeInTheDocument();
+    expect(document.querySelector('.wishlist-season-name')).toHaveTextContent(`Wishlist for ${SEASON.name}`);
   });
 });
 
@@ -1215,8 +1227,8 @@ const SIGNUP = {
 
 function withSignup(who: ReturnType<typeof person>, wishlistOpen = true) {
   const base = profileHandlers(who, {
-    // The page follows the officer's Season View, so next season is pinned.
-    team_settings: () => ({ data: { view: 'MID3' } }),
+    // Season View stays on the live season: the signup's own is what opens (#2204).
+    team_settings: () => ({ data: { view: null } }),
     team_seasons: () => ({ data: [{ season_code: 'MID3', wishlist_open: wishlistOpen }] }),
     signup_item_preferences: () => ({ data: [] }),
     items: () => ({

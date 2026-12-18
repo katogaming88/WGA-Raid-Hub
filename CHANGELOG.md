@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.395.1] - 2026-12-18
+
+### Project
+
+- New app: a raider's own wishlist is on the season their team has open, whatever Season View shows, so they can fill in Season 3 while Loot priority stays on Season 2. Someone who signed up but isn't on the roster yet edits the season they signed up for (#2204).
+- New app: Settings > Season and Loot priority say when wishlists are open for a season Loot priority isn't showing (#2204).
+
 ## [3.395.0] - 2026-12-18
 
 ### Backend
