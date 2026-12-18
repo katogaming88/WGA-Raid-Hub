@@ -204,16 +204,23 @@ a.button {
   border-bottom: 1px solid var(--border);
 }
 
+/* Saturday and Sunday sit a shade apart from the weekdays. */
+.month-grid .month-day:nth-child(7n + 1),
+.month-grid .month-day:nth-child(7n) {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
 .month-daynum {
   padding-left: var(--space-2);
-  color: var(--text-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  line-height: 24px;
+  color: var(--text);
+  font-size: var(--text-lg);
+  font-weight: 700;
+  line-height: 28px;
 }
 
 .month-day-other .month-daynum {
   color: var(--text-dim);
+  font-size: var(--text-md);
   font-weight: 400;
 }
 
@@ -251,6 +258,74 @@ a.button {
 
 a.night-chip:hover {
   background: var(--hover);
+}
+
+/* The raid's picture behind a night (#2192). One night in a day fills the whole
+   day; more than one keeps its own size, with the picture fading in from the
+   right. The panel color over it keeps the words readable in both themes. */
+.night-has-art {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+.night-art {
+  position: absolute;
+  z-index: -1;
+  inset: 0 0 0 30%;
+  width: 70%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 70%);
+  mask-image: linear-gradient(90deg, transparent, #000 70%);
+}
+
+.month-day-night:only-of-type .night-has-art {
+  min-height: 96px;
+}
+
+/* Light mode: a wash over the picture turns it muddy, so a filled day keeps the
+   picture clear along the bottom and the words sit on a clean top. */
+:root[data-theme='light'] .night-has-art {
+  background: var(--panel);
+}
+
+:root[data-theme='light'] .month-day-night:only-of-type .night-art {
+  opacity: 1;
+}
+
+:root[data-theme='light'] .month-day-night:only-of-type .night-has-art::after {
+  background: linear-gradient(
+    180deg,
+    var(--panel) 0%,
+    color-mix(in srgb, var(--panel) 92%, transparent) 28%,
+    transparent 75%
+  );
+}
+
+.night-has-art .night-time {
+  color: var(--text);
+}
+
+.month-day-night:only-of-type .night-art {
+  inset: 0;
+  width: 100%;
+  opacity: 0.6;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
+.month-day-night:only-of-type .night-has-art::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(
+    180deg,
+    color-mix(in srgb, var(--panel) 30%, transparent),
+    color-mix(in srgb, var(--panel) 82%, transparent)
+  );
 }
 
 .night-optional {

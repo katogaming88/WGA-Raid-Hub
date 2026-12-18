@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.393.3] - 2026-12-17
+
+### Project
+
+- New app: on the calendar, each raid night shows the picture of the season's raid behind it (a day with one night is filled by it), Saturday and Sunday sit a shade apart, and the date numbers are bigger and bolder. A raid Blizzard has no picture for yet shows the expansion's key art instead (#2192).
+
+---
+
 ## [3.393.2] - 2026-12-17
 
 ### Project

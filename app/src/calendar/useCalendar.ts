@@ -234,7 +234,7 @@ export function useSeasons() {
   return useSupabaseQuery<SeasonRow[]>(['seasons'], async (client) => {
     const { data, error } = await client
       .from('seasons')
-      .select('code, display_name, starts_at, ends_at')
+      .select('code, display_name, starts_at, ends_at, expansion')
       .order('starts_at', { nullsFirst: false })
       .order('position');
     return error ? { data: null, error } : { data: visibleSeasons(data ?? []), error: null };

@@ -48,6 +48,7 @@ import {
   type RaidNight,
   type ScheduleRule
 } from './calendar';
+import { raidArtsOn } from './lineup';
 import { BossLineup } from './BossLineup';
 import { UsualGroups } from './BossGroupsPage';
 import { AddNightForm, CancelledNightCard, NightOfficerBar } from './NightOfficer';
@@ -59,6 +60,8 @@ import {
   useRsvpOff,
   useSchedule,
   useScheduleChanges,
+  useEncounters,
+  useSeasons,
   useSetOwnAnswer
 } from './useCalendar';
 import { useViewer, type Viewer } from './useViewer';
@@ -216,6 +219,14 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
   );
 }
 
+// The picture behind a night. One that fails to load (a raid Blizzard has no art
+// for yet) hands over to the next candidate; with none left it shows nothing.
+function NightArt({ urls }: { urls: string[] }) {
+  const [i, setI] = useState(0);
+  const src = urls[i];
+  return src ? <img className="night-art" src={src} alt="" loading="lazy" onError={() => setI(i + 1)} /> : null;
+}
+
 function Month({
   officerTools,
   year,
@@ -243,6 +254,10 @@ function Month({
   const todayIso = isoDate(today);
   const seesAnswers = viewer.access.kind !== 'none';
   const mplusShown = useTeamFeatures(useTeam().id).data?.mplus ?? true;
+  // The raid's picture behind each night (#2192); the month shows without it while it loads.
+  const seasons = useSeasons().data;
+  const encounters = useEncounters().data;
+  const artOn = (date: string) => (seasons && encounters ? raidArtsOn(seasons, encounters, date) : []);
   const mine = (night: RaidNight) =>
     viewer.me
       ? statusFor(
@@ -302,6 +317,7 @@ function Month({
     const night = entry.night!;
     const counts = seesAnswers ? monthCounts(players, night, answers) : null;
     const status = mine(night);
+    const art = artOn(night.date);
     const { title, titleClass, word, level } = nightHeading(night);
     const label = [
       shortDay(night.date),
@@ -317,7 +333,7 @@ function Month({
       .join(', ');
     return (
       <Link
-        className={`night-chip${night.optional ? ' night-optional' : night.extra ? ' night-extra' : ''}${
+        className={`night-chip${art.length ? ' night-has-art' : ''}${night.optional ? ' night-optional' : night.extra ? ' night-extra' : ''}${
           night.date < todayIso ? ' night-past' : ''
         }`}
         to={`${base}?date=${night.date}`}
@@ -328,6 +344,7 @@ function Month({
           <span className={`night-title ${titleClass}`.trim()}>{title}</span>{' '}
           <span className="night-time">{startTime(night)}</span>
         </span>{' '}
+        {art.length > 0 && <NightArt urls={art} />}
         {word && <span className="night-difficulty">{word}</span>}{' '}
         {level && <span className={`night-difficulty ${level.className}`}>{level.label}</span>}{' '}
         {counts && (
