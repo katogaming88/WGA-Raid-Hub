@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: on the calendar, each raid night shows the picture of the season's raid behind it (a day with one night is filled by it), Saturday and Sunday sit a shade apart, and the date numbers are bigger and bolder. A raid with no picture yet shows the plain block (#2192).
+- New app: on the calendar, each raid night shows the picture of the season's raid behind it (a day with one night is filled by it), Saturday and Sunday sit a shade apart, and the date numbers are bigger and bolder. A raid Blizzard has no picture for yet shows the expansion's key art instead (#2192).
 
 ---
 

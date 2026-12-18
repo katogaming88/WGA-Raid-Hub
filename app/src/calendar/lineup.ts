@@ -12,7 +12,13 @@ import { displayName, rosterOf, statusFor, type Answer, type NightRow, type Raid
 
 // Rows as read
 
-export type SeasonRow = { code: string; display_name: string; starts_at: string | null; ends_at: string | null };
+export type SeasonRow = {
+  code: string;
+  display_name: string;
+  starts_at: string | null;
+  ends_at: string | null;
+  expansion?: string | null;
+};
 export type EncounterRow = {
   id: number;
   name: string;
@@ -220,21 +226,35 @@ export function seasonOn(seasons: SeasonRow[], date: string): string | null {
   );
 }
 
-// The picture of the raid a night is in (#2192): Blizzard's own art for the
-// season's full raid, linked the way boss art is. The address is the raid's
-// name in lowercase with dashes, and a raid Blizzard has no art for (a new
-// one) simply shows nothing.
-export function raidArtOn(seasons: SeasonRow[], encounters: EncounterRow[], date: string): string | null {
-  const season = seasonOn(seasons, date);
-  const zones = encounters.map((e) => e.zone).filter((z) => z.season === season && !z.is_mini_raid);
-  const zone = zones.sort((a, b) => a.sort_index - b.sort_index)[0];
-  if (!zone) return null;
-  const slug = zone.name
+// An expansion's own picture (#2192), for a raid Blizzard has no art for yet.
+// Linked from Wowhead's copy of the key art, not hosted. A new expansion adds a
+// line; one without a line just has no fallback.
+const EXPANSION_ART: Record<string, string> = {
+  Midnight:
+    'https://wow.zamimg.com/uploads/blog/images/50167-midnights-new-key-art-is-an-epic-battle-of-darkness-versus-light.jpg'
+};
+
+// The pictures a night can show, best first: Blizzard's own art for the raid of
+// the season it falls in (the address is the raid's name in lowercase with
+// dashes), then its expansion's. A missing picture fails to load, and the page
+// tries the next.
+export function raidArtsOn(seasons: SeasonRow[], encounters: EncounterRow[], date: string): string[] {
+  const code = seasonOn(seasons, date);
+  if (!code) return [];
+  const raid = encounters
+    .map((e) => e.zone)
+    .filter((z) => z.season === code && !z.is_mini_raid)
+    .sort((a, b) => a.sort_index - b.sort_index)[0];
+  const expansion = EXPANSION_ART[seasons.find((s) => s.code === code)?.expansion ?? ''];
+  const slug = raid?.name
     .toLowerCase()
     .replace(/['\u2019]/g, '')
     .replace(/[^a-z0-9]+/g, '-')
     .replace(/^-|-$/g, '');
-  return `https://render.worldofwarcraft.com/us/zones/${slug}-small.jpg`;
+  return [
+    ...(slug ? [`https://render.worldofwarcraft.com/us/zones/${slug}-small.jpg`] : []),
+    ...(expansion ? [expansion] : [])
+  ];
 }
 
 export type LineupBoss = {
