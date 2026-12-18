@@ -76,7 +76,9 @@ describe('Record Sale on a newer copy of an open item (#1205)', () => {
   it('records the sale on the first finder’s find from the main button', async () => {
     const client = await openWarningOnNewerFind();
     await userEvent.click(screen.getByRole('button', { name: 'Record on older find' }));
-    await waitFor(() => expect(client.rpcs).toContainEqual(['boe_record_sale', { p_id: 1, p_sale_price: 250000, p_from_id: 2 }]));
+    await waitFor(() =>
+      expect(client.rpcs).toContainEqual(['boe_record_sale', { p_id: 1, p_sale_price: 250000, p_from_id: 2 }])
+    );
     expect(client.rpcs.filter(([name]) => name === 'boe_record_sale')).toHaveLength(1);
   });
 

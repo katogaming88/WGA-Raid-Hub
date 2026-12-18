@@ -1731,9 +1731,8 @@ describe('a sale recorded on the older find from a newer one', () => {
 
   it('a Found newer find stays Found', async () => {
     await withTxn(async ({ q, asUser }) => {
-      const newer = (
-        await q("insert into public.boe_items (team_id, item_name) values (1, 'Seed Twin') returning id")
-      ).rows[0].id;
+      const newer = (await q("insert into public.boe_items (team_id, item_name) values (1, 'Seed Twin') returning id"))
+        .rows[0].id;
       await asUser(OFFICER_T1, 'select * from public.boe_record_sale(1, 100000, null, null, $1)', [newer]);
       expect((await q('select status from public.boe_items where id = $1', [newer])).rows[0].status).toBe('found');
     });
