@@ -21,7 +21,7 @@ answers to.
 
 ### Project
 
-- New app: Settings > Season says which season is open, what turning another one on will close, and what it closed (#2206).
+- New app: Settings > Season says which season is open, what turning another one on will close, and what it closed. Finished seasons are no longer offered (#2206).
 - Time log: today's rows for #1597, #2207, #2116 and #2183 corrected from the session record (#2206).
 
 ## [3.394.9] - 2026-12-18

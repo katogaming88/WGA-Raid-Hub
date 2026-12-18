@@ -2,7 +2,41 @@
 -- raider's individual unlock (players.wishlist_allowed) means the live season
 -- only, and only while no season is open.
 
--- Data first, so the unique index below can build. Where two seasons are open
+-- A trigger, because the unlock is set by a plain update on players as well as
+-- by functions. It looks whenever a row would hold an unlock, a move to
+-- another team included. Before the data below, so an unlock saved during the
+-- deploy waits for it rather than surviving the clearing.
+create function public.wishlist_unlock_needs_closed_seasons()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_season text;
+begin
+  perform 1 from public.teams where id = new.team_id for share;
+
+  select s.display_name into v_season
+    from public.team_seasons ts
+    join public.seasons s on s.code = ts.season_code
+   where ts.team_id = new.team_id and ts.wishlist_open;
+  if found then
+    raise exception 'This team''s wishlists are open for %, so one raider can''t be unlocked on their own', v_season;
+  end if;
+  return new;
+end;
+$$;
+
+revoke all on function public.wishlist_unlock_needs_closed_seasons() from public, anon, authenticated;
+
+create trigger players_wishlist_unlock_needs_closed_seasons
+  before insert or update of wishlist_allowed, team_id on public.players
+  for each row
+  when (new.wishlist_allowed)
+  execute function public.wishlist_unlock_needs_closed_seasons();
+
+-- The data, before the unique index it has to satisfy. Where two seasons are open
 -- the newest stays: one with no start date yet is after every dated one.
 with ranked as (
   select ts.id,
@@ -143,39 +177,6 @@ begin
   return v_row;
 end;
 $$;
-
--- A trigger, because the unlock is set by a plain update on players as well as
--- by functions. It looks whenever a row would hold an unlock, a move to
--- another team included.
-create function public.wishlist_unlock_needs_closed_seasons()
-returns trigger
-language plpgsql
-security definer
-set search_path = public
-as $$
-declare
-  v_season text;
-begin
-  perform 1 from public.teams where id = new.team_id for share;
-
-  select s.display_name into v_season
-    from public.team_seasons ts
-    join public.seasons s on s.code = ts.season_code
-   where ts.team_id = new.team_id and ts.wishlist_open;
-  if found then
-    raise exception 'This team''s wishlists are open for %, so one raider can''t be unlocked on their own', v_season;
-  end if;
-  return new;
-end;
-$$;
-
-revoke all on function public.wishlist_unlock_needs_closed_seasons() from public, anon, authenticated;
-
-create trigger players_wishlist_unlock_needs_closed_seasons
-  before insert or update of wishlist_allowed, team_id on public.players
-  for each row
-  when (new.wishlist_allowed)
-  execute function public.wishlist_unlock_needs_closed_seasons();
 
 create or replace function public.restrict_item_preferences_to_open_wishlist()
 returns trigger

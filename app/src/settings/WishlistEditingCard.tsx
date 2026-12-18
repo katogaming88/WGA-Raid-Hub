@@ -38,9 +38,13 @@ const useWishlistSeasons = () =>
 
 // The seasons a wishlist can be opened for: the ones whose raid has been added,
 // the same list as Season view, so the priority page can always show it
-// (#1928). One already open without a raid stays listed so it can be closed.
-export const wishlistSeasonOptions = (seasons: WishlistSeason[], openSeasons: string[]) =>
-  seasons.filter((s) => s.hasRaid || openSeasons.includes(s.code));
+// (#1928), from the live one on, since opening a finished season would close
+// the one raiders use (#2206). Any other season already open stays listed so it
+// can be closed.
+export const wishlistSeasonOptions = (seasons: WishlistSeason[], openSeasons: string[]) => {
+  const live = seasons.findIndex((s) => s.code === currentSeason(seasons)?.code);
+  return seasons.filter((s, i) => (s.hasRaid && i >= live) || openSeasons.includes(s.code));
+};
 
 // How many raiders on the roster an officer has unlocked on their own.
 const useWishlistUnlocks = (teamId: number) =>

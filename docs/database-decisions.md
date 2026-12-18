@@ -21,7 +21,8 @@ A team could have wishlist editing open for several seasons at once, and a raide
 - **The unlock means the live season, and only while no season is open** (Kat, 2026-12-18). A row with no season now opens for nobody; only an unlock opened those before.
 - **A trigger refuses an unlock while a season is open**, `players_wishlist_unlock_needs_closed_seasons`, rather than a check in each writer: the unlock is a plain update on `players`. It also looks when a character moves to another team.
 - **`set_team_season()` locks the team's row when it opens a season, and the trigger takes a share of that lock.** Without it an unlock saved in the same moment would outlive the opening, and come back to life when the season closed.
-- **Data at the merge**: Sandbox had Season 2 and Season 3 open and keeps Season 3. The unlocks end on both teams with a season open: 11 on Phoenix (6 on the roster) and 9 on Hellfire Rollers (6 on the roster). Hellfire's open season is the live one, so nobody there loses anything they can edit today. These audit rows have no name beside them, since no one pressed a button.
+- **Data at the merge**: Sandbox had Season 2 and Season 3 open and keeps Season 3. The unlocks end on both teams with a season open: 11 on Phoenix (6 on the roster) and 9 on Hellfire Rollers (6 on the roster). Hellfire's open season is the live one, so nobody there loses anything they can edit today. These audit rows name the raiders but no officer, since no one pressed a button.
+- **Settings offers only the live season and later ones** (CodeRabbit on the PR): opening a finished season would now close the live one, and raiders can't put a wishlist on it. One already open stays listed so it can be closed.
 - **A season left open after it ends still counts as open**, so an officer closes it before unlocking one raider.
 
 ---

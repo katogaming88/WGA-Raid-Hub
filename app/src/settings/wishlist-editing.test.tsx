@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
+import { wishlistSeasonOptions } from './WishlistEditingCard';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
 
 // Settings > Season > Wishlist editing (#1823).
@@ -104,6 +105,24 @@ describe('One season open at a time (#2206)', () => {
 });
 
 describe('Wishlist editing seasons (#1928)', () => {
+  it('leaves out a finished season, unless it is open and needs closing (#2206)', () => {
+    const season = (code: string, starts_at: string | null, ends_at: string | null) => ({
+      code,
+      display_name: code,
+      starts_at,
+      ends_at,
+      hasRaid: true
+    });
+    const list = [
+      season('MID1', '2026-01-01', '2026-05-31'),
+      season('MID2', '2026-06-01', null),
+      season('MID3', null, null)
+    ];
+    const offered = (open: string[]) => wishlistSeasonOptions(list, open).map((s) => s.code);
+    expect(offered([])).toEqual(['MID2', 'MID3']);
+    expect(offered(['MID1'])).toEqual(['MID1', 'MID2', 'MID3']);
+  });
+
   it('offers only seasons whose raid has been added', async () => {
     renderApp(PATH, handlers('team_leader'));
     const select = await screen.findByLabelText('Wishlist season');

@@ -179,7 +179,8 @@ describe('one season open for wishlist editing (#2206)', () => {
       await expect(allow()).rejects.toThrow(/wishlists are open for Midnight Season 2/);
       await q('rollback to savepoint s');
       // Anything else on the row still saves.
-      await asUser(OFFICER_T1, "update public.players set nickname = 'Nick' where id = $1", [pid]);
+      const nick = "update public.players set nickname = 'Nick' where id = $1 returning nickname";
+      expect((await asUser(OFFICER_T1, nick, [pid])).rows).toEqual([{ nickname: 'Nick' }]);
       await set(asUser, TEAM_LEADER_T1, null, false, 1, 'MID2');
       expect((await allow()).rowCount).toBe(1);
       expect(await unlocked(q, [pid])).toEqual([pid]);

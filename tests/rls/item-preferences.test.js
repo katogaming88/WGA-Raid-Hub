@@ -426,6 +426,10 @@ describe('a raider writes to their wishlist only in a season the team has opened
       const season = await tier(q, false);
       await expect(asUser(RAIDER_T1, PICK, [pid, season])).rejects.toThrow(CLOSED);
     });
+    await withTxn(async ({ q, asAnon }) => {
+      const pid = await ownPlayer(q);
+      await expect(asAnon(PICK, [pid, 'MID2'])).rejects.toMatchObject({ code: RLS_DENIED });
+    });
   });
 
   // set_team_season() clears the unlocks when it opens a season, so this row
