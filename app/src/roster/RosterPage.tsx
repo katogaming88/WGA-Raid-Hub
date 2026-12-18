@@ -37,7 +37,7 @@ import '../settings/settings.css';
 import { useGeneralSettings, useLootCouncil } from '../settings/useSettings';
 import { needsALook, newJoiners } from './lookLines';
 import { AccountsLine, QuickClaim } from './AccountsLine';
-import { ArchivedRoster } from './ArchivedRoster';
+import { ArchivedRoster, byMember } from './ArchivedRoster';
 import { NameRowActions } from './NameRowActions';
 import { NeedsALook } from './NeedsALook';
 import { LeaveTag, leaveByMember } from '../leave/LeaveTag';
@@ -103,7 +103,12 @@ export function RosterPage() {
         ]
       : []),
     ...(officer
-      ? [{ id: 'archived' as const, label: archived.isSuccess ? `Archived (${archived.data.length})` : 'Archived' }]
+      ? [
+          {
+            id: 'archived' as const,
+            label: archived.isSuccess ? `Archived (${byMember(archived.data).length})` : 'Archived'
+          }
+        ]
       : [])
   ];
   const showing = tabs.some((t) => t.id === tab) ? tab : 'current';

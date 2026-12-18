@@ -332,8 +332,9 @@ const ACCOUNTS = {
   }
 };
 
-// The Archived tab (#1360 part 3): one character archived with a reason and
-// the officer's words, one with no reason on record.
+// The Archived tab (#1360 part 3): a member with two archived characters on
+// one row (#2197), with a reason and the officer's words, and one character
+// from before memberships with no reason on record.
 const ARCHIVED_TAB = {
   path: '/g/wga/t/phoenix/roster',
   sentinel: 'table.roster-table',
@@ -348,10 +349,24 @@ const ARCHIVED_TAB = {
         id: 90,
         name_realm: 'Oldmain-Illidan',
         nickname: 'Oldie',
+        team_member_id: 900,
         archived_at: '2026-09-20T23:30:00Z',
         player_officer_notes: { archived_reason: 'schedule_conflict', archived_reason_detail: 'New job, works nights' }
       },
-      { ...SCENARIO.players[1], id: 91, name_realm: 'Quietone-Illidan', archived_at: '2026-08-02T01:00:00Z' }
+      {
+        ...SCENARIO.players[1],
+        id: 92,
+        name_realm: 'Oldermain-Illidan',
+        team_member_id: 900,
+        archived_at: '2026-09-01T23:30:00Z'
+      },
+      {
+        ...SCENARIO.players[1],
+        id: 91,
+        name_realm: 'Quietone-Illidan',
+        team_member_id: null,
+        archived_at: '2026-08-02T01:00:00Z'
+      }
     ]
   },
   click: 'role=tab[name="Archived (2)"]',

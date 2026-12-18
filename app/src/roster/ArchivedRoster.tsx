@@ -19,6 +19,23 @@ import {
 
 const reasonLabel = (value: string | null) => ARCHIVE_REASONS.find((r) => r.value === value)?.label ?? null;
 
+const names = (row: ArchivedRow) => {
+  const character = row.name_realm.split('-')[0]!;
+  return { character, name: row.nickname || character };
+};
+
+// One row per member (#2197), their characters newest archived first, so the
+// one they left on leads. Rows from before memberships stay one each. The rows
+// come newest first, so the members do too.
+export function byMember(rows: ArchivedRow[]) {
+  const members = new Map<string, ArchivedRow[]>();
+  for (const row of rows) {
+    const key = row.team_member_id === null ? `p${row.id}` : `m${row.team_member_id}`;
+    members.set(key, [...(members.get(key) ?? []), row]);
+  }
+  return [...members.values()];
+}
+
 // Officers: everyone archived off the team (#1360 part 3), with when and why,
 // and Re-add to roster to put them back as they were. Someone marked not
 // welcome back (#1500) gets a red tag and Welcome back in place of Re-add.
@@ -79,13 +96,14 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
             </tr>
           </thead>
           <tbody>
-            {rows.map((row) => {
-              const [character] = row.name_realm.split('-');
-              const name = row.nickname || character!;
+            {byMember(rows).map((chars) => {
+              const row = chars[0]!;
+              const others = chars.slice(1);
+              const notes = row.player_officer_notes;
+              const { character, name } = names(row);
               const cls = row.classes_specs?.class ?? '';
               const spec = row.classes_specs?.spec ?? '';
               const icon = specIcon(cls, spec);
-              const notes = row.player_officer_notes;
               const reason = reasonLabel(notes?.archived_reason ?? null);
               const mark = row.team_member_id !== null ? marks.data?.get(row.team_member_id) : undefined;
               return (
@@ -101,6 +119,26 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                         {spec} {cls}
                       </span>
                     )}
+                    {others.map((alt) => {
+                      const altCls = alt.classes_specs?.class ?? '';
+                      const altSpec = alt.classes_specs?.spec ?? '';
+                      const altIcon = specIcon(altCls, altSpec);
+                      return (
+                        <span key={alt.id} className="archived-other">
+                          {altIcon && (
+                            <img className="spec-icon" src={altIcon} alt="" width={16} height={16} loading="lazy" />
+                          )}
+                          <span className="raider-name" style={{ color: classColor(altCls) }}>
+                            {names(alt).character}
+                          </span>
+                          {(altSpec || altCls) && (
+                            <span className="raider-spec">
+                              {altSpec} {altCls}
+                            </span>
+                          )}
+                        </span>
+                      );
+                    })}
                   </th>
                   <td className="num">{awardDate(row.archived_at)}</td>
                   <td className="archived-why">
@@ -167,20 +205,33 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                         )
                       ) : (
                         <>
-                          <button
-                            type="button"
-                            className="button"
-                            // Held until the marks load, so a No never shows Re-add.
-                            disabled={restore.isPending || marks.isPending}
-                            onClick={() =>
-                              restore.mutate(
-                                { playerId: row.id, name },
-                                { onSuccess: () => announce('success', `${name} is back on the roster.`) }
-                              )
-                            }
-                          >
-                            Re-add to roster<span className="visually-hidden">: {name}</span>
-                          </button>
+                          {/* Per character, so officers choose which one comes back (#2197). */}
+                          {chars.map((char) => {
+                            const charName = others.length ? names(char).character : name;
+                            return (
+                              <button
+                                key={char.id}
+                                type="button"
+                                className="button"
+                                // Held until the marks load, so a No never shows Re-add.
+                                disabled={restore.isPending || marks.isPending}
+                                onClick={() =>
+                                  restore.mutate(
+                                    { playerId: char.id, name: charName },
+                                    { onSuccess: () => announce('success', `${charName} is back on the roster.`) }
+                                  )
+                                }
+                              >
+                                {others.length ? (
+                                  `Re-add ${charName}`
+                                ) : (
+                                  <>
+                                    Re-add to roster<span className="visually-hidden">: {name}</span>
+                                  </>
+                                )}
+                              </button>
+                            );
+                          })}
                           {/* For anyone removed before the question existed (#1500). */}
                           {row.team_member_id !== null && marks.isSuccess && (
                             <button
