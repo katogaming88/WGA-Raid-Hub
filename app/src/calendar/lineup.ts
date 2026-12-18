@@ -220,6 +220,23 @@ export function seasonOn(seasons: SeasonRow[], date: string): string | null {
   );
 }
 
+// The picture of the raid a night is in (#2192): Blizzard's own art for the
+// season's full raid, linked the way boss art is. The address is the raid's
+// name in lowercase with dashes, and a raid Blizzard has no art for (a new
+// one) simply shows nothing.
+export function raidArtOn(seasons: SeasonRow[], encounters: EncounterRow[], date: string): string | null {
+  const season = seasonOn(seasons, date);
+  const zones = encounters.map((e) => e.zone).filter((z) => z.season === season && !z.is_mini_raid);
+  const zone = zones.sort((a, b) => a.sort_index - b.sort_index)[0];
+  if (!zone) return null;
+  const slug = zone.name
+    .toLowerCase()
+    .replace(/['\u2019]/g, '')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-|-$/g, '');
+  return `https://render.worldofwarcraft.com/us/zones/${slug}-small.jpg`;
+}
+
 export type LineupBoss = {
   id: number;
   name: string;
