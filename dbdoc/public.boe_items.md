@@ -174,6 +174,7 @@ erDiagram
   text url_code
   text name_realm_key
   integer name_id FK
+  boolean loot_only
 }
 "public.items" {
   integer id

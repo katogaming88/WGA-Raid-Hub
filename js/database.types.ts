@@ -2248,6 +2248,7 @@ export type Database = {
           is_bench: boolean
           is_trial: boolean
           join_date: string | null
+          loot_only: boolean
           m_plus_excluded: boolean
           m_plus_note: string | null
           name_id: number | null
@@ -2275,6 +2276,7 @@ export type Database = {
           is_bench?: boolean
           is_trial?: boolean
           join_date?: string | null
+          loot_only?: boolean
           m_plus_excluded?: boolean
           m_plus_note?: string | null
           name_id?: number | null
@@ -2302,6 +2304,7 @@ export type Database = {
           is_bench?: boolean
           is_trial?: boolean
           join_date?: string | null
+          loot_only?: boolean
           m_plus_excluded?: boolean
           m_plus_note?: string | null
           name_id?: number | null

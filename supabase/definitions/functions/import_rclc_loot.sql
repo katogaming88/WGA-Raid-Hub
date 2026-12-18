@@ -145,8 +145,8 @@ begin
        where team_id = p_team_id
          and lower(replace(name_realm, ' ', '')) = lower(replace(v_name_realm, ' ', ''));
       if v_player_id is null then
-        insert into public.players (team_id, name_realm, archived_at)
-        values (p_team_id, v_name_realm, now())
+        insert into public.players (team_id, name_realm, archived_at, loot_only)
+        values (p_team_id, v_name_realm, now(), true)
         returning id into v_player_id;
       end if;
 

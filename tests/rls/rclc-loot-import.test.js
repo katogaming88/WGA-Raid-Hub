@@ -238,6 +238,74 @@ describe('import_rclc_loot general behavior', () => {
     });
   });
 
+  // #2196: the Archived tab leaves these rows out until the character joins.
+  it('marks the stub loot_only, and joining the roster ends that for good', async () => {
+    await withTxn(async (q, asRole) => {
+      const NAME = 'Totallynewperson-Illidan';
+      const read = async () =>
+        (await q(`select id, loot_only from public.players where team_id = 1 and name_realm = $1`, [NAME])).rows[0];
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only', player: NAME })]);
+      const stub = await read();
+      expect(stub.loot_only).toBe(true);
+
+      await asRole(OFFICER_T1, `select public.restore_player($1)`, [stub.id]);
+      expect((await read()).loot_only).toBe(false);
+
+      // Archived later, it is a real departure, and nothing marks it again.
+      await q(`update public.players set archived_at = now() where id = $1`, [stub.id]);
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only-2', player: NAME, time: '23:00:00' })]);
+      await q(`update public.players set loot_only = true where id = $1`, [stub.id]);
+      expect((await read()).loot_only).toBe(false);
+    });
+  });
+
+  it('drops the mark when the archived stub is linked to a member, and not for another edit', async () => {
+    await withTxn(async (q, asRole) => {
+      const NAME = 'Totallynewperson-Illidan';
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only-linked', player: NAME })]);
+      const read = async () =>
+        (
+          await q(
+            `select loot_only, archived_at is not null as archived from public.players where team_id = 1 and name_realm = $1`,
+            [NAME]
+          )
+        ).rows[0];
+      await q(`update public.players set nickname = 'Tot' where team_id = 1 and name_realm = $1`, [NAME]);
+      expect(await read()).toEqual({ loot_only: true, archived: true });
+      await q(
+        `update public.players set team_member_id = (select min(id) from public.team_members where team_id = 1)
+          where team_id = 1 and name_realm = $1`,
+        [NAME]
+      );
+      expect(await read()).toEqual({ loot_only: false, archived: true });
+    });
+  });
+
+  it('lets the mark be taken off by hand', async () => {
+    await withTxn(async (q, asRole) => {
+      const NAME = 'Totallynewperson-Illidan';
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only-by-hand', player: NAME })]);
+      const res = await q(
+        `update public.players set loot_only = false where team_id = 1 and name_realm = $1 returning loot_only`,
+        [NAME]
+      );
+      expect(res.rows).toEqual([{ loot_only: false }]);
+    });
+  });
+
+  it('does not mark a character who was on the roster before they left', async () => {
+    await withTxn(async (q, asRole) => {
+      await q(`update public.players set archived_at = now() where team_id = 1 and name_realm = $1`, [
+        IMPORT_PLAYER_NAME
+      ]);
+      await importAs(asRole, OFFICER_T1, [row({ id: 'real-departure' })]);
+      const player = await q(`select loot_only from public.players where team_id = 1 and name_realm = $1`, [
+        IMPORT_PLAYER_NAME
+      ]);
+      expect(player.rows[0].loot_only).toBe(false);
+    });
+  });
+
   it('counts an unresolvable item from a raid boss without failing the row', async () => {
     await withTxn(async (q, asRole) => {
       await seedBoss(q);

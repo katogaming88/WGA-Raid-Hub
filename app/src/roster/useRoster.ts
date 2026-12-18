@@ -207,6 +207,7 @@ export type ArchivedRow = {
 
 // Officers: every archived character on the team, newest first, with why it
 // left (#1360 part 3). The reason is officer-only, so nobody else reads it.
+// A row a loot import made for someone never on the roster is left out (#2196).
 export function useArchivedPlayers(teamId: number, enabled: boolean) {
   return useSupabaseQuery<ArchivedRow[]>(
     ['archived', teamId],
@@ -219,6 +220,7 @@ export function useArchivedPlayers(teamId: number, enabled: boolean) {
           )
           .eq('team_id', teamId)
           .not('archived_at', 'is', null)
+          .eq('loot_only', false)
           .order('id')
           .range(from, to)
       );

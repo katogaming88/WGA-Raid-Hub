@@ -13,7 +13,7 @@
 | [public.rclc_loot](public.rclc_loot.md) | 11 |  | BASE TABLE |
 | [public.mplus_exclusion_requests](public.mplus_exclusion_requests.md) | 9 |  | BASE TABLE |
 | [public.player_wcl_season_perf](public.player_wcl_season_perf.md) | 7 |  | BASE TABLE |
-| [public.players](public.players.md) | 25 |  | BASE TABLE |
+| [public.players](public.players.md) | 26 |  | BASE TABLE |
 | [public.priority_order](public.priority_order.md) | 8 |  | BASE TABLE |
 | [public.scoring](public.scoring.md) | 11 |  | BASE TABLE |
 | [public.season_signups](public.season_signups.md) | 24 |  | BASE TABLE |
@@ -529,6 +529,7 @@
 | public.attendance_alt_exclusion | trigger |  | FUNCTION |
 | public.alt_report_attendance | trigger |  | FUNCTION |
 | public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer | FUNCTION |
+| public.players_loot_only_ends | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -901,6 +902,7 @@ erDiagram
   text url_code
   text name_realm_key
   integer name_id FK
+  boolean loot_only
 }
 "public.priority_order" {
   integer id

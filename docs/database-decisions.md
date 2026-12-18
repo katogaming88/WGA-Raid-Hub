@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-18 -- Loot-only names are marked, and the Archived tab leaves them out (#2196)
+
+Shipped: 20261218103715_players_loot_only.sql
+
+`import_rclc_loot()` makes an already-archived `players` row for a loot name that matches nobody on the team. On Phoenix 71 of 107 archived rows were these, beside real departures on the Archived tab.
+
+- **Hidden from the Archived tab, kept in loot history** (Kat, 2026-12-18).
+- **A column, `players.loot_only`, not a guess from the data**: some real early departures also have no join date or member. The import sets it when it makes the row.
+- **Rows on file marked by where they came from**: the import's own audit entry carries the same transaction time as `archived_at`, and the one-time script of 2026-07-08 wrote all its rows at one instant. 77 rows on production, 71 on Phoenix and 6 on Hellfire Rollers. Some have no loot rows left; they are marked too.
+- **Three rows from the 2026-07-08 script are left alone**, since each was later linked to a current member as their old character (Xyorill, Flamess, Inquizical).
+- **A trigger clears it**, `players_loot_only_ends`, when `archived_at` is cleared, so every way onto the roster is covered, or when the row is linked to a member (CodeRabbit on the PR), matching the three above. An update can never set it, so someone archived after being on the roster always shows.
+
+---
+
 ## 2026-12-17 -- Record on older find puts the newer find back to Found (#1519)
 
 Shipped: 20261217234946_boe_sale_resets_newer_find.sql
