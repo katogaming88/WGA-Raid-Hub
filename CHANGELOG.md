@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.394.3] - 2026-12-18
+
+### Project
+
+- New app: the Roster's Archived tab shows one row per member instead of one per character, and its count counts members. The character archived most recently leads the row, with its date and reason, and their other archived characters are listed under it. Each character keeps its own Re-add button (#2197).
+
+---
+
 ## [3.394.2] - 2026-12-18
 
 ### Project
