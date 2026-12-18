@@ -259,6 +259,28 @@ describe('import_rclc_loot general behavior', () => {
     });
   });
 
+  it('drops the mark when the archived stub is linked to a member, and not for another edit', async () => {
+    await withTxn(async (q, asRole) => {
+      const NAME = 'Totallynewperson-Illidan';
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only-linked', player: NAME })]);
+      const read = async () =>
+        (
+          await q(
+            `select loot_only, archived_at is not null as archived from public.players where team_id = 1 and name_realm = $1`,
+            [NAME]
+          )
+        ).rows[0];
+      await q(`update public.players set nickname = 'Tot' where team_id = 1 and name_realm = $1`, [NAME]);
+      expect(await read()).toEqual({ loot_only: true, archived: true });
+      await q(
+        `update public.players set team_member_id = (select min(id) from public.team_members where team_id = 1)
+          where team_id = 1 and name_realm = $1`,
+        [NAME]
+      );
+      expect(await read()).toEqual({ loot_only: false, archived: true });
+    });
+  });
+
   it('does not mark a character who was on the roster before they left', async () => {
     await withTxn(async (q, asRole) => {
       await q(`update public.players set archived_at = now() where team_id = 1 and name_realm = $1`, [

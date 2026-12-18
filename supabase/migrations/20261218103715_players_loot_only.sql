@@ -9,7 +9,7 @@ alter table public.players
   add constraint players_loot_only_is_archived check (not loot_only or archived_at is not null);
 
 comment on column public.players.loot_only is
-  'True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster, and it stays off if they are archived later.';
+  'True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster or is linked to a member, and it stays off if they are archived later.';
 
 -- The rows already on file, by where they came from rather than by what they
 -- lack: some early departures have no join date or member either.
@@ -36,15 +36,17 @@ update public.players p
         ));
 
 -- A trigger, so every way onto the roster (a signup, a trial, an invite link,
--- a re-add) drops the flag without each one having to remember it. An update
--- can only take it off, never put it on.
+-- a re-add) drops the flag without each one having to remember it. Linking the
+-- row to a member drops it too, as the rows above that were linked stay
+-- (CodeRabbit). An update can only take it off, never put it on.
 create function public.players_loot_only_ends()
 returns trigger
 language plpgsql
 set search_path = public
 as $$
 begin
-  new.loot_only := old.loot_only and new.archived_at is not null;
+  new.loot_only := old.loot_only and new.archived_at is not null
+                   and new.team_member_id is null and new.name_id is null;
   return new;
 end;
 $$;

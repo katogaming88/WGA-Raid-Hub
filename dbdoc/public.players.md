@@ -29,7 +29,7 @@
 | url_code | text | new_url_code() | false |  |  |  | The player's code in an address (/players/\<code\>, #1114). Random, unique site-wide, and fixed once issued so shared links keep working. |
 | name_realm_key | text |  | true | GENERATED ALWAYS AS lower(replace(name_realm, ' '::text, ''::text)) STORED |  |  | name_realm in lower case with spaces removed, so "Fxd-Area 52" and "fxd-Area52" are one character (#941). Unique per team. |
 | name_id | integer |  | true |  |  | [public.names](public.names.md) | The unclaimed Member (bare names row) carrying this character while nobody has claimed it (#1485). Set by players_unclaimed_get_member, which makes the Member when an active character has neither a membership nor a Member; cleared once team_member_id is set. Claiming or being assigned the Member hands its characters to that membership (names_hand_over_characters); claiming the character hands over the Member (players_claim_takes_member). |
-| loot_only | boolean | false | false |  |  |  | True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster, and it stays off if they are archived later. |
+| loot_only | boolean | false | false |  |  |  | True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster or is linked to a member, and it stays off if they are archived later. |
 
 ## Constraints
 

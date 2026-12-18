@@ -1290,7 +1290,7 @@
           "type": "boolean",
           "nullable": false,
           "default": "false",
-          "comment": "True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster, and it stays off if they are archived later."
+          "comment": "True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster or is linked to a member, and it stays off if they are archived later."
         }
       ],
       "indexes": [
