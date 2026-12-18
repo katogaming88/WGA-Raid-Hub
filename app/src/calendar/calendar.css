@@ -285,6 +285,25 @@ a.night-chip:hover {
   min-height: 96px;
 }
 
+/* Light mode: a wash over the picture turns it muddy, so a filled day keeps the
+   picture clear along the bottom and the words sit on a clean top. */
+:root[data-theme='light'] .night-has-art {
+  background: var(--panel);
+}
+
+:root[data-theme='light'] .month-day-night:only-of-type .night-art {
+  opacity: 1;
+}
+
+:root[data-theme='light'] .month-day-night:only-of-type .night-has-art::after {
+  background: linear-gradient(
+    180deg,
+    var(--panel) 0%,
+    color-mix(in srgb, var(--panel) 92%, transparent) 28%,
+    transparent 75%
+  );
+}
+
 .night-has-art .night-time {
   color: var(--text);
 }
