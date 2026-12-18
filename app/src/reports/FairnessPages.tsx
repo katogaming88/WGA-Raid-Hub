@@ -155,7 +155,7 @@ function FairnessChart({ report, caption, average }: { report: Fairness; caption
       {report.groups.map((g) => (
         <section key={g.role} className="fairness-group" aria-label={g.label}>
           <h2 className="fairness-role">{g.label}</h2>
-          <ul className="fairness-list">
+          <ul className="fairness-list stripe-rows">
             {g.rows.map((r) => (
               <li key={r.playerId} className="fairness-row">
                 <span className="fairness-name" style={{ color: classColor(r.className) }}>

@@ -103,6 +103,14 @@ button {
   font-weight: 650;
 }
 
+/* Every other row gets a faint shade so the eye can follow a line across a wide
+   table (#2154). On the row, so a cell with its own color or a hover color
+   paints over it. A div grid opts in with .stripe-rows. */
+tbody tr:nth-child(even),
+.stripe-rows > :nth-child(even) {
+  background: var(--stripe);
+}
+
 /* A table whose rows turn into short blocks on a phone (#1769): the first cell
    on its own line, the rest after it. A number carries its column's name. */
 @media (max-width: 720px) {

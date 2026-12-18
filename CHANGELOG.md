@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.393.1] - 2026-12-17
+
+### Project
+
+- New app: every other row in tables, and in the attendance night list and the fairness report lists, gets a faint shade so a line is easy to follow across a wide table. Works in dark and light mode, and row hover and rows with their own color show on top (#2154).
+
+---
+
 ## [3.393.0] - 2026-12-17
 
 ### Project
