@@ -459,7 +459,7 @@ A team's two switches per tier (#939): whether raiders can sign up and whether t
 | `team_id`       | int4        | FK -> `teams.id`, cascades on delete                        |
 | `season_code`   | text        | FK -> `seasons.code`; unique with `team_id`                 |
 | `signups_open`  | bool        | Raiders can submit a season signup for this tier            |
-| `wishlist_open` | bool        | Raiders can tag and edit their wishlist for this tier       |
+| `wishlist_open` | bool        | Raiders can edit their wishlist for it; one per team (#2206) |
 | `updated_at`    | timestamptz | Set by `set_team_season()` on every write                   |
 
 ---

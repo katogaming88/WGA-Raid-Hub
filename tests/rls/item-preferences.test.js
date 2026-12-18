@@ -21,9 +21,10 @@ import {
 // Every case mints the player its rows belong to (#1123): ownPlayer is a
 // character of RAIDER_T1's (linked to team_members 3, the team 1 raider),
 // otherPlayer one nobody has claimed. The seeded players are never written.
-// ownPlayer carries the per-raider wishlist override, because every case
-// outside the gate's own block is about who may write, not when (#936); the
-// gate's cases use gatedPlayer, the same character without it.
+// ownPlayer carries the per-raider wishlist unlock, because every case outside
+// the gate's own block is about who may write, not when (#936); it opens the
+// live season, MID2, so those cases write there (#2206). The gate's cases use
+// gatedPlayer, the same character without it.
 const RAIDER_T1_MEMBER = 3;
 const OFFICER_T1_MEMBER = 1;
 const gatedPlayer = (q, memberId = RAIDER_T1_MEMBER) => seedPlayer(q, { memberId });
@@ -65,7 +66,7 @@ describe('a raider manages only their own item_preferences', () => {
 
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'my first pick') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'my first pick', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -89,7 +90,7 @@ describe('a raider manages only their own item_preferences', () => {
       await expect(
         asUser(
           RAIDER_T1,
-          "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')",
+          "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
           [pid]
         )
       ).rejects.toMatchObject({ code: RLS_DENIED });
@@ -102,7 +103,7 @@ describe('a raider manages only their own item_preferences', () => {
       await expect(
         asUser(
           RAIDER_T1,
-          "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'major_upgrade')",
+          "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'major_upgrade', 'MID2')",
           [pid]
         )
       ).rejects.toThrow();
@@ -116,7 +117,7 @@ describe('officers can read but not directly write item_preferences', () => {
       const pid = await ownPlayer(q);
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
         [pid]
       );
       const res = await asUser(OFFICER_T1, 'select id from public.item_preferences where player_id = $1', [pid]);
@@ -129,7 +130,7 @@ describe('officers can read but not directly write item_preferences', () => {
       const pid = await ownPlayer(q);
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
         [pid]
       );
       const res = await asUser(OFFICER_T2, 'select id from public.item_preferences where player_id = $1', [pid]);
@@ -155,7 +156,7 @@ describe('officers can read but not directly write item_preferences', () => {
       const pid = await ownPlayer(q);
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
         [pid]
       );
       const res = await asUser(SITE_ADMIN, 'select id from public.item_preferences where player_id = $1', [pid]);
@@ -168,7 +169,7 @@ describe('officers can read but not directly write item_preferences', () => {
       const pid = await ownPlayer(q);
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
         [pid]
       );
       const res = await asUser(GUILD_OFFICER, 'select id from public.item_preferences where player_id = $1', [pid]);
@@ -183,7 +184,7 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       const pid = await ownPlayer(q);
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'redundant note') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'redundant note', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -199,7 +200,7 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       const pid = await ownPlayer(q);
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'original note') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'original note', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -215,7 +216,7 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       const pid = await ownPlayer(q);
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'a note') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'a note', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -234,7 +235,7 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       const pid = await ownPlayer(q);
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'a note') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'a note', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -255,7 +256,7 @@ describe('officers can clear (but not otherwise edit) a raider note', () => {
       const pid = await ownPlayer(q);
       const inserted = await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, note) values (1, $1, 1, 'bis', 'a note') returning id",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, note, season) values (1, $1, 1, 'bis', 'a note', 'MID2') returning id",
         [pid]
       );
       const id = inserted.rows[0].id;
@@ -275,12 +276,12 @@ describe('the slot-override unique index allows the same placeholder item once p
       const pid = await ownPlayer(q);
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, slot) values (1, $1, 1, 'bis', 'Neck')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, $1, 1, 'bis', 'Neck', 'MID2')",
         [pid]
       );
       await asUser(
         RAIDER_T1,
-        "insert into public.item_preferences (team_id, player_id, item_id, status, slot) values (1, $1, 1, 'ok', 'Ring')",
+        "insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, $1, 1, 'ok', 'Ring', 'MID2')",
         [pid]
       );
       const rows = (
@@ -294,7 +295,7 @@ describe('the slot-override unique index allows the same placeholder item once p
       await expect(
         asUser(
           RAIDER_T1,
-          "insert into public.item_preferences (team_id, player_id, item_id, status, slot) values (1, $1, 1, 'ok', 'Neck')",
+          "insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values (1, $1, 1, 'ok', 'Neck', 'MID2')",
           [pid]
         )
       ).rejects.toThrow();
@@ -322,12 +323,12 @@ describe('item_preferences.season holds a season code', () => {
     });
   });
 
+  // Written past the gate, which would turn it away first (#2206).
   it('a display name is refused', async () => {
-    await withTxn(async ({ q, asUser }) => {
-      const pid = await ownPlayer(q);
+    await withTxn(async ({ q }) => {
+      const pid = await gatedPlayer(q);
       await expect(
-        asUser(
-          RAIDER_T1,
+        q(
           "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'Midnight Season 2')",
           [pid]
         )
@@ -394,7 +395,7 @@ describe('a raider writes to their wishlist only in a season the team has opened
     });
   });
 
-  it('refuses a row with no season unless the raider has the override', async () => {
+  it('refuses a row with no season, unlock or not', async () => {
     await withTxn(async ({ q, asUser }) => {
       const pid = await gatedPlayer(q);
       await tier(q, true);
@@ -402,17 +403,42 @@ describe('a raider writes to their wishlist only in a season the team has opened
     });
     await withTxn(async ({ q, asUser }) => {
       const pid = await ownPlayer(q);
-      const inserted = await asUser(RAIDER_T1, PICK, [pid, null]);
-      expect(inserted.rows.length).toBe(1);
+      await expect(asUser(RAIDER_T1, PICK, [pid, null])).rejects.toThrow(CLOSED);
     });
   });
 
-  it('the per-raider override opens a closed season, as the Wishlist page does', async () => {
+  it('with no live season, an unlock opens nothing, a row with no season included', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const pid = await ownPlayer(q);
+      await q('update public.seasons set starts_at = null, ends_at = null');
+      await expect(asUser(RAIDER_T1, PICK, [pid, null])).rejects.toThrow(CLOSED);
+    });
+  });
+
+  it("one raider's unlock opens the live season and no other (#2206)", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const pid = await ownPlayer(q);
+      const inserted = await asUser(RAIDER_T1, PICK, [pid, 'MID2']);
+      expect(inserted.rows.length).toBe(1);
+    });
     await withTxn(async ({ q, asUser }) => {
       const pid = await ownPlayer(q);
       const season = await tier(q, false);
-      const inserted = await asUser(RAIDER_T1, PICK, [pid, season]);
-      expect(inserted.rows.length).toBe(1);
+      await expect(asUser(RAIDER_T1, PICK, [pid, season])).rejects.toThrow(CLOSED);
+    });
+    await withTxn(async ({ q, asAnon }) => {
+      const pid = await ownPlayer(q);
+      await expect(asAnon(PICK, [pid, 'MID2'])).rejects.toMatchObject({ code: RLS_DENIED });
+    });
+  });
+
+  // set_team_season() clears the unlocks when it opens a season, so this row
+  // is made around it: the gate holds on its own.
+  it("one raider's unlock does not open the live season while the team has another open (#2206)", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const pid = await ownPlayer(q);
+      await tier(q, true);
+      await expect(asUser(RAIDER_T1, PICK, [pid, 'MID2'])).rejects.toThrow(CLOSED);
     });
   });
 
@@ -521,9 +547,10 @@ describe('the wishlist key carries the season (#936)', () => {
     await withTxn(async ({ q, asUser }) => {
       const pid = await gatedPlayer(q);
       const first = await tier(q, true);
-      const second = await tier(q, true);
-
       await asUser(RAIDER_T1, PICK, [pid, first]);
+
+      await q('update public.team_seasons set wishlist_open = false where team_id = 1 and season_code = $1', [first]);
+      const second = await tier(q, true);
       const later = await asUser(RAIDER_T1, PICK, [pid, second]);
       expect(later.rows.length).toBe(1);
 

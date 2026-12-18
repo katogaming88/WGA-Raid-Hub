@@ -118,6 +118,13 @@ function WishlistEditor({
   // Editing is open per tier (#939): the switch for the tier the editor is
   // scoped to, which is the tier a pick is stamped with.
   const open = planned != null && tiers.isSuccess && tiers.data[0].openSeasons.includes(planned);
+  // One raider's own unlock: the live season, while the team has none open (#2206).
+  const unlocked =
+    player.wishlist_allowed &&
+    tiers.isSuccess &&
+    tiers.data[0].openSeasons.length === 0 &&
+    season.isSuccess &&
+    planned === season.data.code;
   const tokens = useSeasonTierTokens(planned);
   // Not on a phone or tablet, where a stray tap marks the wrong item.
   const touch = useTouchScreen();
@@ -158,8 +165,8 @@ function WishlistEditor({
                 }}
                 teamId={teamId}
                 owner={{ playerId: player.id }}
-                editable={own && planned != null && (open || player.wishlist_allowed) && !touch}
-                closed={own && (planned == null || (!open && !player.wishlist_allowed))}
+                editable={own && planned != null && (open || unlocked) && !touch}
+                closed={own && (planned == null || (!open && !unlocked))}
                 touch={own && touch}
                 gains={gains}
               />

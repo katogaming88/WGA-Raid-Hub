@@ -192,6 +192,63 @@ function profileHandlers(
   });
 }
 
+// #2206: one raider's unlock is for the live season, while the team has none open.
+describe('a raider an officer unlocked', () => {
+  const page = (view: string | null, open: string[]) =>
+    renderApp(
+      '/g/wga/t/phoenix/me/wishlist',
+      profileHandlers(person('raider', 11), {
+        players: (read) => ({ data: read.single ? { ...TORBJORN, wishlist_allowed: true } : [] }),
+        team_settings: () => ({ data: { view } }),
+        item_preferences: () => ({ data: [] }),
+        tier_token_map: () => ({ data: [] }),
+        raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: SEASON.code }] }),
+        items: () => ({
+          data: [
+            {
+              id: 10,
+              name: 'Helm of the Abyss',
+              slot: 'Head',
+              wcl_zone_id: 99,
+              is_placeholder: false,
+              armor_type: null,
+              main_stats: null,
+              weapon_subtype: null,
+              source: null,
+              wow_item_id: 268252,
+              is_ptr: false,
+              icon: null
+            }
+          ]
+        }),
+        team_seasons: () => ({ data: open.map((season_code) => ({ season_code, wishlist_open: true })) }),
+        seasons: () => ({
+          data: [
+            { code: SEASON.code, display_name: SEASON.name, starts_at: TIER_START, ends_at: null },
+            { code: 'MID3', display_name: 'Midnight Season 3', starts_at: null, ends_at: null }
+          ]
+        })
+      })
+    );
+  const CLOSED = /Wishlist editing is closed/;
+
+  it('edits the live season while no season is open', async () => {
+    page(null, []);
+    expect(await screen.findByRole('button', { name: /^BiS/ })).toBeInTheDocument();
+    expect(screen.queryByText(CLOSED)).toBeNull();
+  });
+
+  it('cannot edit another season', async () => {
+    page('MID3', []);
+    expect(await screen.findByText(CLOSED)).toBeInTheDocument();
+  });
+
+  it('cannot edit the live season while another is open', async () => {
+    page(null, ['MID3']);
+    expect(await screen.findByText(CLOSED)).toBeInTheDocument();
+  });
+});
+
 describe('Profile page', () => {
   // The summary stat, not the card heading of the same name.
   const attendanceStat = () => screen.getAllByText('Attendance').find((el) => el.tagName === 'DT')!.parentElement!;

@@ -10,6 +10,23 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-18 -- One season open for wishlist editing at a time (#2206)
+
+Shipped: 20261218165027_one_open_wishlist_season.sql
+
+A team could have wishlist editing open for several seasons at once, and a raider with the individual unlock (`players.wishlist_allowed`) could edit any season, open or not. With Season 3 open, those raiders could still change Season 2's picks.
+
+- **One season open per team** (Kat, 2026-12-18), held by a unique index on `team_seasons (team_id) where wishlist_open`. `set_team_season()` closes the season that was open in the same step.
+- **Opening a season ends every individual unlock on the team** (Kat, 2026-12-18), archived characters included, so none comes back with a returning raider. One audit row, `Wishlist Unlocks Cleared`, names them.
+- **The unlock means the live season, and only while no season is open** (Kat, 2026-12-18). A row with no season now opens for nobody; only an unlock opened those before.
+- **A trigger refuses an unlock while a season is open**, `players_wishlist_unlock_needs_closed_seasons`, rather than a check in each writer: the unlock is a plain update on `players`. It also looks when a character moves to another team.
+- **`set_team_season()` locks the team's row when it opens a season, and the trigger takes a share of that lock.** Without it an unlock saved in the same moment would outlive the opening, and come back to life when the season closed. It then clears the unlocks before it touches `team_seasons`, the order `promote_season_signups()` and `close_started_season_signups()` lock in, and the trigger skips an unlock that was already on; either way round could deadlock (fresh-agent review).
+- **Data at the merge**: Sandbox had Season 2 and Season 3 open and keeps Season 3. The unlocks end on both teams with a season open: 11 on Phoenix (6 on the roster) and 9 on Hellfire Rollers (6 on the roster). Hellfire's open season is the live one, so nobody there loses anything they can edit today. These audit rows name the raiders but no officer, since no one pressed a button.
+- **Settings offers only the live season and later ones** (CodeRabbit on the PR): opening a finished season would now close the live one, and raiders can't put a wishlist on it. One already open stays listed so it can be closed.
+- **A season left open after it ends still counts as open**, so an officer closes it before unlocking one raider.
+
+---
+
 ## 2026-12-18 -- Everyone on a roster with a character has a Member (#2201)
 
 Shipped: 20261218112613_member_gets_a_name.sql

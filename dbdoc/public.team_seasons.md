@@ -12,7 +12,7 @@ A team's two switches per tier (#939): whether raiders can sign up and whether t
 | team_id | integer |  | false |  | [public.teams](public.teams.md) |  |
 | season_code | text |  | false |  | [public.seasons](public.seasons.md) | The tier the switches are for; a seasons.code. |
 | signups_open | boolean | false | false |  |  | Raiders can submit a season signup for this tier (submit_season_signup checks it). |
-| wishlist_open | boolean | false | false |  |  | Raiders can tag and edit their wishlist for this tier (the site and the app check it; the insert path follows in #936). |
+| wishlist_open | boolean | false | false |  |  | Raiders can edit their wishlist for this season. One season per team at a time (#2206); set_team_season() closes the other. |
 | updated_at | timestamp with time zone | now() | false |  |  |  |
 
 ## Constraints
@@ -30,6 +30,7 @@ A team's two switches per tier (#939): whether raiders can sign up and whether t
 | ---- | ---------- |
 | team_seasons_pkey | CREATE UNIQUE INDEX team_seasons_pkey ON public.team_seasons USING btree (id) |
 | team_seasons_team_id_season_code_key | CREATE UNIQUE INDEX team_seasons_team_id_season_code_key ON public.team_seasons USING btree (team_id, season_code) |
+| team_seasons_one_wishlist_open | CREATE UNIQUE INDEX team_seasons_one_wishlist_open ON public.team_seasons USING btree (team_id) WHERE wishlist_open |
 
 ## Relations
 

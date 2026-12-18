@@ -4,6 +4,9 @@
 // shared withTxn from helpers.js; every player is minted here, linked to the
 // seeded team 1 raider membership so the people join finds them. Picks are
 // stamped with the live tier, MID2, and a case opens its switch itself.
+// The character always comes before the open season: a team has one open at a
+// time (#2206), so files opening one on team 1 wait for each other, and
+// item-preferences.test.js takes the two in that order.
 import { randomUUID } from 'node:crypto';
 import { describe, it, expect, afterAll } from 'vitest';
 import { pool, withTxn, seedPlayer, OFFICER_T1 } from './helpers.js';
@@ -51,8 +54,8 @@ async function laterTier(q) {
 describe('wishlist_setup_status', () => {
   it('a BiS tag covers its row and any other tag leaves the row missing', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      await openWishlist(q);
       await tag(q, player, STAFF, 'bis');
       await tag(q, player, ROBE, 'ok');
       const row = await statusFor(asUser, player);
@@ -67,8 +70,8 @@ describe('wishlist_setup_status', () => {
 
   it('a One-Hand BiS makes Off Hand a required row', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      await openWishlist(q);
       const dagger = (
         await q(
           "insert into public.items (wow_item_id, name, slot, armor_type, is_boe) values (100901, 'Setup Status Dagger', 'One-Hand', null, false) returning id"
@@ -94,8 +97,8 @@ describe('wishlist_setup_status', () => {
 
   it('a player whose membership resolves to no person is not listed', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1 });
+      await openWishlist(q);
       await tag(q, player, STAFF, 'bis');
       expect(await statusFor(asUser, player)).toBeUndefined();
     });
@@ -108,8 +111,8 @@ describe('wishlist_setup_status', () => {
 describe('wishlist_setup_status answers for the tiers a raider can edit (#1268)', () => {
   it('names the tier on its row', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      await openWishlist(q);
       await tag(q, player, STAFF, 'bis');
       const rows = await rowsFor(asUser, player);
       expect(rows.map((r) => [r.season, r.season_name])).toEqual([[LIVE, 'Midnight Season 2']]);
@@ -118,8 +121,8 @@ describe('wishlist_setup_status answers for the tiers a raider can edit (#1268)'
 
   it('counts only the picks stamped with its tier', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      await openWishlist(q);
       await tag(q, player, STAFF, 'bis', null, 'MID1');
       await tag(q, player, ROBE, 'bis', null, null);
       const [row] = await rowsFor(asUser, player);
@@ -141,40 +144,32 @@ describe('wishlist_setup_status answers for the tiers a raider can edit (#1268)'
   // go back to it.
   it('does not chase a tier before the live one, though its switch is on', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await openWishlist(q, 'MID1');
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      await openWishlist(q, 'MID1');
       await tag(q, player, STAFF, 'bis', null, 'MID1');
       expect(await rowsFor(asUser, player)).toEqual([]);
     });
   });
 
-  it('chases an override raider for the live tier with its switch off, and once with it on', async () => {
+  it('chases an unlocked raider for the live tier while it is closed', async () => {
     await withTxn(async ({ q, asUser }) => {
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
       await q('update public.players set wishlist_allowed = true where id = $1', [player]);
       expect((await rowsFor(asUser, player)).map((r) => r.season)).toEqual([LIVE]);
-      await openWishlist(q);
-      expect((await rowsFor(asUser, player)).map((r) => r.season)).toEqual([LIVE]);
     });
   });
 
-  it('chases a tier the team opened after the live one on a row of its own', async () => {
+  it('chases a tier the team opened after the live one, with its own picks only', async () => {
     await withTxn(async ({ q, asUser }) => {
-      const later = await laterTier(q);
-      await openWishlist(q);
-      await openWishlist(q, later);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
+      const later = await laterTier(q);
+      await openWishlist(q, later);
       await tag(q, player, STAFF, 'bis');
       await tag(q, player, ROBE, 'bis', null, later);
       const rows = await rowsFor(asUser, player);
-      expect(rows.map((r) => [r.season, r.wishlist_count])).toEqual([
-        [LIVE, 1],
-        [later, 1]
-      ]);
-      expect(rows[0].missing_bis_rows).not.toContain('Weapon');
-      expect(rows[0].missing_bis_rows).toContain('Chest');
-      expect(rows[1].missing_bis_rows).toContain('Weapon');
-      expect(rows[1].missing_bis_rows).not.toContain('Chest');
+      expect(rows.map((r) => [r.season, r.wishlist_count])).toEqual([[later, 1]]);
+      expect(rows[0].missing_bis_rows).toContain('Weapon');
+      expect(rows[0].missing_bis_rows).not.toContain('Chest');
     });
   });
 });

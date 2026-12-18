@@ -133,9 +133,11 @@ describe('set_team_rank_permissions audit', () => {
 
 describe('Edit own wishlist, switched off (#1653)', () => {
   const pick = (asUser, uid, pid) =>
-    asUser(uid, "insert into public.item_preferences (team_id, player_id, item_id, status) values (1, $1, 1, 'bis')", [
-      pid
-    ]);
+    asUser(
+      uid,
+      "insert into public.item_preferences (team_id, player_id, item_id, status, season) values (1, $1, 1, 'bis', 'MID2')",
+      [pid]
+    );
 
   it('a Raider cannot write their own wishlist, even with the character override on, until it is back on', async () => {
     await withTxn(async ({ q, asUser }) => {
