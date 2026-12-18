@@ -3504,6 +3504,18 @@ const HELP_SHOT_STATES = {
   attendance: {
     state: ATTENDANCE_MANAGE,
     markers: [null, 'role=button[name="Refresh now"]', '#attend-night-select', 'role=button[name=/^Commit/]']
+  },
+  'import-loot': {
+    state: IMPORT_LOOT,
+    markers: [null, null, 'textarea.loot-import-paste', '.loot-import-form >> role=button[name="Import"]']
+  },
+  reviews: {
+    state: LOOT_REVIEWS,
+    markers: [null, '.loot-review', 'role=button[name="Approve"]', 'role=button[name="Reject"]']
+  },
+  'reassign-loot': {
+    state: LOOT_REASSIGN,
+    markers: [null, 'input[type="search"]', '.loot-reassign-role button', null, null]
   }
 };
 
@@ -3527,6 +3539,9 @@ const HELP_MENU_SHOTS = {
     item: '.sidebar >> role=link[name="Default lineup"]'
   },
   'officer-manage': { state: ATTENDANCE_MANAGE, item: '.sidebar >> role=link[name="Manage"]' },
+  'officer-import': { state: IMPORT_LOOT, item: '.sidebar >> role=link[name="Import"]' },
+  'officer-reviews': { state: LOOT_REVIEWS, item: '.sidebar >> role=link[name="Reviews"]' },
+  'officer-reassign': { state: LOOT_REASSIGN, item: '.sidebar >> role=link[name="Reassign"]' },
   // The team picker open, as a guild officer sees it (#1644).
   'new-team': {
     state: {
