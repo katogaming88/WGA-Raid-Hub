@@ -755,7 +755,9 @@ describe('Roster page, Archived', () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', handlers('officer'));
     await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
     // Names only a loot import knows are left out (#2196).
-    const read = client.reads.find((r) => r.filters.some(([op, column]) => op === 'not.is' && column === 'archived_at'))!;
+    const read = client.reads.find((r) =>
+      r.filters.some(([op, column]) => op === 'not.is' && column === 'archived_at')
+    )!;
     expect(read.filters).toContainEqual(['eq', 'loot_only', false]);
     const table = screen.getByRole('table', { name: 'Archived' });
     const row = within(table).getByRole('rowheader', { name: /Dodge/ }).closest('tr')!;
