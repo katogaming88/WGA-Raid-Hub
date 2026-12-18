@@ -11,6 +11,15 @@ AS $function$
 declare
   v_season text;
 begin
+  -- Saving an unlock that is already on changes nothing, and waiting for the
+  -- team here, with the character's row held, could deadlock with
+  -- set_team_season().
+  if tg_op = 'UPDATE' then
+    if old.wishlist_allowed and old.team_id = new.team_id then
+      return new;
+    end if;
+  end if;
+
   perform 1 from public.teams where id = new.team_id for share;
 
   select s.display_name into v_season

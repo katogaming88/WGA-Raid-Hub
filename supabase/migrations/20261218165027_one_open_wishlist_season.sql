@@ -15,6 +15,15 @@ as $$
 declare
   v_season text;
 begin
+  -- Saving an unlock that is already on changes nothing, and waiting for the
+  -- team here, with the character's row held, could deadlock with
+  -- set_team_season().
+  if tg_op = 'UPDATE' then
+    if old.wishlist_allowed and old.team_id = new.team_id then
+      return new;
+    end if;
+  end if;
+
   perform 1 from public.teams where id = new.team_id for share;
 
   select s.display_name into v_season
@@ -110,6 +119,16 @@ begin
     -- (wishlist_unlock_needs_closed_seasons()), wait for each other here.
     perform 1 from public.teams where id = p_team_id for no key update;
 
+    -- Characters before team_seasons, the order promote_season_signups() and
+    -- close_started_season_signups() lock them in.
+    with cleared as (
+      update public.players
+         set wishlist_allowed = false
+       where team_id = p_team_id and wishlist_allowed
+      returning name_realm
+    )
+    select string_agg(name_realm, ', ' order by name_realm) into v_raiders from cleared;
+
     update public.team_seasons
        set wishlist_open = false, updated_at = now()
      where team_id = p_team_id and wishlist_open and season_code <> p_season_code
@@ -154,24 +173,14 @@ begin
     );
   end if;
 
-  if p_wishlist_open then
-    with cleared as (
-      update public.players
-         set wishlist_allowed = false
-       where team_id = p_team_id and wishlist_allowed
-      returning name_realm
-    )
-    select string_agg(name_realm, ', ' order by name_realm) into v_raiders from cleared;
-
-    if v_raiders is not null then
-      perform public.write_audit_log(
-        p_team_id,
-        'Wishlist Unlocks Cleared',
-        'players',
-        null,
-        jsonb_build_object('season', p_season_code, 'raiders', v_raiders)
-      );
-    end if;
+  if v_raiders is not null then
+    perform public.write_audit_log(
+      p_team_id,
+      'Wishlist Unlocks Cleared',
+      'players',
+      null,
+      jsonb_build_object('season', p_season_code, 'raiders', v_raiders)
+    );
   end if;
 
   return v_row;

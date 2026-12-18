@@ -187,6 +187,18 @@ describe('one season open for wishlist editing (#2206)', () => {
     });
   });
 
+  // Signup and join functions save the flag back as it was. Asking about the
+  // season there would wait on the team while holding the character's row, which
+  // deadlocked with set_team_season(). The open row is made around it.
+  it('saving an unlock that is already on is not asked about the season again', async () => {
+    await withTxn(async ({ q }) => {
+      const pid = await seedPlayer(q);
+      await unlock(q, pid);
+      await q("insert into public.team_seasons (team_id, season_code, wishlist_open) values (1, 'MID2', true)");
+      expect((await unlock(q, pid)).rowCount).toBe(1);
+    });
+  });
+
   it('an unlocked character can be neither added to nor moved onto a team with a season open', async () => {
     await withTxn(async ({ q, asUser }) => {
       const { teamId } = await seedTeam(q);

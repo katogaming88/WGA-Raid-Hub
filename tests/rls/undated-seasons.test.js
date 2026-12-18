@@ -76,9 +76,10 @@ describe('undated seasons', () => {
 
   it('its open wishlist counts in the wishlist nudge, and the team has the one open', async () => {
     await withTxn(async ({ q, asUser }) => {
+      // The character first, as every file that opens a season on team 1 does.
+      const player = await seedPlayer(q, { teamId: 1, memberId: 3 });
       const code = await undated(q);
       await q('insert into public.team_seasons (team_id, season_code, wishlist_open) values (1, $1, true)', [code]);
-      const player = await seedPlayer(q, { teamId: 1, memberId: 3 });
       const rows = (await asUser(OFFICER_T1, 'select * from public.wishlist_setup_status(1)')).rows.filter(
         (r) => r.player_id === player
       );
