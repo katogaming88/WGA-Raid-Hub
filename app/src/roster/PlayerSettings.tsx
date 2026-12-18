@@ -6,6 +6,7 @@ import { useClassSpecs } from '../characters/useMainSwaps';
 import { useTeam } from '../data/address';
 import { classColor } from './roster';
 import { FLAGS, usePlayerSettings, useSavePlayerSetting, type Flag, type SettingsChange } from './usePlayerSettings';
+import { ArchiveMemberDialog } from './NameRowActions';
 import './player-settings.css';
 
 // Player settings (#1360, Kat 2026-10-07): a panel beside the roster, opened
@@ -94,6 +95,12 @@ function SettingsPanel({
   onMove: (t: SettingsTarget) => void;
   onClose: () => void;
 }) {
+  // The archived character leaves the roster, so the panel closes and focus
+  // goes back to the roster's table (#2199).
+  const onArchived = () => {
+    onClose();
+    window.setTimeout(() => document.querySelector<HTMLElement>('.roster-table-wrap[role="region"]')?.focus(), 0);
+  };
   const titleId = useId();
   const panel = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -151,13 +158,21 @@ function SettingsPanel({
         </button>
       </div>
       {/* Keyed by player: a half-typed note never follows the arrows. */}
-      <SettingsForm key={target.playerId} teamId={teamId} target={target} />
+      <SettingsForm key={target.playerId} teamId={teamId} target={target} onArchived={onArchived} />
       <p className="settings-foot">Every change saves as you make it.</p>
     </aside>
   );
 }
 
-function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarget }) {
+function SettingsForm({
+  teamId,
+  target,
+  onArchived
+}: {
+  teamId: number;
+  target: SettingsTarget;
+  onArchived: () => void;
+}) {
   const { game } = useTeam();
   const id = useId();
   const query = usePlayerSettings(teamId, target.playerId);
@@ -169,6 +184,7 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
   const [pending, setPending] = useState<Partial<Record<Flag, boolean>>>({});
   const [joinDraft, setJoinDraft] = useState<string | null>(null);
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
+  const [archiving, setArchiving] = useState(false);
 
   if (query.isError || query.isPending) {
     return (
@@ -231,6 +247,8 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
     return s ? `${s.spec} ${s.class}` : '';
   };
 
+  const memberLabel = player.member?.label ?? target.name;
+  const others = player.member ? player.member.characters - 1 : 0;
   const joinValue = joinDraft ?? player.join_date ?? '';
   const noteValue = noteDraft ?? player.officer_notes ?? '';
 
@@ -347,10 +365,36 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
         />
       </section>
 
+      {player.member && (
+        <section className="player-settings-section" aria-labelledby={`${id}-archive`}>
+          <h3 id={`${id}-archive`} className="settings-heading">
+            Archive
+          </h3>
+          <p className="text-muted">
+            Takes {memberLabel} off the roster. Their loot, attendance and history stay, with their name on it. You can
+            re-add them later from the Archived tab.
+            {others > 0 && ` Archives ${memberLabel} and their ${others} character${others === 1 ? '' : 's'}.`}
+          </p>
+          <button type="button" className="button settings-archive" onClick={() => setArchiving(true)}>
+            Archive Member
+          </button>
+        </section>
+      )}
+
       {save.isError && (
         <p className="form-error" role="alert">
           That did not save: {save.error.message}
         </p>
+      )}
+      {archiving && player.member && (
+        <ArchiveMemberDialog
+          teamId={teamId}
+          teamMemberId={player.member.id}
+          label={memberLabel}
+          hasName={player.member.label !== null}
+          onClose={() => setArchiving(false)}
+          onArchived={onArchived}
+        />
       )}
     </div>
   );

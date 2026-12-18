@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.394.2] - 2026-12-18
+
+### Project
+
+- New app: an officer archives a Member from the Player settings panel (an Archive section at the bottom, saying how many other characters go with them), no longer from the row's "..." menu. The button and the dialog now say plainly that Archive takes them off the roster and keeps their loot, attendance and history, and is not a delete (#2199).
+
+---
+
 ## [3.394.1] - 2026-12-18
 
 ### Project

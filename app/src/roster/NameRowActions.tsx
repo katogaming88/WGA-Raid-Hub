@@ -96,7 +96,10 @@ export function NameRowActions({
       });
     }
   }
-  if (officer && (teamMemberId !== null || (nameId !== null && !hasCharacter))) {
+  // A character's row archives its Member from Player settings (#2199); this
+  // menu keeps it only for a row with no gear to open: a Member with no
+  // character, or a bare Name.
+  if (officer && !hasCharacter && (teamMemberId !== null || nameId !== null)) {
     menuActions.push({
       label: teamMemberId !== null ? 'Archive Member' : 'Delete Member',
       onSelect: () => {
@@ -299,11 +302,11 @@ function DeleteNameDialog({
   );
 }
 
-// Someone left. Takes a reason and a detail, the same two archive_player()
+// Someone left. Shared with Player settings (#2199). Takes a reason and a detail, the same two archive_player()
 // takes on the Roster tab (js/tabs/tab-roster.js) -- this ends the whole
 // membership and their active characters instead of one character, but
 // officers already know this vocabulary from removing a character there.
-function ArchiveMemberDialog({
+export function ArchiveMemberDialog({
   teamId,
   teamMemberId,
   label,
@@ -326,8 +329,13 @@ function ArchiveMemberDialog({
   // Pre-set to Yes, so a normal removal takes no extra clicks (#1500).
   const [welcomeBack, setWelcomeBack] = useState(true);
   const [whyNot, setWhyNot] = useState('');
-  const archiveMember = useArchiveTeamMember(teamId, onArchived);
   const { announce } = useStatus();
+  // The message is sent from here, not the submit's own success, because the
+  // page that opened this dialog may be gone by then (#2199).
+  const archiveMember = useArchiveTeamMember(teamId, () => {
+    announce('success', `${label} archived.`);
+    onArchived();
+  });
   const selectRef = useRef<HTMLSelectElement>(null);
 
   const onSubmit = (event: FormEvent) => {
@@ -337,10 +345,7 @@ function ArchiveMemberDialog({
     archiveMember.mutate(
       { teamMemberId, reason, detail: trimmed, welcomeBack, whyNot: whyNot.trim() },
       {
-        onSuccess: () => {
-          announce('success', `${label} archived.`);
-          onClose();
-        }
+        onSuccess: onClose
       }
     );
   };
@@ -348,8 +353,9 @@ function ArchiveMemberDialog({
   return (
     <Dialog title={`Archive ${label}?`} onClose={onClose} busy={archiveMember.isPending} initialFocus={selectRef}>
       <p className="text-muted">
-        {label} and their characters leave the active roster, for someone who left. Their history stays -- their{' '}
-        {hasName && 'name, '}loot and attendance are not deleted, and an officer can bring them back.
+        Takes {label} and their characters off the roster. Their {hasName && 'name, '}loot, attendance and history stay,
+        with their name on it, so nothing shows as Unknown. You can re-add them later from the Archived tab. This is not
+        a delete.
       </p>
       <form onSubmit={onSubmit} noValidate className="archive-reason-form">
         <div className="field">
