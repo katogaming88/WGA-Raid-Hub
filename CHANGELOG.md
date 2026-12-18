@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.394.4] - 2026-12-18
+
+### Backend
+
+- A loot import that meets a name nobody on the team has marks the placeholder it makes as loot-only, and the ones past imports made are marked too. The mark goes when the character joins the roster (#2196).
+
+### Project
+
+- New app: the Roster's Archived tab lists only people who were on the roster. Names that only ever got loot (PUGs, fill-ins from other teams, old alts) are left out, and still show in loot history (#2196).
+
+---
+
 ## [3.394.3] - 2026-12-18
 
 ### Project

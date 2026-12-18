@@ -1284,6 +1284,13 @@
           "type": "integer",
           "nullable": true,
           "comment": "The unclaimed Member (bare names row) carrying this character while nobody has claimed it (#1485). Set by players_unclaimed_get_member, which makes the Member when an active character has neither a membership nor a Member; cleared once team_member_id is set. Claiming or being assigned the Member hands its characters to that membership (names_hand_over_characters); claiming the character hands over the Member (players_claim_takes_member)."
+        },
+        {
+          "name": "loot_only",
+          "type": "boolean",
+          "nullable": false,
+          "default": "false",
+          "comment": "True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster, and it stays off if they are archived later."
         }
       ],
       "indexes": [
@@ -1349,6 +1356,17 @@
             "archived_at",
             "team_member_id",
             "name_id"
+          ]
+        },
+        {
+          "name": "players_loot_only_is_archived",
+          "type": "CHECK",
+          "def": "CHECK (((NOT loot_only) OR (archived_at IS NOT NULL)))",
+          "table": "public.players",
+          "referenced_table": "",
+          "columns": [
+            "loot_only",
+            "archived_at"
           ]
         },
         {
@@ -1533,6 +1551,10 @@
         {
           "name": "players_archive_drops_member",
           "def": "CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member()"
+        },
+        {
+          "name": "players_loot_only_ends",
+          "def": "CREATE TRIGGER players_loot_only_ends BEFORE UPDATE ON public.players FOR EACH ROW WHEN ((old.loot_only OR new.loot_only)) EXECUTE FUNCTION players_loot_only_ends()"
         }
       ]
     },
@@ -23903,6 +23925,12 @@
       "name": "public.boe_record_sale",
       "return_type": "record",
       "arguments": "p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.players_loot_only_ends",
+      "return_type": "trigger",
+      "arguments": "",
       "type": "FUNCTION"
     }
   ],

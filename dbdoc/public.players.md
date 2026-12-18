@@ -29,12 +29,14 @@
 | url_code | text | new_url_code() | false |  |  |  | The player's code in an address (/players/\<code\>, #1114). Random, unique site-wide, and fixed once issued so shared links keep working. |
 | name_realm_key | text |  | true | GENERATED ALWAYS AS lower(replace(name_realm, ' '::text, ''::text)) STORED |  |  | name_realm in lower case with spaces removed, so "Fxd-Area 52" and "fxd-Area52" are one character (#941). Unique per team. |
 | name_id | integer |  | true |  |  | [public.names](public.names.md) | The unclaimed Member (bare names row) carrying this character while nobody has claimed it (#1485). Set by players_unclaimed_get_member, which makes the Member when an active character has neither a membership nor a Member; cleared once team_member_id is set. Claiming or being assigned the Member hands its characters to that membership (names_hand_over_characters); claiming the character hands over the Member (players_claim_takes_member). |
+| loot_only | boolean | false | false |  |  |  | True for a row import_rclc_loot() made so a loot name keeps a name, for a character never on this roster (#2196). The Archived tab leaves it out; loot history still shows it. Set only when the row is made; players_loot_only_ends clears it when the character joins the roster, and it stays off if they are archived later. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | players_active_character_has_member | CHECK | CHECK (((archived_at IS NOT NULL) OR (team_member_id IS NOT NULL) OR (name_id IS NOT NULL))) |
+| players_loot_only_is_archived | CHECK | CHECK (((NOT loot_only) OR (archived_at IS NOT NULL))) |
 | players_member_or_name | CHECK | CHECK (((team_member_id IS NULL) OR (name_id IS NULL))) |
 | players_tier_pieces_equipped_range | CHECK | CHECK (((tier_pieces_equipped IS NULL) OR ((tier_pieces_equipped >= 0) AND (tier_pieces_equipped <= 5)))) |
 | players_url_code_format | CHECK | CHECK ((url_code ~ '^[a-z0-9]{8}$'::text)) |
@@ -75,6 +77,7 @@
 | players_unclaimed_get_member | CREATE TRIGGER players_unclaimed_get_member BEFORE INSERT OR UPDATE ON public.players FOR EACH ROW EXECUTE FUNCTION players_unclaimed_get_member() |
 | players_claim_takes_member | CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL) AND (new.team_id = old.team_id))) EXECUTE FUNCTION players_claim_takes_member() |
 | players_archive_drops_member | CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member() |
+| players_loot_only_ends | CREATE TRIGGER players_loot_only_ends BEFORE UPDATE ON public.players FOR EACH ROW WHEN ((old.loot_only OR new.loot_only)) EXECUTE FUNCTION players_loot_only_ends() |
 
 ## Relations
 
@@ -143,6 +146,7 @@ erDiagram
   text url_code
   text name_realm_key
   integer name_id FK
+  boolean loot_only
 }
 "public.attendance" {
   integer id
