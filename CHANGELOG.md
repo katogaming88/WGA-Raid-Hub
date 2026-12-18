@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.393.2] - 2026-12-17
+
+### Project
+
+- New app: the numbers above the roster (roles, item level, armor) sit in one bordered band with three labeled sections, so they no longer look out of place. On a phone the sections stack (#2189).
+
+---
+
 ## [3.393.1] - 2026-12-17
 
 ### Project

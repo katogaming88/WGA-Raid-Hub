@@ -85,28 +85,48 @@
   flex: 0 1 476px;
 }
 
+/* One band, three labeled groups split by thin lines. */
 .roster-summary {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) 48px;
+  border-block: 1px solid var(--border);
+  background: var(--panel);
+  padding: var(--space-3) 0;
 }
 
-.roster-summary p {
+.roster-group {
+  padding: 0 var(--space-4);
+  border-left: 1px solid var(--border);
+}
+
+.roster-group:first-child {
+  padding-left: var(--space-3);
+  border-left: 0;
+}
+
+.roster-group h3 {
+  margin: 0 0 6px;
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.roster-group p {
   margin: 0;
 }
 
 .roster-summary dl {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1) 20px;
+  gap: var(--space-1) 22px;
   margin: 0;
 }
 
 .roster-summary dl > div {
   display: flex;
-  align-items: baseline;
-  gap: 6px;
+  flex-direction: column;
 }
 
 .roster-summary dt {
@@ -119,6 +139,25 @@
   margin: 0;
   font-size: var(--text-xl);
   font-weight: 650;
+}
+
+/* Phone: the groups stack, split by thin lines across. */
+@media (max-width: 720px) {
+  .roster-summary {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .roster-group,
+  .roster-group:first-child {
+    padding: 0 var(--space-3);
+    border-left: 0;
+  }
+
+  .roster-group + .roster-group {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--border);
+  }
 }
 
 .roster-main {
