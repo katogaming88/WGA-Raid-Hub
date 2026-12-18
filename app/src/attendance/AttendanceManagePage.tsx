@@ -495,7 +495,7 @@ function NightGrid({
           </button>
         )}
       </div>
-      <div className="attend-grid-rows">
+      <div className="attend-grid-rows stripe-rows">
         {night.players.map((p) => {
           const isLateFlag = p.source === 'WCL (Late?)';
           return (
