@@ -17,6 +17,9 @@ export type SettingsPlayer = {
   is_backup_healer: boolean;
   m_plus_excluded: boolean;
   officer_notes: string | null;
+  // The Member this character belongs to, with what Archive Member would take
+  // off the roster (#2199). Null when the character has no Member.
+  member: { id: number; label: string | null; characters: number } | null;
 };
 
 export type Flag = 'is_trial' | 'is_bench' | 'is_backup_tank' | 'is_backup_healer' | 'm_plus_excluded';
@@ -74,7 +77,7 @@ export function usePlayerSettings(teamId: number, playerId: number) {
       client
         .from('players')
         .select(
-          'id, name_realm, class_spec_id, join_date, is_trial, is_bench, is_backup_tank, is_backup_healer, m_plus_excluded'
+          'id, name_realm, team_member_id, class_spec_id, join_date, is_trial, is_bench, is_backup_tank, is_backup_healer, m_plus_excluded'
         )
         .eq('id', playerId)
         .eq('team_id', teamId)
@@ -83,10 +86,24 @@ export function usePlayerSettings(teamId: number, playerId: number) {
     ]);
     if (player.error) return { data: null, error: player.error };
     if (note.error) return { data: null, error: note.error };
-    return {
-      data: player.data ? { ...player.data, officer_notes: note.data?.officer_notes ?? null } : null,
-      error: null
-    };
+    if (!player.data) return { data: null, error: null };
+    const { team_member_id: memberId, ...fields } = player.data;
+    let member: SettingsPlayer['member'] = null;
+    if (memberId != null) {
+      const [name, characters] = await Promise.all([
+        client.from('names').select('label').eq('team_id', teamId).eq('team_member_id', memberId).maybeSingle(),
+        client
+          .from('players')
+          .select('id', { count: 'exact', head: true })
+          .eq('team_id', teamId)
+          .eq('team_member_id', memberId)
+          .is('archived_at', null)
+      ]);
+      if (name.error) return { data: null, error: name.error };
+      if (characters.error) return { data: null, error: characters.error };
+      member = { id: memberId, label: name.data?.label ?? null, characters: characters.count ?? 1 };
+    }
+    return { data: { ...fields, officer_notes: note.data?.officer_notes ?? null, member }, error: null };
   });
 }
 

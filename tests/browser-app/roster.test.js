@@ -192,13 +192,15 @@ describe('Roster page (new app), spec icons', () => {
   });
 });
 
-// #2046: only the first raider has a membership, so only their row has the
-// "..." menu; the cog still lines up down the table.
+// #2046: only the first raider has a membership with a Name, so only their row
+// has the "..." menu (Archive Member moved into the cog's panel, #2199); the cog
+// still lines up down the table.
 export const MIXED_ACTIONS = {
   ...ROSTER_TABLES,
   team_settings: [{}],
   players: SCENARIO.players.map((p, i) => (i === 0 ? { ...p, team_member_id: 900 } : p)),
-  team_members: [{ id: 900, person_id: 1900, archived_at: null }]
+  team_members: [{ id: 900, person_id: 1900, archived_at: null }],
+  names: [{ id: 900, label: 'Claimed Raider', team_member_id: 900, role: null }]
 };
 
 describe('Roster page (new app), row actions', () => {

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  151 h 28 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  151 h 58 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **330 h 47 m** |             |
+| **All revamp work**                |  **331 h 17 m** |             |
 
 ### By area
 
@@ -39,7 +39,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 26 h 10 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 25 m | ~1 h 40 m |
-| Roster fixes from Kat | Phase 2 | 10 m | ~4 h 10 m |
+| Roster fixes from Kat | Phase 2 | 40 m | ~4 h 10 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1258,6 +1258,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 12:00-12:20 AM | PR #2195 (#1519): CodeRabbit's points fixed (same-item check, lock order, refusal tests), fresh-agent migration review and its two suggestions, Kat's merge, cleanup; #1516 found already built and closed, #1487 | Phase 2: Before the new site goes live / BoE sales: before go-live (#1519, #1516) | 20 m | ~15 m build, ~5 m Kat | 250,000 | Tokens estimated, includes the reviewing agent's 92,300 |
 | 12:20-12:35 AM | #2198: the Roster's Player settings panel gets its own section class, so Settings pages' top rule and gap stop showing in it; stamp 3.394.1, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2198) | 10 m | build | 60,000 | Tokens estimated; review and merge not yet counted |
+| 12:36-12:55 AM | PR #2200 (#2198): the screenshot on the production backup, Kat's merge, cleanup, #1487 | Phase 2: Before the new site goes live / Roster fixes from Kat (#2198) | 10 m | ~5 m build, ~5 m Kat | 80,000 | Tokens estimated |
+| 12:40-1:00 AM | #2199: Archive Member moves from the row's "..." menu into Player settings, with what Archive does said on the button and in the dialog; tests, stamp 3.394.2, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2199) | 20 m | build | 150,000 | Tokens estimated; review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

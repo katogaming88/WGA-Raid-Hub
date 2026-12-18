@@ -70,7 +70,12 @@ function namesHandlers(
     },
     ...(overrides.write ? { write: overrides.write } : {}),
     from(read: Read) {
-      if (read.table === 'names') return { data: overrides.names ?? NAMES };
+      if (read.table === 'names') {
+        const member = read.filters.find(([op, column]) => op === 'eq' && column === 'team_member_id');
+        const all = overrides.names ?? NAMES;
+        const found = member ? all.filter((n) => n.team_member_id === member[2]) : all;
+        return { data: read.single ? (found[0] ?? null) : found };
+      }
       // A read filtered to current memberships gets only those, as PostgREST answers.
       if (read.table === 'team_members' && overrides.members) {
         const currentOnly = read.filters.some(
@@ -78,7 +83,16 @@ function namesHandlers(
         );
         return { data: currentOnly ? overrides.members.filter((m) => !m.archived_at) : overrides.members };
       }
-      if (read.table === 'players') return { data: overrides.players ?? [TORBJORN] };
+      if (read.table === 'players') {
+        const all = overrides.players ?? [TORBJORN];
+        // Player settings (#2199) reads one character and counts a Member's.
+        if ((read.options as { head?: boolean } | undefined)?.head) return { count: all.length };
+        if (read.single) {
+          const id = read.filters.find(([op, column]) => op === 'eq' && column === 'id');
+          return { data: all.find((p) => p.id === id?.[2]) ?? null };
+        }
+        return { data: all };
+      }
       return base.from!(read);
     }
   });
@@ -90,6 +104,18 @@ async function rosterTable() {
   const table = await screen.findByRole('table', { name: 'Current roster' });
   await act(() => new Promise((resolve) => setTimeout(resolve, 0)));
   return table;
+}
+
+// Archive Member lives in Player settings (#2199): the row's gear, then the
+// panel's button.
+async function openArchive(user: ReturnType<typeof userEvent.setup>, rowName: RegExp | string = /Raz/, gear = 'Raz') {
+  const table = await rosterTable();
+  const row = within(table).getByRole('rowheader', { name: rowName }).closest('tr')!;
+  await user.click(within(row).getByRole('button', { name: `Player settings for ${gear}` }));
+  const panel = await screen.findByRole('complementary', { name: gear });
+  const button = await within(panel).findByRole('button', { name: 'Archive Member' });
+  await user.click(button);
+  return button;
 }
 
 describe('Names on the Roster page', () => {
@@ -154,7 +180,8 @@ describe('Names on the Roster page', () => {
     await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
     const claimedMenu = await screen.findByRole('menu', { name: 'More actions for Raz' });
     expect(within(claimedMenu).getByRole('menuitem', { name: 'Remove claim' })).toBeInTheDocument();
-    expect(within(claimedMenu).getByRole('menuitem', { name: 'Archive Member' })).toBeInTheDocument();
+    // Archive Member moved to Player settings (#2199).
+    expect(within(claimedMenu).queryByRole('menuitem', { name: 'Archive Member' })).not.toBeInTheDocument();
 
     const bareRow = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(bareRow).getByRole('button', { name: 'More actions for Bare Raider' }));
@@ -179,11 +206,7 @@ describe('Names on the Roster page', () => {
         }
       })
     );
-    const table = await rosterTable();
-    const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
-    const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
-    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
     const submit = within(dialog).getByRole('button', { name: 'Archive Member' });
     expect(submit).toBeDisabled();
@@ -217,11 +240,7 @@ describe('Names on the Roster page', () => {
         }
       })
     );
-    const table = await rosterTable();
-    const claimedRow = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(claimedRow).getByRole('button', { name: 'More actions for Raz' }));
-    const menu = await screen.findByRole('menu', { name: 'More actions for Raz' });
-    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
     expect(within(dialog).getByRole('radio', { name: 'Yes' })).toBeChecked();
     await user.selectOptions(within(dialog).getByLabelText('Reason'), 'drama');
@@ -365,7 +384,7 @@ describe('Archive Member on a row with no Name', () => {
     classes_specs: { class: 'Paladin', spec: 'Holy', role: 'Heal' }
   };
 
-  it('gives an officer Archive Member alone, and archives that member', async () => {
+  it('archives that member from Player settings, with no row menu', async () => {
     const user = userEvent.setup();
     const seen: Record<string, unknown>[] = [];
     renderApp(
@@ -382,18 +401,13 @@ describe('Archive Member on a row with no Name', () => {
         }
       })
     );
+    // Its character has Player settings, so the row's menu has nothing left.
     const table = await rosterTable();
     const row = within(table)
       .getByRole('rowheader', { name: /Brannoc/ })
       .closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Brannoc' }));
-    const menu = await screen.findByRole('menu', { name: 'More actions for Brannoc' });
-    expect(
-      within(menu)
-        .getAllByRole('menuitem')
-        .map((item) => item.textContent)
-    ).toEqual(['Archive Member']);
-    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    expect(within(row).queryByRole('button', { name: 'More actions for Brannoc' })).not.toBeInTheDocument();
+    await openArchive(user, /Brannoc/, 'Brannoc');
     const dialog = await screen.findByRole('dialog', { name: 'Archive Brannoc?' });
     await user.selectOptions(within(dialog).getByLabelText('Reason'), 'schedule_conflict');
     await user.type(within(dialog).getByLabelText('Detail'), 'New job');
@@ -479,14 +493,13 @@ describe('focus after a row action', () => {
     expect(trigger).toHaveFocus();
   });
 
-  it('returns to the "..." button after Archive Member then Escape', async () => {
+  it('returns to the Archive Member button in Player settings after Escape (#2199)', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    const { trigger, menu } = await openMenu(user, /Raz/, 'Raz');
-    await user.click(within(menu).getByRole('menuitem', { name: 'Archive Member' }));
+    const button = await openArchive(user);
     await screen.findByRole('dialog', { name: 'Archive Raz?' });
     await user.keyboard('{Escape}');
-    expect(trigger).toHaveFocus();
+    expect(button).toHaveFocus();
   });
 
   it('closes the menu on Tab and returns to the "..." button', async () => {
@@ -590,10 +603,7 @@ describe('messages after a row action', () => {
     });
     done = changing(handlers, 'players', []);
     renderApp('/g/wga/t/phoenix/roster', handlers);
-    const table = await rosterTable();
-    const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
-    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
     await user.selectOptions(within(dialog).getByLabelText('Reason'), 'drama');
     await user.type(within(dialog).getByLabelText('Detail'), 'Left after a falling out');
@@ -635,10 +645,7 @@ describe('messages after a row action', () => {
         rpc: (name, args) => (name === 'archive_team_member' ? { data: null } : seededHandlers().rpc!(name, args))
       })
     );
-    const table = await rosterTable();
-    const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
-    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
     await user.selectOptions(within(dialog).getByLabelText('Reason'), 'other');
     await user.type(within(dialog).getByLabelText('Detail'), 'Stepping back');
@@ -792,13 +799,42 @@ describe('the Archive dialog', () => {
   it('says an officer can bring them back', async () => {
     const user = userEvent.setup();
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
-    const table = await rosterTable();
-    const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
-    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
-    expect(dialog).toHaveTextContent('an officer can bring them back');
-    expect(dialog).not.toHaveTextContent('rejoin');
+    expect(dialog).toHaveTextContent('re-add them later from the Archived tab');
+    expect(dialog).toHaveTextContent('not a delete');
+  });
+});
+
+describe('the Archive section of Player settings (#2199)', () => {
+  const open = async (user: ReturnType<typeof userEvent.setup>) => {
+    const table = await rosterTable();
+    const row = within(table).getAllByRole('rowheader', { name: /Raz/ })[0]!.closest('tr')!;
+    await user.click(within(row).getByRole('button', { name: 'Player settings for Raz' }));
+    return screen.findByRole('complementary', { name: 'Raz' });
+  };
+
+  it('says what Archive does, and that it is not a delete', async () => {
+    const user = userEvent.setup();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
+    const panel = await open(user);
+    const archive = (await within(panel).findByRole('heading', { name: 'Archive' })).closest('section')!;
+    expect(archive).toHaveTextContent('Takes Raz off the roster. Their loot, attendance and history stay');
+    expect(archive).not.toHaveTextContent('Archives Raz and');
+  });
+
+  it('names how many other characters go with them', async () => {
+    const user = userEvent.setup();
+    const second = { ...TORBJORN, id: 5, name_realm: 'Razalt-Illidan' };
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', players: [TORBJORN, second] }));
+    const panel = await open(user);
+    expect(await within(panel).findByText(/Archives Raz and their 1 character\./)).toBeInTheDocument();
+  });
+
+  it('is not offered to a raider, who has no panel', async () => {
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'raider' }));
+    const table = await rosterTable();
+    expect(within(table).queryByRole('button', { name: 'Player settings for Raz' })).not.toBeInTheDocument();
   });
 });
 
@@ -813,14 +849,9 @@ describe('the Archive dialog for a member with no Name', () => {
       classes_specs: { class: 'Paladin', spec: 'Holy', role: 'Heal' }
     };
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer', players: [TORBJORN, brannoc] }));
-    const table = await rosterTable();
-    const row = within(table)
-      .getByRole('rowheader', { name: /Brannoc/ })
-      .closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Brannoc' }));
-    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user, /Brannoc/, 'Brannoc');
     const dialog = await screen.findByRole('dialog', { name: 'Archive Brannoc?' });
-    expect(dialog).toHaveTextContent('their loot and attendance are not deleted');
+    expect(dialog).toHaveTextContent('Their loot, attendance and history stay');
     expect(dialog).not.toHaveTextContent('name, loot');
   });
 });
@@ -839,10 +870,7 @@ describe('what a write reads again', () => {
         rpc: (name, args) => (name === 'archive_team_member' ? { data: null } : seededHandlers().rpc!(name, args))
       })
     );
-    const table = await rosterTable();
-    const row = within(table).getByRole('rowheader', { name: /Raz/ }).closest('tr')!;
-    await user.click(within(row).getByRole('button', { name: 'More actions for Raz' }));
-    await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Archive Member' }));
+    await openArchive(user);
     const dialog = await screen.findByRole('dialog', { name: 'Archive Raz?' });
     await user.selectOptions(within(dialog).getByLabelText('Reason'), 'other');
     await user.type(within(dialog).getByLabelText('Detail'), 'Stepping back');
