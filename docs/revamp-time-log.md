@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  154 h 58 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  154 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **334 h 17 m** |             |
+| **All revamp work**                |  **334 h 2 m** |             |
 
 ### By area
 
@@ -37,9 +37,9 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 27 h 10 m | ~24 h |
-| BoE sales: before go-live | Phase 2 | 2 h 5 m | ~1 h 40 m |
-| Roster fixes from Kat | Phase 2 | 2 h 0 m | ~4 h 10 m |
+| What going live changes | Phase 2 | 26 h 55 m | ~24 h |
+| BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
+| Roster fixes from Kat | Phase 2 | 2 h 20 m | ~4 h 10 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1270,6 +1270,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:45-12:49 PM | #2207: `/officer nudge-missing` stops asking raiders for a BiS source link they can't add (category, message and profile tab removed, command description, tests for both) ; stamp, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2207) | 5 m | build | 156,900 | PR #2218, merged 3:47 PM after CodeRabbit |
 | 3:48-4:08 PM | #2116: Help gets a Raid Hub Sync section (what it does, a Download Sync button, the install steps, the Windows warning, linking and approving) and General settings gets a "Get the Raid Hub Sync app" link to it; a test, screenshots, stamp 3.394.8, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2116) | 20 m | ~15 m build, ~5 m Kat | 52,600 | PR #2219, merged 4:08 PM |
 | 4:08-4:30 PM | #2183: three Help guides (import the night's loot, clear waiting reviews, fix a drop given to the wrong person) with steps from what the pages show, sidebar and page pictures, the raid week list linking to them and the "guide coming" code removed; stamp 3.394.9, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2183) | 20 m | ~15 m build, ~5 m Kat | 82,500 | PR #2220, merged 4:30 PM |
+| 4:48-5:10 PM | #2206: one season open for wishlist editing per team, held by a unique index; opening one closes the other and ends every individual unlock; the unlock opens the live season only; Settings > Season says what opening closes; tests, two-connection lock check, rehearsal on the production backup, docs, decision log, stamp 3.395.0, changelog, screenshots, today's four rows above corrected, #1487, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2206) | 20 m | build | 421,300 | Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
