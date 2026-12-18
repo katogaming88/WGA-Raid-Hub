@@ -434,5 +434,8 @@ export const SITE_PAGES: Record<string, string> = {
   news: 'News',
   about: 'About',
   help: 'Help',
-  'site-admin': 'Site admin'
+  'site-admin': 'Site admin',
+  terms: 'Terms of Service',
+  privacy: 'Privacy Policy',
+  cookies: 'Cookies'
 };

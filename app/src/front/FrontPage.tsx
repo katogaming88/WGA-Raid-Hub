@@ -154,7 +154,9 @@ export function FrontPage() {
           <Link to="/about">About</Link>
           <Link to="/help">Help</Link>
           <DiscordLink label="Support Discord" />
-          {/* Terms, Privacy and Cookies join this list once their pages exist (#1527). */}
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/cookies">Cookies</Link>
         </nav>
       </footer>
     </div>

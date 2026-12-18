@@ -431,6 +431,9 @@ export function AppShell() {
           <a href={SUPPORT_DISCORD_URL} target="_blank" rel="noopener noreferrer">
             Support Discord<span className="visually-hidden"> (opens in a new tab)</span>
           </a>
+          <Link to="/terms">Terms</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/cookies">Cookies</Link>
         </div>
       </aside>
 
