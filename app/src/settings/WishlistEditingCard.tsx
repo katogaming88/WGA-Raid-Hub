@@ -93,7 +93,9 @@ export function WishlistEditingSection() {
           {([s, unlocks]) => (
             <WishlistEditingRow
               teamId={team.id}
+              all={list}
               seasons={wishlistSeasonOptions(list, s.openSeasons)}
+              view={s.view}
               openSeasons={s.openSeasons}
               unlocked={unlocks.length}
               canEdit={can('leadTeam')}
@@ -107,13 +109,17 @@ export function WishlistEditingSection() {
 
 function WishlistEditingRow({
   teamId,
+  all,
   seasons,
+  view,
   openSeasons,
   unlocked,
   canEdit
 }: {
   teamId: number;
+  all: WishlistSeason[];
   seasons: WishlistSeason[];
+  view: string | null;
   openSeasons: string[];
   unlocked: number;
   canEdit: boolean;
@@ -131,6 +137,12 @@ function WishlistEditingRow({
   const other = seasons.find((s) => s.code !== season.code && openSeasons.includes(s.code));
   const unlocks = `the individual unlock for ${unlocked} raider${unlocked === 1 ? '' : 's'}`;
   const opening = [other && 'closes it', unlocked > 0 && `ends ${unlocks}`].filter(Boolean);
+
+  // Raiders are picking for one season while Loot priority shows another (#2204).
+  const openNow = all.find((s) => openSeasons.includes(s.code));
+  const shownCode = view ?? currentSeason(all)?.code;
+  const shown = all.find((s) => s.code === shownCode);
+  const differ = openNow && shown && openNow.code !== shown.code;
 
   const onToggle = (open: boolean) =>
     set.mutate(
@@ -189,6 +201,16 @@ function WishlistEditingRow({
         <p className="text-muted set-full">
           {other && `${other.display_name} is open now. `}
           {canEdit && `Turning this on ${opening.join(' and ')}.`}
+        </p>
+      )}
+      {differ && (
+        <p className="text-muted set-full">
+          Raiders can edit their {openNow.display_name} wishlists. Loot priority shows {shown.display_name}, so it
+          won&rsquo;t list those picks until Season View is on {openNow.display_name}.{' '}
+          {view
+            ? `Season View stays on ${shown.display_name} until someone changes it.`
+            : all.indexOf(openNow) > all.indexOf(shown) &&
+              `On Live season that happens by itself when ${openNow.display_name} starts.`}
         </p>
       )}
       {!season.hasRaid && (

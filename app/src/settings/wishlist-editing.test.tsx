@@ -33,7 +33,8 @@ function handlers(
   role: 'officer' | 'team_leader',
   rpcs: [string, Record<string, unknown>][] = [],
   open: string[] = [],
-  unlocked = 0
+  unlocked = 0,
+  view: string | null = null
 ): FakeHandlers {
   const base = seededHandlers();
   return seededHandlers({
@@ -50,6 +51,7 @@ function handlers(
     from(read: Read) {
       if (read.table === 'seasons') return { data: SEASONS };
       if (read.table === 'raid_zones') return { data: [{ season: 'MID1' }, { season: 'MID2' }] };
+      if (read.table === 'team_settings' && read.columns?.startsWith('view:')) return { data: { view } };
       if (read.table === 'team_seasons')
         return { data: open.map((season_code) => ({ season_code, wishlist_open: true })) };
       if (read.table === 'players' && read.filters.some(([, column]) => column === 'wishlist_allowed'))
@@ -101,6 +103,34 @@ describe('One season open at a time (#2206)', () => {
     renderApp(PATH, handlers('officer', [], ['MID3'], 2));
     expect(await screen.findByText('Midnight Season 3 is open now.')).toBeInTheDocument();
     expect(screen.queryByText(/Turning this on/)).toBeNull();
+  });
+});
+
+describe('Wishlists open for a season Loot priority does not show (#2204)', () => {
+  it('says so on Live season, and that it catches up by itself', async () => {
+    renderApp(PATH, handlers('team_leader', [], ['MID3']));
+    expect(
+      await screen.findByText(
+        'Raiders can edit their Midnight Season 3 wishlists. Loot priority shows Midnight Season 2, so it won’t list those picks until Season View is on Midnight Season 3. On Live season that happens by itself when Midnight Season 3 starts.'
+      )
+    ).toBeInTheDocument();
+  });
+
+  it('says a pinned Season View stays until someone changes it', async () => {
+    renderApp(PATH, handlers('officer', [], ['MID3'], 0, 'MID2'));
+    expect(
+      await screen.findByText(/Season View stays on Midnight Season 2 until someone changes it\.$/)
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ['both are on the live season', ['MID2'], null],
+    ['Season View is on the open season', ['MID3'], 'MID3'],
+    ['no season is open', [], 'MID3']
+  ])('says nothing when %s', async (_, open, view) => {
+    renderApp(PATH, handlers('team_leader', [], open as string[], 0, view as string | null));
+    await screen.findByLabelText('Wishlist season');
+    expect(screen.queryByText(/Loot priority shows/)).toBeNull();
   });
 });
 

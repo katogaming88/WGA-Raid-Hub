@@ -44,6 +44,7 @@ import {
   editorSeason,
   editorSlots,
   MARKS,
+  ownWishlistSeason,
   planMark,
   type EditorInput,
   type EditorRow,
@@ -52,8 +53,9 @@ import {
 } from './wishlist';
 
 // The Wishlist tab: the summary and the editor read one season, and the page
-// names it. It is always the season on the officer's screen (Season View, else
-// the current season), as every officer view is (#1351), whoever is reading.
+// names it. A raider's own is the season the team has open (#2204); anyone else
+// reads the season on the officer's screen (Season View, else the live season),
+// as every officer view does (#1351).
 export function WishlistTab({
   player,
   teamId,
@@ -65,9 +67,19 @@ export function WishlistTab({
   season: UseQueryResult<SeasonWindow>;
   own: boolean;
 }) {
-  // The team's Season View pin, and the shared season list that names seasons.
+  // The team's open season and Season View pin, and the shared season list,
+  // which orders and names them.
   const tiers = bothQueries(useWishlistSettings(teamId), useSeasons());
-  const planned = season.isSuccess && tiers.isSuccess ? editorSeason(tiers.data[0].view, season.data) : null;
+  const planned =
+    season.isSuccess && tiers.isSuccess
+      ? own
+        ? ownWishlistSeason(
+            tiers.data[0].openSeasons,
+            season.data.code,
+            tiers.data[1].map((t) => t.code)
+          )
+        : editorSeason(tiers.data[0].view, season.data)
+      : null;
   const nameOf = (code: string) =>
     (tiers.isSuccess ? tiers.data[1].find((t) => t.code === code)?.display_name : null) ?? code;
 
@@ -118,13 +130,9 @@ function WishlistEditor({
   // Editing is open per tier (#939): the switch for the tier the editor is
   // scoped to, which is the tier a pick is stamped with.
   const open = planned != null && tiers.isSuccess && tiers.data[0].openSeasons.includes(planned);
-  // One raider's own unlock: the live season, while the team has none open (#2206).
-  const unlocked =
-    player.wishlist_allowed &&
-    tiers.isSuccess &&
-    tiers.data[0].openSeasons.length === 0 &&
-    season.isSuccess &&
-    planned === season.data.code;
+  // One raider's own unlock, while the team has no season open (#2206). Their
+  // wishlist is on the live season then, the one it opens.
+  const unlocked = player.wishlist_allowed && tiers.isSuccess && tiers.data[0].openSeasons.length === 0;
   const tokens = useSeasonTierTokens(planned);
   // Not on a phone or tablet, where a stray tap marks the wrong item.
   const touch = useTouchScreen();
@@ -195,12 +203,10 @@ export function SignupWishlistTab({
 }) {
   const tiers = bothQueries(useWishlistSettings(teamId), useSeasons());
   const owner = { signupId: signup.id, season: signup.season };
-  // The page follows the officer's season; the signup's picks are only editable
-  // while that is the season it was made for.
-  const planned = season.isSuccess && tiers.isSuccess ? editorSeason(tiers.data[0].view, season.data) : null;
-  const name =
-    tiers.isSuccess && planned ? (tiers.data[1].find((t) => t.code === planned)?.display_name ?? planned) : null;
-  const open = tiers.isSuccess && planned === signup.season && tiers.data[0].openSeasons.includes(signup.season);
+  // The season they signed up for, whatever Season View shows (#2204).
+  const planned = signup.season;
+  const name = tiers.isSuccess ? (tiers.data[1].find((t) => t.code === planned)?.display_name ?? planned) : null;
+  const open = tiers.isSuccess && tiers.data[0].openSeasons.includes(planned);
   const picks = useWishlistOf(owner);
   const catalog = useCatalog();
   const zones = useRaidZones();

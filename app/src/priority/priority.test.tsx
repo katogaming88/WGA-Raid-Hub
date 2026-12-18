@@ -619,6 +619,37 @@ const PAGE = '/g/wga/t/phoenix/officer/priority';
 
 afterEach(() => vi.unstubAllGlobals());
 
+// #2204: raiders' marks for another season aren't on this page, so it says so.
+describe('wishlists open for another season', () => {
+  const open = (season_code: string) => ({
+    ...TABLES,
+    seasons: [...TABLES.seasons, { code: 'MID3', display_name: 'Midnight Season 3', starts_at: null, ends_at: null }],
+    team_seasons: [{ season_code, wishlist_open: true }]
+  });
+  const NOTE = /Wishlists are open for Midnight Season 3\. This page shows Midnight Season 2\./;
+
+  it('says so, with a link for the team leader', async () => {
+    renderApp(PAGE, handlers(open('MID3'), 'team_leader'));
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Change it in Season settings' })).toHaveAttribute(
+      'href',
+      '/g/wga/t/phoenix/officer/settings/season'
+    );
+  });
+
+  it('gives an officer the note without the link', async () => {
+    renderApp(PAGE, handlers(open('MID3')));
+    expect(await screen.findByText(NOTE)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Change it in Season settings' })).toBeNull();
+  });
+
+  it('says nothing when the open season is the one shown', async () => {
+    renderApp(PAGE, handlers(open('MID2'), 'team_leader'));
+    await screen.findByRole('heading', { level: 1, name: 'Loot priority' });
+    expect(screen.queryByText(/Wishlists are open for/)).toBeNull();
+  });
+});
+
 describe('Loot priority page', () => {
   it('says a Loot council team has no priority list, and its menus drop Priority and the wishlist reports (#1563)', async () => {
     renderApp(PAGE, handlers({ ...TABLES, team_settings: { ...TABLES.team_settings, lootSystem: 'council' } }));
