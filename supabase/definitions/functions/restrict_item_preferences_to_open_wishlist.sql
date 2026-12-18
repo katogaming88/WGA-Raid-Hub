@@ -30,9 +30,17 @@ begin
              select 1 from public.team_seasons ts
              where ts.team_id = v_row.team_id and ts.season_code = v_row.season and ts.wishlist_open
            )
-           and not exists (
-             select 1 from public.players p
-             where p.id = v_row.player_id and p.wishlist_allowed
+           -- One raider's unlock: the live season, while the team has none open.
+           and not (
+             (v_row.season = public.current_season()) is true
+             and exists (
+               select 1 from public.players p
+               where p.id = v_row.player_id and p.wishlist_allowed
+             )
+             and not exists (
+               select 1 from public.team_seasons ts
+               where ts.team_id = v_row.team_id and ts.wishlist_open
+             )
            )
         then
           raise exception 'wishlist editing is not open for that season on this team';

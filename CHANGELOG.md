@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.395.0] - 2026-12-18
+
+### Backend
+
+- A team has wishlist editing open for one season at a time. Opening a season closes the one that was open and ends every raider's individual unlock on the team, and the audit log shows both (#2206).
+- An individual wishlist unlock opens the live season only, and only while the team has no season open. One can't be given while a season is open (#2206).
+
+### Project
+
+- New app: Settings > Season says which season is open, what turning another one on will close, and what it closed (#2206).
+- Time log: today's rows for #1597, #2207, #2116 and #2183 corrected from the session record (#2206).
+
 ## [3.394.9] - 2026-12-18
 
 ### Project

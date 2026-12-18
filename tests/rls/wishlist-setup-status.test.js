@@ -148,33 +148,25 @@ describe('wishlist_setup_status answers for the tiers a raider can edit (#1268)'
     });
   });
 
-  it('chases an override raider for the live tier with its switch off, and once with it on', async () => {
+  it('chases an unlocked raider for the live tier while it is closed', async () => {
     await withTxn(async ({ q, asUser }) => {
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
       await q('update public.players set wishlist_allowed = true where id = $1', [player]);
       expect((await rowsFor(asUser, player)).map((r) => r.season)).toEqual([LIVE]);
-      await openWishlist(q);
-      expect((await rowsFor(asUser, player)).map((r) => r.season)).toEqual([LIVE]);
     });
   });
 
-  it('chases a tier the team opened after the live one on a row of its own', async () => {
+  it('chases a tier the team opened after the live one, with its own picks only', async () => {
     await withTxn(async ({ q, asUser }) => {
       const later = await laterTier(q);
-      await openWishlist(q);
       await openWishlist(q, later);
       const player = await seedPlayer(q, { teamId: 1, memberId: RAIDER_T1_MEMBER });
       await tag(q, player, STAFF, 'bis');
       await tag(q, player, ROBE, 'bis', null, later);
       const rows = await rowsFor(asUser, player);
-      expect(rows.map((r) => [r.season, r.wishlist_count])).toEqual([
-        [LIVE, 1],
-        [later, 1]
-      ]);
-      expect(rows[0].missing_bis_rows).not.toContain('Weapon');
-      expect(rows[0].missing_bis_rows).toContain('Chest');
-      expect(rows[1].missing_bis_rows).toContain('Weapon');
-      expect(rows[1].missing_bis_rows).not.toContain('Chest');
+      expect(rows.map((r) => [r.season, r.wishlist_count])).toEqual([[later, 1]]);
+      expect(rows[0].missing_bis_rows).toContain('Weapon');
+      expect(rows[0].missing_bis_rows).not.toContain('Chest');
     });
   });
 });

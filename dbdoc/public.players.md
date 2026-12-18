@@ -21,7 +21,7 @@
 | bis_allowed | boolean | false | false |  |  |  |  |
 | is_backup_tank | boolean | false | false |  |  |  |  |
 | is_backup_healer | boolean | false | false |  |  |  |  |
-| wishlist_allowed | boolean | false | false |  |  |  |  |
+| wishlist_allowed | boolean | false | false |  |  |  | An officer let this raider edit their wishlist for the live season while the team has no season open (#2206). Cleared when a season opens. |
 | tier_pieces_equipped | integer |  | true |  |  |  |  |
 | tier_pieces_synced_at | timestamp with time zone |  | true |  |  |  |  |
 | bonus_roll_encounter_id | integer |  | true |  |  | [public.raid_encounters](public.raid_encounters.md) |  |
@@ -79,6 +79,7 @@
 | players_archive_drops_member | CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member() |
 | players_loot_only_ends | CREATE TRIGGER players_loot_only_ends BEFORE UPDATE ON public.players FOR EACH ROW WHEN ((old.loot_only OR new.loot_only)) EXECUTE FUNCTION players_loot_only_ends() |
 | players_member_gets_name | CREATE TRIGGER players_member_gets_name AFTER INSERT OR UPDATE OF team_member_id, archived_at, team_id ON public.players FOR EACH ROW WHEN (((new.team_member_id IS NOT NULL) AND (new.archived_at IS NULL))) EXECUTE FUNCTION players_member_gets_name() |
+| players_wishlist_unlock_needs_closed_seasons | CREATE TRIGGER players_wishlist_unlock_needs_closed_seasons BEFORE INSERT OR UPDATE OF wishlist_allowed, team_id ON public.players FOR EACH ROW WHEN (new.wishlist_allowed) EXECUTE FUNCTION wishlist_unlock_needs_closed_seasons() |
 
 ## Relations
 

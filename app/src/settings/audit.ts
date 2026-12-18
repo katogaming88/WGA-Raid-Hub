@@ -107,6 +107,7 @@ const WORDS: Record<string, string> = {
   'BiS Submission Revoked': 'Stopped {who} sending a BiS list',
   'Wishlist Editing Opened': 'Turned on wishlist editing',
   'Wishlist Editing Closed': 'Turned off wishlist editing',
+  'Wishlist Unlocks Cleared': 'Turned off individual wishlist unlocks',
   'Player Added': 'Added {who} to the roster',
   'Player Removed': 'Took {who} off the roster',
   'Player Renamed': 'Renamed {who}',

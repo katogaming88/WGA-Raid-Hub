@@ -532,6 +532,7 @@
 | public.players_loot_only_ends | trigger |  | FUNCTION |
 | public.give_member_name | void | p_team_member_id integer | FUNCTION |
 | public.players_member_gets_name | trigger |  | FUNCTION |
+| public.wishlist_unlock_needs_closed_seasons | trigger |  | FUNCTION |
 
 ## Enums
 

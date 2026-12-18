@@ -3,7 +3,7 @@ import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useTeam } from '../data/address';
-import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
+import { bothQueries, readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { easternToday } from '../lib/dates';
 import { errorMessage } from '../lib/errors';
 import { currentSeason, visibleSeasons, type SeasonRow } from '../profile/profile';
@@ -12,9 +12,10 @@ import { SettingRow } from './SettingRows';
 import './settings.css';
 
 // Settings > Season > Wishlist editing (#1823): the team leader opens and
-// closes wishlist editing per season. Raiders edit their own wishlist only
-// while it is open (My profile > Wishlist). set_team_season() writes the
-// audit row; passing only p_wishlist_open leaves signups as they are.
+// closes wishlist editing, one season at a time (#2206). Raiders edit their own
+// wishlist only while it is open (My profile > Wishlist). set_team_season()
+// closes the season that was open, ends the individual unlocks and writes the
+// audit rows; passing only p_wishlist_open leaves signups as they are.
 type WishlistSeason = SeasonRow & { hasRaid: boolean };
 const useWishlistSeasons = () =>
   useSupabaseQuery<WishlistSeason[]>(['wishlist-season-options'], async (client) => {
@@ -41,6 +42,21 @@ const useWishlistSeasons = () =>
 export const wishlistSeasonOptions = (seasons: WishlistSeason[], openSeasons: string[]) =>
   seasons.filter((s) => s.hasRaid || openSeasons.includes(s.code));
 
+// How many raiders on the roster an officer has unlocked on their own.
+const useWishlistUnlocks = (teamId: number) =>
+  useSupabaseQuery<{ id: number }[]>(['wishlist-unlocks', teamId], (client) =>
+    readAll<{ id: number }>((from, to) =>
+      client
+        .from('players')
+        .select('id')
+        .eq('team_id', teamId)
+        .eq('wishlist_allowed', true)
+        .is('archived_at', null)
+        .order('id')
+        .range(from, to)
+    )
+  );
+
 function useSetWishlistOpen(teamId: number) {
   return useSupabaseMutation<null, { season: string; open: boolean }>(
     async (client, { season, open }) => {
@@ -51,24 +67,31 @@ function useSetWishlistOpen(teamId: number) {
       });
       return { data: null, error: result.error };
     },
-    { key: ['set-wishlist-open', teamId], refreshes: [['wishlist-settings', teamId]] }
+    {
+      key: ['set-wishlist-open', teamId],
+      refreshes: [
+        ['wishlist-settings', teamId],
+        ['wishlist-unlocks', teamId]
+      ]
+    }
   );
 }
 
 export function WishlistEditingSection() {
   const team = useTeam();
   const seasons = useWishlistSeasons();
-  const settings = useWishlistSettings(team.id);
+  const settings = bothQueries(useWishlistSettings(team.id), useWishlistUnlocks(team.id));
   const { can } = usePageCan();
   return (
     <DataState query={seasons} label="seasons">
       {(list) => (
         <DataState query={settings} label="wishlist editing">
-          {(s) => (
+          {([s, unlocks]) => (
             <WishlistEditingRow
               teamId={team.id}
               seasons={wishlistSeasonOptions(list, s.openSeasons)}
               openSeasons={s.openSeasons}
+              unlocked={unlocks.length}
               canEdit={can('leadTeam')}
             />
           )}
@@ -82,11 +105,13 @@ function WishlistEditingRow({
   teamId,
   seasons,
   openSeasons,
+  unlocked,
   canEdit
 }: {
   teamId: number;
   seasons: WishlistSeason[];
   openSeasons: string[];
+  unlocked: number;
   canEdit: boolean;
 }) {
   const { announce } = useStatus();
@@ -98,12 +123,26 @@ function WishlistEditingRow({
   const season = seasons.find((s) => s.code === code);
   if (!season) return null;
   const isOpen = openSeasons.includes(season.code);
+  // The other season, when that is the one open.
+  const other = seasons.find((s) => s.code !== season.code && openSeasons.includes(s.code));
+  const unlocks = `the individual unlock for ${unlocked} raider${unlocked === 1 ? '' : 's'}`;
+  const opening = [other && 'closes it', unlocked > 0 && `ends ${unlocks}`].filter(Boolean);
 
   const onToggle = (open: boolean) =>
     set.mutate(
       { season: season.code, open },
       {
-        onSuccess: () => announce('success', `Wishlist editing for ${season.display_name} is ${open ? 'on' : 'off'}.`),
+        onSuccess: () =>
+          announce(
+            'success',
+            [
+              `${season.display_name} wishlists are ${open ? 'open' : 'closed'}.`,
+              open && other && `${other.display_name}’s are closed.`,
+              open && unlocked > 0 && `Ended ${unlocks}.`
+            ]
+              .filter(Boolean)
+              .join(' ')
+          ),
         onError: (error) => announce('error', errorMessage(error))
       }
     );
@@ -141,6 +180,12 @@ function WishlistEditingRow({
         </label>
       ) : (
         <strong className={isOpen ? 'set-on' : 'text-muted'}>{isOpen ? 'On' : 'Off'}</strong>
+      )}
+      {!isOpen && (other || (canEdit && opening.length > 0)) && (
+        <p className="text-muted set-full">
+          {other && `${other.display_name} is open now. `}
+          {canEdit && `Turning this on ${opening.join(' and ')}.`}
+        </p>
       )}
       {!season.hasRaid && (
         <p className="text-muted set-full">

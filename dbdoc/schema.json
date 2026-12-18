@@ -1243,7 +1243,8 @@
           "name": "wishlist_allowed",
           "type": "boolean",
           "nullable": false,
-          "default": "false"
+          "default": "false",
+          "comment": "An officer let this raider edit their wishlist for the live season while the team has no season open (#2206). Cleared when a season opens."
         },
         {
           "name": "tier_pieces_equipped",
@@ -1559,6 +1560,10 @@
         {
           "name": "players_member_gets_name",
           "def": "CREATE TRIGGER players_member_gets_name AFTER INSERT OR UPDATE OF team_member_id, archived_at, team_id ON public.players FOR EACH ROW WHEN (((new.team_member_id IS NOT NULL) AND (new.archived_at IS NULL))) EXECUTE FUNCTION players_member_gets_name()"
+        },
+        {
+          "name": "players_wishlist_unlock_needs_closed_seasons",
+          "def": "CREATE TRIGGER players_wishlist_unlock_needs_closed_seasons BEFORE INSERT OR UPDATE OF wishlist_allowed, team_id ON public.players FOR EACH ROW WHEN (new.wishlist_allowed) EXECUTE FUNCTION wishlist_unlock_needs_closed_seasons()"
         }
       ]
     },
@@ -8901,7 +8906,7 @@
           "type": "boolean",
           "nullable": false,
           "default": "false",
-          "comment": "Raiders can tag and edit their wishlist for this tier (the site and the app check it; the insert path follows in #936)."
+          "comment": "Raiders can edit their wishlist for this season. One season per team at a time (#2206); set_team_season() closes the other."
         },
         {
           "name": "updated_at",
@@ -8926,6 +8931,14 @@
           "columns": [
             "team_id",
             "season_code"
+          ]
+        },
+        {
+          "name": "team_seasons_one_wishlist_open",
+          "def": "CREATE UNIQUE INDEX team_seasons_one_wishlist_open ON public.team_seasons USING btree (team_id) WHERE wishlist_open",
+          "table": "public.team_seasons",
+          "columns": [
+            "team_id"
           ]
         }
       ],
@@ -23945,6 +23958,12 @@
     },
     {
       "name": "public.players_member_gets_name",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.wishlist_unlock_needs_closed_seasons",
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"

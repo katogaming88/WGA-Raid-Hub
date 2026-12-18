@@ -231,7 +231,9 @@ Two sub-tabs:
   the live season, and the panel says which. Same
   per-raider exception shape as BiS Submit:
   "Allow Wishlist Edit" on their profile (officer view) reopens editing for just that one raider
-  without reopening it team-wide.
+  without reopening it team-wide. It covers the live season only, can't be turned on while the
+  team has a season open, and ends when a season opens. Opening a season closes the one that was
+  open.
 - **BiS Lists** -- every player grouped by role with the number of items they have tagged
   **BiS** in their own Wishlist. A player with an incomplete raider Wishlist shows a "Wishlist
   incomplete (N)" badge next to their name, hover for which slots are missing. A raider's
