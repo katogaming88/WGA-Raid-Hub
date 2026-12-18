@@ -53,6 +53,8 @@ export function GeneralSettingsPage() {
         <h1 id="page-title">General settings</h1>
         <p className="text-muted page-subtitle">
           <HelpLink />
+          {' · '}
+          <Link to="/help#raid-hub-sync">Get the Raid Hub Sync app</Link>
         </p>
       </div>
       <nav className="report-tabs" aria-label="General settings">

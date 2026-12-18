@@ -5,7 +5,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { asMember } from '../test/fakeSupabase';
-import { SUPPORT_DISCORD_URL } from '../config';
+import { SUPPORT_DISCORD_URL, SYNC_DOWNLOAD_URL } from '../config';
 import { GUIDES, guidesFor, QUESTIONS, SETUP, SETUP_ALSO, TOPICS, WEEK, guideById, isOfficerJob } from './guide';
 
 // The Help page (#1526, #1666): one page for everyone, officer jobs behind a
@@ -29,6 +29,16 @@ describe('the Help page', () => {
     expect(link).toHaveAttribute('href', SUPPORT_DISCORD_URL);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('has a Raid Hub Sync section with the download and the install steps (#2116)', async () => {
+    renderApp('/help');
+    await screen.findByRole('heading', { level: 1, name: 'Help' });
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Raid Hub Sync' })).closest('section')!;
+    expect(section).toHaveAttribute('id', 'raid-hub-sync');
+    expect(within(section).getByRole('link', { name: 'Download Sync' })).toHaveAttribute('href', SYNC_DOWNLOAD_URL);
+    expect(within(section).getByText('Run anyway')).toBeInTheDocument();
+    expect(within(section).getByText('Link to Raid Hub')).toBeInTheDocument();
   });
 
   it('leads with the raid week, before anything else on the page', async () => {
@@ -102,7 +112,7 @@ describe('the Help page', () => {
     await screen.findByRole('heading', { level: 1, name: 'Help' });
     for (const link of within(screen.getByRole('main')).getAllByRole('link')) {
       const href = link.getAttribute('href') ?? '';
-      expect(href === SUPPORT_DISCORD_URL || href.startsWith('/help')).toBe(true);
+      expect(href === SUPPORT_DISCORD_URL || href === SYNC_DOWNLOAD_URL || href.startsWith('/help')).toBe(true);
     }
   });
 
