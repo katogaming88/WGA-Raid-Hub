@@ -18,6 +18,7 @@ const directive = (name) => new RegExp(`(?:^|; )${name} ([^;]+)`).exec(policy)?.
 const LINKS = [
   'https://discord.com',
   'https://discord.gg',
+  'https://github.com',
   'https://twitch.tv',
   'https://worldofwarcraft.com',
   'https://www.curseforge.com',
