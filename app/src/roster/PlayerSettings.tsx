@@ -236,7 +236,7 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
 
   return (
     <div className="settings-body">
-      <section className="settings-section" aria-labelledby={`${id}-char`}>
+      <section className="player-settings-section" aria-labelledby={`${id}-char`}>
         <h3 id={`${id}-char`} className="settings-heading">
           Character
         </h3>
@@ -296,7 +296,7 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
         </div>
       </section>
 
-      <section className="settings-section" aria-labelledby={`${id}-status`}>
+      <section className="player-settings-section" aria-labelledby={`${id}-status`}>
         <h3 id={`${id}-status`} className="settings-heading">
           Status
         </h3>
@@ -329,7 +329,7 @@ function SettingsForm({ teamId, target }: { teamId: number; target: SettingsTarg
         </ul>
       </section>
 
-      <section className="settings-section">
+      <section className="player-settings-section">
         <label className="settings-heading" htmlFor={`${id}-note`}>
           Officer note <span className="text-muted">(only officers see it)</span>
         </label>
