@@ -1,5 +1,5 @@
 {
-  "version": "3.394.6",
+  "version": "3.394.7",
   "pieces": {
     "frontend": "3.373.0",
     "db": "3.394.5",
@@ -13,7 +13,7 @@
       "contact-webhook": "3.391.0",
       "discard-empty-account": "3.114.0",
       "discord-bot-webhook": "3.391.0",
-      "discord-interactions": "3.342.1",
+      "discord-interactions": "3.394.7",
       "discord-join": "3.391.0",
       "discord-settings": "3.391.0",
       "forever-raids-sync": "3.345.0",

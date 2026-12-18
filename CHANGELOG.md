@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.394.7] - 2026-12-18
+
+### Functions
+
+- `/officer nudge-missing` no longer DMs a raider for a missing BiS source link, which the new app has no form for. It asks only for a wishlist, or for BiS picks missing from one, and its description no longer mentions the link (#2207).
+
+### Project
+
+- Time log rows for #1597 and #2207 (#2207).
+
 ## [3.394.6] - 2026-12-18
 
 ### Project

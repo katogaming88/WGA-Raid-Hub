@@ -423,12 +423,15 @@ Deno.test('/nudge-missing skips a raider nudged for the same thing in the last d
 
 Deno.test('/nudge-missing still nudges for a category the last DM did not cover', async () => {
   const { deps, recorded, settle } = setup(
-    { rows: [row({ bis_link: null })], recent: [{ discordId: '500000000000000005', category: 'no-wishlist' }] },
+    {
+      rows: [row({ wishlist_count: 3, missing_bis_rows: ['Head'] })],
+      recent: [{ discordId: '500000000000000005', category: 'no-wishlist' }]
+    },
     [dmChannel(), ok(), ok()]
   );
   await handle(await signed(sub('officer', 'nudge-missing')), deps);
   await settle();
-  assertEquals(recorded, [{ discordId: '500000000000000005', categories: ['no-bis-link'] }]);
+  assertEquals(recorded, [{ discordId: '500000000000000005', categories: ['incomplete-wishlist'] }]);
 });
 
 Deno.test('/nudge-missing: a DM that fails records no cooldown and is listed', async () => {

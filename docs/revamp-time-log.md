@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  153 h 18 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  154 h 13 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **332 h 37 m** |             |
+| **All revamp work**                |  **333 h 32 m** |             |
 
 ### By area
 
@@ -37,8 +37,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 26 h 10 m | ~24 h |
-| BoE sales: before go-live | Phase 2 | 1 h 25 m | ~1 h 40 m |
+| What going live changes | Phase 2 | 26 h 25 m | ~24 h |
+| BoE sales: before go-live | Phase 2 | 2 h 5 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 2 h 0 m | ~4 h 10 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
@@ -1266,6 +1266,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:16-11:24 AM | PR #2212 (#2196): Kat's merge, production checked, cleanup; go-live set to New Year's, #2064, #2202 and #2203 moved after it, #1487 and #1105 | Phase 2: Before the new site goes live / Roster fixes from Kat (#2196) | 10 m | ~5 m build, ~5 m Kat | 45,000 | Tokens estimated |
 | 11:24-11:37 AM | #2201: everyone on a roster with a character gets a Name, by one trigger, and the 48 without one are filled in; migration, tests for each way of joining, database tests pinned to three workers, rehearsal on the production backup, docs, decision log, stamp 3.394.5, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2201) | 15 m | build | 120,000 | Tokens estimated; review and merge not yet counted |
 | 11:38-11:50 AM | PR #2216 (#2201): fresh-agent migration review (CodeRabbit was rate limited), its points recorded, a test comment fixed | Phase 2: Before the new site goes live / Roster fixes from Kat (#2201) | 10 m | build | 252,800 | Includes the reviewing agent's 220,300. Merge not yet counted |
+| 11:55 AM-12:40 PM | #1597: the new app's sale dialog records a sale to a guild member (who bought it, the auction house price and the buyer, a preview of what they pay; Awaiting Payout and History show both); the issue named `site_settings` for the rate, it is on `guilds`; tests, preflight, stamp 3.394.6, changelog, PR #2217, screenshot uploaded to the PR | Phase 2: Before the new site goes live / BoE sales: before go-live (#1597) | 40 m | build | not read | Tokens not read; review and merge not yet counted. No time-log row was written at the time |
+| 12:47-1:05 PM | #2207: `/officer nudge-missing` stops asking raiders for a BiS source link they can't add (category, message and profile tab removed, command description, tests for both) ; stamp, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2207) | 15 m | build | not read | Tokens not read; review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

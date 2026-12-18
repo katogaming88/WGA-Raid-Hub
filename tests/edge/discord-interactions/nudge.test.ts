@@ -20,15 +20,10 @@ Deno.test('profileDeepLink: both wishlist categories go to the wishlist tab', ()
   assertEquals(profileDeepLink(site, 'Aeryn', ['incomplete-wishlist']), 'https://example.test/#profile/Aeryn/wishlist');
 });
 
-// The fix for a missing BiS link lives on the BiS tab, not the Wishlist one.
-Deno.test('profileDeepLink: no-bis-link goes to the bis tab', () => {
-  assertEquals(profileDeepLink(site, 'Aeryn', ['no-bis-link']), 'https://example.test/#profile/Aeryn/bis');
-});
-
 Deno.test('profileDeepLink: follows the first category when there are several', () => {
   assertEquals(
-    profileDeepLink(site, 'Aeryn', ['no-bis-link', 'no-wishlist']),
-    'https://example.test/#profile/Aeryn/bis'
+    profileDeepLink(site, 'Aeryn', ['incomplete-wishlist', 'no-wishlist']),
+    'https://example.test/#profile/Aeryn/wishlist'
   );
 });
 
@@ -75,9 +70,15 @@ Deno.test('candidates: one per raider, with one season per row', () => {
   assertEquals(candidates[0].categories, ['no-wishlist', 'incomplete-wishlist']);
 });
 
-Deno.test('candidates: a missing BiS link is raised once, whatever the seasons', () => {
-  const [c] = nudgeCandidatesFromRows([row({ bis_link: null }), row({ ...MID3, bis_link: null })]);
-  assertEquals(c.categories, ['no-bis-link']);
+// The link form is gone from the app (#1343), so a missing link is nothing a
+// raider can fix and never raises a nudge (#2207).
+Deno.test('candidates: a complete wishlist with no BiS link is left out', () => {
+  assertEquals(nudgeCandidatesFromRows([row({ bis_link: null }), row({ ...MID3, bis_link: null })]), []);
+});
+
+Deno.test('candidates: no BiS link adds nothing to a raider who is missing a wishlist', () => {
+  const [c] = nudgeCandidatesFromRows([row({ bis_link: null, wishlist_count: 0 })]);
+  assertEquals(c.categories, ['no-wishlist']);
 });
 
 Deno.test('candidates: a raider with nothing to fix is left out', () => {
@@ -106,7 +107,6 @@ Deno.test("candidates: seasons are named for every raider once the team's rows s
 Deno.test('lines: read as they did on a team with one season', () => {
   const [c] = nudgeCandidatesFromRows([row({ bis_link: null, missing_bis_rows: ['Head', 'Neck'] })]);
   assertEquals(nudgeLines(c, c.categories), [
-    "- You haven't submitted a BiS source link yet.",
     '- Your wishlist is missing a real BiS pick for one or more slots. Missing: **Head, Neck**'
   ]);
   const [empty] = nudgeCandidatesFromRows([row({ wishlist_count: 0, missing_bis_rows: ['Head'] })]);
