@@ -221,6 +221,33 @@
   text-decoration: none;
 }
 
+/* Raid Hub Sync: what it does, the download and the install steps (#2116). */
+.help-sync {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+  margin-top: var(--space-6);
+}
+
+.help-sync h2 {
+  align-self: stretch;
+}
+
+.help-sync > :not(h2) {
+  margin-inline: var(--space-3);
+}
+
+.help-sync p,
+.help-sync-steps {
+  line-height: 1.55;
+  max-width: 70ch;
+}
+
+.help-sync .button {
+  text-decoration: none;
+}
+
 /* Loot priority: one line, four stops. */
 .help-loot {
   margin-top: var(--space-6);

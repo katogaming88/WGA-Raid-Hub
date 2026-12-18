@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react';
-import { Link, Navigate, useNavigate, useOutletContext, useParams } from 'react-router';
+import { Fragment, useEffect, useState } from 'react';
+import { Link, Navigate, useLocation, useNavigate, useOutletContext, useParams } from 'react-router';
 import { Dialog } from '../components/Dialog';
-import { SUPPORT_DISCORD_URL } from '../config';
+import { SUPPORT_DISCORD_URL, SYNC_DOWNLOAD_URL } from '../config';
 import {
   GUIDES,
   LOOT_FLOW,
@@ -37,6 +37,12 @@ export function HelpPage() {
   // (a panel locks everything behind it). Leaving the guide resets it.
   const [full, setFull] = useState(false);
   const [showOfficers, setShowOfficers] = useState(false);
+  // A link to /help#raid-hub-sync lands on its section (#2116); the page
+  // renders after the address changes, so the browser's own jump comes too early.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
   if (!open && full) setFull(false);
   if (guideId && !open) return <Navigate to="/help" replace />;
 
@@ -134,6 +140,32 @@ export function HelpPage() {
               <span className="text-muted">{stop.text}</span>
             </li>
           ))}
+        </ol>
+      </section>
+
+      <section className="help-sync" id="raid-hub-sync" aria-labelledby="help-sync">
+        <h2 id="help-sync" className="help-heading">
+          Raid Hub Sync
+        </h2>
+        <p className="text-muted">
+          For officers. Sync is a small Windows app that carries data between the game and Raid Hub. The game can’t
+          reach the internet, so Sync does it: it puts your team’s loot priority into the game, and after you log out it
+          sends back what the in-game addon saved and RCLootCouncil’s loot history. One officer per team is enough.
+        </p>
+        <a className="button" href={SYNC_DOWNLOAD_URL}>
+          Download Sync
+        </a>
+        <ol className="help-sync-steps">
+          <li>Move the file somewhere you will keep it, such as Documents, then open it.</li>
+          <li>
+            Windows may say “Windows protected your PC”. That’s expected, because Sync isn’t signed yet. Click{' '}
+            <b>More info</b>, then <b>Run anyway</b>. Some PCs then say the app isn’t Microsoft-verified: click{' '}
+            <b>Install anyway</b>. Nothing is installed; Sync just opens.
+          </li>
+          <li>
+            On Overview, choose <b>Link to Raid Hub</b>. The site opens in your browser: press <b>Approve</b>.
+          </li>
+          <li>On Teams, tick the teams you sync for. Then on Game accounts, tick the accounts to sync.</li>
         </ol>
       </section>
 

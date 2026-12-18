@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.394.8] - 2026-12-18
+
+### Project
+
+- New app: Help has a Raid Hub Sync section with a Download Sync button, the install steps and the "Windows protected your PC" warning, and General settings links to it with "Get the Raid Hub Sync app" (#2116).
+
 ## [3.394.7] - 2026-12-18
 
 ### Functions

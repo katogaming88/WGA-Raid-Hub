@@ -32,6 +32,9 @@ export function defaultGuildPath(): string {
 
 // The support Discord, where people ask for help instead of messaging Kat or Rex
 // (Help, and the link at the bottom of the sidebar).
+// The newest Raid Hub Sync release's one exe (#2116); the file stays on GitHub.
+export const SYNC_DOWNLOAD_URL =
+  'https://github.com/katogaming88/WGA-Raid-Hub-Sync/releases/latest/download/WGA-Raid-Hub-Sync.exe';
 export const SUPPORT_DISCORD_URL = 'https://discord.gg/ATBC8B4UYz';
 
 // Our RCLootCouncil addon, linked from the front page's "Works with" row.
