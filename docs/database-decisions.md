@@ -21,7 +21,7 @@ When two finds of one item at one rank are open and the newer one's listing sell
 - **Undo Sale** on the older find reverts that sale as before and leaves the newer find at Found.
 - **`boe_revert()`'s "Delete the listing rows first" refusal stays** for its own case; this path never goes through it.
 - The reset writes its own `BoE Reverted` audit row on the newer find, saying why.
-- **Only a newer find of the same item** (CodeRabbit on the PR): same guild, same name and track, the same rank or one not recorded, and the sold row found first, the pair the Record Sale warning offers. Any other row is refused, so the call can never reset an unrelated listing. Both rows are locked lowest id first, so two calls on one pair from opposite ends cannot deadlock.
+- **Only a newer find of the same item** (CodeRabbit on the PR): same guild, same name and track, the same rank or one not recorded, and the sold row found first, the pair the Record Sale warning offers. Any other row is refused, so the call can never reset an unrelated listing. A starting row that is already Sold, Paid or Retired is refused too (fresh-agent review): from a stale page, the sale was most likely recorded already. Both rows are locked lowest id first, so two calls on one pair from opposite ends cannot deadlock.
 - **Not guarded: a relist in the same moment.** If another officer records a new listing on the newer find just before the sale lands, that listing is reset too. It needs two officers on one row within a second; the officer would see it at Found and list it again.
 
 [Full discussion -> #1519](https://github.com/katogaming88/WGA-Raid-Hub/issues/1519#issuecomment-7081796942).

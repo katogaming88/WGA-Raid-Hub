@@ -1760,9 +1760,11 @@ describe('a sale recorded on the older find from a newer one', () => {
         await asUser(OFFICER_T1, 'select public.boe_record_listing($1, 180000)', [id]);
         return id;
       };
+      await q("update public.boe_items set upgrade_rank = '1/6' where id = 1");
       const cases = [
         "insert into public.boe_items (team_id, item_name, track) values (1, 'Other Item', 'Hero') returning id",
         "insert into public.boe_items (team_id, item_name, track) values (1, 'Seed Test Staff', 'Myth') returning id",
+        "insert into public.boe_items (team_id, item_name, track, upgrade_rank) values (1, 'Seed Test Staff', 'Hero', '2/6') returning id",
         "insert into public.boe_items (team_id, item_name, track, found_at) values (1, 'Seed Test Staff', 'Hero', '2025-12-01') returning id"
       ];
       for (const sql of cases) {
@@ -1793,6 +1795,18 @@ describe('a sale recorded on the older find from a newer one', () => {
         [[1, other]]
       );
       expect(audit.rows[0].n).toBe(0);
+    });
+  });
+
+  it('refuses a newer find that is already retired, and records nothing', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const newer = (
+        await q(
+          "insert into public.boe_items (team_id, item_name, track, status, retired_at) values (1, 'Seed Test Staff', 'Hero', 'retired', now()) returning id"
+        )
+      ).rows[0].id;
+      await expect(asUser(OFFICER_T1, sale(newer))).rejects.toThrow(/already retired/);
+      expect(await statuses(q, [1, newer])).toEqual(['found', 'retired']);
     });
   });
 

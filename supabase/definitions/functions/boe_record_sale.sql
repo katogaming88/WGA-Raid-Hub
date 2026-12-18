@@ -65,6 +65,11 @@ begin
     if not (v_from_team_id = any (public.my_guild_permission_team_ids('record_boe')) or public.is_site_admin()) then
       raise exception 'Not authorized';
     end if;
+    -- A newer find already sold, paid or retired (a stale page, a second
+    -- officer) means this sale was likely recorded already: stop.
+    if v_from_status <> all (array['found', 'listed']) then
+      raise exception 'The find you started from is already %', v_from_status;
+    end if;
     -- Only a newer find of the same item, the pair the Record Sale warning
     -- offers (olderOpenTwin in the new app): same guild, same name and
     -- track, the same rank or one not recorded, and the sold row found first.
