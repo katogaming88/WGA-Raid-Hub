@@ -257,7 +257,9 @@ describe('Profile (new app), loot priority, checked against the current site', (
       await expect(hands.locator('.priority-heroic').textContent()).resolves.toBe('#2 of 2');
       const crafted = opened.page.locator('main .priority-table tbody tr[data-placeholder]');
       await expect(crafted.locator('.priority-slot').textContent()).resolves.toBe('Wrist');
-      await expect(opened.page.locator('main .wishlist-bis').textContent()).resolves.toBe('4');
+      await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(
+        / of 16 slots done \(4 BiS/
+      );
       expect(opened.unexpected).toEqual([]);
     } finally {
       await opened.context.close();
