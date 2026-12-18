@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  153 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  153 h 18 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **332 h 27 m** |             |
+| **All revamp work**                |  **332 h 37 m** |             |
 
 ### By area
 
@@ -39,7 +39,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 26 h 10 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 25 m | ~1 h 40 m |
-| Roster fixes from Kat | Phase 2 | 1 h 50 m | ~4 h 10 m |
+| Roster fixes from Kat | Phase 2 | 2 h 0 m | ~4 h 10 m |
 | Going live | Phase 2 | 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1265,6 +1265,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:58-11:08 AM | PR #2212 (#2196): CodeRabbit's point fixed (linking to a member drops the mark), fresh-agent migration review and its two suggestions | Phase 2: Before the new site goes live / Roster fixes from Kat (#2196) | 10 m | build | 180,400 | Includes the reviewing agent's 144,200. Merge not yet counted |
 | 11:16-11:24 AM | PR #2212 (#2196): Kat's merge, production checked, cleanup; go-live set to New Year's, #2064, #2202 and #2203 moved after it, #1487 and #1105 | Phase 2: Before the new site goes live / Roster fixes from Kat (#2196) | 10 m | ~5 m build, ~5 m Kat | 45,000 | Tokens estimated |
 | 11:24-11:37 AM | #2201: everyone on a roster with a character gets a Name, by one trigger, and the 48 without one are filled in; migration, tests for each way of joining, database tests pinned to three workers, rehearsal on the production backup, docs, decision log, stamp 3.394.5, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2201) | 15 m | build | 120,000 | Tokens estimated; review and merge not yet counted |
+| 11:38-11:50 AM | PR #2216 (#2201): fresh-agent migration review (CodeRabbit was rate limited), its points recorded, a test comment fixed | Phase 2: Before the new site goes live / Roster fixes from Kat (#2201) | 10 m | build | 252,800 | Includes the reviewing agent's 220,300. Merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
