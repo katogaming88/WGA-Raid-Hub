@@ -1102,22 +1102,32 @@ function RosterSummaryPanel({ summary }: { summary: RosterSummary }) {
         ];
   return (
     <section className="roster-summary" aria-label="Roster summary">
-      <Numbers list={summary.roles.map((r) => [r.label, r.count])} />
-      {itemLevels.length ? <Numbers list={itemLevels} /> : <p className="text-muted">No gear synced yet.</p>}
-      <Numbers list={summary.armor.map((a) => [a.type, a.count])} />
+      <Numbers title="Roles" list={summary.roles.map((r) => [r.label, r.count])} />
+      {itemLevels.length ? (
+        <Numbers title="Item level" list={itemLevels} />
+      ) : (
+        <div className="roster-group">
+          <h3>Item level</h3>
+          <p className="text-muted">No gear synced yet.</p>
+        </div>
+      )}
+      <Numbers title="Armor" list={summary.armor.map((a) => [a.type, a.count])} />
     </section>
   );
 }
 
-function Numbers({ list }: { list: [label: string, value: string | number][] }) {
+function Numbers({ title, list }: { title: string; list: [label: string, value: string | number][] }) {
   return (
-    <dl>
-      {list.map(([label, value]) => (
-        <div key={label}>
-          <dt>{label}</dt>
-          <dd className="num">{value}</dd>
-        </div>
-      ))}
-    </dl>
+    <div className="roster-group">
+      <h3>{title}</h3>
+      <dl>
+        {list.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd className="num">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </div>
   );
 }
