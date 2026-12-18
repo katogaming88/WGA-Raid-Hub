@@ -62,9 +62,10 @@ describe('discord_post_queue', () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await teamWithChannels(q);
       const player = await ownCharacter(q, team);
+      // Katorri is the raider's own Member's name, made with their character.
       await q('insert into public.names (team_id, label, team_member_id) values ($1, $2, $3)', [
         team.teamId,
-        'Katorri',
+        'Officer',
         team.officer.memberId
       ]);
       const set = (status, note) =>
@@ -77,7 +78,7 @@ describe('discord_post_queue', () => {
       await set('Absent', 'family emergency');
       await set(null, null);
       await set(null, null); // nothing left to clear: no notice
-      const base = { charName: 'Katorri-Stormrage', raidDate: '2026-11-04', setBy: 'Katorri' };
+      const base = { charName: 'Katorri-Stormrage', raidDate: '2026-11-04', setBy: 'Officer' };
       expect((await queue(q, team.teamId)).map((r) => r.payload)).toEqual([
         { ...base, status: 'Absent', note: 'family emergency' },
         { ...base, status: 'Absent', note: null, cleared: true, optional: false, bench: false }

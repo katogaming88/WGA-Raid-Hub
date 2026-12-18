@@ -45,6 +45,8 @@ describe('add_own_character()', () => {
         archived_at: null
       });
       expect(row.join_date).toEqual(today);
+      const names = await q('select label from public.names where team_member_id = $1', [team.raider.memberId]);
+      expect(names.rows).toEqual([{ label: 'Newmain' }]); // #2201
     });
   });
 

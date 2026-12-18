@@ -10,6 +10,23 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-18 -- Everyone on a roster with a character has a Member (#2201)
+
+Shipped: 20261218112613_member_gets_a_name.sql
+
+The new Roster tells someone with no Member (`names` row) "You don't have a Member yet" and offers to make one. The old roster put characters straight onto memberships, so that was everyone on the three real teams: 48 people, each of whom could have made a second, empty roster spot.
+
+- **Fill in the Names** (Kat, 2026-12-18), rather than change only the page's check. As its own merge before cutover, not on switch day.
+- **One trigger, `players_member_gets_name`**, rather than a call in each of the six functions that put a character on a member. It is the shape #1485 used for unclaimed characters, and it also covers claims, the Battle.net import and an officer's re-add. It runs after `players_claim_takes_member`, so someone claiming a character takes over the Member it already had.
+- **The label** is the main's nickname, else its character name; `free_name_label()` settles a clash by adding the realm. The main is the character `team_members.name_realm` names, else the earliest joined. The role stays blank, as `create_own_name()` leaves it.
+- **Left alone**: members with no active character (the box is right for them), ended memberships, and anyone who holds a Name already. An officer's Remove claim still leaves that person with no Name until it is assigned again, or they next get a character.
+- **A bare Name an officer typed ahead is not matched by its label.** Someone who adds a character without claiming it first gets their own, and the officer assigns or deletes the typed one. The invite link asks for the name before the character, so this is only for someone who skips that step.
+- **The Name is a copy, made once.** The new Roster shows it ahead of the nickname, so a nickname changed on the current site after this, or a later main swap, does not change it; an officer renames the Member. The recruiter list and the other pages that name a person by their Name show the new one too.
+- **Declined (fresh-agent review): a lock for two people adding the same new character within about 3 ms**, such as a raider's Add character and an officer's hand add. The Name and the character are written in opposite orders there, so Postgres can stop one of them with "deadlock detected". The other goes through, nothing is half written, and a retry gets the normal "already on this roster". Same reasoning as the two declined on #1485. The fix, if it is ever seen, is `players_unclaimed_get_member()` taking its per-character advisory lock for linked characters too.
+- **Known (fresh-agent review)**: after the current site's Remove claim, the old holder keeps a Name with no character. It already happened to anyone holding a Name, and that site goes at cutover.
+
+---
+
 ## 2026-12-18 -- Loot-only names are marked, and the Archived tab leaves them out (#2196)
 
 Shipped: 20261218103715_players_loot_only.sql

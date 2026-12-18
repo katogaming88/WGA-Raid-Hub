@@ -94,6 +94,8 @@ describe('recruit trials', () => {
         class: 'Warlock',
         spec: 'Demonology'
       });
+      const names = await q('select label from public.names where team_member_id = $1', [m.id]);
+      expect(names.rows).toEqual([{ label: 'Katorrí' }]); // #2201
       expect(await app(q, id)).toMatchObject({
         status: 'on_trial',
         trial_player_id: pid,

@@ -41,6 +41,6 @@ export function useJoinTeam(code: string) {
       if (error) return { data: null, error };
       return { data: data as JoinOutcome, error: null };
     },
-    { key: ['join-team', code], refreshes: [['access'], ['roster']] }
+    { key: ['join-team', code], refreshes: [['access'], ['roster'], ['names']] }
   );
 }

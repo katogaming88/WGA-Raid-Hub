@@ -49,7 +49,7 @@ export function OpenRosterJoin() {
         data: string | null;
         error: { message: string } | null;
       }>,
-    { key: ['open-roster-join', team.id], refreshes: [['access'], ['roster'], ['guild-teams']] }
+    { key: ['open-roster-join', team.id], refreshes: [['access'], ['roster'], ['names'], ['guild-teams']] }
   );
 
   if (!show) return null;

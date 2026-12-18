@@ -127,6 +127,8 @@ describe('team_unnamed_members()', () => {
       const team = await seedTeam(q);
       await insertName(q, team.teamId, 'Leader Name', team.leader.memberId);
       await seedPlayer(q, { teamId: team.teamId, memberId: team.raider.memberId, nameRealm: 'Katorri-Stormrage' });
+      // A character brings a Name with it (#2201), so only a removed claim leaves one without.
+      await q('delete from public.names where team_member_id = $1', [team.raider.memberId]);
       await q(
         `update auth.identities set identity_data = identity_data || '{"full_name":"kato"}'::jsonb
           where user_id = $1 and provider = 'discord'`,

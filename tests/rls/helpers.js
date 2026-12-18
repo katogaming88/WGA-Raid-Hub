@@ -4,8 +4,8 @@ import { Pool } from 'pg';
 // Supabase CLI local stack default. CI and local dev both use it.
 export const DSN = process.env.SUPABASE_DB_URL || 'postgres://postgres:postgres@127.0.0.1:54322/postgres';
 
-// One pool per worker process. vitest runs up to one file per core (minus
-// one) at a time, so a 16-core machine holds 15 pools against the stack's
+// One pool per worker process. test:rls runs three files at a time (#2201),
+// but vitest called directly runs one per core (minus one), so a 16-core machine holds 15 pools against the stack's
 // max_connections of 100; pg's default of 10 per pool would let that reach
 // 150. A file holds a withTxn client plus a countAs or queryAs connection or
 // two at once, so 4 is room, never a queue (#1123).

@@ -12,6 +12,19 @@ answers to.
 
 ---
 
+## [3.394.5] - 2026-12-18
+
+### Backend
+
+- Everyone on a roster with a character has a Member. The 48 people on Phoenix, Hellfire Rollers and Immolation who had none are given one, named after their main's nickname or the character itself, and anyone who joins or gets a character from now on is given one then (#2201).
+
+### Project
+
+- New app: raiders already on the roster no longer see "You don't have a Member yet" on the Roster page (#2201).
+- The database tests run three files at a time on every machine, as they already did in CI, which stops the "deadlock detected" failures on machines with more cores (#2201).
+
+---
+
 ## [3.394.4] - 2026-12-18
 
 ### Backend

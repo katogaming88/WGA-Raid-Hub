@@ -78,6 +78,7 @@
 | players_claim_takes_member | CREATE TRIGGER players_claim_takes_member AFTER UPDATE OF team_member_id ON public.players FOR EACH ROW WHEN (((old.team_member_id IS NULL) AND (new.team_member_id IS NOT NULL) AND (old.name_id IS NOT NULL) AND (new.team_id = old.team_id))) EXECUTE FUNCTION players_claim_takes_member() |
 | players_archive_drops_member | CREATE TRIGGER players_archive_drops_member AFTER UPDATE OF archived_at ON public.players FOR EACH ROW WHEN (((old.archived_at IS NULL) AND (new.archived_at IS NOT NULL) AND (new.name_id IS NOT NULL))) EXECUTE FUNCTION players_archive_drops_member() |
 | players_loot_only_ends | CREATE TRIGGER players_loot_only_ends BEFORE UPDATE ON public.players FOR EACH ROW WHEN ((old.loot_only OR new.loot_only)) EXECUTE FUNCTION players_loot_only_ends() |
+| players_member_gets_name | CREATE TRIGGER players_member_gets_name AFTER INSERT OR UPDATE OF team_member_id, archived_at, team_id ON public.players FOR EACH ROW WHEN (((new.team_member_id IS NOT NULL) AND (new.archived_at IS NULL))) EXECUTE FUNCTION players_member_gets_name() |
 
 ## Relations
 
