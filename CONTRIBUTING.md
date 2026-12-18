@@ -813,7 +813,9 @@ so a test that writes a seeded row holds a lock another file may be waiting on
 in the opposite order; Postgres breaks that by killing one transaction, which
 surfaces as `deadlock detected` in whichever file lost, on a different case each
 run, and it scales with core count: a 16-core machine failed on every cold run
-while CI's 4-core runner stayed green. From #1115 to #1123 the script carried
+while CI's 4-core runner stayed green. Since #2201 the script pins
+`--maxWorkers=3`, what CI's runner picks anyway, so every machine runs it the
+same way; it takes no longer than 16 did. From #1115 to #1123 the script carried
 `--no-file-parallelism` to make the result the same everywhere, at about 23
 seconds against 7. What replaced the flag is the rule in "Writing RLS tests"
 below (a test writes rows it minted, never a seeded `players` or

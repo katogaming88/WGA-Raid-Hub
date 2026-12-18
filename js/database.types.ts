@@ -7490,6 +7490,10 @@ export type Database = {
           swap_spec: string
         }[]
       }
+      give_member_name: {
+        Args: { p_team_member_id: number }
+        Returns: undefined
+      }
       guild_active_recruiters: {
         Args: { p_guild_key: string }
         Returns: {

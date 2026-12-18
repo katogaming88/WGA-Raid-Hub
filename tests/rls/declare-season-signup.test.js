@@ -326,6 +326,8 @@ describe('add_signup_to_roster() with a declared character', () => {
       const playerId = (await asUser(OFFICER_T1, 'select public.add_signup_to_roster($1) as id', [id])).rows[0].id;
       const player = await q('select name_realm, team_member_id from public.players where id = $1', [playerId]);
       expect(player.rows[0]).toEqual({ name_realm: 'Nextmain-Illidan', team_member_id: PHOENIX_RAIDER_MEMBER });
+      const names = await q('select label from public.names where team_member_id = $1', [PHOENIX_RAIDER_MEMBER]);
+      expect(names.rows).toEqual([{ label: 'Nextmain' }]); // #2201
     });
   });
 

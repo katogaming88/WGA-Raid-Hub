@@ -308,6 +308,8 @@ describe('review_main_swap_request()', () => {
   it('moves the raider onto the new character, keeping the join date and attendance', async () => {
     await withTxn(async ({ q, asUser }) => {
       const { characterId, nameRealm, raiderPlayer } = await fixture(q);
+      // As everyone was before #2201: on the roster with no Member.
+      await q('delete from public.names where team_member_id = $1', [PHOENIX_RAIDER_MEMBER]);
       await q(
         `insert into public.attendance (team_id, player_id, raid_date, status)
          values (1, $1, '2026-03-04', 'Present')`,
@@ -335,6 +337,8 @@ describe('review_main_swap_request()', () => {
       const attendance = (await q('select player_id from public.attendance where raid_date = $1', ['2026-03-04'])).rows;
       expect(attendance.map((r) => r.player_id)).toEqual([playerId]);
       expect(await statusOf(q, id)).toEqual({ status: 'approved', approved_player_id: playerId });
+      const names = await q('select label from public.names where team_member_id = $1', [PHOENIX_RAIDER_MEMBER]);
+      expect(names.rows).toHaveLength(1); // #2201
     });
   });
 

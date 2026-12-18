@@ -1555,6 +1555,10 @@
         {
           "name": "players_loot_only_ends",
           "def": "CREATE TRIGGER players_loot_only_ends BEFORE UPDATE ON public.players FOR EACH ROW WHEN ((old.loot_only OR new.loot_only)) EXECUTE FUNCTION players_loot_only_ends()"
+        },
+        {
+          "name": "players_member_gets_name",
+          "def": "CREATE TRIGGER players_member_gets_name AFTER INSERT OR UPDATE OF team_member_id, archived_at, team_id ON public.players FOR EACH ROW WHEN (((new.team_member_id IS NOT NULL) AND (new.archived_at IS NULL))) EXECUTE FUNCTION players_member_gets_name()"
         }
       ]
     },
@@ -23929,6 +23933,18 @@
     },
     {
       "name": "public.players_loot_only_ends",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.give_member_name",
+      "return_type": "void",
+      "arguments": "p_team_member_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.players_member_gets_name",
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"

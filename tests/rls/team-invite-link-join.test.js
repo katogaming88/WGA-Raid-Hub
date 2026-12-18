@@ -69,6 +69,14 @@ describe('team_invite_link_join()', () => {
           team_id: 1
         }
       ]);
+      const names = await q(
+        `select n.label from public.names n
+           join public.team_members tm on tm.id = n.team_member_id
+           join public.people pe on pe.id = tm.person_id
+          where pe.auth_user_id = $1`,
+        [uid]
+      );
+      expect(names.rows).toEqual([{ label: 'Newbie' }]); // #2201
     });
   });
 

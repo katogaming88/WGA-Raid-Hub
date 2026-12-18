@@ -530,6 +530,8 @@
 | public.alt_report_attendance | trigger |  | FUNCTION |
 | public.boe_record_sale | record | p_id integer, p_sale_price bigint, p_sold_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_buyer_name text DEFAULT NULL::text, p_from_id integer DEFAULT NULL::integer | FUNCTION |
 | public.players_loot_only_ends | trigger |  | FUNCTION |
+| public.give_member_name | void | p_team_member_id integer | FUNCTION |
+| public.players_member_gets_name | trigger |  | FUNCTION |
 
 ## Enums
 

@@ -65,6 +65,12 @@ describe('We Go Forever (#2001)', () => {
         [t.id, await personOf(q, RAIDER_T1)]
       );
       expect(rows).toEqual([{ name_realm: 'Katorri Lothian', is_trial: false, role: 'raider' }]);
+      const names = await q(
+        `select n.label from public.names n join public.team_members tm on tm.id = n.team_member_id
+          where tm.team_id = $1 and tm.person_id = $2`,
+        [t.id, await personOf(q, RAIDER_T1)]
+      );
+      expect(names.rows).toEqual([{ label: 'Katorri Lothian' }]); // #2201
       const audit = await q(
         "select detail from public.audit_log where team_id = $1 and action = 'Joined Open Roster'",
         [t.id]
