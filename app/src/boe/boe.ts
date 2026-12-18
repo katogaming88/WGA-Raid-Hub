@@ -83,6 +83,10 @@ export type BoeItemRow = {
   guild_cut: number | null;
   ah_fee: number | null;
   payout_donated: boolean;
+  sale_channel: string | null;
+  ah_price: number | null;
+  buyer_name: string | null;
+  member_rate_pct: number | null;
 };
 
 export type BoeListingRow = { id: number; boe_item_id: number; listed_at: string; price: number; note: string | null };
@@ -103,6 +107,13 @@ export function parseGoldInput(value: string): number | null {
     .replace(/g$/i, '');
   if (!/^\d+$/.test(cleaned)) return null;
   return parseInt(cleaned, 10);
+}
+
+// What a guild member pays (#1597): the rate on the auction house price,
+// rounded down to the nearest 1,000g. A preview only -- the hub's reply is
+// the record if the rate moves before the save.
+export function memberPrice(ahPrice: number, ratePct: number): number {
+  return Math.floor((ahPrice * ratePct) / 100000) * 1000;
 }
 
 export function boeDate(iso: string | null): string {
