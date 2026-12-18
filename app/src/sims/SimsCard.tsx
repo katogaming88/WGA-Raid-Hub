@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { ItemLink } from '../components/ItemLink';
@@ -41,39 +41,106 @@ import './sims.css';
 // a Raidbots droptimizer or QE Live upgrade report link. One sim per
 // difficulty, spec (#1916) and setup (#1888); a new one replaces the old. The
 // team's sim settings turn away a sim that breaks them. Out of date after the
-// team's number of days. On a team with wishlists this sits on the Wishlist tab, which shows
-// each item's gain beside its marks (Kat, 2026-11-24), so it lists only the
-// sims; a Loot council team has no Wishlist tab, so its Sims tab shows each
-// sim's upgrades too.
+// team's number of days. A Loot council team has a Sims tab (SimsCard), with each
+// sim's upgrades; on a team with wishlists they are a bar on the Wishlist tab
+// (SimsBar), which shows each item's gain beside its marks (Kat, 2026-11-24).
 type Character = { id: number; name_realm: string; classes_specs: { class: string; spec: string } | null };
 
 // The character's class and roster spec, whose sim counts (#1916).
 const rosterOf = (player: Character) =>
   player.classes_specs ? { className: player.classes_specs.class, spec: player.classes_specs.spec } : null;
 
-export function SimsCard({
-  player,
-  teamId,
-  own,
-  upgrades
-}: {
-  player: Character;
-  teamId: number;
-  own: boolean;
-  upgrades: boolean;
-}) {
+type SimsProps = { player: Character; teamId: number; own: boolean };
+
+function useSimsOf({ player, teamId, own }: SimsProps) {
   const { can } = usePageCan();
   const leader = useIsLeaderCharacter(player.id);
   const canAdd = own || (can('manageLoot') && leader.isSuccess && !leader.data);
   const sims = usePlayerSims(player.id);
   const simSettings = useSimSettings(teamId);
-  const settings = simSettings.isSuccess ? simSettings.data : DEFAULT_SIM_SETTINGS;
+  return { canAdd, sims, saved: simSettings.isSuccess ? simSettings.data : null };
+}
+
+// "2 saved, both out of date", the Wishlist tab's one line.
+export function simsLine(total: number, stale: number): ReactNode {
+  if (!total) return 'none saved yet';
+  const old = <span className="sims-old">out of date</span>;
+  if (!stale) return `${total} saved, up to date`;
+  if (total === 1) return <>1 saved, {old}</>;
+  return (
+    <>
+      {total} saved, {stale < total ? stale : total === 2 ? 'both' : 'all'} {old}
+    </>
+  );
+}
+
+// On a wide window a bar beside the slots. On a smaller one, one line that
+// opens in place to the same list and add box (#2225); CSS picks which.
+export function SimsBar(props: SimsProps) {
+  const { player, own } = props;
+  const { canAdd, sims, saved } = useSimsOf(props);
+  const [open, setOpen] = useState(false);
+  const bodyId = useId();
+  return (
+    <section className="sims-bar" aria-labelledby="sims-title" data-open={open || undefined}>
+      <div className="sims-bar-head">
+        <h2 id="sims-title" className="card-title">
+          Sims
+        </h2>
+        <p className="sims-bar-line">
+          {sims.isSuccess
+            ? simsLine(sims.data.sims.length, saved ? sims.data.sims.filter((s) => simIsStale(s, saved)).length : 0)
+            : sims.isError
+              ? 'couldn’t be loaded'
+              : null}
+        </p>
+        <button
+          type="button"
+          className="button sims-bar-toggle"
+          aria-expanded={open}
+          aria-controls={bodyId}
+          onClick={() => setOpen(!open)}
+        >
+          {open ? 'Close' : canAdd ? 'Manage sims' : 'Show sims'}
+        </button>
+      </div>
+      <div id={bodyId} className="sims-bar-body">
+        <div>
+          <DataState query={sims} label="sims">
+            {({ sims: list, items }) =>
+              list.length ? (
+                simOrder(list, rosterOf(player)).map((sim) => (
+                  <SimTable
+                    key={sim.id}
+                    sim={sim}
+                    items={items}
+                    upgrades={false}
+                    settings={saved}
+                    playerId={player.id}
+                    canRemove={canAdd}
+                  />
+                ))
+              ) : (
+                <p className="text-muted card-note">No sims yet.</p>
+              )
+            }
+          </DataState>
+        </div>
+        {canAdd && <AddSim player={player} own={own} settings={saved ?? DEFAULT_SIM_SETTINGS} brief />}
+      </div>
+    </section>
+  );
+}
+
+export function SimsCard(props: SimsProps) {
+  const { player, own } = props;
+  const { canAdd, sims, saved: teamSettings } = useSimsOf(props);
   return (
     <section className="card profile-card" aria-labelledby="sims-title">
       <h2 id="sims-title" className="card-title">
         Sims
       </h2>
-      {canAdd && <AddSim player={player} own={own} settings={settings} />}
+      {canAdd && <AddSim player={player} own={own} settings={teamSettings ?? DEFAULT_SIM_SETTINGS} />}
       <DataState query={sims} label="sims">
         {({ sims: saved, items }) =>
           saved.length ? (
@@ -82,8 +149,8 @@ export function SimsCard({
                 key={sim.id}
                 sim={sim}
                 items={items}
-                upgrades={upgrades}
-                settings={simSettings.isSuccess ? simSettings.data : null}
+                upgrades
+                settings={teamSettings}
                 playerId={player.id}
                 canRemove={canAdd}
               />
@@ -97,7 +164,17 @@ export function SimsCard({
   );
 }
 
-function AddSim({ player, own, settings }: { player: Character; own: boolean; settings: SimSettings }) {
+function AddSim({
+  player,
+  own,
+  settings,
+  brief = false
+}: {
+  player: Character;
+  own: boolean;
+  settings: SimSettings;
+  brief?: boolean;
+}) {
   const id = useId();
   const { announce } = useStatus();
   const save = useSaveSims(player.id);
@@ -155,12 +232,12 @@ function AddSim({ player, own, settings }: { player: Character; own: boolean; se
       }}
     >
       <label className="field-label" htmlFor={id}>
-        Raidbots droptimizer or QE Live upgrade report link
+        {brief ? 'Add a Raidbots droptimizer or QE Live link' : 'Raidbots droptimizer or QE Live upgrade report link'}
       </label>
       <p className="text-muted sims-hint" id={`${id}-hint`}>
-        DPS and tanks: a Raidbots droptimizer. Healers: QE Live’s Upgrade Finder.{' '}
+        {!brief && 'DPS and tanks: a Raidbots droptimizer. Healers: QE Live’s Upgrade Finder. '}
         {own
-          ? 'A new sim replaces your one at the same difficulty, spec and setup.'
+          ? 'A new sim replaces yours at the same difficulty, spec and setup.'
           : 'A new sim replaces the one at the same difficulty, spec and setup.'}
       </p>
       <div className="sims-add-row">
@@ -224,7 +301,7 @@ function SimTable({
   const titleId = `sim-${sim.id}-title`;
 
   return (
-    <div className={`sims-sim${stale ? ' sims-stale' : ''}${upgrades ? '' : ' sims-compact'}`}>
+    <div className={`sims-sim${stale ? ' sims-stale' : ''}`}>
       {/* With no upgrades table, each sim is one line (the Wishlist tab). */}
       <h3 id={titleId} className="sims-title">
         {label}

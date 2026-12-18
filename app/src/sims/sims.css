@@ -63,26 +63,86 @@
   color: var(--text-muted);
 }
 
-/* The Wishlist tab's list: difficulty and details on one line per sim. */
-.sims-compact {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-3);
-  padding-top: var(--space-2);
+/* The Wishlist tab's sims (#2225). On a smaller window, one line that opens. */
+.sims-bar {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
 }
 
-.sims-compact + .sims-compact {
+.sims-bar-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1) var(--space-3);
+}
+
+.sims-bar-line {
+  margin: 0;
+  color: var(--text-muted);
+}
+
+.sims-bar-toggle {
+  flex: none;
+  margin-left: auto;
+}
+
+.sims-bar-body {
+  display: none;
+}
+
+.sims-bar[data-open] .sims-bar-body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: var(--space-3) var(--space-5);
   margin-top: var(--space-2);
 }
 
-.sims-compact .sims-title,
-.sims-compact .sims-meta {
+.sims-bar .sims-add {
   margin: 0;
 }
 
-.sims-compact .sims-meta {
-  flex: 1 1 auto;
+.sims-bar .sims-sim {
+  padding: var(--space-2) 0;
+}
+
+.sims-bar .sims-sim:first-child {
+  border-top: 0;
+}
+
+.sims-bar .sims-sim + .sims-sim {
+  margin-top: 0;
+}
+
+.sims-bar .sims-title {
+  font-size: inherit;
+}
+
+.sims-bar .sims-meta {
+  margin: 0;
+}
+
+/* A bar on the right of a wide window, always open. */
+@media (min-width: 1200px) {
+  .sims-bar {
+    padding: 0 0 0 var(--space-5);
+    border: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    grid-row: 1;
+    grid-column: 2;
+  }
+
+  .sims-bar .sims-bar-line,
+  .sims-bar .sims-bar-toggle {
+    display: none;
+  }
+
+  .sims-bar .sims-bar-body {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin-top: var(--space-2);
+  }
 }
 
 /* The spec a gain belongs to (#1916): its icon, or its name where there is

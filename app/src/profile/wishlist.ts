@@ -487,14 +487,16 @@ export function planMark(
   };
 }
 
-// How many of the sixteen slots have a BiS pick in the season, and how many the
-// raider passed on, read the way the editor reads them.
-export function wishlistSummary(
+// Each of the sixteen slots: a BiS pick in the season, else passed on, else
+// neither, read the way the editor reads them.
+export type SlotState = 'bis' | 'pass' | null;
+
+export function slotStates(
   rows: WishlistRow[],
   catalog: CatalogItem[],
   zones: ZoneRow[],
   seasonCode: string | null
-): { bis: number; pass: number; total: number } {
+): Map<string, SlotState> {
   const byId = new Map(catalog.map((i) => [i.id, i]));
   const picks = picksInSeason(
     rows.map((r, i) => ({ ...r, id: (r as Partial<Pick>).id ?? i, synced_bis: r.synced_bis ?? false })),
@@ -510,15 +512,26 @@ export function wishlistSummary(
   const notFromRaid = (slot: string, status: string) =>
     picks.some((p) => byId.get(p.item_id)?.is_placeholder && p.slot === slot && p.status === status);
 
-  let bis = 0;
-  let pass = 0;
+  const states = new Map<string, SlotState>();
   for (const slot of WISHLIST_SLOTS) {
     const pair = PAIR[slot];
     const held = pair ? pairHolders(ctx, slot)[slot]!.length > 0 : marks(slot, 'bis');
-    if (held || notFromRaid(slot, 'bis')) bis++;
-    else if (marks(slot, 'pass') || (pair && marks(pair, 'pass')) || notFromRaid(slot, 'pass')) pass++;
+    const passed = marks(slot, 'pass') || (pair && marks(pair, 'pass')) || notFromRaid(slot, 'pass');
+    states.set(slot, held || notFromRaid(slot, 'bis') ? 'bis' : passed ? 'pass' : null);
   }
-  return { bis, pass, total: WISHLIST_SLOTS.length };
+  return states;
+}
+
+// How many slots have a BiS pick, and how many the raider passed on.
+export function wishlistSummary(
+  rows: WishlistRow[],
+  catalog: CatalogItem[],
+  zones: ZoneRow[],
+  seasonCode: string | null
+): { bis: number; pass: number; total: number } {
+  const states = [...slotStates(rows, catalog, zones, seasonCode).values()];
+  const count = (state: SlotState) => states.filter((s) => s === state).length;
+  return { bis: count('bis'), pass: count('pass'), total: states.length };
 }
 
 // Where a wishlist stands (#1344): not started with no picks in the season at

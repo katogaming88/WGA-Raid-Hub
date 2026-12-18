@@ -927,43 +927,6 @@
   min-height: 30px;
 }
 
-/* The slots (#1602), down the left so every one shows at once. */
-.priority-slot-tabs {
-  /* Keeps each tab's screen-reader text inside when the row scrolls. */
-  position: relative;
-  display: flex;
-  flex: 0 0 136px;
-  flex-direction: column;
-  padding-right: 16px;
-}
-
-.priority-slot-tab {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 10px;
-  border: 0;
-  border-left: 3px solid transparent;
-  background: none;
-  color: var(--text-muted);
-  font: inherit;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.priority-slot-tab:hover {
-  color: var(--text);
-}
-
-.priority-slot-tab[aria-selected='true'] {
-  border-left-color: var(--brand);
-  background: var(--brand-soft);
-  color: var(--text);
-  font-weight: 650;
-}
-
 /* How many of the slot's items need a look. */
 .priority-slot-look {
   margin-left: auto;
@@ -1048,7 +1011,7 @@
     border-left: 0;
   }
 
-  .priority-slot-tabs {
+  .priority-split .slot-tabs {
     flex: none;
     flex-direction: row;
     gap: 18px;
@@ -1057,14 +1020,14 @@
     border-bottom: 1px solid var(--border);
   }
 
-  .priority-slot-tab {
+  .priority-split .slot-tab {
     flex-shrink: 0;
     padding: 0;
     border-left: 0;
     border-bottom: 2px solid transparent;
   }
 
-  .priority-slot-tab[aria-selected='true'] {
+  .priority-split .slot-tab[aria-selected='true'] {
     border-bottom-color: var(--brand);
     background: none;
   }

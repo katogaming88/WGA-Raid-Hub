@@ -1,8 +1,8 @@
-import { useRef, useState, type KeyboardEvent } from 'react';
-import { flushSync } from 'react-dom';
+import { useRef, useState, type ReactNode } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { DataState } from '../components/DataState';
 import { ItemLink } from '../components/ItemLink';
+import { SlotTabs, slotPanel } from '../components/SlotTabs';
 import { StatPills } from '../components/StatPills';
 import { Icon } from '../components/Icon';
 import { useTouchScreen } from '../lib/device';
@@ -24,7 +24,7 @@ import {
 } from './useProfile';
 import { sourceTag } from './lootPriority';
 import { WishlistCount } from './LootPriorityCard';
-import { SimsCard } from '../sims/SimsCard';
+import { SimsBar } from '../sims/SimsCard';
 import { usePlayerSims, useSimSettings } from '../sims/useSims';
 import { DEFAULT_SIM_SETTINGS, type GainMode } from '../sims/simSettings';
 import {
@@ -46,10 +46,12 @@ import {
   MARKS,
   ownWishlistSeason,
   planMark,
+  slotStates,
   type EditorInput,
   type EditorRow,
   type EditorSlot,
-  type Mark
+  type Mark,
+  type SlotState
 } from './wishlist';
 
 // The Wishlist tab: the summary and the editor read one season, and the page
@@ -98,9 +100,12 @@ export function WishlistTab({
           named={false}
         />
       </div>
-      {/* Sims sit here, each item's gain beside its marks (Kat, 2026-11-24, #1443). */}
-      <SimsCard player={player} teamId={teamId} own={own} upgrades={false} />
-      <WishlistEditor player={player} teamId={teamId} season={season} tiers={tiers} planned={planned} own={own} />
+      {/* Sims sit here, each item's gain beside its marks (Kat, 2026-11-24, #1443):
+          a bar on the right, or one line on top on a smaller window (#2225). */}
+      <div className="wishlist-layout">
+        <SimsBar player={player} teamId={teamId} own={own} />
+        <WishlistEditor player={player} teamId={teamId} season={season} tiers={tiers} planned={planned} own={own} />
+      </div>
     </div>
   );
 }
@@ -150,8 +155,8 @@ function WishlistEditor({
     : undefined;
 
   return (
-    <section className="card profile-card" aria-labelledby="wishlist-editor-title">
-      <h2 id="wishlist-editor-title" className="card-title">
+    <section className="wishlist-editor" aria-labelledby="wishlist-editor-title">
+      <h2 id="wishlist-editor-title" className="visually-hidden">
         BiS, Sidegrade or Pass by slot
       </h2>
       <DataState query={bothQueries(bothQueries(season, tiers), bothQueries(picks, catalog))} label="the wishlist">
@@ -229,8 +234,8 @@ export function SignupWishlistTab({
           named={false}
         />
       </div>
-      <section className="card profile-card" aria-labelledby="wishlist-editor-title">
-        <h2 id="wishlist-editor-title" className="card-title">
+      <section className="wishlist-editor" aria-labelledby="wishlist-editor-title">
+        <h2 id="wishlist-editor-title" className="visually-hidden">
           BiS, Sidegrade or Pass by slot
         </h2>
         <DataState
@@ -292,7 +297,7 @@ function Editor({
     mark.mutate(planMark({ ...input, teamId, playerId }, slot, itemId, next));
   const error = mark.error ?? saveNote.error;
 
-  return (
+  const notes = (
     <>
       {closed ? (
         <p className="card-note wishlist-closed">
@@ -304,9 +309,7 @@ function Editor({
         </p>
       ) : editable ? (
         <p className="card-note text-muted">
-          Mark one item BiS for each slot. Sidegrade is anything you would still take: officers see it, but only BiS
-          gets a priority number. Pass on anything you would not take. Click a mark again to clear it. Officers can read
-          a note you add to a marked item.
+          One BiS per slot. Sidegrade: you would still take it. Pass: you would not. Click a mark again to clear it.
         </p>
       ) : null}
       {error && (
@@ -314,19 +317,27 @@ function Editor({
           That did not save: {error.message}
         </p>
       )}
-      {slots.length === 0 ? (
-        <p className="text-muted card-note">No raid items are set up for this season yet.</p>
-      ) : (
-        <SlotTabs
-          slots={slots}
-          disabled={!editable || mark.isPending}
-          editable={editable}
-          onMark={set}
-          onNote={(ids, note) => saveNote.mutate({ ids, note })}
-          gains={gains}
-        />
-      )}
     </>
+  );
+
+  if (slots.length === 0)
+    return (
+      <>
+        {notes}
+        <p className="text-muted card-note">No raid items are set up for this season yet.</p>
+      </>
+    );
+  return (
+    <Slots
+      slots={slots}
+      states={slotStates(input.picks, input.catalog, input.zones, input.seasonCode)}
+      notes={notes}
+      disabled={!editable || mark.isPending}
+      editable={editable}
+      onMark={set}
+      onNote={(ids, note) => saveNote.mutate({ ids, note })}
+      gains={gains}
+    />
   );
 }
 
@@ -335,13 +346,14 @@ const pickFor = (slot: EditorSlot) => {
   return bis ? bis.name : slot.notFromRaid ? `${slot.notFromRaid} (not from raid)` : null;
 };
 
-const tabId = (slot: string) => `wishlist-slot-${slot.toLowerCase().replace(/s+/g, '-')}`;
+const SAID = { bis: ', BiS picked', pass: ', passed', none: ', no BiS pick' };
 
-// The slots across the top in one scrolling row (Kat, 2026-09-14), each a tab showing whether it
-// has a BiS pick; the chosen slot's items are listed below. Arrow keys, Home
-// and End move between slots.
-function SlotTabs({
+// The slots down the left (#2225), each with a dot for whether it has a BiS
+// pick, is passed or is still empty; the chosen slot's items beside them.
+function Slots({
   slots,
+  states,
+  notes,
   disabled,
   editable,
   onMark,
@@ -349,6 +361,8 @@ function SlotTabs({
   gains
 }: {
   slots: EditorSlot[];
+  states: Map<string, SlotState>;
+  notes: ReactNode;
   disabled: boolean;
   editable: boolean;
   onMark: (slot: string, itemId: number, next: Mark | null) => void;
@@ -359,160 +373,117 @@ function SlotTabs({
   // The item whose note box is open: one at a time, opened by its note button.
   const [noteOpen, setNoteOpen] = useState<string | null>(null);
   const noteButtons = useRef(new Map<string, HTMLButtonElement | null>());
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const index = Math.max(
-    0,
-    slots.findIndex((s) => s.slot === chosen)
-  );
-  const current = slots[index]!;
-
-  const onKeyDown = (event: KeyboardEvent) => {
-    const last = slots.length - 1;
-    const next =
-      event.key === 'ArrowRight'
-        ? (index + 1) % slots.length
-        : event.key === 'ArrowLeft'
-          ? (index - 1 + slots.length) % slots.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    // Drawn first: the chosen tab is bold, so wider, and focusing it scrolls it
-    // fully into the row only once it has that width.
-    flushSync(() => setChosen(slots[next]!.slot));
-    refs.current[next]?.focus();
-  };
-
+  const current = slots.find((s) => s.slot === chosen) ?? slots[0]!;
   const pick = pickFor(current);
   return (
-    <>
-      <div className="wishlist-slot-tabs" role="tablist" aria-label="Gear slots">
-        {slots.map((s, i) => {
-          const picked = pickFor(s) !== null;
-          return (
-            <button
-              key={s.slot}
-              ref={(el) => {
-                refs.current[i] = el;
-              }}
-              type="button"
-              role="tab"
-              id={tabId(s.slot)}
-              aria-selected={s === current}
-              aria-controls="wishlist-slot-panel"
-              tabIndex={s === current ? 0 : -1}
-              className="wishlist-slot-tab"
-              data-slot={s.slot}
-              data-picked={picked || undefined}
-              onClick={() => setChosen(s.slot)}
-              onKeyDown={onKeyDown}
-            >
-              <span className="wishlist-slot-dot" aria-hidden="true" />
-              {s.slot}
-              <span className="visually-hidden">{picked ? ', BiS picked' : ', no BiS pick'}</span>
-            </button>
-          );
+    <div className="wishlist-by-slot">
+      <SlotTabs
+        tabs={slots.map(({ slot }) => {
+          const state = states.get(slot) ?? undefined;
+          return {
+            label: slot,
+            state,
+            before: <span className="wishlist-slot-dot" aria-hidden="true" />,
+            said: SAID[state ?? 'none']
+          };
         })}
-      </div>
-
-      <div
-        id="wishlist-slot-panel"
-        role="tabpanel"
-        aria-labelledby={tabId(current.slot)}
-        className="wishlist-slot"
-        data-slot={current.slot}
-      >
-        <p className="wishlist-slot-summary">
-          <span className="wishlist-slot-name">{current.slot}</span>
-          <span className={pick ? 'wishlist-slot-pick' : 'wishlist-slot-pick text-muted'}>{pick ?? 'No BiS pick'}</span>
-        </p>
-        {current.notFromRaid && (
-          <p className="card-note wishlist-not-raid">
-            Your BiS for this slot is <strong>{current.notFromRaid}</strong>. Marking a raid item BiS replaces it.
+        chosen={current.slot}
+        onChoose={setChosen}
+      />
+      <div className="wishlist-slot-body">
+        {notes}
+        <div {...slotPanel(current.slot)} className="wishlist-slot" data-slot={current.slot}>
+          <p className="wishlist-slot-summary">
+            <span className="wishlist-slot-name">{current.slot}</span>
+            <span className={pick ? 'wishlist-slot-pick' : 'wishlist-slot-pick text-muted'}>
+              {pick ?? 'No BiS pick'}
+            </span>
           </p>
-        )}
-        <ul className="wishlist-items">
-          {current.items.map((item) => (
-            <li key={item.itemId} className="wishlist-item" data-mark={item.mark ?? undefined}>
-              <span className="wishlist-item-name">
-                <ItemLink link={item.link}>{item.name}</ItemLink>
-                {sourceTag(item.source) && (
-                  <span className={`source-tag source-${item.source}`}>{sourceTag(item.source)}</span>
-                )}
-                {item.stats && <StatPills stats={item.stats} />}
-              </span>
-              <span className="wishlist-item-end">
-                {gains && (
-                  <SimGains
-                    gains={(item.link && gains.byItem.get(item.link.wowId)) || []}
-                    roster={gains.roster}
-                    mode={gains.mode}
-                  />
-                )}
-                {item.takenBy ? (
-                  <span className="wishlist-taken">Your {item.takenBy} BiS</span>
-                ) : (
-                  <span className="wishlist-item-actions">
-                    <span className="mark-buttons" role="group" aria-label={`${item.name}, ${current.slot}`}>
-                      {MARKS.map(({ mark: m, label }) => (
+          {current.notFromRaid && (
+            <p className="card-note wishlist-not-raid">
+              Your BiS for this slot is <strong>{current.notFromRaid}</strong>. Marking a raid item BiS replaces it.
+            </p>
+          )}
+          <ul className="wishlist-items">
+            {current.items.map((item) => (
+              <li key={item.itemId} className="wishlist-item" data-mark={item.mark ?? undefined}>
+                <span className="wishlist-item-name">
+                  <ItemLink link={item.link}>{item.name}</ItemLink>
+                  {sourceTag(item.source) && (
+                    <span className={`source-tag source-${item.source}`}>{sourceTag(item.source)}</span>
+                  )}
+                  {item.stats && <StatPills stats={item.stats} />}
+                </span>
+                <span className="wishlist-item-end">
+                  {gains && (
+                    <SimGains
+                      gains={(item.link && gains.byItem.get(item.link.wowId)) || []}
+                      roster={gains.roster}
+                      mode={gains.mode}
+                    />
+                  )}
+                  {item.takenBy ? (
+                    <span className="wishlist-taken">Your {item.takenBy} BiS</span>
+                  ) : (
+                    <span className="wishlist-item-actions">
+                      <span className="mark-buttons" role="group" aria-label={`${item.name}, ${current.slot}`}>
+                        {MARKS.map(({ mark: m, label }) => (
+                          <button
+                            key={m}
+                            type="button"
+                            className={`mark-button mark-${m}`}
+                            aria-pressed={item.mark === m}
+                            disabled={disabled}
+                            onClick={() => onMark(current.slot, item.itemId, item.mark === m ? null : m)}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </span>
+                      {editable && (
+                        // On every row, hidden until the item is marked, so the
+                        // mark buttons line up down the slot (Kat, 2026-10-18).
                         <button
-                          key={m}
+                          ref={(el) => {
+                            noteButtons.current.set(`${current.slot}|${item.itemId}`, el);
+                          }}
                           type="button"
-                          className={`mark-button mark-${m}`}
-                          aria-pressed={item.mark === m}
-                          disabled={disabled}
-                          onClick={() => onMark(current.slot, item.itemId, item.mark === m ? null : m)}
+                          className="icon-button wishlist-note-button"
+                          data-has-note={item.note ? true : undefined}
+                          hidden={!item.mark}
+                          aria-label={`${item.note ? 'Edit the note' : 'Add a note'} on ${item.name}`}
+                          aria-expanded={noteOpen === `${current.slot}|${item.itemId}`}
+                          title={item.note ? 'Edit note' : 'Add a note'}
+                          onClick={() =>
+                            setNoteOpen((open) =>
+                              open === `${current.slot}|${item.itemId}` ? null : `${current.slot}|${item.itemId}`
+                            )
+                          }
                         >
-                          {label}
+                          <Icon name="note" />
                         </button>
-                      ))}
+                      )}
                     </span>
-                    {editable && (
-                      // On every row, hidden until the item is marked, so the
-                      // mark buttons line up down the slot (Kat, 2026-10-18).
-                      <button
-                        ref={(el) => {
-                          noteButtons.current.set(`${current.slot}|${item.itemId}`, el);
-                        }}
-                        type="button"
-                        className="icon-button wishlist-note-button"
-                        data-has-note={item.note ? true : undefined}
-                        hidden={!item.mark}
-                        aria-label={`${item.note ? 'Edit the note' : 'Add a note'} on ${item.name}`}
-                        aria-expanded={noteOpen === `${current.slot}|${item.itemId}`}
-                        title={item.note ? 'Edit note' : 'Add a note'}
-                        onClick={() =>
-                          setNoteOpen((open) =>
-                            open === `${current.slot}|${item.itemId}` ? null : `${current.slot}|${item.itemId}`
-                          )
-                        }
-                      >
-                        <Icon name="note" />
-                      </button>
-                    )}
-                  </span>
-                )}
-              </span>
-              {item.mark && editable && noteOpen === `${current.slot}|${item.itemId}` ? (
-                <NoteField
-                  item={item}
-                  onSave={onNote}
-                  onDone={(refocus) => {
-                    setNoteOpen(null);
-                    if (refocus) noteButtons.current.get(`${current.slot}|${item.itemId}`)?.focus();
-                  }}
-                />
-              ) : item.note ? (
-                <p className="wishlist-note">Note: {item.note}</p>
-              ) : null}
-            </li>
-          ))}
-        </ul>
+                  )}
+                </span>
+                {item.mark && editable && noteOpen === `${current.slot}|${item.itemId}` ? (
+                  <NoteField
+                    item={item}
+                    onSave={onNote}
+                    onDone={(refocus) => {
+                      setNoteOpen(null);
+                      if (refocus) noteButtons.current.get(`${current.slot}|${item.itemId}`)?.focus();
+                    }}
+                  />
+                ) : item.note ? (
+                  <p className="wishlist-note">Note: {item.note}</p>
+                ) : null}
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
-    </>
+    </div>
   );
 }
 
