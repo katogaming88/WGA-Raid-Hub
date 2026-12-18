@@ -37,8 +37,8 @@ export function TermsPage() {
 
       <h2>Who can use it</h2>
       <p>
-        You must be at least 13, or older where the law where you live sets a higher age for agreeing to how your data is
-        used (up to 16 in parts of Europe).
+        You must be at least 13, or older where the law where you live sets a higher age for agreeing to how your data
+        is used (up to 16 in parts of Europe).
       </p>
 
       <h2>Your account</h2>
@@ -56,8 +56,8 @@ export function TermsPage() {
 
       <h2>What you put on the site</h2>
       <p>
-        What you write or upload stays yours. You let the site store it and show it to the people it is meant for, so the
-        site can work. Don&rsquo;t post anything you have no right to share. Anything that breaks these terms can be
+        What you write or upload stays yours. You let the site store it and show it to the people it is meant for, so
+        the site can work. Don&rsquo;t post anything you have no right to share. Anything that breaks these terms can be
         removed.
       </p>
 
@@ -121,15 +121,16 @@ export function PrivacyPage() {
           you add yourself.
         </li>
         <li>
-          <strong>Public game data about your characters:</strong> gear, progress and performance from Blizzard, Warcraft
-          Logs and Raider.IO.
+          <strong>Public game data about your characters:</strong> gear, progress and performance from Blizzard,
+          Warcraft Logs and Raider.IO.
         </li>
         <li>
           <strong>From a guild&rsquo;s Discord server:</strong> the list of roles and channels, so officers can choose
           them, and the messages the Raid Hub bot posts. The bot does not read members&rsquo; messages.
         </li>
         <li>
-          <strong>Error reports:</strong> when something breaks, a report with your account id, so it can be followed up.
+          <strong>Error reports:</strong> when something breaks, a report with your account id, so it can be followed
+          up.
         </li>
       </ul>
 
@@ -177,9 +178,9 @@ export function PrivacyPage() {
 
       <h2>Your choices</h2>
       <p>
-        You can ask for a copy of your data, to have it corrected, or to have it deleted: ask in the <Discord /> or email{' '}
-        <Email />. When you are deleted, your team&rsquo;s past loot and attendance rows stay, with your name taken off.
-        Depending on where you live you may also be able to complain to your data protection authority.
+        You can ask for a copy of your data, to have it corrected, or to have it deleted: ask in the <Discord /> or
+        email <Email />. When you are deleted, your team&rsquo;s past loot and attendance rows stay, with your name
+        taken off. Depending on where you live you may also be able to complain to your data protection authority.
       </p>
 
       <h2>Age</h2>
@@ -206,8 +207,8 @@ export function CookiesPage() {
         <li>The last guild and team you visited.</li>
         <li>Whether the streams box and other panels are closed, and the last news you saw.</li>
         <li>
-          Where you were in a sign-in, application or server connection, so it can carry on after you come back. These are
-          cleared when you close the tab.
+          Where you were in a sign-in, application or server connection, so it can carry on after you come back. These
+          are cleared when you close the tab.
         </li>
       </ul>
       <p>Clearing your browser&rsquo;s site data removes all of it and signs you out.</p>

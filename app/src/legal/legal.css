@@ -3,10 +3,16 @@
 .legal-page {
   max-width: 75ch;
   line-height: 1.6;
+  gap: 0;
+}
+
+.legal-page p,
+.legal-page ul {
+  margin: var(--space-2) 0 0;
 }
 
 .legal-page h2 {
-  margin: var(--space-5) 0 var(--space-2);
+  margin: var(--space-5) 0 0;
   font-size: var(--text-lg);
 }
 
