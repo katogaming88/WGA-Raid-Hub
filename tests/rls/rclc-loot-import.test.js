@@ -281,6 +281,18 @@ describe('import_rclc_loot general behavior', () => {
     });
   });
 
+  it('lets the mark be taken off by hand', async () => {
+    await withTxn(async (q, asRole) => {
+      const NAME = 'Totallynewperson-Illidan';
+      await importAs(asRole, OFFICER_T1, [row({ id: 'loot-only-by-hand', player: NAME })]);
+      const res = await q(
+        `update public.players set loot_only = false where team_id = 1 and name_realm = $1 returning loot_only`,
+        [NAME]
+      );
+      expect(res.rows).toEqual([{ loot_only: false }]);
+    });
+  });
+
   it('does not mark a character who was on the roster before they left', async () => {
     await withTxn(async (q, asRole) => {
       await q(`update public.players set archived_at = now() where team_id = 1 and name_realm = $1`, [

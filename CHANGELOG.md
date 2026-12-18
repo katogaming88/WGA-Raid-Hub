@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- A loot import that meets a name nobody on the team has marks the placeholder it makes as loot-only, and the ones past imports made are marked too. The mark goes when the character joins the roster (#2196).
+- A loot import that meets a name nobody on the team has marks the placeholder it makes as loot-only, and the ones past imports made are marked too. The mark goes when the character joins the roster or is linked to a member (#2196).
 
 ### Project
 

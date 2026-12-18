@@ -196,7 +196,7 @@ The active raid roster. One row per character on a team.
 | `team_member_id`   | int4        | FK -> `team_members.id` ON DELETE SET NULL -- links character to Discord account; many characters can share one team_member (the person layer) |
 | `name_id`          | int4        | FK `(name_id, team_id)` -> `names (id, team_id)` -- the unclaimed Member carrying the character while nobody has claimed it (#1485). Exactly one of `team_member_id` and `name_id` is set on an active character; triggers make the Member and hand it over on a claim |
 | `archived_at`      | timestamptz | Soft-delete timestamp. Null = active roster. Populated on character swap/removal; archived stubs (name only, no class/spec) represent departed characters kept for history FKs |
-| `loot_only`        | bool        | True for an archived stub a loot import made for a character never on this roster ([#2196](https://github.com/katogaming88/WGA-Raid-Hub/issues/2196)). Left out of the Archived tab; cleared when the character joins |
+| `loot_only`        | bool        | True for an archived stub a loot import made for a character never on this roster ([#2196](https://github.com/katogaming88/WGA-Raid-Hub/issues/2196)). Left out of the Archived tab; cleared when the character joins or is linked to a member |
 | `updated_at`       | timestamptz | Auto-set on every UPDATE via trigger                                             |
 
 ---
