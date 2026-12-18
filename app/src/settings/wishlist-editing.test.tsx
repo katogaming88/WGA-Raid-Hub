@@ -130,7 +130,7 @@ describe('Wishlists open for a season Loot priority does not show (#2204)', () =
   ])('says nothing when %s', async (_, open, view) => {
     renderApp(PATH, handlers('team_leader', [], open as string[], 0, view as string | null));
     await screen.findByLabelText('Wishlist season');
-    expect(screen.queryByText(/Loot priority shows/)).toBeNull();
+    expect(screen.queryByText(/Raiders can edit their Midnight/)).toBeNull();
   });
 });
 
