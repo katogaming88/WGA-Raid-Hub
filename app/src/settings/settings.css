@@ -886,3 +886,18 @@
   opacity: 0.35;
   cursor: not-allowed;
 }
+
+/* Tier order rows (#1566): text centered on the buttons, buttons in two columns. */
+.calc-tier-row {
+  display: grid;
+  grid-template-columns: 22rem auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  font-size: var(--text-md);
+  cursor: default;
+}
+
+.calc-tier-row .text-muted {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+}
