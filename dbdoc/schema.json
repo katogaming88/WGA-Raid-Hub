@@ -21839,12 +21839,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.generate_priority_order",
-      "return_type": "record",
-      "arguments": "p_team_id integer, p_season text, p_item_id integer, p_track text",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.check_team_id_matches_boe_item",
       "return_type": "trigger",
       "arguments": "",
@@ -23966,6 +23960,12 @@
       "name": "public.wishlist_unlock_needs_closed_seasons",
       "return_type": "trigger",
       "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.generate_priority_order",
+      "return_type": "record",
+      "arguments": "p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb",
       "type": "FUNCTION"
     }
   ],

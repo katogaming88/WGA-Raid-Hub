@@ -178,7 +178,6 @@
 | public.check_priority_order_drift | record | p_team_id integer, p_season text | FUNCTION |
 | public.restrict_players_self_update_to_bonus_roll | trigger |  | FUNCTION |
 | public.restrict_item_preferences_officer_update_to_note_clear | trigger |  | FUNCTION |
-| public.generate_priority_order | record | p_team_id integer, p_season text, p_item_id integer, p_track text | FUNCTION |
 | public.check_team_id_matches_boe_item | trigger |  | FUNCTION |
 | public.check_boe_status_transition | trigger |  | FUNCTION |
 | public.boe_record_listing | void | p_id integer, p_price bigint, p_listed_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_note text DEFAULT NULL::text | FUNCTION |
@@ -533,6 +532,7 @@
 | public.give_member_name | void | p_team_member_id integer | FUNCTION |
 | public.players_member_gets_name | trigger |  | FUNCTION |
 | public.wishlist_unlock_needs_closed_seasons | trigger |  | FUNCTION |
+| public.generate_priority_order | record | p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb | FUNCTION |
 
 ## Enums
 

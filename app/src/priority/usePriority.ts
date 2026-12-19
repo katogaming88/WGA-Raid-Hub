@@ -211,13 +211,18 @@ export function useSyncTierCounts(teamId: number) {
 
 // Suggest order: generate_priority_order() ranks the item for the track.
 export function useSuggestOrder(teamId: number) {
-  return useSupabaseMutation<Suggested[], { season: string; itemId: number; track: Track }>(
-    (client, { season, itemId, track }) =>
+  return useSupabaseMutation<
+    Suggested[],
+    { season: string; itemId: number; track: Track; gains: Record<number, number> }
+  >(
+    (client, { season, itemId, track, gains }) =>
       client.rpc('generate_priority_order', {
         p_team_id: teamId,
         p_season: season,
         p_item_id: itemId,
-        p_track: track
+        p_track: track,
+        // Passing it is what lets a team on the team plan use its own numbers (#1566).
+        p_sim_gains: gains
       }) as unknown as PromiseLike<{ data: Suggested[] | null; error: { message: string } | null }>,
     { key: ['suggest-order', teamId], refreshes: [] }
   );

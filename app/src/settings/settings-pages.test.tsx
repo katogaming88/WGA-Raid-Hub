@@ -618,8 +618,10 @@ describe('Loot settings', () => {
   it('shows a team with no choice yet on the Priority system, with its numbers', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/loot', officerHandlers({ from: lootRow(null) }));
     expect(await screen.findByRole('radio', { name: /Priority system/ })).toBeChecked();
-    expect(screen.getByRole('heading', { name: 'How priority is worked out' })).toBeInTheDocument();
-    expect(screen.getByText('1.0× / 0.95× / 0.75×')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'How priority is worked out' })).toBeInTheDocument();
+    expect(screen.getByRole('spinbutton', { name: 'Mythic list, has the Champion copy' })).toHaveValue(0.95);
+    expect(screen.getByRole('spinbutton', { name: 'Mythic list, has the Champion copy' })).toBeDisabled();
+    expect(screen.getByText(/Changing these numbers needs the Team plan/)).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Council with sims/ })).toBeDisabled();
   });
 

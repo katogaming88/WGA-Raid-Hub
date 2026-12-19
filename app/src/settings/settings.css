@@ -848,3 +848,62 @@
     margin-left: calc(70px + 2 * var(--space-3));
   }
 }
+
+/* Score mix (#1566): the boxes line up, with room before the note after them. */
+.calc-mix-row {
+  display: grid;
+  grid-template-columns: auto 7rem 5rem auto 1fr;
+  align-items: center;
+  column-gap: var(--space-2);
+}
+
+.calc-mix-hint {
+  margin-left: var(--space-4);
+}
+
+/* Tier order arrows (#1566): the size of the Priority page's move buttons. */
+.icon-button.calc-tier-move {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.icon-button.calc-tier-move svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-button.calc-tier-move:hover:not(:disabled) {
+  border-color: currentcolor;
+  background: color-mix(in srgb, currentcolor 18%, var(--panel));
+  color: var(--brand);
+}
+
+.icon-button.calc-tier-move:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+/* Tier order rows (#1566): text centered on the buttons, buttons in two columns. */
+.calc-tier-row {
+  display: grid;
+  grid-template-columns: 22rem auto auto;
+  align-items: center;
+  column-gap: var(--space-2);
+  font-size: var(--text-md);
+  cursor: default;
+}
+
+.calc-tier-row .text-muted {
+  margin-left: var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.calc-tier-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

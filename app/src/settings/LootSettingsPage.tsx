@@ -15,6 +15,7 @@ import {
   type LootAccess
 } from './useSettings';
 import { LootReceivedCard } from './LootReceivedCard';
+import { PriorityCalcCard } from './PriorityCalcCard';
 import { SaveButton, SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
 import './settings.css';
 
@@ -219,37 +220,10 @@ function LootSystemCards({ teamId, saved, canEdit }: { teamId: number; saved: Lo
           </div>
         )}
       </SettingsGroup>
-      {choice === 'priority' && <PriorityCard />}
+      {choice === 'priority' && <PriorityCalcCard teamId={teamId} canEdit={canEdit} />}
       {choice === 'wishlist' && <WishlistCard />}
       {choice === 'council' && <CouncilCard />}
     </>
-  );
-}
-
-// The numbers generate_priority_order() uses today. Changing them is the
-// custom priority calculator (#1566), part of the team plan.
-const PRIORITY_ROWS: [string, string][] = [
-  ['DPS score', '50% performance · 50% attendance'],
-  ['Healer and tank score', 'Attendance only'],
-  ['Healers / tanks count at', '0.75× / 0.50×'],
-  ['Mythic list: no copy / has Champion / has Heroic', '1.0× / 0.95× / 0.75×'],
-  ['Heroic list: has Champion', '0.90×'],
-  ['Tier tokens go first to raiders wearing', '1 › 0 › 3 › 2 › 4 or 5 pieces']
-];
-
-function PriorityCard() {
-  return (
-    <SettingsGroup title="How priority is worked out" note="Changing these needs the Team plan">
-      <p className="text-muted set-note">What Suggest order uses. Only raiders who marked the item BiS are ranked.</p>
-      <dl className="loot-rows">
-        {PRIORITY_ROWS.map(([label, value]) => (
-          <div key={label} className="loot-row">
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </SettingsGroup>
   );
 }
 

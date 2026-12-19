@@ -3,6 +3,7 @@ import { asResponseList, seenResponses, shownLoot, type ResponseList, type SeenR
 import { asRsvpOff } from '../calendar/calendar';
 import { tellBot } from '../calendar/useCalendar';
 import type { Client } from '../lib/supabase';
+import { asCalc, type PriorityCalc } from './priorityCalc';
 import { fetchAttendanceShares, sharesKey } from '../profile/useProfile';
 import type { ShareMode } from '../profile/profile';
 import type { Json } from '../../../js/database.types';
@@ -241,6 +242,41 @@ export function useSaveLootSystem(teamId: number) {
       return { data: null, error: null };
     },
     { key: ['save-loot-system', teamId], refreshes: [lootKey(teamId)] }
+  );
+}
+
+// The team's priority numbers (#1566) and whether the team plan lets them
+// change. The numbers stay saved while the plan is off.
+export type PriorityNumbers = { plan: boolean; calc: PriorityCalc };
+
+const calcKey = (teamId: number) => ['priority-calc', teamId] as const;
+
+export function usePriorityCalc(teamId: number) {
+  return useSupabaseQuery<PriorityNumbers>(calcKey(teamId), async (client) => {
+    const [settings, team] = await Promise.all([
+      client.from('team_settings').select('calc:config->priorityCalc').eq('team_id', teamId).maybeSingle(),
+      client.from('teams').select('team_plan').eq('id', teamId).maybeSingle()
+    ]);
+    const error = settings.error ?? team.error;
+    if (error) return { data: null, error };
+    return {
+      data: {
+        plan: (team.data as { team_plan?: boolean } | null)?.team_plan === true,
+        calc: asCalc((settings.data as { calc?: unknown } | null)?.calc)
+      },
+      error: null
+    };
+  });
+}
+
+// set_team_setting logs who changed what and when.
+export function useSavePriorityCalc(teamId: number) {
+  return useSupabaseMutation<null, PriorityCalc>(
+    async (client, calc) => {
+      const result = await setTeamSetting(client, teamId, { priorityCalc: calc });
+      return result.error ? { data: null, error: result.error } : { data: null, error: null };
+    },
+    { key: ['save-priority-calc', teamId], refreshes: [calcKey(teamId)] }
   );
 }
 

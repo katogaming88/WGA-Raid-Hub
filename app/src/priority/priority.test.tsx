@@ -1105,7 +1105,7 @@ describe('Loot priority page', () => {
     expect(await screen.findByRole('heading', { name: 'Amulet of the Twin Fangs' })).toBeInTheDocument();
     expect(client.rpcs).toContainEqual([
       'generate_priority_order',
-      { p_team_id: 1, p_season: 'MID2', p_item_id: 3, p_track: 'Myth' }
+      { p_team_id: 1, p_season: 'MID2', p_item_id: 3, p_track: 'Myth', p_sim_gains: {} }
     ]);
     expect(router.state.location.search).toBe('?item=3&track=mythic');
   });

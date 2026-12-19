@@ -7458,6 +7458,7 @@ export type Database = {
         Args: {
           p_item_id: number
           p_season: string
+          p_sim_gains?: Json
           p_team_id: number
           p_track: string
         }
