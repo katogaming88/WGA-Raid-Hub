@@ -90,27 +90,26 @@ function Form({
       <SettingRow title="Score mix" hint={`Shares add up to ${shareTotal(calc)}%. They need to add up to 100%.`}>
         <div className="set-choices">
           {factors.map((f) => (
-            <label key={f.key} className="set-choice">
+            <label key={f.key} className="set-choice calc-mix-row">
               <input
                 type="checkbox"
                 checked={calc[f.key].on}
                 disabled={!open}
                 onChange={(e) => setFactor(f.key, { on: e.target.checked })}
               />
-              <span>
-                {f.label}{' '}
-                <input
-                  aria-label={`${f.label} share`}
-                  type="number"
-                  className="input settings-number"
-                  min={0}
-                  max={100}
-                  value={calc[f.key].share}
-                  disabled={!open || !calc[f.key].on}
-                  onChange={(e) => setFactor(f.key, { share: Number(e.target.value) })}
-                />{' '}
-                % {f.hint && <span className="text-muted">{f.hint}</span>}
-              </span>
+              <span>{f.label}</span>
+              <input
+                aria-label={`${f.label} share`}
+                type="number"
+                className="input settings-number"
+                min={0}
+                max={100}
+                value={calc[f.key].share}
+                disabled={!open || !calc[f.key].on}
+                onChange={(e) => setFactor(f.key, { share: Number(e.target.value) })}
+              />
+              <span>%</span>
+              <span className="text-muted calc-mix-hint">{f.hint}</span>
             </label>
           ))}
         </div>
