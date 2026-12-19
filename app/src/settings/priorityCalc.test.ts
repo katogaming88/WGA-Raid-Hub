@@ -10,10 +10,16 @@ describe('priority numbers', () => {
   it('only lets shares that add to 100 save', () => {
     expect(calcProblem(DEFAULT_CALC)).toBeNull();
     expect(calcProblem({ ...DEFAULT_CALC, sim: { on: true, share: 10 } })).toMatch('110%');
+    expect(calcProblem({ ...DEFAULT_CALC, perf: { on: true, share: -10 }, attend: { on: true, share: 110 } })).toMatch(
+      'whole number'
+    );
+    expect(
+      calcProblem({ ...DEFAULT_CALC, perf: { on: true, share: 49.5 }, attend: { on: true, share: 50.5 } })
+    ).toMatch('whole number');
     expect(calcProblem({ ...DEFAULT_CALC, tank: 3 })).toMatch('between 0 and 2');
   });
 
-  it('scores the biggest sim gain 100 and leaves out raiders with none', () => {
+  it('sends each up-to-date gain and leaves out raiders with none', () => {
     expect(
       simScores(
         new Map([
@@ -22,6 +28,6 @@ describe('priority numbers', () => {
           [3, null]
         ])
       )
-    ).toEqual({ 1: 50, 2: 100 });
+    ).toEqual({ 1: 2, 2: 4 });
   });
 });

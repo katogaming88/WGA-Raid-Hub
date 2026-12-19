@@ -1,7 +1,7 @@
 // Custom priority numbers (#1566): a team on the team plan changes the score
 // mix; every other call keeps today's numbers.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn as withSharedTxn, OFFICER_T1, seedSeason } from './helpers.js';
+import { pool, withTxn as withSharedTxn, OFFICER_T1, OFFICER_T2, RAIDER_T1, seedSeason } from './helpers.js';
 
 const SEASON = 'team-numbers-test';
 const ITEM_ID = 89400;
@@ -47,7 +47,7 @@ const order = async (asUser, gains) =>
     ])
   ).rows.map((r) => r.player_id);
 
-const run = (opts, fn) => withSharedTxn(async ({ q, asUser }) => (await setup(q, opts), fn(asUser)));
+const run = (opts, fn) => withSharedTxn(async ({ q, asUser, asAnon }) => (await setup(q, opts), fn(asUser, asAnon)));
 
 describe('generate_priority_order with the team numbers', () => {
   it('uses the saved mix for a team on the plan', () =>
@@ -62,6 +62,24 @@ describe('generate_priority_order with the team numbers', () => {
       expect(await order(asUser, GAINS)).toEqual([1, 2])
     );
   });
+
+  it('keeps the defaults when a share is outside 0 to 100, even when they add up to 100', () =>
+    run(
+      {
+        plan: true,
+        calc: { perf: { on: true, share: -10 }, attend: { on: true, share: 90 }, sim: { on: true, share: 20 } }
+      },
+      async (asUser) => expect(await order(asUser, GAINS)).toEqual([1, 2])
+    ));
+
+  it('is refused to another team’s officer, a raider and a signed-out caller, with gains passed', () =>
+    run({ plan: true, calc: SIM_ONLY }, async (asUser, asAnon) => {
+      const call = 'select player_id from public.generate_priority_order(1, $1, $2, $3, $4::jsonb)';
+      const args = [SEASON, ITEM_ID, 'Myth', GAINS];
+      await expect(asUser(OFFICER_T2, call, args)).rejects.toThrow(/not authorized/i);
+      await expect(asUser(RAIDER_T1, call, args)).rejects.toThrow(/not authorized/i);
+      await expect(asAnon(call, args)).rejects.toThrow(/permission denied/i);
+    }));
 
   it('leaves out a raider with no sim when the team chose that', () =>
     run({ plan: true, calc: { ...SIM_ONLY, simMissing: 'skip' } }, async (asUser) => {

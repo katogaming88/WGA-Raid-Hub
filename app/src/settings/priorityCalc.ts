@@ -72,6 +72,10 @@ export const shareTotal = (c: PriorityCalc) =>
 
 // Why Save is off, or null when it can save.
 export function calcProblem(c: PriorityCalc): string | null {
+  const shares = [c.perf, c.attend, c.sim].filter((f) => f.on).map((f) => f.share);
+  // Whole percents, so the page and the database add up the same way.
+  if (shares.some((n) => !Number.isInteger(n) || n < 0 || n > 100))
+    return 'Each share is a whole number from 0 to 100.';
   const total = shareTotal(c);
   if (total !== 100) return `The shares add up to ${total}%. They need to add up to 100%.`;
   const mults = [c.heal, c.tank, c.mythicNone, c.mythicChamp, c.mythicHero, c.heroChamp];
@@ -79,12 +83,12 @@ export function calcProblem(c: PriorityCalc): string | null {
   return null;
 }
 
-// Each raider's sim gain for Suggest order: the biggest up-to-date gain among
-// those given counts 100. A raider with no up-to-date sim is left out of the
-// answer, and the database applies the team's choice for them.
+// Each raider's up-to-date sim gain, as sent to Suggest order. A raider with
+// no up-to-date sim is left out of the answer, and the database applies the
+// team's choice for them. The database scales the gains so the biggest one
+// among the raiders it ranks counts 100.
 export function simScores(gains: Map<number, number | null>): Record<number, number> {
-  const top = Math.max(0, ...[...gains.values()].map((g) => g ?? 0));
   const out: Record<number, number> = {};
-  for (const [id, g] of gains) if (g !== null) out[id] = top > 0 ? Math.max(0, Math.round((g / top) * 100)) : 0;
+  for (const [id, g] of gains) if (g !== null) out[id] = Math.max(0, g);
   return out;
 }

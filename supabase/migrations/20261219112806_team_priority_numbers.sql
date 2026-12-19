@@ -13,8 +13,10 @@
 -- passes it, for a team on the plan, reads the saved numbers; every other
 -- call (the current site, the drift check, a team off the plan, a lapsed
 -- plan) gets today's numbers. Saved numbers are kept while the plan is off.
--- Shares that do not add to 100 or a tier order that is not 0-4 once each
--- fall back to the defaults, so a bad save cannot break Suggest order.
+-- Shares outside 0-100 or not adding to 100, or a tier order that is not 0-4
+-- once each, fall back to the defaults (each on its own: a bad score mix keeps
+-- a valid tier order and the other way round), so a bad save cannot break
+-- Suggest order.
 --
 -- The defaults reproduce the old function exactly (50/50 performance and
 -- attendance, sim gain off). The slot-worn steps (0.92 / 0.96) stay fixed.
@@ -74,8 +76,9 @@ begin
   -- The team's own numbers (#1566): only for a team on the team plan, and
   -- only when the caller passes p_sim_gains (the new app does, the current
   -- site does not, so it keeps today's answer). Anything missing or odd in
-  -- the saved numbers reads as the default; shares that do not add to 100
-  -- or a tier order that is not 0-4 once each fall back to all defaults.
+  -- the saved numbers reads as the default; a score mix that is not valid
+  -- (shares outside 0-100 or not adding to 100, multipliers outside 0-2)
+  -- or a tier order that is not 0-4 once each falls back to the defaults.
   with raw_cfg as (
     select case when t.team_plan and p_sim_gains is not null then ts.config -> 'priorityCalc' end as c
     from public.teams t
@@ -122,17 +125,21 @@ begin
         c0.*,
         (case when c0.perf_on then c0.perf_share else 0 end
           + case when c0.att_on then c0.att_share else 0 end
-          + case when c0.sim_on then c0.sim_share else 0 end) = 100 as sum_ok,
+          + case when c0.sim_on then c0.sim_share else 0 end) = 100
+          and (not c0.perf_on or c0.perf_share between 0 and 100)
+          and (not c0.att_on or c0.att_share between 0 and 100)
+          and (not c0.sim_on or c0.sim_share between 0 and 100) as sum_ok,
         coalesce(c0.tank_mult between 0 and 2 and c0.heal_mult between 0 and 2
           and c0.myth_none_mult between 0 and 2 and c0.myth_champ_mult between 0 and 2
           and c0.myth_hero_mult between 0 and 2 and c0.hero_champ_mult between 0 and 2, false) as mult_ok,
         t.tier_arr,
-        coalesce(array_length(t.tier_arr, 1) = 5 and t.tier_arr @> array[0, 1, 2, 3, 4], false) as tier_ok
+        coalesce(t.n = 5 and t.good = 5 and t.tier_arr @> array[0, 1, 2, 3, 4], false) as tier_ok
       from cfg0 c0
       left join lateral (
-        select array_agg(v::int order by o) as tier_arr
+        select array_agg(v::int order by o) filter (where v ~ '^[0-4]$') as tier_arr,
+               count(*) as n,
+               count(*) filter (where v ~ '^[0-4]$') as good
         from jsonb_array_elements_text(c0.tier_json) with ordinality as e(v, o)
-        where v ~ '^[0-4]$'
       ) t on true
     ) x
     union all
@@ -284,9 +291,14 @@ begin
       w.status as wishlist_status,
       tm.is_tier_token,
       ep.avg_existing_rank,
+      -- The raw gain; the biggest among the raiders left after every
+      -- filter below scores 100 (worked out in the next step).
       case when jsonb_typeof(p_sim_gains -> p.id::text) = 'number'
-        then least(greatest((p_sim_gains ->> p.id::text)::numeric, 0), 100)
-      end as sim_gain
+        then greatest((p_sim_gains ->> p.id::text)::numeric, 0)
+      end as sim_raw,
+      max(case when jsonb_typeof(p_sim_gains -> p.id::text) = 'number'
+        then greatest((p_sim_gains ->> p.id::text)::numeric, 0)
+      end) over () as sim_top
     from candidates c
     join public.players p on p.id = c.player_id
     left join public.classes_specs cs on cs.id = p.class_spec_id
@@ -309,14 +321,16 @@ begin
       name_realm,
       role,
       case
-        -- No score to go on: nothing to weigh (the same test as before).
-        when not (attendance_score > 0 or (role not in ('Tank', 'Heal') and performance_score > 0)) then null
+        -- No score to go on: no weighted factor has a number for this raider
+        -- (under the defaults, the same test as before).
+        when not ((w_att > 0 and attendance_score > 0)
+                  or (w_perf > 0 and performance_score > 0)
+                  or (w_sim > 0 and sim_score is not null)) then null
         when w_total = 0 then null
-        else round(
-          (w_perf * coalesce(performance_score, 0)
-           + w_att * coalesce(attendance_score, 0)
-           + w_sim * coalesce(sim_gain, case sim_missing when 'fifty' then 50 else 0 end)) / w_total
-        )
+        -- Tanks and healers were never rounded here; the final round() below
+        -- is the only one, so the defaults give the same answer as before.
+        when coalesce(role, '') in ('Tank', 'Heal') then mix_score
+        else round(mix_score)
       end as raw_score,
       case role
         when 'Tank' then tank_mult
@@ -351,11 +365,18 @@ begin
     cross join cfg
     cross join lateral (
       select
-        case when cfg.perf_on and base.role not in ('Tank', 'Heal') then cfg.perf_share else 0 end as w_perf,
+        case when cfg.perf_on and coalesce(base.role, '') not in ('Tank', 'Heal') then cfg.perf_share else 0 end as w_perf,
         case when cfg.att_on then cfg.att_share else 0 end as w_att,
-        case when cfg.sim_on then cfg.sim_share else 0 end as w_sim
+        case when cfg.sim_on then cfg.sim_share else 0 end as w_sim,
+        case when base.sim_raw is null then null when base.sim_top > 0 then round(base.sim_raw / base.sim_top * 100) else 0 end as sim_score
     ) w
     cross join lateral (select w.w_perf + w.w_att + w.w_sim as w_total) wt
+    cross join lateral (
+      select (w.w_perf * coalesce(base.performance_score, 0)
+              + w.w_att * coalesce(base.attendance_score, 0)
+              + w.w_sim * coalesce(w.sim_score, case cfg.sim_missing when 'fifty' then 50 else 0 end))
+             / nullif(wt.w_total, 0) as mix_score
+    ) ms
   ),
   multiplied as (
     select
