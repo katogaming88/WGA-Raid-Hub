@@ -28,9 +28,10 @@ async function setup(q, { plan, calc }) {
     );
   }
   await q('update public.teams set team_plan = $1 where id = 1', [plan]);
-  await q("update public.team_settings set config = config || jsonb_build_object('priorityCalc', $1::jsonb) where team_id = 1", [
-    JSON.stringify(calc)
-  ]);
+  await q(
+    "update public.team_settings set config = config || jsonb_build_object('priorityCalc', $1::jsonb) where team_id = 1",
+    [JSON.stringify(calc)]
+  );
 }
 
 const SIM_ONLY = { perf: { on: false, share: 0 }, attend: { on: false, share: 0 }, sim: { on: true, share: 100 } };
