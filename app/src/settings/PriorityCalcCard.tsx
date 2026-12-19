@@ -155,7 +155,7 @@ function Form({
         </SettingRow>
       ))}
       <SettingRow title="Tier tokens go first to raiders" hint="Top of the list gets the token first.">
-        <ol className="set-choices">
+        <ol className="set-choices calc-tier-list">
           {calc.tier.map((pieces, i) => (
             <li key={pieces} className="set-choice calc-tier-row">
               <span>
