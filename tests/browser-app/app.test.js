@@ -123,8 +123,8 @@ function profileState(label, viewerKey, profileKey, extra = {}) {
 const wishlistEditorState = (label, extra = {}) =>
   profileState(label, 'torbjorn', 'torbjorn', {
     path: '/g/wga/t/phoenix/me/wishlist',
-    sentinel: 'main .wishlist-slot-tab',
-    click: 'main .wishlist-slot-tab[data-slot="Finger 2"]',
+    sentinel: 'main .slot-tab',
+    click: 'main .slot-tab[data-slot="Finger 2"]',
     ...extra,
     tables: {
       ...profileState('', 'torbjorn', 'torbjorn').tables,
@@ -3465,8 +3465,9 @@ const HELP_SHOT_STATES = {
       }),
       { tierTokens: false }
     ),
-    markers: [null, '.wishlist-slot-tab[data-slot="Finger 2"]', '.mark-bis'],
-    frame: 'main .card:has(.wishlist-slot-tabs)'
+    markers: [null, '.slot-tab[data-slot="Finger 2"]', '.mark-bis'],
+    frame: 'main .wishlist-editor',
+    pad: 14
   },
   priority: {
     state: katProfile(),

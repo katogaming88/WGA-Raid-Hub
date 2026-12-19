@@ -9,6 +9,7 @@ import {
   ownWishlistSeason,
   picksInSeason,
   planMark,
+  slotStates,
   wishlistProgress,
   wishlistSummary,
   type EditorInput,
@@ -432,6 +433,14 @@ describe('wishlistSummary counts one season', () => {
     { wcl_zone_id: 53, season: 'MID2' },
     { wcl_zone_id: 46, season: 'MID1' }
   ];
+
+  it('a BiS pick or a Pass is a slot done; a Sidegrade alone is not', () => {
+    const states = (status: string) => slotStates([pick(1, status, null)], catalog, zones, season.code);
+    const done = (status: string) => [...states(status).values()].filter(Boolean);
+    expect(done('bis')).toEqual(['bis']);
+    expect(done('pass')).toEqual(['pass']);
+    expect(done('ok')).toEqual([]);
+  });
 
   it('counts a pick stamped with the season it is asked about', () => {
     expect(wishlistSummary([pick(1, 'bis', null)], catalog, zones, season.code).bis).toBe(1);

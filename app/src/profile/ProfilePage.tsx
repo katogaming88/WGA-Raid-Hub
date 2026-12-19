@@ -637,7 +637,7 @@ function Profile({
           </section>
         )}
 
-        {tab === 'sims' && !signup && <SimsCard player={player} teamId={teamId} own={own} upgrades />}
+        {tab === 'sims' && !signup && <SimsCard player={player} teamId={teamId} own={own} />}
         {tab === 'wishlist' &&
           (council ? (
             <CouncilCard />

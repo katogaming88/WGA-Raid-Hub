@@ -279,7 +279,7 @@ export const GUIDES: Guide[] = [
     menu: 'my-profile',
     steps: [
       'Run a droptimizer on Raidbots for the raid, or the Upgrade Finder on QE Live if you heal. Copy the report’s address when it finishes.',
-      'Open My profile, then the Wishlist tab (the Sims tab on a Loot council team). Paste the link and choose Add sim. A new sim replaces your one at the same difficulty and spec, so you can keep one for each spec you play. If your team uses more than one setup (for example Single target and Several targets), add a Raidbots sim for each; a sim that doesn’t follow your team’s sim settings is turned away with the reason.',
+      'Open My profile, then the Wishlist tab (the Sims tab on a Loot council team). On a smaller window, choose Manage sims first. Paste the link and choose Add sim. A new sim replaces your one at the same difficulty and spec, so you can keep one for each spec you play. If your team uses more than one setup (for example Single target and Several targets), add a Raidbots sim for each; a sim that doesn’t follow your team’s sim settings is turned away with the reason.',
       'Each item shows its gain beside your marks, M for Mythic and H for Heroic. When your team’s rules say so (after a number of days, on a set day each week, or once your gear has gone up), the sim is out of date: greyed or hidden, as your team chose. Add a new one. Officers go by your sim for the spec you’re on the roster as; another spec’s gain shows greyed with its name.'
     ]
   },

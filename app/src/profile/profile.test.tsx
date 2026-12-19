@@ -1,11 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, filterValue, seededHandlers, type Read } from '../test/fakeSupabase';
 import { attendance, characterLinks, equippedGear, formatJoinDate, seasonLoot, timeAgoLabel } from './profile';
 import { latestSelfReceivedUpdate, lootPriority } from './lootPriority';
 import { wishlistSummary } from './wishlist';
+import { simsLine } from '../sims/SimsCard';
 import raidbotsReport from '../sims/fixtures/raidbots-droptimizer.json';
 
 const SEASON = { name: 'Midnight Season 2', code: 'MID2', start: '2026-08-01', end: '2026-12-31' };
@@ -258,6 +259,20 @@ describe('a raider an officer unlocked', () => {
     page(null, ['MID1']);
     expect(await screen.findByText(CLOSED)).toBeInTheDocument();
     expect(document.querySelector('.wishlist-season-name')).toHaveTextContent(`Wishlist for ${SEASON.name}`);
+  });
+});
+
+describe('the sims line (#2225)', () => {
+  it.each([
+    [0, 0, 'none saved yet'],
+    [1, 0, '1 saved, up to date'],
+    [1, 1, '1 saved, out of date'],
+    [2, 1, '2 saved, 1 out of date'],
+    [2, 2, '2 saved, both out of date'],
+    [3, 3, '3 saved, all out of date']
+  ])('%i saved with %i old reads as one line', (total, old, words) => {
+    const { container } = render(<>{simsLine(total, old)}</>);
+    expect(container).toHaveTextContent(words);
   });
 });
 
@@ -1454,6 +1469,16 @@ describe('Profile > Sims', () => {
       'Mythic Unholy'
     ]);
     expect(screen.getByRole('heading', { name: 'Sims' })).toBeInTheDocument();
+    // #2225: one line each for where the wishlist stands and the sims, which
+    // opens to the list on a smaller window.
+    expect(document.querySelector('.wishlist-summary')).toHaveTextContent(/^0 of 16 slots done$/);
+    expect(document.querySelector('.sims-bar-line')).toHaveTextContent('3 saved, 1 out of date');
+    const toggle = screen.getByRole('button', { name: 'Manage sims' });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(toggle);
+    expect(screen.getByRole('button', { name: 'Close' })).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.getByRole('button', { name: 'Manage sims' })).toBeInTheDocument();
     expect(screen.queryByRole('tab', { name: 'Sims' })).not.toBeInTheDocument();
     // The list above names each sim but leaves the upgrades to the slots below.
     expect(screen.queryByRole('table')).not.toBeInTheDocument();

@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.395.2] - 2026-12-18
+
+### Project
+
+- New app: on the Wishlist, the slots run down the left with a dot for BiS, passed or empty, as on Loot priority. Sims are a bar on the right of a wide window, and one line above the slots on a smaller one that opens in place. Where the wishlist stands and the rules are one line each (#2225).
+
 ## [3.395.1] - 2026-12-18
 
 ### Project

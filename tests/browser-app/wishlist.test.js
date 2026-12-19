@@ -104,15 +104,15 @@ function open({
 }
 
 async function showEditor(page) {
-  await page.waitForSelector('main .wishlist-slot-tab', { timeout: 20000 });
+  await page.waitForSelector('main .slot-tab', { timeout: 20000 });
 }
 
 // The shape tests/behavior/wishlist.js describes, read one slot tab at a time.
 async function readEditor(page) {
-  const slots = await page.locator('main .wishlist-slot-tab').evaluateAll((tabs) => tabs.map((t) => t.dataset.slot));
+  const slots = await page.locator('main .slot-tab').evaluateAll((tabs) => tabs.map((t) => t.dataset.slot));
   const editor = [];
   for (const slot of slots) {
-    await page.click(`main .wishlist-slot-tab[data-slot="${slot}"]`);
+    await page.click(`main .slot-tab[data-slot="${slot}"]`);
     await page.waitForSelector(`main .wishlist-slot[data-slot="${slot}"]`);
     editor.push(
       await page.evaluate(() => {
@@ -157,7 +157,7 @@ function recordWrites(page) {
 
 // Opens a slot's tab and finds an item in it.
 const itemRow = async (page, slot, name) => {
-  await page.click(`main .wishlist-slot-tab[data-slot="${slot}"]`);
+  await page.click(`main .slot-tab[data-slot="${slot}"]`);
   return page.locator(`main .wishlist-slot[data-slot="${slot}"] .wishlist-item`, { hasText: name });
 };
 
@@ -184,10 +184,10 @@ describe('Wishlist (new app), what each slot offers and shows, checked against t
       expect(await readEditor(opened.page)).toEqual(EXPECTED_EDITOR);
       // Which slots have a BiS pick, shown on the tabs themselves.
       const picked = await opened.page
-        .locator('main .wishlist-slot-tab[data-picked]')
+        .locator('main .slot-tab[data-state="bis"]')
         .evaluateAll((tabs) => tabs.map((t) => t.dataset.slot));
       expect(picked).toEqual(['Head', 'Neck', 'Finger 1', 'Trinket 1', 'Weapon', 'Off Hand']);
-      await opened.page.click('main .wishlist-slot-tab[data-slot="Neck"]');
+      await opened.page.click('main .slot-tab[data-slot="Neck"]');
       await expect(opened.page.locator('main .wishlist-slot-pick').textContent()).resolves.toBe('M+ (not from raid)');
       expect(opened.unexpected).toEqual([]);
       expect(opened.pageErrors).toEqual([]);
@@ -237,15 +237,60 @@ describe('Wishlist (new app), slot tabs', () => {
     const opened = await open();
     try {
       await showEditor(opened.page);
-      const tab = (slot) => opened.page.locator(`main .wishlist-slot-tab[data-slot="${slot}"]`);
+      const tab = (slot) => opened.page.locator(`main .slot-tab[data-slot="${slot}"]`);
       await expect(tab('Head').getAttribute('aria-selected')).resolves.toBe('true');
       await expect(tab('Hands').textContent()).resolves.toBe('Hands, no BiS pick');
       await tab('Head').focus();
       await opened.page.keyboard.press('ArrowRight');
       await expect(tab('Neck').evaluate((el) => el === document.activeElement)).resolves.toBe(true);
-      await expect(opened.page.locator('#wishlist-slot-panel').getAttribute('data-slot')).resolves.toBe('Neck');
+      await expect(opened.page.locator('#slot-panel').getAttribute('data-slot')).resolves.toBe('Neck');
       await opened.page.keyboard.press('End');
-      await expect(opened.page.locator('#wishlist-slot-panel').getAttribute('data-slot')).resolves.toBe('Off Hand');
+      await expect(opened.page.locator('#slot-panel').getAttribute('data-slot')).resolves.toBe('Off Hand');
+    } finally {
+      await opened.context.close();
+    }
+  });
+});
+
+// #2225: the slots and sims by window width.
+describe('Wishlist (new app), the layout', () => {
+  const places = (page) =>
+    page.evaluate(() => {
+      const box = (sel) => document.querySelector(`main ${sel}`).getBoundingClientRect();
+      const [slots, panel, sims] = ['.slot-tabs', '.wishlist-slot', '.sims-bar'].map(box);
+      return {
+        slotsLeft: slots.right <= panel.left,
+        simsRight: sims.left >= panel.right,
+        simsAbove: sims.bottom <= slots.top,
+        overflow: document.documentElement.scrollWidth - window.innerWidth
+      };
+    });
+  const addBox = (page) => page.locator('main .sims-bar .sims-link');
+  const toggle = (page) => page.locator('main .sims-bar-toggle');
+
+  it.each([1200, 1440])('has slots on the left and sims open on the right at %i px', async (width) => {
+    const opened = await open({ viewport: { width, height: 900 } });
+    try {
+      await showEditor(opened.page);
+      expect(await places(opened.page)).toEqual({ slotsLeft: true, simsRight: true, simsAbove: false, overflow: 0 });
+      await expect(addBox(opened.page).isVisible()).resolves.toBe(true);
+      await expect(toggle(opened.page).isVisible()).resolves.toBe(false);
+    } finally {
+      await opened.context.close();
+    }
+  });
+
+  it('has sims on one line above the slots at 1100 px, which opens and closes in place', async () => {
+    const opened = await open({ viewport: { width: 1100, height: 900 } });
+    try {
+      await showEditor(opened.page);
+      expect(await places(opened.page)).toEqual({ slotsLeft: true, simsRight: false, simsAbove: true, overflow: 0 });
+      await expect(addBox(opened.page).isVisible()).resolves.toBe(false);
+      await toggle(opened.page).click();
+      await expect(addBox(opened.page).isVisible()).resolves.toBe(true);
+      await expect(toggle(opened.page).textContent()).resolves.toBe('Close');
+      await toggle(opened.page).click();
+      await expect(addBox(opened.page).isVisible()).resolves.toBe(false);
     } finally {
       await opened.context.close();
     }
@@ -258,7 +303,7 @@ describe('Wishlist (new app), slot row on a phone', () => {
     try {
       await showEditor(opened.page);
       const row = await opened.page.evaluate(() => {
-        const tabs = document.querySelector('main .wishlist-slot-tabs');
+        const tabs = document.querySelector('main .slot-tabs');
         const tops = new Set([...tabs.children].map((t) => t.offsetTop));
         return {
           lines: tops.size,
@@ -270,11 +315,11 @@ describe('Wishlist (new app), slot row on a phone', () => {
       // A narrow window on a computer, not a touch screen, can still edit.
       expect(await enabledMarks(opened.page)).toBeGreaterThan(0);
       // A slot off the edge scrolls into view when the keyboard reaches it.
-      await opened.page.locator('main .wishlist-slot-tab[data-slot="Head"]').focus();
+      await opened.page.locator('main .slot-tab[data-slot="Head"]').focus();
       await opened.page.keyboard.press('End');
       const visible = await opened.page.evaluate(() => {
-        const tabs = document.querySelector('main .wishlist-slot-tabs').getBoundingClientRect();
-        const last = document.querySelector('main .wishlist-slot-tab[data-slot="Off Hand"]').getBoundingClientRect();
+        const tabs = document.querySelector('main .slot-tabs').getBoundingClientRect();
+        const last = document.querySelector('main .slot-tab[data-slot="Off Hand"]').getBoundingClientRect();
         return last.right <= tabs.right + 1 && last.left >= tabs.left - 1;
       });
       expect(visible).toBe(true);
@@ -389,7 +434,7 @@ describe('Wishlist (new app), Sidegrade and notes', () => {
     try {
       await showEditor(opened.page);
       const writes = recordWrites(opened.page);
-      await opened.page.click('main .wishlist-slot-tab[data-slot="Head"]');
+      await opened.page.click('main .slot-tab[data-slot="Head"]');
       // Hidden, keeping its space, on every unmarked row.
       const visible = await opened.page
         .locator('main .wishlist-item:not([data-mark]) .wishlist-note-button')
@@ -430,7 +475,6 @@ describe('Wishlist (new app), with an officer’s Season View on another season'
 // A raider's own wishlist is on the team's open season, else the live one.
 describe('Wishlist (new app), the season', () => {
   const picker = (page) => page.locator('main select#wishlist-season');
-  const bisCount = (page) => page.locator('main .wishlist-summary .wishlist-bis').textContent();
 
   const seasonName = (page) => page.locator('main .wishlist-season-name').textContent();
 
@@ -465,8 +509,6 @@ describe('Wishlist (new app), the season', () => {
     try {
       await expect(seasonName(opened.page)).resolves.toBe(`Wishlist for ${ODD_SEASON.name}`);
       await expect(opened.page.locator('main .wishlist-summary').textContent()).resolves.toMatch(/^0 of \d+ slots/);
-      // #1344: where the wishlist stands, in words.
-      await expect(opened.page.locator('main .wishlist-status').textContent()).resolves.toMatch(/^Not started/);
       expect(opened.pageErrors).toEqual([]);
     } finally {
       await opened.context.close();

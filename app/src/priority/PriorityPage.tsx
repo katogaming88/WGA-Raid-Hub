@@ -1,10 +1,11 @@
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useEffect, useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useSeasons } from '../calendar/useCalendar';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { ItemLink } from '../components/ItemLink';
+import { SlotTabs, slotPanel } from '../components/SlotTabs';
 import { StatPills } from '../components/StatPills';
 import { useStatus } from '../components/Status';
 import { useAddress, useTeam } from '../data/address';
@@ -420,7 +421,7 @@ function NotesList({
   return (
     <div className="priority-split">
       <div className="priority-by-slot">
-        <SlotTabs
+        <PrioritySlotTabs
           groups={groups}
           chosen={term ? null : tab}
           onChoose={(label) => {
@@ -639,7 +640,7 @@ function UnmanagedSlots({
   return (
     <div className="priority-split">
       <div className="priority-by-slot">
-        <SlotTabs groups={tabs} chosen={tab} onChoose={setChosen} />
+        <PrioritySlotTabs groups={tabs} chosen={tab} onChoose={setChosen} />
         <div className="priority-slot-body">
           <p className="text-muted">
             {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
@@ -867,7 +868,7 @@ function ItemList({
   return (
     <nav className="priority-list" aria-label="Items">
       {groups.length > 0 && (
-        <SlotTabs
+        <PrioritySlotTabs
           groups={tabs}
           chosen={searching ? null : tab}
           unsaved={unsaved}
@@ -972,8 +973,6 @@ const slotTabOf = (items: PriorityItem[], id: number | null) => {
   return item ? slotTab(item.slot) : null;
 };
 
-const slotTabId = (label: string) => `priority-slot-${label.toLowerCase().replace(/\s+/g, '-')}`;
-
 type SlotGroup = { label: string; items: { itemId: number }[] };
 const NONE: ReadonlySet<number> = new Set();
 
@@ -985,12 +984,6 @@ const withAll = <G extends SlotGroup>(groups: G[], boss: string): SlotGroup[] =>
   boss && groups.length > 1 ? [{ label: ALL, items: groups.flatMap((g) => g.items) }, ...groups] : groups;
 const slotGroups = <G extends SlotGroup>(groups: G[], tab: string | null) =>
   tab === ALL ? groups : groups.filter((g) => g.label === tab);
-const slotPanel = (tab: string) => ({
-  role: 'tabpanel',
-  id: 'priority-slot-panel',
-  'aria-labelledby': slotTabId(tab)
-});
-
 // The open slot: the one chosen if it has items, else the first that does.
 // Head opens first (Kat, 2026-10-23).
 function useSlotTab(groups: SlotGroup[], initial = 'Head') {
@@ -1002,10 +995,8 @@ function useSlotTab(groups: SlotGroup[], initial = 'Head') {
 // The slots down the left of the item list, Unmanaged and Notes (#1769), or
 // in one scrolling row on a narrow screen. On the item list each carries the
 // page's own marks, so a slot with work left shows without opening it: a ring
-// for not saved, and how many items need a look. Arrow keys, Home and End
-// move between slots, as in the wishlist editor. Only one tab of the page
-// shows at a time, so the ids stay unique.
-function SlotTabs({
+// for not saved, and how many items need a look.
+function PrioritySlotTabs({
   groups,
   chosen,
   unsaved = NONE,
@@ -1013,71 +1004,32 @@ function SlotTabs({
   onChoose
 }: {
   groups: SlotGroup[];
-  // Null while a search looks across every slot.
   chosen: string | null;
   unsaved?: ReadonlySet<number>;
   flagged?: ReadonlySet<number>;
   onChoose: (label: string) => void;
 }) {
-  const refs = useRef<(HTMLButtonElement | null)[]>([]);
-  const index = Math.max(
-    0,
-    groups.findIndex((g) => g.label === chosen)
-  );
-  const onKeyDown = (event: KeyboardEvent) => {
-    const last = groups.length - 1;
-    const next =
-      event.key === 'ArrowRight' || event.key === 'ArrowDown'
-        ? (index + 1) % groups.length
-        : event.key === 'ArrowLeft' || event.key === 'ArrowUp'
-          ? (index - 1 + groups.length) % groups.length
-          : event.key === 'Home'
-            ? 0
-            : event.key === 'End'
-              ? last
-              : null;
-    if (next === null) return;
-    event.preventDefault();
-    onChoose(groups[next]!.label);
-    refs.current[next]?.focus();
-  };
-  return (
-    <div className="priority-slot-tabs" role="tablist" aria-label="Slots">
-      {groups.map((g, i) => {
-        const needsLook = g.items.filter((it) => flagged.has(it.itemId)).length;
-        const notSaved = g.items.some((it) => unsaved.has(it.itemId));
-        return (
-          <button
-            key={g.label}
-            ref={(el) => {
-              refs.current[i] = el;
-            }}
-            type="button"
-            role="tab"
-            id={slotTabId(g.label)}
-            aria-selected={g.label === chosen}
-            aria-controls={chosen === null ? undefined : 'priority-slot-panel'}
-            tabIndex={i === index ? 0 : -1}
-            className="priority-slot-tab"
-            onClick={() => onChoose(g.label)}
-            onKeyDown={onKeyDown}
-          >
-            {g.label}
-            {notSaved && <span className="priority-slot-unsaved" aria-hidden="true" title="Not saved" />}
-            {needsLook > 0 && (
-              <span className="priority-slot-look" aria-hidden="true">
-                {needsLook}
-              </span>
-            )}
-            <span className="visually-hidden">
-              {notSaved ? ', not saved' : ''}
-              {needsLook ? `, ${needsLook} ${needsLook === 1 ? 'needs' : 'need'} a look` : ''}
+  const tabs = groups.map((g) => {
+    const needsLook = g.items.filter((it) => flagged.has(it.itemId)).length;
+    const notSaved = g.items.some((it) => unsaved.has(it.itemId));
+    return {
+      label: g.label,
+      after: (
+        <>
+          {notSaved && <span className="priority-slot-unsaved" aria-hidden="true" title="Not saved" />}
+          {needsLook > 0 && (
+            <span className="priority-slot-look" aria-hidden="true">
+              {needsLook}
             </span>
-          </button>
-        );
-      })}
-    </div>
-  );
+          )}
+        </>
+      ),
+      said:
+        (notSaved ? ', not saved' : '') +
+        (needsLook ? `, ${needsLook} ${needsLook === 1 ? 'needs' : 'need'} a look` : '')
+    };
+  });
+  return <SlotTabs tabs={tabs} chosen={chosen} onChoose={onChoose} />;
 }
 
 function ItemPanel({
