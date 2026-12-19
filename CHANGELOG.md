@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.1] - 2026-12-19
+
+### Project
+
+- New app: the content security policy is enforced. The browser now refuses any load from a site not on the policy's list, and still reports it to Sentry. A week of report-only reports and a walk-through of the preview showed nothing from the app's own pages (#2164).
+
 ## [3.396.0] - 2026-12-19
 
 ### Backend

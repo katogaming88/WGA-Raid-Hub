@@ -78,7 +78,7 @@ Signing in needs no Battle.net or Discord app setting for the preview: both send
 
 `app/public/_headers` gives every page its security headers (#1412), and Cloudflare Pages reads it at deploy. A content policy lists the sites the app may load scripts, styles and frames from, and connect to. A load from anywhere else is refused.
 
-The policy is **report-only** for now: nothing is blocked, and each load it would have refused goes to Sentry as a security report (the issue list's filter `event.type:csp`). After a week with no reports from the app's own pages, rename the header from `Content-Security-Policy-Report-Only` to `Content-Security-Policy`.
+The policy is **enforced** (#2164): the browser refuses a load from anywhere not on the list, and still reports it to Sentry (the issue list's filter `event.type:csp`). It ran report-only first, and a week of reports showed nothing from the app's own pages. If the policy ever breaks a page, rename the header back to `Content-Security-Policy-Report-Only` while the list is fixed.
 
 A new outside site the app fetches or frames has to be added to the policy in the same change: `tests/ci/app-headers.test.js` fails until it is. Changing either inline script in `app/index.html` also changes its hash, and that test names the hash it expects. The browser suite serves the built app with the policy enforced, so a page that breaks it fails there.
 
