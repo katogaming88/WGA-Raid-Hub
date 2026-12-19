@@ -4,13 +4,19 @@ All notable changes to WGA Raid Hub will be documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 with each release split into `### Frontend`, `### Backend` (migrations and
-import tooling), `### Functions` (Edge Functions), `### Bot` and `### Project`
+import tooling), `### Functions` (Edge Functions) and `### Project`
 (everything else: docs, tests, CI, config) sections. One version covers the
 whole release, and a change to any of them moves it: the number names the
 release, not the frontend. See CONTRIBUTING.md for the contracts each section
 answers to.
 
 ---
+
+## [3.396.2] - 2026-12-19
+
+### Project
+
+- The old Discord bot's code is gone from the repository: `bot/`, its workflow, its Dependabot entry and its labeler rule. Its commands, buttons and posts already run as Edge Functions, and its processes were stopped. Nothing changes for raiders or officers. The change classifier and the version stamper now know three shipped pieces (frontend, backend, functions) instead of four, and `version.json` no longer has a bot piece (#999).
 
 ## [3.396.1] - 2026-12-19
 

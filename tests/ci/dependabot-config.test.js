@@ -223,10 +223,10 @@ describe('the Dependabot entry for app/ (#1180)', () => {
     );
   });
 
-  it('control: the bot/ entry keeps its bot-dev-dependencies group', () => {
-    const bot = entryFor('/bot');
-    expect(groupNames(bot)).toEqual(['bot-dev-dependencies']);
-    expect(bot).toMatch(/^\s+bot-dev-dependencies:\n\s+dependency-type: development$/m);
+  // bot/ was retired in #999. An entry for a directory that no longer exists
+  // would only open pull requests for packages nothing runs.
+  it('has no entry for bot/, which no longer exists', () => {
+    expect(() => entryFor('/bot')).toThrow();
   });
 
   // A PR that edits only dependabot.yml, or only the app's manifests (every

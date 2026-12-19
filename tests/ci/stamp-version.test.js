@@ -248,12 +248,20 @@ describe('computePieces', () => {
   it('marks only the classes the branch actually changed', () => {
     const pieces = computePieces({
       changed: ['js/roster.js'],
-      previous: { frontend: '3.90.0', db: '3.80.0', bot: '3.70.0' },
+      previous: { frontend: '3.90.0', db: '3.80.0' },
       version: '3.92.0'
     });
     expect(pieces.frontend).toBe('3.92.0');
     expect(pieces.db).toBe('3.80.0');
-    expect(pieces.bot).toBe('3.70.0');
+  });
+
+  // bot/ was retired in #999. A manifest still carrying its old piece does not
+  // carry it forward, and a change under bot/ does not bring it back.
+  it('no longer keeps a bot piece', () => {
+    const stale = computePieces({ changed: ['js/roster.js'], previous: { bot: '3.70.0' }, version: '3.92.0' });
+    expect('bot' in stale).toBe(false);
+    const touched = computePieces({ changed: ['bot/src/index.ts'], version: '3.92.0' });
+    expect('bot' in touched).toBe(false);
   });
 
   it('marks db for migrations and for the import tooling', () => {
@@ -267,7 +275,6 @@ describe('computePieces', () => {
     const pieces = computePieces({ changed: ['js/roster.js'], version: '3.92.0' });
     expect(pieces.frontend).toBe('3.92.0');
     expect('db' in pieces).toBe(false);
-    expect('bot' in pieces).toBe(false);
   });
 
   it('stamps only the function whose own paths changed', () => {
@@ -412,7 +419,6 @@ describe('stampAll writes the manifest and the piece stamps', () => {
     mkdirSync(join(dir, 'supabase', 'migrations'), { recursive: true });
     mkdirSync(join(dir, 'supabase', 'functions', 'boe-webhook'), { recursive: true });
     mkdirSync(join(dir, 'supabase', 'functions', '_shared'), { recursive: true });
-    mkdirSync(join(dir, 'bot'), { recursive: true });
     writeFileSync(
       join(dir, 'js', 'common.js'),
       ["var VERSION = '1.0.0';", "var REQUIRED_SCHEMA = '20260101000000';"].join('\n'),
@@ -478,35 +484,12 @@ describe('stampAll writes the manifest and the piece stamps', () => {
     expect(manifest.pieces.functions).toEqual({});
   });
 
-  it('rewrites bot/package.json only when bot/ changed', () => {
+  it('leaves a bot/package.json alone, whatever changed', () => {
+    mkdirSync(join(dir, 'bot'), { recursive: true });
     writeFileSync(join(dir, 'bot', 'package.json'), JSON.stringify({ name: 'b', version: '1.0.0' }, null, 2) + '\n');
-    stamp(['js/roster.js']);
+    stamp(['bot/src/index.ts'], '2.2.0');
     expect(JSON.parse(read('bot/package.json')).version).toBe('1.0.0');
-    stamp(['bot/src/index.ts'], '2.2.0');
-    expect(JSON.parse(read('bot/package.json')).version).toBe('2.2.0');
-  });
-
-  it('rewrites bot/package-lock.json alongside the manifest', () => {
-    const pkg = { name: 'b', version: '1.0.0' };
-    const lock = { name: 'b', version: '1.0.0', lockfileVersion: 3, packages: { '': { name: 'b', version: '1.0.0' } } };
-    writeFileSync(join(dir, 'bot', 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
-    writeFileSync(join(dir, 'bot', 'package-lock.json'), JSON.stringify(lock, null, 2) + '\n');
-
-    stamp(['js/roster.js']);
-    const untouched = JSON.parse(read('bot/package-lock.json'));
-    expect(untouched.version).toBe('1.0.0');
-    expect(untouched.packages[''].version).toBe('1.0.0');
-
-    stamp(['bot/src/index.ts'], '2.2.0');
-    const stamped = JSON.parse(read('bot/package-lock.json'));
-    expect(stamped.version).toBe('2.2.0');
-    expect(stamped.packages[''].version).toBe('2.2.0');
-  });
-
-  it('stamps bot/package.json when no lockfile is present', () => {
-    writeFileSync(join(dir, 'bot', 'package.json'), JSON.stringify({ name: 'b', version: '1.0.0' }, null, 2) + '\n');
-    expect(() => stamp(['bot/src/index.ts'], '2.2.0')).not.toThrow();
-    expect(JSON.parse(read('bot/package.json')).version).toBe('2.2.0');
+    expect('bot' in JSON.parse(read('version.json')).pieces).toBe(false);
   });
 
   it('reports what it wrote beyond the pages', () => {

@@ -5,7 +5,7 @@ on:
     types: [opened, synchronize, reopened]
 
 # No label exempts anything here (#1019). Every PR a person opens takes a
-# version and a CHANGELOG entry: a change that ships to none of the four
+# version and a CHANGELOG entry: a change that ships to none of the three
 # product pieces logs under `### Project`, which is what the classifier's
 # missing_entry names when nothing shipped. The `skip-changelog` label used to
 # turn all three gates off and auto-applied to any diff touching no shipped
@@ -37,18 +37,18 @@ jobs:
         with:
           fetch-depth: 0
 
-      # Classifies the diff (#353, extended by #966). Four shipped classes:
+      # Classifies the diff (#353, extended by #966). Three shipped classes:
       # frontend = js/, css/ and root-page paths, with js/common.js counting
       # only when its diff goes beyond the VERSION line, so complying with
       # "bump VERSION" cannot itself mark a PR functional. backend = the db
       # class, supabase/migrations/ and scripts/import/. functions =
       # supabase/functions/, except a dot-prefixed entry at its top level such
-      # as .env.example, which the deploy never uploads (#1223). bot = bot/.
+      # as .env.example, which the deploy never uploads (#1223).
       # Everything else (supabase/config.toml, seed.sql, roles.sql, docs,
       # tests, scripts/ci, news.json) ships to no product piece and is the
       # project class (#1019).
       #
-      # shipped = any of the four changed. missing_entry lists the classes
+      # shipped = any of the three changed. missing_entry lists the classes
       # that changed without gaining their CHANGELOG section, and names
       # `project` when nothing shipped and no `### Project` entry was added.
       # new_heading says whether the PR opened a version block. heading_error
@@ -68,13 +68,13 @@ jobs:
           steps.changed.outputs.missing_entry != '' &&
           github.event.pull_request.user.login != 'dependabot[bot]'
         run: |
-          echo "::error::CHANGELOG.md gained no entry for: ${{ steps.changed.outputs.missing_entry }}. Each shipped piece logs under its own heading (frontend -> '### Frontend', db -> '### Backend', functions -> '### Functions', bot -> '### Bot'), and a PR that ships none of them logs under '### Project' (docs, tests, CI, config, news.json). See CONTRIBUTING.md."
+          echo "::error::CHANGELOG.md gained no entry for: ${{ steps.changed.outputs.missing_entry }}. Each shipped piece logs under its own heading (frontend -> '### Frontend', db -> '### Backend', functions -> '### Functions'), and a PR that ships none of them logs under '### Project' (docs, tests, CI, config, news.json). See CONTRIBUTING.md."
           exit 1
 
       # #965 retired the old rule that only frontend paths drove VERSION, and
       # #1019 retired the rest of it: one version line covers the whole
       # project and every release names itself, whether what moved was a
-      # migration, an Edge Function, the bot, or the test suite.
+      # migration, an Edge Function, or the test suite.
       - name: Fail if the PR lacks a VERSION bump
         if: >-
           steps.changed.outputs.version_bump == 'false' &&

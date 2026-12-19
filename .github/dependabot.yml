@@ -33,24 +33,8 @@ updates:
       - dependency-name: eslint
         update-types: ['version-update:semver-major']
 
-  # The Discord bot (#954) keeps its own package.json and lockfile, so it
-  # needs its own entry. Runtime dependencies are left ungrouped on purpose:
-  # a discord.js or supabase-js bump changes what the bot does at runtime and
-  # should arrive on its own to be read, unlike the dev-tool bumps above.
-  - package-ecosystem: npm
-    directory: /bot
-    schedule:
-      interval: weekly
-    labels:
-      - chore
-    groups:
-      bot-dev-dependencies:
-        dependency-type: development
-        patterns:
-          - '*'
-
   # The new app (#1109) keeps its own package.json and lockfile under app/,
-  # so it needs its own entry (#1180). Same shape as bot/'s: dev tools grouped
+  # so it needs its own entry (#1180). Dev tools grouped
   # into one PR, runtime dependencies (react, react-router, TanStack Query,
   # supabase-js) left ungrouped so each bump arrives alone to be read.
   # The one exception is react and react-dom: React refuses to load when the

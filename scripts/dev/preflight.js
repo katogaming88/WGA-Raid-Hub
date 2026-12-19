@@ -111,8 +111,7 @@ export const CHECKS = [
     ]
   },
   { name: 'import', when: (f) => starts(f, ['scripts/', 'tests/import/']), steps: ['npm run test:import'] },
-  { name: 'ci-tests', when: () => true, steps: ['npm run test:ci'] },
-  { name: 'bot', when: (f) => starts(f, ['bot/']), steps: ['npm --prefix bot test'] }
+  { name: 'ci-tests', when: () => true, steps: ['npm run test:ci'] }
 ];
 
 export const selectChecks = (files, checks = CHECKS) => checks.filter((c) => c.when(files));

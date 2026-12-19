@@ -137,7 +137,6 @@ deno lint              # lint them; scope and rules live in deno.jsonc
 deno task test         # their tests under tests/edge/, no permissions granted
 npm run test:frontend  # vitest -- frontend logic, no browser needed
 npm run test:rls       # vitest -- RLS policy behavior against a local reset
-npm --prefix bot test  # vitest -- the Discord bot, which keeps its own deps and gates
 npm run db:docs        # regenerate dbdoc/ after a migration change
 npm run db:rls         # regenerate docs/rls_policies.csv
 npm run migration:new -- <slug>   # new migration, stamped from the Eastern clock

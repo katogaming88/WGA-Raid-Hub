@@ -192,7 +192,7 @@ export function computePieces({ changed, previous = {}, version, functions = [],
   const touched = new Set(changed.map((path) => classifyPath(path)).filter(Boolean));
   const pieces = {};
 
-  for (const name of ['frontend', 'db', 'bot']) {
+  for (const name of ['frontend', 'db']) {
     if (touched.has(name)) {
       pieces[name] = version;
     } else if (previous[name]) {
@@ -326,26 +326,6 @@ export function stampAll({ root = ROOT, version, pages = PAGES, changed } = {}) 
     const versionPath = join(root, 'supabase', 'functions', name, 'version.ts');
     if (!existsSync(versionPath)) continue;
     writes.push({ path: versionPath, text: stampFunctionVersion(readFileSync(versionPath, 'utf8'), pieceVersion) });
-  }
-
-  const botManifest = join(root, 'bot', 'package.json');
-  if (pieces.bot && existsSync(botManifest)) {
-    const pkg = JSON.parse(readFileSync(botManifest, 'utf8'));
-    pkg.version = pieces.bot;
-    writes.push({ path: botManifest, text: JSON.stringify(pkg, null, 2) + '\n' });
-
-    // npm records the root version twice, in the lockfile's own `version` and
-    // again under packages[""]. Left behind, the next `npm install` under bot/
-    // rewrites both from package.json inside whatever PR happens to run it.
-    const botLock = join(root, 'bot', 'package-lock.json');
-    if (existsSync(botLock)) {
-      const lock = JSON.parse(readFileSync(botLock, 'utf8'));
-      lock.version = pieces.bot;
-      if (lock.packages && lock.packages['']) {
-        lock.packages[''].version = pieces.bot;
-      }
-      writes.push({ path: botLock, text: JSON.stringify(lock, null, 2) + '\n' });
-    }
   }
 
   for (const { path, text } of writes) {

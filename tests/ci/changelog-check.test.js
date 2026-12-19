@@ -8,6 +8,7 @@ import {
   isFrontendPath,
   isBackendPath,
   classifyPath,
+  SHIPPED_CLASSES,
   commonJsIsFunctional,
   withoutStamp,
   pageIsStampOnly,
@@ -80,9 +81,12 @@ describe('path classification', () => {
     expect(classifyPath('supabase/functions/boe-webhook/.env')).toBe('functions');
   });
 
-  it('counts bot/ as the bot class', () => {
-    expect(classifyPath('bot/src/index.ts')).toBe('bot');
-    expect(classifyPath('bot/package.json')).toBe('bot');
+  // bot/ was retired in #999, so a path under it is chore territory like any
+  // other. Pinned so the class is not quietly put back.
+  it('no longer counts bot/ as a shipped class', () => {
+    expect(SHIPPED_CLASSES.map((c) => c.name)).toEqual(['frontend', 'db', 'functions']);
+    expect(classifyPath('bot/src/index.ts')).toBe(null);
+    expect(classifyPath('bot/package.json')).toBe(null);
   });
 
   // Config and seed data are chore territory: they change how a piece is
@@ -230,7 +234,7 @@ describe('changelogSections', () => {
     '\n'
   );
 
-  const none = { frontend: false, backend: false, functions: false, bot: false, project: false };
+  const none = { frontend: false, backend: false, functions: false, project: false };
 
   it('sees a new version block with both sections', () => {
     const next = [
@@ -258,7 +262,7 @@ describe('changelogSections', () => {
     expect(sections).toEqual({ ...none, frontend: true, backend: true });
   });
 
-  it('sees the new Functions and Bot sections', () => {
+  it('sees the new Functions and Project sections', () => {
     const next = [
       '# Changelog',
       '',
@@ -269,7 +273,7 @@ describe('changelogSections', () => {
       '### Functions',
       '- The found post reads the row',
       '',
-      '### Bot',
+      '### Project',
       '- Every send names its mentions',
       '',
       '---',
@@ -281,7 +285,7 @@ describe('changelogSections', () => {
       ''
     ].join('\n');
     const sections = changelogSections(makeDiff(dir, base, next), next);
-    expect(sections).toEqual({ ...none, functions: true, bot: true });
+    expect(sections).toEqual({ ...none, functions: true, project: true });
   });
 
   it('sees a bullet appended to an existing Backend section', () => {
@@ -431,7 +435,6 @@ describe('classify against a git repo', () => {
     write('scripts/import/generate.js', '// generator\n');
     write('supabase/functions/boe-webhook/index.ts', '// found post\n');
     write('supabase/config.toml', '[api]\n');
-    write('bot/src/index.ts', '// bot\n');
     write('index.html', stampedPage('3.16.0'));
     git('add', '.');
     git('commit', '-m', 'base');
@@ -462,13 +465,11 @@ describe('classify against a git repo', () => {
     frontend: 'false',
     backend: 'false',
     functions: 'false',
-    bot: 'false',
     shipped: 'false',
     version_bump: 'false',
     frontend_entry: 'false',
     backend_entry: 'false',
     functions_entry: 'false',
-    bot_entry: 'false',
     project_entry: 'false',
     new_heading: 'false',
     missing_entry: '',
@@ -533,44 +534,26 @@ describe('classify against a git repo', () => {
     });
   });
 
-  it('a bot-only PR with no Bot entry reports it missing', () => {
-    const result = onBranch('bot-no-entry', () => {
+  // bot/ no longer exists (#999). A PR that put something back under it would
+  // ship to no piece, so it owes a Project entry like any other chore.
+  it('a PR under the old bot/ path ships nothing and owes a Project entry', () => {
+    const result = onBranch('bot-path', () => {
       write('bot/src/index.ts', '// bot v2\n');
       write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\n");
       write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- Wrong section' }));
     });
-    expect(result.bot).toBe('true');
-    expect(result.bot_entry).toBe('false');
-    expect(result.missing_entry).toBe('bot');
-  });
-
-  it('a PR touching bot/ and js/ needs both sections and one bump', () => {
-    const result = onBranch('bot-and-frontend', () => {
-      write('bot/src/index.ts', '// bot v3\n');
-      write('js/roster.js', '// roster v2\n');
-      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\n");
-      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- Roster tweak', Bot: '- Bot tweak' }));
-    });
-    expect(result).toEqual({
-      ...clean,
-      frontend: 'true',
-      bot: 'true',
-      shipped: 'true',
-      version_bump: 'true',
-      frontend_entry: 'true',
-      bot_entry: 'true',
-      new_heading: 'true'
-    });
+    expect(result.shipped).toBe('false');
+    expect(result.missing_entry).toBe('project');
   });
 
   it('reports every missing section, not just the first', () => {
     const result = onBranch('two-missing', () => {
-      write('bot/src/index.ts', '// bot v4\n');
+      write('scripts/import/generate.js', '// generator v4\n');
       write('supabase/functions/boe-webhook/index.ts', '// found post v4\n');
       write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\n");
       write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- Nothing to do with either' }));
     });
-    expect(result.missing_entry).toBe('functions,bot');
+    expect(result.missing_entry).toBe('db,functions');
   });
 
   // Still no shipped class, and since #1019 that is exactly the condition
@@ -653,13 +636,11 @@ describe('classify against a git repo', () => {
       frontend: false,
       backend: true,
       functions: false,
-      bot: false,
       shipped: true,
       version_bump: true,
       frontend_entry: false,
       backend_entry: true,
       functions_entry: false,
-      bot_entry: false,
       project_entry: false,
       new_heading: true,
       missing_entry: '',

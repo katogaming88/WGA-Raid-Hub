@@ -48,7 +48,7 @@ how big the diff is.
 
 ### Every PR stamps the product
 
-There are four shipped pieces, and one version line covers all of them. A
+There are three shipped pieces, and one version line covers all of them. A
 release is named by that number, and a change to any piece moves it:
 
 | Piece | Paths | CHANGELOG section |
@@ -56,7 +56,6 @@ release is named by that number, and a change to any piece moves it:
 | Frontend | `js/`, `css/`, the root HTML pages | `### Frontend` |
 | Database | `supabase/migrations/`, `scripts/import/` | `### Backend` |
 | Edge Functions | `supabase/functions/`, except a dot-prefixed entry at its top level (`.env.example` is read by `supabase functions serve` and never deployed; a dot-directory there counts the same way) | `### Functions` |
-| Bot | `bot/` | `### Bot` |
 | Project | everything else | `### Project` |
 
 A PR touching more than one piece writes a section for each and takes one bump.
@@ -244,7 +243,7 @@ merge becomes a follow-up.
 - Use the pull request template (`.github/pull_request_template.md`) and
   follow "Writing issues and pull requests" above
 - Update `CHANGELOG.md` under the section for each piece the PR touches
-  (`### Frontend`, `### Backend`, `### Functions`, `### Bot`, or `### Project`
+  (`### Frontend`, `### Backend`, `### Functions`, or `### Project`
   for everything else) per the versioning section above
 - A PR that rebuilds a page in `app/` leaves the current site's files alone,
   and its description lists every behaviour it changes on purpose, so a
@@ -490,10 +489,9 @@ so a case about the stack names only what it changes.
 | `css/guild.css` | Guild-page-specific styles, plus the keyboard/motion baselines scoped to that page until #435 generalises them |
 | `supabase/` | Supabase CLI project: local dev stack config and schema migrations. `config.toml` also carries the per-function `verify_jwt` flags the CLI reads at deploy (#958), so a deploy that names no function no longer resets them |
 | `supabase/functions/` | Edge Functions (Deno). Webhook relays (`boe-webhook`, `boe-sold-webhook`, `discord-bot-webhook`, `contact-webhook`), scheduled jobs (`wcl-progression-sync`, `twitch-live-check`, `blizzard-gear-sync`, `optional-rsvp-reminders`, `recruit-reminders`), `discord-interactions`, which Discord calls with each slash command and which checks Discord's signature first (#998; the Deploy workflow runs `npm run discord:register` after `discord-interactions` deploys and its version check passes, using the `DISCORD_BOT_TOKEN` and `DISCORD_APPLICATION_ID` repo secrets; run it by hand only for a fix), and two that act on a caller's behalf and check their role first: `wcl-sync`, which an officer triggers, and `upload-bio-photo`, the only writer to Storage -- see "Storage" below. Run them against the local stack with `supabase functions serve` and catch every post in `npm run dev:sink` rather than a real webhook: section 11 of [the local dev doc](docs/supabase-local-dev-setup.md). Tests live under `tests/edge/` and run with `deno task test`; `boe-sold-webhook` is split into `index.ts`, `handler.ts`, `format.ts` and `deps.ts` for them, `wcl-sync` into `index.ts`, `handler.ts`, `request.ts` and `deps.ts`, and `_shared/` holds what more than one function uses: the GraphQL literal builders, the alt-run title rule and the tier-start window the two Warcraft Logs syncs share, the Discord destination resolver, which sends every post from a local stack to the test webhook (see "Testing Edge Functions"), and the signup sheet (`signup-sheet.ts`) with its roster drawn as a picture (`sheet-picture.ts` lays it out as SVG, `sheet-picture-draw.ts` turns it into a PNG with resvg's WebAssembly build and the Onest fonts in `assets/fonts/`, #983) |
-| `bot/` | The Discord bot (#954): a discord.js gateway process running on kat's VM under pm2. Ten slash commands, an express endpoint the `discord-bot-webhook` relay posts to, and a 15-minute sweep for the signup sheet. Keeps its own `package.json`, `tsconfig.json` and lockfile, and its own workflow (`.github/workflows/bot.yml`), which runs the format check, its tests and the build on Node 20 to match the VM. It formats with the root prettier config rather than one of its own, and is outside every root script: lint, typecheck, format and the test suites all read `js/`, `scripts/` and `tests/` only |
 | `scripts/import/` | One-off/recurring data import tooling (loot, attendance, etc.) |
 | `scripts/ci/` | CI checks that need more than a workflow step (changelog classification, the team-wide read guard, the RLS autocommit guard, the security advisor allowlist), plus the version stamper (`npm run stamp`), which owns the page registry the asset-version check reads |
-| `app/` | The new app being built alongside this site for the January cutover ([#1109](https://github.com/katogaming88/WGA-Raid-Hub/issues/1109), [#1101](https://github.com/katogaming88/WGA-Raid-Hub/issues/1101)): Vite, React and TypeScript with its own `package.json`. Run `npm install` then `npm run dev` inside `app/`. Checked by the App workflow on every pull request and every merge to `main`; takes weekly Dependabot bumps like the root and `bot/` (#1180), with the majors a peer range excludes held back and a test in `tests/ci/` saying when to lift them (#1241); nothing in it ships to the current site. Every date and time goes through `app/src/lib/dates.ts`, which holds the calendar-date versus instant rule; `tests/ci/app-date-format-check.test.js` fails a bare formatter (#1184). A team-wide read goes through `readAll` in `app/src/data/query.ts`, and `app/src/data/teamReadGuard.test.ts` fails one that does not, including one spread across every team with `.in('team_id', ids)`; a `readAll` callback must sort on a column that never repeats and pass both of its own parameters to `.range()`, or the test fails it too (#1183) |
+| `app/` | The new app being built alongside this site for the January cutover ([#1109](https://github.com/katogaming88/WGA-Raid-Hub/issues/1109), [#1101](https://github.com/katogaming88/WGA-Raid-Hub/issues/1101)): Vite, React and TypeScript with its own `package.json`. Run `npm install` then `npm run dev` inside `app/`. Checked by the App workflow on every pull request and every merge to `main`; takes weekly Dependabot bumps like the root (#1180), with the majors a peer range excludes held back and a test in `tests/ci/` saying when to lift them (#1241); nothing in it ships to the current site. Every date and time goes through `app/src/lib/dates.ts`, which holds the calendar-date versus instant rule; `tests/ci/app-date-format-check.test.js` fails a bare formatter (#1184). A team-wide read goes through `readAll` in `app/src/data/query.ts`, and `app/src/data/teamReadGuard.test.ts` fails one that does not, including one spread across every team with `.in('team_id', ids)`; a `readAll` callback must sort on a column that never repeats and pass both of its own parameters to `.range()`, or the test fails it too (#1183) |
 | `dbdoc/` | Generated schema docs (tbls). Never edit by hand; regenerate with `npm run db:docs` |
 | `js/database.types.ts` | Generated Supabase types for the public schema, read by the current site's `@ts-check` files and imported by `app/` (#1181). Never edit by hand; regenerate with `npm run db:types` |
 | `supabase/definitions/` | Generated current definition of every database function and view, one file each (#1107). Never edit by hand; regenerate with `npm run db:definitions` |
