@@ -14,8 +14,9 @@
 -- call (the current site, the drift check, a team off the plan, a lapsed
 -- plan) gets today's numbers. Saved numbers are kept while the plan is off.
 -- Shares outside 0-100 or not adding to 100, or a tier order that is not 0-4
--- once each, fall back to the defaults (each on its own: a bad score mix keeps
--- a valid tier order and the other way round), so a bad save cannot break
+-- once each, fall back to the defaults: a bad score mix or multiplier resets the
+-- whole score side (mix, sim choice and multipliers) and keeps a valid tier
+-- order, and a bad tier order resets only the order. A bad save cannot break
 -- Suggest order.
 --
 -- The defaults reproduce the old function exactly (50/50 performance and
@@ -323,9 +324,11 @@ begin
       case
         -- No score to go on: no weighted factor has a number for this raider
         -- (under the defaults, the same test as before).
-        when not ((w_att > 0 and attendance_score > 0)
+        -- coalesce: a raider with no scoring row has null scores, and a null
+        -- test must read as "no score", not fall through to 0.
+        when not coalesce((w_att > 0 and attendance_score > 0)
                   or (w_perf > 0 and performance_score > 0)
-                  or (w_sim > 0 and sim_score is not null)) then null
+                  or (w_sim > 0 and sim_score is not null), false) then null
         when w_total = 0 then null
         -- Tanks and healers were never rounded here; the final round() below
         -- is the only one, so the defaults give the same answer as before.

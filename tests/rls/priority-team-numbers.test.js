@@ -47,7 +47,7 @@ const order = async (asUser, gains) =>
     ])
   ).rows.map((r) => r.player_id);
 
-const run = (opts, fn) => withSharedTxn(async ({ q, asUser, asAnon }) => (await setup(q, opts), fn(asUser, asAnon)));
+const run = (opts, fn) => withSharedTxn(async ({ q, asUser, asAnon }) => (await setup(q, opts), fn(asUser, asAnon, q)));
 
 describe('generate_priority_order with the team numbers', () => {
   it('uses the saved mix for a team on the plan', () =>
@@ -79,6 +79,19 @@ describe('generate_priority_order with the team numbers', () => {
       await expect(asUser(OFFICER_T2, call, args)).rejects.toThrow(/not authorized/i);
       await expect(asUser(RAIDER_T1, call, args)).rejects.toThrow(/not authorized/i);
       await expect(asAnon(call, args)).rejects.toThrow(/permission denied/i);
+    }));
+
+  it('gives a raider with no scoring row no score, as before', () =>
+    run({ plan: false, calc: SIM_ONLY }, async (asUser, _asAnon, q) => {
+      await q('delete from public.scoring where player_id = 2 and season = $1', [SEASON]);
+      const rows = (
+        await asUser(
+          OFFICER_T1,
+          'select player_id, weighted_total from public.generate_priority_order(1, $1, $2, $3)',
+          [SEASON, ITEM_ID, 'Myth']
+        )
+      ).rows;
+      expect(rows.find((r) => r.player_id === 2)?.weighted_total).toBeNull();
     }));
 
   it('leaves out a raider with no sim when the team chose that', () =>

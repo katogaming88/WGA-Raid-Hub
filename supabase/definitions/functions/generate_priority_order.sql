@@ -300,9 +300,11 @@ begin
       case
         -- No score to go on: no weighted factor has a number for this raider
         -- (under the defaults, the same test as before).
-        when not ((w_att > 0 and attendance_score > 0)
+        -- coalesce: a raider with no scoring row has null scores, and a null
+        -- test must read as "no score", not fall through to 0.
+        when not coalesce((w_att > 0 and attendance_score > 0)
                   or (w_perf > 0 and performance_score > 0)
-                  or (w_sim > 0 and sim_score is not null)) then null
+                  or (w_sim > 0 and sim_score is not null), false) then null
         when w_total = 0 then null
         -- Tanks and healers were never rounded here; the final round() below
         -- is the only one, so the defaults give the same answer as before.
