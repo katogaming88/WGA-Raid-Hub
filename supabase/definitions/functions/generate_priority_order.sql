@@ -2,7 +2,7 @@
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
 -- execute (site roles): authenticated
 
-CREATE OR REPLACE FUNCTION public.generate_priority_order(p_team_id integer, p_season text, p_item_id integer, p_track text)
+CREATE OR REPLACE FUNCTION public.generate_priority_order(p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb)
  RETURNS TABLE(player_id integer, name_realm text, role text, weighted_total numeric, status_label text, wishlist_status text)
  LANGUAGE plpgsql
  STABLE
@@ -50,11 +50,79 @@ begin
   end;
 
   return query
+  -- The team's own numbers (#1566): only for a team on the team plan, and
+  -- only when the caller passes p_sim_gains (the new app does, the current
+  -- site does not, so it keeps today's answer). Anything missing or odd in
+  -- the saved numbers reads as the default; shares that do not add to 100
+  -- or a tier order that is not 0-4 once each fall back to all defaults.
+  with raw_cfg as (
+    select case when t.team_plan and p_sim_gains is not null then ts.config -> 'priorityCalc' end as c
+    from public.teams t
+    left join public.team_settings ts on ts.team_id = t.id
+    where t.id = p_team_id
+  ),
+  cfg0 as (
+    select
+      case when jsonb_typeof(c #> '{perf,on}') = 'boolean' then (c #>> '{perf,on}')::boolean else true end as perf_on,
+      case when jsonb_typeof(c #> '{perf,share}') = 'number' then (c #>> '{perf,share}')::numeric else 50 end as perf_share,
+      case when jsonb_typeof(c #> '{attend,on}') = 'boolean' then (c #>> '{attend,on}')::boolean else true end as att_on,
+      case when jsonb_typeof(c #> '{attend,share}') = 'number' then (c #>> '{attend,share}')::numeric else 50 end as att_share,
+      case when jsonb_typeof(c #> '{sim,on}') = 'boolean' then (c #>> '{sim,on}')::boolean else false end as sim_on,
+      case when jsonb_typeof(c #> '{sim,share}') = 'number' then (c #>> '{sim,share}')::numeric else 0 end as sim_share,
+      case when c ->> 'simMissing' in ('zero', 'fifty', 'skip') then c ->> 'simMissing' else 'zero' end as sim_missing,
+      case when jsonb_typeof(c -> 'tank') = 'number' then (c ->> 'tank')::numeric else 0.50 end as tank_mult,
+      case when jsonb_typeof(c -> 'heal') = 'number' then (c ->> 'heal')::numeric else 0.75 end as heal_mult,
+      case when jsonb_typeof(c -> 'mythicNone') = 'number' then (c ->> 'mythicNone')::numeric else 1.0 end as myth_none_mult,
+      case when jsonb_typeof(c -> 'mythicChamp') = 'number' then (c ->> 'mythicChamp')::numeric else 0.95 end as myth_champ_mult,
+      case when jsonb_typeof(c -> 'mythicHero') = 'number' then (c ->> 'mythicHero')::numeric else 0.75 end as myth_hero_mult,
+      case when jsonb_typeof(c -> 'heroChamp') = 'number' then (c ->> 'heroChamp')::numeric else 0.90 end as hero_champ_mult,
+      case when jsonb_typeof(c -> 'tier') = 'array' then c -> 'tier' end as tier_json
+    from raw_cfg
+    where c is not null
+  ),
+  cfg as (
+    select
+      case when sum_ok and mult_ok then perf_on else true end as perf_on,
+      case when sum_ok and mult_ok then perf_share else 50 end as perf_share,
+      case when sum_ok and mult_ok then att_on else true end as att_on,
+      case when sum_ok and mult_ok then att_share else 50 end as att_share,
+      case when sum_ok and mult_ok then sim_on else false end as sim_on,
+      case when sum_ok and mult_ok then sim_share else 0 end as sim_share,
+      case when sum_ok and mult_ok then sim_missing else 'zero' end as sim_missing,
+      case when sum_ok and mult_ok then tank_mult else 0.50 end as tank_mult,
+      case when sum_ok and mult_ok then heal_mult else 0.75 end as heal_mult,
+      case when sum_ok and mult_ok then myth_none_mult else 1.0 end as myth_none_mult,
+      case when sum_ok and mult_ok then myth_champ_mult else 0.95 end as myth_champ_mult,
+      case when sum_ok and mult_ok then myth_hero_mult else 0.75 end as myth_hero_mult,
+      case when sum_ok and mult_ok then hero_champ_mult else 0.90 end as hero_champ_mult,
+      case when tier_ok then tier_arr else array[1, 0, 3, 2, 4] end as tier_order
+    from (
+      select
+        c0.*,
+        (case when c0.perf_on then c0.perf_share else 0 end
+          + case when c0.att_on then c0.att_share else 0 end
+          + case when c0.sim_on then c0.sim_share else 0 end) = 100 as sum_ok,
+        coalesce(c0.tank_mult between 0 and 2 and c0.heal_mult between 0 and 2
+          and c0.myth_none_mult between 0 and 2 and c0.myth_champ_mult between 0 and 2
+          and c0.myth_hero_mult between 0 and 2 and c0.hero_champ_mult between 0 and 2, false) as mult_ok,
+        t.tier_arr,
+        coalesce(array_length(t.tier_arr, 1) = 5 and t.tier_arr @> array[0, 1, 2, 3, 4], false) as tier_ok
+      from cfg0 c0
+      left join lateral (
+        select array_agg(v::int order by o) as tier_arr
+        from jsonb_array_elements_text(c0.tier_json) with ordinality as e(v, o)
+        where v ~ '^[0-4]$'
+      ) t on true
+    ) x
+    union all
+    select true, 50, true, 50, false, 0, 'zero', 0.50, 0.75, 1.0, 0.95, 0.75, 0.90, array[1, 0, 3, 2, 4]
+    where not exists (select 1 from raw_cfg where c is not null)
+  ),
   -- The picks filed under the tier being generated, and only those (#936).
   -- A raider holds a separate pick for the same item in each tier since the
   -- unique key carried the season, so the strongest status across every row
   -- would let a BiS mark left in an earlier tier outvote this tier's pass.
-  with wishlist as (
+  wishlist as (
     select
       ip.player_id,
       (array_agg(ip.status order by
@@ -194,7 +262,10 @@ begin
       coalesce(e.slot_track_rank, 0) as slot_track_rank,
       w.status as wishlist_status,
       tm.is_tier_token,
-      ep.avg_existing_rank
+      ep.avg_existing_rank,
+      case when jsonb_typeof(p_sim_gains -> p.id::text) = 'number'
+        then least(greatest((p_sim_gains ->> p.id::text)::numeric, 0), 100)
+      end as sim_gain
     from candidates c
     join public.players p on p.id = c.player_id
     left join public.classes_specs cs on cs.id = p.class_spec_id
@@ -204,8 +275,12 @@ begin
     left join wishlist w on w.player_id = p.id
     left join existing_priority ep on ep.player_id = p.id
     cross join tier_meta tm
+    cross join cfg
     where not coalesce(r.has_myth, false)
       and not (p_track = 'Hero' and coalesce(r.has_hero, false))
+      -- "Leave out" for a raider with no up-to-date sim (#1566).
+      and not (cfg.sim_on and cfg.sim_missing = 'skip' and p_sim_gains is not null
+               and jsonb_typeof(p_sim_gains -> p.id::text) is distinct from 'number')
   ),
   scored as (
     select
@@ -213,18 +288,18 @@ begin
       name_realm,
       role,
       case
-        when role in ('Tank', 'Heal') then
-          case when attendance_score > 0 then attendance_score else null end
-        else
-          case
-            when performance_score > 0 or attendance_score > 0
-              then round((coalesce(performance_score, 0) * 0.5 + coalesce(attendance_score, 0) * 0.5))
-            else null
-          end
+        -- No score to go on: nothing to weigh (the same test as before).
+        when not (attendance_score > 0 or (role not in ('Tank', 'Heal') and performance_score > 0)) then null
+        when w_total = 0 then null
+        else round(
+          (w_perf * coalesce(performance_score, 0)
+           + w_att * coalesce(attendance_score, 0)
+           + w_sim * coalesce(sim_gain, case sim_missing when 'fifty' then 50 else 0 end)) / w_total
+        )
       end as raw_score,
       case role
-        when 'Tank' then 0.50
-        when 'Heal' then 0.75
+        when 'Tank' then tank_mult
+        when 'Heal' then heal_mult
         else 1.0
       end as role_mult,
       -- Sort tier only, no longer a score input: 0 = full status, 1 =
@@ -233,14 +308,9 @@ begin
       case when is_bench then 3 when is_trial then 1 else 0 end as status_tier,
       case
         when not is_tier_token then 0
-        else case coalesce(tier_pieces_equipped, 0)
-          when 1 then 1
-          when 0 then 2
-          when 3 then 3
-          when 2 then 4
-          -- 4 and 5 pieces tie (#1201): both have the 4-piece bonus.
-          else 5
-        end
+        -- The team's order of pieces worn; 4 and 5 pieces tie (#1201): both
+        -- have the 4-piece bonus.
+        else array_position(tier_order, least(coalesce(tier_pieces_equipped, 0), 4))
       end as tier_rank,
       avg_existing_rank,
       is_tier_token,
@@ -251,8 +321,20 @@ begin
       has_hero,
       has_champ,
       slot_track_rank,
-      wishlist_status
+      wishlist_status,
+      myth_none_mult,
+      myth_champ_mult,
+      myth_hero_mult,
+      hero_champ_mult
     from base
+    cross join cfg
+    cross join lateral (
+      select
+        case when cfg.perf_on and base.role not in ('Tank', 'Heal') then cfg.perf_share else 0 end as w_perf,
+        case when cfg.att_on then cfg.att_share else 0 end as w_att,
+        case when cfg.sim_on then cfg.sim_share else 0 end as w_sim
+    ) w
+    cross join lateral (select w.w_perf + w.w_att + w.w_sim as w_total) wt
   ),
   multiplied as (
     select
@@ -267,10 +349,10 @@ begin
       (role_mult
       -- Item-ownership multipliers stack on top, mythic and heroic branches
       -- are mutually exclusive since p_track is one or the other.
-      * case when p_track = 'Myth' and has_hero then 0.75 else 1.0 end
-      * case when p_track = 'Myth' and has_champ and not has_hero then 0.95 else 1.0 end
-      -- No version of the item is x 1.0, so it needs no term (#1200).
-      * case when p_track = 'Hero' and has_champ then 0.90 else 1.0 end
+      * case when p_track = 'Myth' and has_hero then myth_hero_mult else 1.0 end
+      * case when p_track = 'Myth' and has_champ and not has_hero then myth_champ_mult else 1.0 end
+      * case when p_track = 'Myth' and not has_champ and not has_hero then myth_none_mult else 1.0 end
+      * case when p_track = 'Hero' and has_champ then hero_champ_mult else 1.0 end
       -- Equipped-slot track steps: a weaker, independent signal from the
       -- same-item ones above -- "already itemized here," not "already owns
       -- this drop." Applies to both generated tracks alike; the question

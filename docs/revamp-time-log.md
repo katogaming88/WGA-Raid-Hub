@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  157 h 23 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  157 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **336 h 42 m** |             |
+| **All revamp work**                |  **337 h 2 m** |             |
 
 ### By area
 
@@ -32,7 +32,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
-| Roster, loot and the team's raids | Phase 2 | 36 h 5 m | ~42 h |
+| Roster, loot and the team's raids | Phase 2 | 36 h 25 m | ~42 h |
 | Addon and Sync for cutover | Phase 2 | 8 h 22 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
@@ -1276,6 +1276,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 6:41-6:56 PM | #2225: the wishlist's slots down the left on a component shared with Loot priority, Sims a bar on the right or one line that opens, one status line and one rules line; tests at each width, help picture, screenshots, stamp 3.395.2, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2225) | 15 m | build | 130,000 | Tokens estimated. PR #2226, merged 7:20 PM |
 | 8:38-10:09 PM | The raider and officer video tours recorded again for the redesigned pages (#1697, #2055): new lines with Kat's edits, spoken text on screen, voice fixes, sample data, Viserio, two officer retakes, YouTube text; #2227 filed, #2131 closed | Phase 2: Before the new site goes live / What going live changes (#2135) | 1 h 30 m | ~1 h 5 m build, ~25 m Kat | 1,900,000 | Recorder and videos kept outside the repo |
 | 11:17-11:30 PM | #2135: the Help page plays both video tours for anyone, nothing from YouTube before the click; test, screenshots, stamp 3.395.3, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2135) | 15 m | build | 35,000 | Tokens estimated. Review and merge not yet counted |
+| 11:20-11:40 AM | #1566: a team on the team plan changes the numbers behind Suggest order (score mix, sim gain, multipliers, tier-token order); migration, database tests, Loot settings card, Priority page passes sim gains; stamp, changelog, decision entry, this row | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1566) | 20 m | build | 400,000 | Tokens estimated. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

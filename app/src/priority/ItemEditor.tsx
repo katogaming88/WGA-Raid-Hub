@@ -29,6 +29,7 @@ import {
 } from './priority';
 import { ConflictFlags } from './RowFlags';
 import { useSaveOrder, useSuggestOrder } from './usePriority';
+import { simScores } from '../settings/priorityCalc';
 
 // An order being changed and not saved yet. It is kept per item and track
 // while the officer moves around the list, so nothing is lost by looking at
@@ -99,9 +100,21 @@ export function ItemEditor({
   const update = (patch: Partial<Draft>) =>
     onDraft({ order, locked: [...locked], scores, again: draft?.again ?? false, note: null, ...patch });
 
+  // Sim gain for the team's own numbers (#1566): the up-to-date gain of each
+  // raider who has one; the biggest counts 100.
+  const simGains = () =>
+    simScores(
+      new Map(
+        players.map((p) => {
+          const g = gainOf?.(p.id, item.itemId, track);
+          return [p.id, g && g.sim && !g.stale && g.pct !== null ? g.pct : null] as const;
+        })
+      )
+    );
+
   const runSuggest = () =>
     suggest.mutate(
-      { season, itemId: item.itemId, track },
+      { season, itemId: item.itemId, track, gains: simGains() },
       {
         onSuccess: (rows) => {
           // Nobody marked it BiS: with nothing unlocked to clear, say so and

@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.396.0] - 2026-12-19
+
+### Backend
+
+- A team on the team plan can change the numbers behind Suggest order: the score mix, what a raider with no sim scores, healer and tank weights, copies already owned, and the order tier tokens go in. `generate_priority_order()` takes the sim gains from the page; every other caller keeps today's numbers (#1566).
+
+### Project
+
+- New app: Settings > Loot shows those numbers. A team on the plan edits them, with Save only when the shares add to 100%; a team off the plan sees the defaults greyed out. Suggest order on the Priority page uses them (#1566).
+
 ## [3.395.3] - 2026-12-18
 
 ### Project
