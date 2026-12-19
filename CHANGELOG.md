@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.395.3] - 2026-12-18
+
+### Project
+
+- New app: Help plays the raider and officer video tours, for anyone, signed in or not. Nothing loads from YouTube until someone presses play (#2135).
+
 ## [3.395.2] - 2026-12-18
 
 ### Project

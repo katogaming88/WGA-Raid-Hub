@@ -135,6 +135,72 @@
 }
 
 /* Common questions, with Still stuck beside them. */
+/* The video tours: a picture with a play button, then the player in its place. */
+.help-tours {
+  margin-top: var(--space-6);
+}
+
+.help-tours-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 34rem));
+  gap: var(--space-5) 48px;
+  padding: var(--space-3) var(--space-3) 0;
+}
+
+.help-tours h3,
+.help-tours p {
+  margin: 0;
+}
+
+.help-tours h3 {
+  margin-top: var(--space-2);
+  font-size: var(--text-md);
+}
+
+.help-tour-frame {
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+}
+
+.help-tour-frame iframe,
+.help-tour-play,
+.help-tour-play img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border: 0;
+}
+
+.help-tour-play {
+  position: relative;
+  padding: 0;
+  background: none;
+  cursor: pointer;
+}
+
+.help-tour-play:focus-visible {
+  outline-offset: -3px;
+}
+
+/* Dimmed, so the button reads first. */
+.help-tour-play img {
+  filter: brightness(0.6);
+}
+
+.help-tour-play:hover img {
+  filter: brightness(0.75);
+}
+
+.help-tour-play .button {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+}
+
 .help-ask {
   display: grid;
   grid-template-columns: 1.6fr 1fr;
@@ -385,7 +451,8 @@
 }
 
 @media (max-width: 900px) {
-  .help-ask {
+  .help-ask,
+  .help-tours-list {
     grid-template-columns: 1fr;
   }
 

@@ -17,6 +17,7 @@ import {
   type Guide,
   type WeekJob
 } from './guide';
+import { VideoTours } from './VideoTours';
 import './help.css';
 
 // The Help page (#1526, redesigned by #1666): one page for everyone. The raid
@@ -98,6 +99,8 @@ export function HelpPage() {
           })}
         </div>
       </section>
+
+      <VideoTours />
 
       <div className="help-ask">
         <section aria-labelledby="help-questions">
