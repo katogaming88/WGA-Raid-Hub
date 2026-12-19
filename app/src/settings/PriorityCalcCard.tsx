@@ -79,14 +79,17 @@ function Form({
   return (
     <SettingsGroup
       title="How priority is worked out"
-      note={
-        plan ? (canEdit ? 'Team plan' : 'Only the team leader can change this.') : 'Changing these needs the Team plan'
-      }
+      note={plan ? (canEdit ? 'Team plan' : 'Only the team leader can change this.') : undefined}
     >
       <p className="text-muted set-note">
         What Suggest order uses. Only raiders who marked the item BiS are ranked. New numbers apply at the next Suggest
         order; orders already saved don&apos;t move.
       </p>
+      {!plan && (
+        <p className="loot-note">
+          Changing these numbers needs the Team plan. Until then, Suggest order uses the defaults shown here.
+        </p>
+      )}
       <SettingRow title="Score mix" hint={`Shares add up to ${shareTotal(calc)}%. They need to add up to 100%.`}>
         <div className="set-choices">
           {factors.map((f) => (

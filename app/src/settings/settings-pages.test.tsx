@@ -621,7 +621,7 @@ describe('Loot settings', () => {
     expect(await screen.findByRole('heading', { name: 'How priority is worked out' })).toBeInTheDocument();
     expect(screen.getByRole('spinbutton', { name: 'Mythic list, has the Champion copy' })).toHaveValue(0.95);
     expect(screen.getByRole('spinbutton', { name: 'Mythic list, has the Champion copy' })).toBeDisabled();
-    expect(screen.getByText('Changing these needs the Team plan')).toBeInTheDocument();
+    expect(screen.getByText(/Changing these numbers needs the Team plan/)).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: /Council with sims/ })).toBeDisabled();
   });
 
