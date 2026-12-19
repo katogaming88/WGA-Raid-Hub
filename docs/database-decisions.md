@@ -5146,7 +5146,7 @@ Shipped: `20261219112806_team_priority_numbers.sql`.
 
 - **No new table.** The numbers are `team_settings.config -> 'priorityCalc'`, written by the team leader through `set_team_setting()`, which already logs who and when. No new grants.
 - **`generate_priority_order()` gains `p_sim_gains`** (player id to gain 0-100), worked out by the Priority page from the sims it already holds, so the sim rules are not written twice. Only a call that passes it, for a team on the team plan, reads the saved numbers. The current site, the drift check, a team off the plan and a lapsed plan all get today's numbers, and saved numbers wait greyed for a plan that comes back.
-- **A bad save cannot break Suggest order.** Shares that do not add to 100, a multiplier outside 0 to 2, or a tier order that is not 0 to 4 once each reads as all defaults. The page enforces the same before Save.
+- **A bad save cannot break Suggest order.** A share outside 0 to 100, shares not adding to 100, or a multiplier outside 0 to 2 reads as the default numbers; a tier order that is not 0 to 4 once each reads as the default order (each on its own). The page enforces the same before Save.
 - **Defaults reproduce the old function** (50/50 performance and attendance, sim gain off). The slot-worn steps (0.92 / 0.96) stay fixed. The Effort factor waits for #1567.
 
 [Full discussion -> #1566](https://github.com/katogaming88/WGA-Raid-Hub/issues/1566).
