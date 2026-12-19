@@ -331,7 +331,6 @@ function allMenu(
           tabs: GENERAL_SETTINGS_TABS.map((t) => ({ label: t.label, to: `${o}/${t.to.replace(/^officer\//, '')}` }))
         },
         { label: 'Discord', to: `${o}/settings/discord` },
-        { label: 'Viserio', to: `${o}/settings/viserio` },
         {
           label: 'Loot',
           to: `${o}/settings/loot`,
@@ -341,6 +340,7 @@ function allMenu(
           ]
         },
         { label: 'Season', to: `${o}/settings/season` },
+        { label: 'Viserio', to: `${o}/settings/viserio` },
         { label: 'Audit log', to: `${o}/settings/audit-log` },
         { label: 'Danger zone', to: `${o}/settings/danger`, danger: true }
       ]
