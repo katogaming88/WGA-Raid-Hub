@@ -50,11 +50,11 @@ existing data is rewritten or removed. -->
 ## Checklist
 
 - [ ] `npm run stamp -- <x.y.z>` run. Every PR stamps the product; a PR that
-      changes none of the four shipped pieces (frontend,
-      `supabase/migrations/`, `supabase/functions/`, `bot/`) takes a patch
+      changes none of the three shipped pieces (frontend,
+      `supabase/migrations/`, `supabase/functions/`) takes a patch
 - [ ] CHANGELOG.md entry under this PR's version block, in the section for
       each piece it touches: `### Frontend`, `### Backend`, `### Functions`,
-      `### Bot`, or `### Project` when it touches none of them
+      or `### Project` when it touches none of them
 - [ ] `news.json` entry if raiders would want to hear about this
 - [ ] Any new migration was created with `npm run migration:new -- <slug>` and
       still sorts after everything applied on prod (CI checks both)

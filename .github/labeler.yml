@@ -107,11 +107,6 @@ database:
       - supabase/**
       - dbdoc/**
 
-bot:
-  - changed-files:
-    - any-glob-to-any-file:
-      - bot/**
-
 # ---------------------------------------------------------------------------
 # The kind axis. Two axes live in this file and they are decided differently:
 # a subsystem label is decided by the files a PR touches, a kind label by the

@@ -217,7 +217,7 @@ Retired by #938's fourth pull request (`20260921201717_retire_season_name.sql`, 
 - **Readers, functions.** `wcl-progression-sync` (the `raid_zones` stamp, `Unknown` when blank).
 - **Readers, site (before #938).** `resolveSeasonView()` and `resolveSeasonViewCode()` (`js/common.js`), behind every scope check and every Priority write. `seasonCodeForDisplay(DATA.seasonName)` directly in `fetchExportString()`, `qaExportString()`, `qaSubmitLoot()`, `submitLootImport()`, `buildLootHistoryTab()`, `executeCommitScores()`, `executeCommitPerformance()`, `_seedScoringFromSeasonPerf()`, `reportsCurrentSeasonCode()` and `_fetchTeamScoringIfNeeded()`. By name in `populateSeasonSelector()` (`js/officer.js`), `buildPublicStats()`, `buildRecentLoot()` and `bootRosterApp()` (`js/roster.js`, which sets `ACTIVE_SEASON`), `signupClassmatesPool()` (`js/signup.js`), `getSeasonDateRange()`, `buildLootImportForm()`, `buildSeasonTab()`, `loadAdminProperties()`, and `refreshBoeTeamOptions()` (`js/boe.js`, every team's, for the found form).
 - **Readers, app (before #938).** `useCurrentSeason()` (`app/src/profile/useProfile.ts`), which derived the code with `seasonCode()`; the wishlist editor and loot priority card scope by it. Since #938 it reads the `seasons` table and keeps the team's typed dates until #1269.
-- **Bot.** `bot/src/index.ts` declares `seasonName` on the payload it fetched from the retired Apps Script roster endpoint (#225); it does not read this key.
+- **Bot.** The retired `bot/` (#999) declared `seasonName` on the payload it fetched from the retired Apps Script roster endpoint (#225); it did not read this key.
 - **Meaning.** Cycle. **Next tier, nothing changed.** Each team types the number (Start New Season wrote it until #938's third pull request; Close Season does not); until then every stamp above carries the old name, and a team that never does keeps stamping it forever. The key retires in #938's fourth pull request.
 
 ### `seasonStart`, `seasonEnd`
@@ -283,7 +283,7 @@ Retired by #938's fourth pull request (`20260921201717_retire_season_name.sql`, 
 ### `discordSignupChannelId`, `signupSheetLeadHours`
 
 - **Writers.** `saveDiscordSignupSheetSettings()` (`js/tabs/tab-season.js`). Set on no team.
-- **Readers.** `runSignupSheetSweep()` (`bot/src/signupSheet.ts`) reads `signupSheetLeadHours` with a default; its comment records that the channel id read moved to `team_discord_config`. `buildSeasonTab()` displays both.
+- **Readers.** The signup sheet sweep (it was `runSignupSheetSweep()` in `bot/src/signupSheet.ts`, retired in #999; the sweeps moved to `pg_cron` in #960) read `signupSheetLeadHours` with a default; its comment records that the channel id read moved to `team_discord_config`. `buildSeasonTab()` displays both.
 - **Meaning.** Neither. **Next tier, nothing changed.** Nothing.
 
 ## 5. The next tier with nothing changed

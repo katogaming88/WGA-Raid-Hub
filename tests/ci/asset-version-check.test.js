@@ -57,7 +57,6 @@ describe('version manifest (#967)', () => {
     const pieceVersions = [
       manifest.pieces.frontend,
       manifest.pieces.db,
-      manifest.pieces.bot,
       ...Object.values(manifest.pieces.functions ?? {})
     ].filter(Boolean);
     // Every piece carries the version of the release that last touched it, so

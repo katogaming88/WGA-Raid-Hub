@@ -6,13 +6,15 @@
 // touched, reused by the needs-news-entry nudge in the same workflow (#525)
 // so it doesn't need its own diff classification.
 //
-// Four shipped pieces, one version line. A change to any of them requires
+// Three shipped pieces, one version line. A change to any of them requires
 // that piece's CHANGELOG section AND the bump (#965): the number names the
 // release, not the frontend. Before #966 only frontend paths drove VERSION,
-// so migrations, Edge Functions and the bot all moved without it.
+// so migrations and Edge Functions all moved without it. (The Discord bot's
+// own class went in #999, when bot/ was retired: its work is now Edge
+// Functions, which carry per-function versions.)
 //
-// Since #1019 a PR that ships to none of the four owes the bump and an entry
-// too, under a fifth ### Project heading. Before it, the skip-changelog label
+// Since #1019 a PR that ships to none of the three owes the bump and an entry
+// too, under a fourth ### Project heading. Before it, the skip-changelog label
 // exempted that whole class, so every test, CI, docs and news.json change
 // reached main with no version and no line, and the release history read as
 // though those days had no releases.
@@ -32,7 +34,7 @@ import { appendFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 // The shipped pieces, in the order their sections appear in CHANGELOG.md.
-// A path outside all four ships to no product piece: supabase/config.toml,
+// A path outside all three ships to no product piece: supabase/config.toml,
 // seed.sql and roles.sql change how a piece deploys or seeds rather than what
 // it does, and docs, tests and scripts/ci are not shipped at all. Those are
 // the project class below, which owes a version and an entry like everything
@@ -55,15 +57,14 @@ import { pathToFileURL } from 'node:url';
 export const SHIPPED_CLASSES = [
   { name: 'frontend', section: 'Frontend', pattern: /^js\/.+\.(js|html)$|^css\/.+\.css$|^[^/]+\.html$/ },
   { name: 'db', section: 'Backend', pattern: /^(supabase\/migrations|scripts\/import)\// },
-  { name: 'functions', section: 'Functions', pattern: /^supabase\/functions\/(?!\.)/ },
-  { name: 'bot', section: 'Bot', pattern: /^bot\// }
+  { name: 'functions', section: 'Functions', pattern: /^supabase\/functions\/(?!\.)/ }
 ];
 
-// The fifth section (#1019), and deliberately not a shipped class: `shipped`
-// still means "one of the four product pieces moved", which is what the
+// The fourth section (#1019), and deliberately not a shipped class: `shipped`
+// still means "one of the three product pieces moved", which is what the
 // manifest, the piece versions and the deploy checks are all built on.
 //
-// It needs no path rule of its own. A PR that ships to none of the four is
+// It needs no path rule of its own. A PR that ships to none of the three is
 // exactly the PR whose changes belong here, so "no shipped class changed" is
 // the condition, and the only thing the classifier has to learn is the
 // heading. Trying to name project paths by pattern was the first design and
@@ -335,11 +336,11 @@ export function classify(baseRef, cwd = process.cwd()) {
   }
 
   // Every shipped class that changed without gaining its own section. One
-  // comma-joined list rather than four booleans the workflow would have to
+  // comma-joined list rather than three booleans the workflow would have to
   // test separately, so the error message can name all of them at once.
   const missing = SHIPPED_CLASSES.filter((c) => changed[c.name] && !sections[outputKey(c.name)]).map((c) => c.name);
 
-  // A PR that ships to none of the four still names a release, and its line
+  // A PR that ships to none of the three still names a release, and its line
   // goes under ### Project (#1019). Only when nothing shipped: a feature PR
   // that also edits CONTRIBUTING owes its Frontend entry and nothing more,
   // and asking for both would make the second one noise nobody reads.
@@ -350,13 +351,11 @@ export function classify(baseRef, cwd = process.cwd()) {
     frontend: changed.frontend,
     backend: changed.db,
     functions: changed.functions,
-    bot: changed.bot,
     shipped: SHIPPED_CLASSES.some((c) => changed[c.name]),
     version_bump: versionBump,
     frontend_entry: sections.frontend,
     backend_entry: sections.backend,
     functions_entry: sections.functions,
-    bot_entry: sections.bot,
     project_entry: sections.project,
     // Whether this PR opened a version block. Once every PR bumps, a bump
     // with no heading is what an accidental stamp looks like, and it is the
