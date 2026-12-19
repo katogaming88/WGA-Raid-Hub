@@ -860,3 +860,29 @@
 .calc-mix-hint {
   margin-left: var(--space-4);
 }
+
+/* Tier order arrows (#1566): the size of the Priority page's move buttons. */
+.icon-button.calc-tier-move {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.icon-button.calc-tier-move svg {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-button.calc-tier-move:hover:not(:disabled) {
+  border-color: currentcolor;
+  background: color-mix(in srgb, currentcolor 18%, var(--panel));
+  color: var(--brand);
+}
+
+.icon-button.calc-tier-move:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

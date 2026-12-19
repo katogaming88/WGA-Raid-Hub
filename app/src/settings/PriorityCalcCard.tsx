@@ -164,7 +164,7 @@ function Form({
               </span>
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button calc-tier-move"
                 aria-label={`Move ${TIER_LABELS[pieces]!.label} up`}
                 disabled={!open || i === 0}
                 onClick={() => moveTier(i, -1)}
@@ -173,7 +173,7 @@ function Form({
               </button>
               <button
                 type="button"
-                className="icon-button"
+                className="icon-button calc-tier-move"
                 aria-label={`Move ${TIER_LABELS[pieces]!.label} down`}
                 disabled={!open || i === calc.tier.length - 1}
                 onClick={() => moveTier(i, 1)}
