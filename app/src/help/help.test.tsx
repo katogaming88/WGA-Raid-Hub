@@ -19,6 +19,7 @@ describe('the Help page', () => {
     for (const name of [
       'Bringing your guild here',
       'Your raid week',
+      'Video tours',
       'How Loot priority works',
       `All ${GUIDES.length} guides`,
       'Common questions'
@@ -29,6 +30,22 @@ describe('the Help page', () => {
     expect(link).toHaveAttribute('href', SUPPORT_DISCORD_URL);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', expect.stringContaining('noopener'));
+  });
+
+  it('plays each video tour in place, and asks nothing of YouTube before that (#2135)', async () => {
+    renderApp('/help');
+    const section = (await screen.findByRole('heading', { level: 2, name: 'Video tours' })).closest('section')!;
+    // Signed out here, so both tours show to anyone.
+    const officer = within(section).getByRole('button', { name: /^Play the officer tour/ });
+    expect(within(section).getByRole('button', { name: /^Play the raider tour/ })).toBeInTheDocument();
+    expect(section.querySelector('iframe')).toBeNull();
+    expect(section.innerHTML).not.toMatch(/youtu|ytimg/);
+
+    await userEvent.click(officer);
+    const player = within(section).getByTitle('Officer tour video');
+    expect(player).toHaveAttribute('src', 'https://www.youtube-nocookie.com/embed/9qGY6YoYH2o?autoplay=1&rel=0');
+    expect(player).toHaveFocus();
+    expect(section.querySelectorAll('iframe')).toHaveLength(1);
   });
 
   it('has a Raid Hub Sync section with the download and the install steps (#2116)', async () => {
