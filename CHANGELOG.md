@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.3] - 2026-12-19
+
+### Project
+
+- New app: in an officer's Settings menu, Viserio now sits after Season instead of after Discord.
+
 ## [3.396.2] - 2026-12-19
 
 ### Project
