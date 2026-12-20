@@ -23,6 +23,7 @@
 .help-week-head .help-heading {
   padding: 0;
   background: none;
+  box-shadow: none;
 }
 
 .help-week-head p {

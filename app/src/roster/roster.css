@@ -204,7 +204,8 @@
 .role-row th {
   height: 36px;
   padding: 0 10px;
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
   text-align: left;
   font-weight: 650;
 }

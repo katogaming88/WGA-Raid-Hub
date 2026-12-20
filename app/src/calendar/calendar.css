@@ -184,13 +184,16 @@ a.button {
 }
 
 .month-weekdays {
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  border-bottom: 2px solid var(--brand);
+  color: var(--brand);
 }
 
 .month-weekdays span {
   padding: 8px 10px;
-  font-size: var(--text-sm);
-  font-weight: 650;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 
 .month-day {
@@ -1636,12 +1639,14 @@ button.blg-wants:hover {
 .blg-group th,
 .blg-group td {
   padding: 7px 10px;
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  /* Opaque: the name cell is sticky, so scrolled cells must not show through. */
+  background: color-mix(in srgb, var(--brand) 12%, var(--panel));
   font-size: var(--text-sm);
   font-weight: 650;
 }
 
 .blg-group th {
+  box-shadow: var(--section-head-edge);
   position: sticky;
   left: 0;
   z-index: 1;
