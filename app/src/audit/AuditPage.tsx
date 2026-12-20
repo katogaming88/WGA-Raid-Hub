@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router';
 import { DataState } from '../components/DataState';
+import { TipArea } from '../components/Tooltip';
 import { useTeam } from '../data/address';
 import { localTimeZoneNote } from '../lib/dates';
 import { useCurrentSeason } from '../profile/useProfile';
@@ -229,93 +230,110 @@ function SummaryTable({
 }) {
   const groups = groupRaiders(raiders, group, mode);
   return (
-    // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex
-    <div className="audit-table-wrap" tabIndex={0} role="region" aria-label="Audit summary">
-      <table className="audit-table">
-        <thead>
-          <tr className="audit-sections">
-            <td colSpan={5} />
-            <th scope="colgroup" colSpan={5} className="sep">
-              Tier pieces
-            </th>
-            <th scope="colgroup" colSpan={2} className="sep">
-              Gear check
-            </th>
-            <th scope="colgroup" colSpan={3} className="sep">
-              Great Vault
-            </th>
-            <th scope="colgroup" colSpan={2} className="sep">
-              {which === 'this' ? 'This week' : 'Last week'}
-            </th>
-            <td className="sep" />
-          </tr>
-          <tr>
-            <th scope="col">Raider</th>
-            <th scope="col" title="Missing enchants, empty sockets, no epic gem and below the vault rule, added up">
-              Issues
-            </th>
-            <th scope="col" className="col-num">
-              Ilvl
-            </th>
-            <th scope="col" className="col-num">
-              M+ rating
-            </th>
-            <th scope="col" className="col-num">
-              Sparks
-            </th>
-            {TIER_SLOT_HEADINGS.map((t, i) => (
-              <th key={t.name} scope="col" className={`col-tier${i === 0 ? ' sep' : ''}`} title={t.name}>
-                <span aria-hidden="true">{t.letter}</span>
-                <span className="visually-hidden">{t.name}</span>
+    <TipArea>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
+      <div className="audit-table-wrap" tabIndex={0} role="region" aria-label="Audit summary">
+        <table className="audit-table">
+          <thead>
+            <tr className="audit-sections">
+              <td colSpan={5} />
+              <th scope="colgroup" colSpan={5} className="sep">
+                Tier pieces
               </th>
-            ))}
-            <th scope="col" className="sep">
-              Enchants
-            </th>
-            <th scope="col">Gems</th>
-            {VAULT_ROWS.map((r, i) => (
-              <th key={r.id} scope="col" className={i === 0 ? 'sep' : undefined}>
-                {r.name}
+              <th scope="colgroup" colSpan={2} className="sep">
+                Gear check
               </th>
-            ))}
-            <th scope="col" className="sep">
-              M+ runs
-            </th>
-            <th scope="col">Bosses</th>
-            <th scope="col" className="sep">
-              Updated
-            </th>
-          </tr>
-        </thead>
-        {groups.map((g) => (
-          <tbody key={g.label}>
-            {group !== 'none' && (
-              <tr className="audit-group">
-                <th scope="rowgroup">
-                  {g.label} <span className="text-dim">({g.raiders.length})</span>
-                  <span className={`audit-group-status ${g.needLook ? 'audit-bad' : 'audit-ok'}`}>
-                    {g.needLook ? `${g.needLook} need a look` : 'all ready'}
-                  </span>
+              <th scope="colgroup" colSpan={3} className="sep">
+                Great Vault
+              </th>
+              <th scope="colgroup" colSpan={2} className="sep">
+                {which === 'this' ? 'This week' : 'Last week'}
+              </th>
+              <td className="sep" />
+            </tr>
+            <tr>
+              <th scope="col">Raider</th>
+              <th
+                scope="col"
+                data-tip="Missing enchants, empty sockets, no epic gem and below the vault rule, added up"
+              >
+                Issues
+              </th>
+              <th scope="col" className="col-num">
+                Ilvl
+              </th>
+              <th scope="col" className="col-num">
+                M+ rating
+              </th>
+              <th scope="col" className="col-num">
+                Sparks
+              </th>
+              {TIER_SLOT_HEADINGS.map((t, i) => (
+                <th key={t.name} scope="col" className={`col-tier${i === 0 ? ' sep' : ''}`} data-tip={t.name}>
+                  <span aria-hidden="true">{t.letter}</span>
+                  <span className="visually-hidden">{t.name}</span>
                 </th>
-                <td />
-                <td className="col-num" title="Average item level">
-                  <span className="text-dim audit-avg-label">avg</span> {g.avg ?? '–'}
-                </td>
-                <td colSpan={2} />
-                <td colSpan={5} className="sep" />
-                <td colSpan={2} className="sep" />
-                <td colSpan={3} className="sep" />
-                <td colSpan={2} className="sep" />
-                <td className="sep" />
-              </tr>
-            )}
-            {g.raiders.map((r) => (
-              <RaiderRow key={r.id} r={r} mode={mode} now={now} onOpen={onOpen} />
-            ))}
-          </tbody>
-        ))}
-      </table>
-    </div>
+              ))}
+              <th scope="col" className="sep">
+                Enchants
+              </th>
+              <th scope="col">Gems</th>
+              {VAULT_ROWS.map((r, i) => (
+                <th
+                  key={r.id}
+                  scope="col"
+                  className={i === 0 ? 'sep' : undefined}
+                  data-tip={r.id === 'dungeon' ? r.name : undefined}
+                >
+                  {r.id === 'dungeon' ? (
+                    <>
+                      <span aria-hidden="true">M+</span>
+                      <span className="visually-hidden">{r.name}</span>
+                    </>
+                  ) : (
+                    r.name
+                  )}
+                </th>
+              ))}
+              <th scope="col" className="sep">
+                M+ runs
+              </th>
+              <th scope="col">Bosses</th>
+              <th scope="col" className="sep">
+                Updated
+              </th>
+            </tr>
+          </thead>
+          {groups.map((g) => (
+            <tbody key={g.label}>
+              {group !== 'none' && (
+                <tr className="audit-group">
+                  <th scope="rowgroup">
+                    {g.label} <span className="text-dim">({g.raiders.length})</span>
+                    <span className={`audit-group-status ${g.needLook ? 'audit-bad' : 'audit-ok'}`}>
+                      {g.needLook ? `${g.needLook} need a look` : 'all ready'}
+                    </span>
+                  </th>
+                  <td />
+                  <td className="col-num" data-tip="Average item level">
+                    <span className="text-dim audit-avg-label">avg</span> {g.avg ?? '–'}
+                  </td>
+                  <td colSpan={2} />
+                  <td colSpan={5} className="sep" />
+                  <td colSpan={2} className="sep" />
+                  <td colSpan={3} className="sep" />
+                  <td colSpan={2} className="sep" />
+                  <td className="sep" />
+                </tr>
+              )}
+              {g.raiders.map((r) => (
+                <RaiderRow key={r.id} r={r} mode={mode} now={now} onOpen={onOpen} />
+              ))}
+            </tbody>
+          ))}
+        </table>
+      </div>
+    </TipArea>
   );
 }
 

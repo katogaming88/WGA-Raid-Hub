@@ -98,9 +98,10 @@ button {
 .strip-title {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
-  font-size: var(--text-md);
-  font-weight: 650;
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 /* Every other row gets a faint shade so the eye can follow a line across a wide

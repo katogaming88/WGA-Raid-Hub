@@ -425,13 +425,14 @@
   justify-content: space-between;
   gap: 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
 }
 
 .set-group-head h2 {
   margin: 0;
-  font-size: var(--text-md);
-  font-weight: 650;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .set-group-head > span {

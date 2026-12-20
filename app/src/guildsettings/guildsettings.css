@@ -145,7 +145,8 @@
 
 .rank-grid-group {
   padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
   text-align: left;
   font-size: var(--text-md);
   font-weight: 650;

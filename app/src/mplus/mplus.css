@@ -17,7 +17,8 @@
 }
 .mplus-head {
   padding: 10px var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
 }
 .mplus-head h2 {
   margin: 0 0 var(--space-1);

@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.4] - 2026-12-20
+
+### Project
+
+- New app: section headers are no longer a flat grey bar. They are a blue tint that fades out to the right, with a blue edge, so sections still stand apart. Table column headings are now small blue capitals over a blue line, so they no longer blend into the rows. The small tables on the loot, lineup, Boss, pulls, rank, history and BoE pages keep their old headings for now. On the Audit page, each role's row is one compact line with the tint across it, the thin column lines no longer cut through it, and the tier letters, the Issues heading and the average show the app's own hover text. The Great Vault heading for dungeons now reads M+ so the three columns are an even width.
+
 ## [3.396.3] - 2026-12-19
 
 ### Project
