@@ -127,40 +127,44 @@
   position: sticky;
   top: 0;
   z-index: 2;
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
-  /* Bigger and brighter than the roster's: these headings are what you read
-     the whole table by, and they were easy to miss. */
-  color: var(--text);
-  font-size: var(--text-md);
-  font-weight: 700;
   vertical-align: bottom;
-  border-bottom: 2px solid var(--border-strong);
+  background: var(--panel);
+  border-bottom: 2px solid var(--brand);
+  color: var(--brand);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .audit-table .sep {
-  border-left: 2px solid var(--border-strong);
+  border-left: 1px solid var(--border);
 }
 /* Two stacked headings: the section names, then the columns. The section row
-   has a fixed height so the column row can stick right under it. */
+   has a fixed height so the column row can stick right under it. A line sits
+   under each group's name only, not the empty cells beside it. */
 .audit-table .audit-sections th,
 .audit-table .audit-sections td {
-  height: 30px;
+  height: 24px;
   padding-block: 0;
   font-size: var(--text-xs);
   letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--text-muted);
-  border-bottom: 1px solid var(--border);
+  border-bottom: 0;
   text-align: center;
+}
+.audit-table .audit-sections th[colspan] {
+  border-bottom: 1px solid var(--border-strong);
 }
 .audit-table .audit-sections th,
 .audit-table .audit-sections td {
   position: sticky;
   top: 0;
   z-index: 2;
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--panel);
 }
 .audit-table thead tr:nth-child(2) th {
-  top: 30px;
+  top: 24px;
 }
 .audit-table .col-num {
   text-align: right;
@@ -169,17 +173,36 @@
   text-align: center;
   padding-inline: var(--space-1);
 }
+/* The letter spacing sits after a single letter; pad the other side to centre it. */
+thead .col-tier {
+  padding-left: calc(var(--space-1) + 0.08em);
+}
 .audit-table .col-wrap {
   white-space: normal;
   min-width: 4.5rem;
 }
+/* A role's row is a section header: the same fading tint and blue edge as the
+   other section headers, across the whole row. */
+.audit-group {
+  background: var(--section-head-bg);
+}
 .audit-group th,
 .audit-group td {
-  background: var(--sidebar);
+  padding-block: var(--space-1);
+  background: none;
   font-weight: 600;
 }
+.audit-group th {
+  box-shadow: var(--section-head-edge);
+  font-size: var(--text-md);
+  font-weight: 700;
+}
+/* The tint runs across the row, so no column lines through it. */
+.audit-group .sep {
+  border-left-color: transparent;
+}
 .audit-group-status {
-  display: block;
+  margin-left: var(--space-2);
   font-size: var(--text-xs);
   font-weight: 400;
 }
@@ -282,6 +305,7 @@
 /* Lighter than a section's strip, so every class color reads on it. */
 .set-group-head.audit-opened-head {
   background: var(--panel);
+  box-shadow: none;
   border-bottom: 1px solid var(--border-strong);
 }
 .audit-opened-head p {

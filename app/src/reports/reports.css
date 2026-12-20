@@ -60,7 +60,8 @@
 .lineup-night > .section-title {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
   font-size: var(--text-md);
   font-weight: 650;
 }
@@ -202,13 +203,6 @@
   .roster-table.report-table tbody tr > * {
     padding-block: 6px;
   }
-}
-
-/* Under a shaded section title the column headings stay plain. */
-.report-section .roster-table.report-table thead th {
-  background: none;
-  border-bottom: 1px solid var(--border);
-  color: var(--text-muted);
 }
 
 .sort-button {

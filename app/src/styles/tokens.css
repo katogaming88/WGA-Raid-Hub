@@ -132,6 +132,11 @@
 }
 
 :root {
+  /* Section headers: a blue tint that fades out to the right, with a blue edge.
+     Table header rows keep their flat grey. */
+  --section-head-bg: linear-gradient(90deg, var(--brand-soft), transparent 85%);
+  --section-head-edge: inset 3px 0 0 var(--brand);
+
   --font: 'Onest Variable', 'Segoe UI', system-ui, sans-serif;
 
   /* No text under 12px (#1101 accessibility checklist). */

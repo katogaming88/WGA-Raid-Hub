@@ -14,7 +14,8 @@
 .help-week-head {
   margin: 0;
   padding: var(--space-2) var(--space-3);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
   font-size: var(--text-lg);
   font-weight: 650;
 }
@@ -22,6 +23,7 @@
 .help-week-head .help-heading {
   padding: 0;
   background: none;
+  box-shadow: none;
 }
 
 .help-week-head p {

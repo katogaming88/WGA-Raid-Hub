@@ -94,8 +94,8 @@
 .rec-panel h2 {
   margin: 0;
   padding: 10px var(--space-3);
-  border-top: 2px solid var(--brand);
-  background: color-mix(in srgb, var(--text) 11%, var(--panel));
+  background: var(--section-head-bg);
+  box-shadow: var(--section-head-edge);
   font-size: var(--text-lg);
   font-weight: 650;
 }
