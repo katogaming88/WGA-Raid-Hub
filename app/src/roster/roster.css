@@ -603,6 +603,25 @@ a.raider-name:hover {
   white-space: normal;
 }
 
+/* A member with several archived characters: a band that carries what they
+   share (date, reason, the mark), then one row per character. */
+.archived-person {
+  background: var(--section-head-bg);
+}
+
+.archived-person > * {
+  background: none;
+  font-weight: 650;
+}
+
+.archived-person > th {
+  box-shadow: var(--section-head-edge);
+}
+
+.archived-char > th {
+  padding-left: var(--space-5);
+}
+
 /* A member's other archived characters, under the one the row leads with (#2197). */
 .archived-other {
   display: block;
