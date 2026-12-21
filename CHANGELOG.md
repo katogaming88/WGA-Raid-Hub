@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.6] - 2026-12-21
+
+### Project
+
+- New app: the Unclaimed report no longer lists someone twice when an officer entered a Member and gave them a character nobody has claimed yet. They show once, under the Member's name, with the character's spec and class color, and the count at the top matches the rows.
+
 ## [3.396.5] - 2026-12-20
 
 ### Project

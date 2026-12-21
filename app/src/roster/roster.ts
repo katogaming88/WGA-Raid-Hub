@@ -191,7 +191,7 @@ function nameOfPlayer(names: NameRow[]): (p: PlayerRow) => { id: number; label: 
 
 // Unclaimed Members that carry a character: that character's row shows them,
 // so they get no row of their own (#1485).
-function carried(players: PlayerRow[]): Set<number> {
+export function carried(players: PlayerRow[]): Set<number> {
   return new Set(players.map((p) => p.name_id).filter((id): id is number => id != null));
 }
 

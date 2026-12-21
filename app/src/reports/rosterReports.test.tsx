@@ -47,6 +47,14 @@ describe('unclaimedRows', () => {
     ]);
   });
 
+  it('shows a Member carrying an unclaimed character once, under the Member name (#2256)', () => {
+    const carriedChar = { ...player(4, 'Katorri-Stormrage', 'Warlock', 'Demonology', 'Ranged', null), name_id: 5 };
+    const rows = unclaimedRows([carriedChar], [name(5, 'Kat', null)]);
+    expect(rows.map((r) => [r.name, r.detail, r.className, r.kind])).toEqual([
+      ['Kat', 'Demonology Warlock', 'Warlock', 'Member']
+    ]);
+  });
+
   it('is empty when everyone is claimed', () => {
     expect(unclaimedRows([PLAYERS[0]!], [])).toEqual([]);
   });
