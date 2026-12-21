@@ -770,7 +770,7 @@ describe('Roster page, Archived', () => {
     expect(client.rpcs).toContainEqual(['restore_player', { p_player_id: 2 }]);
   });
 
-  it('shows one row per member, newest archived first, and re-adds just the character picked (#2197)', async () => {
+  it('shows a member with several characters as a band and a row each, and re-adds just the character picked (#2197)', async () => {
     const base = handlers('officer');
     const both = {
       ...base,
@@ -786,7 +786,8 @@ describe('Roster page, Archived', () => {
             archived_at: '2026-09-20T23:30:00Z',
             player_officer_notes: { archived_reason: 'schedule_conflict', archived_reason_detail: null }
           }
-        ]
+        ],
+        names: [{ id: 50, label: 'Dodge the Monk', team_member_id: 7, role: null }]
       }),
       session: base.session,
       rpc: base.rpc
@@ -794,14 +795,23 @@ describe('Roster page, Archived', () => {
     const { client } = renderApp('/g/wga/t/phoenix/roster', both);
     await userEvent.click(await screen.findByRole('tab', { name: 'Archived (1)' }));
     const table = screen.getByRole('table', { name: 'Archived' });
-    const rows = within(table).getAllByRole('rowheader');
-    expect(rows).toHaveLength(1);
-    const row = rows[0]!.closest('tr')!;
-    expect(rows[0]!.querySelector('.raider-name')).toHaveTextContent('Dodgealt');
-    expect(row).toHaveTextContent('Dodgey');
-    expect(row).toHaveTextContent('Sep 20, 2026');
-    expect(row).toHaveTextContent('Schedule conflict');
-    await userEvent.click(within(row).getByRole('button', { name: 'Re-add Dodgey' }));
+    // A band for the member, named as the roster names them, then a row for each
+    // character with its own date and reason.
+    const band = within(table)
+      .getByRole('rowheader', { name: /2 characters/ })
+      .closest('tr')!;
+    expect(band).toHaveTextContent('Dodge the Monk');
+    const alt = within(table)
+      .getByRole('rowheader', { name: /Dodgealt/ })
+      .closest('tr')!;
+    expect(alt).toHaveTextContent('Sep 20, 2026');
+    expect(alt).toHaveTextContent('Schedule conflict');
+    const dodgey = within(table)
+      .getByRole('rowheader', { name: /Dodgey/ })
+      .closest('tr')!;
+    expect(dodgey).toHaveTextContent('Sep 1, 2026');
+    expect(dodgey).toHaveTextContent('Switching mains');
+    await userEvent.click(within(dodgey).getByRole('button', { name: 'Re-add Dodgey' }));
     expect(client.rpcs).toContainEqual(['restore_player', { p_player_id: 2 }]);
     expect(client.rpcs).not.toContainEqual(['restore_player', { p_player_id: 3 }]);
   });

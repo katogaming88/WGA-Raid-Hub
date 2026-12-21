@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.5] - 2026-12-20
+
+### Project
+
+- New app: the roster's Archived tab has tinted "Archived raiders" and "Across the guild" headings, like the other section headings, and the actions column has an Actions heading. Someone with several archived characters now shows as a band with their Member name and "N characters", then one row per character with its own archived date, reason and Re-add button, instead of one indented row sharing the newest date. The Member name leads, then the nickname, then the character.
+
 ## [3.396.4] - 2026-12-20
 
 ### Project

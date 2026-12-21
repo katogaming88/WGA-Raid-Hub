@@ -1,11 +1,11 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState, type ReactNode } from 'react';
 import { useAccess } from '../auth/access';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { awardDate } from '../lib/dates';
 import { classColor } from './roster';
 import { specIcon } from './specIcons';
-import { ARCHIVE_REASONS } from './useNames';
+import { ARCHIVE_REASONS, useNames } from './useNames';
 import {
   useClearOfficerRecord,
   useGuildWelcomeBack,
@@ -44,6 +44,8 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
   const { announce } = useStatus();
   // On the person, so a mark set on another team shows here too.
   const marks = useWelcomeBack(teamId, true);
+  // The Member name a person goes by on this team, shown ahead of any character.
+  const memberNames = useNames(teamId);
   const clearRecord = useClearOfficerRecord(teamId);
   const access = useAccess();
   const guildOfficer = !!(access.data?.guildOfficer || access.data?.siteAdmin);
@@ -63,6 +65,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
 
   return (
     <div className="roster-main">
+      <h3 className="strip-title">Archived raiders</h3>
       <p className="text-muted">
         Re-add puts a character back on the roster with the same spec and join date. Why they left stays on record.
       </p>
@@ -90,163 +93,212 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
               <th scope="col">Raider</th>
               <th scope="col">Archived</th>
               <th scope="col">Why</th>
-              <th scope="col">
-                <span className="visually-hidden">Re-add</span>
+              <th scope="col" className="col-num">
+                Actions
               </th>
             </tr>
           </thead>
           <tbody>
             {byMember(rows).map((chars) => {
               const row = chars[0]!;
-              const others = chars.slice(1);
-              const notes = row.player_officer_notes;
-              const { character, name } = names(row);
+              const multi = chars.length > 1;
+              const { character } = names(row);
+              const memberLabel =
+                row.team_member_id !== null
+                  ? memberNames.data?.find((n) => n.team_member_id === row.team_member_id)?.label
+                  : undefined;
+              const name = memberLabel || names(row).name;
               const cls = row.classes_specs?.class ?? '';
               const spec = row.classes_specs?.spec ?? '';
               const icon = specIcon(cls, spec);
-              const reason = reasonLabel(notes?.archived_reason ?? null);
               const mark = row.team_member_id !== null ? marks.data?.get(row.team_member_id) : undefined;
-              return (
-                <tr key={row.id}>
-                  <th scope="row" className="raider-cell">
-                    {icon && <img className="spec-icon" src={icon} alt="" width={20} height={20} loading="lazy" />}
-                    <span className="raider-name" style={{ color: classColor(cls) }}>
-                      {name}
+              const notWelcome = !!mark && !mark.welcome_back;
+              // Why each character left is its own (the reason is saved per character).
+              const reasonOf = (char: ArchivedRow) => {
+                const charNotes = char.player_officer_notes;
+                const charReason = reasonLabel(charNotes?.archived_reason ?? null);
+                return charReason || charNotes?.archived_reason_detail ? (
+                  <>
+                    {charReason && <span className="status-tag">{charReason}</span>}
+                    {charNotes?.archived_reason_detail && (
+                      <span className="archived-detail">{charNotes.archived_reason_detail}</span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-dim">No reason recorded</span>
+                );
+              };
+              // The member's mark, which is on the person and not on a character.
+              const memberMark = (
+                <>
+                  {mark && !mark.welcome_back && (
+                    <span className="not-welcome">
+                      <span className="status-tag not-welcome-tag">Not welcome back</span> {mark.why_not}
+                      {mark.marked_by && <span className="text-dim"> (marked by {mark.marked_by})</span>}
                     </span>
-                    {row.nickname && <span className="raider-character">{character}</span>}
-                    {(spec || cls) && (
-                      <span className="raider-spec">
-                        {spec} {cls}
-                      </span>
-                    )}
-                    {others.map((alt) => {
-                      const altCls = alt.classes_specs?.class ?? '';
-                      const altSpec = alt.classes_specs?.spec ?? '';
-                      const altIcon = specIcon(altCls, altSpec);
-                      return (
-                        <span key={alt.id} className="archived-other">
-                          {altIcon && (
-                            <img className="spec-icon" src={altIcon} alt="" width={16} height={16} loading="lazy" />
-                          )}
-                          <span className="raider-name" style={{ color: classColor(altCls) }}>
-                            {names(alt).character}
-                          </span>
-                          {(altSpec || altCls) && (
-                            <span className="raider-spec">
-                              {altSpec} {altCls}
-                            </span>
-                          )}
-                        </span>
-                      );
-                    })}
-                  </th>
-                  <td className="num">{awardDate(row.archived_at)}</td>
-                  <td className="archived-why">
-                    {reason || notes?.archived_reason_detail ? (
-                      <>
-                        {reason && <span className="status-tag">{reason}</span>}
-                        {notes?.archived_reason_detail && (
-                          <span className="archived-detail">{notes.archived_reason_detail}</span>
-                        )}
-                      </>
-                    ) : (
-                      <span className="text-dim">No reason recorded</span>
-                    )}
-                    {mark && !mark.welcome_back && (
-                      <span className="not-welcome">
-                        <span className="status-tag not-welcome-tag">Not welcome back</span> {mark.why_not}
-                        {mark.marked_by && <span className="text-dim"> (marked by {mark.marked_by})</span>}
-                      </span>
-                    )}
-                    {mark?.welcome_back && mark.watch_note && (
-                      <span className="archived-detail">Watch closely: {mark.watch_note}</span>
-                    )}
-                    {mark?.officer_record && (
-                      <span className="archived-detail">
-                        Was an officer when marked not welcome back, so making them an officer again warns first.
-                        {guildOfficer && (
-                          <>
-                            {' '}
-                            <button
-                              type="button"
-                              className="link-button"
-                              disabled={clearRecord.isPending}
-                              onClick={() =>
-                                clearRecord.mutate(
-                                  { teamMemberId: mark.team_member_id },
-                                  { onSuccess: () => announce('success', `${name}’s officer record is cleared.`) }
-                                )
-                              }
-                            >
-                              Clear<span className="visually-hidden"> {name}’s officer record</span>
-                            </button>
-                          </>
-                        )}
-                      </span>
-                    )}
-                  </td>
-                  <td className="status-cell">
-                    {/* One right-aligned column, whichever buttons the row has. */}
-                    <div className="archived-actions">
-                      {mark && !mark.welcome_back ? (
-                        // Only a guild Owner or Admin lifts a No (Kat, 2026-11-30).
-                        guildOfficer ? (
+                  )}
+                  {mark?.welcome_back && mark.watch_note && (
+                    <span className="archived-detail">Watch closely: {mark.watch_note}</span>
+                  )}
+                  {mark?.officer_record && (
+                    <span className="archived-detail">
+                      Was an officer when marked not welcome back, so making them an officer again warns first.
+                      {guildOfficer && (
+                        <>
+                          {' '}
                           <button
                             type="button"
-                            className="button"
-                            onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
+                            className="link-button"
+                            disabled={clearRecord.isPending}
+                            onClick={() =>
+                              clearRecord.mutate(
+                                { teamMemberId: mark.team_member_id },
+                                { onSuccess: () => announce('success', `${name}’s officer record is cleared.`) }
+                              )
+                            }
                           >
-                            Welcome back<span className="visually-hidden">: {name}</span>
+                            Clear<span className="visually-hidden"> {name}’s officer record</span>
                           </button>
-                        ) : (
-                          <span className="text-dim archived-locked">
-                            A guild Owner or Admin can welcome them back.
-                          </span>
-                        )
-                      ) : (
-                        <>
-                          {/* Per character, so officers choose which one comes back (#2197). */}
-                          {chars.map((char) => {
-                            const charName = others.length ? names(char).character : name;
-                            return (
-                              <button
-                                key={char.id}
-                                type="button"
-                                className="button"
-                                // Held until the marks load, so a No never shows Re-add.
-                                disabled={restore.isPending || marks.isPending}
-                                onClick={() =>
-                                  restore.mutate(
-                                    { playerId: char.id, name: charName },
-                                    { onSuccess: () => announce('success', `${charName} is back on the roster.`) }
-                                  )
-                                }
-                              >
-                                {others.length ? (
-                                  `Re-add ${charName}`
-                                ) : (
-                                  <>
-                                    Re-add to roster<span className="visually-hidden">: {name}</span>
-                                  </>
-                                )}
-                              </button>
-                            );
-                          })}
-                          {/* For anyone removed before the question existed (#1500). */}
-                          {row.team_member_id !== null && marks.isSuccess && (
-                            <button
-                              type="button"
-                              className="link-button"
-                              onClick={() => setMarking({ teamMemberId: row.team_member_id!, name })}
-                            >
-                              Mark not welcome back<span className="visually-hidden">: {name}</span>
-                            </button>
-                          )}
                         </>
                       )}
-                    </div>
-                  </td>
-                </tr>
+                    </span>
+                  )}
+                </>
+              );
+              // Someone marked No gets Welcome back, not Re-add. Only a guild Owner or Admin lifts a No (Kat, 2026-11-30).
+              const noActions =
+                mark && !mark.welcome_back ? (
+                  guildOfficer ? (
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => setWelcoming({ teamMemberId: mark.team_member_id, name })}
+                    >
+                      Welcome back<span className="visually-hidden">: {name}</span>
+                    </button>
+                  ) : (
+                    <span className="text-dim archived-locked">A guild Owner or Admin can welcome them back.</span>
+                  )
+                ) : null;
+              // For anyone removed before the question existed (#1500).
+              const markLink =
+                row.team_member_id !== null && marks.isSuccess ? (
+                  <button
+                    type="button"
+                    className="link-button"
+                    onClick={() => setMarking({ teamMemberId: row.team_member_id!, name })}
+                  >
+                    Mark not welcome back<span className="visually-hidden">: {name}</span>
+                  </button>
+                ) : null;
+              // Per character, so officers choose which one comes back (#2197).
+              const reAdd = (char: ArchivedRow, label: ReactNode, accessibleName?: string) => (
+                <button
+                  key={char.id}
+                  type="button"
+                  className="button"
+                  aria-label={accessibleName}
+                  // Held until the marks load, so a No never shows Re-add.
+                  disabled={restore.isPending || marks.isPending}
+                  onClick={() => {
+                    const charName = multi ? names(char).character : name;
+                    restore.mutate(
+                      { playerId: char.id, name: charName },
+                      { onSuccess: () => announce('success', `${charName} is back on the roster.`) }
+                    );
+                  }}
+                >
+                  {label}
+                </button>
+              );
+
+              if (!multi) {
+                return (
+                  <tr key={row.id}>
+                    <th scope="row" className="raider-cell">
+                      {icon && <img className="spec-icon" src={icon} alt="" width={20} height={20} loading="lazy" />}
+                      <span className="raider-name" style={{ color: classColor(cls) }}>
+                        {name}
+                      </span>
+                      {name !== character && <span className="raider-character">{character}</span>}
+                      {(spec || cls) && (
+                        <span className="raider-spec">
+                          {spec} {cls}
+                        </span>
+                      )}
+                    </th>
+                    <td className="num">{awardDate(row.archived_at)}</td>
+                    <td className="archived-why">
+                      {reasonOf(row)}
+                      {memberMark}
+                    </td>
+                    <td className="status-cell">
+                      {/* One right-aligned column, whichever buttons the row has. */}
+                      <div className="archived-actions">
+                        {notWelcome ? (
+                          noActions
+                        ) : (
+                          <>
+                            {reAdd(
+                              row,
+                              <>
+                                Re-add to roster<span className="visually-hidden">: {name}</span>
+                              </>
+                            )}
+                            {markLink}
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
+
+              // Several characters: the person's band carries what they share, each
+              // character has its own row and its own Re-add.
+              return (
+                <Fragment key={row.id}>
+                  <tr className="archived-person">
+                    <th scope="rowgroup">
+                      {name} <span className="role-count">{chars.length} characters</span>
+                    </th>
+                    <td />
+                    <td className="archived-why">{memberMark}</td>
+                    <td className="status-cell">
+                      <div className="archived-actions">{notWelcome ? noActions : markLink}</div>
+                    </td>
+                  </tr>
+                  {chars.map((char) => {
+                    const charCls = char.classes_specs?.class ?? '';
+                    const charSpec = char.classes_specs?.spec ?? '';
+                    const charIcon = specIcon(charCls, charSpec);
+                    const charName = names(char).character;
+                    return (
+                      <tr key={char.id} className="archived-char">
+                        <th scope="row" className="raider-cell">
+                          {charIcon && (
+                            <img className="spec-icon" src={charIcon} alt="" width={20} height={20} loading="lazy" />
+                          )}
+                          <span className="raider-name" style={{ color: classColor(charCls) }}>
+                            {charName}
+                          </span>
+                          {(charSpec || charCls) && (
+                            <span className="raider-spec">
+                              {charSpec} {charCls}
+                            </span>
+                          )}
+                        </th>
+                        <td className="num">{awardDate(char.archived_at)}</td>
+                        <td className="archived-why">{reasonOf(char)}</td>
+                        <td className="status-cell">
+                          <div className="archived-actions">
+                            {notWelcome ? null : reAdd(char, 'Re-add', `Re-add ${charName}`)}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </Fragment>
               );
             })}
           </tbody>
@@ -443,7 +495,9 @@ function GuildNotWelcomeList({ teamId }: { teamId: number }) {
   if (!list.isSuccess || list.data.length === 0) return null;
   return (
     <section className="guild-not-welcome" aria-labelledby={headingId}>
-      <h3 id={headingId}>Across the guild</h3>
+      <h3 id={headingId} className="strip-title">
+        Across the guild
+      </h3>
       <p className="text-muted">
         Everyone marked not welcome back on any team. Welcome back is on the Archived tab of a team they were on.
       </p>
