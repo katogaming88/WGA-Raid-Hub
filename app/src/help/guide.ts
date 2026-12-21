@@ -538,7 +538,7 @@ export const QUESTIONS: { q: string; a: string }[] = [
   },
   {
     q: 'Why am I not first for an item I marked BiS?',
-    a: 'On a team using Loot priority, your place comes from attendance, performance (damage dealers only) and the tier pieces you still need (only for actual tier pieces). Someone above you is ahead on one of those. Officers can also give a drop out of order, for example to spread loot around.'
+    a: 'On a team using Loot priority, your place comes from attendance, performance (damage dealers only) and the tier pieces you still need (only for actual tier pieces). Someone above you is ahead on one of those. Some teams rank tanks, healers and damage dealers each against their own role, then share the spots by how many of each want the item. Officers can also give a drop out of order, for example to spread loot around.'
   },
   {
     q: 'I got an item last night. Why is it still on my list?',

@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.7] - 2026-12-21
+
+### Project
+
+- New app: a team on the team plan can rank tanks, healers and damage dealers each against their own role in Suggest order. Settings > Loot > How priority is worked out has a "Tanks and healers" switch; with it on, the role lines share an item's spots by headcount among the raiders who marked it BiS (3 tanks and healers out of 10 get about 3 of every 10 spots, spread out) instead of sitting behind every damage dealer. Bench and trial raiders, and the tier-token order, still come first as before. The raider FAQ says so. First part of #2231.
+
 ## [3.396.6] - 2026-12-21
 
 ### Project

@@ -19,6 +19,8 @@ import {
   flaggedItemIds,
   firstCounts,
   itemFor,
+  mergeRoleLines,
+  roleLineBlock,
   outOf100,
   owned,
   receivedAs,
@@ -441,6 +443,50 @@ describe('gear reads', () => {
 });
 
 describe('editing an order', () => {
+  // #2231: 14 DPS, 4 healers, 2 tanks, Suggest order's order by role.
+  it('merges role lines by headcount, about 3 tanks or healers in every 10 spots', () => {
+    const rows = [
+      ...Array.from({ length: 14 }, (_, i) => ({ player_id: 100 + i, role: 'DPS' })),
+      ...Array.from({ length: 4 }, (_, i) => ({ player_id: 200 + i, role: 'Heal' })),
+      ...Array.from({ length: 2 }, (_, i) => ({ player_id: 300 + i, role: 'Tank' }))
+    ];
+    const order = mergeRoleLines(rows, () => 'full');
+    const roleAt = (id: number) => (id >= 300 ? 'T' : id >= 200 ? 'H' : 'D');
+    expect(order.map(roleAt).join('')).toBe('DDHDDTDHDDDDHDDTDHDD');
+    // Each line keeps its own order.
+    for (const base of [100, 200, 300]) {
+      const line = order.filter((id) => id >= base && id < base + 100);
+      expect(line).toEqual([...line].sort((a, b) => a - b));
+    }
+  });
+
+  it('merges inside each run of bench, trial and tier pieces worn, never across', () => {
+    const p = (id: number, extra: Partial<PlayerRow>): PlayerRow => ({
+      id,
+      name_realm: `P${id}-Realm`,
+      nickname: null,
+      is_trial: false,
+      is_bench: false,
+      tier_pieces_equipped: 0,
+      classes_specs: null,
+      ...extra
+    });
+    const players = [p(1, {}), p(2, {}), p(3, { is_bench: true }), p(4, { is_bench: true })];
+    // Full-status DPS first, bench healer last: the healer stays behind them.
+    const rows = [
+      { player_id: 1, role: 'DPS' },
+      { player_id: 2, role: 'DPS' },
+      { player_id: 3, role: 'DPS' },
+      { player_id: 4, role: 'Heal' }
+    ];
+    expect(mergeRoleLines(rows, roleLineBlock(players, false))).toEqual([1, 2, 3, 4]);
+    expect(mergeRoleLines(rows, () => 'full')).toEqual([1, 2, 4, 3]);
+    // On a tier token, 4 and 5 pieces are one run.
+    const block = roleLineBlock([p(5, { tier_pieces_equipped: 4 }), p(6, { tier_pieces_equipped: 5 })], true);
+    expect(block(5)).toBe(block(6));
+    expect(roleLineBlock(players, true)(1)).not.toBe(roleLineBlock(players, true)(3));
+  });
+
   it('lists the items with no order on a track, and opens one that has none', () => {
     const list = unmanagedItems(DATA, CATALOG, ZONES, 'MID2');
     expect(list.map((u) => [u.item.itemId, u.missing])).toEqual([
@@ -863,6 +909,36 @@ describe('Loot priority page', () => {
     ]);
     await userEvent.click(screen.getByRole('button', { name: 'Undo changes' }));
     expect(within(order()).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  // #2231: Suggest order gives DPS, DPS, healer; with role lines the healer's
+  // headcount share (1 of 3) puts them in the middle.
+  it('merges tanks and healers in by headcount when the team plan has role lines on', async () => {
+    const suggested = [SUGGESTED[0]!, SUGGESTED[1]!, { ...SUGGESTED[1]!, player_id: 11, role: 'Heal' }];
+    const run = async (plan: boolean) => {
+      const base = handlers(TABLES);
+      renderApp(`${PAGE}?item=1`, {
+        ...base,
+        rpc: (name, args) => (name === 'generate_priority_order' ? { data: suggested } : base.rpc!(name, args)),
+        from: (read) =>
+          read.table === 'teams' && read.columns?.includes('team_plan')
+            ? { data: { team_plan: plan } }
+            : read.table === 'team_settings' && read.columns?.includes('priorityCalc')
+              ? { data: { calc: { roleLines: true } } }
+              : base.from!(read)
+      });
+      await userEvent.click(await screen.findByRole('button', { name: 'Suggest order' }));
+      await screen.findByText(/Suggested order loaded/, { selector: '.priority-editor-note' });
+      const rows = within(screen.getByRole('list', { name: 'Silken Voodoo Drape, Heroic order' })).getAllByRole(
+        'listitem'
+      );
+      const names = rows.map((r) => ['Amazon', 'Katorrí', 'Bbldrizzy'].find((n) => r.textContent?.includes(n)));
+      cleanup();
+      return names;
+    };
+    expect(await run(true)).toEqual(['Amazon', 'Bbldrizzy', 'Katorrí']);
+    // Off the plan, the saved switch does nothing.
+    expect(await run(false)).toEqual(['Amazon', 'Katorrí', 'Bbldrizzy']);
   });
 
   it('takes the unlocked raiders off when nobody marked the item BiS (#1553)', async () => {

@@ -595,7 +595,12 @@ export function poolFor(
     .sort((a, b) => byGain(a, b) || a.name_realm.localeCompare(b.name_realm));
 }
 
-export type Suggested = { player_id: number; weighted_total: number | null; status_label: string | null };
+export type Suggested = {
+  player_id: number;
+  role: string | null;
+  weighted_total: number | null;
+  status_label: string | null;
+};
 
 export type Suggestion = { order: number[]; promoted: { id: number; count: number } | null; keptLocked: number };
 
@@ -636,6 +641,50 @@ export function applySuggestion(
   order = order.filter((id) => !locked.has(id));
   for (const { id, idx } of keep) order.splice(Math.min(idx, order.length), 0, id);
   return { order, promoted, keptLocked: keep.length };
+}
+
+// Role lines (#2231, Kat 2026-12-19): tanks, healers and DPS each keep the
+// order Suggest order gave them, and the lines merge by headcount, so a role
+// with k of the n raiders gets about k of every n spots, spread evenly: its
+// i-th raider sits at (i + 0.5) * n / k. Ties keep Suggest order's order.
+// Suggest order sorts bench and trial raiders, and on a tier token the pieces
+// worn, ahead of the score, so the merge runs inside each run of raiders with
+// the same `blockOf` and never lifts a bench healer above full-status DPS.
+export function mergeRoleLines(
+  rows: readonly { player_id: number; role: string | null }[],
+  blockOf: (playerId: number) => string
+): number[] {
+  const out: number[] = [];
+  for (let start = 0; start < rows.length;) {
+    const key = blockOf(rows[start]!.player_id);
+    let end = start;
+    while (end < rows.length && blockOf(rows[end]!.player_id) === key) end++;
+    const block = rows.slice(start, end);
+    const size = new Map<PerfRole, number>();
+    for (const r of block) size.set(perfRole(r.role), (size.get(perfRole(r.role)) ?? 0) + 1);
+    const seen = new Map<PerfRole, number>();
+    const placed = block.map((r, at) => {
+      const role = perfRole(r.role);
+      const i = seen.get(role) ?? 0;
+      seen.set(role, i + 1);
+      return { id: r.player_id, at, spot: ((i + 0.5) * block.length) / size.get(role)! };
+    });
+    placed.sort((a, b) => a.spot - b.spot || a.at - b.at);
+    out.push(...placed.map((p) => p.id));
+    start = end;
+  }
+  return out;
+}
+
+// The run a raider belongs to for mergeRoleLines(): bench, trial or full
+// status, and on a tier token the pieces worn (4 and 5 count the same).
+export function roleLineBlock(players: readonly PlayerRow[], tierToken: boolean) {
+  const byId = new Map(players.map((p) => [p.id, p]));
+  return (playerId: number) => {
+    const p = byId.get(playerId);
+    const status = p?.is_bench ? 'bench' : p?.is_trial ? 'trial' : 'full';
+    return tierToken ? `${status}|${Math.min(p?.tier_pieces_equipped ?? 0, 4)}` : status;
+  };
 }
 
 // How many #1 spots each raider holds on other items on this track.

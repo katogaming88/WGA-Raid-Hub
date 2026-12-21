@@ -18,6 +18,8 @@ export type PriorityCalc = {
   heroChamp: number;
   // Pieces worn, first pick first; 4 stands for "4 or 5".
   tier: number[];
+  // Role lines (#2231): each role ranked against its own, merged by headcount.
+  roleLines: boolean;
 };
 
 export const DEFAULT_CALC: PriorityCalc = {
@@ -31,7 +33,8 @@ export const DEFAULT_CALC: PriorityCalc = {
   mythicChamp: 0.95,
   mythicHero: 0.75,
   heroChamp: 0.9,
-  tier: [1, 0, 3, 2, 4]
+  tier: [1, 0, 3, 2, 4],
+  roleLines: false
 };
 
 export const TIER_LABELS: Record<number, { label: string; hint?: string }> = {
@@ -63,7 +66,8 @@ export function asCalc(raw: unknown): PriorityCalc {
     mythicChamp: num(raw.mythicChamp, d.mythicChamp),
     mythicHero: num(raw.mythicHero, d.mythicHero),
     heroChamp: num(raw.heroChamp, d.heroChamp),
-    tier: [0, 1, 2, 3, 4].every((n) => tier.includes(n)) && tier.length === 5 ? tier : d.tier
+    tier: [0, 1, 2, 3, 4].every((n) => tier.includes(n)) && tier.length === 5 ? tier : d.tier,
+    roleLines: raw.roleLines === true
   };
 }
 

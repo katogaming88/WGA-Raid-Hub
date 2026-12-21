@@ -12,17 +12,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 
 | Phase                              |   Time so far |        Goal |
 | ---------------------------------- | ------------: | ----------: |
-| Planning and design                |     17 h 10 m |             |
+| Planning and design                |     17 h 55 m |             |
 | Revamp 1: decisions and foundation |      6 h 55 m |             |
 | Revamp 2: public pages             |     38 h 15 m |             |
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  158 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |   8 h 3 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **337 h 52 m** |             |
+| **All revamp work**                |  **340 h 32 m** |             |
 
 ### By area
 
@@ -45,7 +45,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
-| The look across the site | Phase 3 | 13 m | ~5 h |
+| The look across the site | Phase 3 | 1 h 48 m | ~5 h |
+| Wishlist and priority rules | Phase 3 | 20 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1280,11 +1281,21 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:40-12:55 PM | #2164: the new app's content security policy enforced after the report-only week (Sentry feed read in the browser, header checked on the preview, walk-through); header renamed, docs, stamp 3.396.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2164) | 15 m | ~10 m build, ~5 m Kat | 120,000 | Tokens estimated. Review and merge not yet counted |
 
 
+### 2026-12-20
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 9:17-9:51 AM | New look (PR #2243): section-header and table-heading mockups, Kat picked the fading blue section header and blue-capital headings; the Audit page's role rows and tier headings with our tooltips; local database back on the production backup; PR opened | Phase 3: After the new site goes live / The look across the site (PR #2243) | 35 m | ~20 m build, ~15 m Kat picking | 572,400 | Start is the session transcript's first message |
+| 5:51-6:14 PM | PR #2243: the "Not in this PR" items, the brighter background traced to the Dark Reader extension, BoE checked on the Sandbox on the production backup, Kat's merge | Phase 3: After the new site goes live / The look across the site (PR #2243) | 25 m | ~10 m build, ~15 m Kat | 392,000 | |
+| 10:21-10:55 PM | PR #2249: the Archived tab gets the new headings, an Actions column and a band per person with several characters; a Member name is also the nickname (decision); #2248 filed; Kat's merge | Phase 3: After the new site goes live / The look across the site (PR #2249) | 35 m | ~25 m build, ~10 m Kat | 960,000 | Includes filing #2250 and #2251 |
+| 10:55-11:42 PM | Issue triage: #2250 mockup, #1517 and milestone 43 closed, milestone 44 reviewed, every open issue put on #1487 (28 rows), #2252 to #2254 filed, handoff | Planning and design | 45 m | ~30 m build, ~15 m Kat | 963,800 | |
+
 ### 2026-12-21
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 5:05-5:40 PM | Kat's list looked into (tier counts, long-wait flag, Unclaimed, Performance trends, season start and close): #2255-#2259 filed and on #1487; #2256: the Unclaimed report shows a Member carrying an unclaimed character once, under the Member's name; test, stamp 3.396.6, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2256) | 35 m | ~25 m build, ~10 m Kat deciding | 250,000 | Tokens estimated; includes ~25 m on the list. Review and merge not yet counted |
+| 5:55-6:15 PM | #2231 part 1: role lines in Suggest order: each role ranked on its own, merged by headcount inside each bench/trial/tier-pieces run; team-plan switch on Settings > Loot; FAQ line; tests, stamp 3.396.7, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 20 m | 20 m build | 175,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
