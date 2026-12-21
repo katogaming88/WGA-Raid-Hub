@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  157 h 58 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  158 h 33 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **337 h 17 m** |             |
+| **All revamp work**                |  **337 h 52 m** |             |
 
 ### By area
 
@@ -39,7 +39,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 28 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
-| Roster fixes from Kat | Phase 2 | 3 h 15 m | ~4 h 10 m |
+| Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
 | Going live | Phase 2 | 55 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
@@ -1278,6 +1278,13 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:17-11:30 PM | #2135: the Help page plays both video tours for anyone, nothing from YouTube before the click; test, screenshots, stamp 3.395.3, changelog, this row | Phase 2: Before the new site goes live / What going live changes (#2135) | 15 m | build | 35,000 | Tokens estimated. Review and merge not yet counted |
 | 11:20-11:40 AM | #1566: a team on the team plan changes the numbers behind Suggest order (score mix, sim gain, multipliers, tier-token order); migration, database tests, Loot settings card, Priority page passes sim gains; stamp, changelog, decision entry, this row | Phase 2: Before the new site goes live / Roster, loot and the team's raids (#1566) | 20 m | build | 400,000 | Tokens estimated. Review and merge not yet counted |
 | 12:40-12:55 PM | #2164: the new app's content security policy enforced after the report-only week (Sentry feed read in the browser, header checked on the preview, walk-through); header renamed, docs, stamp 3.396.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2164) | 15 m | ~10 m build, ~5 m Kat | 120,000 | Tokens estimated. Review and merge not yet counted |
+
+
+### 2026-12-21
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 5:05-5:40 PM | Kat's list looked into (tier counts, long-wait flag, Unclaimed, Performance trends, season start and close): #2255-#2259 filed and on #1487; #2256: the Unclaimed report shows a Member carrying an unclaimed character once, under the Member's name; test, stamp 3.396.6, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2256) | 35 m | ~25 m build, ~10 m Kat deciding | 250,000 | Tokens estimated; includes ~25 m on the list. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

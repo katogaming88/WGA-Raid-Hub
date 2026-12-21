@@ -6,7 +6,7 @@ import { bothQueries } from '../data/query';
 import type { CatalogItem, ZoneRow } from '../profile/lootPriority';
 import { useCatalog, useCurrentSeason, useRaidZones } from '../profile/useProfile';
 import { wishlistProgress, type WishlistProgress } from '../profile/wishlist';
-import { classColor, toRoster, type PlayerRow, type Raider, type Role } from '../roster/roster';
+import { carried, classColor, toRoster, type PlayerRow, type Raider, type Role } from '../roster/roster';
 import type { NameRow } from '../roster/names';
 import { useNames } from '../roster/useNames';
 import { useRosterPlayers } from '../roster/useRoster';
@@ -20,20 +20,27 @@ import { useTeamWishlists, type TeamWishlistRow } from './useReports';
 type UnclaimedRow = { key: string; name: string; detail: string; className: string | null; kind: string };
 
 // A roster character with no Member behind it, or a Member an officer typed in
-// that nobody has claimed (#1355): both are a spot an officer has to chase.
+// that nobody has claimed (#1355): both are a spot an officer has to chase. A
+// Member carrying an unclaimed character is one spot, so it shows once, on the
+// character's row under the Member's name, as the Roster shows it (#2256).
 export function unclaimedRows(players: PlayerRow[], names: NameRow[]): UnclaimedRow[] {
+  const labels = new Map(names.map((n) => [n.id, n.label]));
   const characters: UnclaimedRow[] = players
     .filter((p) => p.team_member_id == null && p.name_realm.trim())
-    .map((p) => ({
-      key: `player-${p.id}`,
-      name: p.nickname?.trim() || p.name_realm.split('-')[0]!.trim(),
-      detail: p.classes_specs ? `${p.classes_specs.spec} ${p.classes_specs.class}` : 'No spec yet',
-      className: p.classes_specs?.class ?? null,
-      kind: 'Character'
-    }));
+    .map((p) => {
+      const member = p.name_id != null ? labels.get(p.name_id) : undefined;
+      return {
+        key: `player-${p.id}`,
+        name: member ?? (p.nickname?.trim() || p.name_realm.split('-')[0]!.trim()),
+        detail: p.classes_specs ? `${p.classes_specs.spec} ${p.classes_specs.class}` : 'No spec yet',
+        className: p.classes_specs?.class ?? null,
+        kind: member ? 'Member' : 'Character'
+      };
+    });
   // Bare Names with or without a role guess: neither has a claimer.
+  const withCharacter = carried(players);
   const members: UnclaimedRow[] = names
-    .filter((n) => n.team_member_id === null)
+    .filter((n) => n.team_member_id === null && !withCharacter.has(n.id))
     .map((n) => ({
       key: `name-${n.id}`,
       name: n.label,
