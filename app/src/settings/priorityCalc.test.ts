@@ -5,6 +5,8 @@ describe('priority numbers', () => {
   it('reads nothing saved, or anything odd, as the defaults', () => {
     expect(asCalc(null)).toEqual(DEFAULT_CALC);
     expect(asCalc({ tier: [1, 1, 1, 1, 1], heal: 'x' })).toEqual(DEFAULT_CALC);
+    expect(asCalc({ roleLines: 'yes' }).roleLines).toBe(false);
+    expect(asCalc({ roleLines: true }).roleLines).toBe(true);
   });
 
   it('only lets shares that add to 100 save', () => {

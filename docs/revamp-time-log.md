@@ -19,7 +19,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  158 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   6 h 8 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |   6 h 28 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
 | **All revamp work**                |  **337 h 52 m** |             |
@@ -1285,6 +1285,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 5:05-5:40 PM | Kat's list looked into (tier counts, long-wait flag, Unclaimed, Performance trends, season start and close): #2255-#2259 filed and on #1487; #2256: the Unclaimed report shows a Member carrying an unclaimed character once, under the Member's name; test, stamp 3.396.6, changelog, this row | Phase 2: Before the new site goes live / Roster fixes from Kat (#2256) | 35 m | ~25 m build, ~10 m Kat deciding | 250,000 | Tokens estimated; includes ~25 m on the list. Review and merge not yet counted |
+| 5:55-6:15 PM | #2231 part 1: role lines in Suggest order: each role ranked on its own, merged by headcount inside each bench/trial/tier-pieces run; team-plan switch on Settings > Loot; FAQ line; tests, stamp 3.396.7, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 20 m | 20 m build | 175,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -141,8 +141,30 @@ function Form({
           </div>
         </SettingRow>
       )}
+      <SettingRow
+        title="Tanks and healers"
+        hint="Each role is ranked against its own role. The lines then share the spots by headcount: if 3 of 10 raiders who marked an item BiS are tanks or healers, they get about 3 of every 10 spots, spread out."
+      >
+        <label className="set-choice">
+          <input
+            type="checkbox"
+            checked={calc.roleLines}
+            disabled={!open}
+            onChange={(e) => setCalc({ ...calc, roleLines: e.target.checked })}
+          />
+          <span>Rank each role on its own, then share spots by headcount</span>
+        </label>
+      </SettingRow>
       {MULTS.map(({ key, label }) => (
-        <SettingRow key={key} title={label}>
+        <SettingRow
+          key={key}
+          title={label}
+          hint={
+            calc.roleLines && (key === 'heal' || key === 'tank')
+              ? 'With roles ranked on their own this changes the score shown, not the order.'
+              : undefined
+          }
+        >
           <input
             aria-label={label}
             type="number"

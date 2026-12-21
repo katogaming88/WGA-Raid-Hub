@@ -15,6 +15,8 @@ import {
   blocked,
   firstCounts,
   MARK_LABEL,
+  mergeRoleLines,
+  roleLineBlock,
   pairedNoun,
   move,
   outOf100,
@@ -30,6 +32,7 @@ import {
 import { ConflictFlags } from './RowFlags';
 import { useSaveOrder, useSuggestOrder } from './usePriority';
 import { simScores } from '../settings/priorityCalc';
+import { usePriorityCalc } from '../settings/useSettings';
 
 // An order being changed and not saved yet. It is kept per item and track
 // while the officer moves around the list, so nothing is lost by looking at
@@ -83,6 +86,9 @@ export function ItemEditor({
   const { announce } = useStatus();
   const suggest = useSuggestOrder(teamId);
   const save = useSaveOrder(teamId, season);
+  // Role lines (#2231) need the team plan, like the rest of the numbers.
+  const calc = usePriorityCalc(teamId);
+  const roleLines = calc.data?.plan === true && calc.data.calc.roleLines;
   const [wholeRoster, setWholeRoster] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const focusAfter = useRef<{ id: number; dir: 'up' | 'down' } | null>(null);
@@ -123,10 +129,11 @@ export function ItemEditor({
             update({ note: 'Nobody has marked this item BiS.' });
             return;
           }
+          const tierToken = data.tierPieces.some((t) => t.token_item_id === item.itemId);
           const result = applySuggestion(
             order,
             locked,
-            rows.map((r) => r.player_id),
+            roleLines ? mergeRoleLines(rows, roleLineBlock(players, tierToken)) : rows.map((r) => r.player_id),
             firstCounts(data, track, item.itemId),
             draft?.again ?? false
           );
@@ -163,7 +170,7 @@ export function ItemEditor({
   // Set Heroic / Set Mythic on Unmanaged opens the item with a suggestion.
   const asked = useRef(false);
   useEffect(() => {
-    if (!autoSuggest || asked.current) return;
+    if (!autoSuggest || asked.current || calc.isPending) return;
     asked.current = true;
     onAutoSuggested();
     runSuggest();
