@@ -20,7 +20,7 @@
 --   2. team_rare_items: an officer's call on an item for a team and season,
 --      either way: rare = true tags it (a trinket, say), rare = false turns a
 --      suggestion down. No row leaves the suggestion standing. Officers who
---      view loot read it; officers who manage loot write it through
+--      view or manage loot read it; officers who manage loot write it through
 --      set_rare_item(), which stamps who and when and writes the audit log
 --      (CodeRabbit on PR #2268).
 --
@@ -57,8 +57,12 @@ alter table public.team_rare_items enable row level security;
 
 create policy "Claude readers read team_rare_items" on public.team_rare_items
   for select to claude_readers using (true);
+-- Either loot permission reads, as the app's loot pages count either one, so
+-- an officer who manages loot sees the tags they set.
 create policy "Officers read team_rare_items" on public.team_rare_items for select
-  using (((team_id = any ((select my_permission_team_ids('view_loot'::text))::integer[])) or (select is_site_admin())));
+  using (((team_id = any ((select my_permission_team_ids('view_loot'::text))::integer[]))
+          or (team_id = any ((select my_permission_team_ids('manage_loot'::text))::integer[]))
+          or (select is_site_admin())));
 
 -- Read only for signed-in callers: every write goes through set_rare_item().
 revoke all on table public.team_rare_items from public, anon, authenticated, service_role;
@@ -84,6 +88,9 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  if not exists (select 1 from public.teams where id = p_team_id) then
+    raise exception 'That team is not in the team list. Reload the page.';
+  end if;
   select name into v_item_name from public.items where id = p_item_id;
   if not found then
     raise exception 'That item is not in the item list. Reload the page.';

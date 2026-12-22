@@ -18,6 +18,9 @@ begin
     raise exception 'Not authorized';
   end if;
 
+  if not exists (select 1 from public.teams where id = p_team_id) then
+    raise exception 'That team is not in the team list. Reload the page.';
+  end if;
   select name into v_item_name from public.items where id = p_item_id;
   if not found then
     raise exception 'That item is not in the item list. Reload the page.';

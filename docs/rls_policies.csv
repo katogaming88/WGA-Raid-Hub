@@ -302,7 +302,7 @@ team_raider_order,Team raiders read team_raider_order,public,SELECT,PERMISSIVE,"
 team_rank_permissions,Anyone reads team_rank_permissions,anon;authenticated,SELECT,PERMISSIVE,true,
 team_rank_permissions,Claude readers read team_rank_permissions,claude_readers,SELECT,PERMISSIVE,true,
 team_rare_items,Claude readers read team_rare_items,claude_readers,SELECT,PERMISSIVE,true,
-team_rare_items,Officers read team_rare_items,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('view_loot'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
+team_rare_items,Officers read team_rare_items,public,SELECT,PERMISSIVE,((team_id = ANY (( SELECT my_permission_team_ids('view_loot'::text) AS my_permission_team_ids)::integer[])) OR (team_id = ANY (( SELECT my_permission_team_ids('manage_loot'::text) AS my_permission_team_ids)::integer[])) OR ( SELECT is_site_admin() AS is_site_admin)),
 team_recruiting,Claude readers read team_recruiting,claude_readers,SELECT,PERMISSIVE,true,
 team_recruiting_spots,Claude readers read team_recruiting_spots,claude_readers,SELECT,PERMISSIVE,true,
 team_schedule_settings,Claude readers read team_schedule_settings,claude_readers,SELECT,PERMISSIVE,true,

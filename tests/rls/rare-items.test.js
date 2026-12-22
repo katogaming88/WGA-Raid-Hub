@@ -1,5 +1,5 @@
 // #2231 part 3 (20261222001740_rare_items.sql): an officer's Rare tag on an
-// item, per team and season. view_loot reads it, manage_loot writes it through
+// item, per team and season. view_loot or manage_loot reads it, manage_loot writes it through
 // set_rare_item() (which stamps who and when and writes the audit log), the
 // site admin does both, no raider or other team sees it, and no one writes
 // the table directly.
@@ -39,19 +39,25 @@ describe('team_rare_items', () => {
     }));
 
   it('keeps when a call was made when the person who made it is deleted', () =>
-    withTxn(async ({ q, asUser }) => {
+    withTxn(async ({ q }) => {
       const id = await item(q);
-      await set(asUser.bind(null, OFFICER_T1), id);
-      const before = (await q('select set_by, set_at from public.team_rare_items where team_id = 1')).rows[0];
-      await q("update public.team_rare_items set set_at = set_at - interval '1 day' where team_id = 1");
-      await q('update public.team_rare_items set set_by = null where team_id = 1');
+      const person = (await q("insert into public.people (discord_id) values ('discord-2268-rare') returning id"))
+        .rows[0].id;
+      await q(
+        "insert into public.team_rare_items (team_id, season, item_id, rare, set_by, set_at) values (1, 'MID3', $1, true, $2, '2026-01-01T00:00:00Z')",
+        [id, person]
+      );
+      await q('delete from public.people where id = $1', [person]);
       const after = (await q('select set_by, set_at from public.team_rare_items where team_id = 1')).rows[0];
       expect(after.set_by).toBeNull();
-      expect(after.set_at.getTime()).toBe(before.set_at.getTime() - 86400000);
+      expect(after.set_at.toISOString()).toBe('2026-01-01T00:00:00.000Z');
     }));
 
-  it('turns down an unknown item or season in plain words', () =>
+  it('turns down an unknown team, item or season in plain words', () =>
     withTxn(async ({ asUser }) => {
+      await expect(asUser(SITE_ADMIN, "select public.set_rare_item(-1, 'MID3', 1, true)")).rejects.toThrow(
+        'That team is not in the team list'
+      );
       const run = asUser.bind(null, OFFICER_T1);
       await expect(set(run, -1)).rejects.toThrow('That item is not in the item list');
       await expect(set(run, 1, true, 'NOPE')).rejects.toThrow('That season is not in the season list');
@@ -70,6 +76,17 @@ describe('team_rare_items', () => {
       await expect(rows(asAnon)).rejects.toMatchObject({ code: RLS_DENIED });
       await expect(set(asAnon, id, false)).rejects.toMatchObject({ code: RLS_DENIED });
       expect((await rows(q)).rows).toMatchObject([{ item_id: id, rare: true }]);
+    }));
+
+  it('lets an officer with manage_loot but not view_loot read the tags they set', () =>
+    withTxn(async ({ q, asUser }) => {
+      const id = await item(q);
+      await q(
+        "delete from public.team_rank_permissions where team_id = 1 and rank = 'officer' and permission = 'view_loot'"
+      );
+      const run = asUser.bind(null, OFFICER_T1);
+      await set(run, id);
+      expect((await rows(run)).rows).toMatchObject([{ item_id: id, rare: true }]);
     }));
 
   it('lets an officer without manage_loot read the tags but not write them', () =>
