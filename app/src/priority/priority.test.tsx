@@ -19,6 +19,7 @@ import {
   flaggedItemIds,
   firstCounts,
   firstsElsewhere,
+  firstsText,
   itemFor,
   buildOrderOf,
   spreadFirsts,
@@ -505,18 +506,31 @@ describe('editing an order', () => {
     expect(savedOrders(DATA, 'Hero')[0]).toEqual([10, 11, 99]);
   });
 
-  it('counts the #1s elsewhere from saved orders and other open orders, not this item', () => {
-    const saved = firstCounts(DATA, 'Hero', 6);
+  it('splits the #1s elsewhere into saved and built, an open order standing in for its saved one', () => {
+    // Saved Heroic #1s: item 1 Katorri (10), item 3 Amazon (12), items 6 and 7 Katorri.
     const open = {
-      '5|Hero': { order: [10, 11] },
-      '6|Hero': { order: [12] },
-      '7|Myth': { order: [10] },
-      '8|Hero': { order: [] }
+      '7|Hero': { order: [12, 10] }, // replaces item 7's saved order
+      '5|Hero': { order: [10] },
+      '6|Hero': { order: [11] }, // the item being looked at: left out
+      '8|Myth': { order: [10] }, // other track: left out
+      '9|Hero': { order: [] }
     };
     const got = firstsElsewhere(DATA, open, 'Hero', 6);
-    // Item 6's own draft and the Mythic one don't count; 5 puts 10 first.
-    expect(got.get(10)).toBe((saved.get(10) ?? 0) + 1);
-    expect(got.get(12) ?? 0).toBe(saved.get(12) ?? 0);
+    expect(got.saved).toEqual(
+      new Map([
+        [10, 1],
+        [12, 1]
+      ])
+    );
+    expect(got.built).toEqual(
+      new Map([
+        [12, 1],
+        [10, 1]
+      ])
+    );
+    expect(firstsText(got, 10)).toBe('#1 on 1 saved, 1 built');
+    expect(firstsText({ saved: new Map(), built: new Map([[10, 2]]) }, 10)).toBe('#1 on 2 built');
+    expect(firstsText(got, 99)).toBe('No other #1s');
   });
 
   it('builds weapons, trinkets and tier tokens before every other slot', () => {
@@ -1034,7 +1048,7 @@ describe('Loot priority page', () => {
     ]);
     // Opening it shows the built order as it is, without suggesting again.
     await userEvent.click(screen.getByRole('button', { name: 'Review Heroic for Drape of the Dreadful Rite' }));
-    expect((await screen.findAllByText(/other #1s|other items?$/)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(/^(No other #1s|#1 on \d+ (saved|built))/)).length).toBeGreaterThan(0);
     const rows = within(
       await screen.findByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })
     ).getAllByRole('listitem');

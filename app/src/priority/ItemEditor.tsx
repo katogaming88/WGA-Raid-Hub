@@ -14,6 +14,8 @@ import {
   applySuggestion,
   blocked,
   firstCounts,
+  firstsText,
+  type Firsts,
   MARK_LABEL,
   mergeRoleLines,
   roleLineBlock,
@@ -96,7 +98,7 @@ export function ItemEditor({
   // Each raider's sim gain (#1443 part 2); null when the team has no sims.
   gainOf: GainOf | null;
   // How many other items each raider is #1 on, saved or built and not saved.
-  firsts: ReadonlyMap<number, number>;
+  firsts: Firsts;
 }) {
   const { announce } = useStatus();
   const suggest = useSuggestOrder(teamId);
@@ -342,11 +344,7 @@ export function ItemEditor({
                       </span>
                     )}
                     {score?.label && <span className="priority-flag">{score.label}</span>}
-                    <span className="text-muted priority-firsts">
-                      {firsts.get(r.playerId)
-                        ? `#1 on ${firsts.get(r.playerId)} other ${firsts.get(r.playerId) === 1 ? 'item' : 'items'}`
-                        : 'No other #1s'}
-                    </span>
+                    <span className="text-muted priority-firsts">{firstsText(firsts, r.playerId)}</span>
                   </span>
                   <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                     {r.mark ? (MARK_LABEL[r.mark] ?? r.mark) : <span className="text-dim">No mark</span>}

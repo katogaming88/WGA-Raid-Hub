@@ -751,21 +751,37 @@ export function spreadFirsts(
   return out;
 }
 
-// How many other items each raider is #1 on: the saved orders, and every
-// other order open and not saved.
+// How many other items each raider is #1 on, split (Kat, 2026-12-22): saved
+// orders, and orders open and not saved (built, or being changed). An open
+// order stands in for its item's saved one, so no item counts twice.
+export type Firsts = { saved: Map<number, number>; built: Map<number, number> };
 export function firstsElsewhere(
   data: PriorityData,
   drafts: Record<string, { order: number[] }>,
   track: Track,
   itemId: number
-): Map<number, number> {
-  const counts = firstCounts(data, track, itemId);
+): Firsts {
+  const open = new Map<number, number>();
   for (const [key, d] of Object.entries(drafts)) {
     const [id, t] = key.split('|');
-    if (t !== track || Number(id) === itemId || d.order.length === 0) continue;
-    counts.set(d.order[0]!, (counts.get(d.order[0]!) ?? 0) + 1);
+    if (t === track && Number(id) !== itemId && d.order.length > 0) open.set(Number(id), d.order[0]!);
   }
-  return counts;
+  const saved = new Map<number, number>();
+  for (const r of data.order) {
+    if (r.track !== track || r.rank !== 1 || r.item_id === itemId || open.has(r.item_id)) continue;
+    saved.set(r.player_id, (saved.get(r.player_id) ?? 0) + 1);
+  }
+  const built = new Map<number, number>();
+  for (const first of open.values()) built.set(first, (built.get(first) ?? 0) + 1);
+  return { saved, built };
+}
+
+// "#1 on 1 saved, 4 built", or "No other #1s".
+export function firstsText(firsts: Firsts, playerId: number): string {
+  const saved = firsts.saved.get(playerId) ?? 0;
+  const built = firsts.built.get(playerId) ?? 0;
+  const parts = [...(saved ? [`${saved} saved`] : []), ...(built ? [`${built} built`] : [])];
+  return parts.length ? `#1 on ${parts.join(', ')}` : 'No other #1s';
 }
 
 // How many #1 spots each raider holds on other items on this track.
