@@ -342,7 +342,7 @@ export function ItemEditor({
                       </span>
                     )}
                     {score?.label && <span className="priority-flag">{score.label}</span>}
-                    <span className="text-muted">
+                    <span className="text-muted priority-firsts">
                       {firsts.get(r.playerId)
                         ? `#1 on ${firsts.get(r.playerId)} other ${firsts.get(r.playerId) === 1 ? 'item' : 'items'}`
                         : 'No other #1s'}

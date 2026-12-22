@@ -1102,3 +1102,8 @@
     max-width: 900px;
   }
 }
+
+/* The count of other #1s sits on its own line under the raider's flags. */
+.priority-firsts {
+  flex-basis: 100%;
+}
