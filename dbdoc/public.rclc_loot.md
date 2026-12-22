@@ -125,6 +125,7 @@ erDiagram
   text source
   boolean drops_myth_top
   text expansion
+  boolean has_effect
 }
 "public.seasons" {
   text code

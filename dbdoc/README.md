@@ -9,7 +9,7 @@
 | [public.bis_requests](public.bis_requests.md) | 8 |  | BASE TABLE |
 | [public.classes_specs](public.classes_specs.md) | 4 |  | BASE TABLE |
 | [public.item_bosses](public.item_bosses.md) | 2 |  | BASE TABLE |
-| [public.items](public.items.md) | 17 |  | BASE TABLE |
+| [public.items](public.items.md) | 18 |  | BASE TABLE |
 | [public.rclc_loot](public.rclc_loot.md) | 11 |  | BASE TABLE |
 | [public.mplus_exclusion_requests](public.mplus_exclusion_requests.md) | 9 |  | BASE TABLE |
 | [public.player_wcl_season_perf](public.player_wcl_season_perf.md) | 7 |  | BASE TABLE |
@@ -140,6 +140,7 @@
 | [public.viserio_lineup_setups](public.viserio_lineup_setups.md) | 3 | Viserio setups that Send to Viserio made for a team (#1514); only these are overwritten by a send. fetched_at is when a send last saw the setup in Viserio; the daily remove-stale-viserio-links job removes rows past 29 days, per Viserio's API terms. | BASE TABLE |
 | [public.staff_invites](public.staff_invites.md) | 11 | One-time links that bring a person into Staff (#1520). open: made, not used. waiting: opened and accepted, with no powers until an Owner or Admin approves. The code is stored as a sha256 hash. | BASE TABLE |
 | [public.guild_discord_posts](public.guild_discord_posts.md) | 5 | The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel(). | BASE TABLE |
+| [public.team_rare_items](public.team_rare_items.md) | 6 | An officer's call on whether an item is rare for a team and season (#2231): rare items are built first by Build every order. rare = true tags it, rare = false turns down the suggestion from items.has_effect; no row leaves the suggestion standing. Written from the Priority page by officers who manage loot. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -533,6 +534,7 @@
 | public.players_member_gets_name | trigger |  | FUNCTION |
 | public.wishlist_unlock_needs_closed_seasons | trigger |  | FUNCTION |
 | public.generate_priority_order | record | p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb | FUNCTION |
+| public.team_rare_items_stamp | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -783,6 +785,10 @@ erDiagram
 "public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (decided_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.guild_discord_posts" }o--|| "public.guilds" : "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
+"public.team_rare_items" }o--|| "public.items" : "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
+"public.team_rare_items" }o--|| "public.teams" : "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+"public.team_rare_items" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.team_rare_items" }o--|| "public.seasons" : "FOREIGN KEY (season) REFERENCES seasons(code)"
 
 "public.attendance" {
   integer id
@@ -845,6 +851,7 @@ erDiagram
   text source
   boolean drops_myth_top
   text expansion
+  boolean has_effect
 }
 "public.rclc_loot" {
   integer id
@@ -2217,6 +2224,14 @@ erDiagram
   text server_id
   text channel_id
   timestamp_with_time_zone updated_at
+}
+"public.team_rare_items" {
+  integer team_id FK
+  text season FK
+  integer item_id FK
+  boolean rare
+  integer set_by FK
+  timestamp_with_time_zone set_at
 }
 ```
 

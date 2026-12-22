@@ -5167,3 +5167,16 @@ Shipped: `20261221223032_sandbox_fake_wishlists_open_season.sql`.
 - **Safe anywhere:** only We Go Again's Sandbox; the real testers and Katorri's own wishlist are untouched; picks come from a hash, and a second run adds nothing because those raiders now have a pick that season.
 
 [Full discussion -> #2263](https://github.com/katogaming88/WGA-Raid-Hub/issues/2263).
+
+---
+
+## #2231 -- Rare items are built first, suggested from the item's effect
+
+Shipped: `20261222001740_rare_items.sql`.
+
+- **`items.has_effect`:** true when Wowhead's tooltip shows an Equip or Use line. It's the suggestion a weapon or armor piece is rare. Tier tokens never are. Rings, necks and trinkets nearly all have an effect, so the suggestion skips them and an officer tags those by hand. Null means not checked yet; the migration fills it for the MID2 and MID3 raids (21 of 287 items). `scripts/fetch-item-effects.js` writes the same update for a new raid.
+- **`team_rare_items`, per team and season:** an officer's Rare or Not rare on an item outranks the suggestion. Kept as a row, not a team setting, so the trigger can stamp who set it and when.
+- **Access:** `view_loot` reads, `manage_loot` writes, the site admin does both, as on `priority_order`. The table grants its own access (`revoke all`, then `authenticated` and `service_role`).
+- **What rare changes:** only the order Build every order works in, rare items first, so their `#1` goes out before anyone's count of `#1`s grows. The order itself is ranked as before.
+
+[Full discussion -> #2231](https://github.com/katogaming88/WGA-Raid-Hub/issues/2231).
