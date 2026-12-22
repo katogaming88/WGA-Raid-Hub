@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: the officer menu's Attendance group no longer lists Scores, a page that was never going to be built. Attendance numbers are on Roster and each profile (#1491).
+- New app: the officer menu's Attendance item is now a plain link to Manage attendance. It no longer opens to a list, and Scores, a page that was never going to be built, is gone. Attendance numbers are on Roster and each profile (#1491).
 
 ## [3.396.10] - 2026-12-22
 

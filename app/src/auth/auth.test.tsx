@@ -108,7 +108,7 @@ describe('signed in', () => {
     };
     renderApp('/g/wga/t/phoenix/officer/attendance', admin);
     await screen.findByRole('heading', { level: 1, name: 'Manage attendance' });
-    expect(screen.getByRole('link', { name: 'Manage' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Attendance' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Refresh from WCL' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Commit Attendance Scores' })).not.toBeInTheDocument();
   });
@@ -124,14 +124,16 @@ describe('signed in', () => {
     // An Officer holds every team permission: all four groups.
     const officer = renderApp('/g/wga/t/phoenix/roster', signedIn(OFFICER, person('officer')));
     await screen.findByRole('heading', { name: 'Officer' });
-    expect(menu()).toEqual(expect.arrayContaining(['Loot', 'Attendance', 'Reports', 'Settings']));
+    expect(menu()).toEqual(expect.arrayContaining(['Loot', 'Reports', 'Settings']));
+    expect(screen.getByRole('link', { name: 'Attendance' })).toBeVisible();
     officer.view.unmount();
 
     // An Assistant has the roster, calendar, attendance and report tools and no
     // loot import.
     const assistant = renderApp('/g/wga/t/phoenix/officer/attendance', signedIn(OFFICER, person('assistant')));
     await screen.findByRole('heading', { name: 'Officer' });
-    expect(menu()).toEqual(expect.arrayContaining(['Attendance', 'Reports']));
+    expect(menu()).toEqual(expect.arrayContaining(['Reports']));
+    expect(screen.getByRole('link', { name: 'Attendance' })).toBeVisible();
     // Settings keeps only General, for its Invite link (edit_roster, #1735), none of the team's own settings.
     await userEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('link', { name: 'General' })).toBeVisible();

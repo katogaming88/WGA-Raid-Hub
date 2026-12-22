@@ -131,8 +131,7 @@ describe('a team with attendance and loot switched off (#2001, #2021)', () => {
     const labels = groups.flatMap((g) => g.items.flatMap((i) => [i.label, ...(i.pages ?? []).map((p) => p.label)]));
     expect(labels).not.toContain('Loot history');
     expect(labels).not.toContain('Loot');
-    expect(labels).not.toContain('Manage');
-    expect(labels).not.toContain('Scores');
+    expect(labels).not.toContain('Attendance');
     expect(labels).toContain('Roster');
   });
 

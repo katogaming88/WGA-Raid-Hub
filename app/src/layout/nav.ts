@@ -45,7 +45,7 @@ export function navGroups(
     council?: boolean;
     // Recruits waiting on officers (#1549), on the Recruits page and its group.
     recruitsWaiting?: number;
-    // Attendance items needing an officer's look (#1846), on Manage and its group.
+    // Attendance items needing an officer's look (#1846), on Attendance.
     attendanceWaiting?: number;
     // Main swap requests waiting on officers (#1908), on Roster.
     swapsWaiting?: number;
@@ -224,10 +224,11 @@ function officerMenu(
   const allowed = (page: NavPage) => canAny(can, officerAbility(page.to));
   return allMenu(o, council, recruitsWaiting, attendanceWaiting)
     .map((item) => {
-      const pages = (item.pages ?? []).filter(allowed);
+      if (!item.pages) return item;
+      const pages = item.pages.filter(allowed);
       return { ...item, pages, to: pages[0]?.to ?? item.to };
     })
-    .filter((item) => item.pages.length > 0);
+    .filter((item) => (item.pages ? item.pages.length > 0 : allowed(item)));
 }
 
 // What each officer page needs, by its path below the team (#1649). A page
@@ -265,12 +266,7 @@ export function officerAbility(path: string): Ability | readonly Ability[] {
 export const canAny = (can: (ability: Ability) => boolean, need: Ability | readonly Ability[]) =>
   typeof need === 'string' ? can(need) : need.some(can);
 
-function allMenu(
-  o: string,
-  council: boolean,
-  recruitsWaiting: number,
-  attendanceWaiting: number
-): (NavItem & { pages: NavPage[] })[] {
+function allMenu(o: string, council: boolean, recruitsWaiting: number, attendanceWaiting: number): NavItem[] {
   return [
     {
       label: 'Loot',
@@ -287,8 +283,7 @@ function allMenu(
       label: 'Attendance',
       icon: 'chart',
       to: `${o}/attendance`,
-      count: attendanceWaiting,
-      pages: [{ label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting }]
+      count: attendanceWaiting
     },
     {
       label: 'Reports',
