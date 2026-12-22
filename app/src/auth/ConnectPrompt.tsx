@@ -36,10 +36,11 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
     if (error) {
       if (intent === 'connect-discord' && isAlreadyLinked(error)) {
         // The switch dialog opened with the first render.
-      } else if (intent === 'connect-battlenet' && isAlreadyLinked(error)) {
+      } else if ((intent === 'connect-battlenet' || intent === 'signup-character') && isAlreadyLinked(error)) {
+        // signup-character: the join and apply pages' Connect Battle.net (#1748).
         announce(
           'error',
-          'That Battle.net account is already connected to a different login on WGA Raid Hub, so it was not added to this one. Ask a site admin if it needs to move.'
+          'That Battle.net account is already connected to a different login on WGA Raid Hub, so it was not added to this one. If you have used Sign in with Battle.net before: sign out, sign in with Battle.net, choose “Already use WGA Raid Hub with Discord?”, then “Switch to my Discord account”. If that does not work, ask in the support Discord.'
         );
       } else {
         announce('error', `Sign-in did not finish: ${error}`);

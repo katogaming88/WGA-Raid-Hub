@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.12] - 2026-12-22
+
+### Project
+
+- New app: connecting a Battle.net that is already on another account, from a join or apply page, now says what to do instead of showing a raw error. The refusal is no longer reported to Sentry as an error (#1748).
+
 ## [3.396.11] - 2026-12-22
 
 ### Project
