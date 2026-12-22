@@ -811,6 +811,13 @@ function BuildOrders({
           }
           onBuilt(next);
           const empty = todo.length - built.size;
+          if (built.size === 0) {
+            announce(
+              'success',
+              `Nobody has marked any of these ${todo.length} items BiS, so there was nothing to build.`
+            );
+            return;
+          }
           announce(
             'success',
             `Built ${built.size} ${label} ${built.size === 1 ? 'order' : 'orders'}. Not saved yet: open each item, check it and save.` +
