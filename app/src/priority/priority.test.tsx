@@ -19,6 +19,10 @@ import {
   flaggedItemIds,
   firstCounts,
   itemFor,
+  buildOrderOf,
+  spreadFirsts,
+  startingFirsts,
+  savedOrders,
   mergeRoleLines,
   roleLineBlock,
   outOf100,
@@ -458,6 +462,57 @@ describe('editing an order', () => {
       const line = order.filter((id) => id >= base && id < base + 100);
       expect(line).toEqual([...line].sort((a, b) => a - b));
     }
+  });
+
+  // #2231 part 2, the issue's worked example: Caster 1 (1), Caster 2 (2) and
+  // Healer 1 (3) can all use three items, merged in that order.
+  it('spreads the #1 spots: each item goes to whoever holds the fewest so far, ties to the higher spot', () => {
+    const roleOf = (id: number): 'healer' | 'dps' => (id === 3 ? 'healer' : 'dps');
+    const built = spreadFirsts(
+      [
+        { itemId: 100, order: [1, 2, 3] },
+        { itemId: 101, order: [1, 2, 3] },
+        { itemId: 102, order: [1, 2, 3] }
+      ],
+      new Map(),
+      roleOf
+    );
+    expect([...built.values()]).toEqual([
+      [1, 2, 3],
+      [2, 1, 3],
+      [3, 1, 2]
+    ]);
+    // Someone already #1 on saved items starts behind.
+    expect(spreadFirsts([{ itemId: 100, order: [1, 2] }], new Map([[1, 2]]), roleOf).get(100)).toEqual([2, 1]);
+  });
+
+  it('leaves items only tanks or only healers are in line for out of the #1 count', () => {
+    const roleOf = (id: number): 'healer' | 'dps' => (id >= 10 ? 'healer' : 'dps');
+    const built = spreadFirsts(
+      [
+        { itemId: 100, order: [10, 11] },
+        { itemId: 101, order: [10, 1] }
+      ],
+      new Map(),
+      roleOf
+    );
+    // The healer trinket keeps its order and doesn't count, so Healer 10 is
+    // still on 0 for the next item and keeps #1 on the tie.
+    expect(built.get(100)).toEqual([10, 11]);
+    expect(built.get(101)).toEqual([10, 1]);
+    expect(startingFirsts([[10, 11], [1, 10], [1]], roleOf)).toEqual(new Map([[1, 2]]));
+    expect(savedOrders(DATA, 'Hero')[0]).toEqual([10, 11, 99]);
+  });
+
+  it('builds weapons, trinkets and tier tokens before every other slot', () => {
+    const items = [
+      { itemId: 1, slot: 'Back' },
+      { itemId: 2, slot: 'Trinket' },
+      { itemId: 3, slot: 'Head' },
+      { itemId: 4, slot: 'Two-Hand' }
+    ];
+    const data = { ...DATA, tierPieces: [{ class: 'Warlock', token_item_id: 3, resolved_item_id: 9, resolved: null }] };
+    expect(buildOrderOf(items, data).map((i) => i.itemId)).toEqual([2, 3, 4, 1]);
   });
 
   it('merges inside each run of bench, trial and tier pieces worn, never across', () => {
@@ -939,6 +994,48 @@ describe('Loot priority page', () => {
     expect(await run(true)).toEqual(['Amazon', 'Bbldrizzy', 'Katorrí']);
     // Off the plan, the saved switch does nothing.
     expect(await run(false)).toEqual(['Amazon', 'Katorrí', 'Bbldrizzy']);
+  });
+
+  // #2231 part 2: on the team plan, Build every order fills in unsaved orders.
+  it('builds every Heroic order with no order yet as unsaved drafts, the #1 spread out', async () => {
+    const base = handlers(TABLES);
+    const { client } = renderApp(`${PAGE}?tab=unmanaged`, {
+      ...base,
+      // Katorri first, but she already holds three Heroic #1s to Amazon's one.
+      rpc: (name, args) =>
+        name === 'generate_priority_order' ? { data: [SUGGESTED[1]!, SUGGESTED[0]!] } : base.rpc!(name, args),
+      from: (read) =>
+        read.table === 'teams' && read.columns?.includes('team_plan') ? { data: { team_plan: true } } : base.from!(read)
+    });
+    await userEvent.click(await screen.findByRole('button', { name: 'Build every Heroic order' }));
+    expect(
+      await screen.findByText('Built 1 Heroic order. Not saved yet: open each item, check it and save.')
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Back' }));
+    expect(screen.getByText(/Heroic order built, not saved/)).toBeInTheDocument();
+    expect(client.rpcs.filter(([name]) => name === 'generate_priority_order')).toEqual([
+      ['generate_priority_order', expect.objectContaining({ p_item_id: 2, p_track: 'Hero' })]
+    ]);
+    // Opening it shows the built order as it is, without suggesting again.
+    await userEvent.click(screen.getByRole('button', { name: 'Review Heroic for Drape of the Dreadful Rite' }));
+    const rows = within(
+      await screen.findByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })
+    ).getAllByRole('listitem');
+    expect(rows.map((r) => r.textContent)).toEqual([
+      expect.stringContaining('Amazon'),
+      expect.stringContaining('Katorrí')
+    ]);
+    expect(client.rpcs.filter(([name]) => name === 'generate_priority_order')).toHaveLength(1);
+    expect(client.rpcs.map(([name]) => name)).not.toContain('save_priority_order');
+  });
+
+  it('offers no Build every order off the team plan', async () => {
+    renderApp(`${PAGE}?tab=unmanaged`, handlers(TABLES));
+    await userEvent.click(await screen.findByRole('tab', { name: 'Back' }));
+    expect(
+      await screen.findByRole('button', { name: 'Set Heroic for Drape of the Dreadful Rite' })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Build every/ })).toBeNull();
   });
 
   it('takes the unlocked raiders off when nobody marked the item BiS (#1553)', async () => {

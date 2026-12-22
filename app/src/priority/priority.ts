@@ -687,6 +687,70 @@ export function roleLineBlock(players: readonly PlayerRow[], tierToken: boolean)
   };
 }
 
+// -- Build every order (#2231 part 2) ----------------------------------------
+
+// Build order (Kat, 2026-12-19): weapons, trinkets and tier tokens first, so
+// the big items get the even spread of #1s, then every other slot. Rare items
+// will go ahead of both (part 3).
+const BIG_SLOTS = new Set(['One-Hand', 'Two-Hand', 'Ranged', 'Off Hand', 'Trinket']);
+
+export function buildOrderOf<T extends { itemId: number; slot: string }>(items: T[], data: PriorityData): T[] {
+  const tokens = new Set(data.tierPieces.map((t) => t.token_item_id));
+  const big = (i: T) => BIG_SLOTS.has(i.slot) || tokens.has(i.itemId);
+  return [...items.filter(big), ...items.filter((i) => !big(i))];
+}
+
+// An item only tanks or only healers are in line for does not count toward
+// anyone's #1s (a tank-only or healer-only trinket): no DPS is in the running.
+const roleOnly = (ids: readonly number[], roleOf: (id: number) => PerfRole) =>
+  ids.length > 0 && roleOf(ids[0]!) !== 'dps' && ids.every((id) => roleOf(id) === roleOf(ids[0]!));
+
+// #1 spots each raider already holds on this track: saved orders, plus the
+// unsaved ones an officer has open, leaving out role-only items.
+export function startingFirsts(
+  orders: readonly (readonly number[])[],
+  roleOf: (id: number) => PerfRole
+): Map<number, number> {
+  const counts = new Map<number, number>();
+  for (const o of orders) {
+    if (o.length === 0 || roleOnly(o, roleOf)) continue;
+    counts.set(o[0]!, (counts.get(o[0]!) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// The saved orders on a track, each in rank order.
+export function savedOrders(data: PriorityData, track: Track): number[][] {
+  const byItem = new Map<number, OrderRow[]>();
+  for (const r of data.order) if (r.track === track) byItem.set(r.item_id, [...(byItem.get(r.item_id) ?? []), r]);
+  return [...byItem.values()].map((rows) => rows.sort((a, b) => a.rank - b.rank).map((r) => r.player_id));
+}
+
+// Builds each item's order in turn (#2231): the #1 spot goes to whoever in
+// line holds the fewest #1s so far, ties to the one higher in the order; the
+// rest keep their order. Each `order` is the item's order before the spread
+// (Suggest order's, merged by role lines when the team has them on).
+export function spreadFirsts(
+  items: readonly { itemId: number; order: number[] }[],
+  start: ReadonlyMap<number, number>,
+  roleOf: (id: number) => PerfRole
+): Map<number, number[]> {
+  const counts = new Map(start);
+  const out = new Map<number, number[]>();
+  for (const { itemId, order } of items) {
+    if (order.length === 0 || roleOnly(order, roleOf)) {
+      out.set(itemId, order);
+      continue;
+    }
+    let at = 0;
+    for (let i = 1; i < order.length; i++) if ((counts.get(order[i]!) ?? 0) < (counts.get(order[at]!) ?? 0)) at = i;
+    const first = order[at]!;
+    out.set(itemId, [first, ...order.filter((_, i) => i !== at)]);
+    counts.set(first, (counts.get(first) ?? 0) + 1);
+  }
+  return out;
+}
+
 // How many #1 spots each raider holds on other items on this track.
 export function firstCounts(data: PriorityData, track: Track, exceptItemId: number): Map<number, number> {
   const counts = new Map<number, number>();

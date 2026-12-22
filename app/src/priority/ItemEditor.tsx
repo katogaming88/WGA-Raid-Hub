@@ -49,6 +49,18 @@ export type Draft = {
 
 export const draftKey = (itemId: number, track: Track) => `${itemId}|${track}`;
 
+// Sim gain for the team's own numbers (#1566): the up-to-date gain of each
+// raider who has one; the biggest counts 100.
+export const simGainsFor = (players: PlayerRow[], gainOf: GainOf | null, itemId: number, track: Track) =>
+  simScores(
+    new Map(
+      players.map((p) => {
+        const g = gainOf?.(p.id, itemId, track);
+        return [p.id, g && g.sim && !g.stale && g.pct !== null ? g.pct : null] as const;
+      })
+    )
+  );
+
 // The side-panel editor (Kat, 2026-10-18, mockup 2B): the current site's
 // Priority Edit dialog, in the page. Move up and Move down do by keyboard what
 // dragging does by mouse, and each move is read out (#441).
@@ -106,21 +118,9 @@ export function ItemEditor({
   const update = (patch: Partial<Draft>) =>
     onDraft({ order, locked: [...locked], scores, again: draft?.again ?? false, note: null, ...patch });
 
-  // Sim gain for the team's own numbers (#1566): the up-to-date gain of each
-  // raider who has one; the biggest counts 100.
-  const simGains = () =>
-    simScores(
-      new Map(
-        players.map((p) => {
-          const g = gainOf?.(p.id, item.itemId, track);
-          return [p.id, g && g.sim && !g.stale && g.pct !== null ? g.pct : null] as const;
-        })
-      )
-    );
-
   const runSuggest = () =>
     suggest.mutate(
-      { season, itemId: item.itemId, track, gains: simGains() },
+      { season, itemId: item.itemId, track, gains: simGainsFor(players, gainOf, item.itemId, track) },
       {
         onSuccess: (rows) => {
           // Nobody marked it BiS: with nothing unlocked to clear, say so and

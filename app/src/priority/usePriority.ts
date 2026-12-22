@@ -368,3 +368,30 @@ async function auditLog(
     // The write is already saved.
   }
 }
+
+// Build every order (#2231 part 2): Suggest order for each item in turn, one
+// call at a time so a full season's items don't all land on the database at
+// once. Nothing is saved; the page turns the answers into drafts.
+export function useBuildOrders(teamId: number) {
+  return useSupabaseMutation<
+    Map<number, Suggested[]>,
+    { season: string; track: Track; items: { itemId: number; gains: Record<number, number> }[] }
+  >(
+    async (client, { season, track, items }) => {
+      const out = new Map<number, Suggested[]>();
+      for (const { itemId, gains } of items) {
+        const { data, error } = (await client.rpc('generate_priority_order', {
+          p_team_id: teamId,
+          p_season: season,
+          p_item_id: itemId,
+          p_track: track,
+          p_sim_gains: gains
+        })) as unknown as { data: Suggested[] | null; error: { message: string } | null };
+        if (error) return { data: null, error };
+        out.set(itemId, data ?? []);
+      }
+      return { data: out, error: null };
+    },
+    { key: ['build-orders', teamId], refreshes: [] }
+  );
+}
