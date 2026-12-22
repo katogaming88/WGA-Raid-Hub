@@ -1034,6 +1034,7 @@ describe('Loot priority page', () => {
     ]);
     // Opening it shows the built order as it is, without suggesting again.
     await userEvent.click(screen.getByRole('button', { name: 'Review Heroic for Drape of the Dreadful Rite' }));
+    expect((await screen.findAllByText(/other #1s|other items?$/)).length).toBeGreaterThan(0);
     const rows = within(
       await screen.findByRole('list', { name: 'Drape of the Dreadful Rite, Heroic order' })
     ).getAllByRole('listitem');
