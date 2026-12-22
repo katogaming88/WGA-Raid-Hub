@@ -329,6 +329,32 @@ describe('build_rclc_export', () => {
     });
   });
 
+  it('says which team the export is for, on each track (addon #99)', async () => {
+    await withSeasons('authenticated', OFFICER_T1, async (q) => {
+      const { rows } = await q('select name from public.teams where id = 1');
+      for (const track of ['Hero', 'Myth']) {
+        const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', track]);
+        expect(res.rows[0].payload.team).toEqual({ id: 1, name: rows[0].name });
+      }
+    });
+  });
+
+  it('names the team asked for, not always the first (addon #99)', async () => {
+    await withSeasons('authenticated', OFFICER_T2, async (q) => {
+      const { rows } = await q('select name from public.teams where id = 2');
+      const res = await q('select public.build_rclc_export(2, $1, $2) as payload', ['export-test', 'Hero']);
+      expect(res.rows[0].payload.team).toEqual({ id: 2, name: rows[0].name });
+    });
+  });
+
+  it('refuses a signed-out caller', async () => {
+    await withSeasons('anon', null, async (q) => {
+      await expect(q('select public.build_rclc_export(1, $1, $2)', ['export-test', 'Hero'])).rejects.toThrow(
+        'permission denied'
+      );
+    });
+  });
+
   it("attaches the site's default wishlist tier labels when the team has no overrides", async () => {
     await withSeasons('authenticated', OFFICER_T1, async (q) => {
       const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);

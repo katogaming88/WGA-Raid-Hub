@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  159 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  12 h 4 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  12 h 24 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **345 h 33 m** |             |
+| **All revamp work**                |  **345 h 53 m** |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 3 h 38 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 1 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1312,6 +1312,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:55 AM-12:05 PM | #1491: the Attendance menu drops its Scores item; stamp 3.396.11 | Phase 2: Before the new site goes live / What going live changes | 10 m | 10 m build | 80,000 | Estimated to the end of the build. Review and merge not yet counted |
 | 1:12-1:47 PM | #1491: Attendance made a plain link (Kat), a browser test fix, PR #2269 merged, cleanup, #1487 | Phase 2: Before the new site goes live / What going live changes | 35 m | ~25 m build, ~10 m Kat | 70,000 | Estimated |
 | 1:47-2:02 PM | #1748: an already-linked Battle.net on the join and apply pages says what to do; tests, stamp 3.396.12 | Phase 2: Before the new site goes live / What going live changes | 15 m | 15 m build | 90,000 | Estimated. Review and merge not yet counted |
+| 2:02-2:20 PM | addon #99 started: Kat's picks (reset clears the team shown, 3 teams kept, tabs); site part: `build_rclc_export()` names its team, migration, test, decision log, stamp 3.397.0 | Phase 3: After the new site goes live / Addon and Sync | 20 m | ~15 m build, ~5 m Kat | 120,000 | Estimated. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -1,0 +1,287 @@
+-- addon #99: build_rclc_export() also says which team the export is for.
+--
+-- The addon keeps one set of priority data and merges every pasted import into
+-- it, so pasting a second team's export mixed the two teams' names. With the
+-- team's id and name in the export, the addon keeps each team's data apart and
+-- says whose it is. Both site buttons and the Sync app's export only pass this
+-- result on, so all three carry it. The only change is the 'team' key added to
+-- the result; nothing else in the function moves. No data is touched.
+
+create or replace function public.build_rclc_export(p_team_id integer, p_season text, p_track text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_players jsonb;
+  v_priority jsonb;
+  v_status_labels jsonb;
+  v_track_key text;
+  v_myth_top_level smallint;
+begin
+  if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
+    raise exception 'Not authorized';
+  end if;
+  if p_track is null or p_track not in ('Hero', 'Myth') then
+    raise exception 'Invalid track';
+  end if;
+  v_track_key := case p_track when 'Hero' then 'H' when 'Myth' then 'M' end;
+  -- The 9/6 step's item level (#2086), as generate_priority_order() reads it
+  -- for worn gear.
+  select s.item_level into v_myth_top_level
+    from public.season_track_steps s
+   where s.season = p_season and s.track = 'Myth' and s.rank = 9;
+
+  with bis as (
+    select
+      p.name_realm,
+      i.wow_item_id,
+      ip.id,
+      case coalesce(ip.slot, i.slot)
+        -- BIS_SLOTS row labels (an officer-assigned position).
+        when 'Head' then 'helm'
+        when 'Neck' then 'neck'
+        when 'Shoulder' then 'shoulders'
+        when 'Back' then 'cloak'
+        when 'Chest' then 'chest'
+        when 'Wrist' then 'bracers'
+        when 'Hands' then 'gloves'
+        when 'Waist' then 'belt'
+        when 'Legs' then 'legs'
+        when 'Feet' then 'boots'
+        when 'Finger 1' then 'ring1'
+        when 'Finger 2' then 'ring2'
+        when 'Trinket 1' then 'trinket1'
+        when 'Trinket 2' then 'trinket2'
+        when 'Weapon' then 'mh2h'
+        when 'Off Hand' then 'oh'
+        -- Catalog slots (an item type), reached when a preference row has no
+        -- slot of its own. A type cannot say which of a paired position it
+        -- fills, so default to the first rather than dropping the entry.
+        when 'Finger' then 'ring1'
+        when 'Trinket' then 'trinket1'
+        when 'Two-Hand' then 'mh2h'
+        when 'One-Hand' then 'mh2h'
+        when 'Ranged' then 'mh2h'
+        when 'Held In Off-hand' then 'oh'
+        -- 'Curio' deliberately has no arm: a class-set trade token names no
+        -- gear position, so it is not exportable as a BiS slot.
+        else null
+      end as slot_key
+    from public.item_preferences ip
+    join public.players p on p.id = ip.player_id
+    join public.items i on i.id = ip.item_id
+    where p.team_id = p_team_id
+      and p.archived_at is null
+      and ip.season = p_season
+      and ip.status = 'bis'
+      and not i.is_placeholder
+      and i.source = 'raid'
+      and i.wow_item_id is not null
+  ),
+  bis_by_slot as (
+    select name_realm, slot_key, jsonb_agg(wow_item_id order by id) as item_ids
+    from bis
+    where slot_key is not null
+    group by name_realm, slot_key
+  ),
+  players_agg as (
+    select name_realm, jsonb_object_agg(slot_key, jsonb_build_object('bis', item_ids)) as slots
+    from bis_by_slot
+    group by name_realm
+  ),
+  -- Same exclusion generate_priority_order() applies at generation time
+  -- (#480): a Mythic recipient drops from every track's ranked list for that
+  -- item; a Heroic recipient drops from the Heroic list only.
+  recip as (
+    select
+      player_id,
+      item_id,
+      bool_or(track = 'Myth' and not regular) as has_myth,
+      bool_or(track = 'Hero' or (track = 'Myth' and regular)) as has_hero
+    from (
+      select
+        l.player_id,
+        l.item_id,
+        l.track,
+        l.response,
+        -- On an item a Mythic kill drops at 9/6 (#2086), a Mythic bonus roll
+        -- counts whatever the button list: from a Mythic kill that night it
+        -- is the 9/6 copy (#2098); otherwise the regular version, which takes
+        -- the raider off the Heroic list only.
+        b.bonus_roll,
+        case when b.bonus_roll then not public.from_mythic_kill(l) else false end as regular
+      from public.rclc_loot l
+      join public.items i on i.id = l.item_id
+      cross join lateral (
+        select coalesce(i.drops_myth_top and l.track = 'Myth' and lower(btrim(l.response)) = 'bonus loot', false) as bonus_roll
+      ) b
+      where l.team_id = p_team_id
+        and l.season = p_season
+        and l.player_id is not null
+    ) awards
+    -- Main spec awards only once the team saved a button list (#1561);
+    -- with none, every award, as today.
+    where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
+    group by player_id, item_id
+  ),
+  -- A rank's own player+item wishlist mark, when one actually exists --
+  -- BiS or Sidegrade (#1553); a Sidegrade mark sits beside a rank only on a
+  -- list saved before Suggest order stopped ranking it.
+  -- Not every ranked player has a row here: tier-token matching and other
+  -- fallback signals in generate_priority_order() can place a player with
+  -- no item_preferences entry behind them at all. Scoped to the tier being
+  -- exported (#936), the same scope generate_priority_order() ranks in: a
+  -- status from another tier beside a rank generated from this one is a label
+  -- the addon would show against a pick the raider did not make here.
+  -- Deduped to one row per player+item -- a dual-wieldable weapon can have
+  -- separate Weapon/Off Hand preference rows for the same item_id, and only
+  -- the single best-tier status should ever reach the export.
+  wish as (
+    select
+      player_id,
+      item_id,
+      (array_agg(status order by
+        case status
+          when 'bis' then 1
+          when 'ok' then 2
+        end
+      ))[1] as status
+    from public.item_preferences
+    where team_id = p_team_id
+      and season = p_season
+      and status in ('bis', 'ok')
+    group by player_id, item_id
+  ),
+  prio as (
+    select
+      i.wow_item_id,
+      p.name_realm,
+      po.rank,
+      w.status as wish_status
+    from public.priority_order po
+    join public.items i on i.id = po.item_id
+    join public.players p on p.id = po.player_id
+    left join recip r on r.player_id = po.player_id and r.item_id = po.item_id
+    left join wish w on w.player_id = po.player_id and w.item_id = po.item_id
+    where po.team_id = p_team_id
+      and p.archived_at is null
+      and po.season = p_season
+      and po.track = p_track
+      and not coalesce(r.has_myth, false)
+      and not (po.track = 'Hero' and coalesce(r.has_hero, false))
+  ),
+  prio_agg as (
+    select
+      wow_item_id,
+      jsonb_build_object(v_track_key, jsonb_agg(name_realm order by rank))
+      || jsonb_build_object(
+           v_track_key || '_status',
+           coalesce(
+             jsonb_object_agg(name_realm, wish_status) filter (where wish_status is not null),
+             '{}'::jsonb
+           )
+         ) as tracks
+    from prio
+    group by wow_item_id
+  ),
+  -- Raiders who marked the item Sidegrade and are not ranked on it (#1553),
+  -- under <track>_sidegrade, so the loot council can still favor them over a
+  -- Pass. A new key: an addon that does not know it ignores it. The same
+  -- received-item rule as the ranked list.
+  side as (
+    select i.wow_item_id, jsonb_agg(distinct p.name_realm) as names
+    from public.item_preferences ip
+    join public.players p on p.id = ip.player_id
+    join public.items i on i.id = ip.item_id
+    left join recip r on r.player_id = ip.player_id and r.item_id = ip.item_id
+    where ip.team_id = p_team_id
+      and p.team_id = p_team_id
+      and p.archived_at is null
+      and ip.season = p_season
+      and ip.status = 'ok'
+      and i.wow_item_id is not null
+      and not exists (
+            select 1 from public.item_preferences b
+             where b.player_id = ip.player_id and b.item_id = ip.item_id
+               and b.season = p_season and b.status = 'bis'
+          )
+      and not exists (
+            select 1 from public.priority_order po
+             where po.team_id = p_team_id and po.season = p_season and po.track = p_track
+               and po.item_id = ip.item_id and po.player_id = ip.player_id
+          )
+      and not coalesce(r.has_myth, false)
+      and not (p_track = 'Hero' and coalesce(r.has_hero, false))
+      -- An approved receipt counts too, as in Suggest order: a Mythic one
+      -- (the 9/6 copy, on an item a Mythic kill drops at 9/6) takes the
+      -- raider off both tracks, any other off Heroic.
+      and not exists (
+            select 1 from public.self_received_requests sr
+             where sr.team_id = p_team_id
+               and sr.player_id = ip.player_id
+               and sr.self_item_id = ip.item_id
+               and sr.status = 'approved'
+               and (
+                 (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
+                 or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
+               )
+          )
+      -- So does a copy the raider is wearing, the item itself or the piece
+      -- its tier token becomes this season: a Mythic one at the 9/6 item
+      -- level (on an item that drops it) takes them off both tracks, any
+      -- other Heroic or Mythic copy off Heroic.
+      and not exists (
+            select 1 from public.player_equipped_gear peg
+             where peg.player_id = ip.player_id
+               and peg.wow_item_id in (
+                     select i.wow_item_id
+                     union
+                     select ri.wow_item_id
+                       from public.tier_token_map ttm
+                       join public.items ri on ri.id = ttm.resolved_item_id
+                      where ttm.token_item_id = ip.item_id
+                        and ttm.season = p_season
+                   )
+               and (
+                 (peg.track = 'Myth'
+                  and (not coalesce(i.drops_myth_top, false) or coalesce(peg.item_level >= v_myth_top_level, false)))
+                 or (p_track = 'Hero' and peg.track in ('Hero', 'Myth'))
+               )
+          )
+    group by i.wow_item_id
+  ),
+  merged as (
+    select
+      coalesce(pa.wow_item_id, s.wow_item_id) as wow_item_id,
+      -- An item with only Sidegrade raiders still carries an empty ranked list,
+      -- so a pasted import replaces an old one instead of keeping it.
+      coalesce(pa.tracks, jsonb_build_object(v_track_key, '[]'::jsonb, v_track_key || '_status', '{}'::jsonb))
+        || case when s.names is null then '{}'::jsonb
+                else jsonb_build_object(v_track_key || '_sidegrade', s.names) end as tracks
+    from prio_agg pa
+    full join side s on s.wow_item_id = pa.wow_item_id
+  )
+  select
+    coalesce((select jsonb_object_agg(name_realm, slots) from players_agg), '{}'::jsonb),
+    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb)
+  into v_players, v_priority;
+
+  -- The default label for each mark the export carries (BiS and Sidegrade,
+  -- #1553), with the team's own names on top, so the addon always has a
+  -- complete set. A 'good' label a team saved earlier is dropped.
+  select (jsonb_build_object('bis', 'BiS', 'ok', 'Sidegrade')
+      || coalesce(
+           (select ts.config -> 'wishlistStatusLabels' from public.team_settings ts where ts.team_id = p_team_id),
+           '{}'::jsonb
+         )) - 'good' - 'catalyst' - 'pass'
+  into v_status_labels;
+
+  -- Which team the export is for (addon #99): the addon keeps each team's
+  -- data apart by the id, and shows the name. An older addon ignores the key.
+  return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels)
+    || jsonb_build_object('team', (select jsonb_build_object('id', t.id, 'name', t.name)
+                                     from public.teams t where t.id = p_team_id));
+end;
+$function$;

@@ -5180,3 +5180,13 @@ Shipped: `20261222001740_rare_items.sql`.
 - **What rare changes:** only the order Build every order works in, rare items first, so their `#1` goes out before anyone's count of `#1`s grows. The order itself is ranked as before.
 
 [Full discussion -> #2231](https://github.com/katogaming88/WGA-Raid-Hub/issues/2231).
+
+## addon #99 -- The loot council export names its team
+
+Shipped: `20261222141007_rclc_export_team.sql`.
+
+- **What:** `build_rclc_export()` adds a `team` key, `{ id, name }`, beside `players`, `priority` and `statusLabels`, on each track's export. Both site buttons and the Sync app's export only pass the result on, so all three carry it.
+- **Why:** the addon kept one set of priority data and merged every pasted export into it, so pasting a second team's export mixed the two teams' names, and a raider on two teams saw whichever came last. With the team in the export, the addon keeps each team's data apart by its id (a renamed team stays one set) and shows the name. An older addon ignores the key.
+- **Nothing else moves:** same access check, same lists, no data touched.
+
+[Full discussion -> addon #99](https://github.com/katogaming88/RCLootCouncil_PriorityLoot/issues/99).
