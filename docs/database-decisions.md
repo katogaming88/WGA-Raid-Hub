@@ -5150,3 +5150,20 @@ Shipped: `20261219112806_team_priority_numbers.sql`.
 - **Defaults reproduce the old function** (50/50 performance and attendance, sim gain off). The slot-worn steps (0.92 / 0.96) stay fixed. The Effort factor waits for #1567.
 
 [Full discussion -> #1566](https://github.com/katogaming88/WGA-Raid-Hub/issues/1566).
+
+---
+
+## #2263 -- The Sandbox's fake raiders get full wishlists for the open season
+
+Shipped: `20261221223032_sandbox_fake_wishlists_open_season.sql`.
+
+**By migration, as #2029, #2031 and #2118 were** (Kat, 2026-12-21). The Sandbox has MID3 open for wishlists, but the fake raiders' five picks each were for MID2, so on the MID3 Priority page they had no wishlist at all and Build every order (#2231) and the tank and healer lines had nothing to work on.
+
+- **Which season:** every season the Sandbox has open for wishlists (`team_seasons.wishlist_open`), for each fake raider who has no pick there yet. MID2 is not touched.
+- **BiS:** a pick in every slot they can use from that season's raid: armor of their own type, neck, cloak, two rings, two trinkets, a weapon their class can wield, and a shield or held off-hand when the weapon is one-handed. A pick must take the raider's main stat. In four of the five tier slots the pick is the tier token for their class.
+- **Sidegrade and Pass:** the second choice in a slot is a Sidegrade (`ok`), the third a Pass, so the wishlist page reads like a real raider's.
+- **PTR items count:** the next season's raid items are all still marked PTR.
+- **No priority lists saved:** the new picks land on Priority > Unmanaged for Build every order to fill in. The lists #2118 saved stay as they are.
+- **Safe anywhere:** only We Go Again's Sandbox; the real testers and Katorri's own wishlist are untouched; picks come from a hash, and a second run adds nothing because those raiders now have a pick that season.
+
+[Full discussion -> #2263](https://github.com/katogaming88/WGA-Raid-Hub/issues/2263).

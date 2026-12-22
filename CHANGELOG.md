@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.396.8] - 2026-12-21
+
+### Backend
+
+- The Sandbox's 20 fake raiders get a full wishlist for the season the Sandbox has open (MID3), so the priority tools can be tested on it: a BiS pick in every slot they can use (tier tokens, rings, trinkets, a weapon their class can wield and an off-hand with a one-handed one), with Sidegrade and Pass marks on the second and third choices. No priority lists are saved for them, so the new picks show on Priority > Unmanaged. MID2 wishlists, the real testers and other guilds are untouched. #2263.
+
+### Project
+
+- Test for the Sandbox wishlists migration, and its entry in the database decision log.
+
 ## [3.396.7] - 2026-12-21
 
 ### Project
