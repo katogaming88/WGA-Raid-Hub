@@ -21,6 +21,7 @@ import type { CatalogItem } from '../profile/lootPriority';
 import {
   bossOptions,
   buildOrderOf,
+  firstsElsewhere,
   mergeRoleLines,
   perfRole,
   roleLineBlock,
@@ -371,6 +372,7 @@ function Priority({
                       autoSuggest={params.get('suggest') === '1'}
                       onAutoSuggested={() => change({ suggest: null })}
                       gainOf={gainOf}
+                      firsts={firstsElsewhere(data, drafts, track, item.itemId)}
                     />
                   ) : item ? (
                     <ItemPanel

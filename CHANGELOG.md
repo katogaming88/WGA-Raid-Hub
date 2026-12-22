@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: on the team plan, Loot priority's Unmanaged tab has a "Build every Heroic order" (or Mythic) button. It fills in an order for each item with no order yet on that track, weapons, trinkets and tier first, and spreads out the #1 spots: each item's #1 goes to whoever in line is #1 on the fewest items so far, counting orders already saved, with ties to the higher spot. Items only tanks or only healers are in line for don't count. The orders load unsaved (Kat's pick), each item showing "built, not saved" with a Review button, so an officer checks and saves each one; items already set or open unsaved are left alone. Uses role lines when the team has them on. Part 2 of #2231.
+- New app: on the team plan, Loot priority's Unmanaged tab has a "Build every Heroic order" (or Mythic) button. It fills in an order for each item with no order yet on that track, weapons, trinkets and tier first, and spreads out the #1 spots: each item's #1 goes to whoever in line is #1 on the fewest items so far, counting orders already saved, with ties to the higher spot. Items only tanks or only healers are in line for don't count. The orders load unsaved (Kat's pick), each item showing "built, not saved" with a Review button, so an officer checks and saves each one; items already set or open unsaved are left alone. Uses role lines when the team has them on. The order editor also shows, on each raider's row, how many other items they are #1 on (saved, or built and not saved), so a #1 moved up to even out the counts can be seen. Part 2 of #2231.
 
 ## [3.396.8] - 2026-12-21
 

@@ -18,6 +18,7 @@ import {
   exportString,
   flaggedItemIds,
   firstCounts,
+  firstsElsewhere,
   itemFor,
   buildOrderOf,
   spreadFirsts,
@@ -502,6 +503,20 @@ describe('editing an order', () => {
     expect(built.get(101)).toEqual([10, 1]);
     expect(startingFirsts([[10, 11], [1, 10], [1]], roleOf)).toEqual(new Map([[1, 2]]));
     expect(savedOrders(DATA, 'Hero')[0]).toEqual([10, 11, 99]);
+  });
+
+  it('counts the #1s elsewhere from saved orders and other open orders, not this item', () => {
+    const saved = firstCounts(DATA, 'Hero', 6);
+    const open = {
+      '5|Hero': { order: [10, 11] },
+      '6|Hero': { order: [12] },
+      '7|Myth': { order: [10] },
+      '8|Hero': { order: [] }
+    };
+    const got = firstsElsewhere(DATA, open, 'Hero', 6);
+    // Item 6's own draft and the Mythic one don't count; 5 puts 10 first.
+    expect(got.get(10)).toBe((saved.get(10) ?? 0) + 1);
+    expect(got.get(12) ?? 0).toBe(saved.get(12) ?? 0);
   });
 
   it('builds weapons, trinkets and tier tokens before every other slot', () => {

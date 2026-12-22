@@ -751,6 +751,23 @@ export function spreadFirsts(
   return out;
 }
 
+// How many other items each raider is #1 on: the saved orders, and every
+// other order open and not saved.
+export function firstsElsewhere(
+  data: PriorityData,
+  drafts: Record<string, { order: number[] }>,
+  track: Track,
+  itemId: number
+): Map<number, number> {
+  const counts = firstCounts(data, track, itemId);
+  for (const [key, d] of Object.entries(drafts)) {
+    const [id, t] = key.split('|');
+    if (t !== track || Number(id) === itemId || d.order.length === 0) continue;
+    counts.set(d.order[0]!, (counts.get(d.order[0]!) ?? 0) + 1);
+  }
+  return counts;
+}
+
 // How many #1 spots each raider holds on other items on this track.
 export function firstCounts(data: PriorityData, track: Track, exceptItemId: number): Map<number, number> {
   const counts = new Map<number, number>();
