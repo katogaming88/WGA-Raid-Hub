@@ -12,11 +12,21 @@ answers to.
 
 ---
 
-## [3.396.8] - 2026-12-21
+## [3.396.9] - 2026-12-21
 
 ### Project
 
 - New app: on the team plan, Loot priority's Unmanaged tab has a "Build every Heroic order" (or Mythic) button. It fills in an order for each item with no order yet on that track, weapons, trinkets and tier first, and spreads out the #1 spots: each item's #1 goes to whoever in line is #1 on the fewest items so far, counting orders already saved, with ties to the higher spot. Items only tanks or only healers are in line for don't count. The orders load unsaved (Kat's pick), each item showing "built, not saved" with a Review button, so an officer checks and saves each one; items already set or open unsaved are left alone. Uses role lines when the team has them on. Part 2 of #2231.
+
+## [3.396.8] - 2026-12-21
+
+### Backend
+
+- The Sandbox's 20 fake raiders get a full wishlist for the season the Sandbox has open (MID3), so the priority tools can be tested on it: a BiS pick in every slot they can use (tier tokens, rings, trinkets, a weapon their class can wield and an off-hand with a one-handed one), with Sidegrade and Pass marks on the second and third choices. No priority lists are saved for them, so the new picks show on Priority > Unmanaged. MID2 wishlists, the real testers and other guilds are untouched. #2263.
+
+### Project
+
+- Test for the Sandbox wishlists migration, and its entry in the database decision log.
 
 ## [3.396.7] - 2026-12-21
 
