@@ -152,3 +152,5 @@ select k.team_id, k.player_id, k.item_id, k.status, k.slot, k.season
          select 1 from sandbox_wish_picks w
           where w.player_id = k.player_id and w.grp = 'Weapon' and w.pick = 1 and w.item_slot = 'One-Hand'))
 on conflict do nothing;
+
+drop table sandbox_wish_picks, sandbox_wish_weapons, sandbox_wish_people;

@@ -68,6 +68,17 @@ async function sandbox(q, guildId) {
       'insert into public.tier_token_map (token_item_id, class, resolved_item_id, season) values ($1, $2, $3, $4)',
       [token, cls, piece, SEASON]
     );
+  // The seed has only Mage / Frost, so the specs this test needs are made here.
+  for (const [cls, sp, role] of [
+    ['Warrior', 'Protection', 'Tank'],
+    ['Warrior', 'Fury', 'Melee'],
+    ['Mage', 'Fire', 'Ranged']
+  ])
+    await q('insert into public.classes_specs (class, spec, role) values ($1, $2, $3) on conflict do nothing', [
+      cls,
+      sp,
+      role
+    ]);
   const spec = async (cls, name) =>
     (await q('select id from public.classes_specs where class = $1 and spec = $2', [cls, name])).rows[0].id;
   const players = {};
@@ -168,7 +179,6 @@ describe('the Sandbox fake wishlists', () => {
       expect(await marks(q, players['Fakemage-Sandbox'])).toHaveLength(1);
       const once = (await marks(q, players['Fakewarrior-Sandbox'])).length;
       expect(once).toBeGreaterThan(5);
-      await q('drop table sandbox_wish_people, sandbox_wish_weapons, sandbox_wish_picks');
       await q(MIGRATION);
       expect(await marks(q, players['Fakewarrior-Sandbox'])).toHaveLength(once);
     });
