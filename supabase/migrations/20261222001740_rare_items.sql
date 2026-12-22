@@ -20,7 +20,9 @@
 --   2. team_rare_items: an officer's call on an item for a team and season,
 --      either way: rare = true tags it (a trinket, say), rare = false turns a
 --      suggestion down. No row leaves the suggestion standing. Officers who
---      manage loot write it; officers who view loot read it.
+--      view loot read it; officers who manage loot write it through
+--      set_rare_item(), which stamps who and when and writes the audit log
+--      (CodeRabbit on PR #2268).
 --
 -- No existing row is changed except has_effect and has_socket, which are new.
 
@@ -46,46 +48,74 @@ create table public.team_rare_items (
 comment on table public.team_rare_items is
   'An officer''s call on whether an item is rare for a team and season (#2231): rare items are built first by Build every order. rare = true tags it, rare = false turns down the suggestion from items.has_effect; no row leaves the suggestion standing. Written from the Priority page by officers who manage loot.';
 comment on column public.team_rare_items.set_by is
-  'The person who made the call, set by the trigger.';
+  'The person who made the call, set by set_rare_item().';
 comment on column public.team_rare_items.set_at is
-  'When the call was made, set by the trigger.';
+  'When the call was made, set by set_rare_item().';
 
 alter table public.team_rare_items owner to postgres;
 alter table public.team_rare_items enable row level security;
-
--- Who made the call and when, whatever the client sends.
-create function public.team_rare_items_stamp()
-returns trigger
-language plpgsql
-set search_path = public
-as $$
-begin
-  new.set_by := public.my_person_id();
-  new.set_at := now();
-  return new;
-end $$;
-
-revoke all on function public.team_rare_items_stamp() from public, anon;
-
-create trigger trg_team_rare_items_stamp
-  before insert or update on public.team_rare_items
-  for each row execute function public.team_rare_items_stamp();
 
 create policy "Claude readers read team_rare_items" on public.team_rare_items
   for select to claude_readers using (true);
 create policy "Officers read team_rare_items" on public.team_rare_items for select
   using (((team_id = any ((select my_permission_team_ids('view_loot'::text))::integer[])) or (select is_site_admin())));
-create policy "Officers add team_rare_items" on public.team_rare_items for insert
-  with check (((team_id = any ((select my_permission_team_ids('manage_loot'::text))::integer[])) or (select is_site_admin())));
-create policy "Officers change team_rare_items" on public.team_rare_items for update
-  using (((team_id = any ((select my_permission_team_ids('manage_loot'::text))::integer[])) or (select is_site_admin())))
-  with check (((team_id = any ((select my_permission_team_ids('manage_loot'::text))::integer[])) or (select is_site_admin())));
-create policy "Officers remove team_rare_items" on public.team_rare_items for delete
-  using (((team_id = any ((select my_permission_team_ids('manage_loot'::text))::integer[])) or (select is_site_admin())));
 
+-- Read only for signed-in callers: every write goes through set_rare_item().
 revoke all on table public.team_rare_items from public, anon, authenticated, service_role;
-grant select, insert, update, delete on table public.team_rare_items to authenticated;
+grant select on table public.team_rare_items to authenticated;
 grant select, insert, update, delete on table public.team_rare_items to service_role;
+
+-- An officer's call on one item: true tags it rare, false turns the
+-- suggestion down, null clears the call so the suggestion stands again. A
+-- clear with nothing to clear changes nothing and logs nothing.
+create function public.set_rare_item(p_team_id integer, p_season text, p_item_id integer, p_rare boolean)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_item_name text;
+begin
+  if auth.uid() is null then
+    raise exception 'Not signed in';
+  end if;
+  if not (public.has_team_permission(p_team_id, 'manage_loot') or public.is_site_admin()) then
+    raise exception 'Not authorized';
+  end if;
+
+  select name into v_item_name from public.items where id = p_item_id;
+  if not found then
+    raise exception 'That item is not in the item list. Reload the page.';
+  end if;
+  if not exists (select 1 from public.seasons where code = p_season) then
+    raise exception 'That season is not in the season list. Reload the page.';
+  end if;
+
+  if p_rare is null then
+    delete from public.team_rare_items
+     where team_id = p_team_id and season = p_season and item_id = p_item_id;
+    if not found then
+      return;
+    end if;
+  else
+    insert into public.team_rare_items (team_id, season, item_id, rare, set_by, set_at)
+    values (p_team_id, p_season, p_item_id, p_rare, public.my_person_id(), now())
+    on conflict (team_id, season, item_id) do update
+      set rare = excluded.rare, set_by = excluded.set_by, set_at = excluded.set_at;
+  end if;
+
+  perform public.write_audit_log(
+    p_team_id,
+    'Rare Item Set',
+    'items',
+    p_item_id,
+    jsonb_build_object('item', v_item_name, 'season', p_season, 'rare', p_rare)
+  );
+end $$;
+
+revoke all on function public.set_rare_item(integer, text, integer, boolean) from public, anon;
+grant execute on function public.set_rare_item(integer, text, integer, boolean) to authenticated;
 
 -- has_effect and has_socket for Season 2's and Season 3's raid weapons, armor,
 -- rings and necks, from scripts/fetch-item-effects.js on 2026-12-22 (live

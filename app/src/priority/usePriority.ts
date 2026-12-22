@@ -263,15 +263,12 @@ export function useSaveOrder(teamId: number, season: string) {
 }
 
 // An officer's Rare tag (#2231 part 3): true or false saves it, null goes back
-// to the suggestion. The table's trigger stamps who and when.
+// to the suggestion (the generated types can't say an argument takes null).
+// set_rare_item() stamps who and when and logs it.
 export function useSetRare(teamId: number, season: string) {
   return useSupabaseMutation<unknown, { itemId: number; rare: boolean | null }>(
     (client, { itemId, rare }) =>
-      rare === null
-        ? client.from('team_rare_items').delete().eq('team_id', teamId).eq('season', season).eq('item_id', itemId)
-        : client
-            .from('team_rare_items')
-            .upsert({ team_id: teamId, season, item_id: itemId, rare }, { onConflict: 'team_id,season,item_id' }),
+      client.rpc('set_rare_item', { p_team_id: teamId, p_season: season, p_item_id: itemId, p_rare: rare as boolean }),
     { key: ['set-rare', teamId], refreshes: [['priority-data', teamId, season]] }
   );
 }

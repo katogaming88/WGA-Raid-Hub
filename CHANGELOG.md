@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- Items get `has_effect` and `has_socket` flags from Wowhead: an Equip or Use line (a raid's own damage-taken line doesn't count), and a socket, which on a ring or neck is the extra one a rare one drops with. Filled in for the MID2 and MID3 raids' weapons, armor, rings and necks (23 of 302 with an effect, 1 with a socket). A new `team_rare_items` table keeps an officer's Rare or Not rare tag on an item, per team and season, stamped with who set it. Officers with loot view read it, officers who manage loot change it. `scripts/fetch-item-effects.js` writes the flag for a new raid. Part 3 of #2231.
+- Items get `has_effect` and `has_socket` flags from Wowhead: an Equip or Use line (a raid's own damage-taken line doesn't count), and a socket, which on a ring or neck is the extra one a rare one drops with. Filled in for the MID2 and MID3 raids' weapons, armor, rings and necks (23 of 302 with an effect, 1 with a socket). A new `team_rare_items` table keeps an officer's Rare or Not rare tag on an item, per team and season, stamped with who set it. Officers with loot view read it; officers who manage loot change it through `set_rare_item()`, which writes the audit log. `scripts/fetch-item-effects.js` writes the flag for a new raid. Part 3 of #2231.
 
 ### Project
 

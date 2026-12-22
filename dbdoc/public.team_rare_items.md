@@ -12,8 +12,8 @@ An officer's call on whether an item is rare for a team and season (#2231): rare
 | season | text |  | false |  | [public.seasons](public.seasons.md) |  |
 | item_id | integer |  | false |  | [public.items](public.items.md) |  |
 | rare | boolean |  | false |  |  |  |
-| set_by | integer |  | true |  | [public.people](public.people.md) | The person who made the call, set by the trigger. |
-| set_at | timestamp with time zone | now() | false |  |  | When the call was made, set by the trigger. |
+| set_by | integer |  | true |  | [public.people](public.people.md) | The person who made the call, set by set_rare_item(). |
+| set_at | timestamp with time zone | now() | false |  |  | When the call was made, set by set_rare_item(). |
 
 ## Constraints
 
@@ -30,12 +30,6 @@ An officer's call on whether an item is rare for a team and season (#2231): rare
 | Name | Definition |
 | ---- | ---------- |
 | team_rare_items_pkey | CREATE UNIQUE INDEX team_rare_items_pkey ON public.team_rare_items USING btree (team_id, season, item_id) |
-
-## Triggers
-
-| Name | Definition |
-| ---- | ---------- |
-| trg_team_rare_items_stamp | CREATE TRIGGER trg_team_rare_items_stamp BEFORE INSERT OR UPDATE ON public.team_rare_items FOR EACH ROW EXECUTE FUNCTION team_rare_items_stamp() |
 
 ## Relations
 

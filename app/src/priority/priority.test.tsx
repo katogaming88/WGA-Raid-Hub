@@ -1101,15 +1101,13 @@ describe('Loot priority page', () => {
     expect(box).toBeChecked();
     expect(screen.getByText('Set by an officer.')).toBeInTheDocument();
     await userEvent.click(box);
-    expect(client.writes).toContainEqual(
-      expect.objectContaining({
-        table: 'team_rare_items',
-        method: 'upsert',
-        values: { team_id: 1, season: 'MID2', item_id: 1, rare: false }
-      })
-    );
+    const call = (rare: boolean | null) => [
+      'set_rare_item',
+      { p_team_id: 1, p_season: 'MID2', p_item_id: 1, p_rare: rare }
+    ];
+    expect(client.rpcs).toContainEqual(call(false));
     await userEvent.click(screen.getByRole('button', { name: 'Use the suggestion' }));
-    expect(client.writes).toContainEqual(expect.objectContaining({ table: 'team_rare_items', method: 'delete' }));
+    expect(client.rpcs).toContainEqual(call(null));
   });
 
   it('offers no Build every order off the team plan', async () => {

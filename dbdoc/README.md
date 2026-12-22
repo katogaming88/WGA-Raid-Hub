@@ -534,7 +534,7 @@
 | public.players_member_gets_name | trigger |  | FUNCTION |
 | public.wishlist_unlock_needs_closed_seasons | trigger |  | FUNCTION |
 | public.generate_priority_order | record | p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb | FUNCTION |
-| public.team_rare_items_stamp | trigger |  | FUNCTION |
+| public.set_rare_item | void | p_team_id integer, p_season text, p_item_id integer, p_rare boolean | FUNCTION |
 
 ## Enums
 

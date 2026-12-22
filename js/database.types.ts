@@ -8288,6 +8288,15 @@ export type Database = {
         }
         Returns: number
       }
+      set_rare_item: {
+        Args: {
+          p_item_id: number
+          p_rare: boolean
+          p_season: string
+          p_team_id: number
+        }
+        Returns: undefined
+      }
       set_report_kind: {
         Args: { p_kind: string; p_report_code: string; p_team_id: number }
         Returns: undefined
