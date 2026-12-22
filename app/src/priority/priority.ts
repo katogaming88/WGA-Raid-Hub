@@ -76,7 +76,10 @@ export type PriorityData = {
   bosses: BossRow[];
   tierPieces: TierPieceRow[];
   received: ReceivedRow[];
+  // Officers' Rare or Not rare tags this season (#2231 part 3).
+  rare: RareRow[];
 };
+export type RareRow = { item_id: number; rare: boolean };
 
 const norm = (s: string) =>
   s
@@ -689,15 +692,30 @@ export function roleLineBlock(players: readonly PlayerRow[], tierToken: boolean)
 
 // -- Build every order (#2231 part 2) ----------------------------------------
 
-// Build order (Kat, 2026-12-19): weapons, trinkets and tier tokens first, so
-// the big items get the even spread of #1s, then every other slot. Rare items
-// will go ahead of both (part 3).
+// Rare (#2231 part 3): an officer's tag wins; otherwise a weapon or armor
+// piece with an Equip or Use line is suggested. has_effect is only filled for
+// those, so tier tokens, rings, necks and trinkets wait for an officer.
+export type Rare = { rare: boolean; tagged: boolean };
+export function rareOf(itemId: number, data: PriorityData, catalog: CatalogItem[]): Rare {
+  const tag = data.rare.find((r) => r.item_id === itemId);
+  if (tag) return { rare: tag.rare, tagged: true };
+  return { rare: catalog.find((i) => i.id === itemId)?.has_effect === true, tagged: false };
+}
+
+// Build order (Kat, 2026-12-19): rare items first, then weapons, trinkets and
+// tier tokens, so the items that matter most get the even spread of #1s, then
+// every other slot.
 const BIG_SLOTS = new Set(['One-Hand', 'Two-Hand', 'Ranged', 'Off Hand', 'Trinket']);
 
-export function buildOrderOf<T extends { itemId: number; slot: string }>(items: T[], data: PriorityData): T[] {
+export function buildOrderOf<T extends { itemId: number; slot: string }>(
+  items: T[],
+  data: PriorityData,
+  catalog: CatalogItem[]
+): T[] {
   const tokens = new Set(data.tierPieces.map((t) => t.token_item_id));
-  const big = (i: T) => BIG_SLOTS.has(i.slot) || tokens.has(i.itemId);
-  return [...items.filter(big), ...items.filter((i) => !big(i))];
+  const rank = (i: T) =>
+    rareOf(i.itemId, data, catalog).rare ? 0 : BIG_SLOTS.has(i.slot) || tokens.has(i.itemId) ? 1 : 2;
+  return [0, 1, 2].flatMap((r) => items.filter((i) => rank(i) === r));
 }
 
 // An item only tanks or only healers are in line for does not count toward

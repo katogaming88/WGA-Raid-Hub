@@ -172,7 +172,7 @@ export function useCatalog() {
       client
         .from('items')
         .select(
-          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, expansion, item_seasons(season)'
+          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, has_effect, expansion, item_seasons(season)'
         )
         .order('id')
         .range(from, to)

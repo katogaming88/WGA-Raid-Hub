@@ -40,6 +40,9 @@ export type CatalogItem = {
   wow_item_id?: number | null;
   is_ptr?: boolean | null;
   icon?: string | null;
+  // Wowhead shows an Equip or Use line: the rare-item suggestion (#2231).
+  // Null until checked; only raid weapons and armor are.
+  has_effect?: boolean | null;
 };
 
 const SECONDARY_LABEL: Record<string, string> = {

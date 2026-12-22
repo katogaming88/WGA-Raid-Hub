@@ -22,6 +22,7 @@ import {
   firstsText,
   itemFor,
   buildOrderOf,
+  rareOf,
   spreadFirsts,
   startingFirsts,
   savedOrders,
@@ -165,7 +166,8 @@ const DATA: PriorityData = {
   ],
   tierPieces: [{ class: 'Warlock', resolved_item_id: 6, resolved: { wow_item_id: 5006, slot: 'Shoulder' } }],
   // An officer approved Amazon's report of a Mythic amulet.
-  received: [{ player_id: 12, self_item_id: 3, track: 'Myth' }]
+  received: [{ player_id: 12, self_item_id: 3, track: 'Myth' }],
+  rare: []
 };
 
 describe('conflict flags and contested items', () => {
@@ -541,7 +543,29 @@ describe('editing an order', () => {
       { itemId: 4, slot: 'Two-Hand' }
     ];
     const data = { ...DATA, tierPieces: [{ class: 'Warlock', token_item_id: 3, resolved_item_id: 9, resolved: null }] };
-    expect(buildOrderOf(items, data).map((i) => i.itemId)).toEqual([2, 3, 4, 1]);
+    expect(buildOrderOf(items, data, CATALOG).map((i) => i.itemId)).toEqual([2, 3, 4, 1]);
+  });
+
+  // #2231 part 3: an item with an effect is suggested rare and built first;
+  // an officer's tag wins either way.
+  it('builds rare items first, an officer tag outranking the suggestion', () => {
+    const items = [
+      { itemId: 1, slot: 'Back' },
+      { itemId: 2, slot: 'Back' },
+      { itemId: 4, slot: 'Two-Hand' }
+    ];
+    const catalog = CATALOG.map((i) => (i.id === 1 ? { ...i, has_effect: true } : i));
+    expect(rareOf(1, DATA, catalog)).toEqual({ rare: true, tagged: false });
+    expect(buildOrderOf(items, DATA, catalog).map((i) => i.itemId)).toEqual([1, 4, 2]);
+    const tagged = {
+      ...DATA,
+      rare: [
+        { item_id: 1, rare: false },
+        { item_id: 2, rare: true }
+      ]
+    };
+    expect(rareOf(1, tagged, catalog)).toEqual({ rare: false, tagged: true });
+    expect(buildOrderOf(items, tagged, catalog).map((i) => i.itemId)).toEqual([2, 4, 1]);
   });
 
   it('merges inside each run of bench, trial and tier pieces worn, never across', () => {
@@ -1060,7 +1084,34 @@ describe('Loot priority page', () => {
     expect(client.rpcs.map(([name]) => name)).not.toContain('save_priority_order');
   });
 
+  // #2231 part 3: the Rare tag, on the team plan only.
+  it('tags an item rare from the order editor, and goes back to the suggestion', async () => {
+    const base = handlers({ ...TABLES, team_rare_items: [{ item_id: 1, rare: true }] });
+    const { client } = renderApp(`${PAGE}?item=1`, {
+      ...base,
+      from: (read) =>
+        read.table === 'teams' && read.columns?.includes('team_plan') ? { data: { team_plan: true } } : base.from!(read)
+    });
+    const box = await screen.findByRole('checkbox', { name: 'Rare item' });
+    expect(box).toBeChecked();
+    expect(screen.getByText('Set by an officer.')).toBeInTheDocument();
+    await userEvent.click(box);
+    expect(client.writes).toContainEqual(
+      expect.objectContaining({
+        table: 'team_rare_items',
+        method: 'upsert',
+        values: { team_id: 1, season: 'MID2', item_id: 1, rare: false }
+      })
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Use the suggestion' }));
+    expect(client.writes).toContainEqual(expect.objectContaining({ table: 'team_rare_items', method: 'delete' }));
+  });
+
   it('offers no Build every order off the team plan', async () => {
+    renderApp(`${PAGE}?item=1`, handlers(TABLES));
+    expect(await screen.findByRole('button', { name: 'Suggest order' })).toBeInTheDocument();
+    expect(screen.queryByRole('checkbox', { name: 'Rare item' })).toBeNull();
+    cleanup();
     renderApp(`${PAGE}?tab=unmanaged`, handlers(TABLES));
     await userEvent.click(await screen.findByRole('tab', { name: 'Back' }));
     expect(

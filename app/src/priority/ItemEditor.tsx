@@ -25,6 +25,7 @@ import {
   owned,
   poolFor,
   rankedRows,
+  rareOf,
   TRACK_LABEL,
   wasRank,
   type PriorityData,
@@ -32,7 +33,7 @@ import {
   type Track
 } from './priority';
 import { ConflictFlags } from './RowFlags';
-import { useSaveOrder, useSuggestOrder } from './usePriority';
+import { useSaveOrder, useSetRare, useSuggestOrder } from './usePriority';
 import { simScores } from '../settings/priorityCalc';
 import { usePriorityCalc } from '../settings/useSettings';
 
@@ -105,7 +106,12 @@ export function ItemEditor({
   const save = useSaveOrder(teamId, season);
   // Role lines (#2231) need the team plan, like the rest of the numbers.
   const calc = usePriorityCalc(teamId);
-  const roleLines = calc.data?.plan === true && calc.data.calc.roleLines;
+  const plan = calc.data?.plan === true;
+  const roleLines = plan && calc.data!.calc.roleLines;
+  const setRare = useSetRare(teamId, season);
+  const rare = rareOf(item.itemId, data, catalog);
+  const tagRare = (value: boolean | null) =>
+    setRare.mutate({ itemId: item.itemId, rare: value }, { onError: (e) => announce('error', errorMessage(e)) });
   const [wholeRoster, setWholeRoster] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const focusAfter = useRef<{ id: number; dir: 'up' | 'down' } | null>(null);
@@ -263,6 +269,31 @@ export function ItemEditor({
       </div>
 
       <div className="priority-editor-notes">
+        {plan && (
+          <p className="priority-rare">
+            <label>
+              <input
+                type="checkbox"
+                checked={rare.rare}
+                disabled={setRare.isPending}
+                onChange={(e) => tagRare(e.target.checked)}
+              />{' '}
+              Rare item
+            </label>
+            <span className="text-muted">
+              {rare.tagged
+                ? 'Set by an officer.'
+                : rare.rare
+                  ? 'Suggested: it has an Equip or Use effect.'
+                  : 'Build every order does rare items first.'}
+            </span>
+            {rare.tagged && (
+              <button type="button" className="link-button" disabled={setRare.isPending} onClick={() => tagRare(null)}>
+                Use the suggestion
+              </button>
+            )}
+          </p>
+        )}
         {draft?.note && <p className="priority-editor-note">{draft.note}</p>}
         {!managed && !draft && (
           <p className="text-muted priority-editor-note">

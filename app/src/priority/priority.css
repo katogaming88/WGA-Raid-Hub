@@ -997,7 +997,7 @@
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
   gap: var(--space-1) var(--space-4);
-  margin: var(--space-3) 0 0;
+  margin: 0 0 var(--space-2);
   padding: 0;
   list-style: none;
 }
@@ -1106,4 +1106,14 @@
 /* The count of other #1s sits on its own line under the raider's flags. */
 .priority-firsts {
   flex-basis: 100%;
+}
+
+/* The Rare tag (#2231 part 3): one line under the item's name. */
+.priority-rare {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-3);
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-sm);
 }
