@@ -40,7 +40,7 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
         // signup-character: the join and apply pages' Connect Battle.net (#1748).
         announce(
           'error',
-          'That Battle.net account is already connected to a different login on WGA Raid Hub, so it was not added to this one. If you have used Sign in with Battle.net before: sign out, sign in with Battle.net, choose “Already use WGA Raid Hub with Discord?”, then “Switch to my Discord account”. If that does not work, ask a site admin.'
+          'That Battle.net account is already connected to a different login on WGA Raid Hub, so it was not added to this one. If you have used Sign in with Battle.net before: sign out, sign in with Battle.net, choose “Already use WGA Raid Hub with Discord?”, then “Switch to my Discord account”. If that does not work, ask in the support Discord.'
         );
       } else {
         announce('error', `Sign-in did not finish: ${error}`);
