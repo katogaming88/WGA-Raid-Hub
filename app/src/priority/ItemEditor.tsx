@@ -49,6 +49,18 @@ export type Draft = {
 
 export const draftKey = (itemId: number, track: Track) => `${itemId}|${track}`;
 
+// Sim gain for the team's own numbers (#1566): the up-to-date gain of each
+// raider who has one; the biggest counts 100.
+export const simGainsFor = (players: PlayerRow[], gainOf: GainOf | null, itemId: number, track: Track) =>
+  simScores(
+    new Map(
+      players.map((p) => {
+        const g = gainOf?.(p.id, itemId, track);
+        return [p.id, g && g.sim && !g.stale && g.pct !== null ? g.pct : null] as const;
+      })
+    )
+  );
+
 // The side-panel editor (Kat, 2026-10-18, mockup 2B): the current site's
 // Priority Edit dialog, in the page. Move up and Move down do by keyboard what
 // dragging does by mouse, and each move is read out (#441).
@@ -65,7 +77,8 @@ export function ItemEditor({
   onDraft,
   autoSuggest,
   onAutoSuggested,
-  gainOf
+  gainOf,
+  firsts
 }: {
   teamId: number;
   season: string;
@@ -82,6 +95,8 @@ export function ItemEditor({
   onAutoSuggested: () => void;
   // Each raider's sim gain (#1443 part 2); null when the team has no sims.
   gainOf: GainOf | null;
+  // How many other items each raider is #1 on, saved or built and not saved.
+  firsts: ReadonlyMap<number, number>;
 }) {
   const { announce } = useStatus();
   const suggest = useSuggestOrder(teamId);
@@ -106,21 +121,9 @@ export function ItemEditor({
   const update = (patch: Partial<Draft>) =>
     onDraft({ order, locked: [...locked], scores, again: draft?.again ?? false, note: null, ...patch });
 
-  // Sim gain for the team's own numbers (#1566): the up-to-date gain of each
-  // raider who has one; the biggest counts 100.
-  const simGains = () =>
-    simScores(
-      new Map(
-        players.map((p) => {
-          const g = gainOf?.(p.id, item.itemId, track);
-          return [p.id, g && g.sim && !g.stale && g.pct !== null ? g.pct : null] as const;
-        })
-      )
-    );
-
   const runSuggest = () =>
     suggest.mutate(
-      { season, itemId: item.itemId, track, gains: simGains() },
+      { season, itemId: item.itemId, track, gains: simGainsFor(players, gainOf, item.itemId, track) },
       {
         onSuccess: (rows) => {
           // Nobody marked it BiS: with nothing unlocked to clear, say so and
@@ -339,6 +342,11 @@ export function ItemEditor({
                       </span>
                     )}
                     {score?.label && <span className="priority-flag">{score.label}</span>}
+                    <span className="text-muted priority-firsts">
+                      {firsts.get(r.playerId)
+                        ? `#1 on ${firsts.get(r.playerId)} other ${firsts.get(r.playerId) === 1 ? 'item' : 'items'}`
+                        : 'No other #1s'}
+                    </span>
                   </span>
                   <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                     {r.mark ? (MARK_LABEL[r.mark] ?? r.mark) : <span className="text-dim">No mark</span>}

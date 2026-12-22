@@ -15,11 +15,19 @@ import { editorSeason } from '../profile/wishlist';
 import { useCatalog, useCurrentSeason, useRaidZones, useWishlistSettings } from '../profile/useProfile';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
-import { useLootCouncil } from '../settings/useSettings';
+import { useLootCouncil, usePriorityCalc } from '../settings/useSettings';
 import { useSeasonRaids } from '../home/useHome';
 import type { CatalogItem } from '../profile/lootPriority';
 import {
   bossOptions,
+  buildOrderOf,
+  firstsElsewhere,
+  mergeRoleLines,
+  perfRole,
+  roleLineBlock,
+  savedOrders,
+  spreadFirsts,
+  startingFirsts,
   CONTESTED_MIN,
   contestedItems,
   flaggedItemIds,
@@ -47,8 +55,9 @@ import {
 } from './priority';
 import { ConflictFlags } from './RowFlags';
 import { ScoringTab, type ScoreDraft } from './Scoring';
-import { draftKey, ItemEditor, type Draft } from './ItemEditor';
+import { draftKey, ItemEditor, simGainsFor, type Draft } from './ItemEditor';
 import {
+  useBuildOrders,
   useClearNote,
   useExportString,
   useGearRuns,
@@ -303,17 +312,39 @@ function Priority({
               ) : tab === 'contested' ? (
                 <ContestedList contested={contested} />
               ) : tab === 'unmanaged' ? (
-                <UnmanagedList
-                  unmanaged={unmanaged}
-                  bosses={bossOptions(
-                    unmanaged.map((u) => u.item),
-                    raids
+                <>
+                  {officer && (
+                    <BuildOrders
+                      teamId={teamId}
+                      season={season}
+                      track={track}
+                      data={data}
+                      players={players}
+                      unmanaged={unmanaged}
+                      drafts={drafts}
+                      gainOf={gainOf}
+                      onBuilt={(built) => setDrafts((all) => ({ ...all, ...built }))}
+                    />
                   )}
-                  officer={officer}
-                  onSet={(id, t) =>
-                    change({ tab: null, item: String(id), track: t === 'Myth' ? 'mythic' : null, suggest: '1' })
-                  }
-                />
+                  <UnmanagedList
+                    unmanaged={unmanaged}
+                    bosses={bossOptions(
+                      unmanaged.map((u) => u.item),
+                      raids
+                    )}
+                    officer={officer}
+                    built={(id, t) => !!drafts[draftKey(id, t)]}
+                    // A built order opens as it is; anything else opens with a suggestion.
+                    onSet={(id, t) =>
+                      change({
+                        tab: null,
+                        item: String(id),
+                        track: t === 'Myth' ? 'mythic' : null,
+                        suggest: drafts[draftKey(id, t)] ? null : '1'
+                      })
+                    }
+                  />
+                </>
               ) : (
                 <div className="priority-split">
                   <ItemList
@@ -341,6 +372,7 @@ function Priority({
                       autoSuggest={params.get('suggest') === '1'}
                       onAutoSuggested={() => change({ suggest: null })}
                       gainOf={gainOf}
+                      firsts={firstsElsewhere(data, drafts, track, item.itemId)}
                     />
                   ) : item ? (
                     <ItemPanel
@@ -599,11 +631,13 @@ function UnmanagedList({
   unmanaged,
   bosses,
   officer,
+  built,
   onSet
 }: {
   unmanaged: Unmanaged[];
   bosses: string[];
   officer: boolean;
+  built: (itemId: number, track: Track) => boolean;
   onSet: (itemId: number, track: Track) => void;
 }) {
   if (unmanaged.length === 0) {
@@ -613,18 +647,20 @@ function UnmanagedList({
       </div>
     );
   }
-  return <UnmanagedSlots unmanaged={unmanaged} bosses={bosses} officer={officer} onSet={onSet} />;
+  return <UnmanagedSlots unmanaged={unmanaged} bosses={bosses} officer={officer} built={built} onSet={onSet} />;
 }
 
 function UnmanagedSlots({
   unmanaged,
   bosses,
   officer,
+  built,
   onSet
 }: {
   unmanaged: Unmanaged[];
   bosses: string[];
   officer: boolean;
+  built: (itemId: number, track: Track) => boolean;
   onSet: (itemId: number, track: Track) => void;
 }) {
   const [boss, setBoss] = useState('');
@@ -637,10 +673,14 @@ function UnmanagedSlots({
   );
   const tabs = withAll(groups, boss);
   const [tab, setChosen] = useSlotTab(tabs);
+  // Built and not saved: the same ring as the item list's slots.
+  const unsaved = new Set(
+    unmanaged.filter((u) => u.missing.some((t) => built(u.item.itemId, t))).map((u) => u.item.itemId)
+  );
   return (
     <div className="priority-split">
       <div className="priority-by-slot">
-        <PrioritySlotTabs groups={tabs} chosen={tab} onChoose={setChosen} />
+        <PrioritySlotTabs groups={tabs} chosen={tab} unsaved={unsaved} onChoose={setChosen} />
         <div className="priority-slot-body">
           <p className="text-muted">
             {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
@@ -670,17 +710,24 @@ function UnmanagedSlots({
                         <ItemLink link={i.link}>{i.name}</ItemLink>
                         <span className="text-muted priority-unmanaged-what">
                           {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
+                          {tracks
+                            .filter((t) => built(i.itemId, t))
+                            .map((t) => (
+                              <span key={t} className="priority-built-note">
+                                ; {TRACK_LABEL[t]} order built, not saved
+                              </span>
+                            ))}
                         </span>
                         {officer &&
                           tracks.map((t) => (
                             <button
                               key={t}
                               type="button"
-                              className="button"
-                              aria-label={`Set ${TRACK_LABEL[t]} for ${i.name}`}
+                              className={built(i.itemId, t) ? 'button button-primary' : 'button'}
+                              aria-label={`${built(i.itemId, t) ? 'Review' : 'Set'} ${TRACK_LABEL[t]} for ${i.name}`}
                               onClick={() => onSet(i.itemId, t)}
                             >
-                              Set {TRACK_LABEL[t]}
+                              {built(i.itemId, t) ? 'Review' : 'Set'} {TRACK_LABEL[t]}
                             </button>
                           ))}
                       </li>
@@ -692,6 +739,130 @@ function UnmanagedSlots({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+// Build every order (#2231 part 2, team plan): Suggest order for each item
+// with no order on the track, weapons, trinkets and tier first, with the #1
+// spots spread out, loaded as unsaved orders (Kat, 2026-12-21) for an officer
+// to open, check and save. Items already set, or open unsaved, are left alone.
+function BuildOrders({
+  teamId,
+  season,
+  track,
+  data,
+  players,
+  unmanaged,
+  drafts,
+  gainOf,
+  onBuilt
+}: {
+  teamId: number;
+  season: string;
+  track: Track;
+  data: PriorityData;
+  players: PlayerRow[];
+  unmanaged: Unmanaged[];
+  drafts: Record<string, Draft>;
+  gainOf: GainOf | null;
+  onBuilt: (built: Record<string, Draft>) => void;
+}) {
+  const { announce } = useStatus();
+  const calc = usePriorityCalc(teamId);
+  const build = useBuildOrders(teamId);
+  if (calc.data?.plan !== true) return null;
+  const roleLines = calc.data.calc.roleLines;
+  const onTrack = unmanaged.filter((u) => u.missing.includes(track));
+  const todo = buildOrderOf(
+    onTrack.filter((u) => !drafts[draftKey(u.item.itemId, track)]).map((u) => u.item),
+    data
+  );
+  // Built (or opened) and not saved yet: stays up until each one is saved.
+  const waiting = onTrack.length - todo.length;
+  if (todo.length === 0 && waiting === 0) return null;
+  const label = TRACK_LABEL[track];
+
+  const run = () =>
+    build.mutate(
+      {
+        season,
+        track,
+        items: todo.map((i) => ({ itemId: i.itemId, gains: simGainsFor(players, gainOf, i.itemId, track) }))
+      },
+      {
+        onSuccess: (rows) => {
+          const roles = new Map(players.map((p) => [p.id, perfRole(p.classes_specs?.role)]));
+          const roleOf = (id: number) => roles.get(id) ?? 'dps';
+          const tokens = new Set(data.tierPieces.map((t) => t.token_item_id));
+          const before = todo
+            .map((i) => {
+              const r = rows.get(i.itemId) ?? [];
+              const order = roleLines
+                ? mergeRoleLines(r, roleLineBlock(players, tokens.has(i.itemId)))
+                : r.map((x) => x.player_id);
+              return { itemId: i.itemId, order };
+            })
+            .filter((b) => b.order.length > 0);
+          const open = Object.entries(drafts)
+            .filter(([key]) => key.endsWith(`|${track}`))
+            .map(([, d]) => d.order);
+          const built = spreadFirsts(before, startingFirsts([...savedOrders(data, track), ...open], roleOf), roleOf);
+          const next: Record<string, Draft> = {};
+          for (const [itemId, order] of built) {
+            const scores: Draft['scores'] = {};
+            for (const r of rows.get(itemId) ?? [])
+              scores[r.player_id] = { score: r.weighted_total, label: r.status_label ?? '' };
+            next[draftKey(itemId, track)] = {
+              order,
+              locked: [],
+              scores,
+              again: true,
+              note: 'Built by Build every order. Not saved yet.'
+            };
+          }
+          onBuilt(next);
+          const empty = todo.length - built.size;
+          if (built.size === 0) {
+            announce(
+              'success',
+              `Nobody has marked any of these ${todo.length} items BiS, so there was nothing to build.`
+            );
+            return;
+          }
+          announce(
+            'success',
+            `Built ${built.size} ${label} ${built.size === 1 ? 'order' : 'orders'}. Not saved yet: open each item, check it and save.` +
+              (empty
+                ? ` ${empty} ${empty === 1 ? 'item has' : 'items have'} nobody who marked it BiS, so ${empty === 1 ? 'it was' : 'they were'} left alone.`
+                : '')
+          );
+        },
+        onError: (error) => announce('error', errorMessage(error))
+      }
+    );
+
+  return (
+    <div className="priority-build">
+      {waiting > 0 && (
+        <p className="priority-built-waiting">
+          <strong>
+            {waiting} {label} {waiting === 1 ? 'order' : 'orders'} not saved yet.
+          </strong>{' '}
+          Press Review on each one below, check it and save it.
+        </p>
+      )}
+      {todo.length > 0 && (
+        <>
+          <button type="button" className="button" disabled={build.isPending} onClick={run}>
+            {build.isPending ? 'Building…' : `Build every ${label} order`}
+          </button>
+          <span className="text-muted">
+            Fills in the {todo.length} {todo.length === 1 ? 'item' : 'items'} with no {label} order yet: weapons,
+            trinkets and tier first, with the #1 spots spread out. Nothing saves until you open an item and save it.
+          </span>
+        </>
+      )}
     </div>
   );
 }
