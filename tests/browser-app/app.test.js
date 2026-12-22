@@ -1075,6 +1075,7 @@ const PRIORITY = {
     item_bosses: [{ item_id: 1, boss: 'The Coiled Altar' }],
     tier_token_map: [],
     self_received_requests: [],
+    team_rare_items: [],
     site_settings: [{ id: 1, gear_sync_last_cron_run: { finished_at: '2026-10-18T06:00:00Z', synced: 76, skipped: 1 } }]
   }
 };
