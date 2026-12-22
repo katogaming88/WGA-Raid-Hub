@@ -404,7 +404,7 @@ export const GUIDES: Guide[] = [
     marked: [1, 2, 3, 4],
     menu: 'officer-manage',
     steps: [
-      'In the Officer menu, open Attendance, then Manage.',
+      'In the Officer menu, open Attendance.',
       'The site reads Warcraft Logs every hour. To bring a raid in sooner, choose Refresh now.',
       'Set a status for anyone listed under Needs a look, or pick a night and change it there. Use Exclude Report for a log that wasn’t a real raid night.',
       'Once nothing needs a look, the scores go into loot priority on their own. To send them sooner, choose Commit Attendance Scores (Commit anyway while something still needs a look), then Yes, Commit.'

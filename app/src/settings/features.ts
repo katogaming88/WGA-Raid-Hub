@@ -43,7 +43,7 @@ const FEATURE_PAGES: Record<FeatureKey, readonly string[]> = {
     'officer/settings/loot',
     'officer/settings/loot/sims'
   ],
-  attendance: ['officer/attendance', 'officer/attendance/scores'],
+  attendance: ['officer/attendance'],
   bench: ['officer/reports/bench-fairness', 'officer/reports/boss-lineups'],
   requests: ['officer/reviews'],
   mplus: ['calendar/mplus']

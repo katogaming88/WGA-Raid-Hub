@@ -147,8 +147,8 @@ describe('Needs a look (#1846)', () => {
       await screen.findByText('Scores waiting on 3 items. They go into loot priority once these are set.')
     ).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Commit anyway' })).toHaveClass('button-primary');
-    // On Attendance its menu group is open, so the count sits on Manage.
-    expect(await screen.findByRole('link', { name: 'Manage, 3 waiting' })).toBeInTheDocument();
+    // The count sits on the Attendance link.
+    expect(await screen.findByRole('link', { name: 'Attendance, 3 waiting' })).toBeInTheDocument();
   });
 
   it('setting a status from the list saves it as the officer and the item leaves', async () => {

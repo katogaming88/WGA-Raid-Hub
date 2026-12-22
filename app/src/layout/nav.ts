@@ -45,7 +45,7 @@ export function navGroups(
     council?: boolean;
     // Recruits waiting on officers (#1549), on the Recruits page and its group.
     recruitsWaiting?: number;
-    // Attendance items needing an officer's look (#1846), on Manage and its group.
+    // Attendance items needing an officer's look (#1846), on Attendance.
     attendanceWaiting?: number;
     // Main swap requests waiting on officers (#1908), on Roster.
     swapsWaiting?: number;
@@ -224,10 +224,11 @@ function officerMenu(
   const allowed = (page: NavPage) => canAny(can, officerAbility(page.to));
   return allMenu(o, council, recruitsWaiting, attendanceWaiting)
     .map((item) => {
-      const pages = (item.pages ?? []).filter(allowed);
+      if (!item.pages) return item;
+      const pages = item.pages.filter(allowed);
       return { ...item, pages, to: pages[0]?.to ?? item.to };
     })
-    .filter((item) => item.pages.length > 0);
+    .filter((item) => (item.pages ? item.pages.length > 0 : allowed(item)));
 }
 
 // What each officer page needs, by its path below the team (#1649). A page
@@ -245,7 +246,6 @@ const OFFICER_ABILITY: Record<string, Ability | readonly Ability[]> = {
   // it every raider would read as not started.
   'officer/reports/wishlist-completeness': 'viewLoot',
   'officer/attendance': 'viewAttendance',
-  'officer/attendance/scores': 'viewAttendance',
   'officer/groups': 'viewGroups',
   'officer/settings': ['manageTeam', 'editRoster', 'promoteAssistants'],
   'officer/settings/ranks': 'promoteAssistants',
@@ -266,12 +266,7 @@ export function officerAbility(path: string): Ability | readonly Ability[] {
 export const canAny = (can: (ability: Ability) => boolean, need: Ability | readonly Ability[]) =>
   typeof need === 'string' ? can(need) : need.some(can);
 
-function allMenu(
-  o: string,
-  council: boolean,
-  recruitsWaiting: number,
-  attendanceWaiting: number
-): (NavItem & { pages: NavPage[] })[] {
+function allMenu(o: string, council: boolean, recruitsWaiting: number, attendanceWaiting: number): NavItem[] {
   return [
     {
       label: 'Loot',
@@ -288,11 +283,7 @@ function allMenu(
       label: 'Attendance',
       icon: 'chart',
       to: `${o}/attendance`,
-      count: attendanceWaiting,
-      pages: [
-        { label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting },
-        { label: 'Scores', to: `${o}/attendance/scores` }
-      ]
+      count: attendanceWaiting
     },
     {
       label: 'Reports',
@@ -371,7 +362,6 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reviews': 'Reviews',
   'officer/reassign': 'Reassign loot',
   'officer/attendance': 'Manage attendance',
-  'officer/attendance/scores': 'Attendance scores',
   'officer/groups': 'Default lineup',
   'officer/reports/loot-fairness': 'Loot fairness',
   'officer/reports/bench-fairness': 'Bench fairness',

@@ -84,9 +84,6 @@ const BUILT_PAGES: Record<string, ReactElement> = {
   'officer/reviews': <ReviewsPage />,
   'officer/reassign': <ReassignPage />,
   'officer/groups': <BossGroupsPage />,
-  // 'officer/attendance/scores' stays a placeholder (Kat, 2026-09-27): Profile
-  // already shows a raider's attendance pct and flagged nights, so a
-  // dedicated Scores page has nothing Roster -> Profile doesn't.
   'officer/attendance': <AttendanceManagePage />,
   'officer/reports/loot-fairness': <LootFairnessPage />,
   'officer/reports/bench-fairness': <BenchFairnessPage />,

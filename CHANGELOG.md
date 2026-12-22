@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.396.11] - 2026-12-22
+
+### Project
+
+- New app: the officer menu's Attendance item is now a plain link to Manage attendance. It no longer opens to a list, and Scores, a page that was never going to be built, is gone. Attendance numbers are on Roster and each profile (#1491).
+
 ## [3.396.10] - 2026-12-22
 
 ### Backend
