@@ -1,8 +1,8 @@
 {
-  "version": "3.396.12",
+  "version": "3.397.0",
   "pieces": {
     "frontend": "3.373.0",
-    "db": "3.396.10",
+    "db": "3.397.0",
     "functions": {
       "battlenet-characters": "3.340.0",
       "blizzard-gear-sync": "3.351.0",

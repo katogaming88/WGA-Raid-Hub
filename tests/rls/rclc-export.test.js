@@ -329,6 +329,16 @@ describe('build_rclc_export', () => {
     });
   });
 
+  it('says which team the export is for, on each track (addon #99)', async () => {
+    await withSeasons('authenticated', OFFICER_T1, async (q) => {
+      const { rows } = await q('select name from public.teams where id = 1');
+      for (const track of ['Hero', 'Myth']) {
+        const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', track]);
+        expect(res.rows[0].payload.team).toEqual({ id: 1, name: rows[0].name });
+      }
+    });
+  });
+
   it("attaches the site's default wishlist tier labels when the team has no overrides", async () => {
     await withSeasons('authenticated', OFFICER_T1, async (q) => {
       const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);

@@ -273,6 +273,10 @@ begin
          )) - 'good' - 'catalyst' - 'pass'
   into v_status_labels;
 
-  return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels);
+  -- Which team the export is for (addon #99): the addon keeps each team's
+  -- data apart by the id, and shows the name. An older addon ignores the key.
+  return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels)
+    || jsonb_build_object('team', (select jsonb_build_object('id', t.id, 'name', t.name)
+                                     from public.teams t where t.id = p_team_id));
 end;
 $function$;

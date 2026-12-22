@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.0] - 2026-12-22
+
+### Backend
+
+- The loot council export (`build_rclc_export()`) says which team it is for, as `team: { id, name }`, so the addon can keep each team's priority data apart instead of mixing a second team's paste into the first (addon #99). Both site export buttons and the Sync app carry it; an older addon ignores it.
+
 ## [3.396.12] - 2026-12-22
 
 ### Project
