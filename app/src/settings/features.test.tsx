@@ -78,7 +78,7 @@ describe('the switches', () => {
 
   it('names the switch a page belongs to', () => {
     const off = asFeatures(IMMOLATION);
-    expect(featureOffFor('officer/attendance/scores', off)).toBe('attendance');
+    expect(featureOffFor('officer/attendance', off)).toBe('attendance');
     expect(featureOffFor('officer/reports/boss-lineups', off)).toBe('bench');
     expect(featureOffFor('officer/reviews', off)).toBe('requests');
     expect(featureOffFor('calendar/mplus', off)).toBe('mplus');

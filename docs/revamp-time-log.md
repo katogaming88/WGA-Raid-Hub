@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  158 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  10 h 54 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  158 h 43 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  12 h 4 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **343 h 23 m** |             |
+| **All revamp work**                |  **344 h 43 m** |             |
 
 ### By area
 
@@ -37,7 +37,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
 | The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
-| What going live changes | Phase 2 | 28 h 40 m | ~24 h |
+| What going live changes | Phase 2 | 28 h 50 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
 | Going live | Phase 2 | 55 m | ~7 h 30 m |
@@ -46,7 +46,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 1 h 48 m | ~5 h |
-| Wishlist and priority rules | Phase 3 | 3 h 11 m | ~13 h |
+| Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1308,6 +1308,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 12:05-12:17 AM | #2231 part 3 started; #2267 filed (team plan switch on Site admin); the other-#1s count split into saved and built | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 12 m | ~8 m build, ~4 m Kat | 60,000 | |
 | 12:17-12:35 AM | #2231 part 3: rare items: `items.has_effect` from Wowhead, `team_rare_items` with its access rules and trigger, Rare box in the order editor, rare first in Build every order; tests, stamp 3.396.10, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 18 m | 18 m build | 250,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 8:00-11:55 AM | PR #2268: CodeRabbit's and the fresh review's points (`set_rare_item()`, the read rule, tests), browser fixture, screenshots, merge, cleanup, #1487 | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 1 h 10 m | ~55 m build, ~15 m Kat | 900,000 | Time and tokens estimated; waits left out |
+| 11:55 AM-12:05 PM | #1491: the Attendance menu drops its Scores item; stamp 3.396.11 | Phase 2: Before the new site goes live / What going live changes | 10 m | 10 m build | 80,000 | Estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

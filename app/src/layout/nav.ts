@@ -245,7 +245,6 @@ const OFFICER_ABILITY: Record<string, Ability | readonly Ability[]> = {
   // it every raider would read as not started.
   'officer/reports/wishlist-completeness': 'viewLoot',
   'officer/attendance': 'viewAttendance',
-  'officer/attendance/scores': 'viewAttendance',
   'officer/groups': 'viewGroups',
   'officer/settings': ['manageTeam', 'editRoster', 'promoteAssistants'],
   'officer/settings/ranks': 'promoteAssistants',
@@ -289,10 +288,7 @@ function allMenu(
       icon: 'chart',
       to: `${o}/attendance`,
       count: attendanceWaiting,
-      pages: [
-        { label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting },
-        { label: 'Scores', to: `${o}/attendance/scores` }
-      ]
+      pages: [{ label: 'Manage', to: `${o}/attendance`, count: attendanceWaiting }]
     },
     {
       label: 'Reports',
@@ -371,7 +367,6 @@ export const TEAM_PAGES: Record<string, string> = {
   'officer/reviews': 'Reviews',
   'officer/reassign': 'Reassign loot',
   'officer/attendance': 'Manage attendance',
-  'officer/attendance/scores': 'Attendance scores',
   'officer/groups': 'Default lineup',
   'officer/reports/loot-fairness': 'Loot fairness',
   'officer/reports/bench-fairness': 'Bench fairness',

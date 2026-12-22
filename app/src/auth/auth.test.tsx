@@ -108,7 +108,7 @@ describe('signed in', () => {
     };
     renderApp('/g/wga/t/phoenix/officer/attendance', admin);
     await screen.findByRole('heading', { level: 1, name: 'Manage attendance' });
-    expect(screen.getByRole('link', { name: 'Scores' })).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Manage' })).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Refresh from WCL' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Commit Attendance Scores' })).not.toBeInTheDocument();
   });
