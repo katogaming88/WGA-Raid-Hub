@@ -8,7 +8,7 @@ One row per human (#942). auth_user_id is their sign-in account, null for a Disc
 
 | Name | Type | Default | Nullable | Children | Parents | Comment |
 | ---- | ---- | ------- | -------- | -------- | ------- | ------- |
-| id | integer |  | false | [public.season_signups](public.season_signups.md) [public.team_members](public.team_members.md) [public.guild_grants](public.guild_grants.md) [public.characters](public.characters.md) [public.main_swap_requests](public.main_swap_requests.md) [public.raid_night_bosses](public.raid_night_bosses.md) [public.removal_reasons](public.removal_reasons.md) [public.team_raid_reports](public.team_raid_reports.md) [public.guild_ranks](public.guild_ranks.md) [public.discord_server_access](public.discord_server_access.md) [public.guild_recruiters](public.guild_recruiters.md) [public.recruit_applications](public.recruit_applications.md) [public.recruit_notes](public.recruit_notes.md) [public.recruit_events](public.recruit_events.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.news_posts](public.news_posts.md) [public.character_sims](public.character_sims.md) [public.welcome_back](public.welcome_back.md) [public.team_leave](public.team_leave.md) [public.sync_link_codes](public.sync_link_codes.md) [public.sync_devices](public.sync_devices.md) [public.team_viserio_keys](public.team_viserio_keys.md) [public.staff_invites](public.staff_invites.md) |  |  |
+| id | integer |  | false | [public.season_signups](public.season_signups.md) [public.team_members](public.team_members.md) [public.guild_grants](public.guild_grants.md) [public.characters](public.characters.md) [public.main_swap_requests](public.main_swap_requests.md) [public.raid_night_bosses](public.raid_night_bosses.md) [public.removal_reasons](public.removal_reasons.md) [public.team_raid_reports](public.team_raid_reports.md) [public.guild_ranks](public.guild_ranks.md) [public.discord_server_access](public.discord_server_access.md) [public.guild_recruiters](public.guild_recruiters.md) [public.recruit_applications](public.recruit_applications.md) [public.recruit_notes](public.recruit_notes.md) [public.recruit_events](public.recruit_events.md) [public.discord_find_ticket](public.discord_find_ticket.md) [public.news_posts](public.news_posts.md) [public.character_sims](public.character_sims.md) [public.welcome_back](public.welcome_back.md) [public.team_leave](public.team_leave.md) [public.sync_link_codes](public.sync_link_codes.md) [public.sync_devices](public.sync_devices.md) [public.team_viserio_keys](public.team_viserio_keys.md) [public.staff_invites](public.staff_invites.md) [public.team_rare_items](public.team_rare_items.md) |  |  |
 | auth_user_id | uuid |  | true |  |  |  |
 | discord_id | text |  | true |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
@@ -71,6 +71,7 @@ erDiagram
 "public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (accepted_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (decided_by) REFERENCES people(id) ON DELETE SET NULL"
 "public.staff_invites" }o--o| "public.people" : "FOREIGN KEY (made_by) REFERENCES people(id) ON DELETE SET NULL"
+"public.team_rare_items" }o--o| "public.people" : "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
 
 "public.people" {
   integer id
@@ -383,6 +384,14 @@ erDiagram
   integer decided_by FK
   timestamp_with_time_zone decided_at
   timestamp_with_time_zone created_at
+}
+"public.team_rare_items" {
+  integer team_id FK
+  text season FK
+  integer item_id FK
+  boolean rare
+  integer set_by FK
+  timestamp_with_time_zone set_at
 }
 ```
 

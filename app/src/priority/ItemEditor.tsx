@@ -14,6 +14,8 @@ import {
   applySuggestion,
   blocked,
   firstCounts,
+  firstsText,
+  type Firsts,
   MARK_LABEL,
   mergeRoleLines,
   roleLineBlock,
@@ -23,6 +25,7 @@ import {
   owned,
   poolFor,
   rankedRows,
+  rareOf,
   TRACK_LABEL,
   wasRank,
   type PriorityData,
@@ -30,7 +33,7 @@ import {
   type Track
 } from './priority';
 import { ConflictFlags } from './RowFlags';
-import { useSaveOrder, useSuggestOrder } from './usePriority';
+import { useSaveOrder, useSetRare, useSuggestOrder } from './usePriority';
 import { simScores } from '../settings/priorityCalc';
 import { usePriorityCalc } from '../settings/useSettings';
 
@@ -96,14 +99,19 @@ export function ItemEditor({
   // Each raider's sim gain (#1443 part 2); null when the team has no sims.
   gainOf: GainOf | null;
   // How many other items each raider is #1 on, saved or built and not saved.
-  firsts: ReadonlyMap<number, number>;
+  firsts: Firsts;
 }) {
   const { announce } = useStatus();
   const suggest = useSuggestOrder(teamId);
   const save = useSaveOrder(teamId, season);
   // Role lines (#2231) need the team plan, like the rest of the numbers.
   const calc = usePriorityCalc(teamId);
-  const roleLines = calc.data?.plan === true && calc.data.calc.roleLines;
+  const plan = calc.data?.plan === true;
+  const roleLines = plan && calc.data!.calc.roleLines;
+  const setRare = useSetRare(teamId, season);
+  const rare = rareOf(item.itemId, data, catalog);
+  const tagRare = (value: boolean | null) =>
+    setRare.mutate({ itemId: item.itemId, rare: value }, { onError: (e) => announce('error', errorMessage(e)) });
   const [wholeRoster, setWholeRoster] = useState(false);
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const focusAfter = useRef<{ id: number; dir: 'up' | 'down' } | null>(null);
@@ -261,6 +269,33 @@ export function ItemEditor({
       </div>
 
       <div className="priority-editor-notes">
+        {plan && (
+          <p className="priority-rare">
+            <label>
+              <input
+                type="checkbox"
+                checked={rare.rare}
+                disabled={setRare.isPending}
+                onChange={(e) => tagRare(e.target.checked)}
+              />{' '}
+              Rare item
+            </label>
+            <span className="text-muted">
+              {rare.tagged
+                ? 'Set by an officer.'
+                : rare.why === 'effect'
+                  ? 'Suggested: it has an Equip or Use effect.'
+                  : rare.why === 'socket'
+                    ? 'Suggested: it drops with an extra socket.'
+                    : 'Build every order does rare items first.'}
+            </span>
+            {rare.tagged && (
+              <button type="button" className="link-button" disabled={setRare.isPending} onClick={() => tagRare(null)}>
+                Use the suggestion
+              </button>
+            )}
+          </p>
+        )}
         {draft?.note && <p className="priority-editor-note">{draft.note}</p>}
         {!managed && !draft && (
           <p className="text-muted priority-editor-note">
@@ -342,11 +377,7 @@ export function ItemEditor({
                       </span>
                     )}
                     {score?.label && <span className="priority-flag">{score.label}</span>}
-                    <span className="text-muted priority-firsts">
-                      {firsts.get(r.playerId)
-                        ? `#1 on ${firsts.get(r.playerId)} other ${firsts.get(r.playerId) === 1 ? 'item' : 'items'}`
-                        : 'No other #1s'}
-                    </span>
+                    <span className="text-muted priority-firsts">{firstsText(firsts, r.playerId)}</span>
                   </span>
                   <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                     {r.mark ? (MARK_LABEL[r.mark] ?? r.mark) : <span className="text-dim">No mark</span>}

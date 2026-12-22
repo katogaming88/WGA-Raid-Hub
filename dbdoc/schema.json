@@ -636,6 +636,18 @@
           "type": "text",
           "nullable": true,
           "comment": "Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons."
+        },
+        {
+          "name": "has_effect",
+          "type": "boolean",
+          "nullable": true,
+          "comment": "Whether a raid weapon, armor piece, ring or neck has an Equip or Use effect on its Wowhead tooltip (#2231), not counting a raid's own damage-taken line, read by scripts/fetch-item-effects.js. Null when not read: trinkets and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests an item with one as rare."
+        },
+        {
+          "name": "has_socket",
+          "type": "boolean",
+          "nullable": true,
+          "comment": "Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare."
         }
       ],
       "indexes": [
@@ -18669,6 +18681,124 @@
           ]
         }
       ]
+    },
+    {
+      "name": "public.team_rare_items",
+      "type": "BASE TABLE",
+      "comment": "An officer's call on whether an item is rare for a team and season (#2231): rare items are built first by Build every order. rare = true tags it, rare = false turns down the suggestion from items.has_effect; no row leaves the suggestion standing. Written from the Priority page by officers who manage loot.",
+      "columns": [
+        {
+          "name": "team_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "season",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "item_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "rare",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "set_by",
+          "type": "integer",
+          "nullable": true,
+          "comment": "The person who made the call, set by set_rare_item()."
+        },
+        {
+          "name": "set_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()",
+          "comment": "When the call was made, set by set_rare_item()."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "team_rare_items_pkey",
+          "def": "CREATE UNIQUE INDEX team_rare_items_pkey ON public.team_rare_items USING btree (team_id, season, item_id)",
+          "table": "public.team_rare_items",
+          "columns": [
+            "team_id",
+            "season",
+            "item_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "team_rare_items_item_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE",
+          "table": "public.team_rare_items",
+          "referenced_table": "public.items",
+          "columns": [
+            "item_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_rare_items_team_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE",
+          "table": "public.team_rare_items",
+          "referenced_table": "public.teams",
+          "columns": [
+            "team_id"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_rare_items_set_by_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL",
+          "table": "public.team_rare_items",
+          "referenced_table": "public.people",
+          "columns": [
+            "set_by"
+          ],
+          "referenced_columns": [
+            "id"
+          ]
+        },
+        {
+          "name": "team_rare_items_season_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (season) REFERENCES seasons(code)",
+          "table": "public.team_rare_items",
+          "referenced_table": "public.seasons",
+          "columns": [
+            "season"
+          ],
+          "referenced_columns": [
+            "code"
+          ]
+        },
+        {
+          "name": "team_rare_items_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (team_id, season, item_id)",
+          "table": "public.team_rare_items",
+          "referenced_table": "",
+          "columns": [
+            "team_id",
+            "season",
+            "item_id"
+          ]
+        }
+      ]
     }
   ],
   "relations": [
@@ -21637,6 +21767,58 @@
       ],
       "parent_cardinality": "exactly_one",
       "def": "FOREIGN KEY (guild_id) REFERENCES guilds(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_rare_items",
+      "columns": [
+        "item_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.items",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (item_id) REFERENCES items(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_rare_items",
+      "columns": [
+        "team_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.teams",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (team_id) REFERENCES teams(id) ON DELETE CASCADE"
+    },
+    {
+      "table": "public.team_rare_items",
+      "columns": [
+        "set_by"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.people",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (set_by) REFERENCES people(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.team_rare_items",
+      "columns": [
+        "season"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.seasons",
+      "parent_columns": [
+        "code"
+      ],
+      "parent_cardinality": "exactly_one",
+      "def": "FOREIGN KEY (season) REFERENCES seasons(code)"
     }
   ],
   "functions": [
@@ -23966,6 +24148,12 @@
       "name": "public.generate_priority_order",
       "return_type": "record",
       "arguments": "p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_rare_item",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_season text, p_item_id integer, p_rare boolean",
       "type": "FUNCTION"
     }
   ],

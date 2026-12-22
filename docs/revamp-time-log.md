@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  158 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   8 h 43 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  10 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **341 h 12 m** |             |
+| **All revamp work**                |  **343 h 23 m** |             |
 
 ### By area
 
@@ -46,7 +46,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 3 h 18 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 1 h 48 m | ~5 h |
-| Wishlist and priority rules | Phase 3 | 1 h 0 m | ~13 h |
+| Wishlist and priority rules | Phase 3 | 3 h 11 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1298,6 +1298,16 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 5:55-6:15 PM | #2231 part 1: role lines in Suggest order: each role ranked on its own, merged by headcount inside each bench/trial/tier-pieces run; team-plan switch on Settings > Loot; FAQ line; tests, stamp 3.396.7, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 20 m | 20 m build | 175,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 6:15-6:35 PM | PR #2261 (#2231 part 1): Kat's review and merge, cleanup, #1487 row down to 6 h | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 20 m | ~5 m build, ~15 m Kat | 10,500 | |
 | 7:29-7:50 PM | #2231 part 2: Build every order on the Unmanaged tab (team plan): weapons, trinkets and tier first, #1 spots spread, loaded as unsaved orders (Kat's pick); tests, stamp 3.396.9, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 20 m | ~18 m build, ~2 m Kat deciding | 95,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 10:19-10:28 PM | PR #2262 (#2231 part 2): team plan turned on for the local Sandbox; "not saved yet" line and marks after Kat asked for a clearer sign; #2263 filed | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 9 m | ~7 m build, ~2 m Kat | 40,000 | |
+| 10:28-11:23 PM | #2263 / PR #2264: migration giving the Sandbox's fake raiders full MID3 wishlists; test, decision log, stamp 3.396.8; CodeRabbit fixes, fresh-agent review, Kat's merge, cleanup | Phase 3: After the new site goes live / Wishlist and priority rules (#2263) | 55 m | ~45 m build, ~10 m Kat | 230,000 | |
+| 11:26 PM-12:03 AM | PR #2262: Kat's questions on the built orders (tier order, the #1 spread); #2265 and #2266 filed; each raider's other #1s in the order editor, on its own line; screenshots retaken; manifest fix; Kat's merge, cleanup, #1487 | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 37 m | ~22 m build, ~15 m Kat | 160,000 | |
+
+### 2026-12-22
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 12:05-12:17 AM | #2231 part 3 started; #2267 filed (team plan switch on Site admin); the other-#1s count split into saved and built | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 12 m | ~8 m build, ~4 m Kat | 60,000 | |
+| 12:17-12:35 AM | #2231 part 3: rare items: `items.has_effect` from Wowhead, `team_rare_items` with its access rules and trigger, Rare box in the order editor, rare first in Build every order; tests, stamp 3.396.10, changelog, this row | Phase 3: After the new site goes live / Wishlist and priority rules (#2231) | 18 m | 18 m build | 250,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

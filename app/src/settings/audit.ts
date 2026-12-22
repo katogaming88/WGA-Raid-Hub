@@ -93,6 +93,7 @@ const WORDS: Record<string, string> = {
   'Priority Order Saved': 'Saved a loot priority order',
   'Priority Order Saved (Heroic)': 'Saved a Heroic loot priority order',
   'Priority Order Saved (Mythic)': 'Saved a Mythic loot priority order',
+  'Rare Item Set': 'Changed whether an item is rare',
   'Export String Generated': 'Made the RCLootCouncil string',
   'Self-Received Auto-Approved': '{who} marked an item received',
   'Self-Received Gear Sync': 'Found a new item in {who}’s gear',

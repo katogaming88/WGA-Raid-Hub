@@ -1444,6 +1444,8 @@ export type Database = {
           armor_type: string | null
           drops_myth_top: boolean
           expansion: string | null
+          has_effect: boolean | null
+          has_socket: boolean | null
           icon: string | null
           id: number
           is_boe: boolean
@@ -1463,6 +1465,8 @@ export type Database = {
           armor_type?: string | null
           drops_myth_top?: boolean
           expansion?: string | null
+          has_effect?: boolean | null
+          has_socket?: boolean | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -1482,6 +1486,8 @@ export type Database = {
           armor_type?: string | null
           drops_myth_top?: boolean
           expansion?: string | null
+          has_effect?: boolean | null
+          has_socket?: boolean | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -5750,6 +5756,62 @@ export type Database = {
           },
         ]
       }
+      team_rare_items: {
+        Row: {
+          item_id: number
+          rare: boolean
+          season: string
+          set_at: string
+          set_by: number | null
+          team_id: number
+        }
+        Insert: {
+          item_id: number
+          rare: boolean
+          season: string
+          set_at?: string
+          set_by?: number | null
+          team_id: number
+        }
+        Update: {
+          item_id?: number
+          rare?: boolean
+          season?: string
+          set_at?: string
+          set_by?: number | null
+          team_id?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "team_rare_items_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_rare_items_season_fkey"
+            columns: ["season"]
+            isOneToOne: false
+            referencedRelation: "seasons"
+            referencedColumns: ["code"]
+          },
+          {
+            foreignKeyName: "team_rare_items_set_by_fkey"
+            columns: ["set_by"]
+            isOneToOne: false
+            referencedRelation: "people"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "team_rare_items_team_id_fkey"
+            columns: ["team_id"]
+            isOneToOne: false
+            referencedRelation: "teams"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       team_recruiting: {
         Row: {
           about: string | null
@@ -8225,6 +8287,15 @@ export type Database = {
           p_team_id: number
         }
         Returns: number
+      }
+      set_rare_item: {
+        Args: {
+          p_item_id: number
+          p_rare: boolean
+          p_season: string
+          p_team_id: number
+        }
+        Returns: undefined
       }
       set_report_kind: {
         Args: { p_kind: string; p_report_code: string; p_team_id: number }

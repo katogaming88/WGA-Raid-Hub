@@ -323,6 +323,7 @@ function Priority({
                       unmanaged={unmanaged}
                       drafts={drafts}
                       gainOf={gainOf}
+                      catalog={catalog}
                       onBuilt={(built) => setDrafts((all) => ({ ...all, ...built }))}
                     />
                   )}
@@ -744,7 +745,7 @@ function UnmanagedSlots({
 }
 
 // Build every order (#2231 part 2, team plan): Suggest order for each item
-// with no order on the track, weapons, trinkets and tier first, with the #1
+// with no order on the track, rare items, then weapons, trinkets and tier, with the #1
 // spots spread out, loaded as unsaved orders (Kat, 2026-12-21) for an officer
 // to open, check and save. Items already set, or open unsaved, are left alone.
 function BuildOrders({
@@ -756,6 +757,7 @@ function BuildOrders({
   unmanaged,
   drafts,
   gainOf,
+  catalog,
   onBuilt
 }: {
   teamId: number;
@@ -766,6 +768,7 @@ function BuildOrders({
   unmanaged: Unmanaged[];
   drafts: Record<string, Draft>;
   gainOf: GainOf | null;
+  catalog: CatalogItem[];
   onBuilt: (built: Record<string, Draft>) => void;
 }) {
   const { announce } = useStatus();
@@ -776,7 +779,8 @@ function BuildOrders({
   const onTrack = unmanaged.filter((u) => u.missing.includes(track));
   const todo = buildOrderOf(
     onTrack.filter((u) => !drafts[draftKey(u.item.itemId, track)]).map((u) => u.item),
-    data
+    data,
+    catalog
   );
   // Built (or opened) and not saved yet: stays up until each one is saved.
   const waiting = onTrack.length - todo.length;
@@ -858,8 +862,9 @@ function BuildOrders({
             {build.isPending ? 'Building…' : `Build every ${label} order`}
           </button>
           <span className="text-muted">
-            Fills in the {todo.length} {todo.length === 1 ? 'item' : 'items'} with no {label} order yet: weapons,
-            trinkets and tier first, with the #1 spots spread out. Nothing saves until you open an item and save it.
+            Fills in the {todo.length} {todo.length === 1 ? 'item' : 'items'} with no {label} order yet: rare items
+            first, then weapons, trinkets and tier, with the #1 spots spread out. Nothing saves until you open an item
+            and save it.
           </span>
         </>
       )}

@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.396.10] - 2026-12-22
+
+### Backend
+
+- Items get `has_effect` and `has_socket` flags from Wowhead: an Equip or Use line (a raid's own damage-taken line doesn't count), and a socket, which on a ring or neck is the extra one a rare one drops with. Filled in for the MID2 and MID3 raids' weapons, armor, rings and necks (23 of 302 with an effect, 1 with a socket). A new `team_rare_items` table keeps an officer's Rare or Not rare tag on an item, per team and season, stamped with who set it. Officers with loot view read it; officers who manage loot change it through `set_rare_item()`, which writes the audit log. `scripts/fetch-item-effects.js` writes the flag for a new raid. Part 3 of #2231.
+
+### Project
+
+- New app: on the team plan, the Loot priority order editor has a "Rare item" box. An item with an effect, or a ring or neck with an extra socket, is ticked as a suggestion; an officer can tick or untick any item (trinkets and tier tokens are theirs to tag), and "Use the suggestion" goes back. Build every order now does rare items first, then weapons, trinkets and tier, so rare items get the even spread of #1 spots before anyone's count grows. Part 3 of #2231.
+- New app: the order editor's count of other #1 spots now splits saved from built, for example "#1 on 1 saved, 4 built".
+- Tests for the Rare tag's access rules and the effect script, and the decision log entry.
+
 ## [3.396.9] - 2026-12-21
 
 ### Project

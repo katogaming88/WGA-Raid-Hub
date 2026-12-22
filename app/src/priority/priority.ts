@@ -76,7 +76,10 @@ export type PriorityData = {
   bosses: BossRow[];
   tierPieces: TierPieceRow[];
   received: ReceivedRow[];
+  // Officers' Rare or Not rare tags this season (#2231 part 3).
+  rare: RareRow[];
 };
+export type RareRow = { item_id: number; rare: boolean };
 
 const norm = (s: string) =>
   s
@@ -689,15 +692,33 @@ export function roleLineBlock(players: readonly PlayerRow[], tierToken: boolean)
 
 // -- Build every order (#2231 part 2) ----------------------------------------
 
-// Build order (Kat, 2026-12-19): weapons, trinkets and tier tokens first, so
-// the big items get the even spread of #1s, then every other slot. Rare items
-// will go ahead of both (part 3).
+// Rare (#2231 part 3): an officer's tag wins; otherwise an item with an Equip
+// or Use line is suggested, and a ring or neck with a socket on Wowhead (every
+// ring and neck gets one socket; Wowhead shows only a rare one's extra, Kat,
+// 2026-12-22). Trinkets and tier tokens are never read, so wait for an officer.
+const JEWELRY = new Set(['Finger', 'Neck']);
+export type Rare = { rare: boolean; tagged: boolean; why: 'effect' | 'socket' | null };
+export function rareOf(itemId: number, data: PriorityData, catalog: CatalogItem[]): Rare {
+  const tag = data.rare.find((r) => r.item_id === itemId);
+  const item = catalog.find((i) => i.id === itemId);
+  const why = item?.has_effect ? 'effect' : item?.has_socket && JEWELRY.has(item.slot) ? 'socket' : null;
+  return tag ? { rare: tag.rare, tagged: true, why } : { rare: why !== null, tagged: false, why };
+}
+
+// Build order (Kat, 2026-12-19): rare items first, then weapons, trinkets and
+// tier tokens, so the items that matter most get the even spread of #1s, then
+// every other slot.
 const BIG_SLOTS = new Set(['One-Hand', 'Two-Hand', 'Ranged', 'Off Hand', 'Trinket']);
 
-export function buildOrderOf<T extends { itemId: number; slot: string }>(items: T[], data: PriorityData): T[] {
+export function buildOrderOf<T extends { itemId: number; slot: string }>(
+  items: T[],
+  data: PriorityData,
+  catalog: CatalogItem[]
+): T[] {
   const tokens = new Set(data.tierPieces.map((t) => t.token_item_id));
-  const big = (i: T) => BIG_SLOTS.has(i.slot) || tokens.has(i.itemId);
-  return [...items.filter(big), ...items.filter((i) => !big(i))];
+  const rank = (i: T) =>
+    rareOf(i.itemId, data, catalog).rare ? 0 : BIG_SLOTS.has(i.slot) || tokens.has(i.itemId) ? 1 : 2;
+  return [0, 1, 2].flatMap((r) => items.filter((i) => rank(i) === r));
 }
 
 // An item only tanks or only healers are in line for does not count toward
@@ -751,21 +772,37 @@ export function spreadFirsts(
   return out;
 }
 
-// How many other items each raider is #1 on: the saved orders, and every
-// other order open and not saved.
+// How many other items each raider is #1 on, split (Kat, 2026-12-22): saved
+// orders, and orders open and not saved (built, or being changed). An open
+// order stands in for its item's saved one, so no item counts twice.
+export type Firsts = { saved: Map<number, number>; built: Map<number, number> };
 export function firstsElsewhere(
   data: PriorityData,
   drafts: Record<string, { order: number[] }>,
   track: Track,
   itemId: number
-): Map<number, number> {
-  const counts = firstCounts(data, track, itemId);
+): Firsts {
+  const open = new Map<number, number>();
   for (const [key, d] of Object.entries(drafts)) {
     const [id, t] = key.split('|');
-    if (t !== track || Number(id) === itemId || d.order.length === 0) continue;
-    counts.set(d.order[0]!, (counts.get(d.order[0]!) ?? 0) + 1);
+    if (t === track && Number(id) !== itemId && d.order.length > 0) open.set(Number(id), d.order[0]!);
   }
-  return counts;
+  const saved = new Map<number, number>();
+  for (const r of data.order) {
+    if (r.track !== track || r.rank !== 1 || r.item_id === itemId || open.has(r.item_id)) continue;
+    saved.set(r.player_id, (saved.get(r.player_id) ?? 0) + 1);
+  }
+  const built = new Map<number, number>();
+  for (const first of open.values()) built.set(first, (built.get(first) ?? 0) + 1);
+  return { saved, built };
+}
+
+// "#1 on 1 saved, 4 built", or "No other #1s".
+export function firstsText(firsts: Firsts, playerId: number): string {
+  const saved = firsts.saved.get(playerId) ?? 0;
+  const built = firsts.built.get(playerId) ?? 0;
+  const parts = [...(saved ? [`${saved} saved`] : []), ...(built ? [`${built} built`] : [])];
+  return parts.length ? `#1 on ${parts.join(', ')}` : 'No other #1s';
 }
 
 // How many #1 spots each raider holds on other items on this track.

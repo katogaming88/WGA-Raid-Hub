@@ -15,6 +15,7 @@ import {
   type PerfScore,
   type PrefRow,
   type PriorityData,
+  type RareRow,
   receivedAs,
   bonusRollsAs,
   type LootRead,
@@ -29,7 +30,7 @@ import {
 // the season's loot each pass 1000 rows on a full team, so they page.
 export function usePriorityData(teamId: number, season: string) {
   return useSupabaseQuery<PriorityData>(['priority-data', teamId, season], async (client) => {
-    const [order, empty, prefs, loot, bosses, tierPieces, received] = await Promise.all([
+    const [order, empty, prefs, loot, bosses, tierPieces, received, rare] = await Promise.all([
       readAll<OrderRow>((from, to) =>
         client
           .from('priority_order')
@@ -87,10 +88,26 @@ export function usePriorityData(teamId: number, season: string) {
           .eq('status', 'approved')
           .order('id')
           .range(from, to)
+      ),
+      readAll<RareRow>((from, to) =>
+        client
+          .from('team_rare_items')
+          .select('item_id, rare')
+          .eq('team_id', teamId)
+          .eq('season', season)
+          .order('item_id')
+          .range(from, to)
       )
     ]);
     const error =
-      order.error ?? empty.error ?? prefs.error ?? loot.error ?? bosses.error ?? tierPieces.error ?? received.error;
+      order.error ??
+      empty.error ??
+      prefs.error ??
+      loot.error ??
+      bosses.error ??
+      tierPieces.error ??
+      received.error ??
+      rare.error;
     if (error) return { data: null, error };
     // Judged by the team's button list, as generate_priority_order() judges
     // it (loot_response_counts_as(), #1561).
@@ -104,7 +121,8 @@ export function usePriorityData(teamId: number, season: string) {
         loot: wins.data,
         bosses: bosses.data!,
         tierPieces: (tierPieces.data ?? []) as unknown as TierPieceRow[],
-        received: [...receivedAs(received.data!), ...bonusRollsAs(loot.data!)]
+        received: [...receivedAs(received.data!), ...bonusRollsAs(loot.data!)],
+        rare: rare.data!
       },
       error: null
     };
@@ -241,6 +259,17 @@ export function useSaveOrder(teamId: number, season: string) {
         p_player_ids: order
       }),
     { key: ['save-order', teamId], refreshes: [['priority-data', teamId, season]] }
+  );
+}
+
+// An officer's Rare tag (#2231 part 3): true or false saves it, null goes back
+// to the suggestion (the generated types can't say an argument takes null).
+// set_rare_item() stamps who and when and logs it.
+export function useSetRare(teamId: number, season: string) {
+  return useSupabaseMutation<unknown, { itemId: number; rare: boolean | null }>(
+    (client, { itemId, rare }) =>
+      client.rpc('set_rare_item', { p_team_id: teamId, p_season: season, p_item_id: itemId, p_rare: rare as boolean }),
+    { key: ['set-rare', teamId], refreshes: [['priority-data', teamId, season]] }
   );
 }
 
