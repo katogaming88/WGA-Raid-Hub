@@ -671,10 +671,14 @@ function UnmanagedSlots({
   );
   const tabs = withAll(groups, boss);
   const [tab, setChosen] = useSlotTab(tabs);
+  // Built and not saved: the same ring as the item list's slots.
+  const unsaved = new Set(
+    unmanaged.filter((u) => u.missing.some((t) => built(u.item.itemId, t))).map((u) => u.item.itemId)
+  );
   return (
     <div className="priority-split">
       <div className="priority-by-slot">
-        <PrioritySlotTabs groups={tabs} chosen={tab} onChoose={setChosen} />
+        <PrioritySlotTabs groups={tabs} chosen={tab} unsaved={unsaved} onChoose={setChosen} />
         <div className="priority-slot-body">
           <p className="text-muted">
             {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
@@ -706,15 +710,18 @@ function UnmanagedSlots({
                           {tracks.length === 2 ? 'No order on either track' : `No ${TRACK_LABEL[tracks[0]!]} order`}
                           {tracks
                             .filter((t) => built(i.itemId, t))
-                            .map((t) => `; ${TRACK_LABEL[t]} order built, not saved`)
-                            .join('')}
+                            .map((t) => (
+                              <span key={t} className="priority-built-note">
+                                ; {TRACK_LABEL[t]} order built, not saved
+                              </span>
+                            ))}
                         </span>
                         {officer &&
                           tracks.map((t) => (
                             <button
                               key={t}
                               type="button"
-                              className="button"
+                              className={built(i.itemId, t) ? 'button button-primary' : 'button'}
                               aria-label={`${built(i.itemId, t) ? 'Review' : 'Set'} ${TRACK_LABEL[t]} for ${i.name}`}
                               onClick={() => onSet(i.itemId, t)}
                             >
@@ -764,11 +771,14 @@ function BuildOrders({
   const build = useBuildOrders(teamId);
   if (calc.data?.plan !== true) return null;
   const roleLines = calc.data.calc.roleLines;
+  const onTrack = unmanaged.filter((u) => u.missing.includes(track));
   const todo = buildOrderOf(
-    unmanaged.filter((u) => u.missing.includes(track) && !drafts[draftKey(u.item.itemId, track)]).map((u) => u.item),
+    onTrack.filter((u) => !drafts[draftKey(u.item.itemId, track)]).map((u) => u.item),
     data
   );
-  if (todo.length === 0) return null;
+  // Built (or opened) and not saved yet: stays up until each one is saved.
+  const waiting = onTrack.length - todo.length;
+  if (todo.length === 0 && waiting === 0) return null;
   const label = TRACK_LABEL[track];
 
   const run = () =>
@@ -832,13 +842,25 @@ function BuildOrders({
 
   return (
     <div className="priority-build">
-      <button type="button" className="button" disabled={build.isPending} onClick={run}>
-        {build.isPending ? 'Building…' : `Build every ${label} order`}
-      </button>
-      <span className="text-muted">
-        Fills in the {todo.length} {todo.length === 1 ? 'item' : 'items'} with no {label} order yet: weapons, trinkets
-        and tier first, with the #1 spots spread out. Nothing saves until you open an item and save it.
-      </span>
+      {waiting > 0 && (
+        <p className="priority-built-waiting">
+          <strong>
+            {waiting} {label} {waiting === 1 ? 'order' : 'orders'} not saved yet.
+          </strong>{' '}
+          Press Review on each one below, check it and save it.
+        </p>
+      )}
+      {todo.length > 0 && (
+        <>
+          <button type="button" className="button" disabled={build.isPending} onClick={run}>
+            {build.isPending ? 'Building…' : `Build every ${label} order`}
+          </button>
+          <span className="text-muted">
+            Fills in the {todo.length} {todo.length === 1 ? 'item' : 'items'} with no {label} order yet: weapons,
+            trinkets and tier first, with the #1 spots spread out. Nothing saves until you open an item and save it.
+          </span>
+        </>
+      )}
     </div>
   );
 }

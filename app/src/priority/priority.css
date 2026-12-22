@@ -961,6 +961,18 @@
   margin-bottom: var(--space-3);
 }
 
+/* Built and not saved: the warn colour of the slots' not-saved ring. */
+.priority-built-waiting {
+  flex-basis: 100%;
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--warn);
+}
+
+.priority-built-note {
+  color: var(--warn);
+}
+
 /* A raider's sim gain beside their mark (#1443 part 2): normal weight, so the
    mark still reads first; greyed when the sim is old or the item is a loss. */
 .priority-gain {

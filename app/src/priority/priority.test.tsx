@@ -1011,7 +1011,8 @@ describe('Loot priority page', () => {
     expect(
       await screen.findByText('Built 1 Heroic order. Not saved yet: open each item, check it and save.')
     ).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('tab', { name: 'Back' }));
+    expect(screen.getByText('1 Heroic order not saved yet.')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('tab', { name: 'Back, not saved' }));
     expect(screen.getByText(/Heroic order built, not saved/)).toBeInTheDocument();
     expect(client.rpcs.filter(([name]) => name === 'generate_priority_order')).toEqual([
       ['generate_priority_order', expect.objectContaining({ p_item_id: 2, p_track: 'Hero' })]
