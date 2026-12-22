@@ -32,7 +32,8 @@ describe('Officer menu by rank', () => {
   it('shows an Officer every group', async () => {
     const o = await menuOf('officer');
     expect(o.shown).toBe(true);
-    expect(o.buttons).toEqual(expect.arrayContaining(['Loot', 'Attendance', 'Reports', 'Settings']));
+    expect(o.buttons).toEqual(expect.arrayContaining(['Loot', 'Reports', 'Settings']));
+    expect(await o.page.getByRole('link', { name: 'Attendance', exact: true }).count()).toBe(1);
     await o.context.close();
   });
 
@@ -40,7 +41,8 @@ describe('Officer menu by rank', () => {
     // On Priority, the Loot group opens by itself and lists what the rank may open.
     const o = await menuOf('assistant', '/g/wga/t/phoenix/officer/priority');
     expect(o.shown).toBe(true);
-    expect(o.buttons).toEqual(expect.arrayContaining(['Attendance', 'Reports']));
+    expect(o.buttons).toEqual(expect.arrayContaining(['Reports']));
+    expect(await o.page.getByRole('link', { name: 'Attendance', exact: true }).count()).toBe(1);
     expect(await o.page.locator('#menu-Loot a').allTextContents()).toEqual(['Priority', 'Reviews']);
     await o.context.close();
   });
