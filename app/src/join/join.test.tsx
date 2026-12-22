@@ -120,6 +120,15 @@ describe('the Join page', () => {
     expect(await screen.findByRole('dialog', { name: 'Use your Discord account' })).toBeInTheDocument();
   });
 
+  it('says what to do when the Battle.net is on another account (#1748)', async () => {
+    const noBattlenet = { ...handlers(), session: fakeSession({ discord: { id: 'd-1', name: 'Kat' } }) };
+    renderApp('/join/phoenix-abc', noBattlenet, {
+      authReturn: { intent: 'signup-character', error: 'Identity is already linked to another user' }
+    });
+    expect(await screen.findByText(/sign out, sign in with Battle\.net/)).toBeInTheDocument();
+    expect(screen.queryByText(/Sign-in did not finish/)).not.toBeInTheDocument();
+  });
+
   it('offers the switch before any trip to Discord', async () => {
     const noDiscord = { ...handlers(), session: fakeSession({ battlenet: 'K#1' }) };
     renderApp('/join/phoenix-abc', noDiscord);

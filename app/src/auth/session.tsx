@@ -180,7 +180,8 @@ export async function loadInitialSession(
   if (import.meta.env.DEV) await takeDevLogin(client, location);
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError) reportError(sessionError, { where: 'sign-in' });
-  if (error) reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
+  // An already-linked refusal is the person's situation, not a bug (#1748).
+  if (error && !isAlreadyLinked(error)) reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
   return {
     user: userFromSession(data.session),
     authReturn: { intent, error },

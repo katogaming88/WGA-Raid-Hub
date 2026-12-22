@@ -5,7 +5,7 @@ import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
 import { setErrorReporter } from '../lib/errors';
 import { can, toAccess, NO_ACCESS, type Access } from './access';
-import { isAlreadyLinked, readAuthError, userFromSession, withoutAuthError } from './session';
+import { isAlreadyLinked, loadInitialSession, readAuthError, userFromSession, withoutAuthError } from './session';
 import type { Session } from '@supabase/supabase-js';
 
 afterEach(() => setErrorReporter(null));
@@ -314,6 +314,18 @@ describe('session and access helpers', () => {
     expect(readAuthError({ hash: '', search: '?error_description=nope' })).toBe('nope');
     expect(readAuthError({ hash: '#access_token=x', search: '' })).toBeNull();
     expect(isAlreadyLinked('Identity is already linked to another user')).toBe(true);
+  });
+
+  it('does not report an already-linked refusal as an error (#1748)', async () => {
+    const reported: unknown[] = [];
+    setErrorReporter((e) => reported.push(e));
+    const client = { auth: { getSession: async () => ({ data: { session: null }, error: null }) } };
+    const load = (search: string) =>
+      loadInitialSession(client as never, { pathname: '/', search, hash: '' } as Location);
+    await load('?error_description=Identity+is+already+linked+to+another+user');
+    expect(reported).toHaveLength(0);
+    await load('?error_description=nope');
+    expect(reported).toHaveLength(1);
   });
 
   it('strips a refused sign-in from the address, so the next return address does not carry it back', () => {
