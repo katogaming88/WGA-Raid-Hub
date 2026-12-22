@@ -21,7 +21,8 @@
 | source | text | 'raid'::text | false |  |  | Where the item comes from: raid, dungeon (an M+ pool) or crafted. Only raid items are ranked or exported to RCLootCouncil (#1166). |
 | drops_myth_top | boolean | false | false |  |  | True when a Mythic kill drops this item at the special Myth 9/6 step and a lower, regular Mythic version exists (#2086). Set by migration with the season catalog. |
 | expansion | text |  | true |  |  | Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons. |
-| has_effect | boolean |  | true |  |  | Whether a raid weapon or armor piece has an Equip or Use effect on its Wowhead tooltip (#2231), read by scripts/fetch-item-effects.js. Null when not read: trinkets, rings, necks and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests a piece with one as rare. |
+| has_effect | boolean |  | true |  |  | Whether a raid weapon, armor piece, ring or neck has an Equip or Use effect on its Wowhead tooltip (#2231), not counting a raid's own damage-taken line, read by scripts/fetch-item-effects.js. Null when not read: trinkets and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests an item with one as rare. |
+| has_socket | boolean |  | true |  |  | Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare. |
 
 ## Constraints
 
@@ -78,6 +79,7 @@ erDiagram
   boolean drops_myth_top
   text expansion
   boolean has_effect
+  boolean has_socket
 }
 "public.item_bosses" {
   integer item_id FK

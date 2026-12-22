@@ -68,7 +68,7 @@ CREATE VIEW season_loot_pace AS (
 | [rl.awarded_at](rl.awarded_at.md) | 0 |  |  |
 | [awards](awards.md) | 0 |  |  |
 | [season_bounds](season_bounds.md) | 0 |  |  |
-| [public.items](public.items.md) | 18 |  | BASE TABLE |
+| [public.items](public.items.md) | 19 |  | BASE TABLE |
 
 ## Relations
 

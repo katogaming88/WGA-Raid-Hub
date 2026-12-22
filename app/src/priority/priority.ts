@@ -692,14 +692,17 @@ export function roleLineBlock(players: readonly PlayerRow[], tierToken: boolean)
 
 // -- Build every order (#2231 part 2) ----------------------------------------
 
-// Rare (#2231 part 3): an officer's tag wins; otherwise a weapon or armor
-// piece with an Equip or Use line is suggested. has_effect is only filled for
-// those, so tier tokens, rings, necks and trinkets wait for an officer.
-export type Rare = { rare: boolean; tagged: boolean };
+// Rare (#2231 part 3): an officer's tag wins; otherwise an item with an Equip
+// or Use line is suggested, and a ring or neck with a socket on Wowhead (every
+// ring and neck gets one socket; Wowhead shows only a rare one's extra, Kat,
+// 2026-12-22). Trinkets and tier tokens are never read, so wait for an officer.
+const JEWELRY = new Set(['Finger', 'Neck']);
+export type Rare = { rare: boolean; tagged: boolean; why: 'effect' | 'socket' | null };
 export function rareOf(itemId: number, data: PriorityData, catalog: CatalogItem[]): Rare {
   const tag = data.rare.find((r) => r.item_id === itemId);
-  if (tag) return { rare: tag.rare, tagged: true };
-  return { rare: catalog.find((i) => i.id === itemId)?.has_effect === true, tagged: false };
+  const item = catalog.find((i) => i.id === itemId);
+  const why = item?.has_effect ? 'effect' : item?.has_socket && JEWELRY.has(item.slot) ? 'socket' : null;
+  return tag ? { rare: tag.rare, tagged: true, why } : { rare: why !== null, tagged: false, why };
 }
 
 // Build order (Kat, 2026-12-19): rare items first, then weapons, trinkets and

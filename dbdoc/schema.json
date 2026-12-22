@@ -641,7 +641,13 @@
           "name": "has_effect",
           "type": "boolean",
           "nullable": true,
-          "comment": "Whether a raid weapon or armor piece has an Equip or Use effect on its Wowhead tooltip (#2231), read by scripts/fetch-item-effects.js. Null when not read: trinkets, rings, necks and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests a piece with one as rare."
+          "comment": "Whether a raid weapon, armor piece, ring or neck has an Equip or Use effect on its Wowhead tooltip (#2231), not counting a raid's own damage-taken line, read by scripts/fetch-item-effects.js. Null when not read: trinkets and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests an item with one as rare."
+        },
+        {
+          "name": "has_socket",
+          "type": "boolean",
+          "nullable": true,
+          "comment": "Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare."
         }
       ],
       "indexes": [

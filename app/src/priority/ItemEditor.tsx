@@ -283,9 +283,11 @@ export function ItemEditor({
             <span className="text-muted">
               {rare.tagged
                 ? 'Set by an officer.'
-                : rare.rare
+                : rare.why === 'effect'
                   ? 'Suggested: it has an Equip or Use effect.'
-                  : 'Build every order does rare items first.'}
+                  : rare.why === 'socket'
+                    ? 'Suggested: it drops with an extra socket.'
+                    : 'Build every order does rare items first.'}
             </span>
             {rare.tagged && (
               <button type="button" className="link-button" disabled={setRare.isPending} onClick={() => tagRare(null)}>

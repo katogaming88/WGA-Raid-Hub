@@ -554,8 +554,13 @@ describe('editing an order', () => {
       { itemId: 2, slot: 'Back' },
       { itemId: 4, slot: 'Two-Hand' }
     ];
-    const catalog = CATALOG.map((i) => (i.id === 1 ? { ...i, has_effect: true } : i));
-    expect(rareOf(1, DATA, catalog)).toEqual({ rare: true, tagged: false });
+    const catalog = CATALOG.map((i) =>
+      i.id === 1 ? { ...i, has_effect: true } : i.id === 4 || i.id === 2 ? { ...i, has_socket: true } : i
+    );
+    expect(rareOf(1, DATA, catalog)).toEqual({ rare: true, tagged: false, why: 'effect' });
+    // A socket on a ring is the extra one; on a cloak it isn't the sign.
+    expect(rareOf(4, DATA, catalog)).toEqual({ rare: true, tagged: false, why: 'socket' });
+    expect(rareOf(2, DATA, catalog).rare).toBe(false);
     expect(buildOrderOf(items, DATA, catalog).map((i) => i.itemId)).toEqual([1, 4, 2]);
     const tagged = {
       ...DATA,
@@ -564,7 +569,7 @@ describe('editing an order', () => {
         { item_id: 2, rare: true }
       ]
     };
-    expect(rareOf(1, tagged, catalog)).toEqual({ rare: false, tagged: true });
+    expect(rareOf(1, tagged, catalog)).toEqual({ rare: false, tagged: true, why: 'effect' });
     expect(buildOrderOf(items, tagged, catalog).map((i) => i.itemId)).toEqual([2, 4, 1]);
   });
 

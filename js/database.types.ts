@@ -1445,6 +1445,7 @@ export type Database = {
           drops_myth_top: boolean
           expansion: string | null
           has_effect: boolean | null
+          has_socket: boolean | null
           icon: string | null
           id: number
           is_boe: boolean
@@ -1465,6 +1466,7 @@ export type Database = {
           drops_myth_top?: boolean
           expansion?: string | null
           has_effect?: boolean | null
+          has_socket?: boolean | null
           icon?: string | null
           id?: number
           is_boe?: boolean
@@ -1485,6 +1487,7 @@ export type Database = {
           drops_myth_top?: boolean
           expansion?: string | null
           has_effect?: boolean | null
+          has_socket?: boolean | null
           icon?: string | null
           id?: number
           is_boe?: boolean

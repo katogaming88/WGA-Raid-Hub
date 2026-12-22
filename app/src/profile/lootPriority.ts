@@ -40,9 +40,11 @@ export type CatalogItem = {
   wow_item_id?: number | null;
   is_ptr?: boolean | null;
   icon?: string | null;
-  // Wowhead shows an Equip or Use line: the rare-item suggestion (#2231).
-  // Null until checked; only raid weapons and armor are.
+  // Wowhead shows an Equip or Use line, or a socket (on a ring or neck, the
+  // extra one): the rare-item suggestion (#2231). Null until checked; raid
+  // weapons, armor, rings and necks are.
   has_effect?: boolean | null;
+  has_socket?: boolean | null;
 };
 
 const SECONDARY_LABEL: Record<string, string> = {
