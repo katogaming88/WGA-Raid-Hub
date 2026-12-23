@@ -315,6 +315,9 @@ export function SpotsSection({
     <>
       <fieldset className="rec-group">
         <legend className="rec-sub">Any spec of a role</legend>
+        <p className="rec-help">
+          One open-ended line on your team page, such as "Any Tank". It also covers specs Blizzard adds later.
+        </p>
         <div className="rec-spec-grid">
           {ROLES.map((r) => (
             <PriorityRow
@@ -331,6 +334,10 @@ export function SpotsSection({
         <h3>Each spec</h3>
         <BulkUpdate spots={spots} onSpots={onSpots} specs={specs} />
       </div>
+      <p className="rec-help">
+        Pick a spec's priority one by one, or use Set all to fill in every spec of a role at once. Each spec is then
+        listed on its own.
+      </p>
       <div className="rec-classes">
         {specsByClass(specs).map(([cls, list]) => (
           <fieldset key={cls} className="rec-group rec-class">

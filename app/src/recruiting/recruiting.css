@@ -365,14 +365,16 @@
 .rec-spec {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 4px var(--space-3);
   padding: 4px 0;
   border-bottom: 1px solid var(--border);
 }
 
+/* The dropdown sits beside the name, and lines up down the list. */
 .rec-spec label {
   display: flex;
+  flex: 0 1 9rem;
+  min-width: 0;
 }
 
 .rec-spec-name {
