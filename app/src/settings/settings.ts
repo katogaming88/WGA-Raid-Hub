@@ -273,7 +273,7 @@ export type LootSystem = 'council' | 'sims' | 'wishlist' | 'priority';
 
 export const LOOT_SYSTEMS: { id: LootSystem; name: string; description: string }[] = [
   { id: 'council', name: 'Loot council', description: 'Officers decide from the rolls; no wishlists.' },
-  { id: 'sims', name: 'Council with sims', description: 'Council, with each candidate\'s sim gain shown.' },
+  { id: 'sims', name: 'Council with sims', description: "Council, with each candidate's sim gain shown." },
   { id: 'wishlist', name: 'Wishlist', description: 'Raiders mark BiS or Sidegrade; shown in game.' },
   { id: 'priority', name: 'Priority system', description: 'Suggested from scores.' }
 ];
