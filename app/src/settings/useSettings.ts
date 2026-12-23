@@ -216,7 +216,7 @@ const lootKey = (teamId: number) => ['loot-settings', teamId] as const;
 // game from the rolls. The wishlist and priority pages step aside for it.
 export function useLootCouncil(teamId: number): boolean {
   const system = useLootSettings(teamId);
-  return system.isSuccess && system.data === 'council';
+  return system.isSuccess && (system.data === 'council' || system.data === 'sims');
 }
 
 export function useLootSettings(teamId: number) {

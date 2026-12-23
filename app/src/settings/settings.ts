@@ -267,19 +267,19 @@ export function rosterSnapshot(
 
 // How a team hands out loot, saved as team_settings.config.lootSystem. A team
 // that never chose one, or holds a value this build does not know, is on the
-// Priority system, today's Suggest order. Council with sims is listed but not
-// pickable until the sims import (#1443) exists.
-export type LootSystem = 'council' | 'wishlist' | 'priority';
+// Priority system, today's Suggest order. Council with sims (#2242) is the
+// Loot council plus each candidate's sim gain in the addon's voting window.
+export type LootSystem = 'council' | 'sims' | 'wishlist' | 'priority';
 
-export const LOOT_SYSTEMS: { id: LootSystem | 'sims'; name: string; description: string; comingSoon?: boolean }[] = [
+export const LOOT_SYSTEMS: { id: LootSystem; name: string; description: string }[] = [
   { id: 'council', name: 'Loot council', description: 'Officers decide from the rolls; no wishlists.' },
-  { id: 'sims', name: 'Council with sims', description: 'Council, with sim gains shown.', comingSoon: true },
+  { id: 'sims', name: 'Council with sims', description: "Council, with each candidate's sim gain shown." },
   { id: 'wishlist', name: 'Wishlist', description: 'Raiders mark BiS or Sidegrade; shown in game.' },
   { id: 'priority', name: 'Priority system', description: 'Suggested from scores.' }
 ];
 
 export function asLootSystem(value: unknown): LootSystem {
-  return value === 'council' || value === 'wishlist' ? value : 'priority';
+  return value === 'council' || value === 'sims' || value === 'wishlist' ? value : 'priority';
 }
 
 // -- Roster audit rules (#1638) ---------------------------------------------

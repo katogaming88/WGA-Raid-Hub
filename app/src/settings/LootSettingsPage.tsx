@@ -197,19 +197,20 @@ function LootSystemCards({ teamId, saved, canEdit }: { teamId: number; saved: Lo
       >
         <div className="loot-systems" role="radiogroup" aria-label="Loot system">
           {LOOT_SYSTEMS.map((system) => (
+            // The name and description below label the radio; the rule cannot see through the map.
+            // eslint-disable-next-line jsx-a11y/label-has-associated-control
             <label key={system.id} className="loot-system">
               <input
                 type="radio"
                 name="loot-system"
                 value={system.id}
                 checked={choice === system.id}
-                disabled={!canEdit || system.comingSoon}
-                onChange={() => setChoice(system.id as LootSystem)}
+                disabled={!canEdit}
+                onChange={() => setChoice(system.id)}
               />
               <span className="loot-system-text">
                 <strong>{system.name}</strong>
                 <span className="text-muted">{system.description}</span>
-                {system.comingSoon && <span className="loot-soon">Coming soon</span>}
               </span>
             </label>
           ))}
@@ -223,6 +224,7 @@ function LootSystemCards({ teamId, saved, canEdit }: { teamId: number; saved: Lo
       {choice === 'priority' && <PriorityCalcCard teamId={teamId} canEdit={canEdit} />}
       {choice === 'wishlist' && <WishlistCard />}
       {choice === 'council' && <CouncilCard />}
+      {choice === 'sims' && <CouncilSimsCard />}
     </>
   );
 }
@@ -233,6 +235,17 @@ function WishlistCard() {
       <p className="text-muted set-note">
         Raiders mark items BiS or Sidegrade. The Priority page lists who wants each item by mark, with their notes, and
         no ranks. In game, each candidate shows On wishlist: BiS, On wishlist: Sidegrade, or Not on wishlist.
+      </p>
+    </SettingsGroup>
+  );
+}
+
+function CouncilSimsCard() {
+  return (
+    <SettingsGroup title="Council with sims">
+      <p className="text-muted set-note">
+        Officers decide, with each candidate's sim gain beside their name in the voting window. Needs sims entered on
+        the Sims page and the Sync app.
       </p>
     </SettingsGroup>
   );

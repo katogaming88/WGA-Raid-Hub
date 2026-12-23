@@ -127,10 +127,6 @@
   font-size: var(--text-sm);
 }
 
-.loot-soon {
-  color: var(--warn);
-}
-
 /* What gets counted as loot received (#1561) */
 
 .loot-subhead {
