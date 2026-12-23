@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.6] - 2026-12-23
+
+### Project
+
+- New app: Help is reordered (Bringing your guild here moves up, Still stuck sits just above the guides list at the end), officer jobs always show under a grey label instead of behind a checkbox, links are orange with an arrow and turn white on hover, Common questions sit in two columns, and How Loot priority works now says what Loot priority is (#2281).
+
 ## [3.397.5] - 2026-12-23
 
 ### Project

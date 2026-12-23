@@ -1,5 +1,5 @@
 // The Help page's content (#1526, laid out by #1666): one page for everyone,
-// with officer jobs behind a checkbox. Steps name what the screen shows today.
+// with officer jobs under their own label. Steps name what the screen shows today.
 // Pictures for each guide come from the screenshot script (#1526 part 2).
 
 // Where a guide's "Take me there" goes, below the team or guild the sidebar
@@ -512,7 +512,7 @@ export const LOOT_FLOW: { who: string; title: string; text: string }[] = [
   {
     who: 'The Hub',
     title: 'Works out the priority order',
-    text: 'From attendance, performance and the tier pieces still needed.'
+    text: 'From attendance and performance, plus tier pieces worn when the drop is tier.'
   },
   {
     who: 'Officers, raid night',
