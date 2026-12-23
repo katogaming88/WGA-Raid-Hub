@@ -89,7 +89,8 @@ describe('signed in', () => {
   });
 
   it('closes an open officer group on leaving for a page outside it', async () => {
-    renderApp('/g/wga/t/phoenix/officer/priority', signedIn(OFFICER, person('officer')));
+    // A page with no Help guide of its own, so the Help link goes to the Help page.
+    renderApp('/g/wga/t/phoenix/officer/reports/performance', signedIn(OFFICER, person('officer')));
     const settings = await screen.findByRole('button', { name: 'Settings' });
     await userEvent.click(settings);
     expect(settings).toHaveAttribute('aria-expanded', 'true');
@@ -130,7 +131,7 @@ describe('signed in', () => {
 
     // An Assistant has the roster, calendar, attendance and report tools and no
     // loot import.
-    const assistant = renderApp('/g/wga/t/phoenix/officer/attendance', signedIn(OFFICER, person('assistant')));
+    const assistant = renderApp('/g/wga/t/phoenix/officer/reports/performance', signedIn(OFFICER, person('assistant')));
     await screen.findByRole('heading', { name: 'Officer' });
     expect(menu()).toEqual(expect.arrayContaining(['Reports']));
     expect(screen.getByRole('link', { name: 'Attendance' })).toBeVisible();

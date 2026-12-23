@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.2] - 2026-12-22
+
+### Project
+
+- New app: Help has an officer guide for setting the loot priority order, from Build every order through Review and Save priority to the string for the addon.
+
 ## [3.397.1] - 2026-12-22
 
 ### Project
