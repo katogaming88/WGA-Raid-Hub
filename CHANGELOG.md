@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.4] - 2026-12-23
+
+### Project
+
+- New app: in Recruiting settings, Who you are looking for now says what Any [role] and Set all each do, and the priority dropdowns sit beside the spec name instead of at the right edge (#2276, #2277).
+
 ## [3.397.3] - 2026-12-22
 
 ### Project
