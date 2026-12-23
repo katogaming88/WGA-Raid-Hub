@@ -44,7 +44,7 @@
    guide end in an orange arrow that slides on hover. */
 .help-page a:not(.button),
 .help-guide a:not(.button) {
-  color: var(--button);
+  color: var(--ember-text);
   text-decoration: none;
 }
 
@@ -59,7 +59,7 @@
   content: '\2192';
   display: inline-block;
   margin-left: 6px;
-  color: var(--button);
+  color: var(--ember-text);
   transition: transform 150ms ease-out;
 }
 
@@ -243,7 +243,7 @@
   display: flex;
   justify-content: space-between;
   gap: var(--space-3);
-  color: var(--button);
+  color: var(--ember-text);
   font-weight: 600;
   cursor: pointer;
   list-style: none;
