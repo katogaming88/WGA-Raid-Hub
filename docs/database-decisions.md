@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-23 -- Sim gains in the Sync export (#1991)
+
+Shipped: 20261223175713_sync_export_sim_gains.sql
+
+The addon's voting window had no sim gains: the Sync export carried only ranked lists, BiS picks and wishlist marks. Council with sims (#2242) needs them most, since its teams have no ranked list at all.
+
+- **Rebuilt in SQL, not moved** (Claude, 2026-12-23). The Priority page keeps `setupGains()` and `trackGains()` in `app/src/sims/sims.ts`; `build_rclc_sim_gains()` repeats the same rules. Moving the page onto the database too would mean a rewrite of a working page before go-live. They are held together by a test, `tests/rls/sync-export-sims.test.js`, that runs the page's own functions on the same seeded team and compares the numbers.
+- **Who gets a gain:** every raider with a sim for their roster spec on Council with sims (Kat, 2026-12-19, on #2242); only raiders ranked on the item on the Priority system; nobody on Loot council or Wishlist.
+- **A new `sims` key on each track, beside what `build_rclc_export()` returns,** not inside its `priority` entries. The pasted `/rcpl import` string is still `build_rclc_export()` alone, so sims never reach it. An addon that does not know the key ignores it, so `formatVersion` stays 1.
+- **Out of date is one list per track** (`outOfDate`), not a flag on every gain: it is a property of the raider and difficulty, not the item, and the list keeps the export smaller.
+- **Size:** a full team simmed on every item, worst case 25 raiders by 250 items by two tracks, is 477 kB and builds in under 100 ms locally. Real sims only list items the spec can use, so real exports are smaller.
+- **Not SECURITY DEFINER.** It checks View loot on the team as `build_rclc_export()` does; `sync_export()` runs it as the device's owner.
+
+---
+
 ## 2026-12-18 -- One season open for wishlist editing at a time (#2206)
 
 Shipped: 20261218165027_one_open_wishlist_season.sql
