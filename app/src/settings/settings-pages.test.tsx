@@ -660,6 +660,30 @@ describe('Loot settings', () => {
     expect(calls[0]).toMatchObject({ p_team_id: 1, p_updates: { lootSystem: 'wishlist' }, p_skip_audit: true });
   });
 
+  it('lets the team leader pick Council with sims and shows its card (#2242)', async () => {
+    const calls: unknown[] = [];
+    renderApp(
+      '/g/wga/t/phoenix/officer/settings/loot',
+      officerHandlers({
+        person: LEADER_PERSON,
+        from: lootRow('priority'),
+        rpc: (name, args) => {
+          if (name === 'set_team_setting') {
+            calls.push(args);
+            return { data: {} };
+          }
+          return undefined;
+        }
+      })
+    );
+    const group = within(await screen.findByRole('region', { name: 'Loot system' }));
+    await userEvent.click(screen.getByRole('radio', { name: /Council with sims/ }));
+    expect(screen.getByRole('heading', { name: 'Council with sims' })).toBeInTheDocument();
+    await userEvent.click(group.getByRole('button', { name: 'Save' }));
+    await expect.poll(() => calls.length).toBe(1);
+    expect(calls[0]).toMatchObject({ p_updates: { lootSystem: 'sims' } });
+  });
+
   it('starts every team on today’s access, read-only for an officer', async () => {
     renderApp('/g/wga/t/phoenix/officer/settings/loot', officerHandlers({ from: lootRow(null) }));
     const history = within(await screen.findByRole('group', { name: 'Who can open loot history' }));

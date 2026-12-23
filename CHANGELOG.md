@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.5] - 2026-12-23
+
+### Project
+
+- New app: Settings > Loot lets the team leader pick **Council with sims** (officers decide, with each candidate's sim gain shown in the voting window). The Sync export does not carry the gains yet (#2242).
+
 ## [3.397.4] - 2026-12-23
 
 ### Project
