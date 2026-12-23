@@ -65,6 +65,22 @@ describe('the Help page', () => {
     expect(main.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent('Your raid week');
   });
 
+  it('runs setup before loot, and ends on Still stuck then every guide, like a footer', async () => {
+    renderApp('/help');
+    const main = within(await screen.findByRole('main'));
+    await main.findByRole('heading', { level: 1, name: 'Help' });
+    expect(main.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
+      'Your raid week',
+      'Video tours',
+      'Bringing your guild here',
+      'How Loot priority works',
+      'Raid Hub Sync',
+      'Common questions',
+      'Still stuck, or something looks wrong?',
+      `All ${GUIDES.length} guides`
+    ]);
+  });
+
   it('lists every guide under its topic, officer guides marked in plain text', async () => {
     renderApp('/help');
     await screen.findByRole('heading', { level: 1, name: 'Help' });
@@ -79,24 +95,17 @@ describe('the Help page', () => {
     }
   });
 
-  it('hides officer jobs until the checkbox is ticked, and keeps it ticked as a guide opens and closes', async () => {
-    const user = userEvent.setup();
+  it('shows every officer job in the raid week under an Officers label, with no toggle', async () => {
     renderApp('/help');
     await screen.findByRole('heading', { level: 1, name: 'Help' });
     const week = within(screen.getByRole('heading', { level: 2, name: 'Your raid week' }).closest('section')!);
     expect(week.getByRole('link', { name: 'Say if you’re coming' })).toHaveAttribute('href', '/help/rsvp');
-    expect(week.queryByRole('heading', { name: 'Officers' })).not.toBeInTheDocument();
-    expect(week.queryByRole('link', { name: 'Mark attendance' })).not.toBeInTheDocument();
-
-    await user.click(screen.getByRole('checkbox', { name: 'Show officer jobs' }));
+    expect(week.getAllByRole('heading', { level: 4, name: 'Officers' }).length).toBeGreaterThan(0);
     for (const job of WEEK.flatMap((part) => part.jobs).filter(isOfficerJob)) {
       expect(week.getByRole('link', { name: guideById(job).title })).toHaveAttribute('href', `/help/${job}`);
     }
     expect(week.queryByText('guide coming')).not.toBeInTheDocument();
-
-    await user.click(week.getByRole('link', { name: 'Mark attendance' }));
-    await user.keyboard('{Escape}');
-    expect(screen.getByRole('checkbox', { name: 'Show officer jobs' })).toBeChecked();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
   });
 
   it('has each guild setup step name the guide it opens', async () => {

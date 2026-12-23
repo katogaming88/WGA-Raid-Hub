@@ -21,9 +21,10 @@ import { VideoTours } from './VideoTours';
 import './help.css';
 
 // The Help page (#1526, redesigned by #1666): one page for everyone. The raid
-// week comes first, with officer jobs behind a checkbox; then common questions
-// and the support Discord, how Loot priority works, setting up a guild, and
-// every guide by topic. A guide opens in a side panel at
+// week comes first, officer jobs always shown under their own label; then the
+// video tours, setting up a guild, how Loot priority works, Raid Hub Sync,
+// common questions, the support Discord, and every guide by topic as the
+// page's footer. A guide opens in a side panel at
 // /help/<guide>, so it can be linked. Every link on the page opens a guide;
 // only a guide's own "Take me there" goes off to the page (Kat, 2026-10-15).
 // Guide pictures are taken at twice the pixels and given only as a 2x
@@ -37,7 +38,6 @@ export function HelpPage() {
   // Full view shows the guide as the page itself, so the sidebar stays usable
   // (a panel locks everything behind it). Leaving the guide resets it.
   const [full, setFull] = useState(false);
-  const [showOfficers, setShowOfficers] = useState(false);
   // A link to /help#raid-hub-sync lands on its section (#2116); the page
   // renders after the address changes, so the browser's own jump comes too early.
   const { hash } = useLocation();
@@ -66,11 +66,6 @@ export function HelpPage() {
         <p className="text-muted page-subtitle">How things work here, what to click, and where to ask.</p>
       </div>
 
-      <label className="help-officers">
-        <input type="checkbox" checked={showOfficers} onChange={(e) => setShowOfficers(e.target.checked)} />
-        Show officer jobs
-      </label>
-
       <section className="help-week" aria-labelledby="help-week">
         <div className="help-week-head">
           <h2 id="help-week" className="help-heading">
@@ -88,7 +83,7 @@ export function HelpPage() {
                   {part.title}
                 </h3>
                 <JobList jobs={part.jobs.filter((job) => !isOfficerJob(job))} />
-                {showOfficers && officerJobs.length > 0 && (
+                {officerJobs.length > 0 && (
                   <>
                     <h4>Officers</h4>
                     <JobList jobs={officerJobs} />
@@ -102,38 +97,50 @@ export function HelpPage() {
 
       <VideoTours />
 
-      <div className="help-ask">
-        <section aria-labelledby="help-questions">
-          <h2 id="help-questions" className="help-heading">
-            Common questions
-          </h2>
-          <div className="help-questions">
-            {QUESTIONS.map((item) => (
-              <details key={item.q}>
-                <summary>{item.q}</summary>
-                <p className="text-muted">{item.a}</p>
-              </details>
-            ))}
-          </div>
-        </section>
-
-        <section className="help-support" aria-labelledby="help-support">
-          <h2 id="help-support" className="help-heading">
-            Still stuck, or something looks wrong?
-          </h2>
-          <p className="text-muted">
-            Ask in the support Discord. It reaches the people who run the Hub, and others may have hit the same thing.
-          </p>
-          <a className="button" href={SUPPORT_DISCORD_URL} target="_blank" rel="noopener noreferrer">
-            Join the support Discord<span className="visually-hidden"> (opens in a new tab)</span>
-          </a>
-        </section>
-      </div>
+      <section className="help-setup-part" aria-labelledby="help-setup">
+        <h2 id="help-setup" className="help-heading">
+          Bringing your guild here
+        </h2>
+        <p className="text-muted">
+          For whoever runs the guild: from nothing to your first raid night. Joining a guild that’s already here? Just
+          do step 1.
+        </p>
+        <ol className="help-setup">
+          {SETUP.map((step) => (
+            <li key={step.title}>
+              <b>{step.title}</b>
+              <span className="text-muted">{step.text}</span>
+              <span className="help-links">
+                <GuideLink id={step.guide} />
+              </span>
+            </li>
+          ))}
+        </ol>
+        <p className="text-muted help-also">
+          Also for officers:{' '}
+          {SETUP_ALSO.map((id, i) => (
+            <Fragment key={id}>
+              {i > 0 && ' · '}
+              <GuideLink id={id} />
+            </Fragment>
+          ))}
+        </p>
+      </section>
 
       <section className="help-loot" id="loot-priority" aria-labelledby="help-loot">
         <h2 id="help-loot" className="help-heading">
           How Loot priority works
         </h2>
+        <p className="text-muted">
+          Loot priority is our own way of deciding who gets a drop first: not a standard WoW system or a copy of another
+          tool, but built around how We Go Again raids.
+        </p>
+        <p className="text-muted">
+          For each item, the Hub puts the raiders who want it in order. The order mostly comes from raid performance and
+          attendance, and each team can change the mix. For tier pieces, it also counts how many tier pieces each raider
+          already wears. Officers can edit any order by hand. On raid night the order shows in the in-game loot window,
+          so the loot master can see who is next.
+        </p>
         <p className="text-muted">For teams that use the Loot priority system.</p>
         <ol className="help-flow">
           {LOOT_FLOW.map((stop) => (
@@ -174,34 +181,30 @@ export function HelpPage() {
         </ol>
       </section>
 
-      <section className="help-setup-part" aria-labelledby="help-setup">
-        <h2 id="help-setup" className="help-heading">
-          Bringing your guild here
+      <section className="help-questions-part" aria-labelledby="help-questions">
+        <h2 id="help-questions" className="help-heading">
+          Common questions
+        </h2>
+        <div className="help-questions">
+          {QUESTIONS.map((item) => (
+            <details key={item.q}>
+              <summary>{item.q}</summary>
+              <p className="text-muted">{item.a}</p>
+            </details>
+          ))}
+        </div>
+      </section>
+
+      <section className="help-support" aria-labelledby="help-support">
+        <h2 id="help-support" className="help-heading">
+          Still stuck, or something looks wrong?
         </h2>
         <p className="text-muted">
-          For whoever runs the guild: from nothing to your first raid night. Joining a guild that’s already here? Just
-          do step 1.
+          Ask in the support Discord. It reaches the people who run the Hub, and others may have hit the same thing.
         </p>
-        <ol className="help-setup">
-          {SETUP.map((step) => (
-            <li key={step.title}>
-              <b>{step.title}</b>
-              <span className="text-muted">{step.text}</span>
-              <span className="help-links">
-                <GuideLink id={step.guide} />
-              </span>
-            </li>
-          ))}
-        </ol>
-        <p className="text-muted help-also">
-          Also for officers:{' '}
-          {SETUP_ALSO.map((id, i) => (
-            <Fragment key={id}>
-              {i > 0 && ' · '}
-              <GuideLink id={id} />
-            </Fragment>
-          ))}
-        </p>
+        <a className="button" href={SUPPORT_DISCORD_URL} target="_blank" rel="noopener noreferrer">
+          Join the support Discord<span className="visually-hidden"> (opens in a new tab)</span>
+        </a>
       </section>
 
       <section className="help-index" aria-labelledby="help-index">

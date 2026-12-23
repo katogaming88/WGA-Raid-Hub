@@ -2245,19 +2245,6 @@ const STATES = [
   { label: 'help', ...HELP },
   { label: 'help, light', ...HELP, colorScheme: 'light' },
   { label: 'help, on a phone', ...HELP, viewport: NARROW },
-  {
-    label: 'help, officer jobs shown',
-    ...HELP,
-    click: 'role=checkbox[name="Show officer jobs"]',
-    afterClick: '.help-week-part h4'
-  },
-  {
-    label: 'help, officer jobs shown, light',
-    ...HELP,
-    colorScheme: 'light',
-    click: 'role=checkbox[name="Show officer jobs"]',
-    afterClick: '.help-week-part h4'
-  },
   { label: 'help, a guide open', ...HELP_GUIDE },
   { label: 'help, a guide open, light', ...HELP_GUIDE, colorScheme: 'light' },
   { label: 'help, a guide open, on a phone', ...HELP_GUIDE, viewport: NARROW },
