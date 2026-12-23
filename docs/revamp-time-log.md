@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  159 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  12 h 24 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  16 h 44 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **345 h 53 m** |             |
+| **All revamp work**                |  **350 h 13 m** |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 3 h 38 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 7 h 58 m | ~22 h 50 m |
 | The look across the site | Phase 3 | 1 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1313,6 +1313,18 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 1:12-1:47 PM | #1491: Attendance made a plain link (Kat), a browser test fix, PR #2269 merged, cleanup, #1487 | Phase 2: Before the new site goes live / What going live changes | 35 m | ~25 m build, ~10 m Kat | 70,000 | Estimated |
 | 1:47-2:02 PM | #1748: an already-linked Battle.net on the join and apply pages says what to do; tests, stamp 3.396.12 | Phase 2: Before the new site goes live / What going live changes | 15 m | 15 m build | 90,000 | Estimated. Review and merge not yet counted |
 | 2:02-2:20 PM | addon #99 started: Kat's picks (reset clears the team shown, 3 teams kept, tabs); site part: `build_rclc_export()` names its team, migration, test, decision log, stamp 3.397.0 | Phase 3: After the new site goes live / Addon and Sync | 20 m | ~15 m build, ~5 m Kat | 120,000 | Estimated. Review and merge not yet counted |
+| 2:20-3:15 PM | addon #99 finished: the addon build (each team kept apart), the Sync fix (sync #29), CodeRabbit fixes, Kat's test, merges (site #2271, addon #107, beta.11) | Phase 3: After the new site goes live / Addon and Sync | 55 m | ~40 m build, ~15 m Kat | 300,600 | Times from the handoff note; tokens from the transcripts |
+| 3:15-3:45 PM | addon #105 (PR #108, beta.12: a sync is applied only by someone on that team or its council) and #104 (PR #109, beta.13); the fresh-agent review found a hyphenated-realm bug on #108 | Phase 3: After the new site goes live / Addon and Sync | 30 m | ~20 m build, ~10 m Kat | 878,800 | Times from the handoff note; tokens from the transcripts |
+| 3:45-4:10 PM | addon #27: mockups for every window, Kat's picks, split into #110-#114 | Phase 3: After the new site goes live / Addon and Sync | 25 m | ~15 m build, ~10 m Kat | 1,002,500 | Times from the handoff note; tokens from the transcripts |
+| 4:10-4:25 PM | addon #110 (PR #115, beta.14): /rcpl is one Raid Hub window with a side menu; the logo and radio fixes from Kat's testing | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 123,600 | Times from the handoff note; tokens from the transcripts |
+| 4:25-4:52 PM | addon #111 (PR #117, beta.15): the Priority order page, choosing the raid's team, "Raiders see the whole order" | Phase 3: After the new site goes live / Addon and Sync | 25 m | ~15 m build, ~10 m Kat | 120,900 | Times from the handoff note; tokens from the transcripts |
+| 8:19-8:47 PM | addon #112 (PR #118, beta.16): the Priority data page in place of the Import and Sync Status windows; the fresh-agent review's fixes (the check on the first visit, docs, import without RCLootCouncil); Kat's test, merge, cleanup | Phase 3: After the new site goes live / Addon and Sync | 30 m | ~20 m build, ~10 m Kat | 200,700 |  |
+| 8:47-8:58 PM | addon #113 (PR #119, beta.17): the Season awards page; item colors and a real hover link after Kat's testing; merge | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 40,400 |  |
+| 8:58-9:12 PM | addon #114 (PR #120, beta.18): the Addon versions page; the review's two small fixes; merge; addon #27 all five pages in | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 39,300 |  |
+| 9:12-9:32 PM | addon #27 closed; #1487 cleaned up (three rows out, totals re-summed); addon #121 and #122 filed | Phase 3: After the new site goes live / Addon and Sync | 20 m | ~15 m build, ~5 m Kat | 26,200 |  |
+| 9:32-9:42 PM | sync #27 (sync PR #31): Sync installs with a setup program (Inno Setup, built in CI and the release job), README and CONTRIBUTING; the branch brought up to date; Kat's wording fix; merge, cleanup | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 39,700 | Kat's waits for CI not counted |
+| 9:42-9:58 PM | sync #33 (X closes Sync), #34 (Teams flicker) and #35 (drop the plain exe), and #2272 filed with Kat's answers; six rows added to #1487 | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 29,600 |  |
+| 9:58-10:10 PM | #2272: Help's Download Sync fetches the Sync setup program, and the Help steps match it; stamp 3.397.1, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync | 10 m | 10 m build | 40,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

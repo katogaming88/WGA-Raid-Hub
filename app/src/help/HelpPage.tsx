@@ -159,11 +159,13 @@ export function HelpPage() {
           Download Sync
         </a>
         <ol className="help-sync-steps">
-          <li>Move the file somewhere you will keep it, such as Documents, then open it.</li>
+          <li>
+            Run the file you downloaded. Sync installs for your Windows user and opens, and it is in the Start menu.
+          </li>
           <li>
             Windows may say “Windows protected your PC”. That’s expected, because Sync isn’t signed yet. Click{' '}
             <b>More info</b>, then <b>Run anyway</b>. Some PCs then say the app isn’t Microsoft-verified: click{' '}
-            <b>Install anyway</b>. Nothing is installed; Sync just opens.
+            <b>Install anyway</b>.
           </li>
           <li>
             On Overview, choose <b>Link to Raid Hub</b>. The site opens in your browser: press <b>Approve</b>.
