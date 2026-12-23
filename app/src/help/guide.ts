@@ -411,6 +411,23 @@ export const GUIDES: Guide[] = [
     ]
   },
   {
+    id: 'set-priority',
+    topic: 'loot',
+    title: 'Set the loot priority order',
+    officers: true,
+    quick:
+      'Build every item’s order in one go, check each one, and save it. Raiders and the in-game loot window follow the saved order.',
+    place: { label: 'Loot priority', to: (b) => `${b.team}/officer/priority` },
+    steps: [
+      'In the Officer menu, open Loot, then Priority.',
+      'Pick Heroic or Mythic at the top. Each has its own orders.',
+      'Open the Unmanaged tab. It lists the items with no order yet. Choose Build every Heroic order (or Mythic). It builds a suggested order for each one: rare items first, then weapons, trinkets and tier, with the first spots spread between raiders. Nothing is saved yet.',
+      'Choose Review on an item. Drag raiders to change the order, or lock one to a spot so a new suggestion keeps them there. Suggest order runs the suggestion again for that item.',
+      'Choose Save priority. Items you haven’t saved yet are marked Not saved, and the page counts the orders still waiting.',
+      'To bring the orders into the game, choose Generate Heroic string (or Mythic), copy it, and paste it into the addon’s Import box in game.'
+    ]
+  },
+  {
     id: 'import-loot',
     topic: 'loot',
     title: 'Import the night’s loot',
@@ -478,7 +495,7 @@ export const WEEK: { title: string; jobs: WeekJob[] }[] = [
   { title: 'First time here', jobs: ['sign-in', 'claim'] },
   {
     title: 'Before raid',
-    jobs: ['rsvp', 'wishlist', 'priority', 'boss-groups', 'reviews']
+    jobs: ['rsvp', 'wishlist', 'priority', 'set-priority', 'boss-groups', 'reviews']
   },
   { title: 'Raid night', jobs: ['bench', 'lineup'] },
   {
