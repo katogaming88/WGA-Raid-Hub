@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.3] - 2026-12-22
+
+### Project
+
+- New app: the Wishlist completeness report reads the season Season View is on, so a team that opened the next season for wishlists no longer sees its raiders as not started.
+
 ## [3.397.2] - 2026-12-22
 
 ### Project
