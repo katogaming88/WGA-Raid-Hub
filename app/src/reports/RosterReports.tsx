@@ -4,8 +4,9 @@ import { DataState } from '../components/DataState';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
 import type { CatalogItem, ZoneRow } from '../profile/lootPriority';
-import { useCatalog, useCurrentSeason, useRaidZones } from '../profile/useProfile';
-import { wishlistProgress, type WishlistProgress } from '../profile/wishlist';
+import { useCatalog, useCurrentSeason, useRaidZones, useWishlistSettings } from '../profile/useProfile';
+import { editorSeason, wishlistProgress, type WishlistProgress } from '../profile/wishlist';
+import { useSeasons } from '../calendar/useCalendar';
 import { carried, classColor, toRoster, type PlayerRow, type Raider, type Role } from '../roster/roster';
 import type { NameRow } from '../roster/names';
 import { useNames } from '../roster/useNames';
@@ -123,23 +124,26 @@ const progressTone = (p: WishlistProgress) =>
 
 export function WishlistCompletenessPage() {
   const team = useTeam();
-  const season = useCurrentSeason(team.id);
-  const code = season.isSuccess ? season.data.code : null;
+  // The season an officer pinned in Season View, else the one being raided: the
+  // season every officer view is on (#1351).
+  const where = bothQueries(bothQueries(useCurrentSeason(team.id), useWishlistSettings(team.id)), useSeasons());
+  const season = where.isSuccess ? editorSeason(where.data[0][1].view, where.data[0][0]) : null;
   const data = bothQueries(
-    bothQueries(season, bothQueries(useRosterPlayers(team.id), useNames(team.id))),
-    bothQueries(useTeamWishlists(team.id, code), bothQueries(useCatalog(), useRaidZones()))
+    bothQueries(where, bothQueries(useRosterPlayers(team.id), useNames(team.id))),
+    bothQueries(useTeamWishlists(team.id, season), bothQueries(useCatalog(), useRaidZones()))
   );
   return (
     <ReportPage
       title="Wishlist completeness"
-      intro="How far each raider's wishlist is this season. A slot counts as done with a BiS pick or a Pass. Click a column to sort."
+      intro="How far each raider's wishlist is in the season Season View is on. A slot counts as done with a BiS pick or a Pass. Click a column to sort."
     >
       <DataState query={data} label="the wishlists">
-        {([[s, [players, names]], [picks, [catalog, zones]]]) =>
-          s.code ? (
+        {([[[[current, settings], seasons], [players, names]], [picks, [catalog, zones]]]) => {
+          const code = editorSeason(settings.view, current);
+          return code ? (
             <Completeness
-              season={s.code}
-              seasonName={s.name}
+              season={code}
+              seasonName={seasons.find((x) => x.code === code)?.display_name ?? code}
               players={players}
               names={names}
               picks={picks}
@@ -150,8 +154,8 @@ export function WishlistCompletenessPage() {
             <div className="placeholder">
               <p>No season has started yet.</p>
             </div>
-          )
-        }
+          );
+        }}
       </DataState>
     </ReportPage>
   );
