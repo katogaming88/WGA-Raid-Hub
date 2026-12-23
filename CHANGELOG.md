@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.397.1] - 2026-12-22
+
+### Project
+
+- New app: Help's **Download Sync** button fetches the Sync setup program (`WGA-Raid-Hub-Sync-Setup.exe`), which installs Sync with a Start menu entry and an uninstall, in place of the plain exe; the install steps on Help say the same (#2272).
+
 ## [3.397.0] - 2026-12-22
 
 ### Backend
