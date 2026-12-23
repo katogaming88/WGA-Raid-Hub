@@ -158,6 +158,17 @@ describe('Wishlist completeness page', () => {
     expect(read.filters).toContainEqual(['eq', 'season', 'MID2']);
   });
 
+  it('reads the season Season View is on, not only the one being raided', async () => {
+    const seasons = [...SEASONS, { code: 'MID3', display_name: 'Midnight Season 3', starts_at: null, ends_at: null }];
+    const { client } = renderApp(
+      '/g/wga/t/phoenix/officer/reports/wishlist-completeness',
+      handlers({ ...tables, seasons, team_settings: { view: 'MID3' }, team_seasons: [] })
+    );
+    expect(await screen.findByText(/Midnight Season 3:/)).toHaveTextContent('3 not started, 0 partly done');
+    const read = client.reads.find((r) => r.table === 'item_preferences')!;
+    expect(read.filters).toContainEqual(['eq', 'season', 'MID3']);
+  });
+
   it('narrows to one role', async () => {
     renderApp('/g/wga/t/phoenix/officer/reports/wishlist-completeness', handlers(tables));
     const table = await screen.findByRole('table', { name: 'Wishlist completeness' });
