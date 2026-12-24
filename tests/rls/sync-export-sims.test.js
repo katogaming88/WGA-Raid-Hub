@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { pool, withTxn, seedTeam, seedPlayer } from './helpers.js';
 import { trackGains } from '../../app/src/sims/sims.ts';
 import { asSimSettings } from '../../app/src/sims/simSettings.ts';
+import { gearLevels } from '../../app/src/sims/useSims.ts';
 
 afterAll(() => pool.end());
 
@@ -95,12 +96,19 @@ async function pageGains(q, s, onlyRanked) {
   const results = (
     await q('select * from public.character_sim_results where sim_id = any($1) order by id', [sims.map((x) => x.id)])
   ).rows;
+  const gearNow = gearLevels(
+    (
+      await q('select player_id, equipment_slot, item_level from public.player_equipped_gear where team_id = $1', [
+        s.team.teamId
+      ])
+    ).rows
+  );
   const teamSims = sims.map((x) => ({
     ...x,
     simmed_at: x.simmed_at.toISOString(),
     spec: x.spec,
     className: x.class,
-    gear_now: null,
+    gear_now: gearNow.get(x.player_id) ?? null,
     character_sim_results: results
       .filter((r) => r.sim_id === x.id)
       .map((r) => ({ ...r, pct_gain: Number(r.pct_gain), dps_gain: null }))
@@ -147,6 +155,35 @@ describe('build_rclc_sim_gains', () => {
       // No Heroic sims.
       expect(e.tracks.Hero.sims).toEqual({ gains: {}, outOfDate: [] });
       expect(e.formatVersion).toBe(1);
+    });
+  });
+
+  it('matches the page on the gear-rise rule and a QE Live sim standing in for every setup (fresh-agent review)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await seedSims(q, 'sims');
+      // Katorri's sims were run at 280; her gear is 284 now, past the default rise of 3.
+      await q('update public.character_sims set gear_item_level = 280 where player_id = $1', [s.players.kat]);
+      await q(
+        `insert into public.player_equipped_gear (player_id, team_id, equipment_slot, item_level) values
+           ($1, $2, 'HEAD', 284), ($1, $2, 'CHEST', 284), ($1, $2, 'SHIRT', 1)`,
+        [s.players.kat, s.team.teamId]
+      );
+      // A QE Live sim, no setup of its own: it fills both setups at full weight.
+      const { rows } = await q(
+        `insert into public.character_sims
+           (team_id, player_id, difficulty, source, report_id, simmed_at, class_spec_id)
+         values ($1, $2, 'mythic', 'qe_live', 'qe1', now() - interval '1 day', 1) returning id`,
+        [s.team.teamId, s.players.none]
+      );
+      await q(
+        `insert into public.character_sim_results (sim_id, wow_item_id, item_level, pct_gain) values
+           ($1, $2, 289, 2.5), ($1, $2, 276, 1.5)`,
+        [rows[0].id, ITEM.wow]
+      );
+      const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(myth).toEqual(await pageGains(q, s, null));
+      expect(myth.outOfDate).toHaveLength(2);
+      expect(Object.values(myth.gains[ITEM.wow])).toContain(2.5);
     });
   });
 
