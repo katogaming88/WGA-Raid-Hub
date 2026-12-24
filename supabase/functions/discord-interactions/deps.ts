@@ -270,6 +270,37 @@ function supabaseDb(): InteractionsDb {
       const { error } = await db().rpc('discord_end_leave', { p_discord_id: discordId, p_team_id: teamId });
       return error ? error.message : null;
     },
+    async receivedItems(discordId, teamId, search) {
+      const { data, error } = await db().rpc('discord_received_items', {
+        p_discord_id: discordId,
+        p_team_id: teamId,
+        p_search: search
+      });
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? []).map((r) => ({
+        itemName: r.item_name,
+        shownName: r.shown_name,
+        slot: r.slot,
+        placeholder: r.is_placeholder
+      }));
+    },
+    async submitReceived(discordId, teamId, report) {
+      const { data, error } = await db().rpc('discord_submit_self_received', {
+        p_discord_id: discordId,
+        p_team_id: teamId,
+        p_item: report.item,
+        p_track: report.track,
+        p_source: report.source,
+        p_note: report.note,
+        p_slot: report.slot,
+        p_myth_top: report.mythTop
+      });
+      // P0001 is a raise exception: a refusal worded for people.
+      if (error?.code === 'P0001') return { ok: false, message: error.message };
+      if (error) throw new Error(error.message);
+      const row = (data as any[])[0];
+      return { ok: true, item: row.item, slot: row.slot, autoApproved: row.auto_approved };
+    },
     async posts(teamId) {
       const { data, error } = await db()
         .from('team_discord_posts')

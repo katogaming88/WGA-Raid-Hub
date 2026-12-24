@@ -536,6 +536,11 @@
 | public.generate_priority_order | record | p_team_id integer, p_season text, p_item_id integer, p_track text, p_sim_gains jsonb DEFAULT NULL::jsonb | FUNCTION |
 | public.set_rare_item | void | p_team_id integer, p_season text, p_item_id integer, p_rare boolean | FUNCTION |
 | public.build_rclc_sim_gains | jsonb | p_team_id integer, p_season text, p_track text | FUNCTION |
+| public.record_self_received | record | p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_source text, p_note text, p_slot text, p_myth_top boolean, p_person_id integer, p_actor_uid uuid | FUNCTION |
+| public.discord_character | int4 | p_discord_id text, p_team_id integer | FUNCTION |
+| public.self_received_choices | record | p_player_id integer | FUNCTION |
+| public.discord_received_items | record | p_discord_id text, p_team_id integer, p_search text DEFAULT NULL::text | FUNCTION |
+| public.discord_submit_self_received | record | p_discord_id text, p_team_id integer, p_item text, p_track text, p_source text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false | FUNCTION |
 
 ## Enums
 

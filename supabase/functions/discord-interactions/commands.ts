@@ -7,6 +7,8 @@
 // server admin can open /officer to more roles; the function still checks
 // Raid Hub permissions on every command, so that widens nothing.
 
+import { RECEIVED_NOTE_MAX, RECEIVED_SOURCES, RECEIVED_TRACKS } from './received.ts';
+
 // Manage Server, so only a server's officers see /officer by default.
 const MANAGE_GUILD = String(1 << 5);
 // Server channels only: a DM has no server to read teams from.
@@ -39,7 +41,38 @@ export const COMMANDS = [
     options: [
       sub('me', 'Your wishlist, season signup and items received'),
       sub('schedule', 'Your next raid nights and your RSVP for each'),
-      sub('leave', 'Set, change or end your leave')
+      sub('leave', 'Set, change or end your leave'),
+      // Mark Received (#1744). The item box is answered as it is typed.
+      {
+        type: SUB_COMMAND,
+        name: 'received',
+        description: 'Mark an item you got outside a guild raid as received',
+        options: [
+          {
+            type: 3,
+            name: 'item',
+            description: 'Your wishlist items, or type to search every item this season',
+            required: true,
+            autocomplete: true
+          },
+          {
+            type: 3,
+            name: 'from',
+            description: 'How you got it',
+            required: true,
+            choices: RECEIVED_SOURCES.map((s) => ({ name: s, value: s }))
+          },
+          { type: 3, name: 'track', description: 'Its difficulty', required: true, choices: RECEIVED_TRACKS },
+          {
+            type: 3,
+            name: 'note',
+            description: 'Optional; say where it came from if you picked Other',
+            required: false,
+            max_length: RECEIVED_NOTE_MAX
+          },
+          TEAM
+        ]
+      }
     ]
   },
   {

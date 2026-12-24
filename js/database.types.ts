@@ -7461,9 +7461,22 @@ export type Database = {
         }
         Returns: number
       }
+      discord_character: {
+        Args: { p_discord_id: string; p_team_id: number }
+        Returns: number
+      }
       discord_end_leave: {
         Args: { p_discord_id: string; p_team_id: number }
         Returns: undefined
+      }
+      discord_received_items: {
+        Args: { p_discord_id: string; p_search?: string; p_team_id: number }
+        Returns: {
+          is_placeholder: boolean
+          item_name: string
+          shown_name: string
+          slot: string
+        }[]
       }
       discord_set_leave: {
         Args: {
@@ -7484,6 +7497,23 @@ export type Database = {
           p_team_id: number
         }
         Returns: undefined
+      }
+      discord_submit_self_received: {
+        Args: {
+          p_discord_id: string
+          p_item: string
+          p_myth_top?: boolean
+          p_note?: string
+          p_slot?: string
+          p_source: string
+          p_team_id: number
+          p_track: string
+        }
+        Returns: {
+          auto_approved: boolean
+          item: string
+          slot: string
+        }[]
       }
       earlier_characters: {
         Args: { p_team_id: number }
@@ -7840,6 +7870,24 @@ export type Database = {
         }
         Returns: number
       }
+      record_self_received: {
+        Args: {
+          p_actor_uid: string
+          p_item_name: string
+          p_myth_top: boolean
+          p_name_realm: string
+          p_note: string
+          p_person_id: number
+          p_slot: string
+          p_source: string
+          p_team_id: number
+          p_track: string
+        }
+        Returns: {
+          auto_approved: boolean
+          id: number
+        }[]
+      }
       recruit_access: { Args: { p_team_id: number }; Returns: string }
       recruit_actor_access: {
         Args: { p_person_id: number; p_team_id: number }
@@ -8156,6 +8204,16 @@ export type Database = {
           p_season: string
         }
         Returns: Json
+      }
+      self_received_choices: {
+        Args: { p_player_id: number }
+        Returns: {
+          is_placeholder: boolean
+          item_name: string
+          pick: string
+          shown_name: string
+          slot: string
+        }[]
       }
       send_application: {
         Args: {

@@ -147,6 +147,14 @@ describe('submit_self_received: an archived membership (#1401)', () => {
     });
   });
 
+  it("sends a report on someone else's claimed character to officer review", async () => {
+    await withSharedTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      await seedPlayer(q, { memberId: team.officer.memberId, nameRealm: NAME });
+      expect((await report(asUser, team)).rows[0].auto_approved).toBe(false);
+    });
+  });
+
   it('sends the report to officer review once the membership is archived, even with the character re-added', async () => {
     await withSharedTxn(async ({ q, asUser }) => {
       const team = await seedTeam(q);

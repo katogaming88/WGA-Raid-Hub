@@ -18,18 +18,18 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  159 h 33 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  17 h 9 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  22 h 14 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **350 h 38 m** |             |
+| **All revamp work**                |  **356 h 23 m** |             |
 
 ### By area
 
 | Area | Phase | Time so far | Goal |
 | --- | --- | ---: | ---: |
-| Tester fixes | Phase 2 | 11 h 4 m | ~2 h |
-| Recruiting | Phase 2 | 14 h 56 m | ~9 h 50 m |
+| Tester fixes | Phase 2 | 11 h 19 m | ~2 h |
+| Recruiting | Phase 2 | 15 h 21 m | ~9 h 50 m |
 | The roster audit and reports | Phase 2 | 11 h 31 m | ~9 h 50 m |
 | Attendance on its own | Phase 2 | 7 h 45 m | ~3 h 10 m |
 | Roster, loot and the team's raids | Phase 2 | 36 h 25 m | ~42 h |
@@ -44,8 +44,9 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 7 h 58 m | ~22 h 50 m |
-| The look across the site | Phase 3 | 2 h 13 m | ~5 h |
+| Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
+| Bot: new commands | Phase 3 | 50 m | |
+| The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
@@ -1325,12 +1326,32 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:32-9:42 PM | sync #27 (sync PR #31): Sync installs with a setup program (Inno Setup, built in CI and the release job), README and CONTRIBUTING; the branch brought up to date; Kat's wording fix; merge, cleanup | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 39,700 | Kat's waits for CI not counted |
 | 9:42-9:58 PM | sync #33 (X closes Sync), #34 (Teams flicker) and #35 (drop the plain exe), and #2272 filed with Kat's answers; six rows added to #1487 | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 29,600 |  |
 | 9:58-10:10 PM | #2272: Help's Download Sync fetches the Sync setup program, and the Help steps match it; stamp 3.397.1, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync | 10 m | 10 m build | 40,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:15-11:48 PM | Help guide for setting the loot priority order (PR #2274) | Phase 3: After the new site goes live / The look across the site | 20 m | ~15 m build, ~5 m Kat | 66,800 | Times and tokens from the transcripts |
+| 11:41-11:58 PM | The wishlist completeness report follows Season View (PR #2275), found from a raider who read as not started | Phase 2: Before the new site goes live / Tester fixes | 15 m | ~10 m build, ~5 m Kat | 60,200 | Times and tokens from the transcripts |
+| 11:58 PM-12:26 AM | #2276 and #2277: Any [role] explained beside Set all, spec dropdowns next to the name (PR #2278) | Phase 2: Before the new site goes live / Recruiting | 25 m | ~20 m build, ~5 m Kat | 115,700 | Times and tokens from the transcripts |
 
 ### 2026-12-23
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
+| 12:21-12:24 AM | sync #28 (sync PR #36): hide a game account you don't use; merge | Phase 3: After the new site goes live / Addon and Sync | 5 m | 5 m build | 70,200 | Times and tokens from the transcripts |
+| 10:55-11:12 AM | #2242: a team leader can pick Council with sims (PR #2280); merge | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 92,900 | Times and tokens from the transcripts |
 | 11:12-11:35 AM | #2281: Help reordered (setup up, Still stuck above the guides footer), officer jobs always shown, orange arrow links white on hover, Common questions in two columns, Loot priority explained; issue, stamp 3.397.6, changelog, this row | Phase 3: After the new site goes live / The look across the site | 25 m | ~15 m build, ~10 m Kat | 230,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:35-11:49 AM | #2281: preflight, PR #2282, merge that evening | Phase 3: After the new site goes live / The look across the site | 15 m | ~12 m build, ~3 m Kat | 87,600 | Times and tokens from the transcripts |
+| 5:55 PM-12:52 AM | #1991: sim gains in the Sync export (PR #2284): build, CodeRabbit and the fresh-agent review, an RLS job fix, merge | Phase 3: After the new site goes live / Addon and Sync | 40 m | ~35 m build, ~5 m Kat | 240,700 | Times and tokens from the transcripts; waits left out |
+
+### 2026-12-24
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 12:54-1:04 AM | dev addon #1 (PR #6): what the game lets a loot council addon do, checked live and on the 12.2 PTR | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~5 m build, ~5 m Kat | 108,000 | Times and tokens from the transcripts |
+| 1:04-1:21 AM | dev addon #2 (PR #7): messages between players, the roster and the team's rules; the fresh-agent review's fixes | Phase 3: After the new site goes live / Addon and Sync | 15 m | 15 m build | 154,500 | Times and tokens from the transcripts. Waiting on a two-player test |
+| 10:41 AM-12:03 PM | addon #65 (PR #123, beta.19): wishes in this slot on the loot frame, with several rounds of looks from Kat's testing; merge | Phase 3: After the new site goes live / Addon and Sync | 1 h 20 m | ~50 m build, ~30 m Kat | 337,300 | Times and tokens from the transcripts |
+| 12:11-12:39 PM | addon #62 (PR #125, beta.21): sim gains in the voting window; Kat's testing, merge; follow-up issues filed | Phase 3: After the new site goes live / Addon and Sync | 30 m | ~20 m build, ~10 m Kat | 174,300 | Times and tokens from the transcripts |
+| 12:40-12:56 PM | sync PR #42: the Hide button stays on screen, recent characters listed; the test build; release 0.7.1 | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 109,300 | Times and tokens from the transcripts |
+| 12:57-1:09 PM | sync #45 (sync PR #46): Sync says when a new version is out and updates in one click; release 0.8.0 | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 51,200 | Times and tokens from the transcripts |
+| 1:13-1:32 PM | #1744: `/raider received`; the report rules moved into one function both the site and the bot use, tests, docs, stamp 3.399.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 20 m | 20 m build | 288,800 | Times and tokens from the transcript |
+| 2:13-2:45 PM | #1744: PR #2291, CodeRabbit's points, the fresh-agent review and its test and doc fixes; the own-character rule added to #1417 | Phase 3: After the new site goes live / Bot: new commands | 30 m | ~25 m build, ~5 m Kat | 214,600 | Times and tokens from the transcripts, the reviewer included. Merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
@@ -1369,6 +1390,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2026-11-04 | 9:47-9:48 AM | Where the work stood | 5 m |
 | 2026-11-09 | 9:20-9:40 PM | #1795's rls check: the #1246 boss-lineups tests failed every Monday evening (the Monday they plan had already started); today fixed to the lockout's Tuesday, in #1795 at Kat's ask. A flaky deadlock between team-ranks and the recruit and guild test files noted | 20 m |
 | 2026-12-02 | 9:58-10:07 AM | The addon for patch 12.1.7: 0.7.6 released from a branch off v0.7.5 with only the TOC change so no beta work shipped (addon PRs #96 and #98; the first run failed on release-please's leftover files), and the same TOC line on main (#97) | 10 m |
+| 2026-12-24 | 12:05-12:10 PM | The nightly backup fails on US West runners (PR #2286) | 5 m |
 
 ## Remaining in Revamp 1
 

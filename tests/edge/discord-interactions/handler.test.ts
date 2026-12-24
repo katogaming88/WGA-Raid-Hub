@@ -46,6 +46,13 @@ import {
   type Leave,
   readDay
 } from '../../../supabase/functions/discord-interactions/leave.ts';
+import {
+  type ReceivedItem,
+  type ReceivedReport,
+  type ReceivedResult,
+  TEAM_FIRST,
+  TYPE_TO_SEARCH
+} from '../../../supabase/functions/discord-interactions/received.ts';
 import type { LineupDb } from '../../../supabase/functions/_shared/lineup-post.ts';
 import { recordingFetch } from '../_support/fetch.ts';
 import { CHANNEL, RAID, type SheetState, fakeSheets } from '../_support/sheets.ts';
@@ -131,6 +138,12 @@ type State = {
   leave?: Leave | null;
   // What discord_set_leave() / discord_end_leave() answer: null when saved.
   leaveRefusal?: string | null;
+  // The teams the caller is on, when not every one of the server's (#1744).
+  onTeams?: number[];
+  // What the item box finds, and what the report answers (#1744).
+  items?: ReceivedItem[];
+  itemsFail?: boolean;
+  received?: ReceivedResult;
 };
 
 const KAT: Member = {
@@ -172,6 +185,7 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
     },
     member(discordId, teamId) {
       log.push(`db:member:${discordId}:${teamId}`);
+      if (state.onTeams) return Promise.resolve({ ...KAT, onTeam: state.onTeams.includes(teamId) });
       return Promise.resolve(state.member === undefined ? KAT : state.member);
     },
     signup(_member, teamId) {
@@ -212,6 +226,17 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
       log.push('db:endLeave');
       saved.push(args);
       return Promise.resolve(state.leaveRefusal ?? null);
+    },
+    receivedItems(discordId, teamId, search) {
+      log.push(`db:receivedItems:${discordId}:${teamId}:${search}`);
+      return state.itemsFail ? Promise.reject(new Error('read failed')) : Promise.resolve(state.items ?? []);
+    },
+    submitReceived(...args) {
+      log.push('db:submitReceived');
+      saved.push(args);
+      return Promise.resolve(
+        state.received ?? { ok: true, item: 'Voidwrought Grips', slot: 'Hands', autoApproved: true }
+      );
     }
   };
   const rec = recordingFetch(discord);
@@ -664,6 +689,7 @@ async function answer(interaction: unknown, state: State = {}, discord: Response
 const NEW_COMMANDS: [string, string, string][] = [
   ['/raider me', 'raider', 'me'],
   ['/raider schedule', 'raider', 'schedule'],
+  ['/raider received', 'raider', 'received'],
   ['/officer invite', 'officer', 'invite']
 ];
 
@@ -692,7 +718,7 @@ for (const [name, group, subName] of NEW_COMMANDS) {
   });
 }
 
-for (const [name, group, subName] of NEW_COMMANDS.slice(0, 2)) {
+for (const [name, group, subName] of NEW_COMMANDS.slice(0, 3)) {
   Deno.test(`${name} from a Discord account on no profile points them to claim one`, async () => {
     const { body, log } = await answer(sub(group, subName), { member: null });
     assertEquals(body.content, NO_PROFILE('https://site.test'));
@@ -943,6 +969,7 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
       '`/raider me` -- your wishlist, season signup and items received',
       '`/raider schedule` -- your next raid nights and your RSVP for each',
       '`/raider leave` -- set, change or end your leave',
+      '`/raider received` -- mark an item you got outside a guild raid as received',
       "`/officer invite` -- post the team's invite link"
     ].join('\n')
   );
@@ -1337,4 +1364,142 @@ Deno.test("a leave button for a team that is not this server's is refused", asyn
   const { body, log } = await answer(button('raider-leave-end:2'));
   assertEquals(body.content, UNKNOWN_TEAM);
   assert(!log.includes('db:endLeave'));
+});
+
+// -- /raider received (#1744) --------------------------------------------------------------
+
+const GRIPS: ReceivedItem = {
+  itemName: 'Voidwoven Idol',
+  shownName: 'Voidwrought Grips',
+  slot: 'Hands',
+  placeholder: false
+};
+const receivedOptions = (over: Record<string, string> = {}) =>
+  Object.entries({ item: 'Voidwoven Idol', from: 'Great Vault', track: 'Hero', ...over }).map(([name, value]) => ({
+    name,
+    value
+  }));
+// The item box, focused, with what is typed so far.
+async function itemBox(state: State, typed = '', options: unknown[] = []) {
+  const s = setup(state);
+  const res = await handle(
+    await signed({
+      ...sub('raider', 'received', {}, [{ name: 'item', value: typed, focused: true }, ...options]),
+      type: 4
+    }),
+    s.deps
+  );
+  const { type, data } = await res.json();
+  assertEquals(type, 8);
+  return { choices: data.choices, log: s.log };
+}
+
+Deno.test(
+  "/raider received: the item box lists the caller's own items on their team, tier under its piece",
+  async () => {
+    const { choices, log } = await itemBox({
+      items: [GRIPS, { itemName: 'Crafted', shownName: 'Crafted', slot: 'Wrist', placeholder: true }]
+    });
+    assertEquals(choices, [
+      { name: 'Voidwrought Grips (Hands)', value: 'Voidwoven Idol' },
+      { name: 'Crafted (Wrist)', value: 'Crafted|Wrist' }
+    ]);
+    assert(log.includes(`db:receivedItems:${OFFICER}:1:`));
+  }
+);
+
+Deno.test('/raider received: what is typed is searched, and no match lists nothing', async () => {
+  const { choices, log } = await itemBox({}, ' grips ');
+  assertEquals(choices, []);
+  assert(log.includes(`db:receivedItems:${OFFICER}:1:grips`));
+});
+
+Deno.test('/raider received: an empty wishlist shows the search prompt', async () => {
+  assertEquals((await itemBox({})).choices, TYPE_TO_SEARCH);
+});
+
+Deno.test('/raider received: in a server with two teams the item box reads the one the caller is on', async () => {
+  const { choices, log } = await itemBox({ teams: [HELLFIRE, PHOENIX], onTeams: [1], items: [GRIPS] });
+  assertEquals(choices.length, 1);
+  assert(log.includes(`db:receivedItems:${OFFICER}:1:`));
+});
+
+Deno.test('/raider received: someone on two teams is asked for the team, then gets its items', async () => {
+  const two = { teams: [HELLFIRE, PHOENIX], onTeams: [1, 2], items: [GRIPS] };
+  assertEquals((await itemBox(two)).choices, TEAM_FIRST);
+  const { log } = await itemBox(two, '', [{ name: 'team', value: '2' }]);
+  assert(log.includes(`db:receivedItems:${OFFICER}:2:`));
+});
+
+Deno.test('/raider received: a failed item read answers an empty list, not an error', async () => {
+  assertEquals((await itemBox({ itemsFail: true })).choices, []);
+});
+
+Deno.test('/raider received: the team box still lists teams', async () => {
+  const { deps } = setup({ teams: [HELLFIRE, PHOENIX] });
+  const res = await handle(
+    await signed({
+      ...sub('raider', 'received', {}, [
+        { name: 'item', value: 'x' },
+        { name: 'team', value: 'pho', focused: true }
+      ]),
+      type: 4
+    }),
+    deps
+  );
+  assertEquals((await res.json()).data.choices, [{ name: 'Phoenix', value: '1' }]);
+});
+
+Deno.test('/raider received saves the report for the caller and says it counts', async () => {
+  const { body, saved } = await answer(sub('raider', 'received', {}, receivedOptions({ note: '  ' })));
+  const report: ReceivedReport = {
+    item: 'Voidwoven Idol',
+    slot: null,
+    track: 'Hero',
+    mythTop: false,
+    source: 'Great Vault',
+    note: null
+  };
+  assertEquals(saved, [[OFFICER, 1, report]]);
+  assertEquals(
+    body.content,
+    "Marked received on Phoenix: **Voidwrought Grips** (Hands, Heroic) from Great Vault. It counts now, and it's on your profile."
+  );
+});
+
+Deno.test('/raider received: a report officers review says so', async () => {
+  const { body } = await answer(sub('raider', 'received', {}, receivedOptions({ from: 'Other', note: 'traded' })), {
+    received: { ok: true, item: 'Voidwrought Grips', slot: 'Hands', autoApproved: false }
+  });
+  assertEquals(
+    body.content,
+    "Saved for Phoenix's officers to review: **Voidwrought Grips** (Hands, Heroic) from Other. It counts once they approve it, and then it's on your profile."
+  );
+});
+
+Deno.test('/raider received: a stand-in keeps its slot, and Mythic 9/6 is a Mythic copy', async () => {
+  const { body, saved } = await answer(
+    sub('raider', 'received', {}, receivedOptions({ item: 'Crafted|Wrist', track: 'Myth 9/6' }))
+  );
+  const report = saved[0][2] as ReceivedReport;
+  assertEquals([report.item, report.slot, report.track, report.mythTop], ['Crafted', 'Wrist', 'Myth', true]);
+  assert(body.content.includes('(Hands, Mythic 9/6)'));
+});
+
+Deno.test("/raider received: the database's refusal is told as it is worded", async () => {
+  const message = 'This item is already marked received at Heroic for this character.';
+  const { body } = await answer(sub('raider', 'received', {}, receivedOptions()), { received: { ok: false, message } });
+  assertEquals(body.content, message);
+});
+
+Deno.test('/raider received: on the team with no character says so', async () => {
+  const { body } = await answer(sub('raider', 'received', {}, receivedOptions()), {
+    received: { ok: false, message: 'No active roster character found for this team.' }
+  });
+  assertEquals(body.content, NO_CHARACTER);
+});
+
+Deno.test('/raider me with no team picked uses the only one of the server the caller is on', async () => {
+  const { body } = await answer(sub('raider', 'me'), { teams: [HELLFIRE, PHOENIX], onTeams: [2] });
+  assertEquals(body.embeds[0].title, 'Hellfire Rollers -- Your loot setup');
 });

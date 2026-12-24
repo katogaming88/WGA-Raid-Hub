@@ -12,8 +12,8 @@
 //
 // The recruiting card's and trial message's buttons (#1542) are recruit.ts's.
 //
-// Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985), /officer
-// nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
+// Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985),
+// /raider received (#1744), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
 // and its "Set your status" dropdown and note pop-up (#983) land here too:
 // Discord sends a press to the application that posted the message, and
 // discord-bot-webhook posts the sheet as this bot.
@@ -53,6 +53,16 @@ import {
 import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
+import {
+  type ReceivedItem,
+  type ReceivedReport,
+  type ReceivedResult,
+  TEAM_FIRST,
+  TYPE_TO_SEARCH,
+  itemChoices,
+  readReport,
+  receivedMessage
+} from './received.ts';
 import { type RecruitDb, handleRecruit } from './recruit.ts';
 import {
   BAD_DAY,
@@ -129,6 +139,11 @@ export interface InteractionsDb {
     reason: string
   ): Promise<string | null>;
   endLeave(discordId: string, teamId: number): Promise<string | null>;
+  // /raider received (#1744): the raider's wishlist items while nothing is
+  // typed, else the season's items with that in their name; at most 25.
+  receivedItems(discordId: string, teamId: number, search: string): Promise<ReceivedItem[]>;
+  // discord_submit_self_received(): their own character's report.
+  submitReceived(discordId: string, teamId: number, report: ReceivedReport): Promise<ReceivedResult>;
 }
 
 export type Env = { get(name: string): string | undefined };
@@ -320,6 +335,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .filter((t) => t.name.toLowerCase().includes(typed))
       .slice(0, 25)
       .map((t) => ({ name: t.name, value: String(t.id) }));
+    return json({ type: CHOICES, data: { choices } });
+  }
+  if (interaction.type === AUTOCOMPLETE && path === 'raider received') {
+    // A failed read shows an empty list; the raider can type again.
+    const choices = await receivedChoices(deps, interaction, options).catch((err) => {
+      console.error('discord-interactions: /raider received item list failed:', err);
+      return [];
+    });
     return json({ type: CHOICES, data: { choices } });
   }
   if (interaction.type === BUTTON && interaction.data?.custom_id?.startsWith(REFRESH_PREFIX)) {
@@ -660,6 +683,23 @@ async function teamFor(deps: Deps, i: Interaction, serverId: string, options: Op
   return null;
 }
 
+// The team a raider's own command is for: the one picked, or the only one of
+// this server's teams they are on; a server with several asks only someone on
+// more than one (#1744).
+async function raiderTeam(
+  deps: Deps,
+  caller: string | undefined,
+  serverId: string,
+  options: Opt[]
+): Promise<Team | string> {
+  const teams = await deps.db.teamsInServer(serverId);
+  const team = pickTeam(teams, teamPicked(options));
+  if (team !== PICK_TEAM || !caller) return team;
+  const members = await Promise.all(teams.map((t) => deps.db.member(caller, t.id)));
+  const own = teams.filter((_, n) => members[n]?.onTeam);
+  return own.length === 1 ? own[0] : team;
+}
+
 // A raider command's team and caller: on the team's roster, by their Raid Hub
 // profile. Null once the refusal is sent.
 async function raiderOn(
@@ -668,9 +708,12 @@ async function raiderOn(
   serverId: string,
   options: Opt[]
 ): Promise<{ team: Team; member: Member } | null> {
-  const team = await teamFor(deps, i, serverId, options);
-  if (!team) return null;
   const caller = i.member?.user?.id;
+  const team = await raiderTeam(deps, caller, serverId, options);
+  if (typeof team === 'string') {
+    await finish(deps, i, { content: team });
+    return null;
+  }
   const member = caller ? await deps.db.member(caller, team.id) : null;
   if (!member) {
     await finish(deps, i, { content: NO_PROFILE(deps.env.get('SITE_URL')) });
@@ -754,6 +797,32 @@ const leave: Run = async (deps, i, serverId, options) => {
   await finish(deps, i, leaveMessage(on.team.id, on.team.name, row, today));
 };
 
+// The item box of /raider received (#1744), as it is typed.
+async function receivedChoices(deps: Deps, i: Interaction, options: Opt[]) {
+  const item = options.find((o) => o.name === 'item' && o.focused);
+  const caller = i.member?.user?.id;
+  if (!item || !caller || !i.guild_id) return [];
+  const team = await raiderTeam(deps, caller, i.guild_id, options);
+  if (typeof team === 'string') return team === PICK_TEAM ? TEAM_FIRST : [];
+  const typed = String(item.value ?? '').trim();
+  const items = await deps.db.receivedItems(caller, team.id, typed);
+  return items.length || typed ? itemChoices(items) : TYPE_TO_SEARCH;
+}
+
+const received: Run = async (deps, i, serverId, options) => {
+  const on = await raiderOn(deps, i, serverId, options);
+  if (!on) return;
+  const report = readReport((name) => options.find((o) => o.name === name)?.value);
+  const saved = await deps.db.submitReceived(i.member!.user!.id, on.team.id, report);
+  await finish(deps, i, {
+    // === false: the functions compile without strict, where only a comparison narrows.
+    content:
+      saved.ok === false
+        ? (refusal(saved.message, deps.env.get('SITE_URL')) ?? saved.message)
+        : receivedMessage(on.team.name, report, saved)
+  });
+};
+
 const invite: Run = async (deps, i, serverId, options) => {
   const team = await teamFor(deps, i, serverId, options);
   if (!team) return;
@@ -788,6 +857,10 @@ const HELP_COMMANDS: {
   { line: '`/raider me` -- your wishlist, season signup and items received', may: (_p, on) => Promise.resolve(on) },
   { line: '`/raider schedule` -- your next raid nights and your RSVP for each', may: (_p, on) => Promise.resolve(on) },
   { line: '`/raider leave` -- set, change or end your leave', may: (_p, on) => Promise.resolve(on) },
+  {
+    line: '`/raider received` -- mark an item you got outside a guild raid as received',
+    may: (_p, on) => Promise.resolve(on)
+  },
   {
     line: '`/officer nudge-missing` -- DM raiders whose loot setup is missing something',
     may: async (perm) => (await Promise.all(NUDGE_PERMISSIONS.map(perm))).every(Boolean)
@@ -1051,6 +1124,7 @@ const RUNS: Record<string, Run> = {
   'raider me': me,
   'raider schedule': schedule,
   'raider leave': leave,
+  'raider received': received,
   'officer nudge-missing': nudge,
   'officer missing-signups': missingSignups,
   'officer invite': invite,
