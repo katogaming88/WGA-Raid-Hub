@@ -10,6 +10,22 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-24 -- Mark Received from Discord: /raider received (#1744)
+
+Shipped: 20261224131537_discord_mark_received.sql
+
+A raider can report an item from outside guild raids with `/raider received` in Discord, instead of opening their profile.
+
+- **The report rules live in one place.** The bot runs on the service role with no signed-in user, so it can't call `submit_self_received()`, which takes the caller from `auth.uid()`. The rules moved into `record_self_received()`, which takes the person and account as arguments, and `submit_self_received()` now passes on the signed-in caller, the shape `/raider leave` used (#1985). Nothing changes for either site.
+- **A Discord report counts the way a site report does** (Claude, 2026-12-24). The issue said an officer approves each one, but the site has saved a raider's own report at once since #406; only Other, or a note that mentions a raid, waits for an officer. The Discord account proves who the raider is, so the command follows the same rule.
+- **The database decides which items the command offers**, in `self_received_choices()`: the profile's season rule (`inSeason()` in `lootPriority.ts`) repeated in SQL. The bot can't import the app's code, and Discord allows 3 seconds for the item box, so one read of 25 rows beats sending the bot the catalog. The report is checked against the same list, so an item from another season is refused.
+- **A tier token shows as the piece it becomes** for the raider's class and is saved as the token, which is what wishlists and priority lists hold. Other classes' tokens and pieces are left out.
+- **M+, Crafted and Catalyst stand-ins are offered only for the slots the raider picked them for**, since the slot is what tells two apart.
+- **The live season only.** Gear a raider receives today is this season's, whichever season the team has open for wishlists.
+- **A team with received item requests turned off is refused**, as its profiles have no Mark received button.
+
+---
+
 ## 2026-12-23 -- Sim gains in the Sync export (#1991)
 
 Shipped: 20261223175713_sync_export_sim_gains.sql

@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.399.0] - 2026-12-24
+
+### Backend
+
+- Mark Received reports from the site and from Discord are saved by the same rules, in one function; nothing changes on the site (#1744).
+
+### Functions
+
+- New Discord command `/raider received`: mark an item you got outside a guild raid as received. The item box lists your own wishlist items before you type, then searches every item this season. As on the site, it counts right away unless you pick Other or the note mentions a raid, which go to your officers (#1744).
+- `/raider` commands no longer ask which team when you are on only one of the server's teams (#1744).
+
+### Project
+
+- The revamp time log is caught up through 2026-12-24.
+
 ## [3.398.1] - 2026-12-24
 
 ### Project
