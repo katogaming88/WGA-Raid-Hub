@@ -14,8 +14,10 @@ AS $function$
     'teamId', p_team_id,
     'season', p_season,
     'tracks', jsonb_build_object(
-      'Hero', public.build_rclc_export(p_team_id, p_season, 'Hero'),
+      'Hero', public.build_rclc_export(p_team_id, p_season, 'Hero')
+              || public.build_rclc_sim_gains(p_team_id, p_season, 'Hero'),
       'Myth', public.build_rclc_export(p_team_id, p_season, 'Myth')
+              || public.build_rclc_sim_gains(p_team_id, p_season, 'Myth')
     )
   );
 $function$;

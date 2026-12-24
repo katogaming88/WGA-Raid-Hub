@@ -7283,6 +7283,10 @@ export type Database = {
         Args: { p_season: string; p_team_id: number; p_track: string }
         Returns: Json
       }
+      build_rclc_sim_gains: {
+        Args: { p_season: string; p_team_id: number; p_track: string }
+        Returns: Json
+      }
       build_rclc_sync_export: {
         Args: { p_season: string; p_team_id: number }
         Returns: Json

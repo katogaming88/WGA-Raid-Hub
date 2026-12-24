@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.398.0] - 2026-12-23
+
+### Backend
+
+- The Sync app's export now carries each raider's sim gain per item and track, the same number the Priority page shows: everyone with a sim on a Council with sims team, ranked raiders on the Priority system, with who is out of date. The pasted `/rcpl import` string is unchanged (#1991, #2242).
+
+### Project
+
+- A test checks the export's sim gains against the Priority page's own rules on a seeded team (#1991).
+- New app: `gearLevels()` moves from `useSims.ts` to `simSettings.ts`, beside the out-of-date rule it feeds, so the RLS tests can load it without the app's packages (#1991).
+
 ## [3.397.6] - 2026-12-23
 
 ### Project
