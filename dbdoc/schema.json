@@ -4601,7 +4601,7 @@
           "name": "finder_discord_id",
           "type": "text",
           "nullable": true,
-          "comment": "Discord id of the signed-in account that submitted the find, stamped by submit_boe_found() and never client-supplied (#889); null for a signed-out submit. Backfilled from the player chain for rows whose player reached a member."
+          "comment": "Discord id of the signed-in account that submitted the find, stamped by submit_boe_found(), or by discord_submit_boe_found() (#1745) and never client-supplied (#889); null for a signed-out submit. Backfilled from the player chain for rows whose player reached a member."
         },
         {
           "name": "found_posted_at",
@@ -24190,6 +24190,30 @@
       "name": "public.discord_submit_self_received",
       "return_type": "record",
       "arguments": "p_discord_id text, p_team_id integer, p_item text, p_track text, p_source text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.record_boe_found",
+      "return_type": "int4",
+      "arguments": "p_team_id integer, p_player_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.boe_season_items",
+      "return_type": "text",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_boe_characters",
+      "return_type": "record",
+      "arguments": "p_discord_id text, p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_submit_boe_found",
+      "return_type": "record",
+      "arguments": "p_discord_id text, p_team_id integer, p_item text, p_track text, p_upgrade_rank text, p_character text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_donate boolean DEFAULT false",
       "type": "FUNCTION"
     }
   ],

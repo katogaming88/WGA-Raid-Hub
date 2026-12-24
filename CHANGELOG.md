@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.400.0] - 2026-12-24
+
+### Backend
+
+- BoE finds reported on the site and in Discord are saved by the same rules, in one function; nothing changes on the site (#1745).
+
+### Functions
+
+- New Discord command `/boe found`: report a BoE you found without leaving Discord. Pick the item from this season's BoEs, its track and upgrade rank, and optionally which of your characters found it, a note, and whether your cut goes to the guild. It shows on the BoE page and gets the usual post in the guild's BoE channel (#1745).
+
 ## [3.399.0] - 2026-12-24
 
 ### Backend

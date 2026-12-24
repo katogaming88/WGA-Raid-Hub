@@ -13,7 +13,7 @@
 // The recruiting card's and trial message's buttons (#1542) are recruit.ts's.
 //
 // Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985),
-// /raider received (#1744), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
+// /raider received (#1744), /boe found (#1745), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
 // and its "Set your status" dropdown and note pop-up (#983) land here too:
 // Discord sends a press to the application that posted the message, and
 // discord-bot-webhook posts the sheet as this bot.
@@ -53,6 +53,7 @@ import {
 import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
+import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, readBoeReport } from './boe.ts';
 import {
   type ReceivedItem,
   type ReceivedReport,
@@ -144,6 +145,14 @@ export interface InteractionsDb {
   receivedItems(discordId: string, teamId: number, search: string): Promise<ReceivedItem[]>;
   // discord_submit_self_received(): their own character's report.
   submitReceived(discordId: string, teamId: number, report: ReceivedReport): Promise<ReceivedResult>;
+  // /boe found (#1745): this season's BoEs, and the raider's own characters,
+  // the ones on the team first.
+  boeItems(): Promise<string[]>;
+  boeCharacters(discordId: string, teamId: number): Promise<string[]>;
+  // discord_submit_boe_found(): a find by one of their own characters.
+  submitBoe(discordId: string, teamId: number, report: BoeReport): Promise<BoeResult>;
+  // The usual found post, by boe-webhook, which posts a find once.
+  announceBoe(id: number): Promise<void>;
 }
 
 export type Env = { get(name: string): string | undefined };
@@ -337,10 +346,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       .map((t) => ({ name: t.name, value: String(t.id) }));
     return json({ type: CHOICES, data: { choices } });
   }
-  if (interaction.type === AUTOCOMPLETE && path === 'raider received') {
+  const boxes = interaction.type === AUTOCOMPLETE ? BOXES[path] : undefined;
+  if (boxes) {
     // A failed read shows an empty list; the raider can type again.
-    const choices = await receivedChoices(deps, interaction, options).catch((err) => {
-      console.error('discord-interactions: /raider received item list failed:', err);
+    const choices = await boxes(deps, interaction, options).catch((err) => {
+      console.error(`discord-interactions: /${path} list failed:`, err);
       return [];
     });
     return json({ type: CHOICES, data: { choices } });
@@ -661,11 +671,14 @@ async function discord(
 
 // Edits the "thinking" answer. The interaction token, not the bot token, is
 // what lets this through, but Discord takes the header either way.
-const finish = (deps: Deps, i: Interaction, data: unknown) =>
-  discord(deps, 'PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+async function finish(deps: Deps, i: Interaction, data: unknown) {
+  const res = await discord(deps, 'PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
     ...(data as object),
     allowed_mentions: { parse: [] }
   });
+  if (!res.ok) console.error('discord-interactions: Discord refused the answer:', res.status);
+  return res;
+}
 
 // The team the command is for: the one picked, which has to be one of this
 // server's teams whatever was typed, or the server's only team.
@@ -823,6 +836,42 @@ const received: Run = async (deps, i, serverId, options) => {
   });
 };
 
+// The item and character boxes of /boe found (#1745), as they are typed.
+async function boeChoices(deps: Deps, i: Interaction, options: Opt[]) {
+  const box = options.find((o) => o.focused);
+  const caller = i.member?.user?.id;
+  if (!box || !caller || !i.guild_id) return [];
+  const typed = String(box.value ?? '');
+  if (box.name === 'item') return nameChoices(await deps.db.boeItems(), typed);
+  if (box.name !== 'character') return [];
+  const team = await raiderTeam(deps, caller, i.guild_id, options);
+  if (typeof team === 'string') return team === PICK_TEAM ? TEAM_FIRST : [];
+  return nameChoices(await deps.db.boeCharacters(caller, team.id), typed);
+}
+
+const boeFound: Run = async (deps, i, serverId, options) => {
+  const on = await raiderOn(deps, i, serverId, options);
+  if (!on) return;
+  const report = readBoeReport((name) => options.find((o) => o.name === name)?.value);
+  // An error that isn't a refusal can come after the save, so it can't say
+  // "try again" either.
+  const saved = await deps.db.submitBoe(i.member!.user!.id, on.team.id, report).catch((err): BoeResult => {
+    console.error('discord-interactions: /boe found, saving:', err);
+    return { ok: false, message: BOE_UNSURE };
+  });
+  if (saved.ok === false) {
+    await finish(deps, i, { content: refusal(saved.message, deps.env.get('SITE_URL')) ?? saved.message });
+    return;
+  }
+  // The find is saved: from here nothing may say "try again", which would
+  // report it twice. A post that fails is only logged, as on the site.
+  const told = finish(deps, i, { content: boeMessage(on.team.name, report, saved) });
+  const posted = deps.db.announceBoe(saved.id);
+  for (const r of await Promise.allSettled([told, posted])) {
+    if (r.status === 'rejected') console.error('discord-interactions: /boe found, after saving:', r.reason);
+  }
+};
+
 const invite: Run = async (deps, i, serverId, options) => {
   const team = await teamFor(deps, i, serverId, options);
   if (!team) return;
@@ -861,6 +910,7 @@ const HELP_COMMANDS: {
     line: '`/raider received` -- mark an item you got outside a guild raid as received',
     may: (_p, on) => Promise.resolve(on)
   },
+  { line: '`/boe found` -- report a BoE you found', may: (_p, on) => Promise.resolve(on) },
   {
     line: '`/officer nudge-missing` -- DM raiders whose loot setup is missing something',
     may: async (perm) => (await Promise.all(NUDGE_PERMISSIONS.map(perm))).every(Boolean)
@@ -1118,6 +1168,12 @@ const postLineup: Run = async (deps, i, serverId, options) => {
   await finish(deps, i, { content: said[result] });
 };
 
+// The commands with boxes that list choices, besides the team box.
+const BOXES: Record<
+  string,
+  (deps: Deps, i: Interaction, options: Opt[]) => Promise<{ name: string; value: string }[]>
+> = { 'raider received': receivedChoices, 'boe found': boeChoices };
+
 // Each command as Discord sends it: the group, then the subcommand.
 const RUNS: Record<string, Run> = {
   help,
@@ -1125,6 +1181,7 @@ const RUNS: Record<string, Run> = {
   'raider schedule': schedule,
   'raider leave': leave,
   'raider received': received,
+  'boe found': boeFound,
   'officer nudge-missing': nudge,
   'officer missing-signups': missingSignups,
   'officer invite': invite,
