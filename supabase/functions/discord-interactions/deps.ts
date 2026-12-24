@@ -301,6 +301,41 @@ function supabaseDb(): InteractionsDb {
       const row = (data as any[])[0];
       return { ok: true, item: row.item, slot: row.slot, autoApproved: row.auto_approved };
     },
+    async boeItems() {
+      const { data, error } = await db().rpc('boe_season_items');
+      if (error) throw new Error(error.message);
+      return ((data as { item_name: string }[] | null) ?? []).map((r) => r.item_name);
+    },
+    async boeCharacters(discordId, teamId) {
+      const { data, error } = await db().rpc('discord_boe_characters', {
+        p_discord_id: discordId,
+        p_team_id: teamId
+      });
+      if (error) throw new Error(error.message);
+      return ((data as { name_realm: string }[] | null) ?? []).map((r) => r.name_realm);
+    },
+    async submitBoe(discordId, teamId, report) {
+      const { data, error } = await db().rpc('discord_submit_boe_found', {
+        p_discord_id: discordId,
+        p_team_id: teamId,
+        p_item: report.item,
+        p_track: report.track,
+        p_upgrade_rank: report.rank,
+        p_character: report.character,
+        p_note: report.note,
+        p_donate: report.donate
+      });
+      // P0001 is a raise exception: a refusal worded for people.
+      if (error?.code === 'P0001') return { ok: false, message: error.message };
+      if (error) throw new Error(error.message);
+      const row = (data as any[])[0];
+      return { ok: true, id: row.id, item: row.item, finder: row.finder };
+    },
+    async announceBoe(id) {
+      const { data, error } = await db().functions.invoke('boe-webhook', { body: { id } });
+      if (error) throw new Error(error.message);
+      if (data?.success === false) throw new Error(data.error);
+    },
     async posts(teamId) {
       const { data, error } = await db()
         .from('team_discord_posts')

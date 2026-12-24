@@ -7,6 +7,7 @@
 // server admin can open /officer to more roles; the function still checks
 // Raid Hub permissions on every command, so that widens nothing.
 
+import { BOE_NOTE_MAX, BOE_RANKS, BOE_TRACKS } from './boe.ts';
 import { RECEIVED_NOTE_MAX, RECEIVED_SOURCES, RECEIVED_TRACKS } from './received.ts';
 
 // Manage Server, so only a server's officers see /officer by default.
@@ -69,6 +70,67 @@ export const COMMANDS = [
             description: 'Optional; say where it came from if you picked Other',
             required: false,
             max_length: RECEIVED_NOTE_MAX
+          },
+          TEAM
+        ]
+      }
+    ]
+  },
+  // For everyone, like /raider: anyone on a team can find a BoE (#1745).
+  {
+    name: 'boe',
+    description: 'BoE finds for the guild',
+    contexts: GUILD_ONLY,
+    options: [
+      {
+        type: SUB_COMMAND,
+        name: 'found',
+        description: 'Report a BoE you found, before you put it in the guild bank',
+        options: [
+          {
+            type: 3,
+            name: 'item',
+            description: "Pick it from this season's BoEs",
+            required: true,
+            autocomplete: true
+          },
+          {
+            type: 3,
+            name: 'track',
+            description: 'Its track',
+            required: true,
+            choices: BOE_TRACKS.map((t) => ({ name: t, value: t }))
+          },
+          {
+            type: 3,
+            name: 'rank',
+            description: 'Its upgrade rank',
+            required: true,
+            choices: BOE_RANKS.map((r) => ({ name: r, value: r }))
+          },
+          {
+            type: 3,
+            name: 'character',
+            description: 'Which of your characters found it; your character on the team when left out',
+            required: false,
+            autocomplete: true
+          },
+          {
+            type: 3,
+            name: 'donate',
+            description: 'Give your cut to the guild; no when left out',
+            required: false,
+            choices: [
+              { name: 'Yes, give my cut to the guild', value: 'yes' },
+              { name: 'No', value: 'no' }
+            ]
+          },
+          {
+            type: 3,
+            name: 'note',
+            description: 'Anything the BoE managers should know',
+            required: false,
+            max_length: BOE_NOTE_MAX
           },
           TEAM
         ]

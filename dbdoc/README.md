@@ -541,6 +541,10 @@
 | public.self_received_choices | record | p_player_id integer | FUNCTION |
 | public.discord_received_items | record | p_discord_id text, p_team_id integer, p_search text DEFAULT NULL::text | FUNCTION |
 | public.discord_submit_self_received | record | p_discord_id text, p_team_id integer, p_item text, p_track text, p_source text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false | FUNCTION |
+| public.record_boe_found | int4 | p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text | FUNCTION |
+| public.boe_season_items | text |  | FUNCTION |
+| public.discord_boe_characters | record | p_discord_id text, p_team_id integer | FUNCTION |
+| public.discord_submit_boe_found | record | p_discord_id text, p_team_id integer, p_item text, p_track text, p_upgrade_rank text, p_character text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_donate boolean DEFAULT false | FUNCTION |
 
 ## Enums
 

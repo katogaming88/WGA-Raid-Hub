@@ -46,6 +46,7 @@ import {
   type Leave,
   readDay
 } from '../../../supabase/functions/discord-interactions/leave.ts';
+import type { BoeReport, BoeResult } from '../../../supabase/functions/discord-interactions/boe.ts';
 import {
   type ReceivedItem,
   type ReceivedReport,
@@ -144,6 +145,9 @@ type State = {
   items?: ReceivedItem[];
   itemsFail?: boolean;
   received?: ReceivedResult;
+  // What a BoE report answers, and whether its post fails (#1745).
+  boe?: BoeResult;
+  boePostFails?: boolean;
 };
 
 const KAT: Member = {
@@ -230,6 +234,25 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
     receivedItems(discordId, teamId, search) {
       log.push(`db:receivedItems:${discordId}:${teamId}:${search}`);
       return state.itemsFail ? Promise.reject(new Error('read failed')) : Promise.resolve(state.items ?? []);
+    },
+    boeItems() {
+      log.push('db:boeItems');
+      return Promise.resolve(["Bound Serpent's Jade Eye", 'Shroud of the Sundered Veil']);
+    },
+    boeCharacters(discordId, teamId) {
+      log.push(`db:boeCharacters:${discordId}:${teamId}`);
+      return Promise.resolve(['Katorrí-Stormrage', 'Katalt-Illidan']);
+    },
+    submitBoe(...args) {
+      log.push('db:submitBoe');
+      saved.push(args);
+      return Promise.resolve(
+        state.boe ?? { ok: true, id: 41, item: 'Shroud of the Sundered Veil', finder: 'Katorrí-Stormrage' }
+      );
+    },
+    announceBoe(id) {
+      log.push('db:announceBoe:' + id);
+      return state.boePostFails ? Promise.reject(new Error('no post')) : Promise.resolve();
     },
     submitReceived(...args) {
       log.push('db:submitReceived');
@@ -690,6 +713,7 @@ const NEW_COMMANDS: [string, string, string][] = [
   ['/raider me', 'raider', 'me'],
   ['/raider schedule', 'raider', 'schedule'],
   ['/raider received', 'raider', 'received'],
+  ['/boe found', 'boe', 'found'],
   ['/officer invite', 'officer', 'invite']
 ];
 
@@ -718,7 +742,7 @@ for (const [name, group, subName] of NEW_COMMANDS) {
   });
 }
 
-for (const [name, group, subName] of NEW_COMMANDS.slice(0, 3)) {
+for (const [name, group, subName] of NEW_COMMANDS.slice(0, 4)) {
   Deno.test(`${name} from a Discord account on no profile points them to claim one`, async () => {
     const { body, log } = await answer(sub(group, subName), { member: null });
     assertEquals(body.content, NO_PROFILE('https://site.test'));
@@ -970,6 +994,7 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
       '`/raider schedule` -- your next raid nights and your RSVP for each',
       '`/raider leave` -- set, change or end your leave',
       '`/raider received` -- mark an item you got outside a guild raid as received',
+      '`/boe found` -- report a BoE you found',
       "`/officer invite` -- post the team's invite link"
     ].join('\n')
   );
@@ -1502,4 +1527,79 @@ Deno.test('/raider received: on the team with no character says so', async () =>
 Deno.test('/raider me with no team picked uses the only one of the server the caller is on', async () => {
   const { body } = await answer(sub('raider', 'me'), { teams: [HELLFIRE, PHOENIX], onTeams: [2] });
   assertEquals(body.embeds[0].title, 'Hellfire Rollers -- Your loot setup');
+});
+
+// -- /boe found (#1745) --------------------------------------------------------------------
+
+const boeOptions = (over: Record<string, string> = {}) =>
+  Object.entries({ item: 'Shroud of the Sundered Veil', track: 'Hero', rank: '2/6', ...over }).map(([name, value]) => ({
+    name,
+    value
+  }));
+async function boeBox(name: string, typed: string, state: State = {}) {
+  const s = setup(state);
+  const res = await handle(
+    await signed({ ...sub('boe', 'found', {}, [{ name, value: typed, focused: true }]), type: 4 }),
+    s.deps
+  );
+  const { type, data } = await res.json();
+  assertEquals(type, 8);
+  return { names: data.choices.map((c: { name: string }) => c.name), log: s.log };
+}
+
+Deno.test("/boe found: the item box lists this season's BoEs, filtered by what is typed", async () => {
+  assertEquals((await boeBox('item', '')).names, ["Bound Serpent's Jade Eye", 'Shroud of the Sundered Veil']);
+  assertEquals((await boeBox('item', 'shroud')).names, ['Shroud of the Sundered Veil']);
+});
+
+Deno.test("/boe found: the character box lists the caller's own, accents or not", async () => {
+  const all = await boeBox('character', '');
+  assertEquals(all.names, ['Katorrí-Stormrage', 'Katalt-Illidan']);
+  assert(all.log.includes(`db:boeCharacters:${OFFICER}:1`));
+  assertEquals((await boeBox('character', 'katorri')).names, ['Katorrí-Stormrage']);
+});
+
+Deno.test('/boe found: someone on two teams is asked for the team before their characters', async () => {
+  const { names } = await boeBox('character', '', { teams: [HELLFIRE, PHOENIX], onTeams: [1, 2] });
+  assertEquals(names, [TEAM_FIRST[0].name]);
+});
+
+Deno.test('/boe found saves the find for the caller, tells them, and has it posted', async () => {
+  const { body, saved, log } = await answer(sub('boe', 'found', {}, boeOptions({ note: ' second boss ' })));
+  const report: BoeReport = {
+    item: 'Shroud of the Sundered Veil',
+    track: 'Hero',
+    rank: '2/6',
+    character: null,
+    note: 'second boss',
+    donate: false
+  };
+  assertEquals(saved, [[OFFICER, 1, report]]);
+  assertEquals(
+    body.content,
+    "Reported for Phoenix: **Shroud of the Sundered Veil** (Hero 2/6), found by Katorrí-Stormrage. It's on the BoE page now. You get your cut when it sells."
+  );
+  assert(log.includes('db:announceBoe:41'));
+});
+
+Deno.test('/boe found: another of their characters, and a cut given to the guild', async () => {
+  const { body, saved } = await answer(
+    sub('boe', 'found', {}, boeOptions({ character: 'Katalt-Illidan', donate: 'yes' }))
+  );
+  const report = saved[0][2] as BoeReport;
+  assertEquals([report.character, report.donate], ['Katalt-Illidan', true]);
+  assert(body.content.endsWith('Your cut goes to the guild when it sells.'));
+});
+
+Deno.test('/boe found: a refusal is told as it is worded, and nothing is posted', async () => {
+  const message = 'That is not one of your characters. Click the character box and pick one from the list.';
+  const { body, log } = await answer(sub('boe', 'found', {}, boeOptions()), { boe: { ok: false, message } });
+  assertEquals(body.content, message);
+  assert(!log.some((l) => l.startsWith('db:announceBoe')));
+});
+
+Deno.test('/boe found: a post that fails still tells the raider the find is saved, never to try again', async () => {
+  const { body, calls } = await answer(sub('boe', 'found', {}, boeOptions()), { boePostFails: true });
+  assert(body.content.startsWith('Reported for Phoenix'));
+  assertEquals(calls.length, 1);
 });

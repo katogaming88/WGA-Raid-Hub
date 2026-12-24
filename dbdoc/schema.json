@@ -24191,6 +24191,30 @@
       "return_type": "record",
       "arguments": "p_discord_id text, p_team_id integer, p_item text, p_track text, p_source text, p_note text DEFAULT NULL::text, p_slot text DEFAULT NULL::text, p_myth_top boolean DEFAULT false",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.record_boe_found",
+      "return_type": "int4",
+      "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.boe_season_items",
+      "return_type": "text",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_boe_characters",
+      "return_type": "record",
+      "arguments": "p_discord_id text, p_team_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_submit_boe_found",
+      "return_type": "record",
+      "arguments": "p_discord_id text, p_team_id integer, p_item text, p_track text, p_upgrade_rank text, p_character text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_donate boolean DEFAULT false",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

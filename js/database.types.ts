@@ -7224,6 +7224,12 @@ export type Database = {
         Returns: undefined
       }
       boe_revert: { Args: { p_id: number }; Returns: string }
+      boe_season_items: {
+        Args: never
+        Returns: {
+          item_name: string
+        }[]
+      }
       bot_actor: { Args: { p_discord_id: string }; Returns: number }
       bot_add_recruit_note: {
         Args: {
@@ -7461,6 +7467,13 @@ export type Database = {
         }
         Returns: number
       }
+      discord_boe_characters: {
+        Args: { p_discord_id: string; p_team_id: number }
+        Returns: {
+          name_realm: string
+          on_roster: boolean
+        }[]
+      }
       discord_character: {
         Args: { p_discord_id: string; p_team_id: number }
         Returns: number
@@ -7497,6 +7510,23 @@ export type Database = {
           p_team_id: number
         }
         Returns: undefined
+      }
+      discord_submit_boe_found: {
+        Args: {
+          p_character?: string
+          p_discord_id: string
+          p_donate?: boolean
+          p_item: string
+          p_note?: string
+          p_team_id: number
+          p_track: string
+          p_upgrade_rank: string
+        }
+        Returns: {
+          finder: string
+          id: number
+          item: string
+        }[]
       }
       discord_submit_self_received: {
         Args: {
@@ -7855,6 +7885,19 @@ export type Database = {
       rebuild_team_raid_progress: {
         Args: { p_team_id: number }
         Returns: undefined
+      }
+      record_boe_found: {
+        Args: {
+          p_donate: boolean
+          p_finder_discord_id: string
+          p_item_name: string
+          p_name_realm: string
+          p_note: string
+          p_team_id: number
+          p_track: string
+          p_upgrade_rank: string
+        }
+        Returns: number
       }
       record_not_welcome_back: {
         Args: { p_team_id: number; p_team_member_id: number; p_why_not: string }

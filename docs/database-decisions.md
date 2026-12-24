@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-24 -- A BoE find reported from Discord: /boe found (#1745)
+
+Shipped: 20261224150130_discord_boe_found.sql
+
+A raider can report a BoE they found with `/boe found` in Discord, before it goes in the guild bank.
+
+- **The report rules live in one place**, as for `/raider received` (#1744): they moved from `submit_boe_found()` into `record_boe_found()`, which takes the finder's Discord id as an argument. `submit_boe_found()` passes on the signed-in account's. Nothing changes for either site.
+- **Track and upgrade rank are required.** The issue called them optional, but every report has needed both since #865.
+- **The character is always the raider's own**: one on the team's roster, or one saved from their Battle.net, so an alt that found the item can be named. Left out, it is their character on the team, and with two there the command asks which.
+- **Only this season's BoEs**, the list the form offers. Unlike the form's function, a name outside it is refused, since the command has no other way to catch a typo.
+- **The found post is `boe-webhook`'s**, called by the bot once the find is saved, so the channel rules and the one-post-per-find claim are the same as the site's.
+
+---
+
 ## 2026-12-24 -- Mark Received from Discord: /raider received (#1744)
 
 Shipped: 20261224131537_discord_mark_received.sql
