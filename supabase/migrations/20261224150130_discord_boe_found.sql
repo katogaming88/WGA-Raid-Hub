@@ -14,6 +14,7 @@
 --    and character boxes list, and what a report is checked against.
 -- 4. discord_submit_boe_found(): the report itself, always for one of the
 --    raider's own characters.
+-- 5. The finder_discord_id column's description names the new path.
 -- All of 1, 3 and 4 are for the service role only.
 
 -- 1.
@@ -169,6 +170,9 @@ begin
     select count(*), min(c.name_realm), min(c.player_id) into v_roster, v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
     where c.player_id is not null;
+    if not exists (select 1 from public.discord_boe_characters(p_discord_id, p_team_id)) then
+      raise exception 'No active roster character found for this team.';
+    end if;
     if v_roster <> 1 then
       raise exception 'Pick which of your characters found it in the character box.';
     end if;
@@ -196,3 +200,7 @@ revoke all on function public.discord_submit_boe_found(text, integer, text, text
   from public, anon, authenticated;
 grant execute on function public.discord_submit_boe_found(text, integer, text, text, text, text, text, boolean)
   to service_role;
+
+-- 5.
+comment on column public.boe_items.finder_discord_id is
+  'Discord id of the signed-in account that submitted the find, stamped by submit_boe_found(), or by discord_submit_boe_found() (#1745) and never client-supplied (#889); null for a signed-out submit. Backfilled from the player chain for rows whose player reached a member.';

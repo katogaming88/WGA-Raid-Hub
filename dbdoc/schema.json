@@ -4601,7 +4601,7 @@
           "name": "finder_discord_id",
           "type": "text",
           "nullable": true,
-          "comment": "Discord id of the signed-in account that submitted the find, stamped by submit_boe_found() and never client-supplied (#889); null for a signed-out submit. Backfilled from the player chain for rows whose player reached a member."
+          "comment": "Discord id of the signed-in account that submitted the find, stamped by submit_boe_found(), or by discord_submit_boe_found() (#1745) and never client-supplied (#889); null for a signed-out submit. Backfilled from the player chain for rows whose player reached a member."
         },
         {
           "name": "found_posted_at",

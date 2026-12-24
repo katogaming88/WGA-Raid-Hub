@@ -139,6 +139,15 @@ describe('discord_submit_boe_found()', () => {
     });
   });
 
+  it('says so when they have no character at all, on the roster or saved', async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const own = await fixture(q);
+      await q('update public.players set archived_at = now() where team_member_id = $1', [own.raider.memberId]);
+      await q('delete from public.characters where blizzard_id in (990000001, 990000002)');
+      await expect(report(asRole('service_role', null), own)).rejects.toThrow(/No active roster character found/);
+    });
+  });
+
   it('refuses an unknown account, a team they are not on, and one they left', async () => {
     await withTxn(async ({ q, asRole }) => {
       const service = asRole('service_role', null);

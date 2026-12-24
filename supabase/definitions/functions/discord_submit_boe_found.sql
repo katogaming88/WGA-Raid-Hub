@@ -32,6 +32,9 @@ begin
     select count(*), min(c.name_realm), min(c.player_id) into v_roster, v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
     where c.player_id is not null;
+    if not exists (select 1 from public.discord_boe_characters(p_discord_id, p_team_id)) then
+      raise exception 'No active roster character found for this team.';
+    end if;
     if v_roster <> 1 then
       raise exception 'Pick which of your characters found it in the character box.';
     end if;
