@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  21 h 34 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  22 h 9 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **355 h 43 m** |             |
+| **All revamp work**                |  **356 h 18 m** |             |
 
 ### By area
 
@@ -45,7 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 10 m | |
+| Bot: new commands | Phase 3 | 45 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1351,6 +1351,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:40-12:56 PM | sync PR #42: the Hide button stays on screen, recent characters listed; the test build; release 0.7.1 | Phase 3: After the new site goes live / Addon and Sync | 15 m | ~10 m build, ~5 m Kat | 109,300 | Times and tokens from the transcripts |
 | 12:57-1:09 PM | sync #45 (sync PR #46): Sync says when a new version is out and updates in one click; release 0.8.0 | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 51,200 | Times and tokens from the transcripts |
 | 1:13-1:21 PM | #1744: `/raider received`; the report rules moved into one function both the site and the bot use, tests, docs, stamp 3.399.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 700,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 2:05-3:00 PM | #1744: PR #2291, CodeRabbit's points, the fresh-agent review and its test and doc fixes; the own-character rule added to #1417 | Phase 3: After the new site goes live / Bot: new commands | 35 m | ~30 m build, ~5 m Kat | 450,000 | Time and tokens estimated; the wait for the review left out. Merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
