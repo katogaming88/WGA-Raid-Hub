@@ -193,12 +193,33 @@ describe('build_rclc_sim_gains', () => {
     }
   });
 
-  it('refuses a raider without View loot', async () => {
+  it('reads a day count saved as 40.0 the way the Priority page does (CodeRabbit on PR #2284)', async () => {
     await withTxn(async ({ q, asUser }) => {
       const s = await seedSims(q, 'sims');
-      await expect(
-        asUser(s.team.raider.uid, "select public.build_rclc_sim_gains($1, $2, 'Myth')", [s.team.teamId, s.season])
-      ).rejects.toThrow(/Not authorized/);
+      await q(`update public.team_settings set config = config || '{"simStaleDays": 40.0}'::jsonb where team_id = $1`, [
+        s.team.teamId
+      ]);
+      s.config = (
+        await q('select config from public.team_settings where team_id = $1', [s.team.teamId])
+      ).rows[0].config;
+      const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(myth).toEqual(await pageGains(q, s, null));
+      // The 30-day-old sim is now up to date.
+      expect(myth.outOfDate).toEqual([]);
+    });
+  });
+
+  it('lets the team officer call it, and refuses a raider, another team and a signed-out visitor', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const s = await seedSims(q, 'sims');
+      const other = await seedTeam(q);
+      const call = "select public.build_rclc_sim_gains($1, $2, 'Myth') as g";
+      const args = [s.team.teamId, s.season];
+      expect((await asUser(s.team.officer.uid, call, args)).rows[0].g.sims).toBeDefined();
+      for (const uid of [s.team.raider.uid, other.officer.uid]) {
+        await expect(asUser(uid, call, args)).rejects.toThrow(/Not authorized/);
+      }
+      await expect(asAnon(call, args)).rejects.toThrow(/permission denied/);
     });
   });
 });

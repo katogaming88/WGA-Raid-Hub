@@ -43,6 +43,7 @@ declare
   v_upgrade text;
   v_since timestamptz;
   v_weekday integer;
+  v_days numeric;
   v_gear_rise numeric;
   v_hide boolean;
   v_result jsonb;
@@ -66,19 +67,24 @@ begin
   v_difficulty := case p_track when 'Hero' then 'heroic' else 'mythic' end;
   v_upgrade := case when v_config -> 'simUpgrade' ->> v_difficulty = 'drop' then 'drop' else 'max' end;
   v_hide := coalesce(v_config ->> 'simStaleThen' = 'hide', false);
+  -- Numbers are read as asSimSettings() reads them, through JavaScript's
+  -- Number(): 14, 14.0 and "14" are all 14 (CodeRabbit on PR #2284). Each
+  -- cast sits behind a CASE that has already matched its text, so a value
+  -- that is not a number never reaches it.
   -- Out of date when gear has gone up this many item levels: an explicit null
   -- is never, 3 or 6 as saved, anything else the default 3.
   v_gear_rise := case
     when jsonb_typeof(v_config -> 'simGearRise') = 'null' then null
-    when v_config ->> 'simGearRise' in ('3', '6') then (v_config ->> 'simGearRise')::numeric
+    when v_config ->> 'simGearRise' ~ '^[36](\.0*)?$' then (v_config ->> 'simGearRise')::numeric
     else 3 end;
   -- A sim run before v_since is out of date by age.
   if v_config ->> 'simStaleMode' = 'weekday' then
     -- lastWeekday(): the latest start of that weekday at the weekly reset's
     -- hour, 15:00 UTC, at or before now.
+    -- Number.isInteger(): a JSON number only, not a string.
     v_weekday := case when jsonb_typeof(v_config -> 'simStaleWeekday') = 'number'
-                           and v_config ->> 'simStaleWeekday' ~ '^[0-6]$'
-                      then (v_config ->> 'simStaleWeekday')::integer else 2 end;
+                           and v_config ->> 'simStaleWeekday' ~ '^[0-6](\.0*)?$'
+                      then (v_config ->> 'simStaleWeekday')::numeric::integer else 2 end;
     v_since := (date_trunc('day', now() at time zone 'utc') + interval '15 hours'
                 - make_interval(days => (extract(dow from now() at time zone 'utc')::integer - v_weekday + 7) % 7))
                at time zone 'utc';
@@ -86,10 +92,10 @@ begin
       v_since := v_since - interval '7 days';
     end if;
   else
+    v_days := case when v_config ->> 'simStaleDays' ~ '^[0-9]{1,6}(\.[0-9]*)?$'
+                   then (v_config ->> 'simStaleDays')::numeric end;
     v_since := now() - make_interval(days => case
-      when v_config ->> 'simStaleDays' ~ '^[0-9]{1,3}$'
-           and (v_config ->> 'simStaleDays')::integer between 1 and 365
-      then (v_config ->> 'simStaleDays')::integer else 14 end);
+      when v_days = trunc(v_days) and v_days between 1 and 365 then v_days::integer else 14 end);
   end if;
 
   with raw_setups as (
@@ -103,20 +109,23 @@ begin
     select
       o,
       case when jsonb_typeof(s -> 'fightStyle') = 'string' then s ->> 'fightStyle' end as fight_style,
-      case when jsonb_typeof(s -> 'targets') = 'number' and s ->> 'targets' ~ '^[0-9]{1,3}$'
-           then (s ->> 'targets')::integer end as targets,
-      case when jsonb_typeof(s -> 'minutes') = 'number' and s ->> 'minutes' ~ '^[0-9]{1,3}$'
-           then (s ->> 'minutes')::integer end as minutes,
-      case when jsonb_typeof(s -> 'weight') = 'number' and (s ->> 'weight')::numeric >= 0
+      case when jsonb_typeof(s -> 'targets') in ('number', 'string') and s ->> 'targets' ~ '^[0-9]{1,6}(\.[0-9]*)?$'
+           then (s ->> 'targets')::numeric end as targets,
+      case when jsonb_typeof(s -> 'minutes') in ('number', 'string') and s ->> 'minutes' ~ '^[0-9]{1,6}(\.[0-9]*)?$'
+           then (s ->> 'minutes')::numeric end as minutes,
+      -- Number(null) is 0; a weight that is no number at all, or below 0, is 1.
+      case when jsonb_typeof(s -> 'weight') in ('number', 'string') and s ->> 'weight' ~ '^[0-9]+(\.[0-9]*)?$'
            then (s ->> 'weight')::numeric
            when jsonb_typeof(s -> 'weight') = 'null' then 0
            else 1 end as weight
     from raw_setups
   ),
   valid_setups as (
-    select row_number() over (order by o) as i, fight_style, targets, minutes, weight
+    select row_number() over (order by o) as i, fight_style, targets::integer as targets, minutes::integer as minutes, weight
       from parsed_setups
-     where fight_style is not null and targets between 1 and 100 and minutes between 1 and 60
+     where fight_style is not null
+       and targets = trunc(targets) and targets between 1 and 100
+       and minutes = trunc(minutes) and minutes between 1 and 60
   ),
   -- With none saved, the default: Single target, Patchwerk, 1 target, 5 min.
   setups as (
