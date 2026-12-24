@@ -74,6 +74,11 @@ concurrency:
 jobs:
   backup:
     runs-on: ubuntu-latest
+    # R2 only takes its own region names. Without this the AWS CLI picks up the
+    # region of whatever runner the job lands on (us-west-2 fails the upload).
+    env:
+      AWS_REGION: auto
+      AWS_DEFAULT_REGION: auto
     services:
       restore-check:
         image: postgres:17

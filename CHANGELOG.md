@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.398.1] - 2026-12-24
+
+### Project
+
+- The nightly database backup no longer fails when GitHub runs it in a US West (Oregon) data center: the upload to storage now names its own region. This is what stopped the backups on 2026-12-18, 12-19 and 12-24.
+
 ## [3.398.0] - 2026-12-23
 
 ### Backend
