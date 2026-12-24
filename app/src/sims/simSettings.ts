@@ -187,6 +187,21 @@ export function simIsStale(sim: StaleShape, s: SimSettings, now = Date.now()): b
   return s.gearRise !== null && then !== null && sim.gear_now != null && sim.gear_now - then >= s.gearRise;
 }
 
+// Each raider's average equipped item level today, from the daily gear read,
+// shirt and tabard left out, a two-hander counted once, as save_character_sim() keeps it
+// (#1888 part 2).
+export type GearRow = { player_id: number; equipment_slot: string; item_level: number | null };
+export function gearLevels(rows: GearRow[]): Map<number, number> {
+  const by = new Map<number, number[]>();
+  for (const r of rows) {
+    if (r.item_level === null || r.equipment_slot === 'SHIRT' || r.equipment_slot === 'TABARD') continue;
+    by.set(r.player_id, [...(by.get(r.player_id) ?? []), r.item_level]);
+  }
+  return new Map(
+    [...by].map(([id, levels]) => [id, Math.round((levels.reduce((a, b) => a + b, 0) / levels.length) * 100) / 100])
+  );
+}
+
 // The same settings as the config keys set_team_setting() saves.
 export const simSettingsConfig = (s: SimSettings) => ({
   simGainMode: s.gainMode,

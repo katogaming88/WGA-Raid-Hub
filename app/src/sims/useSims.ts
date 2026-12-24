@@ -1,6 +1,6 @@
 import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { setTeamSetting } from '../settings/useSettings';
-import { asSimSettings, simSettingsConfig, type SimSettings } from './simSettings';
+import { asSimSettings, gearLevels, simSettingsConfig, type GearRow, type SimSettings } from './simSettings';
 import {
   parseQeLive,
   parseRaidbots,
@@ -30,21 +30,6 @@ export type SavedSim = {
   gear_now: number | null;
   character_sim_results: SavedResult[];
 };
-
-// Each raider's average equipped item level today, from the daily gear read,
-// shirt and tabard left out, a two-hander counted once, as save_character_sim() keeps it
-// (#1888 part 2).
-type GearRow = { player_id: number; equipment_slot: string; item_level: number | null };
-export function gearLevels(rows: GearRow[]): Map<number, number> {
-  const by = new Map<number, number[]>();
-  for (const r of rows) {
-    if (r.item_level === null || r.equipment_slot === 'SHIRT' || r.equipment_slot === 'TABARD') continue;
-    by.set(r.player_id, [...(by.get(r.player_id) ?? []), r.item_level]);
-  }
-  return new Map(
-    [...by].map(([id, levels]) => [id, Math.round((levels.reduce((a, b) => a + b, 0) / levels.length) * 100) / 100])
-  );
-}
 
 // Items the hub knows, by Wowhead id: their names and icons for the table,
 // and their ids for the wishlist marks.

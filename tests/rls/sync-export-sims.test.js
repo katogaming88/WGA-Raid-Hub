@@ -6,8 +6,7 @@ import { describe, it, expect, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
 import { pool, withTxn, seedTeam, seedPlayer } from './helpers.js';
 import { trackGains } from '../../app/src/sims/sims.ts';
-import { asSimSettings } from '../../app/src/sims/simSettings.ts';
-import { gearLevels } from '../../app/src/sims/useSims.ts';
+import { asSimSettings, gearLevels } from '../../app/src/sims/simSettings.ts';
 
 afterAll(() => pool.end());
 
