@@ -11,6 +11,7 @@ declare
   v_item text;
   v_finder text;
   v_roster integer;
+  v_player_id integer;
 begin
   if p_discord_id is null then
     raise exception 'No Discord account given.';
@@ -28,14 +29,14 @@ begin
 
   if nullif(btrim(p_character), '') is null then
     -- Left out: their character on the team, when there is exactly one.
-    select count(*), min(c.name_realm) into v_roster, v_finder
+    select count(*), min(c.name_realm), min(c.player_id) into v_roster, v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
-    where c.on_roster;
+    where c.player_id is not null;
     if v_roster <> 1 then
       raise exception 'Pick which of your characters found it in the character box.';
     end if;
   else
-    select c.name_realm into v_finder
+    select c.name_realm, c.player_id into v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
     where lower(replace(c.name_realm, ' ', '')) = lower(replace(p_character, ' ', ''));
     if v_finder is null then
@@ -50,6 +51,6 @@ begin
     raise exception 'That is not one of this season''s BoEs. Click the item box and pick one from the list.';
   end if;
 
-  return query select public.record_boe_found(p_team_id, v_finder, v_item, p_track, p_note, p_donate,
+  return query select public.record_boe_found(p_team_id, v_player_id, v_finder, v_item, p_track, p_note, p_donate,
     p_upgrade_rank, p_discord_id), v_item, v_finder;
 end $function$;

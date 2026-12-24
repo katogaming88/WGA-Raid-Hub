@@ -99,6 +99,17 @@ describe('discord_submit_boe_found()', () => {
     });
   });
 
+  it("never links the find to someone else's roster character with the same name", async () => {
+    await withTxn(async ({ q, asRole }) => {
+      const own = await fixture(q);
+      await seedPlayer(q, { memberId: own.officer.memberId, nameRealm: ALT });
+      await report(asRole('service_role', null), own, { character: ALT });
+      expect(await finds(q, own.teamId)).toMatchObject([
+        { player_id: null, finder_name: ALT, finder_discord_id: own.discord }
+      ]);
+    });
+  });
+
   it("refuses someone else's character, a non-BoE, another season's BoE, and a missing track or rank", async () => {
     await withTxn(async ({ q, asRole }) => {
       const service = asRole('service_role', null);
@@ -148,8 +159,8 @@ describe('what the boxes list', () => {
       const list = async (teamId) =>
         (await service('select * from public.discord_boe_characters($1, $2)', [own.discord, teamId])).rows;
       expect(await list(own.teamId)).toEqual([
-        { name_realm: MAIN, on_roster: true },
-        { name_realm: ALT, on_roster: false }
+        { name_realm: MAIN, player_id: own.playerId },
+        { name_realm: ALT, player_id: null }
       ]);
       expect(await list(2)).toEqual([]);
     });
@@ -172,7 +183,7 @@ describe('what the boxes list', () => {
         "select * from public.discord_submit_boe_found('x', 1, 'x', 'Hero', '1/6')",
         "select * from public.discord_boe_characters('x', 1)",
         'select * from public.boe_season_items()',
-        "select public.record_boe_found(1, 'x', 'x', 'Hero', null, false, '1/6', 'x')"
+        "select public.record_boe_found(1, 1, 'x', 'x', 'Hero', null, false, '1/6', 'x')"
       ]) {
         await expect(asUser(RAIDER_T1, sql)).rejects.toThrow(/permission denied/);
         await expect(asAnon(sql)).rejects.toThrow(/permission denied/);

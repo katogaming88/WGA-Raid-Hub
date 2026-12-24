@@ -46,7 +46,7 @@ import {
   type Leave,
   readDay
 } from '../../../supabase/functions/discord-interactions/leave.ts';
-import type { BoeReport, BoeResult } from '../../../supabase/functions/discord-interactions/boe.ts';
+import { type BoeReport, type BoeResult, BOE_UNSURE } from '../../../supabase/functions/discord-interactions/boe.ts';
 import {
   type ReceivedItem,
   type ReceivedReport,
@@ -148,6 +148,7 @@ type State = {
   // What a BoE report answers, and whether its post fails (#1745).
   boe?: BoeResult;
   boePostFails?: boolean;
+  boeSaveBreaks?: boolean;
 };
 
 const KAT: Member = {
@@ -245,6 +246,7 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
     },
     submitBoe(...args) {
       log.push('db:submitBoe');
+      if (state.boeSaveBreaks) return Promise.reject(new Error('connection lost'));
       saved.push(args);
       return Promise.resolve(
         state.boe ?? { ok: true, id: 41, item: 'Shroud of the Sundered Veil', finder: 'Katorrí-Stormrage' }
@@ -1595,6 +1597,12 @@ Deno.test('/boe found: a refusal is told as it is worded, and nothing is posted'
   const message = 'That is not one of your characters. Click the character box and pick one from the list.';
   const { body, log } = await answer(sub('boe', 'found', {}, boeOptions()), { boe: { ok: false, message } });
   assertEquals(body.content, message);
+  assert(!log.some((l) => l.startsWith('db:announceBoe')));
+});
+
+Deno.test('/boe found: a save that breaks off says to check the page, not to try again', async () => {
+  const { body, log } = await answer(sub('boe', 'found', {}, boeOptions()), { boeSaveBreaks: true });
+  assertEquals(body.content, BOE_UNSURE);
   assert(!log.some((l) => l.startsWith('db:announceBoe')));
 });
 

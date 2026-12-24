@@ -8,6 +8,9 @@ CREATE OR REPLACE FUNCTION public.submit_boe_found(p_team_id integer, p_name_rea
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public.record_boe_found(p_team_id, p_name_realm, p_item_name, p_track, p_note, p_donate, p_upgrade_rank,
+  select public.record_boe_found(p_team_id,
+    (select p.id from public.players p
+     where p.team_id = p_team_id and p.name_realm = trim(p_name_realm) and p.archived_at is null),
+    p_name_realm, p_item_name, p_track, p_note, p_donate, p_upgrade_rank,
     public.current_discord_id())
 $function$;

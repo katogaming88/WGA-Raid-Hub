@@ -24195,7 +24195,7 @@
     {
       "name": "public.record_boe_found",
       "return_type": "int4",
-      "arguments": "p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text",
+      "arguments": "p_team_id integer, p_player_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text",
       "type": "FUNCTION"
     },
     {

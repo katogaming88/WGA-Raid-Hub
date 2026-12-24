@@ -7471,7 +7471,7 @@ export type Database = {
         Args: { p_discord_id: string; p_team_id: number }
         Returns: {
           name_realm: string
-          on_roster: boolean
+          player_id: number
         }[]
       }
       discord_character: {
@@ -7893,6 +7893,7 @@ export type Database = {
           p_item_name: string
           p_name_realm: string
           p_note: string
+          p_player_id: number
           p_team_id: number
           p_track: string
           p_upgrade_rank: string

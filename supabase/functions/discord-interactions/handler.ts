@@ -53,7 +53,7 @@ import {
 import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
-import { type BoeReport, type BoeResult, boeMessage, nameChoices, readBoeReport } from './boe.ts';
+import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, readBoeReport } from './boe.ts';
 import {
   type ReceivedItem,
   type ReceivedReport,
@@ -671,11 +671,14 @@ async function discord(
 
 // Edits the "thinking" answer. The interaction token, not the bot token, is
 // what lets this through, but Discord takes the header either way.
-const finish = (deps: Deps, i: Interaction, data: unknown) =>
-  discord(deps, 'PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+async function finish(deps: Deps, i: Interaction, data: unknown) {
+  const res = await discord(deps, 'PATCH', `/webhooks/${i.application_id}/${i.token}/messages/@original`, {
     ...(data as object),
     allowed_mentions: { parse: [] }
   });
+  if (!res.ok) console.error('discord-interactions: Discord refused the answer:', res.status);
+  return res;
+}
 
 // The team the command is for: the one picked, which has to be one of this
 // server's teams whatever was typed, or the server's only team.
@@ -850,7 +853,12 @@ const boeFound: Run = async (deps, i, serverId, options) => {
   const on = await raiderOn(deps, i, serverId, options);
   if (!on) return;
   const report = readBoeReport((name) => options.find((o) => o.name === name)?.value);
-  const saved = await deps.db.submitBoe(i.member!.user!.id, on.team.id, report);
+  // An error that isn't a refusal can come after the save, so it can't say
+  // "try again" either.
+  const saved = await deps.db.submitBoe(i.member!.user!.id, on.team.id, report).catch((err): BoeResult => {
+    console.error('discord-interactions: /boe found, saving:', err);
+    return { ok: false, message: BOE_UNSURE };
+  });
   if (saved.ok === false) {
     await finish(deps, i, { content: refusal(saved.message, deps.env.get('SITE_URL')) ?? saved.message });
     return;

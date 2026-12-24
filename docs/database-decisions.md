@@ -16,7 +16,7 @@ Shipped: 20261224150130_discord_boe_found.sql
 
 A raider can report a BoE they found with `/boe found` in Discord, before it goes in the guild bank.
 
-- **The report rules live in one place**, as for `/raider received` (#1744): they moved from `submit_boe_found()` into `record_boe_found()`, which takes the finder's Discord id as an argument. `submit_boe_found()` passes on the signed-in account's. Nothing changes for either site.
+- **The report rules live in one place**, as for `/raider received` (#1744): they moved from `submit_boe_found()` into `record_boe_found()`, which takes the roster character and the finder's Discord id as arguments. `submit_boe_found()` looks the character up by name and passes on the signed-in account's id. The command links only a roster character the raider holds, so a saved character whose name someone else holds on the roster stays unlinked. Nothing changes for either site.
 - **Track and upgrade rank are required.** The issue called them optional, but every report has needed both since #865.
 - **The character is always the raider's own**: one on the team's roster, or one saved from their Battle.net, so an alt that found the item can be named. Left out, it is their character on the team, and with two there the command asks which.
 - **Only this season's BoEs**, the list the form offers. Unlike the form's function, a name outside it is refused, since the command has no other way to catch a typo.

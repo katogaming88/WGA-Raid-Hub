@@ -5,8 +5,9 @@
 -- does (#1744). So the report rules move out of submit_boe_found() into one
 -- inner function both paths call.
 --
--- 1. record_boe_found(): the rules and the insert, for a finder's Discord id
---    the caller has already worked out. Not callable by any client role.
+-- 1. record_boe_found(): the rules and the insert, for a roster character and
+--    a finder's Discord id the caller has already worked out. Not callable by
+--    any client role.
 -- 2. submit_boe_found(): unchanged for both sites; it passes on the signed-in
 --    account's Discord id.
 -- 3. boe_season_items() and discord_boe_characters(): what the command's item
@@ -17,14 +18,13 @@
 
 -- 1.
 create function public.record_boe_found(
-  p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean,
+  p_team_id integer, p_player_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean,
   p_upgrade_rank text, p_finder_discord_id text)
  returns integer
  language plpgsql
  set search_path to 'public'
 as $function$
 declare
-  v_player_id integer;
   v_item_id integer;
   v_item_name text;
   v_season text;
@@ -51,10 +51,6 @@ begin
     raise exception 'Upgrade rank must be one of 1/6 to 6/6';
   end if;
 
-  select p.id into v_player_id
-  from public.players p
-  where p.team_id = p_team_id and p.name_realm = trim(p_name_realm) and p.archived_at is null;
-
   select i.id, i.name into v_item_id, v_item_name
   from public.items i
   where i.is_boe and lower(i.name) = lower(trim(p_item_name));
@@ -62,15 +58,15 @@ begin
   v_season := public.current_season();
 
   insert into public.boe_items (team_id, player_id, finder_name, finder_discord_id, item_id, item_name, track, upgrade_rank, season, note, payout_donated)
-  values (p_team_id, v_player_id, trim(p_name_realm), p_finder_discord_id, v_item_id, coalesce(v_item_name, trim(p_item_name)), p_track, v_rank,
+  values (p_team_id, p_player_id, trim(p_name_realm), p_finder_discord_id, v_item_id, coalesce(v_item_name, trim(p_item_name)), p_track, v_rank,
           v_season, nullif(trim(coalesce(p_note, '')), ''), coalesce(p_donate, false))
   returning boe_items.id into v_id;
 
   return v_id;
 end $function$;
 
-revoke all on function public.record_boe_found(integer, text, text, text, text, boolean, text, text) from public, anon, authenticated;
-grant execute on function public.record_boe_found(integer, text, text, text, text, boolean, text, text) to service_role;
+revoke all on function public.record_boe_found(integer, integer, text, text, text, text, boolean, text, text) from public, anon, authenticated;
+grant execute on function public.record_boe_found(integer, integer, text, text, text, text, boolean, text, text) to service_role;
 
 -- 2.
 create or replace function public.submit_boe_found(p_team_id integer, p_name_realm text, p_item_name text, p_track text default null::text, p_note text default null::text, p_donate boolean default false, p_upgrade_rank text default null::text)
@@ -79,7 +75,10 @@ create or replace function public.submit_boe_found(p_team_id integer, p_name_rea
  security definer
  set search_path to 'public'
 as $function$
-  select public.record_boe_found(p_team_id, p_name_realm, p_item_name, p_track, p_note, p_donate, p_upgrade_rank,
+  select public.record_boe_found(p_team_id,
+    (select p.id from public.players p
+     where p.team_id = p_team_id and p.name_realm = trim(p_name_realm) and p.archived_at is null),
+    p_name_realm, p_item_name, p_track, p_note, p_donate, p_upgrade_rank,
     public.current_discord_id())
 $function$;
 
@@ -105,9 +104,10 @@ grant execute on function public.boe_season_items() to service_role;
 
 -- The raider's own characters: the ones on this team's roster, then the ones
 -- saved from their Battle.net, so an alt that isn't on the roster can be the
--- finder. Nothing for someone who isn't on the team.
+-- finder. player_id is null for those, even when someone else holds that name
+-- on the roster. Nothing for someone who isn't on the team.
 create function public.discord_boe_characters(p_discord_id text, p_team_id integer)
- returns table(name_realm text, on_roster boolean)
+ returns table(name_realm text, player_id integer)
  language sql
  stable
  set search_path to 'public'
@@ -119,18 +119,18 @@ as $function$
     where pe.discord_id = p_discord_id and tm.team_id = p_team_id and tm.archived_at is null
   ),
   roster as (
-    select p.name_realm, p.name_realm_key
+    select p.id, p.name_realm, p.name_realm_key
     from public.players p
     join member m on m.id = p.team_member_id
     where p.team_id = p_team_id and p.archived_at is null
   )
-  select r.name_realm, true from roster r
+  select r.name_realm, r.id from roster r
   union all
-  select c.name_realm, false
+  select c.name_realm, null
   from public.characters c
   join member m on m.person_id = c.person_id
   where c.game = 'retail' and not exists (select 1 from roster r where r.name_realm_key = c.name_realm_key)
-  order by 2 desc, 1
+  order by 2 nulls last, 1
 $function$;
 
 revoke all on function public.discord_boe_characters(text, integer) from public, anon, authenticated;
@@ -148,6 +148,7 @@ declare
   v_item text;
   v_finder text;
   v_roster integer;
+  v_player_id integer;
 begin
   if p_discord_id is null then
     raise exception 'No Discord account given.';
@@ -165,14 +166,14 @@ begin
 
   if nullif(btrim(p_character), '') is null then
     -- Left out: their character on the team, when there is exactly one.
-    select count(*), min(c.name_realm) into v_roster, v_finder
+    select count(*), min(c.name_realm), min(c.player_id) into v_roster, v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
-    where c.on_roster;
+    where c.player_id is not null;
     if v_roster <> 1 then
       raise exception 'Pick which of your characters found it in the character box.';
     end if;
   else
-    select c.name_realm into v_finder
+    select c.name_realm, c.player_id into v_finder, v_player_id
     from public.discord_boe_characters(p_discord_id, p_team_id) c
     where lower(replace(c.name_realm, ' ', '')) = lower(replace(p_character, ' ', ''));
     if v_finder is null then
@@ -187,7 +188,7 @@ begin
     raise exception 'That is not one of this season''s BoEs. Click the item box and pick one from the list.';
   end if;
 
-  return query select public.record_boe_found(p_team_id, v_finder, v_item, p_track, p_note, p_donate,
+  return query select public.record_boe_found(p_team_id, v_player_id, v_finder, v_item, p_track, p_note, p_donate,
     p_upgrade_rank, p_discord_id), v_item, v_finder;
 end $function$;
 

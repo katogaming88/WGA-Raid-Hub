@@ -2,13 +2,12 @@
 -- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
 -- execute (site roles): none
 
-CREATE OR REPLACE FUNCTION public.record_boe_found(p_team_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text)
+CREATE OR REPLACE FUNCTION public.record_boe_found(p_team_id integer, p_player_id integer, p_name_realm text, p_item_name text, p_track text, p_note text, p_donate boolean, p_upgrade_rank text, p_finder_discord_id text)
  RETURNS integer
  LANGUAGE plpgsql
  SET search_path TO 'public'
 AS $function$
 declare
-  v_player_id integer;
   v_item_id integer;
   v_item_name text;
   v_season text;
@@ -35,10 +34,6 @@ begin
     raise exception 'Upgrade rank must be one of 1/6 to 6/6';
   end if;
 
-  select p.id into v_player_id
-  from public.players p
-  where p.team_id = p_team_id and p.name_realm = trim(p_name_realm) and p.archived_at is null;
-
   select i.id, i.name into v_item_id, v_item_name
   from public.items i
   where i.is_boe and lower(i.name) = lower(trim(p_item_name));
@@ -46,7 +41,7 @@ begin
   v_season := public.current_season();
 
   insert into public.boe_items (team_id, player_id, finder_name, finder_discord_id, item_id, item_name, track, upgrade_rank, season, note, payout_donated)
-  values (p_team_id, v_player_id, trim(p_name_realm), p_finder_discord_id, v_item_id, coalesce(v_item_name, trim(p_item_name)), p_track, v_rank,
+  values (p_team_id, p_player_id, trim(p_name_realm), p_finder_discord_id, v_item_id, coalesce(v_item_name, trim(p_item_name)), p_track, v_rank,
           v_season, nullif(trim(coalesce(p_note, '')), ''), coalesce(p_donate, false))
   returning boe_items.id into v_id;
 

@@ -20,6 +20,8 @@ export type BoeResult =
 export const BOE_TRACKS = ['Champion', 'Hero', 'Myth'];
 export const BOE_RANKS = ['1/6', '2/6', '3/6', '4/6', '5/6', '6/6'];
 export const BOE_NOTE_MAX = 500;
+export const BOE_UNSURE =
+  'Something went wrong, and the find may or may not have been saved. Check the BoE page before you report it again.';
 
 // Accents and capitals don't matter: "katorri" finds Katorrí.
 const plain = (text: string) =>
