@@ -25,6 +25,16 @@ begin
   if v_player is null then
     raise exception 'No active roster character found for this team.';
   end if;
+  -- We Go Forever's join link can put two of someone's characters on one team,
+  -- and the command has no way to say which.
+  if (
+    select count(*)
+    from public.players p
+    join public.team_members tm on tm.id = p.team_member_id and tm.archived_at is null
+    where tm.person_id = v_person and p.team_id = p_team_id and p.archived_at is null
+  ) > 1 then
+    raise exception 'You have more than one character on this team. Mark it received on your profile on the site instead.';
+  end if;
   -- The team's own switch, which takes the button off the profile too.
   if exists (
     select 1 from public.team_settings ts

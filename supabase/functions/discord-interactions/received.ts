@@ -70,5 +70,5 @@ export function receivedMessage(teamName: string, report: ReceivedReport, saved:
   const what = `**${saved.item}** (${saved.slot}, ${track}) from ${report.source}`;
   return saved.autoApproved
     ? `Marked received on ${teamName}: ${what}. It counts now, and it's on your profile.`
-    : `Sent to ${teamName}'s officers: ${what}. It counts once they approve it, and then it's on your profile.`;
+    : `Saved for ${teamName}'s officers to review: ${what}. It counts once they approve it, and then it's on your profile.`;
 }

@@ -82,6 +82,8 @@ begin
       'players',
       v_player_id,
       jsonb_build_object('item', p_item_name, 'track', p_track, 'myth_top', coalesce(p_myth_top, false), 'source', p_source)
+        -- Someone who has only used Discord has no account to name as the actor.
+        || case when p_actor_uid is null then jsonb_build_object('person_id', p_person_id) else '{}'::jsonb end
     );
   else
     -- Only a report an officer has to review goes to Discord.

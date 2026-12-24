@@ -1473,7 +1473,7 @@ Deno.test('/raider received: a report officers review says so', async () => {
   });
   assertEquals(
     body.content,
-    "Sent to Phoenix's officers: **Voidwrought Grips** (Hands, Heroic) from Other. It counts once they approve it, and then it's on your profile."
+    "Saved for Phoenix's officers to review: **Voidwrought Grips** (Hands, Heroic) from Other. It counts once they approve it, and then it's on your profile."
   );
 });
 

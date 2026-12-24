@@ -100,6 +100,8 @@ begin
       'players',
       v_player_id,
       jsonb_build_object('item', p_item_name, 'track', p_track, 'myth_top', coalesce(p_myth_top, false), 'source', p_source)
+        -- Someone who has only used Discord has no account to name as the actor.
+        || case when p_actor_uid is null then jsonb_build_object('person_id', p_person_id) else '{}'::jsonb end
     );
   else
     -- Only a report an officer has to review goes to Discord.
@@ -263,6 +265,16 @@ begin
   v_player := public.discord_character(p_discord_id, p_team_id);
   if v_player is null then
     raise exception 'No active roster character found for this team.';
+  end if;
+  -- We Go Forever's join link can put two of someone's characters on one team,
+  -- and the command has no way to say which.
+  if (
+    select count(*)
+    from public.players p
+    join public.team_members tm on tm.id = p.team_member_id and tm.archived_at is null
+    where tm.person_id = v_person and p.team_id = p_team_id and p.archived_at is null
+  ) > 1 then
+    raise exception 'You have more than one character on this team. Mark it received on your profile on the site instead.';
   end if;
   -- The team's own switch, which takes the button off the profile too.
   if exists (

@@ -22,6 +22,8 @@ A raider can report an item from outside guild raids with `/raider received` in 
 - **A tier token shows as the piece it becomes** for the raider's class and is saved as the token, which is what wishlists and priority lists hold. Other classes' tokens and pieces are left out.
 - **M+, Crafted and Catalyst stand-ins are offered only for the slots the raider picked them for**, since the slot is what tells two apart.
 - **The live season only.** Gear a raider receives today is this season's, whichever season the team has open for wishlists.
+- **Someone with two characters on the team is sent to the site** (CodeRabbit on PR #2291). We Go Forever's join link allows it, and the command has no character box.
+- **The audit row names the person when they have no site account** (`detail.person_id`), since `actor_id` is then empty.
 - **A team with received item requests turned off is refused**, as its profiles have no Mark received button.
 
 ---
