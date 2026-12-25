@@ -89,7 +89,6 @@ import {
   ALREADY,
   ASK_PREFIX,
   BAD_DUNGEON,
-  BAD_WHEN,
   DEFAULT_ZONE,
   FULL,
   GONE,
@@ -109,10 +108,11 @@ import {
   isFull,
   mayAsk,
   readPlaces,
-  readWhen,
+  readStart,
   remindLine,
   startedMessage,
-  whenChoices
+  dayChoices,
+  timeChoices
 } from './mplus.ts';
 import { type RecruitDb, handleRecruit } from './recruit.ts';
 import {
@@ -1067,7 +1067,7 @@ const boeFound: Run = async (deps, i, serverId, options) => {
   }
 };
 
-// The when, dungeon and character boxes of /mplus start (#1889).
+// The day, time, dungeon and character boxes of /mplus start (#1889).
 async function mplusChoices(deps: Deps, i: Interaction, options: Opt[]) {
   const box = options.find((o) => o.focused);
   const caller = i.member?.user?.id;
@@ -1078,10 +1078,13 @@ async function mplusChoices(deps: Deps, i: Interaction, options: Opt[]) {
     return nameChoices(['Any', ...names], typed);
   }
   const team = await raiderTeam(deps, caller, i.guild_id, options);
-  if (box.name === 'when') {
-    // Before a team is picked the times still list, in the usual zone, which each one names.
-    const zone = typeof team === 'string' ? null : (await deps.mplus.team(team.id))?.zone;
-    return whenChoices(typed, (deps.now ?? (() => new Date()))(), zone ?? DEFAULT_ZONE);
+  if (box.name === 'day' || box.name === 'time') {
+    // Before a team is picked these still list, in the usual zone, which each time names.
+    const zone = (typeof team === 'string' ? null : (await deps.mplus.team(team.id))?.zone) ?? DEFAULT_ZONE;
+    const now = (deps.now ?? (() => new Date()))();
+    return box.name === 'day'
+      ? dayChoices(typed, now, zone)
+      : timeChoices(typed, boxOf(options)('day') ?? '', now, zone);
   }
   if (box.name !== 'character') return [];
   if (typeof team === 'string') return team === PICK_TEAM ? TEAM_FIRST : [];
@@ -1137,9 +1140,8 @@ const mplusStart: Run = async (deps, i, serverId, options) => {
       : null;
   if (!player) return void (await tell(named && !alike.length ? NOT_YOURS : PICK_CHARACTER));
 
-  const when = box('when') ?? '';
-  const startsAt = readWhen(when, (deps.now ?? (() => new Date()))(), on.zone);
-  if (!startsAt) return void (await tell(BAD_WHEN(when)));
+  const startsAt = readStart(box('day') ?? '', box('time') ?? '', (deps.now ?? (() => new Date()))(), on.zone);
+  if (typeof startsAt === 'string') return void (await tell(startsAt));
 
   const wanted = box('dungeon')?.trim().toLowerCase() ?? 'any';
   const dungeon = wanted === 'any' ? null : (await on.db.dungeons()).find((d) => d.name.toLowerCase() === wanted);

@@ -169,8 +169,15 @@ export const COMMANDS = [
         options: [
           {
             type: 3,
-            name: 'when',
-            description: 'Pick a time, or type one like Sat 8pm',
+            name: 'day',
+            description: 'Pick a day, or type one like Sat or Dec 30',
+            required: true,
+            autocomplete: true
+          },
+          {
+            type: 3,
+            name: 'time',
+            description: 'Pick a time, or type one like 8pm',
             required: true,
             autocomplete: true
           },

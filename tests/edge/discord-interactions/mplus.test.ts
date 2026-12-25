@@ -12,7 +12,8 @@ import {
 import {
   ALREADY,
   BAD_DUNGEON,
-  BAD_WHEN,
+  BAD_DAY,
+  BAD_TIME,
   FULL,
   GONE,
   type Group,
@@ -23,11 +24,14 @@ import {
   PICK_CHARACTER,
   PLACE_CHOICES,
   STARTED,
+  PASSED,
+  TYPE_A_DAY,
   TYPE_A_TIME,
   UNSURE,
   findMessage,
-  readWhen,
-  whenChoices
+  dayChoices,
+  readStart,
+  timeChoices
 } from '../../../supabase/functions/discord-interactions/mplus.ts';
 import { recordingFetch } from '../_support/fetch.ts';
 
@@ -38,65 +42,76 @@ const RAIDER = '700000000000000007';
 
 // -- When --------------------------------------------------------------------
 
-Deno.test('the when box reads a day and a time the way people type them', () => {
-  const cases: [string, string | null][] = [
-    ['Sat 8pm', '2026-12-27T01:00:00.000Z'],
-    ['saturday at 8:30 PM', '2026-12-27T01:30:00.000Z'],
-    ['8pm', '2026-12-27T01:00:00.000Z'],
-    ['8', '2026-12-27T01:00:00.000Z'],
-    ['tonight 20:00', '2026-12-27T01:00:00.000Z'],
-    ['tomorrow 11am', '2026-12-27T16:00:00.000Z'],
-    // Past already today, so the next one.
-    ['2pm', '2026-12-27T19:00:00.000Z'],
-    ['Sat 2pm', '2027-01-02T19:00:00.000Z'],
-    ['Dec 30 7:30pm', '2026-12-31T00:30:00.000Z'],
-    ['1/3 9pm', '2027-01-04T02:00:00.000Z'],
-    ['2026-12-31T01:00:00.000Z', '2026-12-31T01:00:00.000Z'],
-    // Passed, or not a time.
-    ['2026-12-01T01:00:00.000Z', null],
-    ['today 2pm', null],
-    ['Sat', null],
-    ['Sat 25:00', null],
-    ['Sat 13pm', null],
-    ['whenever', null],
-    ['', null]
+Deno.test('the day and time boxes read what people type', () => {
+  const cases: [string, string, string][] = [
+    ['Sat', '8pm', '2026-12-27T01:00:00.000Z'],
+    ['saturday', '8:30 PM', '2026-12-27T01:30:00.000Z'],
+    ['today', '8', '2026-12-27T01:00:00.000Z'],
+    ['tonight', '20:00', '2026-12-27T01:00:00.000Z'],
+    ['tomorrow', '11am', '2026-12-27T16:00:00.000Z'],
+    ['Dec 30', '7:30pm', '2026-12-31T00:30:00.000Z'],
+    ['1/3', '9pm', '2027-01-04T02:00:00.000Z'],
+    ['2026-12-30', '19:30', '2026-12-31T00:30:00.000Z'],
+    ['Mon, Dec 28', '10:00PM EST', '2026-12-29T03:00:00.000Z'],
+    ['today', '8pm et', '2026-12-27T01:00:00.000Z'],
+    // Another zone, or a weekday that isn't that date's: refused, not guessed.
+    ['today', '8pm PST', BAD_TIME('8pm PST')],
+    ['today', '8pm EDT', BAD_TIME('8pm EDT')],
+    ['Mon, Dec 29', '8pm', BAD_DAY('Mon, Dec 29')],
+    ['Sat', '2pm', PASSED],
+    ['2026-12-01', '8pm', BAD_DAY('2026-12-01')],
+    ['Sat 8pm', '8pm', BAD_DAY('Sat 8pm')],
+    ['', '8pm', BAD_DAY('')],
+    ['Sat', '25:00', BAD_TIME('25:00')],
+    ['Sat', '13pm', BAD_TIME('13pm')],
+    ['Sat', '', BAD_TIME('')]
   ];
-  for (const [typed, want] of cases) assertEquals(readWhen(typed, NOW, NY)?.toISOString() ?? null, want, typed);
+  for (const [day, time, want] of cases) {
+    const got = readStart(day, time, NOW, NY);
+    assertEquals(typeof got === 'string' ? got : got.toISOString(), want, `${day} / ${time}`);
+  }
 });
 
 // Kat changed the 9 in a time from the list to 10, and the bot refused it (#2302).
-Deno.test('every time the list offers can also be typed, or edited', () => {
+Deno.test('every day and time the lists offer can also be typed', () => {
   for (const zone of [NY, 'America/Los_Angeles', 'Europe/Berlin']) {
-    for (const typed of ['', 'today', 'mon', 'mon 8pm']) {
-      for (const { name, value } of whenChoices(typed, NOW, zone)) {
-        assertEquals(readWhen(name, NOW, zone)?.toISOString() ?? null, value, `${name} in ${zone}`);
+    for (const day of dayChoices('', NOW, zone)) {
+      for (const time of timeChoices('', day.value, NOW, zone)) {
+        const picked = readStart(day.value, time.value, NOW, zone);
+        assert(picked instanceof Date, `${day.value} ${time.value}`);
+        assertEquals(readStart(day.name, time.name, NOW, zone), picked, `${day.name} ${time.name} in ${zone}`);
       }
     }
   }
-  const cases: [string, string | null][] = [
-    ['Mon, Dec 28, 10:00PM EST', '2026-12-29T03:00:00.000Z'],
-    ['Mon Dec 28 10pm', '2026-12-29T03:00:00.000Z'],
-    ['Sat, 2pm', '2027-01-02T19:00:00.000Z'],
-    ['8pm et', '2026-12-27T01:00:00.000Z'],
-    // Another zone, or a weekday that isn't that date's: refused, not guessed.
-    ['8pm PST', null],
-    ['8pm EDT', null],
-    ['Mon, Dec 29, 10:00 PM EST', null],
-    // Passed: a date is never moved on a week.
-    ['Sat, Dec 26, 2:00 PM EST', null]
-  ];
-  for (const [typed, want] of cases) assertEquals(readWhen(typed, NOW, NY)?.toISOString() ?? null, want, typed);
 });
 
-Deno.test("the when box lists the week's evenings, a day's times, or what was typed, naming the zone", () => {
-  const all = whenChoices('', NOW, NY);
-  assertEquals(all.length, 21);
-  assertEquals(all[0], { name: 'Sat, Dec 26, 7:00 PM EST', value: '2026-12-27T00:00:00.000Z' });
-  assertEquals(whenChoices('sun', NOW, NY).length, 6);
-  assertEquals(whenChoices('sun 8pm', NOW, NY), [
-    { name: 'Sun, Dec 27, 8:00 PM EST', value: '2026-12-28T01:00:00.000Z' }
+Deno.test('the day box lists the coming week, or the day typed', () => {
+  const names = (typed: string) => dayChoices(typed, NOW, NY).map((c) => c.name);
+  assertEquals(names(''), [
+    'Today',
+    'Tomorrow',
+    'Mon, Dec 28',
+    'Tue, Dec 29',
+    'Wed, Dec 30',
+    'Thu, Dec 31',
+    'Fri, Jan 1'
   ]);
-  assertEquals(whenChoices('someday', NOW, NY), TYPE_A_TIME);
+  assertEquals(dayChoices('sat', NOW, NY), [{ name: 'Today', value: '2026-12-26' }]);
+  assertEquals(names('to'), ['Today', 'Tomorrow']);
+  assertEquals(names('1/9'), ['Sat, Jan 9']);
+  assertEquals(dayChoices('someday', NOW, NY), TYPE_A_DAY);
+});
+
+Deno.test('the time box lists the half hours still to come that day, naming the zone', () => {
+  const list = (typed: string, day: string) => timeChoices(typed, day, NOW, NY).map((c) => c.name.replace(/\s/g, ' '));
+  const all = list('', 'mon');
+  assertEquals([all.length, all[0], all.at(-1)], [24, '12:00 PM EST', '11:30 PM EST']);
+  // 3 PM now.
+  assertEquals(list('', 'today')[0], '3:30 PM EST');
+  assertEquals(list('', '').length, 24);
+  assertEquals(list('10', 'mon'), ['10:00 PM EST', '10:30 PM EST']);
+  assertEquals(list('11am', 'mon'), ['11:00 AM EST']);
+  assertEquals(timeChoices('whenever', 'mon', NOW, NY), TYPE_A_TIME);
 });
 
 Deno.test('the need box offers each mix that fits beside the leader, once', () => {
@@ -220,7 +235,7 @@ const press = (custom_id: string, values?: string[]) => ({ type: 3, data: { cust
 const find = { type: 2, data: { name: 'mplus', options: [{ type: 1, name: 'find', options: [] }] } };
 
 Deno.test("/mplus start makes the group with a usual group's places and a 30-minute reminder", async () => {
-  const { answer, last, saved } = await run(start({ when: 'Sat 8pm', key: 10, 'up-to': 12 }), {}, [ok()]);
+  const { answer, last, saved } = await run(start({ day: 'Sat', time: '8pm', key: 10, 'up-to': 12 }), {}, [ok()]);
   assertEquals(answer, { type: 5, data: { flags: 64 } });
   assertEquals(saved, [
     [
@@ -253,7 +268,8 @@ Deno.test("/mplus start makes the group with a usual group's places and a 30-min
 Deno.test('/mplus start takes every box', async () => {
   const { saved } = await run(
     start({
-      when: '2026-12-28T01:00:00.000Z',
+      day: '2026-12-27',
+      time: '20:00',
       key: 14,
       'up-to': 14,
       dungeon: 'Voidscar Arena',
@@ -288,16 +304,19 @@ Deno.test('/mplus start tells two characters apart by their accents, and asks wh
       { id: 2, nameRealm: 'Ána-Illidan', archived: false }
     ]
   };
-  const go = (character: string) => run(start({ when: 'Sat 8pm', key: 10, character }), { member: both }, [ok()]);
+  const go = (character: string) =>
+    run(start({ day: 'Sat', time: '8pm', key: 10, character }), { member: both }, [ok()]);
   assertEquals(((await go('Ána-Illidan')).saved[0][2] as { playerId: number }).playerId, 2);
   const unclear = await go('ANA-illidan');
   assertEquals([unclear.last.content, unclear.saved], [PICK_CHARACTER, []]);
 });
 
 Deno.test('/mplus start says what is wrong and saves nothing', async () => {
-  const good = { when: 'Sat 8pm', key: 10 };
+  const good = { day: 'Sat', time: '8pm', key: 10 };
   const cases: [Record<string, unknown>, State, string][] = [
-    [{ ...good, when: 'Sat' }, {}, BAD_WHEN('Sat')],
+    [{ ...good, day: 'someday' }, {}, BAD_DAY('someday')],
+    [{ ...good, time: 'late' }, {}, BAD_TIME('late')],
+    [{ ...good, time: '2pm' }, {}, PASSED],
     [{ ...good, dungeon: 'Deadmines' }, {}, BAD_DUNGEON],
     [good, { member: TWO }, PICK_CHARACTER],
     [{ ...good, character: 'Someone-Else' }, {}, NOT_YOURS],
@@ -311,19 +330,21 @@ Deno.test('/mplus start says what is wrong and saves nothing', async () => {
 });
 
 Deno.test('/mplus start: a refusal is told as worded, and a save that broke never says try again', async () => {
-  const refused = await run(start({ when: 'Sat 8pm', key: 10 }), { refuse: 'This team has M+ turned off.' }, [ok()]);
+  const refused = await run(start({ day: 'Sat', time: '8pm', key: 10 }), { refuse: 'This team has M+ turned off.' }, [
+    ok()
+  ]);
   assertEquals(refused.last.content, 'This team has M+ turned off.');
-  const broke = await run(start({ when: 'Sat 8pm', key: 10 }), { breaks: true }, [ok()]);
+  const broke = await run(start({ day: 'Sat', time: '8pm', key: 10 }), { breaks: true }, [ok()]);
   assertEquals(broke.last.content, UNSURE);
   assert(broke.last.content !== BROKE);
 });
 
 Deno.test('someone the bot never messaged gets one hello, and one it cannot message is told', async () => {
   const opened = () => ok({ id: '900' });
-  const fine = await run(start({ when: 'Sat 8pm', key: 10 }), { canDm: null }, [opened(), ok(), ok()]);
+  const fine = await run(start({ day: 'Sat', time: '8pm', key: 10 }), { canDm: null }, [opened(), ok(), ok()]);
   assertEquals(fine.saved.at(-1), ['saveDm', RAIDER, true]);
   assertStringIncludes(fine.last.content, "You'll get a direct message");
-  const closed = await run(start({ when: 'Sat 8pm', key: 10 }), { canDm: false }, [
+  const closed = await run(start({ day: 'Sat', time: '8pm', key: 10 }), { canDm: false }, [
     opened(),
     new Response('{"code":50007}', { status: 403 }),
     ok()
@@ -331,7 +352,7 @@ Deno.test('someone the bot never messaged gets one hello, and one it cannot mess
   assertEquals(closed.saved.at(-1), ['saveDm', RAIDER, false]);
   assertStringIncludes(closed.last.content, "The bot can't message you");
   // Discord did not answer the check: no promise.
-  const unknown = await run(start({ when: 'Sat 8pm', key: 10 }), { canDm: null }, [
+  const unknown = await run(start({ day: 'Sat', time: '8pm', key: 10 }), { canDm: null }, [
     new Response('{}', { status: 500 }),
     ok()
   ]);
@@ -449,13 +470,19 @@ Deno.test('the reminder menu saves a time or none', async () => {
 });
 
 Deno.test('the boxes of /mplus start list times, dungeons and characters as they are typed', async () => {
-  const typing = (name: string, value: string) => ({
+  const typing = (name: string, value: string, ...others: unknown[]) => ({
     type: 4,
-    data: { name: 'mplus', options: [{ type: 1, name: 'start', options: [{ name, value, focused: true }] }] }
+    data: { name: 'mplus', options: [{ type: 1, name: 'start', options: [...others, { name, value, focused: true }] }] }
   });
-  const names = async (name: string, value: string) =>
-    (await run(typing(name, value), { member: TWO })).answer.data.choices.map((c: any) => c.name);
-  assertEquals(await names('when', 'sat 8pm'), ['Sat, Dec 26, 8:00 PM EST']);
+  const names = async (name: string, value: string, ...others: unknown[]) =>
+    (await run(typing(name, value, ...others), { member: TWO })).answer.data.choices.map((c: any) => c.name);
+  assertEquals(await names('day', 'mon'), ['Mon, Dec 28']);
+  assertEquals(await names('time', '2pm'), ['2:00 PM EST']);
+  // 2 PM has passed once today is picked.
+  assertEquals(
+    await names('time', '2pm', { name: 'day', value: '2026-12-26' }),
+    TYPE_A_TIME.map((c) => c.name)
+  );
   assertEquals(await names('dungeon', ''), ['Any', 'Voidscar Arena']);
   assertEquals(await names('character', 'kator'), ['Katorrí-Stormrage']);
 });

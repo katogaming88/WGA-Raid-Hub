@@ -1374,7 +1374,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:28-2:37 PM | #1922: the fresh-agent review on PR #2300 and its fix (waiting posts go out oldest first), merged by Kat, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 10 m | ~8 m build, ~2 m Kat | 190,000 | Times and tokens estimated, the reviewer's 134,300 tokens included |
 | 2:37-2:50 PM | #2294: `/officer` commands use the only team in the server the officer may use them on; tests, stamp 3.404.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 60,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 2:50-2:54 PM | #2294: PR #2301 merged by Kat, the deploy checked, #1487 updated; `/officer invite` and `/mplus start` tried on Sandbox | Phase 3: After the new site goes live / Bot: new commands | 5 m | ~2 m build, ~3 m Kat | 40,000 | Times and tokens estimated |
-| 2:54-3:00 PM | #2302: `/mplus start` accepts a time from its own list after it is edited; the issue, tests, stamp 3.404.1, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 5 m | ~4 m build, ~1 m Kat | 60,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 2:54-3:02 PM | #2302: `/mplus start` asks for the day and the time in two boxes (Kat's idea), and reads a time from its list after it is edited; the issue, tests, stamp 3.405.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 5 m | ~4 m build, ~1 m Kat | 60,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

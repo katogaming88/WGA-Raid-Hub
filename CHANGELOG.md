@@ -12,11 +12,12 @@ answers to.
 
 ---
 
-## [3.404.1] - 2026-12-25
+## [3.405.0] - 2026-12-25
 
 ### Functions
 
-- `/mplus start` accepts a time from its own list after you edit it, for example "Mon, Dec 28, 10:00 PM EST". A time in another time zone, or a weekday that doesn't match its date, is still refused (#2302).
+- `/mplus start` asks for the day and the time in two boxes. The day box lists the coming week and the time box every half hour from noon to 11:30 PM; any other day or time can be typed (#2302).
+- A day or time from those lists can be edited or typed out and is still read. A time in another time zone, or a weekday that doesn't match its date, is refused (#2302).
 
 ## [3.404.0] - 2026-12-25
 

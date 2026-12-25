@@ -3,7 +3,7 @@
 // the rules (start_mplus_group(), ask_mplus_join()).
 //
 // Every time in a reply is a Discord timestamp, which each reader sees in
-// their own zone. Discord never says which zone a raider is in, so the when
+// their own zone. Discord never says which zone a raider is in, so the time
 // box and the button labels use the team's raid zone and name it.
 import {
   ARMOR_BY_CLASS,
@@ -84,8 +84,11 @@ export interface MplusDb extends DmChecks {
 }
 
 export const MPLUS_OFF = (team: string) => `${team} has M+ turned off on Raid Hub.`;
-export const BAD_WHEN = (typed: string) =>
-  `Couldn't read "${typed}" as a day and time to come. Pick one from the list, or type it like Sat 8pm or Dec 30 7:30pm.`;
+export const BAD_DAY = (typed: string) =>
+  `Couldn't read "${typed}" as a day to come. Pick one from the list, or type it like Sat or Dec 30.`;
+export const BAD_TIME = (typed: string) =>
+  `Couldn't read "${typed}" as a time. Pick one from the list, or type it like 8pm or 7:30pm.`;
+export const PASSED = 'That time has already passed. Pick a later one.';
 export const PICK_CHARACTER = 'You have more than one character on this team. Pick one in the character box.';
 export const NOT_YOURS = "That isn't one of your characters on this team. Pick one in the character box.";
 export const BAD_DUNGEON =
@@ -136,38 +139,21 @@ function timeOf(typed: string): string | null {
 
 const tidy = (typed: string) => typed.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
 
-const split = (typed: string, today: string): { day: string | null; time: string | null; weekly?: boolean } | null => {
-  const t = tidy(typed);
-  const onlyDay = dayOf(t, today);
-  if (onlyDay) return { day: onlyDay, time: null };
-  const m = /^(?:(.*?) (?:at )?)??(\d{1,2}(?::\d{2})? ?(?:am|pm)?)$/i.exec(t);
-  const time = m ? timeOf(m[2]) : null;
-  if (!m || !time) return null;
-  if (!m[1]) return { day: null, time };
-  const day = dayOf(m[1], today);
-  return day ? { day, time, weekly: weekdayNamed(m[1]) >= 0 } : null;
-};
-
-// The time a raider typed or picked, still to come, or null. A time with no
-// day is its next one; "Sat 8pm" said on Saturday at 9 is next Saturday. A
-// time zone at the end, as the list writes it, has to be the team's own then:
-// "8pm PST" on an Eastern team is refused, never read as 8pm Eastern.
-export function readWhen(typed: string, now: Date, zone: string): Date | null {
-  if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(typed)) {
-    const at = new Date(typed);
-    return at > now ? at : null;
-  }
+// When a run starts, from the day and time boxes as picked, typed or edited;
+// or what to tell them. A time zone at the end, as the list writes it, has to
+// be the team's own: "8pm PST" on an Eastern team is refused, never read as
+// 8pm Eastern.
+export function readStart(typedDay: string, typedTime: string, now: Date, zone: string): Date | string {
   const today = todayIn(now, zone);
-  const [, untilZone, typedZone] = /^(.*(?:\d|[ap]m)) ?(?![ap]m$)([a-z]{2,5}|gmt[+-][\d:]+)$/i.exec(tidy(typed)) ?? [];
-  const read = split(untilZone ?? typed, today);
-  if (!read?.time) return null;
-  let at = zonedTimeToUtc(read.day ?? today, read.time, zone);
-  if (at <= now && read.day === null) at = zonedTimeToUtc(addDays(today, 1), read.time, zone);
-  if (at <= now && read.weekly) {
-    at = zonedTimeToUtc(addDays(read.day!, 7), read.time, zone);
-  }
-  if (typedZone && !zoneNames(at, zone).includes(typedZone.toUpperCase())) return null;
-  return at > now ? at : null;
+  const day = dayOf(tidy(typedDay), today);
+  if (!day || day < today) return BAD_DAY(typedDay);
+  const t = tidy(typedTime);
+  const [, clock, typedZone] = /^(.*(?:\d|[ap]m)) ?(?![ap]m$)([a-z]{2,5}|gmt[+-][\d:]+)$/i.exec(t) ?? [];
+  const time = timeOf(clock ?? t);
+  if (!time) return BAD_TIME(typedTime);
+  const at = zonedTimeToUtc(day, time, zone);
+  if (typedZone && !zoneNames(at, zone).includes(typedZone.toUpperCase())) return BAD_TIME(typedTime);
+  return at > now ? at : PASSED;
 }
 
 // "EST" and "ET" for a winter evening in New York.
@@ -181,33 +167,59 @@ const zoneNames = (at: Date, zone: string) =>
 
 const labelIn = (at: Date, zone: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', ...options }).format(at);
-// "Sat, Dec 26, 8:00 PM EST".
-const whenName = (at: Date, zone: string) =>
-  labelIn(at, zone, { weekday: 'short', month: 'short', day: 'numeric', timeZoneName: 'short' });
 
-const EVENINGS = ['19:00', '20:00', '21:00'];
-const ONE_DAY = ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00'];
-export const TYPE_A_TIME = [{ name: 'Type a day and time, like Sat 8pm', value: '?' }];
+export const TYPE_A_DAY = [{ name: 'Type a day, like Sat or Dec 30', value: '?' }];
+export const TYPE_A_TIME = [{ name: 'Type a time, like 8pm', value: '?' }];
 
-// The when box: the coming week's evenings, one day's times once a day is
-// typed, or what was typed read back.
-export function whenChoices(typed: string, now: Date, zone: string): { name: string; value: string }[] {
+// The day box: the coming week, or the day that was typed read back.
+export function dayChoices(typed: string, now: Date, zone: string): { name: string; value: string }[] {
   const today = todayIn(now, zone);
-  const choice = (at: Date) => ({ name: whenName(at, zone), value: at.toISOString() });
-  const on = (days: string[], times: string[]) =>
-    days
-      .flatMap((d) => times.map((t) => zonedTimeToUtc(d, t, zone)))
-      .filter((at) => at > now)
-      .map(choice);
-  if (!typed.trim())
-    return on(
-      [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n)),
-      EVENINGS
-    );
-  const at = readWhen(typed, now, zone);
-  if (at) return [choice(at)];
-  const read = split(typed, today);
-  const times = read?.day && !read.time ? on([read.day], ONE_DAY) : [];
+  const week = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n));
+  const choice = (day: string) => ({
+    name:
+      day === today
+        ? 'Today'
+        : day === week[1]
+          ? 'Tomorrow'
+          : new Intl.DateTimeFormat('en-US', {
+              timeZone: 'UTC',
+              weekday: 'short',
+              month: 'short',
+              day: 'numeric'
+            }).format(new Date(day + 'T00:00:00Z')),
+    value: day
+  });
+  const day = dayOf(tidy(typed), today);
+  if (day && day >= today) return [choice(day)];
+  const fits = week.map(choice).filter((c) => c.name.toLowerCase().includes(typed.trim().toLowerCase()));
+  return fits.length ? fits : TYPE_A_DAY;
+}
+
+// Noon to 11:30 PM. Midnight is left out: it is the start of the day picked,
+// not the end of its evening.
+const HALF_HOURS = Array.from({ length: 24 }, (_, n) => `${12 + Math.floor(n / 2)}:${n % 2 ? '30' : '00'}`);
+
+// The time box: every half hour still to come on the day picked, or what was
+// typed read back, then the half hours that start with it.
+export function timeChoices(
+  typed: string,
+  typedDay: string,
+  now: Date,
+  zone: string
+): { name: string; value: string }[] {
+  // Before a readable day is picked the times still list, as today's.
+  const today = todayIn(now, zone);
+  const picked = dayOf(tidy(typedDay), today);
+  const choice = (time: string) => ({
+    name: labelIn(zonedTimeToUtc(picked ?? today, time, zone), zone, { timeZoneName: 'short' }),
+    value: time
+  });
+  const toCome = (time: string) => !picked || zonedTimeToUtc(picked, time, zone) > now;
+  const exact = timeOf(tidy(typed));
+  const fits = HALF_HOURS.filter(
+    (time) => time !== exact && tidy(choice(time).name).startsWith(tidy(typed).toUpperCase())
+  );
+  const times = (exact ? [exact, ...fits] : fits).filter(toCome).map(choice);
   return times.length ? times : TYPE_A_TIME;
 }
 
