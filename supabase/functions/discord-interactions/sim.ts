@@ -30,7 +30,7 @@ import {
 export type SimTeam = { config: unknown; specs: ClassSpec[]; roster: Map<number, RosterSpec> };
 export type SimItem = { wowId: number; name: string; slot: string };
 export type SavedSim = SetupShape &
-  StaleShape & { difficulty: Difficulty; source: SimSource; spec: string; className: string };
+  StaleShape & { player_id: number; difficulty: Difficulty; source: SimSource; spec: string; className: string };
 // A refusal worded for people, or saved.
 export type SimSaved = { ok: true } | { ok: false; message: string };
 
@@ -108,11 +108,23 @@ export function simMessage(input: {
   };
 }
 
-// The Sims line of /raider me: each saved sim and whether it still counts.
+// The Sims line of /raider me: each saved sim and whether it still counts, by
+// character for someone with two on the team.
 const MOST_LINES = 8;
-export function simsField(sims: SavedSim[], roster: RosterSpec | null, settings: SimSettings, now: Date): string {
+export function simsField(
+  sims: SavedSim[],
+  characters: { id: number; nameRealm: string }[],
+  rosters: SimTeam['roster'],
+  settings: SimSettings,
+  now: Date
+): string {
   if (!sims.length) return 'None yet. Add one with `/raider sim`.';
-  const lines = simOrder(sims, roster).map((s) => {
+  const ordered = characters.flatMap((c) => {
+    const who = characters.length > 1 ? `${c.nameRealm}: ` : '';
+    const own = sims.filter((s) => s.player_id === c.id);
+    return simOrder(own, rosters.get(c.id) ?? null).map((s) => ({ ...s, who }));
+  });
+  const lines = ordered.map((s) => {
     const setup = setupOf(s, settings.setups);
     const named = setup && setup !== 'all' && settings.setups.length > 1 ? `, ${setup.name}` : '';
     const state =
@@ -121,7 +133,7 @@ export function simsField(sims: SavedSim[], roster: RosterSpec | null, settings:
         : simIsStale(s, settings, now.getTime())
           ? 'out of date'
           : 'up to date';
-    return `**${DIFFICULTY_LABELS[s.difficulty]} ${s.spec}${named}** (${SOURCE_LABELS[s.source]}): simmed ${stamp(s.simmed_at, 'R')}, ${state}.`;
+    return `${s.who}**${DIFFICULTY_LABELS[s.difficulty]} ${s.spec}${named}** (${SOURCE_LABELS[s.source]}): simmed ${stamp(s.simmed_at, 'R')}, ${state}.`;
   });
   const more = lines.length - MOST_LINES;
   return [...lines.slice(0, MOST_LINES), ...(more > 0 ? [`And ${more} more on your profile.`] : [])].join('\n');

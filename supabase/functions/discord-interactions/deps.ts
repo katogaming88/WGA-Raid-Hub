@@ -334,11 +334,11 @@ function supabaseDb(): InteractionsDb {
       const error = sims.error ?? gear.error;
       if (error) throw new Error(error.message);
       const levels = gearLevels((gear.data as GearRow[] | null) ?? []);
-      return ((sims.data as any[] | null) ?? []).map(({ classes_specs, player_id, ...s }) => ({
+      return ((sims.data as any[] | null) ?? []).map(({ classes_specs, ...s }) => ({
         ...s,
         spec: classes_specs?.spec ?? '',
         className: classes_specs?.class ?? '',
-        gear_now: levels.get(player_id) ?? null
+        gear_now: levels.get(s.player_id) ?? null
       }));
     },
     async simItems(wowIds) {

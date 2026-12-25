@@ -57,6 +57,10 @@ begin
     raise exception 'The sim''s date is in the future.';
   end if;
 
+  -- One save per character at a time, so two at once can't both count nine
+  -- below (CodeRabbit on PR #2297).
+  perform pg_advisory_xact_lock(hashtext('character_sim'), p_player_id);
+
   -- At most ten sims per character, difficulty and spec, one per setup (the
   -- settings page allows ten setups): a new setup past that is refused, so
   -- nobody can fill the team's Priority page with thousands of results

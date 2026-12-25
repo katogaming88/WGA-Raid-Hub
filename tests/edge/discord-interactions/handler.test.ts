@@ -157,7 +157,7 @@ type State = {
   // what saving answers (#1891).
   config?: unknown;
   roster?: RosterSpec | null;
-  sims?: SavedSim[];
+  sims?: SavedSim[] | 'fails';
   simItems?: SimItem[] | 'fails';
   simSaved?: SimSaved;
 };
@@ -260,7 +260,7 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
     },
     savedSims(playerIds) {
       log.push('db:savedSims:' + playerIds.join(','));
-      return Promise.resolve(state.sims ?? []);
+      return state.sims === 'fails' ? Promise.reject(new Error('read failed')) : Promise.resolve(state.sims ?? []);
     },
     simItems(wowIds) {
       log.push('db:simItems:' + wowIds.length);
@@ -1785,6 +1785,7 @@ Deno.test("/raider sim: the database's refusal is told as it is worded", async (
 
 Deno.test('/raider me lists each sim and whether it still counts, and nothing on a team without sims', async () => {
   const saved: SavedSim = {
+    player_id: 1,
     difficulty: 'heroic',
     source: 'raidbots',
     spec: 'Affliction',
@@ -1816,4 +1817,18 @@ Deno.test('/raider me lists each sim and whether it still counts, and nothing on
     off.body.embeds[0].fields.map((f: { name: string }) => f.name),
     ['Wishlist', 'Season signup', 'Items received']
   );
+
+  // Two characters on the team: each sim names its own, theirs in order.
+  const two = await answer(sub('raider', 'me'), {
+    sims: [{ ...saved, player_id: 7 }, saved],
+    member: { ...KAT, players: [...KAT.players, { id: 7, nameRealm: 'Katalt-Illidan', archived: false }] }
+  });
+  assertEquals(
+    two.body.embeds[0].fields[1].value.split('\n').map((l: string) => l.split(':')[0]),
+    ['Katorrí-Stormrage', 'Katalt-Illidan']
+  );
+
+  const broke = await answer(sub('raider', 'me'), { sims: 'fails' });
+  assertEquals(broke.body.embeds[0].fields.length, 4);
+  assertEquals(broke.body.embeds[0].fields[1].value, "Couldn't read your sims just now.");
 });

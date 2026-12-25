@@ -79,6 +79,20 @@ describe('discord_save_sims()', () => {
       expect(audit[0].detail.summary).toMatch(/^Mythic .* sim from Raidbots .*, 2 results$/);
     }));
 
+  // So two saves at once can't both count nine sims and make eleven.
+  it('holds a lock on the character until the save commits', () =>
+    withTxn(async ({ q, asRole }) => {
+      const own = await fixture(q);
+      await save(asRole('service_role', null), own);
+      const { rows } = await q(
+        `select count(*)::int as n from pg_locks
+          where locktype = 'advisory' and pid = pg_backend_pid() and granted
+            and classid::bigint = (hashtext('character_sim')::bigint & 4294967295) and objid::bigint = $1`,
+        [own.playerId]
+      );
+      expect(rows[0].n).toBe(1);
+    }));
+
   it('names the person in the log when they have never signed in to the site', () =>
     withTxn(async ({ q, asRole }) => {
       const own = await fixture(q);

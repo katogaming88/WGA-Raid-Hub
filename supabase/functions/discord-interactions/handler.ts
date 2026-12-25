@@ -778,15 +778,20 @@ const me: Run = async (deps, i, serverId, options) => {
   if (!on) return;
   const { team, member } = on;
   const ids = new Set(member.players.map((p) => p.id));
-  const active = member.players.filter((p) => !p.archived).map((p) => p.id);
-  const [status, signup, loot, simTeam, sims] = await Promise.all([
+  const active = member.players.filter((p) => !p.archived);
+  const activeIds = active.map((p) => p.id);
+  // A failed sims read says so on its own line; the rest still answers.
+  const readSims = Promise.all([deps.db.simTeam(team.id, activeIds), deps.db.savedSims(activeIds)]).catch((err) => {
+    console.error('discord-interactions: /raider me sims:', err);
+    return null;
+  });
+  const [status, signup, loot, sims] = await Promise.all([
     deps.db.setupStatus(team.id),
     deps.db.signup(member, team.id),
     deps.db.awards(team.id, [...ids]),
-    deps.db.simTeam(team.id, active),
-    deps.db.savedSims(active)
+    readSims
   ]);
-  const simSettings = teamSimSettings(simTeam.config);
+  const simSettings = sims && teamSimSettings(sims[0].config);
   const main = member.players.find((p) => !p.archived);
   await finish(
     deps,
@@ -798,8 +803,9 @@ const me: Run = async (deps, i, serverId, options) => {
       signup,
       received: counted(loot.awards, loot.list),
       sims:
-        simSettings &&
-        simsField(sims, simTeam.roster.get(active[0]) ?? null, simSettings, (deps.now ?? (() => new Date()))()),
+        sims === null
+          ? "Couldn't read your sims just now."
+          : simSettings && simsField(sims[1], active, sims[0].roster, simSettings, (deps.now ?? (() => new Date()))()),
       siteUrl: deps.env.get('SITE_URL')
     })
   );
