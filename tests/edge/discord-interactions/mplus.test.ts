@@ -24,6 +24,7 @@ import {
   PICK_CHARACTER,
   PLACE_CHOICES,
   STARTED,
+  OTHER_ZONE,
   PASSED,
   TYPE_A_DAY,
   TYPE_A_TIME,
@@ -54,9 +55,10 @@ Deno.test('the day and time boxes read what people type', () => {
     ['2026-12-30', '19:30', '2026-12-31T00:30:00.000Z'],
     ['Mon, Dec 28', '10:00PM EST', '2026-12-29T03:00:00.000Z'],
     ['today', '8pm et', '2026-12-27T01:00:00.000Z'],
+    // Picked before the day, when the clocks were on the other time.
+    ['Jul 9', '8:00 PM EST', '2027-07-10T00:00:00.000Z'],
     // Another zone, or a weekday that isn't that date's: refused, not guessed.
-    ['today', '8pm PST', BAD_TIME('8pm PST')],
-    ['today', '8pm EDT', BAD_TIME('8pm EDT')],
+    ['today', '8pm PST', OTHER_ZONE('8pm PST', 'EST')],
     ['Mon, Dec 29', '8pm', BAD_DAY('Mon, Dec 29')],
     ['Sat', '2pm', PASSED],
     ['2026-12-01', '8pm', BAD_DAY('2026-12-01')],
@@ -76,13 +78,23 @@ Deno.test('the day and time boxes read what people type', () => {
 Deno.test('every day and time the lists offer can also be typed', () => {
   for (const zone of [NY, 'America/Los_Angeles', 'Europe/Berlin']) {
     for (const day of dayChoices('', NOW, zone)) {
-      for (const time of timeChoices('', day.value, NOW, zone)) {
+      for (const time of ['', '9am', '11am', '12am'].flatMap((typed) => timeChoices(typed, day.value, NOW, zone))) {
+        if (time.value === '?') continue;
         const picked = readStart(day.value, time.value, NOW, zone);
         assert(picked instanceof Date, `${day.value} ${time.value}`);
         assertEquals(readStart(day.name, time.name, NOW, zone), picked, `${day.name} ${time.name} in ${zone}`);
       }
     }
   }
+});
+
+// Found by CodeRabbit on #2303: 11am was offered as 11:00 AM and saved as 11 PM.
+Deno.test('a time picked from the list is saved as it reads', () => {
+  const [picked] = timeChoices('11am', 'mon', NOW, NY);
+  assertEquals(picked.name, '11:00 AM EST');
+  assertEquals(readStart('mon', picked.value, NOW, NY), new Date('2026-12-28T16:00:00Z'));
+  // Listed in the usual zone before a team in another one was picked.
+  assertEquals(readStart('mon', picked.value, NOW, 'America/Los_Angeles'), OTHER_ZONE('11:00 AM EST', 'PST'));
 });
 
 Deno.test('the day box lists the coming week, or the day typed', () => {
@@ -99,6 +111,9 @@ Deno.test('the day box lists the coming week, or the day typed', () => {
   assertEquals(dayChoices('sat', NOW, NY), [{ name: 'Today', value: '2026-12-26' }]);
   assertEquals(names('to'), ['Today', 'Tomorrow']);
   assertEquals(names('1/9'), ['Sat, Jan 9']);
+  // Without its year this would read as next week's.
+  assertEquals(names('2027-12-30'), ['Thu, Dec 30, 2027']);
+  assertEquals(names('Thu, Dec 30, 2027'), ['Thu, Dec 30, 2027']);
   assertEquals(dayChoices('someday', NOW, NY), TYPE_A_DAY);
 });
 

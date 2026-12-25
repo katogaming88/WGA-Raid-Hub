@@ -88,6 +88,8 @@ export const BAD_DAY = (typed: string) =>
   `Couldn't read "${typed}" as a day to come. Pick one from the list, or type it like Sat or Dec 30.`;
 export const BAD_TIME = (typed: string) =>
   `Couldn't read "${typed}" as a time. Pick one from the list, or type it like 8pm or 7:30pm.`;
+export const OTHER_ZONE = (typed: string, zone: string) =>
+  `"${typed}" isn't in this team's time zone, ${zone}. Pick the time again from the list.`;
 export const PASSED = 'That time has already passed. Pick a later one.';
 export const PICK_CHARACTER = 'You have more than one character on this team. Pick one in the character box.';
 export const NOT_YOURS = "That isn't one of your characters on this team. Pick one in the character box.";
@@ -152,17 +154,23 @@ export function readStart(typedDay: string, typedTime: string, now: Date, zone: 
   const time = timeOf(clock ?? t);
   if (!time) return BAD_TIME(typedTime);
   const at = zonedTimeToUtc(day, time, zone);
-  if (typedZone && !zoneNames(at, zone).includes(typedZone.toUpperCase())) return BAD_TIME(typedTime);
+  const names = zoneNames(at, zone);
+  if (typedZone && !names.includes(typedZone.toUpperCase())) return OTHER_ZONE(typedTime, names[0]);
   return at > now ? at : PASSED;
 }
 
-// "EST" and "ET" for a winter evening in New York.
+// What the zone is called, that day's name first: EST, EDT and ET for New York
+// in winter. Both halves of the year count, so a time picked before the day
+// still reads once the clocks have changed.
+// ponytail: 1-2am on the night the clocks go back is read as the first of the two.
 const zoneNames = (at: Date, zone: string) =>
-  (['short', 'shortGeneric'] as const).map((timeZoneName) =>
-    new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName })
-      .formatToParts(at)
-      .find((p) => p.type === 'timeZoneName')
-      ?.value.toUpperCase()
+  [at, new Date(at.getTime() + 182 * 86_400_000)].flatMap((when) =>
+    (['short', 'shortGeneric'] as const).map(
+      (timeZoneName) =>
+        new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName })
+          .formatToParts(when)
+          .find((p) => p.type === 'timeZoneName')!.value
+    )
   );
 
 const labelIn = (at: Date, zone: string, options: Intl.DateTimeFormatOptions) =>
@@ -175,20 +183,21 @@ export const TYPE_A_TIME = [{ name: 'Type a time, like 8pm', value: '?' }];
 export function dayChoices(typed: string, now: Date, zone: string): { name: string; value: string }[] {
   const today = todayIn(now, zone);
   const week = [0, 1, 2, 3, 4, 5, 6].map((n) => addDays(today, n));
-  const choice = (day: string) => ({
-    name:
-      day === today
-        ? 'Today'
-        : day === week[1]
-          ? 'Tomorrow'
-          : new Intl.DateTimeFormat('en-US', {
-              timeZone: 'UTC',
-              weekday: 'short',
-              month: 'short',
-              day: 'numeric'
-            }).format(new Date(day + 'T00:00:00Z')),
-    value: day
-  });
+  const label = (day: string, year?: 'numeric') =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'UTC',
+      weekday: 'short',
+      month: 'short',
+      day: 'numeric',
+      year
+    }).format(new Date(day + 'T00:00:00Z'));
+  const named = (day: string) => {
+    if (day === today) return 'Today';
+    if (day === week[1]) return 'Tomorrow';
+    // With its year when it would read as another one without.
+    return dayOf(tidy(label(day)), today) === day ? label(day) : label(day, 'numeric');
+  };
+  const choice = (day: string) => ({ name: named(day), value: day });
   const day = dayOf(tidy(typed), today);
   if (day && day >= today) return [choice(day)];
   const fits = week.map(choice).filter((c) => c.name.toLowerCase().includes(typed.trim().toLowerCase()));
@@ -210,15 +219,14 @@ export function timeChoices(
   // Before a readable day is picked the times still list, as today's.
   const today = todayIn(now, zone);
   const picked = dayOf(tidy(typedDay), today);
-  const choice = (time: string) => ({
-    name: labelIn(zonedTimeToUtc(picked ?? today, time, zone), zone, { timeZoneName: 'short' }),
-    value: time
-  });
+  // Sent as it reads, so am or pm and the zone come back with it.
+  const choice = (time: string) => {
+    const name = tidy(labelIn(zonedTimeToUtc(picked ?? today, time, zone), zone, { timeZoneName: 'short' }));
+    return { name, value: name };
+  };
   const toCome = (time: string) => !picked || zonedTimeToUtc(picked, time, zone) > now;
   const exact = timeOf(tidy(typed));
-  const fits = HALF_HOURS.filter(
-    (time) => time !== exact && tidy(choice(time).name).startsWith(tidy(typed).toUpperCase())
-  );
+  const fits = HALF_HOURS.filter((time) => time !== exact && choice(time).name.startsWith(tidy(typed).toUpperCase()));
   const times = (exact ? [exact, ...fits] : fits).filter(toCome).map(choice);
   return times.length ? times : TYPE_A_TIME;
 }
