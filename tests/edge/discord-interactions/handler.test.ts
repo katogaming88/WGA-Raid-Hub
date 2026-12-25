@@ -1828,6 +1828,15 @@ Deno.test('/raider me lists each sim and whether it still counts, and nothing on
     ['Katorrí-Stormrage', 'Katalt-Illidan']
   );
 
+  // Discord refuses a field over 1,024 characters, and with it the message.
+  const many = await answer(sub('raider', 'me'), {
+    sims: Array.from({ length: 20 }, () => ({ ...saved, target_count: 5 }))
+  });
+  const { value } = many.body.embeds[0].fields[1];
+  const listed = value.split('\n');
+  assert(value.length <= 1024, String(value.length));
+  assertEquals(listed.at(-1), `And ${20 - (listed.length - 1)} more on your profile.`);
+
   const broke = await answer(sub('raider', 'me'), { sims: 'fails' });
   assertEquals(broke.body.embeds[0].fields.length, 4);
   assertEquals(broke.body.embeds[0].fields[1].value, "Couldn't read your sims just now.");

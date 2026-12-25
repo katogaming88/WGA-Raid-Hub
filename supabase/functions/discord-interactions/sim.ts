@@ -110,7 +110,9 @@ export function simMessage(input: {
 
 // The Sims line of /raider me: each saved sim and whether it still counts, by
 // character for someone with two on the team.
-const MOST_LINES = 8;
+// Discord refuses the whole message over 1,024 characters in one field; this
+// leaves room for the last line.
+const FIELD_MAX = 980;
 export function simsField(
   sims: SavedSim[],
   characters: { id: number; nameRealm: string }[],
@@ -135,6 +137,9 @@ export function simsField(
           : 'up to date';
     return `${s.who}**${DIFFICULTY_LABELS[s.difficulty]} ${s.spec}${named}** (${SOURCE_LABELS[s.source]}): simmed ${stamp(s.simmed_at, 'R')}, ${state}.`;
   });
-  const more = lines.length - MOST_LINES;
-  return [...lines.slice(0, MOST_LINES), ...(more > 0 ? [`And ${more} more on your profile.`] : [])].join('\n');
+  let shown = 0;
+  let length = 0;
+  while (shown < lines.length && length + lines[shown].length + 1 <= FIELD_MAX) length += lines[shown++].length + 1;
+  const more = lines.length - shown;
+  return [...lines.slice(0, shown), ...(more > 0 ? [`And ${more} more on your profile.`] : [])].join('\n');
 }
