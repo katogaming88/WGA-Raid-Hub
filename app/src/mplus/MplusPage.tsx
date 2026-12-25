@@ -4,10 +4,11 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { charactersOn, useAccess, usePageCan } from '../auth/access';
-import { useSession } from '../auth/session';
+import { DISCORD, useSession } from '../auth/session';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
 import { localTimeZoneNote } from '../lib/dates';
+import { errorMessage } from '../lib/errors';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
 import {
@@ -25,6 +26,9 @@ import {
   roleOfSpec,
   usualPlaces,
   whenLabel,
+  REMIND_DEFAULT,
+  REMIND_MINUTES,
+  remindLabel,
   type Armor,
   type GroupRow,
   type MemberRow,
@@ -34,12 +38,15 @@ import {
   useAddMember,
   useAnswerRequest,
   useAskToJoin,
+  useCheckDm,
   useDeleteGroup,
+  useDmState,
   useDungeonNames,
   useGroupGear,
   useMplusGroups,
   useRemoveMember,
   useSeasonDungeons,
+  useSetReminder,
   useStartGroup,
   type Dungeon
 } from './useMplus';
@@ -216,6 +223,7 @@ function GroupCard({
   const answer = useAnswerRequest(team.id);
   const remove = useRemoveMember(team.id);
   const del = useDeleteGroup(team.id);
+  const saveReminder = useSetReminder(team.id);
   const [asking, setAsking] = useState(false);
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -266,7 +274,7 @@ function GroupCard({
             {isLeader && m.player_id !== group.leader_player_id && (
               <button
                 type="button"
-                className="button-link"
+                className="link-button"
                 disabled={busy}
                 onClick={() => onRemove(m.player_id, `Removed ${nameOf(byId.get(m.player_id))}.`)}
               >
@@ -276,7 +284,7 @@ function GroupCard({
             {!isLeader && m.player_id !== group.leader_player_id && myIds.includes(m.player_id) && (
               <button
                 type="button"
-                className="button-link"
+                className="link-button"
                 disabled={busy}
                 onClick={() => onRemove(m.player_id, 'You left.')}
               >
@@ -333,7 +341,7 @@ function GroupCard({
                 You asked to join with <b>{nameOf(byId.get(m.player_id))}</b> as {m.role}. Waiting for {nameOf(leader)}.{' '}
                 <button
                   type="button"
-                  className="button-link"
+                  className="link-button"
                   disabled={busy}
                   onClick={() => onRemove(m.player_id, 'Request withdrawn.')}
                 >
@@ -346,6 +354,28 @@ function GroupCard({
               </>
             )}
           </p>
+        ))}
+
+      {myRows
+        .filter((m) => m.status !== 'declined')
+        .map((m) => (
+          <RemindField
+            key={m.player_id}
+            minutes={m.remind_minutes}
+            forName={myRows.length > 1 ? nameOf(byId.get(m.player_id)) : undefined}
+            waiting={m.status === 'requested'}
+            busy={saveReminder.isPending}
+            onChange={(minutes) =>
+              saveReminder.mutate(
+                { groupId: group.id, playerId: m.player_id, minutes },
+                {
+                  onSuccess: () =>
+                    announce('success', minutes ? `Reminder set for ${remindLabel(minutes)} before.` : 'Reminder off.'),
+                  onError: fail
+                }
+              )
+            }
+          />
         ))}
 
       <div className="mplus-card-actions">
@@ -435,6 +465,91 @@ function RolePick({ id, role, onRole }: { id: string; role: MplusRole; onRole: (
   );
 }
 
+// "Remind me on Discord" and how long before (#1889), saved by whoever shows
+// it. Ticking it finds out whether the bot can message this person, so a
+// reminder that could not arrive says so here.
+function RemindField({
+  minutes,
+  onChange,
+  waiting = false,
+  forName,
+  busy = false
+}: {
+  minutes: number | null;
+  onChange: (minutes: number | null) => void;
+  // Asked to join and not answered yet: the reminder waits on a yes.
+  waiting?: boolean;
+  forName?: string | undefined;
+  busy?: boolean;
+}) {
+  const dm = useDmState();
+  const { connect } = useSession();
+  const { announce } = useStatus();
+  const check = useCheckDm();
+  const state = dm.data;
+  const on = minutes !== null;
+  const tick = (checked: boolean) => {
+    onChange(checked ? REMIND_DEFAULT : null);
+    if (checked && state !== 'open') check.mutate();
+  };
+  return (
+    <div className="mplus-remind">
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={on}
+          disabled={busy || (state === 'unlinked' && !on)}
+          onChange={(e) => tick(e.target.checked)}
+        />
+        <span>
+          Remind me on Discord{forName ? ` (${forName})` : ''}
+          {waiting && on ? ', if I’m accepted' : ''}
+        </span>
+      </label>
+      {on && (
+        <select
+          className="select"
+          aria-label="How long before"
+          value={minutes}
+          disabled={busy}
+          onChange={(e) => onChange(Number(e.target.value))}
+        >
+          {REMIND_MINUTES.map((m) => (
+            <option key={m} value={m}>
+              {remindLabel(m)} before
+            </option>
+          ))}
+        </select>
+      )}
+      {state === 'unlinked' && (
+        <p className="text-muted">
+          The bot can’t message you until your Discord account is connected.{' '}
+          <button
+            type="button"
+            className="link-button"
+            onClick={() =>
+              void connect(DISCORD).catch((error: unknown) =>
+                announce('error', `Could not connect Discord: ${errorMessage(error)}`)
+              )
+            }
+          >
+            Connect Discord
+          </button>
+        </p>
+      )}
+      {state === 'closed' && on && (
+        <p className="mplus-remind-problem" role="status">
+          The bot can’t message you, so this reminder won’t reach you. In Discord, open your server’s Privacy Settings
+          and turn on Direct Messages.{' '}
+          <button type="button" className="link-button" disabled={check.isPending} onClick={() => check.mutate()}>
+            {check.isPending ? 'Checking…' : 'Check again'}
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
 function AskDialog({
   group,
   players,
@@ -454,6 +569,7 @@ function AskDialog({
   const [playerId, setPlayerId] = useState<number>(free[0]?.id ?? 0);
   const chosen = players.find((p) => p.id === playerId);
   const [role, setRole] = useState<MplusRole>(roleOfSpec(free[0]?.classes_specs?.role));
+  const [remind, setRemind] = useState<number | null>(null);
 
   const pick = (value: number) => {
     setPlayerId(value);
@@ -463,7 +579,7 @@ function AskDialog({
     event.preventDefault();
     if (!playerId) return;
     ask.mutate(
-      { groupId: group.id, playerId, role },
+      { groupId: group.id, playerId, role, remind },
       {
         onSuccess: () => {
           announce('success', `Asked to join with ${nameOf(chosen)}.`);
@@ -493,6 +609,7 @@ function AskDialog({
           </select>
         </div>
         <RolePick id={id} role={role} onRole={setRole} />
+        <RemindField minutes={remind} onChange={setRemind} waiting />
         {!free.length && <p className="text-muted">Every one of your characters is already in this group.</p>}
         {ask.isError && (
           <p className="form-error" role="alert">
@@ -618,6 +735,7 @@ function StartDialog({
   };
   const [armor, setArmor] = useState<Armor | ''>('');
   const [note, setNote] = useState('');
+  const [remind, setRemind] = useState<number | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
 
   const pickCharacter = (value: number) => {
@@ -652,7 +770,8 @@ function StartDialog({
         needHealer: needs[1]!,
         needDps: needs[2]!,
         armor: armor || null,
-        note: note.trim()
+        note: note.trim(),
+        remind
       },
       {
         onSuccess: () => {
@@ -795,6 +914,7 @@ function StartDialog({
             onChange={(e) => setNote(e.target.value)}
           />
         </div>
+        <RemindField minutes={remind} onChange={setRemind} />
         {(problem || start.isError) && (
           <p className="form-error" role="alert">
             {problem ?? `That did not save: ${start.error!.message}`}

@@ -9,6 +9,8 @@ import type { Deps, QueuedPost, RelayDb } from './handler.ts';
 import { type GearRow, gearLevels } from '../_shared/sim-settings.ts';
 import type { RsvpTiming } from './rsvp-batch.ts';
 import type { SimsReminderDb } from './sims-reminder.ts';
+import { dmChecks } from '../_shared/dm-db.ts';
+import type { MplusReminderDb } from './mplus-reminders.ts';
 
 type QueuedRow = {
   id: number;
@@ -115,9 +117,16 @@ function supabaseDb(): RelayDb {
           ...(finish.attempts !== undefined ? { attempts: finish.attempts } : {}),
           ...(finish.status === 'posted' ? { posted_at: new Date().toISOString() } : {})
         })
-        .eq('id', id);
+        .eq('id', id)
+        // One skipped meanwhile (its group was deleted) stays skipped.
+        .eq('status', 'queued');
       // Left claimed, the row is taken again after ten minutes.
       if (error) console.error(`discord-bot-webhook: queued post ${id} not updated: ${error.message}`);
+    },
+    async stillQueued(id) {
+      const { data, error } = await db().from('discord_post_queue').select('status').eq('id', id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { status: string } | null)?.status === 'queued';
     },
     async canManageDiscord(authHeader, teamId) {
       // team_discord_settings() refuses anyone without Change Discord settings.
@@ -276,6 +285,47 @@ function simsReminderDb(): SimsReminderDb {
   };
 }
 
+// The M+ group reminders (#1889), as the service role.
+function mplusReminderDb(): MplusReminderDb {
+  const db = serviceClient;
+  return {
+    ...dmChecks(db),
+    async claim() {
+      const { data, error } = await db().rpc('claim_mplus_reminders', { p_limit: 1 });
+      if (error) throw new Error(error.message);
+      const r = (data as any[] | null)?.[0];
+      if (!r) return null;
+      return {
+        groupId: r.group_id,
+        playerId: r.player_id,
+        discordId: r.discord_id,
+        path: r.path,
+        startsAt: r.starts_at,
+        dungeon: r.dungeon,
+        keyMin: r.key_min,
+        keyMax: r.key_max,
+        members: r.members,
+        claimedAt: r.claimed_at
+      };
+    },
+    async giveBack(r) {
+      const { error } = await db()
+        .from('mplus_group_members')
+        .update({ reminded_at: null })
+        .eq('group_id', r.groupId)
+        .eq('player_id', r.playerId)
+        // Only this try's: the raider may have picked a new time since.
+        .eq('reminded_at', r.claimedAt);
+      if (error) throw new Error(error.message);
+    },
+    async discordIdOf(userId) {
+      const { data, error } = await db().from('people').select('discord_id').eq('auth_user_id', userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { discord_id: string | null } | null)?.discord_id ?? null;
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -285,6 +335,7 @@ export function productionDeps(): Deps {
     drawPicture: (picture) => drawPicture(picture),
     lineups: lineupDb(serviceClient),
     drawSvg: (svg) => drawSvg(svg),
-    simsReminders: simsReminderDb()
+    simsReminders: simsReminderDb(),
+    mplusReminders: mplusReminderDb()
   };
 }

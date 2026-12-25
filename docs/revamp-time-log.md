@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  24 h 39 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  25 h 29 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **358 h 48 m** |             |
+| **All revamp work**                |  **359 h 38 m** |             |
 
 ### By area
 
@@ -45,7 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 3 h 15 m | |
+| Bot: new commands | Phase 3 | 4 h 5 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1362,6 +1362,13 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:44-9:55 PM | #1891 part 1: the fresh-agent review and its fix, PR #2297 merged by Kat, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 185,000 | The reviewer's 164,500 tokens included |
 | 10:47-10:50 PM | #1891 part 1: `/raider sim` tested in Discord with a Raidbots and a QE Live link | Phase 3: After the new site goes live / Bot: new commands | 5 m | 5 m Kat | 10,000 | Tokens estimated |
 | 10:50-11:20 PM | #1891 part 2: the sims reminder and its settings card; the Missing sims rule shared by the app and the bot, tests, docs, stamp 3.402.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 30 m | 30 m build | 330,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+
+### 2026-12-25
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 9:45-10:10 AM | #1891 part 2: CodeRabbit's points and the fresh-agent review on PR #2298, merged once CI passed, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 25 m | ~20 m build, ~5 m Kat | 250,000 | Times and tokens estimated |
+| 12:50-1:15 PM | #1889: M+ groups in Discord: reminders before a run, a post for each new group, `/mplus start` and `/mplus find`; the group rules shared by the site and the bot, tests, docs, stamp 3.403.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 25 m | 25 m build | 500,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

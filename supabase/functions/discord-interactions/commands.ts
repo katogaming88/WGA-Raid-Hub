@@ -9,6 +9,8 @@
 
 import { BOE_NOTE_MAX, BOE_RANKS, BOE_TRACKS } from './boe.ts';
 import { SIM_LINK_MAX } from './sim.ts';
+import { MPLUS_NOTE_MAX, PLACE_CHOICES } from './mplus.ts';
+import { ARMORS, ROLES } from '../_shared/mplus.ts';
 import { RECEIVED_NOTE_MAX, RECEIVED_SOURCES, RECEIVED_TRACKS } from './received.ts';
 
 // Manage Server, so only a server's officers see /officer by default.
@@ -152,6 +154,81 @@ export const COMMANDS = [
           TEAM
         ]
       }
+    ]
+  },
+  // The M+ groups page's groups (#1889), for everyone on the team.
+  {
+    name: 'mplus',
+    description: "Your team's M+ groups",
+    contexts: GUILD_ONLY,
+    options: [
+      {
+        type: SUB_COMMAND,
+        name: 'start',
+        description: 'Start an M+ group your team can ask to join',
+        options: [
+          {
+            type: 3,
+            name: 'when',
+            description: 'Pick a time, or type one like Sat 8pm',
+            required: true,
+            autocomplete: true
+          },
+          { type: 4, name: 'key', description: 'The key level', required: true, min_value: 2, max_value: 40 },
+          {
+            type: 4,
+            name: 'up-to',
+            description: 'The highest key level, for a range',
+            required: false,
+            min_value: 2,
+            max_value: 40
+          },
+          {
+            type: 3,
+            name: 'dungeon',
+            description: "One of this season's; any when left out",
+            required: false,
+            autocomplete: true
+          },
+          {
+            type: 3,
+            name: 'need',
+            description: 'Who you still need; the rest of a usual group when left out',
+            required: false,
+            choices: PLACE_CHOICES
+          },
+          {
+            type: 3,
+            name: 'role',
+            description: "Your role; your spec's when left out",
+            required: false,
+            choices: ROLES.map((r) => ({ name: r, value: r }))
+          },
+          {
+            type: 3,
+            name: 'armor',
+            description: 'An armor type you would like to fill with',
+            required: false,
+            choices: ARMORS.map((a) => ({ name: a, value: a }))
+          },
+          {
+            type: 3,
+            name: 'note',
+            description: 'For example, timing it, or a chill vault run',
+            required: false,
+            max_length: MPLUS_NOTE_MAX
+          },
+          {
+            type: 3,
+            name: 'character',
+            description: 'Which of your characters, when you have more than one on the team',
+            required: false,
+            autocomplete: true
+          },
+          TEAM
+        ]
+      },
+      sub('find', "Your team's M+ groups coming up, with a button to ask to join")
     ]
   },
   {

@@ -13,7 +13,8 @@
 // The recruiting card's and trial message's buttons (#1542) are recruit.ts's.
 //
 // Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985),
-// /raider received (#1744), /raider sim (#1891), /boe found (#1745), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
+// /raider received (#1744), /raider sim (#1891), /boe found (#1745),
+// /mplus start and /mplus find (#1889), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
 // and its "Set your status" dropdown and note pop-up (#983) land here too:
 // Discord sends a press to the application that posted the message, and
 // discord-bot-webhook posts the sheet as this bot.
@@ -71,7 +72,7 @@ import {
   type SimTeam,
   topUpgrades
 } from './sim.ts';
-import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, readBoeReport } from './boe.ts';
+import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, plain, readBoeReport } from './boe.ts';
 import {
   type ReceivedItem,
   type ReceivedReport,
@@ -82,6 +83,37 @@ import {
   readReport,
   receivedMessage
 } from './received.ts';
+import { checkDm } from '../_shared/dm.ts';
+import { REMIND_DEFAULT, REMIND_MINUTES, roleOfSpec, usualPlaces } from '../_shared/mplus.ts';
+import {
+  ALREADY,
+  ASK_PREFIX,
+  BAD_DUNGEON,
+  BAD_WHEN,
+  DEFAULT_ZONE,
+  FULL,
+  GONE,
+  JOIN_PREFIX,
+  MPLUS_OFF,
+  type Group,
+  type MplusDb,
+  type NewGroup,
+  NOT_YOURS,
+  PICK_CHARACTER,
+  REMIND_PREFIX as MPLUS_REMIND_PREFIX,
+  STARTED,
+  UNSURE,
+  askMessage,
+  askedMessage,
+  findMessage,
+  isFull,
+  mayAsk,
+  readPlaces,
+  readWhen,
+  remindLine,
+  startedMessage,
+  whenChoices
+} from './mplus.ts';
 import { type RecruitDb, handleRecruit } from './recruit.ts';
 import {
   BAD_DAY,
@@ -201,6 +233,8 @@ export type Deps = {
   drawSvg?: (svg: string) => Promise<Uint8Array>;
   // The recruiting buttons (#1542): the recruit record's reads and the bot_* actions.
   recruits?: RecruitDb;
+  // M+ groups (#1889).
+  mplus?: MplusDb;
   waitUntil(work: Promise<unknown>): void;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
@@ -334,7 +368,7 @@ type Interaction = {
   // no read may come before its pop-up (#1985).
   message?: { id: string; embeds?: { fields?: { name: string; value: string }[] }[] };
 };
-type Opt = { name: string; type?: number; value?: string; focused?: boolean; options?: Opt[] };
+type Opt = { name: string; type?: number; value?: string | number; focused?: boolean; options?: Opt[] };
 
 // The command as typed, "raider me" or "officer post lineup", and the options
 // under its subcommand.
@@ -350,7 +384,12 @@ function leaf(i: Interaction): { path: string; options: Opt[] } {
     ? { path: `${i.data?.name} ${sub.name}`, options: sub.options ?? [] }
     : { path: i.data?.name ?? '', options: top };
 }
-const teamPicked = (options: Opt[]) => options.find((o) => o.name === 'team')?.value;
+// A box's value as text; a number box sends a number.
+const boxOf = (options: Opt[]) => (name: string) => {
+  const value = options.find((o) => o.name === name)?.value;
+  return value === undefined ? undefined : String(value);
+};
+const teamPicked = (options: Opt[]) => boxOf(options)('team');
 
 type Run = (deps: Deps, i: Interaction, serverId: string, options: Opt[]) => Promise<void>;
 
@@ -466,6 +505,14 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       why: value('why')
     });
   }
+  // The M+ replies' buttons and reminder menu (#1889).
+  const pressed = interaction.type === BUTTON ? MPLUS_PRESSES.find(([prefix]) => customId.startsWith(prefix)) : null;
+  if (pressed && deps.mplus) {
+    const [prefix, work] = pressed;
+    return thinking(deps, interaction, `${prefix} press`, () =>
+      work(deps, deps.mplus!, interaction, customId.slice(prefix.length).split(':'))
+    );
+  }
   if (deps.recruits) {
     // The recruiting card and trial message (#1542), and their pop-ups.
     const recruit = handleRecruit(
@@ -497,6 +544,17 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
         console.error(`discord-interactions: /${path} failed:`, err);
         await finish(deps, interaction, { content: BROKE }).catch(() => null);
       })
+  );
+  return json({ type: DEFERRED_MESSAGE, data: { flags: EPHEMERAL } });
+}
+
+// "Thinking", which only the caller sees, then the work.
+function thinking(deps: Deps, i: Interaction, what: string, work: () => Promise<unknown>): Response {
+  deps.waitUntil(
+    new Promise((r) => setTimeout(r, 0)).then(work).catch(async (err) => {
+      console.error(`discord-interactions: ${what} failed:`, err);
+      await finish(deps, i, { content: BROKE }).catch(() => null);
+    })
   );
   return json({ type: DEFERRED_MESSAGE, data: { flags: EPHEMERAL } });
 }
@@ -870,7 +928,7 @@ async function receivedChoices(deps: Deps, i: Interaction, options: Opt[]) {
 const received: Run = async (deps, i, serverId, options) => {
   const on = await raiderOn(deps, i, serverId, options);
   if (!on) return;
-  const report = readReport((name) => options.find((o) => o.name === name)?.value);
+  const report = readReport(boxOf(options));
   const saved = await deps.db.submitReceived(i.member!.user!.id, on.team.id, report);
   await finish(deps, i, {
     // === false: the functions compile without strict, where only a comparison narrows.
@@ -899,7 +957,7 @@ const sim: Run = async (deps, i, serverId, options) => {
   if (!settings) return void (await tell(NO_SIMS_HERE(team.name)));
 
   // People wrap a link in <> to stop Discord's preview.
-  const link = parseSimLink((options.find((o) => o.name === 'link')?.value ?? '').replace(/^\s*<|>\s*$/g, ''));
+  const link = parseSimLink((boxOf(options)('link') ?? '').replace(/^\s*<|>\s*$/g, ''));
   if ('error' in link) return void (await tell(link.error));
   const report = await readSimReport(link, (url) =>
     deps.fetch(url, { signal: AbortSignal.timeout(REPORT_TIMEOUT_MS) })
@@ -963,7 +1021,7 @@ async function boeChoices(deps: Deps, i: Interaction, options: Opt[]) {
 const boeFound: Run = async (deps, i, serverId, options) => {
   const on = await raiderOn(deps, i, serverId, options);
   if (!on) return;
-  const report = readBoeReport((name) => options.find((o) => o.name === name)?.value);
+  const report = readBoeReport(boxOf(options));
   // An error that isn't a refusal can come after the save, so it can't say
   // "try again" either.
   const saved = await deps.db.submitBoe(i.member!.user!.id, on.team.id, report).catch((err): BoeResult => {
@@ -982,6 +1040,188 @@ const boeFound: Run = async (deps, i, serverId, options) => {
     if (r.status === 'rejected') console.error('discord-interactions: /boe found, after saving:', r.reason);
   }
 };
+
+// The when, dungeon and character boxes of /mplus start (#1889).
+async function mplusChoices(deps: Deps, i: Interaction, options: Opt[]) {
+  const box = options.find((o) => o.focused);
+  const caller = i.member?.user?.id;
+  if (!box || !caller || !i.guild_id || !deps.mplus) return [];
+  const typed = String(box.value ?? '');
+  if (box.name === 'dungeon') {
+    const names = (await deps.mplus.dungeons()).map((d) => d.name);
+    return nameChoices(['Any', ...names], typed);
+  }
+  const team = await raiderTeam(deps, caller, i.guild_id, options);
+  if (box.name === 'when') {
+    // Before a team is picked the times still list, in the usual zone, which each one names.
+    const zone = typeof team === 'string' ? null : (await deps.mplus.team(team.id))?.zone;
+    return whenChoices(typed, (deps.now ?? (() => new Date()))(), zone ?? DEFAULT_ZONE);
+  }
+  if (box.name !== 'character') return [];
+  if (typeof team === 'string') return team === PICK_TEAM ? TEAM_FIRST : [];
+  const own = (await deps.db.member(caller, team.id))?.players.filter((p) => !p.archived) ?? [];
+  return nameChoices(
+    own.map((p) => p.nameRealm),
+    typed
+  );
+}
+
+// The team, the caller's characters on it and its M+ page; null once a refusal is sent.
+async function mplusOn(deps: Deps, i: Interaction, serverId: string, options: Opt[]) {
+  const on = await raiderOn(deps, i, serverId, options);
+  if (!on || !deps.mplus) return null;
+  const own = on.member.players.filter((p) => !p.archived);
+  const setup = await deps.mplus.team(on.team.id);
+  if (!own.length || !setup) {
+    await finish(deps, i, { content: setup ? NO_CHARACTER : MPLUS_OFF(on.team.name) });
+    return null;
+  }
+  const site = deps.env.get('SITE_URL')?.replace(/\/$/, '');
+  return { team: on.team, own, zone: setup.zone, link: site ? site + setup.path : null, db: deps.mplus };
+}
+
+// Whether the bot can message the caller, or null when it can't tell. Asked
+// after a save, so a failure here must not read as the save failing.
+const canMessage = (deps: Deps, db: MplusDb, caller: string) =>
+  checkDm(db, (method, path, body) => discord(deps, method, path, body), caller).catch((err) => {
+    console.error('discord-interactions: direct message check:', err);
+    return null;
+  });
+
+// A save that broke rather than being refused may have gone through.
+const unsure = (what: string) => (err: unknown) => {
+  console.error(`discord-interactions: ${what}, saving:`, err);
+  return { ok: false as const, message: UNSURE };
+};
+
+const mplusStart: Run = async (deps, i, serverId, options) => {
+  const on = await mplusOn(deps, i, serverId, options);
+  if (!on) return;
+  const box = boxOf(options);
+  const tell = (content: string) => finish(deps, i, { content });
+
+  // As picked from the list first: Ana and Ána can both be theirs. Typed without
+  // the accents, it has to fit only one.
+  const named = box('character')?.trim() ?? '';
+  const alike = on.own.filter((p) => plain(p.nameRealm) === plain(named));
+  const player = named
+    ? (on.own.find((p) => p.nameRealm === named) ?? (alike.length === 1 ? alike[0] : null))
+    : on.own.length === 1
+      ? on.own[0]
+      : null;
+  if (!player) return void (await tell(named && !alike.length ? NOT_YOURS : PICK_CHARACTER));
+
+  const when = box('when') ?? '';
+  const startsAt = readWhen(when, (deps.now ?? (() => new Date()))(), on.zone);
+  if (!startsAt) return void (await tell(BAD_WHEN(when)));
+
+  const wanted = box('dungeon')?.trim().toLowerCase() ?? 'any';
+  const dungeon = wanted === 'any' ? null : (await on.db.dungeons()).find((d) => d.name.toLowerCase() === wanted);
+  if (dungeon === undefined) return void (await tell(BAD_DUNGEON));
+
+  const role =
+    (box('role') as NewGroup['role'] | undefined) ?? roleOfSpec((await on.db.roles([player.id])).get(player.id));
+  const upTo = box('up-to') === undefined ? null : Number(box('up-to'));
+  const group: NewGroup = {
+    playerId: player.id,
+    role,
+    startsAt: startsAt.toISOString(),
+    dungeonId: dungeon?.id ?? null,
+    keyMin: Number(box('key')),
+    keyMax: upTo === Number(box('key')) ? null : upTo,
+    places: readPlaces(box('need')) ?? usualPlaces(role),
+    armor: box('armor') ?? null,
+    note: box('note')?.trim() || null,
+    remind: REMIND_DEFAULT
+  };
+  const caller = i.member!.user!.id;
+  const saved = await on.db.start(caller, group).catch(unsure('/mplus start'));
+  if (saved.ok === false) return void (await tell(saved.message));
+  await finish(
+    deps,
+    i,
+    startedMessage({
+      teamName: on.team.name,
+      groupId: saved.value,
+      group,
+      dungeon: dungeon?.name ?? null,
+      canDm: await canMessage(deps, on.db, caller),
+      link: on.link
+    })
+  );
+};
+
+const mplusFind: Run = async (deps, i, serverId, options) => {
+  const on = await mplusOn(deps, i, serverId, options);
+  if (!on) return;
+  await finish(deps, i, findMessage(on.team.name, await on.db.groups(on.team.id), on.own, on.zone, on.link));
+};
+
+type Press = (deps: Deps, db: MplusDb, i: Interaction, args: string[]) => Promise<unknown>;
+
+// The group a button names and the caller's characters on its team, read
+// again: the button may be hours old. Null once a refusal is sent.
+async function groupFor(
+  deps: Deps,
+  db: MplusDb,
+  i: Interaction,
+  groupId: number
+): Promise<{ caller: string; group: Group; own: Member['players'] } | null> {
+  const refuse = async (content: string) => {
+    await finish(deps, i, { content });
+    return null;
+  };
+  const caller = i.member?.user?.id;
+  if (!caller) return refuse(NOT_IN_SERVER);
+  const group = await db.group(groupId);
+  if (!group) return refuse(GONE);
+  const own = (await deps.db.member(caller, group.teamId))?.players.filter((p) => !p.archived) ?? [];
+  if (!own.length) return refuse(NO_CHARACTER);
+  return { caller, group, own };
+}
+
+// Ask to join: which character, and as what.
+const mplusAsk: Press = async (deps, db, i, [groupId]) => {
+  const on = await groupFor(deps, db, i, Number(groupId));
+  if (!on) return;
+  const free = mayAsk(on.group, on.own);
+  const now = (deps.now ?? (() => new Date()))();
+  const no = new Date(on.group.startsAt) <= now ? STARTED : isFull(on.group) ? FULL : !free.length ? ALREADY : null;
+  if (no) return finish(deps, i, { content: no });
+  const roles = await db.roles(free.map((p) => p.id));
+  const bring = free.map((p) => ({ id: p.id, name: firstName(p.nameRealm), role: roles.get(p.id) ?? null }));
+  return finish(deps, i, askMessage(on.group, bring));
+};
+
+// The character and role picked: the same request the page sends.
+const mplusJoin: Press = async (deps, db, i, [groupId, playerId, role]) => {
+  const on = await groupFor(deps, db, i, Number(groupId));
+  if (!on) return;
+  const player = on.own.find((p) => p.id === Number(playerId));
+  if (!player) return finish(deps, i, { content: NOT_YOURS });
+  const saved = await db.ask(on.caller, on.group.id, player.id, role, REMIND_DEFAULT).catch(unsure('/mplus find'));
+  if (saved.ok === false) return finish(deps, i, { content: saved.message });
+  const canDm = await canMessage(deps, db, on.caller);
+  return finish(deps, i, askedMessage(on.group, player.id, firstName(player.nameRealm), role, REMIND_DEFAULT, canDm));
+};
+
+const mplusRemind: Press = async (deps, db, i, [groupId, playerId]) => {
+  const caller = i.member?.user?.id;
+  const picked = Number(i.data?.values?.[0]);
+  const minutes = REMIND_MINUTES.includes(picked) ? picked : null;
+  if (!caller) return finish(deps, i, { content: NOT_IN_SERVER });
+  const saved = await db.setReminder(caller, Number(groupId), Number(playerId), minutes);
+  if (saved.ok === false) return finish(deps, i, { content: saved.message });
+  return finish(deps, i, {
+    content: `Saved. ${remindLine(minutes, minutes === null ? null : await canMessage(deps, db, caller))}`
+  });
+};
+
+const MPLUS_PRESSES: [string, Press][] = [
+  [ASK_PREFIX, mplusAsk],
+  [JOIN_PREFIX, mplusJoin],
+  [MPLUS_REMIND_PREFIX, mplusRemind]
+];
 
 const invite: Run = async (deps, i, serverId, options) => {
   const team = await teamFor(deps, i, serverId, options);
@@ -1026,6 +1266,8 @@ const HELP_COMMANDS: {
     may: (_p, on) => Promise.resolve(on)
   },
   { line: '`/boe found` -- report a BoE you found', may: (_p, on) => Promise.resolve(on) },
+  { line: '`/mplus start` -- start an M+ group', may: (_p, on) => Promise.resolve(on) },
+  { line: '`/mplus find` -- find an M+ group and ask to join', may: (_p, on) => Promise.resolve(on) },
   {
     line: '`/officer nudge-missing` -- DM raiders whose loot setup is missing something',
     may: async (perm) => (await Promise.all(NUDGE_PERMISSIONS.map(perm))).every(Boolean)
@@ -1043,7 +1285,8 @@ const POST_LABELS: Record<string, string> = {
   mplus_requests: 'M+ requests',
   rsvp_changes: 'RSVP changes',
   weekly_lineup: 'Weekly lineup',
-  sims_reminder: 'Sims reminder'
+  sims_reminder: 'Sims reminder',
+  mplus_groups: 'M+ groups'
 };
 
 const help: Run = async (deps, i, serverId) => {
@@ -1235,7 +1478,7 @@ const postLineup: Run = async (deps, i, serverId, options) => {
     return;
   }
   const now = (deps.now ?? (() => new Date()))();
-  const given = options.find((o) => o.name === 'date')?.value;
+  const given = boxOf(options)('date');
   let raidDate: string | null = null;
   if (given !== undefined) {
     const ms = /^\d{4}-\d{2}-\d{2}$/.test(given) ? Date.parse(given + 'T00:00:00Z') : NaN;
@@ -1288,7 +1531,7 @@ const postLineup: Run = async (deps, i, serverId, options) => {
 const BOXES: Record<
   string,
   (deps: Deps, i: Interaction, options: Opt[]) => Promise<{ name: string; value: string }[]>
-> = { 'raider received': receivedChoices, 'boe found': boeChoices };
+> = { 'raider received': receivedChoices, 'boe found': boeChoices, 'mplus start': mplusChoices };
 
 // Each command as Discord sends it: the group, then the subcommand.
 const RUNS: Record<string, Run> = {
@@ -1299,6 +1542,8 @@ const RUNS: Record<string, Run> = {
   'raider received': received,
   'raider sim': sim,
   'boe found': boeFound,
+  'mplus start': mplusStart,
+  'mplus find': mplusFind,
   'officer nudge-missing': nudge,
   'officer missing-signups': missingSignups,
   'officer invite': invite,

@@ -38,6 +38,12 @@ begin
     );
   end if;
 
+  -- Its post, if the bot has not made it yet (quiet hours can hold one).
+  update discord_post_queue
+  set status = 'skipped', last_error = 'The group was deleted'
+  where team_id = v_team_id and action = 'mplusGroup' and status = 'queued'
+    and (payload->>'groupId')::integer = p_group_id;
+
   delete from mplus_groups where id = p_group_id;
 end;
 $function$;

@@ -8,6 +8,8 @@ import { sheetDb } from '../_shared/signup-sheet-db.ts';
 import { drawPicture, drawSvg } from '../_shared/sheet-picture-draw.ts';
 import { lineupDb } from '../_shared/lineup-db.ts';
 import type { Deps, InteractionsDb } from './handler.ts';
+import { dmChecks } from '../_shared/dm-db.ts';
+import { DEFAULT_ZONE, type Group, type MplusDb, type Saved } from './mplus.ts';
 import type { WishlistSetupStatusRow } from './nudge.ts';
 import type { RecruitAction, RecruitDb } from './recruit.ts';
 
@@ -507,6 +509,133 @@ function recruitDb(): RecruitDb {
   };
 }
 
+// M+ groups (#1889).
+const GROUP_COLUMNS =
+  'id, team_id, leader_player_id, starts_at, key_min, key_max, need_tank, need_healer, need_dps, armor_type, note,' +
+  ' mplus_dungeons(name), mplus_group_members(player_id, role, status, created_at, players(name_realm, nickname, classes_specs(class)))';
+
+const groupOf = (r: any): Group => ({
+  id: r.id,
+  teamId: r.team_id,
+  leader_player_id: r.leader_player_id,
+  startsAt: r.starts_at,
+  dungeon: r.mplus_dungeons?.name ?? null,
+  key_min: r.key_min,
+  key_max: r.key_max,
+  need_tank: r.need_tank,
+  need_healer: r.need_healer,
+  need_dps: r.need_dps,
+  armor: r.armor_type,
+  note: r.note,
+  members: ((r.mplus_group_members as any[] | null) ?? [])
+    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
+    .map((m) => ({
+      player_id: m.player_id,
+      role: m.role,
+      status: m.status,
+      name: m.players?.nickname?.trim() || String(m.players?.name_realm ?? 'Someone').split('-')[0],
+      className: m.players?.classes_specs?.class ?? null
+    }))
+});
+
+function mplusDb(): MplusDb {
+  const db = serviceClient;
+  // P0001 is a raise exception: a refusal worded for people.
+  const saved = <T>(data: T, error: { code?: string; message: string } | null): Saved<T> => {
+    if (error?.code === 'P0001') return { ok: false, message: error.message };
+    if (error) throw new Error(error.message);
+    return { ok: true, value: data };
+  };
+  return {
+    ...dmChecks(db),
+    async team(teamId) {
+      const [team, settings, nights] = await Promise.all([
+        db().from('teams').select('slug, guilds(url_key)').eq('id', teamId).single(),
+        db().from('team_settings').select('mplus:config->features->mplus').eq('team_id', teamId).maybeSingle(),
+        db().from('raid_schedule').select('timezone').eq('team_id', teamId).eq('active', true).order('id').limit(1)
+      ]);
+      const error = team.error ?? settings.error ?? nights.error;
+      if (error) throw new Error(error.message);
+      if ((settings.data as { mplus?: unknown } | null)?.mplus === false) return null;
+      const t = team.data as any;
+      return {
+        zone: (nights.data as { timezone: string }[] | null)?.[0]?.timezone ?? DEFAULT_ZONE,
+        path: `/g/${t.guilds.url_key}/t/${t.slug}/calendar/mplus`
+      };
+    },
+    async dungeons() {
+      const season = await db().rpc('current_season');
+      if (season.error) throw new Error(season.error.message);
+      const { data, error } = await db()
+        .from('season_mplus_dungeons')
+        .select('dungeon_id, mplus_dungeons(name)')
+        .eq('season', season.data as string);
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? [])
+        .map((r) => ({ id: r.dungeon_id as number, name: (r.mplus_dungeons?.name as string) ?? '' }))
+        .filter((d) => d.name)
+        .sort((a, b) => a.name.localeCompare(b.name));
+    },
+    async roles(playerIds) {
+      const { data, error } = await db().from('players').select('id, classes_specs(role)').in('id', playerIds);
+      if (error) throw new Error(error.message);
+      return new Map(((data as any[] | null) ?? []).map((p) => [p.id as number, p.classes_specs?.role ?? null]));
+    },
+    async groups(teamId) {
+      const { data, error } = await db()
+        .from('mplus_groups')
+        .select(GROUP_COLUMNS)
+        .eq('team_id', teamId)
+        .gt('starts_at', new Date().toISOString())
+        .order('starts_at');
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? []).map(groupOf);
+    },
+    async group(groupId) {
+      const { data, error } = await db().from('mplus_groups').select(GROUP_COLUMNS).eq('id', groupId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return data ? groupOf(data) : null;
+    },
+    async start(discordId, g) {
+      const { data, error } = await db().rpc('discord_start_mplus_group', {
+        p_discord_id: discordId,
+        p_player_id: g.playerId,
+        p_role: g.role,
+        p_starts_at: g.startsAt,
+        p_dungeon_id: g.dungeonId,
+        p_key_min: g.keyMin,
+        p_key_max: g.keyMax,
+        p_need_tank: g.places.tank,
+        p_need_healer: g.places.healer,
+        p_need_dps: g.places.dps,
+        p_armor_type: g.armor,
+        p_note: g.note,
+        p_remind_minutes: g.remind
+      });
+      return saved(data as number, error);
+    },
+    async ask(discordId, groupId, playerId, role, remind) {
+      const { error } = await db().rpc('discord_request_mplus_join', {
+        p_discord_id: discordId,
+        p_group_id: groupId,
+        p_player_id: playerId,
+        p_role: role,
+        p_remind_minutes: remind
+      });
+      return saved(null, error);
+    },
+    async setReminder(discordId, groupId, playerId, minutes) {
+      const { error } = await db().rpc('discord_set_mplus_reminder', {
+        p_discord_id: discordId,
+        p_group_id: groupId,
+        p_player_id: playerId,
+        p_minutes: minutes
+      });
+      return saved(null, error);
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -516,6 +645,7 @@ export function productionDeps(): Deps {
     drawPicture: (picture) => drawPicture(picture),
     lineups: lineupDb(serviceClient),
     recruits: recruitDb(),
+    mplus: mplusDb(),
     drawSvg: (svg) => drawSvg(svg),
     waitUntil: (work) => EdgeRuntime.waitUntil(work)
   };

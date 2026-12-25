@@ -12,6 +12,9 @@ import {
   type SeasonWindow
 } from '../profile/profile';
 import type { NameRow } from './names';
+import { ARMOR_BY_CLASS } from '../../../supabase/functions/_shared/mplus.ts';
+
+export { ARMOR_BY_CLASS };
 
 export type Role = 'Tank' | 'Heal' | 'Melee' | 'Ranged';
 
@@ -332,22 +335,6 @@ export function toIncoming(rows: IncomingRow[]): RoleGroup[] {
 }
 
 // Tier sets are one per armor type, so officers plan around this split.
-export const ARMOR_BY_CLASS: Record<string, 'Cloth' | 'Leather' | 'Mail' | 'Plate'> = {
-  Mage: 'Cloth',
-  Priest: 'Cloth',
-  Warlock: 'Cloth',
-  'Demon Hunter': 'Leather',
-  Druid: 'Leather',
-  Monk: 'Leather',
-  Rogue: 'Leather',
-  Evoker: 'Mail',
-  Hunter: 'Mail',
-  Shaman: 'Mail',
-  'Death Knight': 'Plate',
-  Paladin: 'Plate',
-  Warrior: 'Plate'
-};
-
 export const ARMOR_ORDER = ['Cloth', 'Leather', 'Mail', 'Plate'] as const;
 
 export type RosterSummary = {

@@ -10,6 +10,21 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-25 -- M+ Groups in Discord (#1889)
+
+Shipped: 20261225125143_mplus_discord.sql
+
+A raider can get a direct message before their M+ run, a new group posts one line in the team's channel, and `/mplus start` and `/mplus find` make and join the same groups as the page.
+
+- **The reminder is two columns on `mplus_group_members`**, `remind_minutes` and `reminded_at`, since it belongs to one character in one group and goes when they leave. It is sent only while they are a member, so someone still waiting or turned down hears nothing.
+- **A reminder is marked sent before it goes out**, so two runs can't send it twice. The bot takes one at a time, so each is checked against who is in the group at that moment. When Discord doesn't answer, it is given back and tried again a minute later, until the run starts; giving back matches the time it was taken, so it can't undo a later reminder. When Discord refuses it, it isn't tried again. After three with no answer it stops and gives them back. If the bot itself stops while holding any, those are lost, three at most: losing a reminder was judged better than one sent every minute because the save after it keeps failing.
+- **`discord_dm_checks` remembers whether the bot's last message to an account got through.** Discord has no way to ask; the only test is to send one. So the first time someone turns a reminder on, the bot sends a short hello, and the page says so when it was refused. It is keyed by Discord id, not person, as a person can change accounts.
+- **The rules live in one place**, as for `/raider received` (#1744), `/boe found` (#1745) and `/raider sim` (#1891): starting a group and asking to join moved into functions that take the person as an argument. The site's functions pass the signed-in person, the bot's pass the person behind the Discord account.
+- **New groups are a sixth kind in `team_discord_posts`, `mplus_groups`**, sent through the post queue, so quiet hours apply. A post held past the group's start is dropped, and deleting a group drops its waiting post.
+- **A team with M+ turned off can't start a group or ask to join one**, from either place. The page was already hidden; the functions now refuse too. A leader with the page still open can still answer requests sent before.
+
+---
+
 ## 2026-12-24 -- The sims reminder in Discord (#1891)
 
 Shipped: 20261224225144_sims_reminder_post.sql

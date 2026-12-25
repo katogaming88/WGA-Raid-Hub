@@ -30,7 +30,7 @@ One row per kind of post the bot makes for a team (#1712, #921): its channel, an
 | ---- | ---- | ---------- |
 | team_discord_posts_check | CHECK | CHECK (((channel_id IS NOT NULL) OR (ping_role_id IS NULL))) |
 | team_discord_posts_check1 | CHECK | CHECK (((post_done_on IS NULL) OR (kind = 'sims_reminder'::text))) |
-| team_discord_posts_kind_check | CHECK | CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text, 'sims_reminder'::text]))) |
+| team_discord_posts_kind_check | CHECK | CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text, 'sims_reminder'::text, 'mplus_groups'::text]))) |
 | team_discord_posts_post_weekday_check | CHECK | CHECK (((post_weekday >= 0) AND (post_weekday <= 6))) |
 | team_discord_posts_post_weekdays_check | CHECK | CHECK ((((cardinality(post_weekdays) >= 1) AND (cardinality(post_weekdays) <= 7)) AND (post_weekdays <@ ARRAY[(0)::smallint, (1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint]) AND (array_position(post_weekdays, NULL::smallint) IS NULL))) |
 | team_discord_posts_rsvp_hours_check | CHECK | CHECK (((rsvp_hours >= 1) AND (rsvp_hours <= 168))) |
