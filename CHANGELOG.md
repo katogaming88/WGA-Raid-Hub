@@ -12,6 +12,24 @@ answers to.
 
 ---
 
+## [3.403.0] - 2026-12-25
+
+### Backend
+
+- The database keeps each raider's M+ reminder time, and whether the bot's last direct message to them got through. Starting a group and asking to join follow the same rules on the site and in Discord (#1889).
+- A team with M+ turned off can no longer have groups started or joined (#1889).
+
+### Functions
+
+- New Discord commands: `/mplus start` starts an M+ group and `/mplus find` lists your team's groups with a button to ask to join. They are the same groups as on the site (#1889).
+- The bot messages you before an M+ group you're in starts, at the time you picked, with the dungeon, the keys and who's in it (#1889).
+- A new M+ group posts one line in the channel your team picks, with a link to ask to join (#1889).
+
+### Project
+
+- New app: Remind me on Discord when you start or join an M+ group, 15 or 30 minutes, 1 hour or 2 hours before, changed or turned off from the group. It says so when the bot can't message you (#1889).
+- New app: Discord settings has a channel for new M+ groups (#1889).
+
 ## [3.402.0] - 2026-12-24
 
 ### Backend
