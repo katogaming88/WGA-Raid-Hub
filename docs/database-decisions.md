@@ -10,6 +10,14 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-25 -- A raider clearing their own RSVP posts too (#1922)
+
+Shipped: 20261225142325_rsvp_clear_posts.sql
+
+`set_own_rsvp()` (the site) and `discord_set_rsvp()` (the signup sheet) queue a post when a clear removed an answer, with the payload an officer's clear already had (#2056) minus `setBy`. Clearing with nothing set posts nothing. In a batched post the raider's last answer still wins, so an answer given and taken back between two posts shows as the clear.
+
+---
+
 ## 2026-12-25 -- M+ Groups in Discord (#1889)
 
 Shipped: 20261225125143_mplus_discord.sql
@@ -4837,7 +4845,7 @@ Shipped: `20261208132110_officer_rsvp_posts.sql`.
 
 **Officers' changes post too** (Kat, 2026-12-06: any update to why someone is absent should post). `officer_set_rsvp()` now queues an `rsvp` post on `rsvp_changes`, the same post a raider's own change queues, so it follows the team's channel, ping and timing. Its payload adds `setBy`: the officer's name on the guild (`guild_person_public_name()`), else their Discord name, else "An officer" (a site admin with neither). A raider's own payload is unchanged, so their posts look as before.
 
-**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed, `optional` (whether the night is optional) and `bench` (whether the raider is on the bench), so the post says where the Calendar now shows them: "back to Present", "back to no answer" on an optional night (as #1922 words a raider's own clear), or "back to Bench" for a bench raider on a normal night (fresh review on PR #2091). A clear with no answer set posts nothing. A raider clearing their own answer still posts nothing; that is #1922.
+**A clear posts what it took away.** Clearing someone's answer queues a post with `cleared: true`, the status it removed, `optional` (whether the night is optional) and `bench` (whether the raider is on the bench), so the post says where the Calendar now shows them: "back to Present", "back to no answer" on an optional night (as #1922 words a raider's own clear), or "back to Bench" for a bench raider on a normal night (fresh review on PR #2091). A clear with no answer set posts nothing. A raider clearing their own answer posts too since #1922.
 
 **Calendar RSVPs only.** An attendance mark (Excused, Absent after a raid) does not post; the issue's open question stands as written.
 

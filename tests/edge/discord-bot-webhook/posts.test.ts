@@ -289,3 +289,15 @@ Deno.test('a new M+ group is one line with when, the keys, who it needs and a li
   // A name can't carry a mention of its own.
   assertEquals(buildPost('mplusGroup', PAYLOADS.mplusGroup, null, AT).content?.includes('<@'), false);
 });
+
+Deno.test('a raider clearing their own answer says what they cleared and where it leaves them (#1922)', () => {
+  const base = { charName: 'Glizzygary-Dalaran', raidDate: '2026-11-26', status: 'Absent', note: null, cleared: true };
+  const post = buildPost('rsvp', { ...base, optional: false, bench: false }, null, AT);
+  assertEquals(post.embeds[0].description, 'Glizzygary-Dalaran cleared their Absent for 2026-11-26 (back to Present)');
+  assertEquals(post.embeds[0].fields?.[2], { name: 'Status', value: 'Cleared (was Absent)' });
+  const optional = buildPost('rsvp', { ...base, optional: true }, null, AT);
+  assertEquals(
+    optional.embeds[0].description,
+    'Glizzygary-Dalaran cleared their Absent for 2026-11-26 (back to no answer)'
+  );
+});

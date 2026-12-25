@@ -771,3 +771,21 @@ Deno.test('a new-group post held past its start, or for a deleted group, is skip
   assertEquals(soon.finished[0].status, 'posted');
   assertEquals(posted(soon.calls)[0].body.flags, 4);
 });
+
+Deno.test('an answer and the clear right after it post in the order they were made (#1922)', async () => {
+  const answer = queued('rsvp', { id: 1, createdAt: '2026-11-01T05:00:00.000Z' });
+  const clear = queued('rsvp', {
+    id: 2,
+    createdAt: '2026-11-01T05:00:20.000Z',
+    payload: { ...PAYLOADS.rsvp, cleared: true }
+  });
+  // The claim can hand them over either way round.
+  const { finished } = await drain([clear, answer]);
+  assertEquals(
+    finished.map((f) => [f.id, f.status]),
+    [
+      [1, 'posted'],
+      [2, 'posted']
+    ]
+  );
+});

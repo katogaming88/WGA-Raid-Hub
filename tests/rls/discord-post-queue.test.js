@@ -39,19 +39,35 @@ const queue = async (q, teamId) =>
 const ownCharacter = (q, team) => seedPlayer(q, { memberId: team.raider.memberId, nameRealm: 'Katorri-Stormrage' });
 
 describe('discord_post_queue', () => {
-  it('an RSVP change queues one notice from what set_own_rsvp() saved; clearing one queues nothing', async () => {
+  it('an RSVP change queues one notice from what set_own_rsvp() saved; clearing it queues another, once (#1922)', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await teamWithChannels(q);
       await ownCharacter(q, team);
       await asUser(team.raider.uid, "select public.set_own_rsvp($1, '2026-11-04', 'Late', '@everyone traffic')", [
         team.teamId
       ]);
-      await asUser(team.raider.uid, "select public.set_own_rsvp($1, '2026-11-04', null)", [team.teamId]);
+      const clear = () => asUser(team.raider.uid, "select public.set_own_rsvp($1, '2026-11-04', null)", [team.teamId]);
+      await clear();
+      await clear(); // nothing left to clear: no notice
       expect(await queue(q, team.teamId)).toEqual([
         {
           kind: 'rsvp_changes',
           action: 'rsvp',
           payload: { charName: 'Katorri-Stormrage', raidDate: '2026-11-04', status: 'Late', note: '@everyone traffic' },
+          status: 'queued'
+        },
+        {
+          kind: 'rsvp_changes',
+          action: 'rsvp',
+          payload: {
+            charName: 'Katorri-Stormrage',
+            raidDate: '2026-11-04',
+            status: 'Late',
+            note: null,
+            cleared: true,
+            optional: false,
+            bench: false
+          },
           status: 'queued'
         }
       ]);

@@ -117,6 +117,20 @@ Deno.test('a batched officer change names them, and a clear says so (#2056)', ()
   );
 });
 
+Deno.test("in a batch, a raider's own clear replaces the answer it took back (#1922)", () => {
+  const own = { charName: 'Glizzygary-Dalaran', raidDate: DATE, status: 'Absent' };
+  assertEquals(
+    buildRsvpDigest(
+      [
+        { ...own, note: 'Work' },
+        { ...own, note: null, cleared: true, optional: false }
+      ],
+      null
+    ).embeds[0].fields![0].value,
+    'Glizzygary-Dalaran: cleared Absent, back to Present'
+  );
+});
+
 Deno.test("the fullest claim of officer clears with long names stays inside Discord's limits", () => {
   const rows = Array.from({ length: 25 }, (_, i) => ({
     charName: 'k'.repeat(80) + i,
