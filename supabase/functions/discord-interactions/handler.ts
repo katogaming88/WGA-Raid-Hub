@@ -260,6 +260,9 @@ const EPHEMERAL = 1 << 6;
 export const NOT_IN_SERVER = 'This command works in a server channel only.';
 export const NO_TEAMS = "No team has set this Discord server on Settings › Discord, so there's nobody to check.";
 export const PICK_TEAM = 'This server has more than one team. Pick one in the team box.';
+// An officer command with no team picked, from someone who may use it on none (#2294).
+export const NO_TEAM_ALLOWED =
+  "You can't use this command for any of this server's teams. If you're an officer of one, make sure this Discord account is the one on your Raid Hub profile.";
 export const UNKNOWN_TEAM = "That team isn't one of this server's teams.";
 export const UNKNOWN_COMMAND = "This bot doesn't know that command yet.";
 // Who may nudge: the team's Manage loot and View loot permissions, both
@@ -778,12 +781,35 @@ function pickTeam(teams: Team[], picked: string | undefined): Team | string {
   return teams.find((t) => String(t.id) === picked) ?? UNKNOWN_TEAM;
 }
 
-// The team picked, or null once the refusal is sent.
-async function teamFor(deps: Deps, i: Interaction, serverId: string, options: Opt[]): Promise<Team | null> {
-  const team = pickTeam(await deps.db.teamsInServer(serverId), teamPicked(options));
-  if (typeof team !== 'string') return team;
-  await finish(deps, i, { content: team });
-  return null;
+// Whether the caller holds every one of these permissions on the team.
+const holds = async (deps: Deps, caller: string, teamId: number, permissions: string[]) =>
+  (await Promise.all(permissions.map((p) => deps.db.hasTeamPermission(caller, teamId, p)))).every(Boolean);
+
+// The team an officer command is for: the one picked, or the only one of this
+// server's teams where the caller may use it (#2294). Null once the refusal is
+// sent, so what comes back is always a team they may use it on.
+async function officerTeam(
+  deps: Deps,
+  i: Interaction,
+  serverId: string,
+  options: Opt[],
+  permissions: string[],
+  notAllowed: (team: string) => string
+): Promise<Team | null> {
+  const refuse = async (content: string) => {
+    await finish(deps, i, { content });
+    return null;
+  };
+  const caller = i.member?.user?.id;
+  const teams = await deps.db.teamsInServer(serverId);
+  const team = pickTeam(teams, teamPicked(options));
+  if (typeof team !== 'string') {
+    return caller && (await holds(deps, caller, team.id, permissions)) ? team : refuse(notAllowed(team.name));
+  }
+  if (team !== PICK_TEAM) return refuse(team);
+  const may = caller ? await Promise.all(teams.map((t) => holds(deps, caller, t.id, permissions))) : [];
+  const own = teams.filter((_, n) => may[n]);
+  return own.length === 1 ? own[0] : refuse(own.length ? PICK_TEAM : NO_TEAM_ALLOWED);
 }
 
 // The team a raider's own command is for: the one picked, or the only one of
@@ -1224,13 +1250,8 @@ const MPLUS_PRESSES: [string, Press][] = [
 ];
 
 const invite: Run = async (deps, i, serverId, options) => {
-  const team = await teamFor(deps, i, serverId, options);
+  const team = await officerTeam(deps, i, serverId, options, [INVITE_PERMISSION], INVITE_NOT_ALLOWED);
   if (!team) return;
-  const caller = i.member?.user?.id;
-  if (!caller || !(await deps.db.hasTeamPermission(caller, team.id, INVITE_PERMISSION))) {
-    await finish(deps, i, { content: INVITE_NOT_ALLOWED(team.name) });
-    return;
-  }
   const code = await deps.db.inviteCode(team.id);
   const site = deps.env.get('SITE_URL')?.replace(/\/$/, '');
   if (!code || !site) {
@@ -1330,19 +1351,8 @@ const nudge: Run = async (deps, interaction, serverId, options) => {
   const skipped: string[] = [];
   const failed: string[] = [];
   try {
-    const team = pickTeam(await deps.db.teamsInServer(serverId), teamPicked(options));
-    if (typeof team === 'string') {
-      await finish(deps, interaction, { content: team });
-      return;
-    }
-    const caller = interaction.member?.user?.id;
-    const allowed =
-      !!caller &&
-      (await Promise.all(NUDGE_PERMISSIONS.map((p) => deps.db.hasTeamPermission(caller, team.id, p)))).every(Boolean);
-    if (!allowed) {
-      await finish(deps, interaction, { content: NOT_ALLOWED(team.name) });
-      return;
-    }
+    const team = await officerTeam(deps, interaction, serverId, options, NUDGE_PERMISSIONS, NOT_ALLOWED);
+    if (!team) return;
     const candidates = nudgeCandidatesFromRows(await deps.db.setupStatus(team.id));
     const since = new Date((deps.now ?? (() => new Date()))().getTime() - COOLDOWN_MS);
     const recent = await deps.db.nudgedSince(
@@ -1391,8 +1401,8 @@ async function mayManageSignups(deps: Deps, i: Interaction, team: Team): Promise
 }
 
 const missingSignups: Run = async (deps, i, serverId, options) => {
-  const team = await teamFor(deps, i, serverId, options);
-  if (!team || !(await mayManageSignups(deps, i, team))) return;
+  const team = await officerTeam(deps, i, serverId, options, [MISSING_PERMISSION], MISSING_NOT_ALLOWED);
+  if (!team) return;
   const open = await deps.db.missingSignups(team.id);
   if (!open) {
     await finish(deps, i, { content: NOT_OPEN(team.name) });
@@ -1470,13 +1480,8 @@ async function remind(deps: Deps, i: Interaction, teamId: number): Promise<void>
 }
 
 const postLineup: Run = async (deps, i, serverId, options) => {
-  const team = await teamFor(deps, i, serverId, options);
+  const team = await officerTeam(deps, i, serverId, options, [LINEUP_PERMISSION], LINEUP_NOT_ALLOWED);
   if (!team) return;
-  const caller = i.member?.user?.id;
-  if (!caller || !(await deps.db.hasTeamPermission(caller, team.id, LINEUP_PERMISSION))) {
-    await finish(deps, i, { content: LINEUP_NOT_ALLOWED(team.name) });
-    return;
-  }
   const now = (deps.now ?? (() => new Date()))();
   const given = boxOf(options)('date');
   let raidDate: string | null = null;
