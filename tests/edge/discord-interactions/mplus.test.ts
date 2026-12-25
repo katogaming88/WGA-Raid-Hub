@@ -348,6 +348,9 @@ Deno.test('/mplus find shows a group with room ahead of full ones, in start orde
   const many = [...Array.from({ length: 8 }, (_, n) => ({ ...full, id: n + 100 })), GROUP];
   const message = findMessage('Phoenix', many, [{ id: 1 }], NY, null) as any;
   assertEquals(message.components[0].components[0].custom_id, 'mplus-ask:7');
+  // Even when they are in all of the full ones.
+  const theirs = findMessage('Phoenix', many, [{ id: 50 }, { id: 1 }], NY, null) as any;
+  assertStringIncludes(theirs.embeds[0].description, 'Vault run');
   assertStringIncludes(message.embeds[0].description, 'And 1 more');
   assert(message.embeds[0].description.indexOf('Full') < message.embeds[0].description.indexOf('Vault run'));
 });

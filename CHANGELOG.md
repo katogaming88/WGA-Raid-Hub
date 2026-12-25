@@ -17,7 +17,7 @@ answers to.
 ### Backend
 
 - The database keeps each raider's M+ reminder time, and whether the bot's last direct message to them got through. Starting a group and asking to join follow the same rules on the site and in Discord (#1889).
-- A team with M+ turned off can no longer have groups started or joined (#1889).
+- On a team with M+ turned off, nobody can start a group or ask to join one any more (#1889).
 
 ### Functions
 

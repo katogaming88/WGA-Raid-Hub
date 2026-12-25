@@ -29,6 +29,9 @@ export type MplusReminder = {
 
 // How many one run sends; the rest go a minute later.
 const PER_RUN = 25;
+// Discord is down after this many: stop and give them back before the run can
+// time out holding them.
+const MAX_UNANSWERED = 3;
 
 export interface MplusReminderDb extends DmChecks {
   // The next one due, or null.
@@ -65,7 +68,7 @@ export async function sweepMplusReminders(ctx: {
   // Given back once the run is over, or the next claim would take them again.
   const unanswered: MplusReminder[] = [];
   // One at a time, so each is checked against who is in the group right now.
-  for (let n = 0; n < PER_RUN; n++) {
+  for (let n = 0; n < PER_RUN && unanswered.length < MAX_UNANSWERED; n++) {
     let r: MplusReminder | null;
     try {
       r = await ctx.db.claim();

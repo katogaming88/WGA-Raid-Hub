@@ -728,6 +728,13 @@ Deno.test(
     // Given back after the last claim, so the same run can't take them again.
     assertEquals(down.log.slice(-3), ['claim', 'giveBack ' + DM_USER, 'giveBack 5']);
     assertEquals(down.body.mplusReminders, { sent: 0, failed: 2 });
+    // Discord down: stops at three, the rest are never taken.
+    const out = await drain([], {
+      state: { reminders: Array.from({ length: 5 }, () => REMINDER) },
+      routes: { 'POST /users/@me/channels': status(503) }
+    });
+    assertEquals(out.log.filter((l) => l === 'claim').length, 3);
+    assertEquals(out.log.filter((l) => l.startsWith('giveBack')).length, 3);
   }
 );
 

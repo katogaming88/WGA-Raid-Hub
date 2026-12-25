@@ -308,9 +308,10 @@ export function findMessage(
     };
   }
   const mine = new Set(own.map((p) => p.id));
-  // Full groups only when there is room left; those shown stay in start order.
-  const useful = (g: Group) => !isFull(g) || g.members.some((m) => mine.has(m.player_id));
-  const first = new Set([...groups.filter(useful), ...groups.filter((g) => !useful(g))].slice(0, SHOWN));
+  // Groups with room come first, then full ones this raider is in, then the
+  // rest; those shown stay in start order.
+  const rank = (g: Group) => (!isFull(g) ? 0 : g.members.some((m) => mine.has(m.player_id)) ? 1 : 2);
+  const first = new Set([...groups].sort((a, b) => rank(a) - rank(b)).slice(0, SHOWN));
   const shown = groups.filter((g) => first.has(g));
   const lines = shown.map((g) => {
     const wanted = neededLabel(placesOpen(g, g.members));

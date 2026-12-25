@@ -488,7 +488,7 @@ as $$
            select coalesce(nullif(btrim(p.nickname), ''), split_part(p.name_realm, '-', 1)) || ' (' || o.role || ')'
            from mplus_group_members o
            join players p on p.id = o.player_id
-           where o.group_id = g.id and o.status = 'member'
+           where o.group_id = g.id and o.status = 'member' and p.archived_at is null
            order by o.player_id <> g.leader_player_id, o.created_at, o.player_id
          ),
          t.reminded_at
