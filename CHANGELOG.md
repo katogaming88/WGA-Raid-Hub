@@ -21,6 +21,7 @@ answers to.
 ### Functions
 
 - The RSVP changes post says what a raider cleared and where it leaves them, for example "cleared their Absent for 2026-11-26 (back to Present)" (#1922).
+- Posts made within the same minute go out in the order they happened (#1922).
 
 ## [3.403.0] - 2026-12-25
 

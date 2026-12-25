@@ -272,7 +272,11 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   if (action === 'drain') {
-    const rows = await deps.db.claimPosts();
+    // The claim names no order. Oldest first, so a raider's last answer, or a
+    // clear made right after it, is the last thing the channel says (#1922).
+    const rows = (await deps.db.claimPosts()).sort(
+      (a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id
+    );
     const settings = new Map<string, PostSetting | null>();
     const batches = new Map<number, QueuedPost[]>();
     const singles: QueuedPost[] = [];
@@ -331,8 +335,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     // night was made after any change waiting for the batch, so the newest answer
     // posts last. A batch that failed and tries again can still post after it.
     for (const [teamId, batch] of batches) {
-      // The claim names no order, and a raider's last answer is the one shown.
-      batch.sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id);
       let finish: Finish;
       try {
         const setting = await settingOf(teamId, 'rsvp_changes');
