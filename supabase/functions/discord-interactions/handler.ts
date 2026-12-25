@@ -1042,7 +1042,8 @@ const POST_LABELS: Record<string, string> = {
   officer_requests: 'Officer requests',
   mplus_requests: 'M+ requests',
   rsvp_changes: 'RSVP changes',
-  weekly_lineup: 'Weekly lineup'
+  weekly_lineup: 'Weekly lineup',
+  sims_reminder: 'Sims reminder'
 };
 
 const help: Run = async (deps, i, serverId) => {
