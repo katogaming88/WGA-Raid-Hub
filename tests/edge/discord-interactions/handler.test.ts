@@ -14,6 +14,7 @@ import {
   type Deps,
   type InteractionsDb,
   NO_TEAMS,
+  NO_TEAM_ALLOWED,
   NOT_IN_SERVER,
   PICK_TEAM,
   BROKE,
@@ -23,8 +24,10 @@ import {
   NO_PROFILE,
   NOT_ON_TEAM,
   INVITE_NOT_ALLOWED,
+  INVITE_PERMISSION,
   LINEUP_BAD_DATE,
   LINEUP_NOT_ALLOWED,
+  LINEUP_NO_NIGHT,
   LINEUP_POSTED,
   INVITE_POSTED,
   MISSING_NOT_ALLOWED,
@@ -128,6 +131,8 @@ type State = {
   statusFails?: boolean;
   // The team permissions the caller holds; both nudge ones unless set.
   held?: string[];
+  // The teams they are held on, when not every one of the server's (#2294).
+  heldOn?: number[];
   // The caller's profile; on Phoenix with one character unless set.
   member?: Member | null;
   signup?: Signup;
@@ -198,6 +203,7 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
     },
     hasTeamPermission(discordId, teamId, permission) {
       log.push(`db:hasTeamPermission:${discordId}:${teamId}:${permission}`);
+      if (state.heldOn && !state.heldOn.includes(teamId)) return Promise.resolve(false);
       return Promise.resolve((state.held ?? ['manage_loot', 'view_loot']).includes(permission));
     },
     recordNudge(discordId, categories) {
@@ -431,7 +437,6 @@ Deno.test('/nudge-missing in a DM is refused at once and reads nothing', async (
 // Discord's 3 seconds: the refusal edits that answer.
 const refusals: [string, Team[], unknown[] | undefined, string][] = [
   ['in a server no team has set', [], undefined, NO_TEAMS],
-  ['with no team picked in a server with two', [PHOENIX, HELLFIRE], undefined, PICK_TEAM],
   ["with another server's team", [PHOENIX], [{ name: 'team', value: '9' }], UNKNOWN_TEAM]
 ];
 
@@ -769,7 +774,7 @@ for (const [name, group, subName] of NEW_COMMANDS) {
   });
 
   Deno.test(`${name} with no team picked in a server with two is refused`, async () => {
-    const { body } = await answer(sub(group, subName), { teams: [PHOENIX, HELLFIRE] });
+    const { body } = await answer(sub(group, subName), { teams: [PHOENIX, HELLFIRE], held: [INVITE_PERMISSION] });
     assertEquals(body.content, PICK_TEAM);
   });
 
@@ -1843,3 +1848,44 @@ Deno.test('/raider me lists each sim and whether it still counts, and nothing on
   assertEquals(broke.body.embeds[0].fields.length, 4);
   assertEquals(broke.body.embeds[0].fields[1].value, "Couldn't read your sims just now.");
 });
+
+// -- Officer commands and the team left out (#2294) -----------------------------------------
+
+const OFFICER_COMMANDS: [string, string[], (team: string) => string, string][] = [
+  ['nudge-missing', ['manage_loot', 'view_loot'], NOT_ALLOWED, 'db:setupStatus:'],
+  ['missing-signups', ['manage_signups'], MISSING_NOT_ALLOWED, 'db:missingSignups:'],
+  ['invite', ['edit_roster'], INVITE_NOT_ALLOWED, 'db:inviteCode:'],
+  ['post lineup', ['edit_schedule'], LINEUP_NOT_ALLOWED, '']
+];
+const officerCommand = (name: string, options: unknown[] = []) =>
+  name === 'post lineup'
+    ? command('officer', {}, [{ type: 2, name: 'post', options: [{ type: 1, name: 'lineup', options }] }])
+    : sub('officer', name, {}, options);
+
+for (const [name, held, notAllowed, read] of OFFICER_COMMANDS) {
+  const teams = [PHOENIX, HELLFIRE];
+
+  Deno.test(`/officer ${name} with no team picked uses the only one the caller may use it on`, async () => {
+    const { body, log } = await answer(officerCommand(name), { teams, held, heldOn: [2], rows: [] });
+    if (read) assert(log.includes(read + 2) && !log.includes(read + 1), log.join('\n'));
+    else assertEquals(body.content, LINEUP_NO_NIGHT('Hellfire Rollers'));
+  });
+
+  Deno.test(`/officer ${name} with no team picked asks someone who may use it on two`, async () => {
+    const { body, log } = await answer(officerCommand(name), { teams, held });
+    assertEquals(body.content, PICK_TEAM);
+    if (read) assert(!log.some((l) => l.startsWith(read)));
+  });
+
+  Deno.test(`/officer ${name} with no team picked refuses someone who may use it on none`, async () => {
+    // Holding all but the last permission is not enough either.
+    const { body, log } = await answer(officerCommand(name), { teams, held: held.slice(0, -1) });
+    assertEquals(body.content, NO_TEAM_ALLOWED);
+    if (read) assert(!log.some((l) => l.startsWith(read)));
+  });
+
+  Deno.test(`/officer ${name}: a team picked is the one checked, even when another would do`, async () => {
+    const { body } = await answer(officerCommand(name, [{ name: 'team', value: '1' }]), { teams, held, heldOn: [2] });
+    assertEquals(body.content, notAllowed('Phoenix'));
+  });
+}

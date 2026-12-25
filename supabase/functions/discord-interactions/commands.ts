@@ -20,12 +20,12 @@ const GUILD_ONLY = [0];
 const SUB_COMMAND = 1;
 const SUB_COMMAND_GROUP = 2;
 
-// Optional: a server with one team needs no answer. The choices are the
+// Optional: someone with one team in the server needs no answer (#1744, #2294). The choices are the
 // teams whose Discord server is this one, read as it is typed.
 const TEAM = {
   type: 3,
   name: 'team',
-  description: 'Which team, when this server has more than one',
+  description: 'Which team, when you have more than one in this server',
   required: false,
   autocomplete: true
 };
