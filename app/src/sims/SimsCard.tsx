@@ -8,16 +8,15 @@ import {
   bestPerItem,
   DIFFICULTY_LABELS,
   showGain,
-  isCharacter,
-  matchSpec,
+  checkReport,
   parseSimLink,
+  readReport,
   simAgeDays,
   simOrder,
   slotLabel,
   SOURCE_LABELS
 } from './sims';
 import {
-  readReport,
   useClassSpecs,
   usePlayerSims,
   useIsLeaderCharacter,
@@ -27,14 +26,7 @@ import {
   type KnownItem,
   type SavedSim
 } from './useSims';
-import {
-  DEFAULT_SIM_SETTINGS,
-  fightStyleLabel,
-  setupOf,
-  simIsStale,
-  simProblems,
-  type SimSettings
-} from './simSettings';
+import { DEFAULT_SIM_SETTINGS, fightStyleLabel, setupOf, simIsStale, type SimSettings } from './simSettings';
 import './sims.css';
 
 // A raider's sims (#1443): the raider, or an officer who manages loot, pastes
@@ -192,24 +184,10 @@ function AddSim({
     const report = await readReport(parsed);
     setReading(false);
     if ('error' in report) return setProblem(report.error);
-    if (!isCharacter(player.name_realm, report.character)) {
-      const who = [report.character.name, report.character.realm].filter(Boolean).join('-');
-      return setProblem(`That report is for ${who}, not ${player.name_realm}.`);
-    }
-    // The spec it was run as (#1916), which must be the character's class.
     if (!specs.isSuccess) return setProblem('Couldn’t read the list of specs. Reload the page, then try again.');
-    const spec = matchSpec(report.spec, specs.data);
-    if (!spec) return setProblem(`The hub doesn’t know the spec “${report.spec}”.`);
-    const mine = player.classes_specs?.class;
-    if (!mine) return setProblem(`${player.name_realm} has no spec on the roster yet. An officer sets it first.`);
-    if (spec.class !== mine) {
-      return setProblem(
-        `That report was run as ${spec.spec} ${spec.class}, and ${player.name_realm}’s class is ${mine}.`
-      );
-    }
-    // The team's settings (#1888): its setups, upgrade level and checks.
-    const problems = simProblems(report, settings);
-    if (problems.length) return setProblem(`The team’s sim settings turn this one away. ${problems.join(' ')}`);
+    const character = { nameRealm: player.name_realm, className: player.classes_specs?.class ?? null };
+    const spec = checkReport(report, character, specs.data, settings);
+    if ('error' in spec) return setProblem(spec.error);
     save.mutate(
       { report, classSpecId: spec.id },
       {

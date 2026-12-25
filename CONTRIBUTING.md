@@ -398,7 +398,10 @@ action tests it defers. Anything two functions share lives in
 #1013; `discord-destination.ts`, where every Discord post's destination is
 decided, since #1081; `alt-run.ts`, the title rule for an alt run, and
 `tier-start.ts`, the tier's start as an instant, which both Warcraft Logs
-syncs read since #1469). The CLI neither serves nor deploys a directory whose
+syncs read since #1469; `sims.ts` and `sim-settings.ts`, the rules for a
+Raidbots or QE Live sim, since #1891). The app imports the sim rules from here
+too, through `app/src/sims/`, because a function can't deploy the app's files;
+its App workflow runs when they change. The CLI neither serves nor deploys a directory whose
 name starts with an underscore, and `tests/ci/functions-config.test.js`
 applies the same rule when it reads the function list.
 

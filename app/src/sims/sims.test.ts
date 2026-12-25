@@ -25,6 +25,7 @@ import {
   setupOf,
   simIsStale,
   simProblems,
+  simStaleAt,
   type SimSettings
 } from './simSettings';
 
@@ -669,5 +670,19 @@ describe('a Raidbots report the checks can’t read', () => {
       setups[0]
     );
     expect(setupOf({ source: 'qe_live', fight_style: null }, setups)).toBe('all');
+  });
+});
+
+describe('simStaleAt', () => {
+  it('is the moment simIsStale() turns, by days and by weekday', () => {
+    const simmed_at = '2026-12-22T14:59:00Z';
+    const weekly = asSimSettings({ simStaleMode: 'weekday', simStaleWeekday: 2 });
+    // The weekly reset is a minute later that Tuesday.
+    expect(simStaleAt(simmed_at, weekly).toISOString()).toBe('2026-12-22T15:00:00.000Z');
+    for (const s of [SETTINGS, weekly]) {
+      const at = simStaleAt(simmed_at, s).getTime();
+      expect(simIsStale({ simmed_at }, s, at - 1)).toBe(false);
+      expect(simIsStale({ simmed_at }, s, at + 1)).toBe(true);
+    }
   });
 });

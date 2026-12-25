@@ -8,6 +8,7 @@
 // Raid Hub permissions on every command, so that widens nothing.
 
 import { BOE_NOTE_MAX, BOE_RANKS, BOE_TRACKS } from './boe.ts';
+import { SIM_LINK_MAX } from './sim.ts';
 import { RECEIVED_NOTE_MAX, RECEIVED_SOURCES, RECEIVED_TRACKS } from './received.ts';
 
 // Manage Server, so only a server's officers see /officer by default.
@@ -40,9 +41,25 @@ export const COMMANDS = [
     description: 'Your own Raid Hub setup',
     contexts: GUILD_ONLY,
     options: [
-      sub('me', 'Your wishlist, season signup and items received'),
+      sub('me', 'Your wishlist, sims, season signup and items received'),
       sub('schedule', 'Your next raid nights and your RSVP for each'),
       sub('leave', 'Set, change or end your leave'),
+      // A droptimizer sim (#1891), checked and saved as the site does.
+      {
+        type: SUB_COMMAND,
+        name: 'sim',
+        description: 'Add a Raidbots droptimizer or QE Live upgrade report',
+        options: [
+          {
+            type: 3,
+            name: 'link',
+            description: "The finished report's address",
+            required: true,
+            max_length: SIM_LINK_MAX
+          },
+          TEAM
+        ]
+      },
       // Mark Received (#1744). The item box is answered as it is typed.
       {
         type: SUB_COMMAND,

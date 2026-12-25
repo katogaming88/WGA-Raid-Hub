@@ -13,7 +13,7 @@
 // The recruiting card's and trial message's buttons (#1542) are recruit.ts's.
 //
 // Commands (#961): /help, /raider me, /raider schedule, /raider leave (#1985),
-// /raider received (#1744), /boe found (#1745), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
+// /raider received (#1744), /raider sim (#1891), /boe found (#1745), /officer nudge-missing and /officer invite. The signup sheet's Refresh button (#960)
 // and its "Set your status" dropdown and note pop-up (#983) land here too:
 // Discord sends a press to the application that posted the message, and
 // discord-bot-webhook posts the sheet as this bot.
@@ -53,6 +53,24 @@ import {
 import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
+import {
+  checkReport,
+  isCharacter,
+  type ParsedReport,
+  parseSimLink,
+  readReport as readSimReport
+} from '../_shared/sims.ts';
+import {
+  NO_SIMS_HERE,
+  type SavedSim,
+  type SimItem,
+  simMessage,
+  type SimSaved,
+  simsField,
+  type SimTeam,
+  teamSimSettings,
+  topUpgrades
+} from './sim.ts';
 import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, readBoeReport } from './boe.ts';
 import {
   type ReceivedItem,
@@ -145,6 +163,20 @@ export interface InteractionsDb {
   receivedItems(discordId: string, teamId: number, search: string): Promise<ReceivedItem[]>;
   // discord_submit_self_received(): their own character's report.
   submitReceived(discordId: string, teamId: number, report: ReceivedReport): Promise<ReceivedResult>;
+  // /raider sim (#1891): the team's settings with these characters' roster
+  // specs, their saved sims, and item names by Wowhead id.
+  simTeam(teamId: number, playerIds: number[]): Promise<SimTeam>;
+  savedSims(playerIds: number[]): Promise<SavedSim[]>;
+  simItems(wowIds: number[]): Promise<SimItem[]>;
+  // discord_save_sims(): every difficulty in the report, for one of their own
+  // characters.
+  saveSims(
+    discordId: string,
+    teamId: number,
+    playerId: number,
+    specId: number,
+    report: ParsedReport
+  ): Promise<SimSaved>;
   // /boe found (#1745): this season's BoEs, and the raider's own characters,
   // the ones on the team first.
   boeItems(): Promise<string[]>;
@@ -746,11 +778,20 @@ const me: Run = async (deps, i, serverId, options) => {
   if (!on) return;
   const { team, member } = on;
   const ids = new Set(member.players.map((p) => p.id));
-  const [status, signup, loot] = await Promise.all([
+  const active = member.players.filter((p) => !p.archived);
+  const activeIds = active.map((p) => p.id);
+  // A failed sims read says so on its own line; the rest still answers.
+  const readSims = Promise.all([deps.db.simTeam(team.id, activeIds), deps.db.savedSims(activeIds)]).catch((err) => {
+    console.error('discord-interactions: /raider me sims:', err);
+    return null;
+  });
+  const [status, signup, loot, sims] = await Promise.all([
     deps.db.setupStatus(team.id),
     deps.db.signup(member, team.id),
-    deps.db.awards(team.id, [...ids])
+    deps.db.awards(team.id, [...ids]),
+    readSims
   ]);
+  const simSettings = sims && teamSimSettings(sims[0].config);
   const main = member.players.find((p) => !p.archived);
   await finish(
     deps,
@@ -761,6 +802,10 @@ const me: Run = async (deps, i, serverId, options) => {
       wishlist: status.filter((r) => ids.has(r.player_id)),
       signup,
       received: counted(loot.awards, loot.list),
+      sims:
+        sims === null
+          ? "Couldn't read your sims just now."
+          : simSettings && simsField(sims[1], active, sims[0].roster, simSettings, (deps.now ?? (() => new Date()))()),
       siteUrl: deps.env.get('SITE_URL')
     })
   );
@@ -836,6 +881,72 @@ const received: Run = async (deps, i, serverId, options) => {
   });
 };
 
+// The longest a report may take to arrive; Raidbots' are a few megabytes.
+const REPORT_TIMEOUT_MS = 20_000;
+
+const sim: Run = async (deps, i, serverId, options) => {
+  const on = await raiderOn(deps, i, serverId, options);
+  if (!on) return;
+  const tell = (content: string) => finish(deps, i, { content });
+  const { team, member } = on;
+  const own = member.players.filter((p) => !p.archived);
+  if (!own.length) return void (await tell(NO_CHARACTER));
+  const simTeam = await deps.db.simTeam(
+    team.id,
+    own.map((p) => p.id)
+  );
+  const settings = teamSimSettings(simTeam.config);
+  if (!settings) return void (await tell(NO_SIMS_HERE(team.name)));
+
+  // People wrap a link in <> to stop Discord's preview.
+  const link = parseSimLink((options.find((o) => o.name === 'link')?.value ?? '').replace(/^\s*<|>\s*$/g, ''));
+  if ('error' in link) return void (await tell(link.error));
+  const report = await readSimReport(link, (url) =>
+    deps.fetch(url, { signal: AbortSignal.timeout(REPORT_TIMEOUT_MS) })
+  );
+  if ('error' in report) return void (await tell(report.error));
+
+  const player = own.find((p) => isCharacter(p.nameRealm, report.character));
+  if (!player) {
+    const who = [report.character.name, report.character.realm].filter(Boolean).join('-');
+    const mine = own.map((p) => p.nameRealm).join(' or ');
+    return void (await tell(`That report is for ${who}. Paste one run on ${mine}, your character on ${team.name}.`));
+  }
+  const roster = simTeam.roster.get(player.id) ?? null;
+  const spec = checkReport(
+    report,
+    { nameRealm: player.nameRealm, className: roster?.className ?? null },
+    simTeam.specs,
+    settings
+  );
+  if ('error' in spec) return void (await tell(spec.error));
+
+  const saved = await deps.db.saveSims(i.member!.user!.id, team.id, player.id, spec.id, report);
+  if (saved.ok === false) {
+    return void (await tell(refusal(saved.message, deps.env.get('SITE_URL')) ?? saved.message));
+  }
+  const wowIds = topUpgrades(report, settings).flatMap((s) => s.top.map((r) => r.wow_item_id));
+  // Saved already: without the names it still answers, by the report's own.
+  const items = await deps.db.simItems([...new Set(wowIds)]).catch((err): SimItem[] => {
+    console.error('discord-interactions: /raider sim item names:', err);
+    return [];
+  });
+  await finish(
+    deps,
+    i,
+    simMessage({
+      teamName: team.name,
+      character: player.nameRealm,
+      roster: roster!,
+      spec,
+      report,
+      settings,
+      items,
+      now: (deps.now ?? (() => new Date()))()
+    })
+  );
+};
+
 // The item and character boxes of /boe found (#1745), as they are typed.
 async function boeChoices(deps: Deps, i: Interaction, options: Opt[]) {
   const box = options.find((o) => o.focused);
@@ -903,9 +1014,13 @@ const HELP_COMMANDS: {
   line: string;
   may: (perm: (p: string) => Promise<boolean>, onTeam: boolean) => Promise<boolean>;
 }[] = [
-  { line: '`/raider me` -- your wishlist, season signup and items received', may: (_p, on) => Promise.resolve(on) },
+  {
+    line: '`/raider me` -- your wishlist, sims, season signup and items received',
+    may: (_p, on) => Promise.resolve(on)
+  },
   { line: '`/raider schedule` -- your next raid nights and your RSVP for each', may: (_p, on) => Promise.resolve(on) },
   { line: '`/raider leave` -- set, change or end your leave', may: (_p, on) => Promise.resolve(on) },
+  { line: '`/raider sim` -- add a Raidbots or QE Live sim', may: (_p, on) => Promise.resolve(on) },
   {
     line: '`/raider received` -- mark an item you got outside a guild raid as received',
     may: (_p, on) => Promise.resolve(on)
@@ -1181,6 +1296,7 @@ const RUNS: Record<string, Run> = {
   'raider schedule': schedule,
   'raider leave': leave,
   'raider received': received,
+  'raider sim': sim,
   'boe found': boeFound,
   'officer nudge-missing': nudge,
   'officer missing-signups': missingSignups,
