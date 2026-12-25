@@ -76,6 +76,7 @@ type State = {
   rows?: QueuedPost[];
   // The M+ reminders due, and the caller's Discord account and last check (#1889).
   reminders?: MplusReminder[];
+  cancelled?: boolean;
   discordId?: string | null;
   canDm?: boolean | null;
   // postSetting throws on these calls (1 = the first).
@@ -104,6 +105,7 @@ function fakeDb(state: State = {}) {
       log.push('claimPosts');
       return Promise.resolve(state.rows ?? []);
     },
+    stillQueued: () => Promise.resolve(!state.cancelled),
     finishPost: (id, finish) => {
       finished.push({ id, ...finish });
       return Promise.resolve();
@@ -115,8 +117,12 @@ function fakeDb(state: State = {}) {
       return Promise.resolve();
     }
   };
+  const reminders = [...(state.reminders ?? [])];
   const mplus: MplusReminderDb = {
-    claim: () => Promise.resolve(state.reminders ?? []),
+    claim: () => {
+      if (state.reminders) log.push('claim');
+      return Promise.resolve(reminders.shift() ?? null);
+    },
     giveBack: (r) => {
       log.push('giveBack ' + r.discordId);
       return Promise.resolve();
@@ -678,7 +684,8 @@ const REMINDER: MplusReminder = {
   dungeon: 'Voidscar Arena',
   keyMin: 10,
   keyMax: 12,
-  members: ['Katorrí (DPS)', '<@1>Bo (Tank)']
+  members: ['Katorrí (DPS)', '<@1>Bo (Tank)'],
+  claimedAt: '2026-11-01T14:00:00.123456+00:00'
 };
 const DM_OPEN = { 'POST /users/@me/channels': ok({ id: '900' }) };
 const DM_ROUTE = 'POST /channels/900/messages';
@@ -701,7 +708,8 @@ Deno.test('a due M+ reminder is a direct message with the time, the dungeon, the
     ].join('\n'),
     allowed_mentions: { parse: [] }
   });
-  assertEquals(log.at(-1), `saveDm ${DM_USER} true`);
+  // The next is taken only once this one is dealt with.
+  assertEquals(log.slice(-3), ['claim', `saveDm ${DM_USER} true`, 'claim']);
 });
 
 Deno.test(
@@ -711,13 +719,14 @@ Deno.test(
       state: { reminders: [REMINDER] },
       routes: { ...DM_OPEN, [DM_ROUTE]: status(403, { code: 50007 }) }
     });
-    assertEquals(closed.log.at(-1), `saveDm ${DM_USER} false`);
+    assertEquals(closed.log.includes(`saveDm ${DM_USER} false`), true);
     assertEquals(closed.log.includes('giveBack ' + DM_USER), false);
     const down = await drain([], {
       state: { reminders: [REMINDER, { ...REMINDER, discordId: '5' }] },
       routes: { 'POST /users/@me/channels': status(503) }
     });
-    assertEquals(down.log.slice(-2), ['giveBack ' + DM_USER, 'giveBack 5']);
+    // Given back after the last claim, so the same run can't take them again.
+    assertEquals(down.log.slice(-3), ['claim', 'giveBack ' + DM_USER, 'giveBack 5']);
     assertEquals(down.body.mplusReminders, { sent: 0, failed: 2 });
   }
 );
@@ -744,11 +753,13 @@ Deno.test('checkDm messages only the caller, once, and answers whether it got th
   assertEquals([down.body.state, down.log.some((l) => l.startsWith('saveDm'))], ['unknown', false]);
 });
 
-Deno.test('a new-group post held past its start is skipped', async () => {
+Deno.test('a new-group post held past its start, or for a deleted group, is skipped', async () => {
   const late = await drain([
     queued('mplusGroup', { payload: { ...PAYLOADS.mplusGroup, startsAt: '2026-11-01T13:00:00Z' } })
   ]);
   assertEquals([late.finished[0].status, late.calls.length], ['skipped', 0]);
+  const deleted = await drain([queued('mplusGroup')], { state: { cancelled: true } });
+  assertEquals([deleted.finished[0].lastError, deleted.calls.length], ['The group was deleted', 0]);
   const soon = await drain([queued('mplusGroup')], { env: SITE });
   assertEquals(soon.finished[0].status, 'posted');
   assertEquals(posted(soon.calls)[0].body.flags, 4);

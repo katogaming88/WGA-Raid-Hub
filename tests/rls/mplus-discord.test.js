@@ -30,6 +30,38 @@ const due = async (asRole, gid) =>
   );
 
 describe('who gets an M+ group reminder', () => {
+  it('gives back only the try that took it, never one after the raider picked a new time', async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const lead = await raider(q);
+      const gid = await start(asUser, lead, 20, 30);
+      const [taken] = await due(asRole, gid);
+      const giveBack = (at) =>
+        asRole('service_role', null)(
+          'update public.mplus_group_members set reminded_at = null where group_id = $1 and player_id = $2 and reminded_at = $3::timestamptz',
+          [gid, lead.pid, at]
+        );
+      expect((await giveBack(new Date(taken.claimed_at.getTime() - 60000).toISOString())).rowCount).toBe(0);
+      expect(await due(asRole, gid)).toEqual([]);
+      const exact = (
+        await q('select reminded_at::text as at from public.mplus_group_members where group_id = $1', [gid])
+      ).rows[0].at;
+      expect((await giveBack(exact)).rowCount).toBe(1);
+      expect(await due(asRole, gid)).toHaveLength(1);
+    });
+  });
+
+  it('a team that turns M+ off refuses a request to join a group it already had', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const other = await raider(q);
+      const gid = await start(asUser, lead, 60);
+      await q(
+        `update public.team_settings set config = config || '{"features":{"mplus":false}}'::jsonb where team_id = 1`
+      );
+      await expect(ask(asUser, other, gid)).rejects.toThrow(/M\+ turned off/);
+    });
+  });
+
   it('goes to members at the time each picked, once, with the time, the keys and who is in the group', async () => {
     await withTxn(async ({ q, asUser, asRole }) => {
       const lead = await raider(q);

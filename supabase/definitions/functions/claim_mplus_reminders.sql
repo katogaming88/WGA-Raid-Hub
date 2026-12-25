@@ -3,7 +3,7 @@
 -- execute (site roles): none
 
 CREATE OR REPLACE FUNCTION public.claim_mplus_reminders(p_limit integer DEFAULT 25)
- RETURNS TABLE(group_id integer, player_id integer, discord_id text, path text, starts_at timestamp with time zone, dungeon text, key_min integer, key_max integer, members text[])
+ RETURNS TABLE(group_id integer, player_id integer, discord_id text, path text, starts_at timestamp with time zone, dungeon text, key_min integer, key_max integer, members text[], claimed_at timestamp with time zone)
  LANGUAGE sql
  SET search_path TO 'public'
 AS $function$
@@ -31,7 +31,7 @@ AS $function$
     set reminded_at = now()
     from due
     where m.group_id = due.group_id and m.player_id = due.player_id
-    returning m.group_id, m.player_id, due.discord_id
+    returning m.group_id, m.player_id, due.discord_id, m.reminded_at
   )
   select t.group_id, t.player_id, t.discord_id, mplus_group_path(g.team_id, g.id), g.starts_at, d.name,
          g.key_min::integer, g.key_max::integer,
@@ -41,7 +41,8 @@ AS $function$
            join players p on p.id = o.player_id
            where o.group_id = g.id and o.status = 'member'
            order by o.player_id <> g.leader_player_id, o.created_at, o.player_id
-         )
+         ),
+         t.reminded_at
   from taken t
   join mplus_groups g on g.id = t.group_id
   left join mplus_dungeons d on d.dungeon_id = g.dungeon_id;

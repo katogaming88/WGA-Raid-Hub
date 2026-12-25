@@ -117,9 +117,16 @@ function supabaseDb(): RelayDb {
           ...(finish.attempts !== undefined ? { attempts: finish.attempts } : {}),
           ...(finish.status === 'posted' ? { posted_at: new Date().toISOString() } : {})
         })
-        .eq('id', id);
+        .eq('id', id)
+        // One skipped meanwhile (its group was deleted) stays skipped.
+        .eq('status', 'queued');
       // Left claimed, the row is taken again after ten minutes.
       if (error) console.error(`discord-bot-webhook: queued post ${id} not updated: ${error.message}`);
+    },
+    async stillQueued(id) {
+      const { data, error } = await db().from('discord_post_queue').select('status').eq('id', id).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { status: string } | null)?.status === 'queued';
     },
     async canManageDiscord(authHeader, teamId) {
       // team_discord_settings() refuses anyone without Change Discord settings.
@@ -284,9 +291,11 @@ function mplusReminderDb(): MplusReminderDb {
   return {
     ...dmChecks(db),
     async claim() {
-      const { data, error } = await db().rpc('claim_mplus_reminders');
+      const { data, error } = await db().rpc('claim_mplus_reminders', { p_limit: 1 });
       if (error) throw new Error(error.message);
-      return ((data as any[] | null) ?? []).map((r) => ({
+      const r = (data as any[] | null)?.[0];
+      if (!r) return null;
+      return {
         groupId: r.group_id,
         playerId: r.player_id,
         discordId: r.discord_id,
@@ -295,15 +304,18 @@ function mplusReminderDb(): MplusReminderDb {
         dungeon: r.dungeon,
         keyMin: r.key_min,
         keyMax: r.key_max,
-        members: r.members
-      }));
+        members: r.members,
+        claimedAt: r.claimed_at
+      };
     },
     async giveBack(r) {
       const { error } = await db()
         .from('mplus_group_members')
         .update({ reminded_at: null })
         .eq('group_id', r.groupId)
-        .eq('player_id', r.playerId);
+        .eq('player_id', r.playerId)
+        // Only this try's: the raider may have picked a new time since.
+        .eq('reminded_at', r.claimedAt);
       if (error) throw new Error(error.message);
     },
     async discordIdOf(userId) {

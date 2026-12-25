@@ -261,7 +261,8 @@ export function remindLine(minutes: number | null, canDm: boolean | null, ifAcce
   if (canDm === false) {
     return "The bot can't message you, so a reminder won't reach you. In Discord, open this server's Privacy Settings and turn on Direct Messages.";
   }
-  return `${ifAccepted ? `If ${ifAccepted} accepts, you'll` : "You'll"} get a direct message ${remindLabel(minutes)} before.`;
+  const line = `${ifAccepted ? `If ${ifAccepted} accepts, you'll` : "You'll"} get a direct message ${remindLabel(minutes)} before`;
+  return canDm ? `${line}.` : `${line}, if the bot can message you. It couldn't check just now.`;
 }
 
 export function startedMessage(input: {
@@ -306,8 +307,11 @@ export function findMessage(
       content: `**${teamName}** has no M+ groups coming up. Start one with \`/mplus start\` or on the ${page}.`
     };
   }
-  const shown = groups.slice(0, SHOWN);
   const mine = new Set(own.map((p) => p.id));
+  // Full groups only when there is room left; those shown stay in start order.
+  const useful = (g: Group) => !isFull(g) || g.members.some((m) => mine.has(m.player_id));
+  const first = new Set([...groups.filter(useful), ...groups.filter((g) => !useful(g))].slice(0, SHOWN));
+  const shown = groups.filter((g) => first.has(g));
   const lines = shown.map((g) => {
     const wanted = neededLabel(placesOpen(g, g.members));
     const status = g.members.filter((m) => mine.has(m.player_id)).map((m) => m.status);

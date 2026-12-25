@@ -7386,6 +7386,7 @@ export type Database = {
       claim_mplus_reminders: {
         Args: { p_limit?: number }
         Returns: {
+          claimed_at: string
           discord_id: string
           dungeon: string
           group_id: number

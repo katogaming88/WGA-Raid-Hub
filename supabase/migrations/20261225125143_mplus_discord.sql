@@ -227,6 +227,12 @@ begin
      or not person_owns_player(p_person_id, p_player_id) then
     raise exception 'Not authorized';
   end if;
+  if exists (
+    select 1 from team_settings ts
+    where ts.team_id = v_team_id and ts.config->'features'->>'mplus' = 'false'
+  ) then
+    raise exception 'This team has M+ turned off.';
+  end if;
 
   if p_role is null or p_role not in ('Tank', 'Healer', 'DPS') then
     raise exception 'Choose Tank, Healer or DPS.';
@@ -431,7 +437,9 @@ comment on function public.discord_set_mplus_reminder(text, integer, integer, in
 -- Takes every reminder due by now, for a member of a group that has not
 -- started, and answers what its DM says. Someone taken in after their time has
 -- passed gets theirs at the next run. A character archived since, or one with
--- no Discord account, is left alone.
+-- no Discord account, is left alone. The bot takes one, sends it, then takes the
+-- next, so someone removed a moment ago is not messaged. claimed_at is what the
+-- bot must match to give a reminder back, so it never undoes a later one.
 create function public.claim_mplus_reminders(p_limit integer default 25)
 returns table (
   group_id integer,
@@ -442,7 +450,8 @@ returns table (
   dungeon text,
   key_min integer,
   key_max integer,
-  members text[]
+  members text[],
+  claimed_at timestamp with time zone
 )
 language sql
 set search_path = public
@@ -471,7 +480,7 @@ as $$
     set reminded_at = now()
     from due
     where m.group_id = due.group_id and m.player_id = due.player_id
-    returning m.group_id, m.player_id, due.discord_id
+    returning m.group_id, m.player_id, due.discord_id, m.reminded_at
   )
   select t.group_id, t.player_id, t.discord_id, mplus_group_path(g.team_id, g.id), g.starts_at, d.name,
          g.key_min::integer, g.key_max::integer,
@@ -481,7 +490,8 @@ as $$
            join players p on p.id = o.player_id
            where o.group_id = g.id and o.status = 'member'
            order by o.player_id <> g.leader_player_id, o.created_at, o.player_id
-         )
+         ),
+         t.reminded_at
   from taken t
   join mplus_groups g on g.id = t.group_id
   left join mplus_dungeons d on d.dungeon_id = g.dungeon_id;

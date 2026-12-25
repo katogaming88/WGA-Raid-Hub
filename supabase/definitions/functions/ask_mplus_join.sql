@@ -21,6 +21,12 @@ begin
      or not person_owns_player(p_person_id, p_player_id) then
     raise exception 'Not authorized';
   end if;
+  if exists (
+    select 1 from team_settings ts
+    where ts.team_id = v_team_id and ts.config->'features'->>'mplus' = 'false'
+  ) then
+    raise exception 'This team has M+ turned off.';
+  end if;
 
   if p_role is null or p_role not in ('Tank', 'Healer', 'DPS') then
     raise exception 'Choose Tank, Healer or DPS.';

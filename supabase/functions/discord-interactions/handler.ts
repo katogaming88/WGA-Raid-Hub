@@ -1100,9 +1100,16 @@ const mplusStart: Run = async (deps, i, serverId, options) => {
   const box = boxOf(options);
   const tell = (content: string) => finish(deps, i, { content });
 
-  const named = plain(box('character')?.trim() ?? '');
-  const player = named ? on.own.find((p) => plain(p.nameRealm) === named) : on.own.length === 1 ? on.own[0] : null;
-  if (!player) return void (await tell(named ? NOT_YOURS : PICK_CHARACTER));
+  // As picked from the list first: Ana and Ána can both be theirs. Typed without
+  // the accents, it has to fit only one.
+  const named = box('character')?.trim() ?? '';
+  const alike = on.own.filter((p) => plain(p.nameRealm) === plain(named));
+  const player = named
+    ? (on.own.find((p) => p.nameRealm === named) ?? (alike.length === 1 ? alike[0] : null))
+    : on.own.length === 1
+      ? on.own[0]
+      : null;
+  if (!player) return void (await tell(named && !alike.length ? NOT_YOURS : PICK_CHARACTER));
 
   const when = box('when') ?? '';
   const startsAt = readWhen(when, (deps.now ?? (() => new Date()))(), on.zone);

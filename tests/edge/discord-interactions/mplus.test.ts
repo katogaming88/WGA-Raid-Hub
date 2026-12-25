@@ -256,6 +256,20 @@ Deno.test('/mplus start takes every box', async () => {
   });
 });
 
+Deno.test('/mplus start tells two characters apart by their accents, and asks when it cannot', async () => {
+  const both: Member = {
+    ...KAT,
+    players: [
+      { id: 1, nameRealm: 'Ana-Illidan', archived: false },
+      { id: 2, nameRealm: 'Ána-Illidan', archived: false }
+    ]
+  };
+  const go = (character: string) => run(start({ when: 'Sat 8pm', key: 10, character }), { member: both }, [ok()]);
+  assertEquals(((await go('Ána-Illidan')).saved[0][2] as { playerId: number }).playerId, 2);
+  const unclear = await go('ANA-illidan');
+  assertEquals([unclear.last.content, unclear.saved], [PICK_CHARACTER, []]);
+});
+
 Deno.test('/mplus start says what is wrong and saves nothing', async () => {
   const good = { when: 'Sat 8pm', key: 10 };
   const cases: [Record<string, unknown>, State, string][] = [
@@ -292,6 +306,12 @@ Deno.test('someone the bot never messaged gets one hello, and one it cannot mess
   ]);
   assertEquals(closed.saved.at(-1), ['saveDm', RAIDER, false]);
   assertStringIncludes(closed.last.content, "The bot can't message you");
+  // Discord did not answer the check: no promise.
+  const unknown = await run(start({ when: 'Sat 8pm', key: 10 }), { canDm: null }, [
+    new Response('{}', { status: 500 }),
+    ok()
+  ]);
+  assertStringIncludes(unknown.last.content, "if the bot can message you. It couldn't check just now.");
 });
 
 Deno.test('/mplus find lists the groups with armor types and open places, and a button for each to ask', async () => {
@@ -322,6 +342,14 @@ Deno.test('/mplus find gives no button for a full group or one they are in or as
   assertStringIncludes(message.embeds[0].description, "You're in this one");
   assertStringIncludes(message.embeds[0].description, "Bo hasn't answered yet");
   assertStringIncludes(message.embeds[0].description, 'Full ·');
+});
+
+Deno.test('/mplus find shows a group with room ahead of full ones, in start order', () => {
+  const many = [...Array.from({ length: 8 }, (_, n) => ({ ...full, id: n + 100 })), GROUP];
+  const message = findMessage('Phoenix', many, [{ id: 1 }], NY, null) as any;
+  assertEquals(message.components[0].components[0].custom_id, 'mplus-ask:7');
+  assertStringIncludes(message.embeds[0].description, 'And 1 more');
+  assert(message.embeds[0].description.indexOf('Full') < message.embeds[0].description.indexOf('Vault run'));
 });
 
 Deno.test("/mplus find fits Discord's limits with many long groups", () => {

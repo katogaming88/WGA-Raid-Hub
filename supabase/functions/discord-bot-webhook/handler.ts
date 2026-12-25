@@ -102,6 +102,8 @@ export interface RelayDb {
   serverOf(teamId: number): Promise<string | null>;
   claimPosts(): Promise<QueuedPost[]>;
   finishPost(id: number, finish: Finish): Promise<void>;
+  // Whether a claimed row is still wanted: deleting an M+ group skips its post.
+  stillQueued(id: number): Promise<boolean>;
   markPosted(teamId: number, kind: Kind): Promise<void>;
   // Whether the caller may change this team's Discord settings.
   canManageDiscord(authHeader: string, teamId: number): Promise<boolean>;
@@ -464,6 +466,9 @@ async function postQueued(
   const now = (deps.now ?? (() => new Date()))();
   if (row.action === 'mplusGroup' && Date.parse(String(row.payload.startsAt)) <= now.getTime()) {
     return { status: 'skipped', lastError: 'The group had already started' };
+  }
+  if (row.action === 'mplusGroup' && !(await deps.db.stillQueued(row.id))) {
+    return { status: 'skipped', lastError: 'The group was deleted' };
   }
   const setting = await deps.db.postSetting(row.teamId, row.kind);
   return sendPost(deps, dest, token, row.teamId, row.kind, setting, (roleId) =>
