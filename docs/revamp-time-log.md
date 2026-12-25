@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  26 h 24 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  26 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **360 h 33 m** |             |
+| **All revamp work**                |  **360 h 48 m** |             |
 
 ### By area
 
@@ -45,7 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 5 h 0 m | |
+| Bot: new commands | Phase 3 | 5 h 15 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1370,7 +1370,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:45-10:10 AM | #1891 part 2: CodeRabbit's points and the fresh-agent review on PR #2298, merged once CI passed, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 25 m | ~20 m build, ~5 m Kat | 250,000 | Times and tokens estimated |
 | 12:50-1:15 PM | #1889: M+ groups in Discord: reminders before a run, a post for each new group, `/mplus start` and `/mplus find`; the group rules shared by the site and the bot, tests, docs, stamp 3.403.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 25 m | 25 m build | 500,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 1:32-2:20 PM | #1889: the sims reminder checked on Sandbox, CodeRabbit's points and the fresh-agent review on PR #2299 (one reminder at a time, deleted groups, M+ off), merged by Kat, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 40 m | ~35 m build, ~5 m Kat | 480,000 | Times and tokens estimated, the reviewer's 176,500 tokens included; waits left out |
-| 2:20-2:35 PM | #1922: a raider clearing their own RSVP posts to the RSVP changes channel; tests, docs, stamp 3.403.1, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 15 m | 15 m build | 80,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 2:20-2:28 PM | #1922: a raider clearing their own RSVP posts to the RSVP changes channel; tests, docs, stamp 3.403.1, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 80,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 2:28-2:37 PM | #1922: the fresh-agent review on PR #2300 and its fix (waiting posts go out oldest first), merged by Kat, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 10 m | ~8 m build, ~2 m Kat | 190,000 | Times and tokens estimated, the reviewer's 134,300 tokens included |
+| 2:37-2:50 PM | #2294: `/officer` commands use the only team in the server the officer may use them on; tests, stamp 3.404.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 60,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

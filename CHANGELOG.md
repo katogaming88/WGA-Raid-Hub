@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.404.0] - 2026-12-25
+
+### Functions
+
+- `/officer` commands no longer ask which team when you can use them on only one of the server's teams. Someone who can use them on several is still asked, and someone who can't use them on any is told so (#2294).
+
 ## [3.403.1] - 2026-12-25
 
 ### Backend
