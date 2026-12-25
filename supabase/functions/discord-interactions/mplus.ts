@@ -160,11 +160,11 @@ export function readStart(typedDay: string, typedTime: string, now: Date, zone: 
 }
 
 // What the zone is called, that day's name first: EST, EDT and ET for New York
-// in winter. Both halves of the year count, so a time picked before the day
+// in winter. January's and July's both count, so a time picked before the day
 // still reads once the clocks have changed.
 // ponytail: 1-2am on the night the clocks go back is read as the first of the two.
 const zoneNames = (at: Date, zone: string) =>
-  [at, new Date(at.getTime() + 182 * 86_400_000)].flatMap((when) =>
+  [at, ...[0, 6].map((month) => new Date(Date.UTC(at.getUTCFullYear(), month, 15)))].flatMap((when) =>
     (['short', 'shortGeneric'] as const).map(
       (timeZoneName) =>
         new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName })

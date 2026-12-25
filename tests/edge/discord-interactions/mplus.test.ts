@@ -57,6 +57,10 @@ Deno.test('the day and time boxes read what people type', () => {
     ['today', '8pm et', '2026-12-27T01:00:00.000Z'],
     // Picked before the day, when the clocks were on the other time.
     ['Jul 9', '8:00 PM EST', '2027-07-10T00:00:00.000Z'],
+    ['Mar 20', '8:00 PM EST', '2027-03-21T00:00:00.000Z'],
+    ['today', '8pm EDT', '2026-12-27T01:00:00.000Z'],
+    // The night the clocks go back has two of these; the first is taken.
+    ['Nov 7', '1:30 AM EST', '2027-11-07T05:30:00.000Z'],
     // Another zone, or a weekday that isn't that date's: refused, not guessed.
     ['today', '8pm PST', OTHER_ZONE('8pm PST', 'EST')],
     ['Mon, Dec 29', '8pm', BAD_DAY('Mon, Dec 29')],
