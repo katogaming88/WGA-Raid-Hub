@@ -84,7 +84,8 @@ describe('team Discord settings', () => {
         'officer_requests',
         'mplus_requests',
         'rsvp_changes',
-        'weekly_lineup'
+        'weekly_lineup',
+        'sims_reminder'
       ]);
       expect(s.posts[0]).toMatchObject({ channel_id: CH_OFFICERS, ping_role_id: ROLE_OFFICER });
       expect(s.posts[2]).toMatchObject({ channel_id: null, ping_role_id: null });

@@ -10846,13 +10846,13 @@
           "name": "post_time",
           "type": "time without time zone",
           "nullable": true,
-          "comment": "For the weekly lineup only (#1709): the time it posts, in post_timezone."
+          "comment": "For the weekly lineup (#1709) and the sims reminder (#1891): the time they post, in post_timezone."
         },
         {
           "name": "post_timezone",
           "type": "text",
           "nullable": true,
-          "comment": "For the weekly lineup only (#1709): the time zone its day and time are in."
+          "comment": "For the weekly lineup (#1709) and the sims reminder (#1891): the time zone their days and time are in."
         },
         {
           "name": "rsvp_when",
@@ -10877,6 +10877,18 @@
           "type": "integer",
           "nullable": true,
           "comment": "For rsvp_when = before_raid: how many hours before each raid night the post goes out."
+        },
+        {
+          "name": "post_weekdays",
+          "type": "smallint[]",
+          "nullable": true,
+          "comment": "For the sims reminder only (#1891): the days it posts on, 0 is Sunday, in post_timezone."
+        },
+        {
+          "name": "post_done_on",
+          "type": "date",
+          "nullable": true,
+          "comment": "For the sims reminder only (#1891): the last posting day dealt with, in post_timezone, whether it posted or nobody needed a sim. The bot takes a day by moving this on before it posts, so a day posts once at most."
         }
       ],
       "indexes": [
@@ -10903,9 +10915,20 @@
           ]
         },
         {
+          "name": "team_discord_posts_check1",
+          "type": "CHECK",
+          "def": "CHECK (((post_done_on IS NULL) OR (kind = 'sims_reminder'::text)))",
+          "table": "public.team_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "post_done_on",
+            "kind"
+          ]
+        },
+        {
           "name": "team_discord_posts_kind_check",
           "type": "CHECK",
-          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text])))",
+          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text, 'sims_reminder'::text])))",
           "table": "public.team_discord_posts",
           "referenced_table": "",
           "columns": [
@@ -10920,6 +10943,16 @@
           "referenced_table": "",
           "columns": [
             "post_weekday"
+          ]
+        },
+        {
+          "name": "team_discord_posts_post_weekdays_check",
+          "type": "CHECK",
+          "def": "CHECK ((((cardinality(post_weekdays) \u003e= 1) AND (cardinality(post_weekdays) \u003c= 7)) AND (post_weekdays \u003c@ ARRAY[(0)::smallint, (1)::smallint, (2)::smallint, (3)::smallint, (4)::smallint, (5)::smallint, (6)::smallint]) AND (array_position(post_weekdays, NULL::smallint) IS NULL)))",
+          "table": "public.team_discord_posts",
+          "referenced_table": "",
+          "columns": [
+            "post_weekdays"
           ]
         },
         {
@@ -10959,7 +10992,7 @@
         {
           "name": "team_discord_posts_schedule_check",
           "type": "CHECK",
-          "def": "CHECK (\nCASE\n    WHEN ((kind = 'weekly_lineup'::text) AND (channel_id IS NOT NULL)) THEN (num_nonnulls(post_weekday, post_time, post_timezone) = 3)\n    ELSE (num_nonnulls(post_weekday, post_time, post_timezone) = 0)\nEND)",
+          "def": "CHECK (\nCASE\n    WHEN ((kind = 'weekly_lineup'::text) AND (channel_id IS NOT NULL)) THEN ((num_nonnulls(post_weekday, post_time, post_timezone) = 3) AND (post_weekdays IS NULL))\n    WHEN ((kind = 'sims_reminder'::text) AND (channel_id IS NOT NULL)) THEN ((num_nonnulls(post_weekdays, post_time, post_timezone) = 3) AND (post_weekday IS NULL))\n    ELSE (num_nonnulls(post_weekday, post_weekdays, post_time, post_timezone) = 0)\nEND)",
           "table": "public.team_discord_posts",
           "referenced_table": "",
           "columns": [
@@ -10967,7 +11000,8 @@
             "channel_id",
             "post_weekday",
             "post_time",
-            "post_timezone"
+            "post_timezone",
+            "post_weekdays"
           ]
         },
         {
@@ -24226,6 +24260,12 @@
       "name": "public.discord_save_sims",
       "return_type": "int4",
       "arguments": "p_discord_id text, p_team_id integer, p_player_id integer, p_class_spec_id integer, p_source text, p_report_id text, p_character_name text, p_character_realm text, p_simmed_at timestamp with time zone, p_fight_style text, p_target_count integer, p_fight_length integer, p_sims jsonb",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_team_sims_reminder",
+      "return_type": "void",
+      "arguments": "p_team_id integer, p_channel_id text, p_weekdays integer[], p_time time without time zone, p_timezone text",
       "type": "FUNCTION"
     }
   ],

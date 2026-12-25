@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.402.0] - 2026-12-24
+
+### Backend
+
+- The database keeps a team's sims reminder: its channel, days, time and time zone (#1891).
+
+### Functions
+
+- The bot can post a reminder that tags the raiders with no sim or an out-of-date one, on the days and at the time a team picks. When nobody needs one, it posts nothing (#1891).
+
+### Project
+
+- New app: Settings > Loot > Sims has a Discord reminder card, and Discord settings lists the reminder with the bot's other posts (#1891).
+- New app: with "Need one per difficulty" off, an up-to-date Normal sim counts on the Priority page's Missing sims list when the team needs Normal, as the setting says (#1891).
+
 ## [3.401.0] - 2026-12-24
 
 ### Backend

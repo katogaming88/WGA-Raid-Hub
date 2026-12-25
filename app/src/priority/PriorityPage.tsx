@@ -69,9 +69,10 @@ import { useSimSettings, useTeamSims } from '../sims/useSims';
 import { DEFAULT_SIM_SETTINGS, type SimSettings } from '../sims/simSettings';
 import {
   DIFFICULTY_LABELS,
-  simAgeDays,
+  missingSims,
   TRACK_DIFFICULTY,
   trackGains,
+  type MissingSim,
   type TeamSim,
   type TrackGain
 } from '../sims/sims';
@@ -243,7 +244,8 @@ function Priority({
           const settings = simSettings.isSuccess ? simSettings.data : DEFAULT_SIM_SETTINGS;
           const gainOf = sims.length ? simLookup(sims, settings, data, catalog, players) : null;
           const needed = settings.difficulties.includes(TRACK_DIFFICULTY[track]);
-          const missing = teamSims.isSuccess && needed ? missingSims(players, sims, settings, track) : [];
+          const missing =
+            teamSims.isSuccess && needed ? missingSims(players, sims, settings, TRACK_DIFFICULTY[track]) : [];
           const managed = (id: number) =>
             [...data.order, ...data.empty].some((r) => r.item_id === id && r.track === track);
           const unsaved = new Set(
@@ -1316,40 +1318,15 @@ function rosterSpecOf(players: PlayerRow[]) {
   return (playerId: number) => specOf.get(playerId) ?? null;
 }
 
-// Why a raider is on Missing sims: no sim at all, every one out of date, or
-// no up-to-date sim for some of the team's setups (#1888).
-export type MissingSim = { player: PlayerRow; reason: string };
-
-// Raiders on the roster with no up-to-date sim for their roster spec at the
-// track's difficulty, for every one of the team's setups (a QE Live sim covers
-// them all). Other specs' sims are optional (#1916).
-function missingSims(players: PlayerRow[], sims: TeamSim[], settings: SimSettings, track: Track): MissingSim[] {
-  const gainOf = trackGains(sims, settings, rosterSpecOf(players), () => null);
-  const label = DIFFICULTY_LABELS[TRACK_DIFFICULTY[track]];
-  // With "Need one per difficulty" off (#1888 part 2), an up-to-date sim for
-  // every setup at any needed difficulty on the page is enough.
-  const complete = (id: number, t: Track) => {
-    const g = gainOf(id, 0, t);
-    return g.sim && !g.stale && !g.missing.length;
-  };
-  const tracks = (['Hero', 'Myth'] as Track[]).filter((t) => settings.difficulties.includes(TRACK_DIFFICULTY[t]));
-  return players
-    .filter((player) => settings.needEach || !tracks.some((t) => complete(player.id, t)))
-    .flatMap((player) => {
-      const gain = gainOf(player.id, 0, track);
-      if (!gain.sim) return [{ player, reason: `No ${label} sim` }];
-      if (gain.stale) return [{ player, reason: `Out of date, simmed ${simAgeDays(gain.simmedAt)} days ago` }];
-      if (gain.missing.length) {
-        const parts = gain.missing.map((m) => (m.stale ? `${m.setup.name} sim out of date` : `no ${m.setup.name} sim`));
-        const reason = parts.join(' and ');
-        return [{ player, reason: reason.charAt(0).toUpperCase() + reason.slice(1) }];
-      }
-      return [];
-    })
-    .sort((a, b) => a.player.name_realm.localeCompare(b.player.name_realm));
-}
-
-function MissingSimsList({ missing, track, needed }: { missing: MissingSim[]; track: Track; needed: boolean }) {
+function MissingSimsList({
+  missing,
+  track,
+  needed
+}: {
+  missing: MissingSim<PlayerRow>[];
+  track: Track;
+  needed: boolean;
+}) {
   const label = DIFFICULTY_LABELS[TRACK_DIFFICULTY[track]];
   return (
     <section className="priority-missing-sims" aria-labelledby="missing-sims-title">

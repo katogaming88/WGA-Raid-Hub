@@ -1290,6 +1290,11 @@ const SETTINGS_SIMS = {
   ...SETTINGS_LOOT,
   path: '/g/wga/t/phoenix/officer/settings/loot/sims',
   sentinel: 'main .sims-setups',
+  // The Discord reminder (#1891) before the team has a server.
+  rpc: {
+    team_discord_settings: { server_id: null, after_raid: 'finish', quiet_hours: null, posts: [], sheets: [] }
+  },
+  functionAnswers: { 'discord-settings': { success: true, hasDiscord: true, servers: [], server: null } },
   tables: {
     team_settings: [
       {
@@ -1432,6 +1437,28 @@ const SETTINGS_DISCORD = {
       }
     }
   }
+};
+// The Sims page's Discord reminder (#1891), set for two days a week.
+const SETTINGS_SIMS_REMINDER = {
+  ...SETTINGS_SIMS,
+  sentinel: 'main:has(.sims-setups) button:text("Save reminder")',
+  rpc: {
+    team_discord_settings: {
+      ...SETTINGS_DISCORD.rpc.team_discord_settings,
+      posts: [
+        {
+          kind: 'sims_reminder',
+          channel_id: '203',
+          ping_role_id: null,
+          last_posted_at: null,
+          post_weekdays: [0, 3],
+          post_time: '18:00:00',
+          post_timezone: 'America/New_York'
+        }
+      ]
+    }
+  },
+  functionAnswers: SETTINGS_DISCORD.functionAnswers
 };
 const SETTINGS_DISCORD_POST = {
   ...SETTINGS_DISCORD,
@@ -2646,6 +2673,8 @@ const STATES = [
   { label: 'settings loot, team leader, light', ...SETTINGS_LOOT_LEADER, colorScheme: 'light' },
   { label: 'settings sims, officer', ...SETTINGS_SIMS },
   { label: 'settings sims, team leader', ...SETTINGS_SIMS, person: SETTINGS_LOOT_LEADER.person },
+  { label: 'settings sims, reminder on', ...SETTINGS_SIMS_REMINDER },
+  { label: 'settings sims, reminder on, light', ...SETTINGS_SIMS_REMINDER, colorScheme: 'light' },
   {
     label: 'settings sims, team leader, light',
     ...SETTINGS_SIMS,

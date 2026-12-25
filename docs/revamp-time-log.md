@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  23 h 54 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  24 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **358 h 3 m** |             |
+| **All revamp work**                |  **358 h 48 m** |             |
 
 ### By area
 
@@ -45,7 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 2 h 30 m | |
+| Bot: new commands | Phase 3 | 3 h 15 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1359,6 +1359,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 8:33-8:53 PM | #1744 and #1745 tested in Discord; #2294 and #2295 filed and added to #1487 | Phase 3: After the new site goes live / Bot: new commands | 20 m | ~10 m build, ~10 m Kat | 57,000 | Times and tokens from the transcript |
 | 8:57-9:20 PM | #1891 part 1: `/raider sim` and the sims line in `/raider me`; the sim rules shared by the app and the bot, the save rules moved into one function, tests, docs, stamp 3.401.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 25 m | 25 m build | 420,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 9:34-9:44 PM | #1891 part 1: CodeRabbit's findings on PR #2297 (character names and a failed read in `/raider me`, one save per character at a time) | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 60,000 | Tokens estimated. Review and merge not yet counted |
+| 9:44-9:55 PM | #1891 part 1: the fresh-agent review and its fix, PR #2297 merged by Kat, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 185,000 | The reviewer's 164,500 tokens included |
+| 10:47-10:50 PM | #1891 part 1: `/raider sim` tested in Discord with a Raidbots and a QE Live link | Phase 3: After the new site goes live / Bot: new commands | 5 m | 5 m Kat | 10,000 | Tokens estimated |
+| 10:50-11:20 PM | #1891 part 2: the sims reminder and its settings card; the Missing sims rule shared by the app and the bot, tests, docs, stamp 3.402.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 30 m | 30 m build | 330,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

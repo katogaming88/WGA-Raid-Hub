@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
-import { Link, useLocation } from 'react-router';
-import { useTeam } from '../data/address';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useAddress, useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
@@ -23,6 +23,7 @@ import {
   roleProblem,
   rsvpWhen,
   sheetTiming,
+  simsReminderWhen,
   takenDays,
   teamsThere,
   type AfterRaid,
@@ -251,8 +252,12 @@ function PostsGroup({ teamId, saved, server }: { teamId: number; saved: DiscordS
   const [open, setOpen] = useState<PostKind | null>(null);
   const [openSheet, setOpenSheet] = useState<SignupSheet | 'new' | null>(null);
   const { sheets } = saved;
+  const team = useTeam();
+  const { guild } = useAddress();
   const allTaken = DAY_ORDER.every((d) => takenDays(sheets, null).has(d));
   const byKind = new Map(saved.posts.map((p) => [p.kind, p]));
+  const sims = byKind.get('sims_reminder');
+  const navigate = useNavigate();
   const openKind = POST_KINDS.find((k) => k.kind === open);
   return (
     <SettingsGroup title="What the bot posts">
@@ -281,6 +286,14 @@ function PostsGroup({ teamId, saved, server }: { teamId: number; saved: DiscordS
             />
           );
         })}
+        <PostRow
+          title="Sims reminder"
+          description="Tags raiders who need a sim. Set on the Sims settings page"
+          summary={postSummary(server, { channel_id: sims?.channel_id ?? null, ping_role_id: null })}
+          when={sims?.channel_id ? simsReminderWhen(sims) : null}
+          lastPostedAt={sims?.last_posted_at ?? null}
+          onOpen={() => void navigate(`/g/${guild.key}/t/${team.key}/officer/settings/loot/sims`)}
+        />
         {sheets.map((sheet) => (
           <PostRow
             key={sheet.id}
@@ -590,7 +603,7 @@ function PostDialog({
   );
 }
 
-function ChannelField({
+export function ChannelField({
   server,
   value,
   onChange,
@@ -674,7 +687,7 @@ function RoleField({
   );
 }
 
-function TestMessage({
+export function TestMessage({
   teamId,
   server,
   channelId,

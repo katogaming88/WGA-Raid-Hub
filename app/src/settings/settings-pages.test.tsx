@@ -37,6 +37,7 @@ function officerHandlers(
       if (name === 'resolve_person') return { data: overrides.person ?? OFFICER_PERSON };
       const custom = overrides.rpc?.(name, args);
       if (custom !== undefined) return custom as { data?: unknown };
+      if (name === 'team_discord_settings') return { data: { server_id: null, posts: [], sheets: [] } };
       return base.rpc!(name, args);
     },
     from(read) {

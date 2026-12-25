@@ -30,7 +30,9 @@
 // that night's sheet if one is posted. Only the bot can post a sheet, since
 // its Refresh button is answered by discord-interactions: a local stack posts
 // none. The same run posts each team's weekly boss lineup when it's due and
-// keeps the week's post current (#1709, _shared/lineup-post.ts).
+// keeps the week's post current (#1709, _shared/lineup-post.ts), and tags the
+// raiders who need a sim when a team's reminder is due (#1891,
+// sims-reminder.ts).
 //
 // handle() takes its reads, its fetch and its environment as an argument
 // (#1006), so tests/edge/ runs it against plain objects; deps.ts supplies the
@@ -51,6 +53,7 @@ import {
   mentions
 } from './posts.ts';
 import { type RsvpTiming, buildRsvpDigest, dueAt } from './rsvp-batch.ts';
+import { type SimsReminderDb, sweepSimsReminders } from './sims-reminder.ts';
 import { VERSION } from './version.ts';
 
 // A row claim_discord_posts() took: counted as a try already.
@@ -114,6 +117,8 @@ export type Deps = {
   // The weekly lineup post (#1709): its reads, and how its grid is drawn.
   lineups?: LineupDb;
   drawSvg?: (svg: string) => Promise<Uint8Array>;
+  // The sims reminder's reads (#1891).
+  simsReminders?: SimsReminderDb;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -245,7 +250,15 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const lineups = deps.lineups
       ? await sweepLineups({ ...sheetContext(deps, token!, now), db: deps.lineups, draw: deps.drawSvg })
       : null;
-    return jsonResponse({ success: true, ...counts, ...(lineups ? { lineups } : {}) });
+    const simsReminders = deps.simsReminders
+      ? await sweepSimsReminders({ db: deps.simsReminders, discord: sheetContext(deps, token!, now).discord, now })
+      : null;
+    return jsonResponse({
+      success: true,
+      ...counts,
+      ...(lineups ? { lineups } : {}),
+      ...(simsReminders ? { simsReminders } : {})
+    });
   }
 
   if (action === 'drain') {

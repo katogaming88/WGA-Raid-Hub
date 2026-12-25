@@ -84,6 +84,7 @@ export const TEST_FOR: Record<string, string> = {
   mplus_requests: 'M+ requests',
   rsvp_changes: 'RSVP changes',
   weekly_lineup: 'weekly boss lineup',
+  sims_reminder: 'sims reminder',
   signup_sheet: 'a raid night post'
 };
 

@@ -2,7 +2,6 @@
 // checked by the site's own rules (_shared/sims.ts) and saved by
 // discord_save_sims().
 import {
-  asSimSettings,
   setupOf,
   type SetupShape,
   type SimSettings,
@@ -38,13 +37,6 @@ const GREEN = 0x3fb37f;
 const TOP = 3;
 export const SIM_LINK_MAX = 400;
 export const NO_SIMS_HERE = (team: string) => `${team} doesn't use sims on Raid Hub, so nothing was added.`;
-
-// The team's sim settings; null when it has switched loot off, which takes
-// sims off the site too.
-export function teamSimSettings(config: unknown): SimSettings | null {
-  const features = (config as { features?: { loot?: unknown } } | null)?.features;
-  return features?.loot === false ? null : asSimSettings(config);
-}
 
 const stamp = (at: string | Date, style: string) => `<t:${Math.floor(new Date(at).getTime() / 1000)}:${style}>`;
 

@@ -97,6 +97,8 @@ erDiagram
   time_without_time_zone rsvp_time
   text rsvp_timezone
   integer rsvp_hours
+  smallint__ post_weekdays
+  date post_done_on
 }
 "public.team_discord_signup_sheets" {
   integer id

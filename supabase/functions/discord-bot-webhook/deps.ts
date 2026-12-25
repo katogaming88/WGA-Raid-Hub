@@ -6,7 +6,9 @@ import { sheetDb } from '../_shared/signup-sheet-db.ts';
 import { drawPicture, drawSvg } from '../_shared/sheet-picture-draw.ts';
 import { lineupDb } from '../_shared/lineup-db.ts';
 import type { Deps, QueuedPost, RelayDb } from './handler.ts';
+import { type GearRow, gearLevels } from '../_shared/sim-settings.ts';
 import type { RsvpTiming } from './rsvp-batch.ts';
+import type { SimsReminderDb } from './sims-reminder.ts';
 
 type QueuedRow = {
   id: number;
@@ -138,6 +140,142 @@ function supabaseDb(): RelayDb {
   };
 }
 
+// The sims reminder's reads and its day taken (#1891), as the service role.
+function simsReminderDb(): SimsReminderDb {
+  const db = serviceClient;
+  // Every row, 1,000 at a time: PostgREST cuts a longer answer short without
+  // saying so. Each page starts after the last row's key, so a row deleted
+  // between pages can't shift another out of the answer.
+  const all = async (query: (after: number) => PromiseLike<{ data: unknown; error: any }>, key = 'id') => {
+    const rows: any[] = [];
+    for (;;) {
+      const { data, error } = await query(rows.at(-1)?.[key] ?? -1);
+      if (error) throw new Error(error.message);
+      const got = (data as any[] | null) ?? [];
+      rows.push(...got);
+      if (got.length < 1000) return rows;
+    }
+  };
+  // Changes the reminder only while it is still the row that was read: a save,
+  // turning it off, another server and another run all move updated_at.
+  const change = async (teamId: number, revision: string, values: Record<string, unknown>) => {
+    const { data, error } = await db()
+      .from('team_discord_posts')
+      .update({ ...values, updated_at: new Date().toISOString() })
+      .eq('team_id', teamId)
+      .eq('kind', 'sims_reminder')
+      .eq('updated_at', revision)
+      .select('updated_at');
+    if (error) throw new Error(error.message);
+    return ((data as { updated_at: string }[] | null) ?? [])[0]?.updated_at ?? null;
+  };
+  return {
+    async reminders() {
+      const rows = await all(
+        (after) =>
+          db()
+            .from('team_discord_posts')
+            .select(
+              'team_id, channel_id, post_weekdays, post_time, post_timezone, post_done_on, last_posted_at, updated_at, team_discord_config(guild_id, quiet_hours_start, quiet_hours_end, quiet_hours_timezone, teams(name))'
+            )
+            .eq('kind', 'sims_reminder')
+            .not('channel_id', 'is', null)
+            .gt('team_id', after)
+            .order('team_id')
+            .limit(1000),
+        'team_id'
+      );
+      return rows.flatMap((r) => {
+        const c = r.team_discord_config;
+        if (!c?.guild_id) return [];
+        return [
+          {
+            teamId: r.team_id,
+            teamName: c.teams?.name ?? `Team ${r.team_id}`,
+            serverId: c.guild_id,
+            channelId: r.channel_id,
+            weekdays: r.post_weekdays,
+            time: r.post_time,
+            timezone: r.post_timezone,
+            doneOn: r.post_done_on,
+            lastPostedAt: r.last_posted_at,
+            revision: r.updated_at,
+            quietHours: c.quiet_hours_start
+              ? { start: c.quiet_hours_start, end: c.quiet_hours_end, timezone: c.quiet_hours_timezone }
+              : null
+          }
+        ];
+      });
+    },
+    takeDay: (r, day, posting) =>
+      change(r.teamId, r.revision, {
+        post_done_on: day,
+        ...(posting ? { last_posted_at: new Date().toISOString() } : {})
+      }),
+    async giveBack(r, claim) {
+      await change(r.teamId, claim, { post_done_on: r.doneOn, last_posted_at: r.lastPostedAt });
+    },
+    async teamConfig(teamId) {
+      const { data, error } = await db().from('team_settings').select('config').eq('team_id', teamId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { config: unknown } | null)?.config ?? null;
+    },
+    async players(teamId) {
+      const rows = await all((after) =>
+        db()
+          .from('players')
+          .select('id, name_realm, nickname, classes_specs(class, spec), team_members(archived_at, people(discord_id))')
+          .eq('team_id', teamId)
+          .is('archived_at', null)
+          .gt('id', after)
+          .order('id')
+          .limit(1000)
+      );
+      return rows.map((p) => ({
+        id: p.id,
+        name_realm: p.name_realm,
+        nickname: p.nickname,
+        classes_specs: p.classes_specs,
+        // Someone who left the team is named, not tagged.
+        discordId: (!p.team_members?.archived_at && p.team_members?.people?.discord_id) || null
+      }));
+    },
+    // Without their results: who needs a sim goes by dates and setups alone.
+    async sims(teamId) {
+      const [sims, gear] = await Promise.all([
+        all((after) =>
+          db()
+            .from('character_sims')
+            .select(
+              'id, player_id, difficulty, source, simmed_at, fight_style, target_count, fight_length, gear_item_level, classes_specs(class, spec)'
+            )
+            .eq('team_id', teamId)
+            .gt('id', after)
+            .order('id')
+            .limit(1000)
+        ),
+        all((after) =>
+          db()
+            .from('player_equipped_gear')
+            .select('id, player_id, equipment_slot, item_level')
+            .eq('team_id', teamId)
+            .gt('id', after)
+            .order('id')
+            .limit(1000)
+        )
+      ]);
+      const levels = gearLevels(gear as GearRow[]);
+      return sims.map(({ classes_specs, ...s }) => ({
+        ...s,
+        spec: classes_specs?.spec ?? '',
+        className: classes_specs?.class ?? '',
+        gear_now: levels.get(s.player_id) ?? null,
+        character_sim_results: []
+      }));
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -146,6 +284,7 @@ export function productionDeps(): Deps {
     sheets: sheetDb(serviceClient),
     drawPicture: (picture) => drawPicture(picture),
     lineups: lineupDb(serviceClient),
-    drawSvg: (svg) => drawSvg(svg)
+    drawSvg: (svg) => drawSvg(svg),
+    simsReminders: simsReminderDb()
   };
 }

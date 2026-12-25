@@ -2,7 +2,7 @@
 // team's saved settings (team_discord_settings()) and what the discord-settings
 // function read from Discord. No I/O here.
 
-export type PostKind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes' | 'weekly_lineup';
+export type PostKind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes' | 'weekly_lineup' | 'sims_reminder';
 
 export type DiscordPost = {
   kind: PostKind;
@@ -11,6 +11,8 @@ export type DiscordPost = {
   last_posted_at: string | null;
   // The weekly lineup's day (0 is Sunday), time and zone (#1709).
   post_weekday?: number | null;
+  // The sims reminder's days (#1891); its time and zone are the two below.
+  post_weekdays?: number[] | null;
   post_time?: string | null;
   post_timezone?: string | null;
   // RSVP changes only (#1710): null posts each change as it happens.
@@ -63,6 +65,8 @@ export type DiscordRead = {
   server: DiscordServer | null;
 };
 
+// The kinds with a dialog on Settings › Discord. The sims reminder is set on
+// Settings › Loot › Sims and only listed there.
 export const POST_KINDS: { kind: PostKind; label: string; description: string; dialog: string }[] = [
   {
     kind: 'officer_requests',
@@ -96,10 +100,22 @@ export const POST_KINDS: { kind: PostKind; label: string; description: string; d
 // "Wednesdays at 6:00 PM Eastern time", for the weekly lineup's row.
 export function lineupWhen(post: Pick<DiscordPost, 'post_weekday' | 'post_time' | 'post_timezone'>): string | null {
   if (post.post_weekday == null || !post.post_time) return null;
-  const [h = 0, m = 0] = post.post_time.split(':').map(Number);
+  return daysAt([post.post_weekday], post.post_time, post.post_timezone);
+}
+
+// "Mondays and Tuesdays at 6:00 PM Eastern time", for the sims reminder's row.
+export function simsReminderWhen(
+  post: Pick<DiscordPost, 'post_weekdays' | 'post_time' | 'post_timezone'>
+): string | null {
+  if (!post.post_weekdays?.length || !post.post_time) return null;
+  return daysAt(post.post_weekdays, post.post_time, post.post_timezone);
+}
+
+function daysAt(days: number[], time: string, timezone: string | null | undefined): string {
+  const [h = 0, m = 0] = time.split(':').map(Number);
   const clock = `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'AM' : 'PM'}`;
-  const zone = QUIET_ZONES.find((z) => z.id === post.post_timezone)?.label ?? post.post_timezone ?? '';
-  return `${DAY_NAMES[post.post_weekday]}s at ${clock} ${zone}`.trim();
+  const zone = QUIET_ZONES.find((z) => z.id === timezone)?.label ?? timezone ?? '';
+  return `${daysLabel(days)} at ${clock} ${zone}`.trim();
 }
 
 // "Once a day at 9:00 AM Eastern time", "3 hours before each raid", or null
@@ -215,7 +231,7 @@ export const QUIET_ZONES: { id: string; label: string }[] = [
 // Activity (#1711): what the bot posted for the team, from team_discord_activity().
 export type ActivityRow = {
   id: number;
-  kind: Exclude<PostKind, 'weekly_lineup'>;
+  kind: Exclude<PostKind, 'weekly_lineup' | 'sims_reminder'>;
   action:
     'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp' | 'mainswap' | 'leave' | 'signupsClosed';
   status: 'queued' | 'posted' | 'skipped' | 'failed';
