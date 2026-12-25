@@ -14,7 +14,7 @@ async function raider(q, teamId = 1) {
 }
 
 const START = 'select public.create_mplus_group($1, $2, $3, null, 10, 12, 0, 1, 2, null, null, $4) as id';
-const inMinutes = (n) => new Date(Date.now() + n * 60_000).toISOString();
+const inMinutes = (n) => new Date(Date.now() + n * 60000).toISOString();
 const start = async (asUser, lead, minutes, remind = null) =>
   (await asUser(lead.uid, START, [lead.pid, 'Tank', inMinutes(minutes), remind])).rows[0].id;
 const ask = (asUser, who, gid, remind = null) =>
