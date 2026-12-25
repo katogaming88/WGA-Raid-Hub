@@ -38,7 +38,7 @@ describe('discord_set_rsvp()', () => {
     });
   }
 
-  it("the service role sets the presser's own answer, and the change is queued for the RSVP channel", async () => {
+  it("the service role sets the presser's own answer, and the change and a clear are queued for the RSVP channel (#1922)", async () => {
     await withTxn(async ({ q, asRole }) => {
       const { teamId } = await seedTeam(q);
       await q('insert into public.team_discord_config (team_id, guild_id) values ($1, $2)', [
@@ -52,10 +52,15 @@ describe('discord_set_rsvp()', () => {
       const { discordId, pid } = await raider(q, { teamId });
       await asRole('service_role', null)(call, [discordId, teamId, DATE, 'Late', 'traffic']);
       expect(await rsvp(q, pid)).toEqual([{ status: 'Late', note: 'traffic' }]);
+      await asRole('service_role', null)(call, [discordId, teamId, DATE, null, null]);
+      await asRole('service_role', null)(call, [discordId, teamId, DATE, null, null]); // nothing left to clear
       const queued = (
         await q("select payload from public.discord_post_queue where team_id = $1 and kind = 'rsvp_changes'", [teamId])
       ).rows;
-      expect(queued.map((r) => r.payload.status)).toEqual(['Late']);
+      expect(queued.map((r) => [r.payload.status, r.payload.cleared ?? false])).toEqual([
+        ['Late', false],
+        ['Late', true]
+      ]);
     });
   });
 

@@ -346,19 +346,19 @@ export function buildPost(
       const raidDate = text(p.raidDate);
       const status = text(p.status);
       need(charName, raidDate, status);
-      // #2056: an officer's change names them; a clear says what it took away.
+      // #2056, #1922: an officer's change names them; a clear says what it took away.
       const setBy = text(p.setBy);
       const cleared = p.cleared === true;
-      const line = !setBy
-        ? `${charName} marked themselves ${status} for ${raidDate}`
-        : cleared
-          ? `${setBy} cleared ${charName}'s ${status} for ${raidDate} (${backTo(p)})`
+      const line = cleared
+        ? `${setBy ? `${setBy} cleared ${charName}'s` : `${charName} cleared their`} ${status} for ${raidDate} (${backTo(p)})`
+        : !setBy
+          ? `${charName} marked themselves ${status} for ${raidDate}`
           : `${setBy} set ${charName} to ${status} for ${raidDate}`;
       return withPing(roleId, line, {
         color: 0xe0c23d,
         title: 'Raid RSVP Update',
-        // The ping line only shows with a ping role; this names the officer either way.
-        ...(setBy ? { description: line } : {}),
+        // The ping line only shows with a ping role; this names the officer, or says what was cleared, either way.
+        ...(setBy || cleared ? { description: line } : {}),
         fields: [
           field('Player', charName, ''),
           field('Raid Date', raidDate, ''),

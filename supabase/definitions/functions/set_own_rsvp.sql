@@ -14,6 +14,7 @@ declare
   v_is_bench boolean;
   v_is_optional boolean;
   v_name_realm text;
+  v_cleared text;
 begin
   if v_uid is null then
     raise exception 'Not signed in';
@@ -38,7 +39,13 @@ begin
   end if;
 
   if p_status is null then
-    delete from raid_rsvps where team_id = p_team_id and player_id = v_player_id and raid_date = p_raid_date;
+    delete from raid_rsvps where team_id = p_team_id and player_id = v_player_id and raid_date = p_raid_date
+    returning status into v_cleared;
+    if v_cleared is not null then
+      perform queue_discord_post(p_team_id, 'rsvp_changes', 'rsvp', jsonb_build_object(
+        'charName', v_name_realm, 'raidDate', p_raid_date::text, 'status', v_cleared, 'note', null,
+        'cleared', true, 'optional', v_is_optional, 'bench', coalesce(v_is_bench, false)));
+    end if;
     return;
   end if;
 
