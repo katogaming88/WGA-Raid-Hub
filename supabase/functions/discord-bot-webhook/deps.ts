@@ -9,6 +9,8 @@ import type { Deps, QueuedPost, RelayDb } from './handler.ts';
 import { type GearRow, gearLevels } from '../_shared/sim-settings.ts';
 import type { RsvpTiming } from './rsvp-batch.ts';
 import type { SimsReminderDb } from './sims-reminder.ts';
+import { dmChecks } from '../_shared/dm-db.ts';
+import type { MplusReminderDb } from './mplus-reminders.ts';
 
 type QueuedRow = {
   id: number;
@@ -276,6 +278,42 @@ function simsReminderDb(): SimsReminderDb {
   };
 }
 
+// The M+ group reminders (#1889), as the service role.
+function mplusReminderDb(): MplusReminderDb {
+  const db = serviceClient;
+  return {
+    ...dmChecks(db),
+    async claim() {
+      const { data, error } = await db().rpc('claim_mplus_reminders');
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? []).map((r) => ({
+        groupId: r.group_id,
+        playerId: r.player_id,
+        discordId: r.discord_id,
+        path: r.path,
+        startsAt: r.starts_at,
+        dungeon: r.dungeon,
+        keyMin: r.key_min,
+        keyMax: r.key_max,
+        members: r.members
+      }));
+    },
+    async giveBack(r) {
+      const { error } = await db()
+        .from('mplus_group_members')
+        .update({ reminded_at: null })
+        .eq('group_id', r.groupId)
+        .eq('player_id', r.playerId);
+      if (error) throw new Error(error.message);
+    },
+    async discordIdOf(userId) {
+      const { data, error } = await db().from('people').select('discord_id').eq('auth_user_id', userId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { discord_id: string | null } | null)?.discord_id ?? null;
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -285,6 +323,7 @@ export function productionDeps(): Deps {
     drawPicture: (picture) => drawPicture(picture),
     lineups: lineupDb(serviceClient),
     drawSvg: (svg) => drawSvg(svg),
-    simsReminders: simsReminderDb()
+    simsReminders: simsReminderDb(),
+    mplusReminders: mplusReminderDb()
   };
 }

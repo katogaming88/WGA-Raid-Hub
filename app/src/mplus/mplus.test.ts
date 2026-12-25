@@ -32,7 +32,8 @@ const member = (player_id: number, role: MemberRow['role'], status: MemberRow['s
   group_id: 1,
   player_id,
   role,
-  status
+  status,
+  remind_minutes: null
 });
 
 describe('what a group reads as', () => {

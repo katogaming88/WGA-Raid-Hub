@@ -10928,7 +10928,7 @@
         {
           "name": "team_discord_posts_kind_check",
           "type": "CHECK",
-          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text, 'sims_reminder'::text])))",
+          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'weekly_lineup'::text, 'sims_reminder'::text, 'mplus_groups'::text])))",
           "table": "public.team_discord_posts",
           "referenced_table": "",
           "columns": [
@@ -11341,7 +11341,7 @@
         {
           "name": "discord_post_queue_action_check",
           "type": "CHECK",
-          "def": "CHECK ((action = ANY (ARRAY['signup'::text, 'addCharacter'::text, 'selfreceived'::text, 'bis'::text, 'mplus'::text, 'rsvp'::text, 'mainswap'::text, 'leave'::text, 'signupsClosed'::text])))",
+          "def": "CHECK ((action = ANY (ARRAY['signup'::text, 'addCharacter'::text, 'selfreceived'::text, 'bis'::text, 'mplus'::text, 'rsvp'::text, 'mainswap'::text, 'leave'::text, 'signupsClosed'::text, 'mplusGroup'::text])))",
           "table": "public.discord_post_queue",
           "referenced_table": "",
           "columns": [
@@ -11351,7 +11351,7 @@
         {
           "name": "discord_post_queue_kind_check",
           "type": "CHECK",
-          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text])))",
+          "def": "CHECK ((kind = ANY (ARRAY['officer_requests'::text, 'mplus_requests'::text, 'rsvp_changes'::text, 'mplus_groups'::text])))",
           "table": "public.discord_post_queue",
           "referenced_table": "",
           "columns": [
@@ -17375,6 +17375,18 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "remind_minutes",
+          "type": "smallint",
+          "nullable": true,
+          "comment": "How many minutes before the run the bot DMs this raider (#1889); null is no reminder. Sent only while they are a member."
+        },
+        {
+          "name": "reminded_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "comment": "When the bot took this reminder to send (#1889), so it goes out once. Back to null when Discord did not answer, and when a new reminder time is still to come."
         }
       ],
       "indexes": [
@@ -17394,9 +17406,27 @@
           "columns": [
             "player_id"
           ]
+        },
+        {
+          "name": "mplus_group_members_remind_idx",
+          "def": "CREATE INDEX mplus_group_members_remind_idx ON public.mplus_group_members USING btree (group_id) WHERE ((remind_minutes IS NOT NULL) AND (reminded_at IS NULL))",
+          "table": "public.mplus_group_members",
+          "columns": [
+            "group_id"
+          ]
         }
       ],
       "constraints": [
+        {
+          "name": "mplus_group_members_remind_minutes_check",
+          "type": "CHECK",
+          "def": "CHECK ((remind_minutes = ANY (ARRAY[15, 30, 60, 120])))",
+          "table": "public.mplus_group_members",
+          "referenced_table": "",
+          "columns": [
+            "remind_minutes"
+          ]
+        },
         {
           "name": "mplus_group_members_role_check",
           "type": "CHECK",
@@ -18830,6 +18860,51 @@
             "team_id",
             "season",
             "item_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.discord_dm_checks",
+      "type": "BASE TABLE",
+      "comment": "Whether the bot's last direct message to a Discord account got through (#1889): false when Discord refused it because the person does not take messages from server members. One row per account, written by the Edge Functions with the service role. A raider reads their own through my_discord_dm_state().",
+      "columns": [
+        {
+          "name": "discord_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "can_dm",
+          "type": "boolean",
+          "nullable": false
+        },
+        {
+          "name": "checked_at",
+          "type": "timestamp with time zone",
+          "nullable": false,
+          "default": "now()"
+        }
+      ],
+      "indexes": [
+        {
+          "name": "discord_dm_checks_pkey",
+          "def": "CREATE UNIQUE INDEX discord_dm_checks_pkey ON public.discord_dm_checks USING btree (discord_id)",
+          "table": "public.discord_dm_checks",
+          "columns": [
+            "discord_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "discord_dm_checks_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (discord_id)",
+          "table": "public.discord_dm_checks",
+          "referenced_table": "",
+          "columns": [
+            "discord_id"
           ]
         }
       ]
@@ -23705,18 +23780,6 @@
       "type": "FUNCTION"
     },
     {
-      "name": "public.create_mplus_group",
-      "return_type": "int4",
-      "arguments": "p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text",
-      "type": "FUNCTION"
-    },
-    {
-      "name": "public.request_mplus_join",
-      "return_type": "void",
-      "arguments": "p_group_id integer, p_player_id integer, p_role text",
-      "type": "FUNCTION"
-    },
-    {
       "name": "public.answer_mplus_request",
       "return_type": "void",
       "arguments": "p_group_id integer, p_player_id integer, p_accept boolean",
@@ -24266,6 +24329,84 @@
       "name": "public.set_team_sims_reminder",
       "return_type": "void",
       "arguments": "p_team_id integer, p_channel_id text, p_weekdays integer[], p_time time without time zone, p_timezone text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.my_discord_dm_state",
+      "return_type": "text",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.person_owns_player",
+      "return_type": "bool",
+      "arguments": "p_person_id integer, p_player_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.start_mplus_group",
+      "return_type": "int4",
+      "arguments": "p_person_id integer, p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.mplus_group_path",
+      "return_type": "text",
+      "arguments": "p_team_id integer, p_group_id integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.ask_mplus_join",
+      "return_type": "void",
+      "arguments": "p_person_id integer, p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.save_mplus_reminder",
+      "return_type": "void",
+      "arguments": "p_person_id integer, p_group_id integer, p_player_id integer, p_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.create_mplus_group",
+      "return_type": "int4",
+      "arguments": "p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer DEFAULT NULL::integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.request_mplus_join",
+      "return_type": "void",
+      "arguments": "p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer DEFAULT NULL::integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_mplus_reminder",
+      "return_type": "void",
+      "arguments": "p_group_id integer, p_player_id integer, p_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_start_mplus_group",
+      "return_type": "int4",
+      "arguments": "p_discord_id text, p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_request_mplus_join",
+      "return_type": "void",
+      "arguments": "p_discord_id text, p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.discord_set_mplus_reminder",
+      "return_type": "void",
+      "arguments": "p_discord_id text, p_group_id integer, p_player_id integer, p_minutes integer",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.claim_mplus_reminders",
+      "return_type": "record",
+      "arguments": "p_limit integer DEFAULT 25",
       "type": "FUNCTION"
     }
   ],

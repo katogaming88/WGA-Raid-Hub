@@ -8,6 +8,7 @@
 // mention allowed. The bot holds Mention Everyone (Kat, 2026-10-29), so this
 // is the only guard, and a test fails on any builder that leaves it out.
 import { EMBED_FIELD_VALUE_MAX, truncate } from '../_shared/discord-text.ts';
+import { keyLabel, neededLabel } from '../_shared/mplus.ts';
 
 export type Payload = Record<string, unknown>;
 export type Field = { name: string; value: string; inline?: boolean };
@@ -16,10 +17,12 @@ export type Message = {
   content?: string;
   embeds: Embed[];
   allowed_mentions: { parse: never[]; roles: string[]; users: never[] };
+  // 4 leaves out the preview of a link.
+  flags?: number;
 };
 
 // The setting each channel post reads on Settings › Discord (#994, #1712).
-export type Kind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes';
+export type Kind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes' | 'mplus_groups';
 
 // The channel posts the queue carries (#962): discord_post_queue.action's
 // list, each with a builder below.
@@ -32,7 +35,8 @@ export const QUEUED_ACTIONS = [
   'rsvp',
   'mainswap',
   'leave',
-  'signupsClosed'
+  'signupsClosed',
+  'mplusGroup'
 ];
 
 // Who may ask for each action (#959):
@@ -59,6 +63,8 @@ export const ACTIONS: Record<string, Action> = {
   signupSheetSync: { gate: 'signedIn' },
   // A team changed which RSVP answers it offers (#1932): every posted sheet that is not finished.
   signupSheetsRefresh: { gate: 'signedIn' },
+  // Whether the bot can DM the caller, asked as they turn on a reminder (#1889).
+  checkDm: { gate: 'signedIn' },
   verifyChannel: { gate: 'signedIn', officer: true }
 };
 
@@ -139,8 +145,14 @@ function listField(name: string, lines: string[]): Field[] {
 }
 
 // A channel post, from a queued row's action and payload and the time it was
-// queued, pinging roleId.
-export function buildPost(action: string, p: Payload, roleId: string | null, submittedAt: string): Message {
+// queued, pinging roleId. siteUrl is for the posts that link to a page.
+export function buildPost(
+  action: string,
+  p: Payload,
+  roleId: string | null,
+  submittedAt: string,
+  siteUrl?: string
+): Message {
   switch (action) {
     case 'signup': {
       // One notice a day listing the new signups (#1655). A row queued before
@@ -276,6 +288,25 @@ export function buildPost(action: string, p: Payload, roleId: string | null, sub
         ],
         footer: { text: 'Raid nights in range fill in as Extended Leave' }
       });
+    }
+    case 'mplusGroup': {
+      // #1889: one line, not a card. Times show in each reader's own zone.
+      const leader = text(p.leader).replace(/[<>]/g, '');
+      const at = Math.floor(Date.parse(text(p.startsAt)) / 1000);
+      need(leader, Number.isFinite(at) ? 'ok' : '');
+      const n = (v: unknown) => (typeof v === 'number' ? v : 0);
+      const keys = keyLabel({ key_min: n(p.keyMin), key_max: n(p.keyMax) || null });
+      const wanted = neededLabel({ tank: n(p.tank), healer: n(p.healer), dps: n(p.dps) });
+      const what = [text(p.dungeon), keys].filter(Boolean).join(', ');
+      const link = siteUrl
+        ? ` [${wanted ? 'Ask to join' : 'See the group'}](<${siteUrl.replace(/\/$/, '')}${text(p.path)}>)`
+        : '';
+      return {
+        content: `${roleId ? `<@&${roleId}> ` : ''}**${leader}** started an M+ group for <t:${at}:F> (${what})${wanted ? ` and needs ${wanted}` : ''}.${link}`,
+        embeds: [],
+        allowed_mentions: mentions(roleId),
+        flags: 4
+      };
     }
     case 'signupsClosed': {
       // #1613: signups still open when the season started closed by themselves.

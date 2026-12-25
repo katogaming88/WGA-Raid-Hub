@@ -43,7 +43,7 @@ begin
                'rsvp_time', p.rsvp_time,
                'rsvp_timezone', p.rsvp_timezone,
                'rsvp_hours', p.rsvp_hours) order by k.n)
-        from unnest(array['officer_requests', 'mplus_requests', 'rsvp_changes', 'weekly_lineup', 'sims_reminder']) with ordinality as k(kind, n)
+        from unnest(array['officer_requests', 'mplus_requests', 'rsvp_changes', 'weekly_lineup', 'sims_reminder', 'mplus_groups']) with ordinality as k(kind, n)
         left join team_discord_posts p on p.team_id = p_team_id and p.kind = k.kind),
     'sheets', coalesce((
       select jsonb_agg(jsonb_build_object(

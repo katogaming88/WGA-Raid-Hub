@@ -19,6 +19,7 @@ on:
       - 'js/database.types.ts'
       # The sim rules, shared with the bot (#1891).
       - 'supabase/functions/_shared/sim*.ts'
+      - 'supabase/functions/_shared/mplus.ts'
       - 'tests/browser-app/**'
       - 'tests/behavior/**'
       - 'tests/browser/static-server.js'
@@ -31,6 +32,7 @@ on:
       - 'js/database.types.ts'
       # The sim rules, shared with the bot (#1891).
       - 'supabase/functions/_shared/sim*.ts'
+      - 'supabase/functions/_shared/mplus.ts'
       - 'tests/browser-app/**'
       - 'tests/behavior/**'
       - 'tests/browser/static-server.js'

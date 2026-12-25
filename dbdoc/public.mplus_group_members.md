@@ -14,11 +14,14 @@ Who is in each M+ group, and who asked to be (#1529): one row per group and char
 | status | text |  | false |  |  |  |
 | created_at | timestamp with time zone | now() | false |  |  |  |
 | updated_at | timestamp with time zone | now() | false |  |  |  |
+| remind_minutes | smallint |  | true |  |  | How many minutes before the run the bot DMs this raider (#1889); null is no reminder. Sent only while they are a member. |
+| reminded_at | timestamp with time zone |  | true |  |  | When the bot took this reminder to send (#1889), so it goes out once. Back to null when Discord did not answer, and when a new reminder time is still to come. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
+| mplus_group_members_remind_minutes_check | CHECK | CHECK ((remind_minutes = ANY (ARRAY[15, 30, 60, 120]))) |
 | mplus_group_members_role_check | CHECK | CHECK ((role = ANY (ARRAY['Tank'::text, 'Healer'::text, 'DPS'::text]))) |
 | mplus_group_members_status_check | CHECK | CHECK ((status = ANY (ARRAY['requested'::text, 'member'::text, 'declined'::text]))) |
 | mplus_group_members_player_id_fkey | FOREIGN KEY | FOREIGN KEY (player_id) REFERENCES players(id) ON DELETE CASCADE |
@@ -31,6 +34,7 @@ Who is in each M+ group, and who asked to be (#1529): one row per group and char
 | ---- | ---------- |
 | mplus_group_members_pkey | CREATE UNIQUE INDEX mplus_group_members_pkey ON public.mplus_group_members USING btree (group_id, player_id) |
 | mplus_group_members_player_idx | CREATE INDEX mplus_group_members_player_idx ON public.mplus_group_members USING btree (player_id) |
+| mplus_group_members_remind_idx | CREATE INDEX mplus_group_members_remind_idx ON public.mplus_group_members USING btree (group_id) WHERE ((remind_minutes IS NOT NULL) AND (reminded_at IS NULL)) |
 
 ## Triggers
 
@@ -53,6 +57,8 @@ erDiagram
   text status
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
+  smallint remind_minutes
+  timestamp_with_time_zone reminded_at
 }
 "public.mplus_groups" {
   integer id

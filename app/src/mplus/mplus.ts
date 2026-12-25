@@ -1,18 +1,13 @@
 // M+ Groups (#1529): Mythic+ groups a raider starts, and who asked to join.
 // The pure parts: what a group's places are, how it reads, which are still to
 // come. The reads and writes are in useMplus.ts.
-import { ARMOR_BY_CLASS, type PlayerRow } from '../roster/roster';
+import type { PlayerRow } from '../roster/roster';
+import { ARMOR_BY_CLASS, type Armor, type MplusRole } from '../../../supabase/functions/_shared/mplus.ts';
 
-export const ROLES = ['Tank', 'Healer', 'DPS'] as const;
-export type MplusRole = (typeof ROLES)[number];
+// The rules the bot shares (#1889).
+export * from '../../../supabase/functions/_shared/mplus.ts';
+
 export type MemberStatus = 'requested' | 'member' | 'declined';
-export type Armor = 'Plate' | 'Mail' | 'Leather' | 'Cloth';
-export const ARMORS: readonly Armor[] = ['Plate', 'Mail', 'Leather', 'Cloth'];
-
-// A group of five: the leader and four places.
-export const GROUP_SIZE = 5;
-export const MAX_NEEDED = GROUP_SIZE - 1;
-
 export type GroupRow = {
   id: number;
   team_id: number;
@@ -28,59 +23,24 @@ export type GroupRow = {
   note: string | null;
 };
 
-export type MemberRow = { group_id: number; player_id: number; role: MplusRole; status: MemberStatus };
+export type MemberRow = {
+  group_id: number;
+  player_id: number;
+  role: MplusRole;
+  status: MemberStatus;
+  // Their Discord reminder, in minutes before the run (#1889); null is none.
+  remind_minutes: number | null;
+};
 
-// The role a character's spec plays, as an M+ group counts it: Melee and
-// Ranged are both DPS.
-export function roleOfSpec(role: string | null | undefined): MplusRole {
-  return role === 'Tank' ? 'Tank' : role === 'Heal' ? 'Healer' : 'DPS';
-}
+// Whether the bot can message the viewer, as my_discord_dm_state() answers.
+export type DmState = 'unlinked' | 'unknown' | 'open' | 'closed';
 
 export const armorOf = (player: PlayerRow | undefined): Armor | null => {
   const className = player?.classes_specs?.class;
   return className ? (ARMOR_BY_CLASS[className] ?? null) : null;
 };
 
-// "+10", or "+10 to +12".
-export function keyLabel(group: Pick<GroupRow, 'key_min' | 'key_max'>): string {
-  return group.key_max && group.key_max !== group.key_min
-    ? `+${group.key_min} to +${group.key_max}`
-    : `+${group.key_min}`;
-}
-
-export type Places = { tank: number; healer: number; dps: number };
-
-// The places a usual group still wants beside its leader: one tank, one
-// healer and three DPS, less the leader's own role.
-export function usualPlaces(leader: MplusRole): Places {
-  return { tank: leader === 'Tank' ? 0 : 1, healer: leader === 'Healer' ? 0 : 1, dps: leader === 'DPS' ? 2 : 3 };
-}
-
-// The places the leader still wants, counted off by who has taken them: the
-// members besides the leader, by the role they bring. Nothing is stored, so a
-// member who leaves opens theirs again.
-export function placesOpen(group: GroupRow, members: MemberRow[]): Places {
-  const taken = (role: MplusRole) =>
-    members.filter((m) => m.status === 'member' && m.player_id !== group.leader_player_id && m.role === role).length;
-  return {
-    tank: Math.max(0, group.need_tank - taken('Tank')),
-    healer: Math.max(0, group.need_healer - taken('Healer')),
-    dps: Math.max(0, group.need_dps - taken('DPS'))
-  };
-}
-
 export const memberCount = (members: MemberRow[]) => members.filter((m) => m.status === 'member').length;
-
-// "a healer and 2 DPS", or '' when nothing is wanted.
-export function neededLabel(places: Places): string {
-  const parts = [
-    places.tank ? (places.tank === 1 ? 'a tank' : `${places.tank} tanks`) : '',
-    places.healer ? (places.healer === 1 ? 'a healer' : `${places.healer} healers`) : '',
-    places.dps ? (places.dps === 1 ? '1 DPS' : `${places.dps} DPS`) : ''
-  ].filter(Boolean);
-  if (parts.length < 2) return parts[0] ?? '';
-  return `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`;
-}
 
 // The groups still to come, soonest first. A group drops off at its start.
 export const upcoming = (groups: GroupRow[], now: Date): GroupRow[] =>

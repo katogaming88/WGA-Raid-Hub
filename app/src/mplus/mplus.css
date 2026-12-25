@@ -109,3 +109,26 @@
   flex-direction: column;
   gap: var(--space-1);
 }
+/* The reminder (#1889): the checkbox and its time on one line, a problem under. */
+.mplus-remind {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.mplus-card > .mplus-remind {
+  margin-top: var(--space-3);
+}
+.mplus-remind .checkbox {
+  margin: 0;
+}
+.mplus-remind .select {
+  width: auto;
+}
+.mplus-remind p {
+  flex-basis: 100%;
+  margin: 0;
+}
+.mplus-remind-problem {
+  color: var(--bad);
+}

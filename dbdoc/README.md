@@ -128,7 +128,7 @@
 | [public.team_attendance_shares](public.team_attendance_shares.md) | 4 |  | BASE TABLE |
 | [public.season_mplus_dungeons](public.season_mplus_dungeons.md) | 2 | The Mythic+ dungeons in each season's pool (#1529), one row per season and dungeon. The group form offers these and Any. Never edited by a team: added to by the migration that adds a season. | BASE TABLE |
 | [public.mplus_groups](public.mplus_groups.md) | 14 | A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the key level or range, the places still wanted by role, the armor type preferred and a note. Belongs to one team. Written only through create_mplus_group() and delete_mplus_group(); read by the team's raiders and officers and a site admin. Past groups are kept; the page lists only those not yet started. | BASE TABLE |
-| [public.mplus_group_members](public.mplus_group_members.md) | 6 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
+| [public.mplus_group_members](public.mplus_group_members.md) | 8 | Who is in each M+ group, and who asked to be (#1529): one row per group and character. The leader's own character is a member row. status is requested (asked to join, waiting), member, or declined (the leader said no; the raider sees it and may ask again). role is the role the character brings. Written only through the M+ group functions; read like mplus_groups. | BASE TABLE |
 | [public.boss_setups](public.boss_setups.md) | 5 | For each Mythic boss, how many of the 1,000 fastest public kills on Warcraft Logs brought each number of tanks, healers, melee and ranged (#1935). One row per boss, role and count. Written once a day by wcl-sync on the service role, which replaces a boss's rows only when Warcraft Logs returned kills for it. Read through team_boss_setups(), for teams on the team plan. | BASE TABLE |
 | [public.team_leave](public.team_leave.md) | 8 | A raider's current or coming leave on a team (#1860): Extended Leave from starts_on to ends_on (null: until it is ended), with the reason they gave. One row per membership. Raid nights in range fill in as Extended Leave. Written only by set_team_leave() and end_team_leave(). | BASE TABLE |
 | [public.sync_link_codes](public.sync_link_codes.md) | 8 | One-time codes from the Sync app's link page (#1452): a hash of the code, the account that approved it, and the PKCE-style challenge it is bound to. Expire in 5 minutes and work once. Only the database's own functions touch it. | BASE TABLE |
@@ -141,6 +141,7 @@
 | [public.staff_invites](public.staff_invites.md) | 11 | One-time links that bring a person into Staff (#1520). open: made, not used. waiting: opened and accepted, with no powers until an Owner or Admin approves. The code is stored as a sha256 hash. | BASE TABLE |
 | [public.guild_discord_posts](public.guild_discord_posts.md) | 5 | The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel(). | BASE TABLE |
 | [public.team_rare_items](public.team_rare_items.md) | 6 | An officer's call on whether an item is rare for a team and season (#2231): rare items are built first by Build every order. rare = true tags it, rare = false turns down the suggestion from items.has_effect; no row leaves the suggestion standing. Written from the Priority page by officers who manage loot. | BASE TABLE |
+| [public.discord_dm_checks](public.discord_dm_checks.md) | 3 | Whether the bot's last direct message to a Discord account got through (#1889): false when Discord refused it because the person does not take messages from server members. One row per account, written by the Edge Functions with the service role. A raider reads their own through my_discord_dm_state(). | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -454,8 +455,6 @@
 | public.set_team_attendance_shares | void | p_team_id integer, p_shares jsonb, p_mode text | FUNCTION |
 | public.rsvp_answer_off | bool | p_team_id integer, p_status text | FUNCTION |
 | public.set_team_rsvp_off | jsonb | p_team_id integer, p_off text[] | FUNCTION |
-| public.create_mplus_group | int4 | p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text | FUNCTION |
-| public.request_mplus_join | void | p_group_id integer, p_player_id integer, p_role text | FUNCTION |
 | public.answer_mplus_request | void | p_group_id integer, p_player_id integer, p_accept boolean | FUNCTION |
 | public.add_mplus_member | void | p_group_id integer, p_player_id integer, p_role text | FUNCTION |
 | public.remove_mplus_member | void | p_group_id integer, p_player_id integer | FUNCTION |
@@ -548,6 +547,19 @@
 | public.record_character_sim | int4 | p_player_id integer, p_difficulty text, p_class_spec_id integer, p_source text, p_report_id text, p_character_name text, p_character_realm text, p_simmed_at timestamp with time zone, p_fight_style text, p_target_count integer, p_fight_length integer, p_results jsonb, p_person_id integer, p_actor_uid uuid | FUNCTION |
 | public.discord_save_sims | int4 | p_discord_id text, p_team_id integer, p_player_id integer, p_class_spec_id integer, p_source text, p_report_id text, p_character_name text, p_character_realm text, p_simmed_at timestamp with time zone, p_fight_style text, p_target_count integer, p_fight_length integer, p_sims jsonb | FUNCTION |
 | public.set_team_sims_reminder | void | p_team_id integer, p_channel_id text, p_weekdays integer[], p_time time without time zone, p_timezone text | FUNCTION |
+| public.my_discord_dm_state | text |  | FUNCTION |
+| public.person_owns_player | bool | p_person_id integer, p_player_id integer | FUNCTION |
+| public.start_mplus_group | int4 | p_person_id integer, p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer | FUNCTION |
+| public.mplus_group_path | text | p_team_id integer, p_group_id integer | FUNCTION |
+| public.ask_mplus_join | void | p_person_id integer, p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer | FUNCTION |
+| public.save_mplus_reminder | void | p_person_id integer, p_group_id integer, p_player_id integer, p_minutes integer | FUNCTION |
+| public.create_mplus_group | int4 | p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer DEFAULT NULL::integer | FUNCTION |
+| public.request_mplus_join | void | p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer DEFAULT NULL::integer | FUNCTION |
+| public.set_mplus_reminder | void | p_group_id integer, p_player_id integer, p_minutes integer | FUNCTION |
+| public.discord_start_mplus_group | int4 | p_discord_id text, p_player_id integer, p_role text, p_starts_at timestamp with time zone, p_dungeon_id integer, p_key_min integer, p_key_max integer, p_need_tank integer, p_need_healer integer, p_need_dps integer, p_armor_type text, p_note text, p_remind_minutes integer | FUNCTION |
+| public.discord_request_mplus_join | void | p_discord_id text, p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer | FUNCTION |
+| public.discord_set_mplus_reminder | void | p_discord_id text, p_group_id integer, p_player_id integer, p_minutes integer | FUNCTION |
+| public.claim_mplus_reminders | record | p_limit integer DEFAULT 25 | FUNCTION |
 
 ## Enums
 
@@ -2140,6 +2152,8 @@ erDiagram
   text status
   timestamp_with_time_zone created_at
   timestamp_with_time_zone updated_at
+  smallint remind_minutes
+  timestamp_with_time_zone reminded_at
 }
 "public.boss_setups" {
   integer encounter_id FK
@@ -2248,6 +2262,11 @@ erDiagram
   boolean rare
   integer set_by FK
   timestamp_with_time_zone set_at
+}
+"public.discord_dm_checks" {
+  text discord_id
+  boolean can_dm
+  timestamp_with_time_zone checked_at
 }
 ```
 

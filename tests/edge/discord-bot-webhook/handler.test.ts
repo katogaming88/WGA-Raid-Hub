@@ -18,6 +18,10 @@ import {
 import { PRODUCTION_HOST } from '../../../supabase/functions/_shared/discord-destination.ts';
 import { VERSION } from '../../../supabase/functions/discord-bot-webhook/version.ts';
 import type { Kind } from '../../../supabase/functions/discord-bot-webhook/posts.ts';
+import type {
+  MplusReminder,
+  MplusReminderDb
+} from '../../../supabase/functions/discord-bot-webhook/mplus-reminders.ts';
 import { PAYLOADS } from './posts.test.ts';
 import { RAID, type SheetState, fakeSheets } from '../_support/sheets.ts';
 
@@ -25,6 +29,7 @@ const URL = 'http://edge.test/functions/v1/discord-bot-webhook';
 const SERVER = '100000000000000001';
 const CHANNEL = '200000000000000002';
 const ROLE = '300000000000000003';
+const DM_USER = '400000000000000004';
 const TEST_WEBHOOK_URL = 'https://discord.test/api/webhooks/1/x';
 const NOW = '2026-11-01T14:00:00.000Z';
 const CRON = { 'x-cron-secret': 'cron-secret' };
@@ -46,7 +51,8 @@ const KINDS: Record<string, Kind> = {
   selfreceived: 'officer_requests',
   bis: 'officer_requests',
   mplus: 'mplus_requests',
-  rsvp: 'rsvp_changes'
+  rsvp: 'rsvp_changes',
+  mplusGroup: 'mplus_groups'
 };
 
 // A row as claim_discord_posts() hands it over: queued at 1 AM, first try.
@@ -68,6 +74,10 @@ type State = {
   officer?: boolean;
   member?: boolean;
   rows?: QueuedPost[];
+  // The M+ reminders due, and the caller's Discord account and last check (#1889).
+  reminders?: MplusReminder[];
+  discordId?: string | null;
+  canDm?: boolean | null;
   // postSetting throws on these calls (1 = the first).
   failOn?: number[];
 };
@@ -105,7 +115,20 @@ function fakeDb(state: State = {}) {
       return Promise.resolve();
     }
   };
-  return { db, log, finished };
+  const mplus: MplusReminderDb = {
+    claim: () => Promise.resolve(state.reminders ?? []),
+    giveBack: (r) => {
+      log.push('giveBack ' + r.discordId);
+      return Promise.resolve();
+    },
+    discordIdOf: () => Promise.resolve(state.discordId === undefined ? DM_USER : state.discordId),
+    canDm: () => Promise.resolve(state.canDm ?? null),
+    saveDm: (id, can) => {
+      log.push(`saveDm ${id} ${can}`);
+      return Promise.resolve();
+    }
+  };
+  return { db, mplus, log, finished };
 }
 
 // Discord, answered by "METHOD path"; anything unscripted is a 404.
@@ -143,7 +166,7 @@ async function run(
     headers = { Authorization: 'Bearer user-jwt' }
   }: Options = {}
 ) {
-  const { db, log, finished } = fakeDb(state);
+  const { db, mplus, log, finished } = fakeDb(state);
   const sheets = fakeSheets(sheetState);
   const calls: Array<{ key: string; body: any }> = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -160,6 +183,7 @@ async function run(
     env: { get: (name) => env[name] },
     db,
     sheets: sheets.db,
+    mplusReminders: mplus,
     now: () => new Date(NOW),
     sleep: (ms) => {
       slept.push(ms);
@@ -186,7 +210,7 @@ const minutesAfterNow = (n: number) => new Date(Date.parse(NOW) + n * 60_000).to
 // -- The gate ---------------------------------------------------------------
 
 Deno.test('every signed-in action refuses a request with no sign-in, and calls Discord for none', async () => {
-  for (const action of ['signupSheetSync', 'signupSheetsRefresh', 'verifyChannel']) {
+  for (const action of ['signupSheetSync', 'signupSheetsRefresh', 'verifyChannel', 'checkDm']) {
     for (const headers of [{}, { Authorization: 'Bearer anon-key' }]) {
       const { status: code, calls } = await run(notice(action), {
         headers,
@@ -641,4 +665,91 @@ Deno.test('a failed batched post keeps every change for a later try', async () =
       [8, 'queued']
     ]
   );
+});
+
+// -- M+ groups (#1889) --------------------------------------------------------
+
+const REMINDER: MplusReminder = {
+  groupId: 7,
+  playerId: 1,
+  discordId: DM_USER,
+  path: '/g/wga/t/phoenix/calendar/mplus#group-7',
+  startsAt: '2026-11-01T14:30:00.000Z',
+  dungeon: 'Voidscar Arena',
+  keyMin: 10,
+  keyMax: 12,
+  members: ['Katorrí (DPS)', '<@1>Bo (Tank)']
+};
+const DM_OPEN = { 'POST /users/@me/channels': ok({ id: '900' }) };
+const DM_ROUTE = 'POST /channels/900/messages';
+const SITE = { ...PROD_ENV, SITE_URL: 'https://site.test' };
+
+Deno.test('a due M+ reminder is a direct message with the time, the dungeon, the keys and who is in it', async () => {
+  const { body, calls, log } = await drain([], {
+    env: SITE,
+    state: { reminders: [REMINDER] },
+    routes: { ...DM_OPEN, [DM_ROUTE]: ok({}) }
+  });
+  assertEquals(body.mplusReminders, { sent: 1, failed: 0 });
+  assertEquals(calls[0].body, { recipient_id: DM_USER });
+  assertEquals(calls[1].body, {
+    content: [
+      'Your M+ group starts <t:1793543400:R>, at <t:1793543400:t>.',
+      '**Voidscar Arena**, +10 to +12',
+      'In the group: Katorrí (DPS), @1Bo (Tank)',
+      '[Open the group](<https://site.test/g/wga/t/phoenix/calendar/mplus#group-7>)'
+    ].join('\n'),
+    allowed_mentions: { parse: [] }
+  });
+  assertEquals(log.at(-1), `saveDm ${DM_USER} true`);
+});
+
+Deno.test(
+  'a reminder Discord will not deliver is noted, one it did not answer is tried again, and neither stops the next',
+  async () => {
+    const closed = await drain([], {
+      state: { reminders: [REMINDER] },
+      routes: { ...DM_OPEN, [DM_ROUTE]: status(403, { code: 50007 }) }
+    });
+    assertEquals(closed.log.at(-1), `saveDm ${DM_USER} false`);
+    assertEquals(closed.log.includes('giveBack ' + DM_USER), false);
+    const down = await drain([], {
+      state: { reminders: [REMINDER, { ...REMINDER, discordId: '5' }] },
+      routes: { 'POST /users/@me/channels': status(503) }
+    });
+    assertEquals(down.log.slice(-2), ['giveBack ' + DM_USER, 'giveBack 5']);
+    assertEquals(down.body.mplusReminders, { sent: 0, failed: 2 });
+  }
+);
+
+Deno.test('a local stack sends no reminders', async () => {
+  const { body, calls } = await drain([], { env: LOCAL_ENV, state: { reminders: [REMINDER] } });
+  assertEquals([body.mplusReminders, calls.length], [undefined, 0]);
+});
+
+Deno.test('checkDm messages only the caller, once, and answers whether it got through', async () => {
+  const check = (state: State, route: Route = ok({})) =>
+    run({ action: 'checkDm' }, { state, routes: { ...DM_OPEN, [DM_ROUTE]: route } });
+  const first = await check({});
+  assertEquals([first.body.state, first.calls[0].body], ['open', { recipient_id: DM_USER }]);
+  assertEquals((await check({}, status(403, { code: 50007 }))).body.state, 'closed');
+  // Reached before: nothing is sent.
+  const again = await check({ canDm: true });
+  assertEquals([again.body.state, again.calls.length], ['open', 0]);
+  // Refused before: asked again, as they may have changed it.
+  assertEquals((await check({ canDm: false })).body.state, 'open');
+  const none = await check({ discordId: null });
+  assertEquals([none.body.state, none.calls.length], ['unlinked', 0]);
+  const down = await check({}, status(500));
+  assertEquals([down.body.state, down.log.some((l) => l.startsWith('saveDm'))], ['unknown', false]);
+});
+
+Deno.test('a new-group post held past its start is skipped', async () => {
+  const late = await drain([
+    queued('mplusGroup', { payload: { ...PAYLOADS.mplusGroup, startsAt: '2026-11-01T13:00:00Z' } })
+  ]);
+  assertEquals([late.finished[0].status, late.calls.length], ['skipped', 0]);
+  const soon = await drain([queued('mplusGroup')], { env: SITE });
+  assertEquals(soon.finished[0].status, 'posted');
+  assertEquals(posted(soon.calls)[0].body.flags, 4);
 });

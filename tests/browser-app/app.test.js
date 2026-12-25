@@ -647,6 +647,85 @@ const CAL_NIGHT_PAGE = {
   sentinel: 'main:has(.heads-up-item)'
 };
 
+// M+ Groups (#1529) with the Discord reminder (#1889): a raider in one group
+// with a reminder on, waiting on a second, and a third to ask to join.
+const MPLUS_ME = { id: 41, name_realm: 'Katorr\u00ed-Stormrage' };
+const mplusPlayer = (id, name_realm, cls, spec, role) => ({
+  ...CAL_PLAYERS[0],
+  id,
+  name_realm,
+  nickname: null,
+  is_bench: false,
+  classes_specs: { class: cls, spec, role }
+});
+const mplusGroup = (id, leader_player_id, starts_at, over) => ({
+  id,
+  team_id: 1,
+  leader_player_id,
+  starts_at,
+  dungeon_id: null,
+  key_min: 10,
+  key_max: 12,
+  need_tank: 1,
+  need_healer: 1,
+  need_dps: 2,
+  armor_type: null,
+  note: null,
+  ...over
+});
+const mplusMember = (group_id, player_id, role, status = 'member', remind_minutes = null) => ({
+  group_id,
+  player_id,
+  role,
+  status,
+  remind_minutes
+});
+const mplusGroups = (label, dm, extra = {}) => ({
+  label,
+  path: '/g/wga/t/phoenix/calendar/mplus',
+  sentinel: 'main .mplus-remind',
+  clock: CAL_TODAY,
+  session: storedSession({ battlenet: 'Katorri#1', discord: 'Katorri' }),
+  person: {
+    discordId: 'discord-katorri-1',
+    person: {
+      site_admin: false,
+      guild_officer: false,
+      boe_manager: false,
+      teams: [
+        {
+          team_id: 1,
+          team_member_id: 941,
+          role: 'raider',
+          characters: [{ player_id: 41, name_realm: MPLUS_ME.name_realm, url_code: null, archived_at: null }]
+        }
+      ]
+    }
+  },
+  tables: {
+    players: [
+      mplusPlayer(41, MPLUS_ME.name_realm, 'Warlock', 'Demonology', 'Ranged'),
+      mplusPlayer(42, 'Brannoc-Stormrage', 'Warrior', 'Protection', 'Tank'),
+      mplusPlayer(43, 'Sylvenne-Stormrage', 'Priest', 'Holy', 'Heal')
+    ],
+    mplus_groups: [
+      mplusGroup(7, 42, '2026-05-14T00:00:00Z', { dungeon_id: 585, need_tank: 0, note: 'Vault run' }),
+      mplusGroup(8, 43, '2026-05-15T23:30:00Z', { need_healer: 0, key_min: 14, key_max: null }),
+      mplusGroup(9, 42, '2026-05-17T18:00:00Z', { need_tank: 0, armor_type: 'Cloth' })
+    ],
+    mplus_group_members: [
+      mplusMember(7, 42, 'Tank'),
+      mplusMember(7, 41, 'DPS', 'member', 60),
+      mplusMember(8, 43, 'Healer'),
+      mplusMember(8, 41, 'DPS', 'requested'),
+      mplusMember(9, 42, 'Tank')
+    ],
+    mplus_dungeons: [{ dungeon_id: 585, name: 'Voidscar Arena' }]
+  },
+  rpc: { my_discord_dm_state: dm },
+  ...extra
+});
+
 // The officer's raid schedule (#1361): the Edit schedule panel, which reads
 // every column of the weekly nights; an empty day with the add form; and a
 // cancelled night with its reason and the way back.
@@ -2365,6 +2444,12 @@ const STATES = [
   { label: 'guild home, member, light', ...GUILD, colorScheme: 'light' },
   { label: 'guild home, officer', ...GUILD_OFFICER },
   { label: 'guild home, officer, light', ...GUILD_OFFICER, colorScheme: 'light' },
+  mplusGroups('M+ groups with a Discord reminder', 'open'),
+  mplusGroups('M+ groups when the bot cannot message them, light', 'closed', { colorScheme: 'light' }),
+  mplusGroups('M+ groups, asking to join with no Discord account', 'unlinked', {
+    click: 'main article >> nth=2 >> role=button[name="Ask to join"]',
+    afterClick: 'role=dialog >> .mplus-remind'
+  }),
   { label: 'calendar month, officer', ...CAL_MONTH },
   { label: 'calendar month, officer, light', ...CAL_MONTH, colorScheme: 'light' },
   {

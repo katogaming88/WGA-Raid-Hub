@@ -2,7 +2,7 @@ import { useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { useSeasons } from '../calendar/useCalendar';
 import { currentSeason } from '../profile/profile';
 import type { GearRow } from '../roster/roster';
-import type { Armor, GroupRow, MemberRow, MplusRole } from './mplus';
+import type { Armor, DmState, GroupRow, MemberRow, MplusRole } from './mplus';
 
 export const groupsKey = (teamId: number) => ['mplus-groups', teamId] as const;
 
@@ -25,7 +25,7 @@ export function useMplusGroups(teamId: number) {
     if (!rows.length) return { data: { groups: [], members: [] }, error: null };
     const members = await client
       .from('mplus_group_members')
-      .select('group_id, player_id, role, status')
+      .select('group_id, player_id, role, status, remind_minutes')
       .in(
         'group_id',
         rows.map((g) => g.id)
@@ -104,6 +104,7 @@ export type NewGroup = {
   needDps: number;
   armor: Armor | null;
   note: string;
+  remind: number | null;
 };
 
 export function useStartGroup(teamId: number) {
@@ -120,7 +121,8 @@ export function useStartGroup(teamId: number) {
         p_need_healer: g.needHealer,
         p_need_dps: g.needDps,
         p_armor_type: g.armor as string,
-        p_note: g.note
+        p_note: g.note,
+        p_remind_minutes: g.remind as number
       });
       return { data: (result.data ?? 0) as number, error: result.error };
     },
@@ -129,12 +131,13 @@ export function useStartGroup(teamId: number) {
 }
 
 export function useAskToJoin(teamId: number) {
-  return useSupabaseMutation<null, { groupId: number; playerId: number; role: MplusRole }>(
+  return useSupabaseMutation<null, { groupId: number; playerId: number; role: MplusRole; remind: number | null }>(
     async (client, v) => {
       const result = await client.rpc('request_mplus_join', {
         p_group_id: v.groupId,
         p_player_id: v.playerId,
-        p_role: v.role
+        p_role: v.role,
+        p_remind_minutes: v.remind as number
       });
       return { data: null, error: result.error };
     },
@@ -188,5 +191,42 @@ export function useDeleteGroup(teamId: number) {
       return { data: null, error: result.error };
     },
     { key: ['mplus-delete', teamId], refreshes: [groupsKey(teamId)] }
+  );
+}
+
+// The viewer's own reminder for a group (#1889); null turns it off.
+export function useSetReminder(teamId: number) {
+  return useSupabaseMutation<null, { groupId: number; playerId: number; minutes: number | null }>(
+    async (client, v) => {
+      const result = await client.rpc('set_mplus_reminder', {
+        p_group_id: v.groupId,
+        p_player_id: v.playerId,
+        p_minutes: v.minutes as number
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['mplus-remind', teamId], refreshes: [groupsKey(teamId)] }
+  );
+}
+
+const dmKey = ['discord-dm-state'] as const;
+
+// Whether the bot's last message to the viewer got through.
+export function useDmState() {
+  return useSupabaseQuery<DmState | null>(dmKey, async (client) => {
+    const result = await client.rpc('my_discord_dm_state');
+    return { data: (result.data as DmState | null) ?? null, error: result.error };
+  });
+}
+
+// Finds out by messaging them: Discord has no way to ask. Someone it reached
+// before is not messaged again.
+export function useCheckDm() {
+  return useSupabaseMutation<null, void>(
+    async (client) => {
+      const { error } = await client.functions.invoke('discord-bot-webhook', { body: { action: 'checkDm' } });
+      return { data: null, error };
+    },
+    { key: ['discord-dm-check'], refreshes: [dmKey] }
   );
 }

@@ -4,7 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers, type Read } from '../test/fakeSupabase';
 import type { PlayerRow } from '../roster/roster';
-import type { GroupRow, MemberRow } from './mplus';
+import type { DmState, GroupRow, MemberRow } from './mplus';
 
 // The M+ Groups page (#1529): a raider starts a group or asks to join, the
 // leader answers. The database rules are in tests/rls/mplus-groups.test.js.
@@ -39,7 +39,7 @@ const GROUP: GroupRow = {
   armor_type: 'Leather',
   note: 'Timing it'
 };
-const LEADER: MemberRow = { group_id: 7, player_id: 2, role: 'DPS', status: 'member' };
+const LEADER: MemberRow = { group_id: 7, player_id: 2, role: 'DPS', status: 'member', remind_minutes: null };
 
 const who = (role: string, playerIds: number[]) => ({
   site_admin: false,
@@ -62,7 +62,7 @@ const who = (role: string, playerIds: number[]) => ({
 
 function handlers(
   person: ReturnType<typeof who> | null,
-  options: { members?: MemberRow[]; groups?: GroupRow[]; failRpc?: string } = {}
+  options: { members?: MemberRow[]; groups?: GroupRow[]; failRpc?: string; dm?: DmState } = {}
 ): FakeHandlers {
   const base = seededHandlers();
   const tables: Record<string, (read: Read) => unknown> = {
@@ -87,6 +87,7 @@ function handlers(
     rpc(name, args) {
       if (name === 'current_discord_id') return { data: person ? 'discord-ana' : null };
       if (name === 'resolve_person') return { data: person };
+      if (name === 'my_discord_dm_state') return { data: options.dm ?? 'open' };
       if (name === options.failRpc) return { error: { message: 'This group is full.' } };
       if (name === 'create_mplus_group') return { data: 99 };
       if (
@@ -95,7 +96,8 @@ function handlers(
           'answer_mplus_request',
           'add_mplus_member',
           'remove_mplus_member',
-          'delete_mplus_group'
+          'delete_mplus_group',
+          'set_mplus_reminder'
         ].includes(name)
       )
         return { data: null };
@@ -143,14 +145,17 @@ describe('the M+ Groups page', () => {
     await userEvent.click(dialog.getByRole('button', { name: 'Ask to join' }));
     await expect
       .poll(() => client.rpcs)
-      .toContainEqual(['request_mplus_join', { p_group_id: 7, p_player_id: 3, p_role: 'Healer' }]);
+      .toContainEqual([
+        'request_mplus_join',
+        { p_group_id: 7, p_player_id: 3, p_role: 'Healer', p_remind_minutes: null }
+      ]);
   });
 
   it('shows the leader a request with its class, role, armor and item level, and accepts it', async () => {
     const { client } = renderApp(
       PATH,
       handlers(who('raider', [2]), {
-        members: [LEADER, { group_id: 7, player_id: 1, role: 'Tank', status: 'requested' }]
+        members: [LEADER, { group_id: 7, player_id: 1, role: 'Tank', status: 'requested', remind_minutes: null }]
       })
     );
     const requests = within(
@@ -171,8 +176,8 @@ describe('the M+ Groups page', () => {
       handlers(who('raider', [2]), {
         members: [
           LEADER,
-          { group_id: 7, player_id: 1, role: 'Tank', status: 'requested' },
-          { group_id: 7, player_id: 3, role: 'Healer', status: 'member' }
+          { group_id: 7, player_id: 1, role: 'Tank', status: 'requested', remind_minutes: null },
+          { group_id: 7, player_id: 3, role: 'Healer', status: 'member', remind_minutes: null }
         ]
       })
     );
@@ -202,8 +207,8 @@ describe('the M+ Groups page', () => {
       handlers(who('raider', [1, 3]), {
         members: [
           LEADER,
-          { group_id: 7, player_id: 1, role: 'Tank', status: 'requested' },
-          { group_id: 7, player_id: 3, role: 'Healer', status: 'declined' }
+          { group_id: 7, player_id: 1, role: 'Tank', status: 'requested', remind_minutes: null },
+          { group_id: 7, player_id: 3, role: 'Healer', status: 'declined', remind_minutes: null }
         ]
       })
     );
@@ -215,10 +220,10 @@ describe('the M+ Groups page', () => {
   it('shows a full group as full, with no Ask to join', async () => {
     const crowd: MemberRow[] = [
       LEADER,
-      { group_id: 7, player_id: 3, role: 'Healer', status: 'member' },
-      { group_id: 7, player_id: 11, role: 'DPS', status: 'member' },
-      { group_id: 7, player_id: 12, role: 'DPS', status: 'member' },
-      { group_id: 7, player_id: 13, role: 'Tank', status: 'member' }
+      { group_id: 7, player_id: 3, role: 'Healer', status: 'member', remind_minutes: null },
+      { group_id: 7, player_id: 11, role: 'DPS', status: 'member', remind_minutes: null },
+      { group_id: 7, player_id: 12, role: 'DPS', status: 'member', remind_minutes: null },
+      { group_id: 7, player_id: 13, role: 'Tank', status: 'member', remind_minutes: null }
     ];
     renderApp(PATH, handlers(who('raider', [1]), { members: crowd }));
     const card = within(await screen.findByRole('article'));
@@ -256,7 +261,8 @@ describe('the M+ Groups page', () => {
           p_need_healer: 1,
           p_need_dps: 3,
           p_armor_type: 'Leather',
-          p_note: 'Vault run'
+          p_note: 'Vault run',
+          p_remind_minutes: null
         }
       ]);
   });
@@ -316,5 +322,70 @@ describe('the M+ Groups page', () => {
     renderApp(PATH, handlers(who('officer', [1])));
     const card = within(await screen.findByRole('article'));
     expect(card.getByRole('button', { name: 'Delete group' })).toBeInTheDocument();
+  });
+
+  describe('Remind me on Discord (#1889)', () => {
+    const inGroup = (minutes: number | null): MemberRow[] => [
+      LEADER,
+      { group_id: 7, player_id: 1, role: 'Tank', status: 'member', remind_minutes: minutes }
+    ];
+
+    it('is sent with a new group and with a request, at the time picked', async () => {
+      const { client } = renderApp(PATH, handlers(who('raider', [1])));
+      const card = within(await screen.findByRole('article'));
+      await userEvent.click(card.getByRole('button', { name: 'Ask to join' }));
+      const ask = within(await screen.findByRole('dialog', { name: 'Ask to join' }));
+      await userEvent.click(ask.getByRole('checkbox', { name: /Remind me on Discord/ }));
+      await userEvent.selectOptions(ask.getByLabelText('How long before'), '1 hour before');
+      await userEvent.click(ask.getByRole('button', { name: 'Ask to join' }));
+      await expect
+        .poll(() => client.rpcs)
+        .toContainEqual([
+          'request_mplus_join',
+          { p_group_id: 7, p_player_id: 1, p_role: 'Tank', p_remind_minutes: 60 }
+        ]);
+      await userEvent.click(screen.getByRole('button', { name: 'Start a group' }));
+      const start = within(await screen.findByRole('dialog', { name: 'Start a group' }));
+      await userEvent.click(start.getByRole('checkbox', { name: /Remind me on Discord/ }));
+      fireEvent.change(start.getByLabelText(/Date and start time/), { target: { value: '2099-01-10T20:00' } });
+      await userEvent.click(start.getByRole('button', { name: 'Start group' }));
+      await expect
+        .poll(() => client.rpcs.find(([name]) => name === 'create_mplus_group')?.[1])
+        .toMatchObject({ p_remind_minutes: 30 });
+    });
+
+    it('is turned on, moved and off from the group card', async () => {
+      const { client } = renderApp(PATH, handlers(who('raider', [1]), { members: inGroup(60) }));
+      const box = await screen.findByRole('checkbox', { name: 'Remind me on Discord' });
+      expect(box).toBeChecked();
+      await userEvent.selectOptions(screen.getByLabelText('How long before'), '2 hours before');
+      const saved = (minutes: number | null) => [
+        'set_mplus_reminder',
+        { p_group_id: 7, p_player_id: 1, p_minutes: minutes }
+      ];
+      await expect.poll(() => client.rpcs).toContainEqual(saved(120));
+      await expect.poll(() => (box as HTMLInputElement).disabled).toBe(false);
+      await userEvent.click(box);
+      await expect.poll(() => client.rpcs).toContainEqual(saved(null));
+    });
+
+    it('shows only for someone in the group or waiting on it', async () => {
+      renderApp(PATH, handlers(who('raider', [3]), { members: inGroup(60) }));
+      await screen.findByRole('article');
+      expect(screen.queryByRole('checkbox', { name: /Remind me/ })).not.toBeInTheDocument();
+    });
+
+    it('says when the bot can’t message them', async () => {
+      renderApp(PATH, handlers(who('raider', [1]), { members: inGroup(30), dm: 'closed' }));
+      expect(await screen.findByText(/this reminder won’t reach you/)).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Check again' })).toBeInTheDocument();
+    });
+
+    it('cannot be turned on with no Discord account, and offers to connect one', async () => {
+      renderApp(PATH, handlers(who('raider', [1]), { members: inGroup(null), dm: 'unlinked' }));
+      expect(await screen.findByText(/until your Discord account is connected/)).toBeInTheDocument();
+      expect(screen.getByRole('checkbox', { name: /Remind me/ })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Connect Discord' })).toBeInTheDocument();
+    });
   });
 });

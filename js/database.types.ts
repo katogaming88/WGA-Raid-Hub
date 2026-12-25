@@ -911,6 +911,24 @@ export type Database = {
         }
         Relationships: []
       }
+      discord_dm_checks: {
+        Row: {
+          can_dm: boolean
+          checked_at: string
+          discord_id: string
+        }
+        Insert: {
+          can_dm: boolean
+          checked_at?: string
+          discord_id: string
+        }
+        Update: {
+          can_dm?: boolean
+          checked_at?: string
+          discord_id?: string
+        }
+        Relationships: []
+      }
       discord_find_ticket: {
         Row: {
           channel_id: string
@@ -1719,6 +1737,8 @@ export type Database = {
           created_at: string
           group_id: number
           player_id: number
+          remind_minutes: number | null
+          reminded_at: string | null
           role: string
           status: string
           updated_at: string
@@ -1727,6 +1747,8 @@ export type Database = {
           created_at?: string
           group_id: number
           player_id: number
+          remind_minutes?: number | null
+          reminded_at?: string | null
           role: string
           status: string
           updated_at?: string
@@ -1735,6 +1757,8 @@ export type Database = {
           created_at?: string
           group_id?: number
           player_id?: number
+          remind_minutes?: number | null
+          reminded_at?: string | null
           role?: string
           status?: string
           updated_at?: string
@@ -7161,6 +7185,16 @@ export type Database = {
         }
         Returns: undefined
       }
+      ask_mplus_join: {
+        Args: {
+          p_group_id: number
+          p_person_id: number
+          p_player_id: number
+          p_remind_minutes: number
+          p_role: string
+        }
+        Returns: undefined
+      }
       attendance_items_waiting: { Args: { p_team_id: number }; Returns: number }
       attendance_rsvps_before_start: {
         Args: { p_dates: string[]; p_team_id: number }
@@ -7349,6 +7383,20 @@ export type Database = {
           team_id: number
         }[]
       }
+      claim_mplus_reminders: {
+        Args: { p_limit?: number }
+        Returns: {
+          discord_id: string
+          dungeon: string
+          group_id: number
+          key_max: number
+          key_min: number
+          members: string[]
+          path: string
+          player_id: number
+          starts_at: string
+        }[]
+      }
       claim_name: {
         Args: { p_name_id: number; p_team_id: number }
         Returns: undefined
@@ -7396,6 +7444,7 @@ export type Database = {
           p_need_tank: number
           p_note: string
           p_player_id: number
+          p_remind_minutes?: number
           p_role: string
           p_starts_at: string
         }
@@ -7497,6 +7546,16 @@ export type Database = {
           slot: string
         }[]
       }
+      discord_request_mplus_join: {
+        Args: {
+          p_discord_id: string
+          p_group_id: number
+          p_player_id: number
+          p_remind_minutes: number
+          p_role: string
+        }
+        Returns: undefined
+      }
       discord_save_sims: {
         Args: {
           p_character_name: string
@@ -7525,6 +7584,15 @@ export type Database = {
         }
         Returns: undefined
       }
+      discord_set_mplus_reminder: {
+        Args: {
+          p_discord_id: string
+          p_group_id: number
+          p_minutes: number
+          p_player_id: number
+        }
+        Returns: undefined
+      }
       discord_set_rsvp: {
         Args: {
           p_discord_id: string
@@ -7534,6 +7602,24 @@ export type Database = {
           p_team_id: number
         }
         Returns: undefined
+      }
+      discord_start_mplus_group: {
+        Args: {
+          p_armor_type: string
+          p_discord_id: string
+          p_dungeon_id: number
+          p_key_max: number
+          p_key_min: number
+          p_need_dps: number
+          p_need_healer: number
+          p_need_tank: number
+          p_note: string
+          p_player_id: number
+          p_remind_minutes: number
+          p_role: string
+          p_starts_at: string
+        }
+        Returns: number
       }
       discord_submit_boe_found: {
         Args: {
@@ -7807,9 +7893,14 @@ export type Database = {
         Args: { p_application_id: number; p_detail: string; p_reason: string }
         Returns: undefined
       }
+      mplus_group_path: {
+        Args: { p_group_id: number; p_team_id: number }
+        Returns: string
+      }
       my_active_player_ids: { Args: never; Returns: number[] }
       my_applications: { Args: never; Returns: Json }
       my_audit_character_keys: { Args: never; Returns: string[] }
+      my_discord_dm_state: { Args: never; Returns: string }
       my_guild_officer_team_ids: { Args: never; Returns: number[] }
       my_guild_permission_team_ids: {
         Args: { p_permission: string }
@@ -7860,6 +7951,10 @@ export type Database = {
       }
       only_guild_id: { Args: never; Returns: number }
       person_for_discord_id: { Args: { p_discord_id: string }; Returns: number }
+      person_owns_player: {
+        Args: { p_person_id: number; p_player_id: number }
+        Returns: boolean
+      }
       plan_raid_night: {
         Args: { p_raid_date: string; p_team_id: number }
         Returns: number
@@ -8122,7 +8217,12 @@ export type Database = {
         Returns: number
       }
       request_mplus_join: {
-        Args: { p_group_id: number; p_player_id: number; p_role: string }
+        Args: {
+          p_group_id: number
+          p_player_id: number
+          p_remind_minutes?: number
+          p_role: string
+        }
         Returns: undefined
       }
       resolve_actor_name: {
@@ -8222,6 +8322,15 @@ export type Database = {
           p_target_count: number
         }
         Returns: number
+      }
+      save_mplus_reminder: {
+        Args: {
+          p_group_id: number
+          p_minutes: number
+          p_person_id: number
+          p_player_id: number
+        }
+        Returns: undefined
       }
       save_priority_order: {
         Args: {
@@ -8390,6 +8499,10 @@ export type Database = {
       set_loot_responses: {
         Args: { p_responses: Json; p_team_id: number }
         Returns: Json
+      }
+      set_mplus_reminder: {
+        Args: { p_group_id: number; p_minutes: number; p_player_id: number }
+        Returns: undefined
       }
       set_own_missing_spec: {
         Args: { p_class_spec_id: number; p_player_id: number }
@@ -8643,6 +8756,24 @@ export type Database = {
       staff_rank: { Args: never; Returns: string }
       staff_remove: { Args: { p_person_id: number }; Returns: undefined }
       staff_turn_down: { Args: { p_invite_id: number }; Returns: undefined }
+      start_mplus_group: {
+        Args: {
+          p_armor_type: string
+          p_dungeon_id: number
+          p_key_max: number
+          p_key_min: number
+          p_need_dps: number
+          p_need_healer: number
+          p_need_tank: number
+          p_note: string
+          p_person_id: number
+          p_player_id: number
+          p_remind_minutes: number
+          p_role: string
+          p_starts_at: string
+        }
+        Returns: number
+      }
       start_recruit_trial: {
         Args: { p_application_id: number }
         Returns: number

@@ -18,7 +18,7 @@ begin
   if not (has_team_permission(p_team_id, 'change_discord_settings') or is_site_admin()) then
     raise exception 'Not authorized';
   end if;
-  if p_kind is null or p_kind not in ('officer_requests', 'mplus_requests', 'rsvp_changes') then
+  if p_kind is null or p_kind not in ('officer_requests', 'mplus_requests', 'rsvp_changes', 'mplus_groups') then
     raise exception 'That is not a kind of post';
   end if;
   if p_channel_id is not null and p_channel_id !~ '^[0-9]{17,20}$' then

@@ -1046,6 +1046,8 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
       '`/raider sim` -- add a Raidbots or QE Live sim',
       '`/raider received` -- mark an item you got outside a guild raid as received',
       '`/boe found` -- report a BoE you found',
+      '`/mplus start` -- start an M+ group',
+      '`/mplus find` -- find an M+ group and ask to join',
       "`/officer invite` -- post the team's invite link"
     ].join('\n')
   );

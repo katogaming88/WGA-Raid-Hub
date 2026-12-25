@@ -9,10 +9,12 @@
 // minute by pg_cron, takes the due rows of teams not in quiet hours and posts
 // each once. A post that fails waits and tries again, five tries in all, then
 // stays as failed. A team can batch its RSVP changes (#1710, rsvp-batch.ts): a
-// change waits for its batched post, and waiting uses up no try.
+// change waits for its batched post, and waiting uses up no try. The drain also
+// sends the M+ group reminders due (#1889, mplus-reminders.ts).
 //
 // POST { action, team?, teamId?, payload? }:
 //   - drain, signupSheets and optionalReminder: a scheduled job's x-cron-secret.
+//   - checkDm: a signed-in caller, about their own Discord account (#1889).
 //   - signupSheetSync, verifyChannel: a signed-in caller; signupSheetSync for
 //     someone on the team, verifyChannel for whoever may change the team's
 //     Discord settings. `team` is the team's
@@ -53,6 +55,8 @@ import {
   mentions
 } from './posts.ts';
 import { type RsvpTiming, buildRsvpDigest, dueAt } from './rsvp-batch.ts';
+import { checkDm } from '../_shared/dm.ts';
+import { type MplusReminderDb, sweepMplusReminders } from './mplus-reminders.ts';
 import { type SimsReminderDb, sweepSimsReminders } from './sims-reminder.ts';
 import { VERSION } from './version.ts';
 
@@ -119,6 +123,8 @@ export type Deps = {
   drawSvg?: (svg: string) => Promise<Uint8Array>;
   // The sims reminder's reads (#1891).
   simsReminders?: SimsReminderDb;
+  // The M+ group reminders due, and whether the bot can DM someone (#1889).
+  mplusReminders?: MplusReminderDb;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -208,6 +214,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
   // The gate, before anything is read on the caller's behalf.
   const authHeader = req.headers.get('Authorization');
+  let userId = '';
   if (def.gate === 'cron') {
     const secret = deps.env.get(CRON_SECRET);
     // An unset secret refuses everything rather than letting everything in.
@@ -215,6 +222,7 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   } else if (def.gate === 'signedIn') {
     const user = authHeader ? await deps.db.getUser(authHeader) : null;
     if (!user) return refuse(NOT_SIGNED_IN, 401);
+    userId = user.id;
   }
 
   const dest = resolveBot(deps.env);
@@ -347,7 +355,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       }
       await settle(row, finish);
     }
-    return jsonResponse({ success: true, claimed: rows.length });
+    const mplusReminders =
+      deps.mplusReminders && dest.kind === 'bot'
+        ? await sweepMplusReminders({
+            db: deps.mplusReminders,
+            discord: sheetContext(deps, token!, now).discord,
+            siteUrl: deps.env.get('SITE_URL')
+          })
+        : null;
+    return jsonResponse({ success: true, claimed: rows.length, ...(mplusReminders ? { mplusReminders } : {}) });
+  }
+
+  if (action === 'checkDm') {
+    // Only ever about the caller's own account, so it can message nobody else.
+    const discordId = deps.mplusReminders ? await deps.mplusReminders.discordIdOf(userId) : null;
+    if (!discordId) return jsonResponse({ success: true, state: 'unlinked' });
+    if (dest.kind !== 'bot') return jsonResponse({ success: true, state: 'unknown' });
+    const can = await checkDm(deps.mplusReminders!, sheetContext(deps, token!, now).discord, discordId);
+    return jsonResponse({ success: true, state: can === null ? 'unknown' : can ? 'open' : 'closed' });
   }
 
   const teamKey = typeof parsed.team === 'string' ? parsed.team : '';
@@ -435,9 +460,14 @@ async function postQueued(
   token: string | undefined,
   row: QueuedPost
 ): Promise<Finish> {
+  // A group's post held past its start (quiet hours) has nothing left to ask.
+  const now = (deps.now ?? (() => new Date()))();
+  if (row.action === 'mplusGroup' && Date.parse(String(row.payload.startsAt)) <= now.getTime()) {
+    return { status: 'skipped', lastError: 'The group had already started' };
+  }
   const setting = await deps.db.postSetting(row.teamId, row.kind);
   return sendPost(deps, dest, token, row.teamId, row.kind, setting, (roleId) =>
-    buildPost(row.action, row.payload, roleId, row.createdAt)
+    buildPost(row.action, row.payload, roleId, row.createdAt, deps.env.get('SITE_URL'))
   );
 }
 

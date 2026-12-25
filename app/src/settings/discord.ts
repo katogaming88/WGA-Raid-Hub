@@ -2,7 +2,8 @@
 // team's saved settings (team_discord_settings()) and what the discord-settings
 // function read from Discord. No I/O here.
 
-export type PostKind = 'officer_requests' | 'mplus_requests' | 'rsvp_changes' | 'weekly_lineup' | 'sims_reminder';
+export type PostKind =
+  'officer_requests' | 'mplus_requests' | 'rsvp_changes' | 'weekly_lineup' | 'sims_reminder' | 'mplus_groups';
 
 export type DiscordPost = {
   kind: PostKind;
@@ -80,6 +81,13 @@ export const POST_KINDS: { kind: PostKind; label: string; description: string; d
     description: 'Someone in full Mythic, max-upgraded gear asks to stop M+ for the season',
     dialog:
       'A post when a raider whose gear is all Mythic and fully upgraded asks not to need M+ for the rest of the season.'
+  },
+  {
+    kind: 'mplus_groups',
+    label: 'M+ groups',
+    description: 'Someone starts an M+ group, with a link to ask to join',
+    dialog:
+      'One line when someone starts an M+ group on the site or in Discord: when, the keys and who they still need.'
   },
   {
     kind: 'rsvp_changes',
@@ -233,7 +241,16 @@ export type ActivityRow = {
   id: number;
   kind: Exclude<PostKind, 'weekly_lineup' | 'sims_reminder'>;
   action:
-    'signup' | 'addCharacter' | 'selfreceived' | 'bis' | 'mplus' | 'rsvp' | 'mainswap' | 'leave' | 'signupsClosed';
+    | 'signup'
+    | 'addCharacter'
+    | 'selfreceived'
+    | 'bis'
+    | 'mplus'
+    | 'rsvp'
+    | 'mainswap'
+    | 'leave'
+    | 'signupsClosed'
+    | 'mplusGroup';
   status: 'queued' | 'posted' | 'skipped' | 'failed';
   attempts: number;
   at: string;
@@ -252,7 +269,8 @@ const ACTION_LABELS: Record<ActivityRow['action'], string> = {
   rsvp: 'RSVP change',
   mainswap: 'Main change request',
   leave: 'Leave notice',
-  signupsClosed: 'Signups closed'
+  signupsClosed: 'Signups closed',
+  mplusGroup: 'New M+ group'
 };
 
 // "RSVP change, #phoenix-attendance", and what went wrong in words an officer
