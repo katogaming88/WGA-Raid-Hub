@@ -24,6 +24,8 @@ const REMINDER: SimsReminder = {
   time: '18:00:00',
   timezone: 'America/New_York',
   doneOn: '2026-12-22',
+  lastPostedAt: null,
+  revision: '0',
   quietHours: null
 };
 
@@ -36,7 +38,10 @@ Deno.test("a day is due from its time, in the team's time zone, until it is deal
   // Held overnight, a day still counts the next morning, but not a day later.
   const tuesday = { ...REMINDER, weekdays: [2] };
   assertEquals(dueDay(tuesday, at('2026-12-30T14:00:00Z')), '2026-12-29');
-  assertEquals(dueDay(tuesday, at('2026-12-30T23:00:00Z')), null);
+  assertEquals(dueDay(tuesday, at('2026-12-31T00:00:00Z')), null);
+  // 25 hours on the night the clocks go back, held until 21:45.
+  const saturday = { ...REMINDER, weekdays: [6], time: '22:00', doneOn: null };
+  assertEquals(dueDay(saturday, at('2026-11-02T02:45:00Z')), '2026-10-31');
 });
 
 Deno.test("a day is the team's own, ahead of or behind the UTC date", () => {
@@ -153,7 +158,13 @@ Deno.test('the post groups raiders by reason, tags only them, and names whoever 
     'Heroic and Mythic sims out of date: <@503>',
     'No Mythic sim: <@504>'
   ]);
-  assertEquals(message.allowed_mentions, { parse: [], users: ['502', '505', '503', '504'] });
+  assertEquals(message.allowed_mentions.parse, []);
+  assertEquals([...message.allowed_mentions.users].sort(), ['502', '503', '504', '505']);
+});
+
+Deno.test('a mention typed into a nickname pings nobody', () => {
+  const needs = whoNeedsSims([player(2, 'Nosims', { nickname: '<@999>', discordId: null })], [], null, NOW);
+  assertEquals(reminderMessages('Phoenix', needs, false)[0].allowed_mentions.users, []);
 });
 
 Deno.test('a long list goes out as several messages, each under the limit, with nobody lost', () => {
@@ -164,30 +175,34 @@ Deno.test('a long list goes out as several messages, each under the limit, with 
   assertEquals(new Set(messages.flatMap((m) => m.allowed_mentions.users)).size, 150);
 });
 
-function setup(over: Partial<SimsReminder> = {}, players = PLAYERS, answers: Record<string, number> = {}) {
+// The database's rule: a change lands only on the revision that was read.
+function setup(
+  over: Partial<SimsReminder> = {},
+  players = PLAYERS,
+  answers: Record<string, number> = {},
+  during?: (method: string, state: SimsReminder) => void
+) {
   const state = { ...REMINDER, ...over };
   const log: string[] = [];
   const posts: any[] = [];
   const db: SimsReminderDb = {
     reminders: () => Promise.resolve([{ ...state }]),
-    takeDay(_team, day) {
+    takeDay(r, day) {
+      if (r.revision !== state.revision) return Promise.resolve(null);
       log.push('take ' + day);
-      if (state.doneOn !== null && state.doneOn >= day) return Promise.resolve(false);
       state.doneOn = day;
-      return Promise.resolve(true);
+      return Promise.resolve((state.revision += '+'));
     },
-    giveBack(_team, doneOn) {
+    giveBack(r, claim) {
+      if (claim !== state.revision) return Promise.resolve();
       log.push('give back');
-      state.doneOn = doneOn;
+      state.doneOn = r.doneOn;
+      state.revision += '+';
       return Promise.resolve();
     },
     teamConfig: () => Promise.resolve(null),
     players: () => Promise.resolve(players),
-    sims: () => Promise.resolve(SIMS),
-    markPosted() {
-      log.push('posted');
-      return Promise.resolve();
-    }
+    sims: () => Promise.resolve(SIMS)
   };
   const run = (now = NOW) =>
     sweepSimsReminders({
@@ -195,6 +210,7 @@ function setup(over: Partial<SimsReminder> = {}, players = PLAYERS, answers: Rec
       now,
       discord: (method, path, body) => {
         log.push(`${method} ${path}`);
+        during?.(method, state);
         if (method === 'GET') return Promise.resolve({ status: 200, body: { guild_id: answers.guild ?? '100' } });
         posts.push(body);
         return Promise.resolve({ status: answers.post ?? 200, body: { id: '1' } });
@@ -206,7 +222,7 @@ function setup(over: Partial<SimsReminder> = {}, players = PLAYERS, answers: Rec
 Deno.test('the day is taken before anything posts, and later runs that day post nothing', async () => {
   const { run, log, posts } = setup();
   assertEquals(await run(), { posted: 1, failed: 0 });
-  assertEquals(log, ['take 2026-12-28', 'GET /channels/200', 'POST /channels/200/messages', 'posted']);
+  assertEquals(log, ['GET /channels/200', 'take 2026-12-28', 'POST /channels/200/messages']);
   assertEquals(await run(at('2026-12-28T23:25:00Z')), { posted: 0, failed: 0 });
   assertEquals(posts.length, 1);
 });
@@ -236,10 +252,31 @@ for (const [what, answers] of [
   ['a post Discord refuses', { post: 500 }],
   ["a channel in another team's server", { guild: 999 }]
 ] as [string, Record<string, number>][]) {
-  Deno.test(`${what} gives the day back, for the next run to try`, async () => {
-    const { run, log, state } = setup({}, PLAYERS, answers);
+  Deno.test(`${what} leaves the day for the next run to try`, async () => {
+    const { run, state } = setup({}, PLAYERS, answers);
     assertEquals(await run(), { posted: 0, failed: 1 });
-    assertEquals(log.at(-1), 'give back');
     assertEquals(state.doneOn, '2026-12-22');
   });
 }
+
+Deno.test('a reminder turned off, moved or changed while the post is prepared does not post', async () => {
+  const { run, posts } = setup({}, PLAYERS, {}, (method, state) => {
+    if (method === 'GET') state.revision = 'saved';
+  });
+  assertEquals(await run(), { posted: 0, failed: 0 });
+  assertEquals(posts.length, 0);
+});
+
+Deno.test('a failed post does not undo a save made meanwhile', async () => {
+  const { run, state } = setup({}, PLAYERS, { post: 500 }, (method, s) => {
+    if (method === 'POST') Object.assign(s, { revision: 'saved', doneOn: '2026-12-28' });
+  });
+  assertEquals(await run(), { posted: 0, failed: 1 });
+  assertEquals(state.doneOn, '2026-12-28');
+});
+
+Deno.test('reminders that cannot be read are counted as failed, not thrown', async () => {
+  const db = { reminders: () => Promise.reject(new Error('down')) } as unknown as SimsReminderDb;
+  const discord = () => Promise.reject(new Error('not called'));
+  assertEquals(await sweepSimsReminders({ db, now: NOW, discord }), { posted: 0, failed: 1 });
+});

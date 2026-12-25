@@ -97,7 +97,9 @@ begin
     raise exception 'Pick the team''s Discord server first';
   end if;
 
-  select * into v_old from team_discord_posts p where p.team_id = p_team_id and p.kind = 'sims_reminder';
+  -- Locked, so a day the bot is taking right now is seen as posted below.
+  select * into v_old from team_discord_posts p
+   where p.team_id = p_team_id and p.kind = 'sims_reminder' for update;
   -- The same values again change nothing and log nothing.
   if v_old.channel_id is not distinct from p_channel_id
      and (p_channel_id is null

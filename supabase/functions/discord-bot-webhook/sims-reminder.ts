@@ -3,9 +3,11 @@
 // Priority page's Missing sims rule (missingSims() in _shared/sims.ts).
 // Nobody needing one posts nothing.
 //
-// It runs with the signup sheets, every 15 minutes. A posting day is taken
-// before anything is posted, so two runs at once can't tag people twice; a
-// post that fails gives the day back and the next run tries again.
+// It runs with the signup sheets, every 15 minutes. The posting day is taken
+// right before the post, and only while the settings are still the ones read,
+// so two runs at once can't tag people twice and a reminder just turned off or
+// moved doesn't post. A post that fails gives the day back and the next run
+// tries again.
 //
 // No reads or Discord calls of its own, like rsvp-batch.ts.
 import { type DiscordCall, type QuietHours, inQuietHours } from '../_shared/signup-sheet.ts';
@@ -30,27 +32,33 @@ export type SimsReminder = {
   timezone: string;
   // The last posting day dealt with.
   doneOn: string | null;
+  lastPostedAt: string | null;
+  // Moves with every change to the reminder.
+  revision: string;
   quietHours: QuietHours | null;
 };
 export type ReminderPlayer = RosterPlayer & { nickname: string | null; discordId: string | null };
 
 export interface SimsReminderDb {
   reminders(): Promise<SimsReminder[]>;
-  // Moves the team's last day dealt with on to `day`; false when another run
-  // already did.
-  takeDay(teamId: number, day: string): Promise<boolean>;
-  giveBack(teamId: number, doneOn: string | null): Promise<void>;
+  // Moves the team's last day dealt with on to `day`, and "last posted" when it
+  // is about to post; the claim, or null when the reminder has changed since it
+  // was read (another run took the day, or an officer saved).
+  takeDay(r: SimsReminder, day: string, posting: boolean): Promise<string | null>;
+  // Undoes a claim, unless the reminder has changed since.
+  giveBack(r: SimsReminder, claim: string): Promise<void>;
   teamConfig(teamId: number): Promise<unknown>;
   players(teamId: number): Promise<ReminderPlayer[]>;
   sims(teamId: number): Promise<TeamSim[]>;
-  markPosted(teamId: number): Promise<void>;
 }
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 
 // The posting day due by now and not dealt with, as a date in the team's time
 // zone; null when none is. Yesterday's still counts for a day after its time,
-// for a post that quiet hours held overnight.
+// for a post that quiet hours held overnight: 25 hours, the longest a day gets
+// when the clocks change.
 export function dueDay(r: Pick<SimsReminder, 'weekdays' | 'time' | 'timezone' | 'doneOn'>, now: Date): string | null {
   // Today's date where the team is: the UTC date, or the one either side.
   const utc = isoDate(now);
@@ -59,7 +67,7 @@ export function dueDay(r: Pick<SimsReminder, 'weekdays' | 'time' | 'timezone' | 
     if (!r.weekdays.includes(weekdayOf(day))) continue;
     const at = zonedTimeToUtc(day, r.time, r.timezone).getTime();
     if (at > now.getTime()) continue;
-    return now.getTime() - at < DAY && (r.doneOn === null || r.doneOn < day) ? day : null;
+    return now.getTime() - at < DAY + HOUR && (r.doneOn === null || r.doneOn < day) ? day : null;
   }
   return null;
 }
@@ -135,9 +143,10 @@ export function reminderMessages(teamName: string, needs: Need[], anyDifficulty:
       } else contents.push(part);
     }
   }
+  // Only the raiders listed can be pinged, whatever a nickname has in it.
   return contents.map((content) => ({
     content,
-    allowed_mentions: { parse: [], users: [...new Set([...content.matchAll(/<@(\d+)>/g)].map((m) => m[1]))] }
+    allowed_mentions: { parse: [], users: [...perPerson.keys()].filter((id) => content.includes(`<@${id}>`)) }
   }));
 }
 
@@ -147,23 +156,23 @@ async function remind(ctx: ReminderContext, r: SimsReminder): Promise<'posted' |
   const { db, now } = ctx;
   const day = dueDay(r, now);
   if (!day || inQuietHours(r.quietHours, now)) return 'waiting';
-  if (!(await db.takeDay(r.teamId, day))) return 'waiting';
+  const [config, players, sims] = await Promise.all([db.teamConfig(r.teamId), db.players(r.teamId), db.sims(r.teamId)]);
+  const needs = whoNeedsSims(players, sims, config, now);
+  if (!needs.length) {
+    await db.takeDay(r, day, false);
+    return 'nobody';
+  }
+  // The channel must be in the team's own server (#1712).
+  const channel = await ctx.discord('GET', `/channels/${r.channelId}`);
+  if (channel.status !== 200 || channel.body?.guild_id !== r.serverId) {
+    throw new Error(`channel not in the team's server, or the bot can't see it (${channel.status})`);
+  }
+  const settings = teamSimSettings(config)!;
+  const messages = reminderMessages(r.teamName, needs, !settings.needEach && settings.difficulties.length > 1);
+  const claim = await db.takeDay(r, day, true);
+  if (!claim) return 'waiting';
   let sent = 0;
   try {
-    const [config, players, sims] = await Promise.all([
-      db.teamConfig(r.teamId),
-      db.players(r.teamId),
-      db.sims(r.teamId)
-    ]);
-    const needs = whoNeedsSims(players, sims, config, now);
-    if (!needs.length) return 'nobody';
-    // The channel must be in the team's own server (#1712).
-    const channel = await ctx.discord('GET', `/channels/${r.channelId}`);
-    if (channel.status !== 200 || channel.body?.guild_id !== r.serverId) {
-      throw new Error(`channel not in the team's server, or the bot can't see it (${channel.status})`);
-    }
-    const settings = teamSimSettings(config)!;
-    const messages = reminderMessages(r.teamName, needs, !settings.needEach && settings.difficulties.length > 1);
     for (const message of messages) {
       const res = await ctx.discord('POST', `/channels/${r.channelId}/messages`, message);
       if (res.status !== 200) throw new Error(`Discord answered ${res.status} to the post`);
@@ -172,19 +181,24 @@ async function remind(ctx: ReminderContext, r: SimsReminder): Promise<'posted' |
   } catch (err) {
     // Once people have been tagged the day stays taken: trying again would tag
     // them twice.
-    if (!sent) await db.giveBack(r.teamId, r.doneOn);
-    else await db.markPosted(r.teamId);
+    if (!sent) await db.giveBack(r, claim);
     throw err;
   }
-  await db.markPosted(r.teamId);
   return 'posted';
 }
 
 // The scheduled run: every team's reminder that is due. One failing does not
-// stop the rest.
+// stop the rest, and none of it fails the sheets and lineups run before it.
 export async function sweepSimsReminders(ctx: ReminderContext): Promise<{ posted: number; failed: number }> {
   const counts = { posted: 0, failed: 0 };
-  for (const r of await ctx.db.reminders()) {
+  let reminders: SimsReminder[] = [];
+  try {
+    reminders = await ctx.db.reminders();
+  } catch (err) {
+    counts.failed++;
+    console.error('sims reminder: reminders not read:', err instanceof Error ? err.message : err);
+  }
+  for (const r of reminders) {
     try {
       if ((await remind(ctx, r)) === 'posted') counts.posted++;
     } catch (err) {
