@@ -113,8 +113,12 @@ function dayOf(typed: string, today: string): string | null {
   if (t === 'tomorrow') return addDays(today, 1);
   const weekday = weekdayNamed(t);
   if (weekday >= 0) return addDays(today, (weekday - weekdayOf(today) + 7) % 7);
+  // "Mon Dec 28", as the list writes it: the two have to agree.
+  const both = /^([a-z]+) (.+)$/.exec(t);
+  const named = both ? weekdayNamed(both[1]) : -1;
   // Today or later: "Jan 3" typed in December is next January.
-  return readDay(typed, today, today);
+  const day = readDay(named >= 0 ? both![2] : typed, today, today);
+  return day && named >= 0 && weekdayOf(day) !== named ? null : day;
 }
 
 // "8pm", "8:30 pm", "20:00", "8": with no am or pm, an evening hour.
@@ -130,8 +134,10 @@ function timeOf(typed: string): string | null {
   return `${String(h).padStart(2, '0')}:${String(min).padStart(2, '0')}`;
 }
 
-const split = (typed: string, today: string): { day: string | null; time: string | null } | null => {
-  const t = typed.trim().replace(/,/g, ' ').replace(/\s+/g, ' ');
+const tidy = (typed: string) => typed.replace(/,/g, ' ').replace(/\s+/g, ' ').trim();
+
+const split = (typed: string, today: string): { day: string | null; time: string | null; weekly?: boolean } | null => {
+  const t = tidy(typed);
   const onlyDay = dayOf(t, today);
   if (onlyDay) return { day: onlyDay, time: null };
   const m = /^(?:(.*?) (?:at )?)??(\d{1,2}(?::\d{2})? ?(?:am|pm)?)$/i.exec(t);
@@ -139,26 +145,39 @@ const split = (typed: string, today: string): { day: string | null; time: string
   if (!m || !time) return null;
   if (!m[1]) return { day: null, time };
   const day = dayOf(m[1], today);
-  return day ? { day, time } : null;
+  return day ? { day, time, weekly: weekdayNamed(m[1]) >= 0 } : null;
 };
 
 // The time a raider typed or picked, still to come, or null. A time with no
-// day is its next one; "Sat 8pm" said on Saturday at 9 is next Saturday.
+// day is its next one; "Sat 8pm" said on Saturday at 9 is next Saturday. A
+// time zone at the end, as the list writes it, has to be the team's own then:
+// "8pm PST" on an Eastern team is refused, never read as 8pm Eastern.
 export function readWhen(typed: string, now: Date, zone: string): Date | null {
   if (/^\d{4}-\d{2}-\d{2}T[\d:.]+Z$/.test(typed)) {
     const at = new Date(typed);
     return at > now ? at : null;
   }
   const today = todayIn(now, zone);
-  const read = split(typed, today);
+  const [, untilZone, typedZone] = /^(.*(?:\d|[ap]m)) ?(?![ap]m$)([a-z]{2,5}|gmt[+-][\d:]+)$/i.exec(tidy(typed)) ?? [];
+  const read = split(untilZone ?? typed, today);
   if (!read?.time) return null;
   let at = zonedTimeToUtc(read.day ?? today, read.time, zone);
   if (at <= now && read.day === null) at = zonedTimeToUtc(addDays(today, 1), read.time, zone);
-  if (at <= now && weekdayNamed(typed.trim().split(' ')[0]) >= 0) {
+  if (at <= now && read.weekly) {
     at = zonedTimeToUtc(addDays(read.day!, 7), read.time, zone);
   }
+  if (typedZone && !zoneNames(at, zone).includes(typedZone.toUpperCase())) return null;
   return at > now ? at : null;
 }
+
+// "EST" and "ET" for a winter evening in New York.
+const zoneNames = (at: Date, zone: string) =>
+  (['short', 'shortGeneric'] as const).map((timeZoneName) =>
+    new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName })
+      .formatToParts(at)
+      .find((p) => p.type === 'timeZoneName')
+      ?.value.toUpperCase()
+  );
 
 const labelIn = (at: Date, zone: string, options: Intl.DateTimeFormatOptions) =>
   new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: 'numeric', minute: '2-digit', ...options }).format(at);

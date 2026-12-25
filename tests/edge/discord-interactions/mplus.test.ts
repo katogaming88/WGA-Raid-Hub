@@ -64,6 +64,30 @@ Deno.test('the when box reads a day and a time the way people type them', () => 
   for (const [typed, want] of cases) assertEquals(readWhen(typed, NOW, NY)?.toISOString() ?? null, want, typed);
 });
 
+// Kat changed the 9 in a time from the list to 10, and the bot refused it (#2302).
+Deno.test('every time the list offers can also be typed, or edited', () => {
+  for (const zone of [NY, 'America/Los_Angeles', 'Europe/Berlin']) {
+    for (const typed of ['', 'today', 'mon', 'mon 8pm']) {
+      for (const { name, value } of whenChoices(typed, NOW, zone)) {
+        assertEquals(readWhen(name, NOW, zone)?.toISOString() ?? null, value, `${name} in ${zone}`);
+      }
+    }
+  }
+  const cases: [string, string | null][] = [
+    ['Mon, Dec 28, 10:00PM EST', '2026-12-29T03:00:00.000Z'],
+    ['Mon Dec 28 10pm', '2026-12-29T03:00:00.000Z'],
+    ['Sat, 2pm', '2027-01-02T19:00:00.000Z'],
+    ['8pm et', '2026-12-27T01:00:00.000Z'],
+    // Another zone, or a weekday that isn't that date's: refused, not guessed.
+    ['8pm PST', null],
+    ['8pm EDT', null],
+    ['Mon, Dec 29, 10:00 PM EST', null],
+    // Passed: a date is never moved on a week.
+    ['Sat, Dec 26, 2:00 PM EST', null]
+  ];
+  for (const [typed, want] of cases) assertEquals(readWhen(typed, NOW, NY)?.toISOString() ?? null, want, typed);
+});
+
 Deno.test("the when box lists the week's evenings, a day's times, or what was typed, naming the zone", () => {
   const all = whenChoices('', NOW, NY);
   assertEquals(all.length, 21);
