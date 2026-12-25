@@ -38,10 +38,13 @@ Deno.test("a day is due from its time, in the team's time zone, until it is deal
   // Held overnight, a day still counts the next morning, but not a day later.
   const tuesday = { ...REMINDER, weekdays: [2] };
   assertEquals(dueDay(tuesday, at('2026-12-30T14:00:00Z')), '2026-12-29');
-  assertEquals(dueDay(tuesday, at('2026-12-31T00:00:00Z')), null);
+  assertEquals(dueDay(tuesday, at('2026-12-31T01:00:00Z')), null);
   // 25 hours on the night the clocks go back, held until 21:45.
   const saturday = { ...REMINDER, weekdays: [6], time: '22:00', doneOn: null };
   assertEquals(dueDay(saturday, at('2026-11-02T02:45:00Z')), '2026-10-31');
+  // Two hours longer where the clocks move by two.
+  const troll = { ...saturday, timezone: 'Antarctica/Troll' };
+  assertEquals(dueDay(troll, at('2026-10-25T21:45:00Z')), '2026-10-24');
 });
 
 Deno.test("a day is the team's own, ahead of or behind the UTC date", () => {
@@ -163,8 +166,15 @@ Deno.test('the post groups raiders by reason, tags only them, and names whoever 
 });
 
 Deno.test('a mention typed into a nickname pings nobody', () => {
-  const needs = whoNeedsSims([player(2, 'Nosims', { nickname: '<@999>', discordId: null })], [], null, NOW);
-  assertEquals(reminderMessages('Phoenix', needs, false)[0].allowed_mentions.users, []);
+  const needs = whoNeedsSims(
+    [player(2, 'Nosims'), player(3, 'Old', { nickname: '<@502> <@999>', discordId: null })],
+    [],
+    null,
+    NOW
+  );
+  const [message] = reminderMessages('Phoenix <@502>', needs, false);
+  assertEquals(message.content.match(/<@\d+>/g), ['<@502>']);
+  assertEquals(message.allowed_mentions.users, ['502']);
 });
 
 Deno.test('a long list goes out as several messages, each under the limit, with nobody lost', () => {

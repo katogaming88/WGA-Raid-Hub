@@ -57,8 +57,8 @@ const DAY = 24 * HOUR;
 
 // The posting day due by now and not dealt with, as a date in the team's time
 // zone; null when none is. Yesterday's still counts for a day after its time,
-// for a post that quiet hours held overnight: 25 hours, the longest a day gets
-// when the clocks change.
+// for a post that quiet hours held overnight: 26 hours, the longest a day gets
+// anywhere when the clocks change (Antarctica/Troll).
 export function dueDay(r: Pick<SimsReminder, 'weekdays' | 'time' | 'timezone' | 'doneOn'>, now: Date): string | null {
   // Today's date where the team is: the UTC date, or the one either side.
   const utc = isoDate(now);
@@ -67,7 +67,7 @@ export function dueDay(r: Pick<SimsReminder, 'weekdays' | 'time' | 'timezone' | 
     if (!r.weekdays.includes(weekdayOf(day))) continue;
     const at = zonedTimeToUtc(day, r.time, r.timezone).getTime();
     if (at > now.getTime()) continue;
-    return now.getTime() - at < DAY + HOUR && (r.doneOn === null || r.doneOn < day) ? day : null;
+    return now.getTime() - at < DAY + 2 * HOUR && (r.doneOn === null || r.doneOn < day) ? day : null;
   }
   return null;
 }
@@ -103,6 +103,9 @@ export function whoNeedsSims(players: ReminderPlayer[], sims: TeamSim[], config:
   }));
 }
 
+// A name can't carry a mention of its own.
+const plain = (name: string) => name.replace(/[<>]/g, '');
+
 // Discord refuses a message over 2,000 characters.
 const MESSAGE_MAX = 1900;
 
@@ -116,14 +119,14 @@ export function reminderMessages(teamName: string, needs: Need[], anyDifficulty:
     if (player.discordId) perPerson.set(player.discordId, (perPerson.get(player.discordId) ?? 0) + 1);
   }
   const who = ({ player }: Need) => {
-    const name = player.nickname?.trim() || player.name_realm.split('-')[0];
+    const name = plain(player.nickname ?? '').trim() || player.name_realm.split('-')[0];
     if (!player.discordId) return name;
     return `<@${player.discordId}>${perPerson.get(player.discordId)! > 1 ? ` (${player.name_realm.split('-')[0]})` : ''}`;
   };
   const byReason = new Map<string, string[]>();
   for (const need of needs) byReason.set(need.text, [...(byReason.get(need.text) ?? []), who(need)]);
   const lines = [
-    `**${teamName}: ${count} ${count === 1 ? 'raider needs' : 'raiders need'} a sim**`,
+    `**${plain(teamName)}: ${count} ${count === 1 ? 'raider needs' : 'raiders need'} a sim**`,
     ...[...byReason].map(([reason, names]) => `${reason}: ${names.join(', ')}`),
     `Add one with \`/raider sim\`: a Raidbots droptimizer for DPS and tanks, a QE Live upgrade report for healers.${
       anyDifficulty ? ' One at any of these difficulties is enough.' : ''
@@ -143,7 +146,6 @@ export function reminderMessages(teamName: string, needs: Need[], anyDifficulty:
       } else contents.push(part);
     }
   }
-  // Only the raiders listed can be pinged, whatever a nickname has in it.
   return contents.map((content) => ({
     content,
     allowed_mentions: { parse: [], users: [...perPerson.keys()].filter((id) => content.includes(`<@${id}>`)) }
