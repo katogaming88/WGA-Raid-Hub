@@ -545,6 +545,8 @@
 | public.boe_season_items | text |  | FUNCTION |
 | public.discord_boe_characters | record | p_discord_id text, p_team_id integer | FUNCTION |
 | public.discord_submit_boe_found | record | p_discord_id text, p_team_id integer, p_item text, p_track text, p_upgrade_rank text, p_character text DEFAULT NULL::text, p_note text DEFAULT NULL::text, p_donate boolean DEFAULT false | FUNCTION |
+| public.record_character_sim | int4 | p_player_id integer, p_difficulty text, p_class_spec_id integer, p_source text, p_report_id text, p_character_name text, p_character_realm text, p_simmed_at timestamp with time zone, p_fight_style text, p_target_count integer, p_fight_length integer, p_results jsonb, p_person_id integer, p_actor_uid uuid | FUNCTION |
+| public.discord_save_sims | int4 | p_discord_id text, p_team_id integer, p_player_id integer, p_class_spec_id integer, p_source text, p_report_id text, p_character_name text, p_character_realm text, p_simmed_at timestamp with time zone, p_fight_style text, p_target_count integer, p_fight_length integer, p_sims jsonb | FUNCTION |
 
 ## Enums
 

@@ -2,13 +2,10 @@ import { readAll, useSupabaseMutation, useSupabaseQuery } from '../data/query';
 import { setTeamSetting } from '../settings/useSettings';
 import { asSimSettings, gearLevels, simSettingsConfig, type GearRow, type SimSettings } from './simSettings';
 import {
-  parseQeLive,
-  parseRaidbots,
   type ClassSpec,
   type Difficulty,
   type ParsedReport,
   type SavedResult,
-  type SimLink,
   type SimSource,
   type TeamSim
 } from './sims';
@@ -87,26 +84,6 @@ export function useIsLeaderCharacter(playerId: number) {
       ?.team_members;
     return { data: member?.role === 'team_leader' && !member.archived_at, error: null };
   });
-}
-
-// Reads the report from Raidbots or QE Live. Both sites let a browser read
-// it; a failure here is theirs (or the network's), said in plain words.
-export async function readReport(link: SimLink): Promise<ParsedReport | { error: string }> {
-  let response: Response;
-  try {
-    response = await fetch(link.dataUrl);
-  } catch {
-    return { error: 'Couldn’t reach the site. Check the link, then try again.' };
-  }
-  if (response.status === 404) return { error: 'That report doesn’t exist, or the site has deleted it.' };
-  if (!response.ok) return { error: 'The site didn’t send the report. Try again in a minute.' };
-  let data: unknown;
-  try {
-    data = await response.json();
-  } catch {
-    return { error: 'The site sent back something unreadable. Try again in a minute.' };
-  }
-  return link.source === 'raidbots' ? parseRaidbots(data, link.reportId) : parseQeLive(data, link.reportId);
 }
 
 // Every spec, to match a report's spec to (#1916).

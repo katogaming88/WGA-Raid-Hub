@@ -7491,6 +7491,24 @@ export type Database = {
           slot: string
         }[]
       }
+      discord_save_sims: {
+        Args: {
+          p_character_name: string
+          p_character_realm: string
+          p_class_spec_id: number
+          p_discord_id: string
+          p_fight_length: number
+          p_fight_style: string
+          p_player_id: number
+          p_report_id: string
+          p_simmed_at: string
+          p_sims: Json
+          p_source: string
+          p_target_count: number
+          p_team_id: number
+        }
+        Returns: number
+      }
       discord_set_leave: {
         Args: {
           p_discord_id: string
@@ -7897,6 +7915,25 @@ export type Database = {
           p_team_id: number
           p_track: string
           p_upgrade_rank: string
+        }
+        Returns: number
+      }
+      record_character_sim: {
+        Args: {
+          p_actor_uid: string
+          p_character_name: string
+          p_character_realm: string
+          p_class_spec_id: number
+          p_difficulty: string
+          p_fight_length: number
+          p_fight_style: string
+          p_person_id: number
+          p_player_id: number
+          p_report_id: string
+          p_results: Json
+          p_simmed_at: string
+          p_source: string
+          p_target_count: number
         }
         Returns: number
       }

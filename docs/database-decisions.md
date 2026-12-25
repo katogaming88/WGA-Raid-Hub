@@ -10,6 +10,22 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-24 -- A sim added from Discord: /raider sim (#1891)
+
+Shipped: 20261224210116_discord_raider_sim.sql
+
+A raider can paste a Raidbots or QE Live link into `/raider sim` in Discord instead of opening their profile.
+
+- **The save rules live in one place**, as for `/raider received` (#1744) and `/boe found` (#1745): they moved from `save_character_sim()` into `record_character_sim()`, which takes the person and account as arguments. `save_character_sim()` keeps its own check of who may save. Nothing changes for either site.
+- **The report is read and checked by the app's own code.** `sims.ts` and `simSettings.ts` moved to `supabase/functions/_shared/`, since a function can't deploy the app's files, and the app imports them from there. So a report the profile turns away, the bot turns away with the same words.
+- **The bot reads the report itself**, where on the site the raider's browser does.
+- **Every difficulty in a report saves together or not at all.** The site saves them one at a time and can stop halfway, with the page there to show it; a command has one reply.
+- **Only the raider's own active character on the team.** Officers can add a sim for someone else on the site, not here. With two characters on a team, it goes to the one the report names.
+- **A team with loot switched off takes no sims**, as its profiles show none.
+- **The service role may now write the two sims tables**, which it could only read: the bot's functions run as it, not as the owner (the `/raider leave` shape, #1985).
+
+---
+
 ## 2026-12-24 -- A BoE find reported from Discord: /boe found (#1745)
 
 Shipped: 20261224150130_discord_boe_found.sql

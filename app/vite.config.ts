@@ -40,7 +40,8 @@ export default defineConfig({
     __BUILD_SHA__: JSON.stringify(sha || 'local')
   },
   build: { sourcemap: sentryToken ? 'hidden' : false },
-  server: { port: 5174, strictPort: true },
+  // The sim rules are shared with the Edge Functions, outside app/ (#1891).
+  server: { port: 5174, strictPort: true, fs: { allow: ['..'] } },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

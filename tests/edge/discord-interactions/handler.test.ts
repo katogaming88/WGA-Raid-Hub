@@ -54,6 +54,10 @@ import {
   TEAM_FIRST,
   TYPE_TO_SEARCH
 } from '../../../supabase/functions/discord-interactions/received.ts';
+import type { SavedSim, SimItem, SimSaved } from '../../../supabase/functions/discord-interactions/sim.ts';
+import type { ClassSpec, ParsedReport, RosterSpec } from '../../../supabase/functions/_shared/sims.ts';
+import raidbotsReport from '../../../app/src/sims/fixtures/raidbots-droptimizer.json' with { type: 'json' };
+import qeLiveReport from '../../../app/src/sims/fixtures/qe-live-upgrade-report.json' with { type: 'json' };
 import type { LineupDb } from '../../../supabase/functions/_shared/lineup-post.ts';
 import { recordingFetch } from '../_support/fetch.ts';
 import { CHANNEL, RAID, type SheetState, fakeSheets } from '../_support/sheets.ts';
@@ -149,6 +153,13 @@ type State = {
   boe?: BoeResult;
   boePostFails?: boolean;
   boeSaveBreaks?: boolean;
+  // The team's settings, the character's class and spec, their saved sims and
+  // what saving answers (#1891).
+  config?: unknown;
+  roster?: RosterSpec | null;
+  sims?: SavedSim[];
+  simItems?: SimItem[] | 'fails';
+  simSaved?: SimSaved;
 };
 
 const KAT: Member = {
@@ -157,6 +168,12 @@ const KAT: Member = {
   onTeam: true,
   players: [{ id: 1, nameRealm: 'Katorrí-Stormrage', archived: false }]
 };
+
+const SPECS: ClassSpec[] = [
+  { id: 30, class: 'Warlock', spec: 'Affliction' },
+  { id: 31, class: 'Warlock', spec: 'Demonology' },
+  { id: 40, class: 'Shaman', spec: 'Restoration' }
+];
 
 // One log for the database and Discord both, so the order between them is
 // an assertion.
@@ -231,6 +248,30 @@ function setup(state: State = {}, discord: Response[] = [], sheetState: SheetSta
       log.push('db:endLeave');
       saved.push(args);
       return Promise.resolve(state.leaveRefusal ?? null);
+    },
+    simTeam(teamId, playerIds) {
+      log.push(`db:simTeam:${teamId}:${playerIds.join(',')}`);
+      const roster = state.roster === undefined ? { className: 'Warlock', spec: 'Affliction' } : state.roster;
+      return Promise.resolve({
+        config: state.config ?? null,
+        specs: SPECS,
+        roster: new Map(roster ? playerIds.map((id) => [id, roster]) : [])
+      });
+    },
+    savedSims(playerIds) {
+      log.push('db:savedSims:' + playerIds.join(','));
+      return Promise.resolve(state.sims ?? []);
+    },
+    simItems(wowIds) {
+      log.push('db:simItems:' + wowIds.length);
+      return state.simItems === 'fails'
+        ? Promise.reject(new Error('read failed'))
+        : Promise.resolve(state.simItems ?? []);
+    },
+    saveSims(...args) {
+      log.push('db:saveSims');
+      saved.push(args);
+      return Promise.resolve(state.simSaved ?? { ok: true });
     },
     receivedItems(discordId, teamId, search) {
       log.push(`db:receivedItems:${discordId}:${teamId}:${search}`);
@@ -715,6 +756,7 @@ const NEW_COMMANDS: [string, string, string][] = [
   ['/raider me', 'raider', 'me'],
   ['/raider schedule', 'raider', 'schedule'],
   ['/raider received', 'raider', 'received'],
+  ['/raider sim', 'raider', 'sim'],
   ['/boe found', 'boe', 'found'],
   ['/officer invite', 'officer', 'invite']
 ];
@@ -744,7 +786,7 @@ for (const [name, group, subName] of NEW_COMMANDS) {
   });
 }
 
-for (const [name, group, subName] of NEW_COMMANDS.slice(0, 4)) {
+for (const [name, group, subName] of NEW_COMMANDS.slice(0, 5)) {
   Deno.test(`${name} from a Discord account on no profile points them to claim one`, async () => {
     const { body, log } = await answer(sub(group, subName), { member: null });
     assertEquals(body.content, NO_PROFILE('https://site.test'));
@@ -785,6 +827,7 @@ Deno.test('/raider me shows only their own wishlist, their signup and what they 
   assertEquals(embed.title, 'Phoenix -- Your loot setup');
   assertEquals(embed.fields, [
     { name: 'Wishlist', value: '**Midnight Season 1**: missing a BiS pick for Neck, Back.' },
+    { name: 'Sims', value: 'None yet. Add one with `/raider sim`.' },
     { name: 'Season signup', value: 'Midnight Season 2: signed up, waiting for an officer.' },
     {
       name: 'Items received',
@@ -807,7 +850,12 @@ Deno.test('/raider me with nothing set up yet says so for each part', async () =
   const { body } = await answer(sub('raider', 'me'), { rows: [], signup: null, awards: [] });
   assertEquals(
     body.embeds[0].fields.map((f: { value: string }) => f.value),
-    ['No wishlist is open for you right now.', "Signups for the next season aren't open.", 'None yet this season.']
+    [
+      'No wishlist is open for you right now.',
+      'None yet. Add one with `/raider sim`.',
+      "Signups for the next season aren't open.",
+      'None yet this season.'
+    ]
   );
 });
 
@@ -817,7 +865,7 @@ Deno.test('/raider me: a season open but no signup, and a wishlist complete', as
     signup: { seasonName: 'Midnight Season 2', status: null }
   });
   assertEquals(body.embeds[0].fields[0].value, '**Midnight Season 1**: every slot has a BiS pick.');
-  assertEquals(body.embeds[0].fields[1].value, 'Not signed up for Midnight Season 2 yet.');
+  assertEquals(body.embeds[0].fields[2].value, 'Not signed up for Midnight Season 2 yet.');
 });
 
 Deno.test("/raider me counts by the team's saved response list once there is one", async () => {
@@ -836,7 +884,7 @@ Deno.test("/raider me counts by the team's saved response list once there is one
     }
   });
   // Off spec counts only while no list is saved; an unlisted response is Hidden.
-  assert(body.embeds[0].fields[2].value.startsWith('1 this season. Last: A,'));
+  assert(body.embeds[0].fields[3].value.startsWith('1 this season. Last: A,'));
 });
 
 Deno.test('/raider me: a failed read answers "try again", not silence', async () => {
@@ -992,9 +1040,10 @@ Deno.test("/help lists the server's teams, where their posts go, and only the ca
     embed.fields[1].value,
     [
       '`/help` -- this message',
-      '`/raider me` -- your wishlist, season signup and items received',
+      '`/raider me` -- your wishlist, sims, season signup and items received',
       '`/raider schedule` -- your next raid nights and your RSVP for each',
       '`/raider leave` -- set, change or end your leave',
+      '`/raider sim` -- add a Raidbots or QE Live sim',
       '`/raider received` -- mark an item you got outside a guild raid as received',
       '`/boe found` -- report a BoE you found',
       "`/officer invite` -- post the team's invite link"
@@ -1610,4 +1659,161 @@ Deno.test('/boe found: a post that fails still tells the raider the find is save
   const { body, calls } = await answer(sub('boe', 'found', {}, boeOptions()), { boePostFails: true });
   assert(body.content.startsWith('Reported for Phoenix'));
   assertEquals(calls.length, 1);
+});
+
+// -- /raider sim (#1891) -----------------------------------------------------------------
+
+const RAIDBOTS_LINK = 'https://www.raidbots.com/simbot/report/abc123';
+const QE_LINK = 'https://questionablyepic.com/live/upgradereport/ecdqdqpmpfzx';
+const addSim = (link = RAIDBOTS_LINK) => sub('raider', 'sim', {}, [{ name: 'link', type: 3, value: link }]);
+// The fixture was simmed on 2026-11-24, after NOW: a sim from "today".
+const RESTO: State = {
+  roster: { className: 'Shaman', spec: 'Restoration' },
+  member: { ...KAT, players: [{ id: 5, nameRealm: 'Katorria-Stormrage', archived: false }] }
+};
+
+Deno.test('/raider sim reads the Raidbots report, saves it for the caller and lists the biggest upgrades', async () => {
+  const { body, calls, saved } = await answer(addSim(`<${RAIDBOTS_LINK}>`), {}, [ok(raidbotsReport), ok()]);
+  assertEquals(calls[0].url, 'https://www.raidbots.com/reports/abc123/data.json');
+  assertEquals(saved.length, 1);
+  const [discordId, teamId, playerId, specId, report] = saved[0] as [string, number, number, number, ParsedReport];
+  assertEquals([discordId, teamId, playerId, specId], [OFFICER, 1, 1, 30]);
+  assertEquals([report.reportId, report.sims.map((s) => s.difficulty)], ['abc123', ['mythic']]);
+  const [embed] = body.embeds;
+  assertEquals(embed.title, 'Sim saved for Katorrí-Stormrage');
+  assert(embed.description.startsWith('Raidbots, Affliction Warlock: Mythic, '));
+  const until = Date.parse(report.simmedAt) / 1000 + 14 * 24 * 60 * 60;
+  assert(embed.description.includes(`It counts until <t:${until}:D>, or until your gear goes up 3 item levels.`));
+  assertEquals(embed.fields[0].name, 'Biggest Mythic upgrades');
+  const lines = embed.fields[0].value.split('\n');
+  assert(lines.length <= 3);
+  for (const line of lines) assert(/^\*\*.+\*\* \(.+\): \+\d+\.\d\d%$/.test(line), line);
+});
+
+Deno.test(
+  '/raider sim: a QE Live report names its items from the hub, and by number when that read fails',
+  async () => {
+    const first = await answer(addSim(QE_LINK), RESTO, [ok(qeLiveReport), ok()]);
+    const report = first.saved[0][4] as ParsedReport;
+    const best = [...report.sims[0].results].sort((a, b) => b.pct_gain - a.pct_gain)[0].wow_item_id;
+    const named = await answer(
+      addSim(QE_LINK),
+      { ...RESTO, simItems: [{ wowId: best, name: 'Voidwrought Grips', slot: 'Hands' }] },
+      [ok(qeLiveReport), ok()]
+    );
+    assert(named.body.embeds[0].fields[0].value.startsWith('**Voidwrought Grips** (Hands): +'));
+    const failed = await answer(addSim(QE_LINK), { ...RESTO, simItems: 'fails' }, [ok(qeLiveReport), ok()]);
+    assert(failed.body.embeds[0].fields[0].value.startsWith(`**Item ${best}**: +`));
+  }
+);
+
+Deno.test('/raider sim: another spec of theirs is saved, saying loot goes by the roster spec', async () => {
+  const { body, saved } = await answer(addSim(), { roster: { className: 'Warlock', spec: 'Demonology' } }, [
+    ok(raidbotsReport),
+    ok()
+  ]);
+  assertEquals(saved.length, 1);
+  assert(body.embeds[0].description.includes('Loot goes by your roster spec, Demonology'));
+});
+
+Deno.test('/raider sim: with two characters on the team, it goes to the one the report names', async () => {
+  const { saved } = await answer(
+    addSim(),
+    {
+      member: {
+        ...KAT,
+        players: [
+          { id: 7, nameRealm: 'Katalt-Illidan', archived: false },
+          { id: 1, nameRealm: 'Katorrí-Stormrage', archived: false }
+        ]
+      }
+    },
+    [ok(raidbotsReport), ok()]
+  );
+  assertEquals(saved[0][2], 1);
+});
+
+const SIM_REFUSED: [string, string, State, Response[], RegExp][] = [
+  ['a link to somewhere else', 'https://www.wowhead.com/item=1', {}, [], /^Only Raidbots/],
+  [
+    'a link that only looks like Raidbots',
+    'https://raidbots.com.evil.test/simbot/report/abc',
+    {},
+    [],
+    /^Only Raidbots/
+  ],
+  ['a report that is gone', RAIDBOTS_LINK, {}, [new Response('', { status: 404 })], /doesn’t exist/],
+  [
+    "someone else's report",
+    RAIDBOTS_LINK,
+    { member: { ...KAT, players: [{ id: 7, nameRealm: 'Katalt-Illidan', archived: false }] } },
+    [ok(raidbotsReport)],
+    /^That report is for Katorrí-stormrage\. Paste one run on Katalt-Illidan/
+  ],
+  [
+    'a character that left the roster',
+    RAIDBOTS_LINK,
+    { member: { ...KAT, players: [{ id: 1, nameRealm: 'Katorrí-Stormrage', archived: true }] } },
+    [],
+    new RegExp('^' + NO_CHARACTER.slice(0, 20))
+  ],
+  ['no spec on the roster', RAIDBOTS_LINK, { roster: null }, [ok(raidbotsReport)], /has no spec on the roster yet/],
+  [
+    "a setup that isn't the team's",
+    RAIDBOTS_LINK,
+    { config: { simSetups: [{ fightStyle: 'DungeonSlice', targets: 5, minutes: 6 }] } },
+    [ok(raidbotsReport)],
+    /^The team’s sim settings turn this one away/
+  ],
+  ['a team that switched loot off', RAIDBOTS_LINK, { config: { features: { loot: false } } }, [], /doesn't use sims/]
+];
+for (const [what, link, state, responses, reply] of SIM_REFUSED) {
+  Deno.test(`/raider sim: ${what} saves nothing and says why`, async () => {
+    const { body, saved, calls } = await answer(addSim(link), state, [...responses, ok()]);
+    assertEquals(saved, []);
+    // The report's own read, when it got that far, then the answer.
+    assertEquals(calls.length, responses.length + 1);
+    assert(reply.test(body.content), body.content);
+  });
+}
+
+Deno.test("/raider sim: the database's refusal is told as it is worded", async () => {
+  const message = 'This character already has ten sims at this difficulty and spec; remove one first.';
+  const { body } = await answer(addSim(), { simSaved: { ok: false, message } }, [ok(raidbotsReport), ok()]);
+  assertEquals(body.content, message);
+});
+
+Deno.test('/raider me lists each sim and whether it still counts, and nothing on a team without sims', async () => {
+  const saved: SavedSim = {
+    difficulty: 'heroic',
+    source: 'raidbots',
+    spec: 'Affliction',
+    className: 'Warlock',
+    simmed_at: '2026-10-30T14:00:00Z',
+    fight_style: 'Patchwerk',
+    target_count: 1,
+    fight_length: 300,
+    gear_item_level: 300,
+    gear_now: 301
+  };
+  const sims = [
+    saved,
+    { ...saved, difficulty: 'mythic' as const, simmed_at: '2026-10-01T14:00:00Z' },
+    { ...saved, spec: 'Demonology', target_count: 5 }
+  ];
+  const { body } = await answer(sub('raider', 'me'), { sims });
+  const at = (iso: string) => `<t:${Date.parse(iso) / 1000}:R>`;
+  assertEquals(body.embeds[0].fields[1], {
+    name: 'Sims',
+    value: [
+      `**Mythic Affliction** (Raidbots): simmed ${at('2026-10-01T14:00:00Z')}, out of date.`,
+      `**Heroic Affliction** (Raidbots): simmed ${at('2026-10-30T14:00:00Z')}, up to date.`,
+      `**Heroic Demonology** (Raidbots): simmed ${at('2026-10-30T14:00:00Z')}, not one of the team's setups, so it doesn't count.`
+    ].join('\n')
+  });
+  const off = await answer(sub('raider', 'me'), { sims, config: { features: { loot: false } } });
+  assertEquals(
+    off.body.embeds[0].fields.map((f: { name: string }) => f.name),
+    ['Wishlist', 'Season signup', 'Items received']
+  );
 });

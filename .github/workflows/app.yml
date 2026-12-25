@@ -17,6 +17,8 @@ on:
       # The app's Supabase types come from the current site's copy until the
       # cutover (app/src/lib/supabase.ts).
       - 'js/database.types.ts'
+      # The sim rules, shared with the bot (#1891).
+      - 'supabase/functions/_shared/sim*.ts'
       - 'tests/browser-app/**'
       - 'tests/behavior/**'
       - 'tests/browser/static-server.js'
@@ -27,6 +29,8 @@ on:
     paths:
       - 'app/**'
       - 'js/database.types.ts'
+      # The sim rules, shared with the bot (#1891).
+      - 'supabase/functions/_shared/sim*.ts'
       - 'tests/browser-app/**'
       - 'tests/behavior/**'
       - 'tests/browser/static-server.js'

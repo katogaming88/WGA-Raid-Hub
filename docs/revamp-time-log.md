@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  22 h 49 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  23 h 44 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **356 h 58 m** |             |
+| **All revamp work**                |  **357 h 53 m** |             |
 
 ### By area
 
@@ -45,7 +45,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 1 h 25 m | |
+| Bot: new commands | Phase 3 | 2 h 20 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1355,6 +1355,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:52-2:56 PM | #1744: PR #2291 merged once CI passed, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 5 m | 5 m build | 10,500 | Times and tokens from the transcript |
 | 2:59-3:14 PM | #1745: `/boe found`; the report rules moved into one function both the site and the bot use, tests, docs, stamp 3.400.0, changelog, PR #2292 | Phase 3: After the new site goes live / Bot: new commands | 15 m | 15 m build | 118,000 | Tokens from the transcript |
 | 3:53-4:08 PM | #1745: CodeRabbit's findings on PR #2292 (roster link, a save that breaks off, refused replies logged), and tracing database test deadlocks to #1253 | Phase 3: After the new site goes live / Bot: new commands | 15 m | 15 m build | 75,000 | Tokens estimated for the last few minutes. Review and merge not yet counted |
+| 4:08-4:24 PM | #1745: the fresh-agent review's fixes, PR #2292 merged once CI passed, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 21,000 | Times and tokens from the transcript |
+| 8:33-8:53 PM | #1744 and #1745 tested in Discord; #2294 and #2295 filed and added to #1487 | Phase 3: After the new site goes live / Bot: new commands | 20 m | ~10 m build, ~10 m Kat | 57,000 | Times and tokens from the transcript |
+| 8:57-9:20 PM | #1891 part 1: `/raider sim` and the sims line in `/raider me`; the sim rules shared by the app and the bot, the save rules moved into one function, tests, docs, stamp 3.401.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 25 m | 25 m build | 420,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

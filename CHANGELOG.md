@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.401.0] - 2026-12-24
+
+### Backend
+
+- Sims added on the site and in Discord are saved by the same rules, in one function; nothing changes on the site (#1891).
+
+### Functions
+
+- New Discord command `/raider sim`: paste a Raidbots droptimizer or QE Live upgrade report link and it lands on your profile, checked by your team's sim settings as on the site. The reply shows your three biggest upgrades at each difficulty and when the sim goes out of date (#1891).
+- `/raider me` lists your saved sims and which are out of date (#1891).
+
+### Project
+
+- The app and the bot now share one copy of the sim rules (#1891).
+
 ## [3.400.0] - 2026-12-24
 
 ### Backend

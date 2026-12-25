@@ -1,6 +1,8 @@
 // The production side of handler.ts's Deps (#1006): supabase-js with the
 // service role, the platform fetch, Deno.env and the edge runtime's
 // waitUntil. The only module here that reaches a network or an environment.
+import { gearLevels, type GearRow } from '../_shared/sim-settings.ts';
+import type { ClassSpec } from '../_shared/sims.ts';
 import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import { sheetDb } from '../_shared/signup-sheet-db.ts';
 import { drawPicture, drawSvg } from '../_shared/sheet-picture-draw.ts';
@@ -300,6 +302,71 @@ function supabaseDb(): InteractionsDb {
       if (error) throw new Error(error.message);
       const row = (data as any[])[0];
       return { ok: true, item: row.item, slot: row.slot, autoApproved: row.auto_approved };
+    },
+    async simTeam(teamId, playerIds) {
+      const [settings, specs, players] = await Promise.all([
+        db().from('team_settings').select('config').eq('team_id', teamId).maybeSingle(),
+        db().from('classes_specs').select('id, class, spec'),
+        db().from('players').select('id, classes_specs(class, spec)').in('id', playerIds)
+      ]);
+      const error = settings.error ?? specs.error ?? players.error;
+      if (error) throw new Error(error.message);
+      return {
+        config: (settings.data as { config: unknown } | null)?.config ?? null,
+        specs: (specs.data as ClassSpec[] | null) ?? [],
+        roster: new Map(
+          ((players.data as any[] | null) ?? [])
+            .filter((p) => p.classes_specs)
+            .map((p) => [p.id as number, { className: p.classes_specs.class, spec: p.classes_specs.spec }])
+        )
+      };
+    },
+    async savedSims(playerIds) {
+      const [sims, gear] = await Promise.all([
+        db()
+          .from('character_sims')
+          .select(
+            'player_id, difficulty, source, simmed_at, fight_style, target_count, fight_length, gear_item_level, classes_specs(class, spec)'
+          )
+          .in('player_id', playerIds),
+        db().from('player_equipped_gear').select('player_id, equipment_slot, item_level').in('player_id', playerIds)
+      ]);
+      const error = sims.error ?? gear.error;
+      if (error) throw new Error(error.message);
+      const levels = gearLevels((gear.data as GearRow[] | null) ?? []);
+      return ((sims.data as any[] | null) ?? []).map(({ classes_specs, player_id, ...s }) => ({
+        ...s,
+        spec: classes_specs?.spec ?? '',
+        className: classes_specs?.class ?? '',
+        gear_now: levels.get(player_id) ?? null
+      }));
+    },
+    async simItems(wowIds) {
+      if (!wowIds.length) return [];
+      const { data, error } = await db().from('items').select('wow_item_id, name, slot').in('wow_item_id', wowIds);
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? []).map((r) => ({ wowId: r.wow_item_id, name: r.name, slot: r.slot }));
+    },
+    async saveSims(discordId, teamId, playerId, specId, report) {
+      const { error } = await db().rpc('discord_save_sims', {
+        p_discord_id: discordId,
+        p_team_id: teamId,
+        p_player_id: playerId,
+        p_class_spec_id: specId,
+        p_source: report.source,
+        p_report_id: report.reportId,
+        p_character_name: report.character.name,
+        p_character_realm: report.character.realm,
+        p_simmed_at: report.simmedAt,
+        p_fight_style: report.fightStyle ?? '',
+        p_target_count: report.targetCount,
+        p_fight_length: report.fightLength,
+        p_sims: report.sims
+      });
+      // P0001 is a raise exception: a refusal worded for people.
+      if (error?.code === 'P0001') return { ok: false, message: error.message };
+      if (error) throw new Error(error.message);
+      return { ok: true };
     },
     async boeItems() {
       const { data, error } = await db().rpc('boe_season_items');

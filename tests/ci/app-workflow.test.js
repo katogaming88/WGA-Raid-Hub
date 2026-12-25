@@ -36,6 +36,8 @@ describe('the App workflow (#1182)', () => {
     expect(workflow).toMatch(/^ {2}group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number/m);
     expect(workflow).toMatch(/^ {2}cancel-in-progress: true$/m);
     expect(pathsUnder('pull_request')).toContain('js/database.types.ts');
+    // The sim rules the app shares with the bot (#1891).
+    expect(pathsUnder('pull_request')).toContain('supabase/functions/_shared/sim*.ts');
     expect(pathsUnder('pull_request')).toContain('app/**');
   });
 });

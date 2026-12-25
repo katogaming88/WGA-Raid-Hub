@@ -88,6 +88,8 @@ export function meMessage(input: {
   wishlist: WishlistSetupStatusRow[];
   signup: Signup;
   received: Award[];
+  // The Sims line (#1891); null on a team that doesn't use sims.
+  sims: string | null;
   siteUrl?: string;
 }) {
   const { siteUrl, firstName } = input;
@@ -106,6 +108,7 @@ export function meMessage(input: {
         title: `${input.teamName} -- Your loot setup`,
         fields: [
           { name: 'Wishlist', value: wishlistLines(input.wishlist) },
+          ...(input.sims === null ? [] : [{ name: 'Sims', value: input.sims }]),
           { name: 'Season signup', value: signupLine(input.signup) },
           { name: 'Items received', value: receivedLine(input.received) }
         ]
