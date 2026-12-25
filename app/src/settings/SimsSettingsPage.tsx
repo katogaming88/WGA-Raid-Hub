@@ -18,6 +18,7 @@ import {
 import { useSaveSimSettings, useSimSettings } from '../sims/useSims';
 import { LootSettingsTabs } from './LootSettingsPage';
 import { SettingRow, SettingsGroup, SettingsGroups } from './SettingRows';
+import { SimsReminderCard } from './SimsReminderCard';
 import './settings.css';
 
 // Settings > Loot > Sims (#1888 part 1; mockup decided with Kat 2026-10-18,
@@ -39,6 +40,11 @@ export function SimsSettingsPage() {
       <DataState query={query} label="sim settings">
         {(saved) => <SimsForm key={JSON.stringify(saved)} teamId={team.id} saved={saved} canEdit={can('leadTeam')} />}
       </DataState>
+      <div className="sims-reminder">
+        <SettingsGroups>
+          <SimsReminderCard />
+        </SettingsGroups>
+      </div>
     </section>
   );
 }

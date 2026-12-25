@@ -6,7 +6,9 @@ import { sheetDb } from '../_shared/signup-sheet-db.ts';
 import { drawPicture, drawSvg } from '../_shared/sheet-picture-draw.ts';
 import { lineupDb } from '../_shared/lineup-db.ts';
 import type { Deps, QueuedPost, RelayDb } from './handler.ts';
+import { type GearRow, gearLevels } from '../_shared/sim-settings.ts';
 import type { RsvpTiming } from './rsvp-batch.ts';
+import type { SimsReminderDb } from './sims-reminder.ts';
 
 type QueuedRow = {
   id: number;
@@ -138,6 +140,126 @@ function supabaseDb(): RelayDb {
   };
 }
 
+// The sims reminder's reads and its day taken (#1891), as the service role.
+function simsReminderDb(): SimsReminderDb {
+  const db = serviceClient;
+  // Every row, 1,000 at a time: PostgREST cuts a longer answer short without
+  // saying so.
+  const all = async (query: (from: number, to: number) => PromiseLike<{ data: unknown; error: any }>) => {
+    const rows: any[] = [];
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await query(from, from + 999);
+      if (error) throw new Error(error.message);
+      const got = (data as any[] | null) ?? [];
+      rows.push(...got);
+      if (got.length < 1000) return rows;
+    }
+  };
+  const reminder = (teamId: number, values: Record<string, unknown>) =>
+    db().from('team_discord_posts').update(values).eq('team_id', teamId).eq('kind', 'sims_reminder');
+  return {
+    async reminders() {
+      const { data, error } = await db()
+        .from('team_discord_posts')
+        .select(
+          'team_id, channel_id, post_weekdays, post_time, post_timezone, post_done_on, team_discord_config(guild_id, quiet_hours_start, quiet_hours_end, quiet_hours_timezone, teams(name))'
+        )
+        .eq('kind', 'sims_reminder')
+        .not('channel_id', 'is', null);
+      if (error) throw new Error(error.message);
+      return ((data as any[] | null) ?? []).flatMap((r) => {
+        const c = r.team_discord_config;
+        if (!c?.guild_id) return [];
+        return [
+          {
+            teamId: r.team_id,
+            teamName: c.teams?.name ?? `Team ${r.team_id}`,
+            serverId: c.guild_id,
+            channelId: r.channel_id,
+            weekdays: r.post_weekdays,
+            time: r.post_time,
+            timezone: r.post_timezone,
+            doneOn: r.post_done_on,
+            quietHours: c.quiet_hours_start
+              ? { start: c.quiet_hours_start, end: c.quiet_hours_end, timezone: c.quiet_hours_timezone }
+              : null
+          }
+        ];
+      });
+    },
+    async takeDay(teamId, day) {
+      const { data, error } = await reminder(teamId, { post_done_on: day })
+        .or(`post_done_on.is.null,post_done_on.lt.${day}`)
+        .select('team_id');
+      if (error) throw new Error(error.message);
+      return ((data as unknown[] | null) ?? []).length > 0;
+    },
+    async giveBack(teamId, doneOn) {
+      const { error } = await reminder(teamId, { post_done_on: doneOn });
+      if (error) throw new Error(error.message);
+    },
+    async teamConfig(teamId) {
+      const { data, error } = await db().from('team_settings').select('config').eq('team_id', teamId).maybeSingle();
+      if (error) throw new Error(error.message);
+      return (data as { config: unknown } | null)?.config ?? null;
+    },
+    async players(teamId) {
+      const rows = await all((from, to) =>
+        db()
+          .from('players')
+          .select('id, name_realm, nickname, classes_specs(class, spec), team_members(people(discord_id))')
+          .eq('team_id', teamId)
+          .is('archived_at', null)
+          .order('id')
+          .range(from, to)
+      );
+      return rows.map((p) => ({
+        id: p.id,
+        name_realm: p.name_realm,
+        nickname: p.nickname,
+        classes_specs: p.classes_specs,
+        discordId: p.team_members?.people?.discord_id ?? null
+      }));
+    },
+    // Without their results: who needs a sim goes by dates and setups alone.
+    async sims(teamId) {
+      const [sims, gear] = await Promise.all([
+        all((from, to) =>
+          db()
+            .from('character_sims')
+            .select(
+              'player_id, difficulty, source, simmed_at, fight_style, target_count, fight_length, gear_item_level, classes_specs(class, spec)'
+            )
+            .eq('team_id', teamId)
+            .order('id')
+            .range(from, to)
+        ),
+        all((from, to) =>
+          db()
+            .from('player_equipped_gear')
+            .select('player_id, equipment_slot, item_level')
+            .eq('team_id', teamId)
+            .order('id')
+            .range(from, to)
+        )
+      ]);
+      const levels = gearLevels(gear as GearRow[]);
+      return sims.map(({ classes_specs, ...s }) => ({
+        ...s,
+        spec: classes_specs?.spec ?? '',
+        className: classes_specs?.class ?? '',
+        gear_now: levels.get(s.player_id) ?? null,
+        character_sim_results: []
+      }));
+    },
+    async markPosted(teamId) {
+      const { error } = await reminder(teamId, { last_posted_at: new Date().toISOString() });
+      // "Last posted" is for the settings page; the post itself went out.
+      if (error) console.error('sims reminder: last_posted_at not saved: ' + error.message);
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -146,6 +268,7 @@ export function productionDeps(): Deps {
     sheets: sheetDb(serviceClient),
     drawPicture: (picture) => drawPicture(picture),
     lineups: lineupDb(serviceClient),
-    drawSvg: (svg) => drawSvg(svg)
+    drawSvg: (svg) => drawSvg(svg),
+    simsReminders: simsReminderDb()
   };
 }

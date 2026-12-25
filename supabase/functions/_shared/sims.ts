@@ -650,3 +650,50 @@ export function trackGains(
 // For sorting: an up-to-date gain, else below every real gain. Always the
 // percent, which compares raiders fairly whatever the team shows.
 export const sortGain = (g: TrackGain) => (g.sim && !g.stale && g.pct !== null ? g.pct : -Infinity);
+
+// -- Who needs a sim (#1443, #1888, #1891) --------------------------------
+
+// A raider with no up-to-date sim at a difficulty the team needs: none at
+// all, every one out of date, or none for some of the team's setups. The
+// reason is as the Priority page's Missing sims list words it.
+export type RosterPlayer = {
+  id: number;
+  name_realm: string;
+  classes_specs: { class: string | null; spec: string | null } | null;
+};
+export type MissingSim<P> = { player: P; why: 'none' | 'stale' | 'setup'; reason: string };
+
+// Raiders on the roster with no up-to-date sim for their roster spec at the
+// difficulty, for every one of the team's setups (a QE Live sim covers them
+// all). Other specs' sims are optional (#1916). With "Need one per difficulty"
+// off (#1888 part 2), an up-to-date sim for every setup at any difficulty the
+// team needs is enough.
+export function missingSims<P extends RosterPlayer>(
+  players: P[],
+  sims: TeamSim[],
+  settings: SimSettings,
+  difficulty: Difficulty,
+  now = Date.now()
+): MissingSim<P>[] {
+  const read = (player: P, at: Difficulty) => {
+    const { class: className, spec } = player.classes_specs ?? {};
+    const roster = className && spec ? { className, spec } : null;
+    const own = sims.filter((s) => s.player_id === player.id && s.difficulty === at && isRosterSim(s, roster));
+    return setupGains(own, settings, at, now);
+  };
+  return players
+    .filter((player) => settings.needEach || !settings.difficulties.some((d) => !read(player, d).missing.length))
+    .flatMap((player): MissingSim<P>[] => {
+      const { has, stale, simmedAt, missing } = read(player, difficulty);
+      if (!has) return [{ player, why: 'none', reason: `No ${DIFFICULTY_LABELS[difficulty]} sim` }];
+      if (stale) {
+        return [{ player, why: 'stale', reason: `Out of date, simmed ${simAgeDays(simmedAt!, now)} days ago` }];
+      }
+      if (!missing.length) return [];
+      const reason = missing
+        .map((m) => (m.stale ? `${m.setup.name} sim out of date` : `no ${m.setup.name} sim`))
+        .join(' and ');
+      return [{ player, why: 'setup', reason: reason.charAt(0).toUpperCase() + reason.slice(1) }];
+    })
+    .sort((a, b) => a.player.name_realm.localeCompare(b.player.name_realm));
+}

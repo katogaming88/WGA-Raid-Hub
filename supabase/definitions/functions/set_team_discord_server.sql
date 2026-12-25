@@ -48,7 +48,7 @@ begin
      where team_id = p_team_id;
     update team_discord_posts
        set channel_id = null, ping_role_id = null,
-           post_weekday = null, post_time = null, post_timezone = null,
+           post_weekday = null, post_weekdays = null, post_time = null, post_timezone = null, post_done_on = null,
            rsvp_when = null, rsvp_time = null, rsvp_timezone = null, rsvp_hours = null,
            updated_at = now()
      where team_id = p_team_id and (channel_id is not null or rsvp_when is not null);

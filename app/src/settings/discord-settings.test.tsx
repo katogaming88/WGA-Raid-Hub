@@ -96,7 +96,8 @@ function handlers({
         name.startsWith('set_team_discord') ||
         name.includes('signup_sheet') ||
         name === 'set_team_weekly_lineup_post' ||
-        name === 'set_team_rsvp_post'
+        name === 'set_team_rsvp_post' ||
+        name === 'set_team_sims_reminder'
       ) {
         rpcs.push([name, args]);
         return { data: null };
@@ -500,5 +501,86 @@ describe('Settings › Discord (#994)', () => {
     expect(first).toHaveTextContent('Main change request, #phoenix-officers');
     expect(second).toHaveTextContent('Leave notice, #phoenix-officers');
     expect(third).toHaveTextContent('Signups closed, #phoenix-officers');
+  });
+});
+
+// The sims reminder (#1891): its card on Settings > Loot > Sims, and its row here.
+describe('Sims reminder', () => {
+  const SIMS = '/g/wga/t/phoenix/officer/settings/loot/sims';
+  const ON: DiscordSettings = {
+    ...SAVED,
+    posts: [
+      ...SAVED.posts,
+      {
+        kind: 'sims_reminder',
+        channel_id: '203',
+        ping_role_id: null,
+        last_posted_at: null,
+        post_weekdays: [1, 2],
+        post_time: '18:00:00',
+        post_timezone: 'America/New_York'
+      }
+    ]
+  };
+  const card = async () => within(await screen.findByRole('region', { name: 'Discord reminder' }));
+
+  it('is turned on with a channel, several days and a time, by an officer who can’t change the sim settings', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(SIMS, handlers({ rpcs }));
+    const c = await card();
+    const on = await c.findByRole('checkbox', { name: 'Post a reminder in Discord' });
+    expect(on).not.toBeChecked();
+    expect(c.getByRole('button', { name: 'Save reminder' })).toBeDisabled();
+    await userEvent.click(on);
+    expect(c.getByText('Pick a channel.')).toBeInTheDocument();
+    await userEvent.selectOptions(c.getByLabelText('Channel'), '#tuesday-raids');
+    expect(c.getByText('Pick at least one day.')).toBeInTheDocument();
+    expect(c.getByRole('button', { name: 'Save reminder' })).toBeDisabled();
+    await userEvent.click(c.getByRole('checkbox', { name: 'Tue' }));
+    await userEvent.click(c.getByRole('checkbox', { name: 'Mon' }));
+    await userEvent.click(c.getByRole('button', { name: 'Save reminder' }));
+    await expect
+      .poll(() => rpcs)
+      .toEqual([
+        [
+          'set_team_sims_reminder',
+          {
+            p_team_id: 1,
+            p_channel_id: '204',
+            p_weekdays: [1, 2],
+            p_time: '18:00',
+            p_timezone: 'America/New_York'
+          }
+        ]
+      ]);
+  });
+
+  it('shows what is saved, and turns it off', async () => {
+    const rpcs: [string, Record<string, unknown>][] = [];
+    renderApp(SIMS, handlers({ rpcs, saved: ON }));
+    const c = await card();
+    expect(await c.findByLabelText('Channel')).toHaveValue('203');
+    expect(c.getByRole('checkbox', { name: 'Mon' })).toBeChecked();
+    expect(c.getByRole('checkbox', { name: 'Wed' })).not.toBeChecked();
+    await userEvent.click(c.getByRole('checkbox', { name: 'Post a reminder in Discord' }));
+    await userEvent.click(c.getByRole('button', { name: 'Save reminder' }));
+    await expect.poll(() => rpcs.length).toBe(1);
+    expect(rpcs[0]![1]).toMatchObject({ p_channel_id: null });
+  });
+
+  it('points to Discord settings when the team has no server', async () => {
+    renderApp(SIMS, handlers({ saved: { ...SAVED, server_id: null, posts: [], sheets: [] } }));
+    const c = await card();
+    expect(await c.findByRole('link', { name: 'Discord settings' })).toHaveAttribute('href', PATH);
+  });
+
+  it('is listed on Discord settings with its days, and opens the Sims page', async () => {
+    renderApp(PATH, handlers({ saved: ON }));
+    await userEvent.click(
+      await screen.findByRole('button', {
+        name: /Sims reminder.*#thursday-raids.*Mondays and Tuesdays at 6:00 PM Eastern time/
+      })
+    );
+    expect(await screen.findByRole('heading', { name: 'Loot settings' })).toBeInTheDocument();
   });
 });

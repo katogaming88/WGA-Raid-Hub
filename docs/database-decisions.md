@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-24 -- The sims reminder in Discord (#1891)
+
+Shipped: 20261224225144_sims_reminder_post.sql
+
+On the days and at the time a team picks, the bot tags the raiders who need a sim. Nobody needing one posts nothing (Kat, 2026-10-18).
+
+- **It is a fifth kind in `team_discord_posts`, `sims_reminder`**, not keys in `team_settings.config` with the other sim settings: the row already carries a channel, a time, a zone and "last posted", and changing the team's server clears it. `post_weekdays` is new, since this post can have several days and the weekly lineup has one.
+- **Whoever may change the team's Discord settings sets it**, though its card sits on Settings > Loot > Sims, where the rest is the team leader's. The channel list is only readable with that permission.
+- **`post_done_on` is the last posting day dealt with**, posted or nobody to tag. The bot moves it on before it posts, so two runs at once can't tag people twice; a post that fails before anyone is tagged gives the day back and is tried again for a day.
+- **Saving never posts at once.** A time already past today counts as dealt with, as does a day it already posted.
+- **Who needs a sim is the Priority page's Missing sims rule**, moved to `_shared/sims.ts` as `missingSims()` so the page and the post can't disagree. It is now asked per difficulty, not per loot track, so the reminder covers Normal when a team needs it. With "Need one per difficulty" off, an up-to-date Normal sim now counts on the page too, as the setting says.
+
+---
+
 ## 2026-12-24 -- A sim added from Discord: /raider sim (#1891)
 
 Shipped: 20261224210116_discord_raider_sim.sql

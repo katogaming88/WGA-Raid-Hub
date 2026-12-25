@@ -53,6 +53,7 @@ import {
 import type { Picture } from '../_shared/sheet-picture.ts';
 import { isoDate } from '../_shared/time.ts';
 import { type Award, type HelpTeam, type Signup, counted, helpMessage, meMessage, scheduleMessage } from './raider.ts';
+import { teamSimSettings } from '../_shared/sim-settings.ts';
 import {
   checkReport,
   isCharacter,
@@ -68,7 +69,6 @@ import {
   type SimSaved,
   simsField,
   type SimTeam,
-  teamSimSettings,
   topUpgrades
 } from './sim.ts';
 import { type BoeReport, type BoeResult, BOE_UNSURE, boeMessage, nameChoices, readBoeReport } from './boe.ts';

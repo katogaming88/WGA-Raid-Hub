@@ -109,6 +109,25 @@ export function useSetWeeklyLineup(teamId: number) {
   );
 }
 
+// The sims reminder (#1891): no channel turns it off.
+export type SimsReminderDraft = { channelId: string | null; days: number[]; time: string; timezone: string };
+
+export function useSetSimsReminder(teamId: number) {
+  return useSupabaseMutation<null, SimsReminderDraft>(
+    async (client, draft) => {
+      const result = await client.rpc('set_team_sims_reminder', {
+        p_team_id: teamId,
+        p_channel_id: orNull(draft.channelId),
+        p_weekdays: draft.days,
+        p_time: draft.time,
+        p_timezone: draft.timezone
+      });
+      return { data: null, error: result.error };
+    },
+    { key: ['set-sims-reminder', teamId], refreshes: [settingsKey(teamId)] }
+  );
+}
+
 // The RSVP changes post (#1710): no channel turns it off, no `when` posts each
 // change as it happens.
 export type RsvpDraft = {

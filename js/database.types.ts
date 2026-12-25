@@ -5097,9 +5097,11 @@ export type Database = {
           kind: string
           last_posted_at: string | null
           ping_role_id: string | null
+          post_done_on: string | null
           post_time: string | null
           post_timezone: string | null
           post_weekday: number | null
+          post_weekdays: number[] | null
           rsvp_hours: number | null
           rsvp_time: string | null
           rsvp_timezone: string | null
@@ -5112,9 +5114,11 @@ export type Database = {
           kind: string
           last_posted_at?: string | null
           ping_role_id?: string | null
+          post_done_on?: string | null
           post_time?: string | null
           post_timezone?: string | null
           post_weekday?: number | null
+          post_weekdays?: number[] | null
           rsvp_hours?: number | null
           rsvp_time?: string | null
           rsvp_timezone?: string | null
@@ -5127,9 +5131,11 @@ export type Database = {
           kind?: string
           last_posted_at?: string | null
           ping_role_id?: string | null
+          post_done_on?: string | null
           post_time?: string | null
           post_timezone?: string | null
           post_weekday?: number | null
+          post_weekdays?: number[] | null
           rsvp_hours?: number | null
           rsvp_time?: string | null
           rsvp_timezone?: string | null
@@ -8560,6 +8566,16 @@ export type Database = {
       set_team_setting: {
         Args: { p_skip_audit?: boolean; p_team_id: number; p_updates: Json }
         Returns: Json
+      }
+      set_team_sims_reminder: {
+        Args: {
+          p_channel_id: string
+          p_team_id: number
+          p_time: string
+          p_timezone: string
+          p_weekdays: number[]
+        }
+        Returns: undefined
       }
       set_team_unlisted: {
         Args: { p_team_id: number; p_unlisted: boolean }

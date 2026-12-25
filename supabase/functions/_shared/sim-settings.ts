@@ -162,6 +162,13 @@ export function asSimSettings(config: unknown): SimSettings {
   };
 }
 
+// The team's sim settings; null when it has switched loot off, which takes
+// sims off the site too.
+export function teamSimSettings(config: unknown): SimSettings | null {
+  const features = (config as { features?: { loot?: unknown } } | null)?.features;
+  return features?.loot === false ? null : asSimSettings(config);
+}
+
 // The gear rises a team can pick, in item levels.
 export const GEAR_RISES = [3, 6];
 

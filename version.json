@@ -1,8 +1,8 @@
 {
-  "version": "3.401.0",
+  "version": "3.402.0",
   "pieces": {
     "frontend": "3.373.0",
-    "db": "3.401.0",
+    "db": "3.402.0",
     "functions": {
       "battlenet-characters": "3.340.0",
       "blizzard-gear-sync": "3.351.0",
@@ -11,10 +11,10 @@
       "character-stats": "3.340.0",
       "contact-webhook": "3.391.0",
       "discard-empty-account": "3.114.0",
-      "discord-bot-webhook": "3.391.0",
-      "discord-interactions": "3.401.0",
+      "discord-bot-webhook": "3.402.0",
+      "discord-interactions": "3.402.0",
       "discord-join": "3.391.0",
-      "discord-settings": "3.391.0",
+      "discord-settings": "3.402.0",
       "forever-raids-sync": "3.345.0",
       "optional-rsvp-reminders": "3.240.0",
       "recruit-reminders": "3.391.0",
