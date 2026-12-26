@@ -101,8 +101,8 @@ export async function sweepMplusCards(ctx: {
       const { status } = group
         ? await ctx.discord('PATCH', message, groupCard(group, null, ctx.now, ctx.siteUrl))
         : await ctx.discord('DELETE', message);
-      // Rate limited or Discord down: still due next minute.
-      if (status === 429 || status >= 500) {
+      // The bot's token refused, rate limited or Discord down: still due next minute.
+      if (status === 401 || status === 429 || status >= 500) {
         log(`group ${card.groupId}`, `Discord answered ${status}`);
         continue;
       }

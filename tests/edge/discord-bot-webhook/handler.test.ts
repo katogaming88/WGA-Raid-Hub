@@ -839,10 +839,15 @@ Deno.test('a started group is edited one last time, and a deleted one has its ca
 Deno.test('a card deleted in Discord is left alone, and one Discord did not answer stays due', async () => {
   const gone = await drain([], { state: { cards: [CARD] }, routes: {} });
   assertEquals([gone.calls.map((c) => c.key), gone.log.at(-1)], [[`PATCH ${EDIT}`], 'forget 7']);
-  for (const group of [GROUP, null]) {
+  for (const [group, code] of [
+    [GROUP, 503],
+    [null, 503],
+    [GROUP, 401],
+    [null, 401]
+  ] as const) {
     const down = await drain([], {
       state: { cards: Array(5).fill(CARD), group },
-      routes: { [`PATCH ${EDIT}`]: status(503), [`DELETE ${EDIT}`]: status(503) }
+      routes: { [`PATCH ${EDIT}`]: status(code), [`DELETE ${EDIT}`]: status(code) }
     });
     // Stops at three; nothing is settled or forgotten.
     assertEquals([down.calls.length, down.body.mplusCards], [3, { updated: 0, failed: 3 }]);

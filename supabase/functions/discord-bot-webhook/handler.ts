@@ -377,7 +377,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
             db: deps.mplusCards,
             discord: sheetContext(deps, token!, now).discord,
             siteUrl: deps.env.get('SITE_URL'),
-            now
+            // The time now, not the run's start: a card this run posted is due too.
+            now: (deps.now ?? (() => new Date()))()
           })
         : null;
     return jsonResponse({
