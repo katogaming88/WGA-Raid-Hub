@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.406.1] - 2026-12-26
+
+### Project
+
+- New app: on a raid night's page, Rename this night, Cancel this night and Remove this extra night are buttons instead of links (#2306).
+
 ## [3.406.0] - 2026-12-26
 
 ### Project

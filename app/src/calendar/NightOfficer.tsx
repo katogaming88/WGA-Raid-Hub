@@ -20,17 +20,17 @@ import { useAddDateChange, useForeverRaids, useRemoveDateChange, useRenameNight 
 // extra night on an empty day. Only for today and later, and only on a
 // computer, like the Calendar's other officer tools.
 
-// Officers' two links under a raid night's date.
+// Officers' two buttons under a raid night's date.
 export function NightOfficerBar({ night, teamMemberId }: { night: RaidNight; teamMemberId: number | null }) {
   const [open, setOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
   return (
     <div className="night-actions">
-      <button type="button" className="link-button" onClick={() => setRenaming(true)}>
+      <button type="button" className="button" onClick={() => setRenaming(true)}>
         Rename this night
       </button>
       {renaming && <RenameDialog night={night} onClose={() => setRenaming(false)} />}
-      <button type="button" className="link-button" onClick={() => setOpen(true)}>
+      <button type="button" className="button" onClick={() => setOpen(true)}>
         {night.extra ? 'Remove this extra night' : 'Cancel this night'}
       </button>
       {open &&
