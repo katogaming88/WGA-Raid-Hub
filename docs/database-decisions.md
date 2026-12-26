@@ -20,7 +20,7 @@ Shipped: 20261226182619_sync_export_other_specs.sql
 - **Apart, not mixed into `gains`**, because another spec's gain is information only and must never be sorted on.
 - **The spec's name is the label.** It is unique within a class, and the addon knows the raider's class. A sim for another class is left out: `record_character_sim()` refuses one, so it could only be left over from a roster change.
 - **The same rules per spec**: setups, weights, out of date, upgrade level, and which items are sent. On the Priority system that is still only raiders ranked on the item. The test that holds this function to the Priority page's `trackGains()` now compares its `others` too.
-- **Size:** 1 MB and a third of a second locally if every raider on a 40-character roster simmed every spec on 250 items at two difficulties. Phoenix's real Mythic part is 1.6 kB.
+- **Size:** 1 MB and a third of a second locally if all 21 of Phoenix's raiders simmed every spec on 250 items at two difficulties. Phoenix's real Mythic part is 1.6 kB.
 
 ---
 

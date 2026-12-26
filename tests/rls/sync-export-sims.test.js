@@ -130,8 +130,9 @@ async function pageGains(q, s, onlyRanked) {
       if (onlyRanked && !onlyRanked.some(([pid, iid]) => pid === p.id && iid === item.id)) continue;
       const g = gainOf(p.id, item.id, 'Myth');
       for (const o of g.others) {
-        ((otherSpecs[item.wow] ??= {})[p.name_realm] ??= {})[o.spec] = o.pct;
-        if (o.stale) (otherStale[p.name_realm] ??= new Set()).add(o.spec);
+        const names = (otherSpecs[item.wow] = otherSpecs[item.wow] || {});
+        names[p.name_realm] = { ...names[p.name_realm], [o.spec]: o.pct };
+        if (o.stale) otherStale[p.name_realm] = (otherStale[p.name_realm] || new Set()).add(o.spec);
       }
       if (!g.sim || g.pct === null) continue;
       gains[item.wow] = { ...gains[item.wow], [p.name_realm]: g.pct };
