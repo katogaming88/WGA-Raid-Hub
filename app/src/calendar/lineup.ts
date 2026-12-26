@@ -140,6 +140,14 @@ export function setPick(
   return next;
 }
 
+// The bosses a swap on a raider's whole row reaches (#2305): the ones they're
+// in for, or every boss when they're in for none.
+export function rowBosses(places: Places, bosses: LineupBoss[], playerId: number): LineupBoss[] {
+  const live = bosses.filter((b) => !b.skipped);
+  const ins = live.filter((b) => placesFor(places, b.id).has(playerId));
+  return ins.length ? ins : live;
+}
+
 // What a raider plays on a boss, from their pick: the class and spec (for
 // the cell's color and icon, the role counts and the buffs), the alt's name,
 // and whether it differs from their roster character in its usual spec.

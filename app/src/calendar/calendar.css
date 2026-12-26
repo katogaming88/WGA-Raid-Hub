@@ -1324,9 +1324,18 @@ body:has(.lineup-savebar) .stream-widget {
   scroll-padding-left: var(--blg-names);
 }
 
+/* Room for the row's ⇄ (#2305), so it doesn't come out of the name. */
+.blg-wrap:has(.blg-row-swap) {
+  --blg-names: 230px;
+}
+
 @media (max-width: 640px) {
   .blg-wrap {
     --blg-names: 140px;
+  }
+
+  .blg-wrap:has(.blg-row-swap) {
+    --blg-names: 166px;
   }
 
   /* Room for the name: the tag goes (a cell's marker still says
@@ -1744,9 +1753,15 @@ button.blg-wants:hover {
   white-space: nowrap;
 }
 
+/* A long tag shortens before the name does: the ratio is steep because a name
+   that loses even part of a pixel gets an ellipsis. */
 .blg-raider-box .lineup-tag {
-  flex: none;
+  flex: 0 100000 auto;
+  min-width: 30px;
+  overflow: hidden;
   margin-left: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .blg-raider-count {
@@ -1791,6 +1806,33 @@ button.blg-wants:hover {
   opacity: 0.7;
 }
 
+/* The same for the whole row (#2305), beside the count and above the name
+   button that covers the box. */
+.blg-row-swap {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 26px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--text-muted);
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.blg-row-swap + .blg-raider-count {
+  margin-left: 0;
+}
+
+.blg-row-swap:hover:not(:disabled),
+.blg-row-swap:focus-visible,
 .blg-swap:hover:not(:disabled),
 .blg-swap:focus-visible {
   background: rgb(0 0 0 / 0.3);
@@ -1845,7 +1887,10 @@ button.blg-wants:hover {
 .button.blg-pick-spec {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  /* One width for short and long spec names, so they line up. */
+  min-width: 132px;
+  padding: 6px 14px 6px var(--space-3);
   text-align: left;
 }
 
@@ -1868,7 +1913,13 @@ button.blg-wants:hover {
   font-size: 11px;
 }
 
-.blg-pick-note {
+/* Over the dialog's own paragraph spacing. */
+.dialog .blg-pick-reach {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+.dialog .blg-pick-note {
   margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
 }
