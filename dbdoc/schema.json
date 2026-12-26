@@ -17336,6 +17336,10 @@
         {
           "name": "trg_mplus_groups_updated_at",
           "def": "CREATE TRIGGER trg_mplus_groups_updated_at BEFORE UPDATE ON public.mplus_groups FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+          "name": "trg_mplus_groups_card_removed",
+          "def": "CREATE TRIGGER trg_mplus_groups_card_removed AFTER DELETE ON public.mplus_groups FOR EACH ROW EXECUTE FUNCTION mplus_group_card_due()"
         }
       ]
     },
@@ -17489,6 +17493,18 @@
         {
           "name": "trg_mplus_group_members_updated_at",
           "def": "CREATE TRIGGER trg_mplus_group_members_updated_at BEFORE UPDATE ON public.mplus_group_members FOR EACH ROW EXECUTE FUNCTION set_updated_at()"
+        },
+        {
+          "name": "trg_mplus_group_members_card_added",
+          "def": "CREATE TRIGGER trg_mplus_group_members_card_added AFTER INSERT ON public.mplus_group_members FOR EACH ROW WHEN ((new.status = 'member'::text)) EXECUTE FUNCTION mplus_group_card_due()"
+        },
+        {
+          "name": "trg_mplus_group_members_card_changed",
+          "def": "CREATE TRIGGER trg_mplus_group_members_card_changed AFTER UPDATE ON public.mplus_group_members FOR EACH ROW WHEN ((((old.status = 'member'::text) OR (new.status = 'member'::text)) AND ((old.status IS DISTINCT FROM new.status) OR (old.role IS DISTINCT FROM new.role)))) EXECUTE FUNCTION mplus_group_card_due()"
+        },
+        {
+          "name": "trg_mplus_group_members_card_removed",
+          "def": "CREATE TRIGGER trg_mplus_group_members_card_removed AFTER DELETE ON public.mplus_group_members FOR EACH ROW WHEN ((old.status = 'member'::text)) EXECUTE FUNCTION mplus_group_card_due()"
         }
       ]
     },
@@ -18905,6 +18921,57 @@
           "referenced_table": "",
           "columns": [
             "discord_id"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "public.mplus_group_posts",
+      "type": "BASE TABLE",
+      "comment": "The Discord message that is an M+ group's card (#2304), one row per posted group, written by the Edge Functions with the service role. group_id is not a foreign key on purpose: the row outlives a deleted group until the bot has removed its message.",
+      "columns": [
+        {
+          "name": "group_id",
+          "type": "integer",
+          "nullable": false
+        },
+        {
+          "name": "channel_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "message_id",
+          "type": "text",
+          "nullable": false
+        },
+        {
+          "name": "refresh_at",
+          "type": "timestamp with time zone",
+          "nullable": true,
+          "default": "now()",
+          "comment": "When the bot next edits the card (#2304): now() after a change, the group's start once it is up to date, null once it has shown the start."
+        }
+      ],
+      "indexes": [
+        {
+          "name": "mplus_group_posts_pkey",
+          "def": "CREATE UNIQUE INDEX mplus_group_posts_pkey ON public.mplus_group_posts USING btree (group_id)",
+          "table": "public.mplus_group_posts",
+          "columns": [
+            "group_id"
+          ]
+        }
+      ],
+      "constraints": [
+        {
+          "name": "mplus_group_posts_pkey",
+          "type": "PRIMARY KEY",
+          "def": "PRIMARY KEY (group_id)",
+          "table": "public.mplus_group_posts",
+          "referenced_table": "",
+          "columns": [
+            "group_id"
           ]
         }
       ]
@@ -24407,6 +24474,12 @@
       "name": "public.claim_mplus_reminders",
       "return_type": "record",
       "arguments": "p_limit integer DEFAULT 25",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.mplus_group_card_due",
+      "return_type": "trigger",
+      "arguments": "",
       "type": "FUNCTION"
     }
   ],

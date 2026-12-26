@@ -85,9 +85,9 @@ export const POST_KINDS: { kind: PostKind; label: string; description: string; d
   {
     kind: 'mplus_groups',
     label: 'M+ groups',
-    description: 'Someone starts an M+ group, with a link to ask to join',
+    description: 'Someone starts an M+ group, with a button to ask to join',
     dialog:
-      'One line when someone starts an M+ group on the site or in Discord: when, the keys and who they still need.'
+      'A card when someone starts an M+ group on the site or in Discord: when, the keys, who is in it and who they still need, with a button to ask to join. The bot keeps it up to date.'
   },
   {
     kind: 'rsvp_changes',

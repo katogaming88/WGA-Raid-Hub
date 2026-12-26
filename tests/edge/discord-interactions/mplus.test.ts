@@ -9,6 +9,7 @@ import {
   NO_CHARACTER,
   handle
 } from '../../../supabase/functions/discord-interactions/handler.ts';
+import type { Group, GroupMember } from '../../../supabase/functions/_shared/mplus-group.ts';
 import {
   ALREADY,
   BAD_DUNGEON,
@@ -16,8 +17,6 @@ import {
   BAD_TIME,
   FULL,
   GONE,
-  type Group,
-  type GroupMember,
   MPLUS_OFF,
   type MplusDb,
   NOT_YOURS,
@@ -159,6 +158,7 @@ const member = (player_id: number, name: string, className: string, role: GroupM
 const GROUP: Group = {
   id: 7,
   teamId: 1,
+  path: '/g/wga/t/phoenix/calendar/mplus#group-7',
   leader_player_id: 50,
   startsAt: '2026-12-27T01:00:00Z',
   dungeon: null,
@@ -430,7 +430,9 @@ Deno.test("/mplus find fits Discord's limits with many long groups", () => {
 });
 
 Deno.test('Ask to join offers each character and role, and leaves out one that already asked', async () => {
-  const { last } = await run(press('mplus-ask:7'), { member: TWO }, [ok()]);
+  const { answer, last } = await run(press('mplus-ask:7'), { member: TWO }, [ok()]);
+  // A reply only they see, never a change to the card it was pressed on (#2304).
+  assertEquals(answer, { type: 5, data: { flags: 64 } });
   assertEquals(
     last.components.map((r: any) => r.components.map((b: any) => [b.label, b.style, b.custom_id])),
     [

@@ -10,7 +10,8 @@
 // each once. A post that fails waits and tries again, five tries in all, then
 // stays as failed. A team can batch its RSVP changes (#1710, rsvp-batch.ts): a
 // change waits for its batched post, and waiting uses up no try. The drain also
-// sends the M+ group reminders due (#1889, mplus-reminders.ts).
+// sends the M+ group reminders due (#1889, mplus-reminders.ts) and brings the M+
+// group cards up to date (#2304, mplus-card.ts).
 //
 // POST { action, team?, teamId?, payload? }:
 //   - drain, signupSheets and optionalReminder: a scheduled job's x-cron-secret.
@@ -56,6 +57,7 @@ import {
 } from './posts.ts';
 import { type RsvpTiming, buildRsvpDigest, dueAt } from './rsvp-batch.ts';
 import { checkDm } from '../_shared/dm.ts';
+import { type MplusCardDb, groupCard, sweepMplusCards } from './mplus-card.ts';
 import { type MplusReminderDb, sweepMplusReminders } from './mplus-reminders.ts';
 import { type SimsReminderDb, sweepSimsReminders } from './sims-reminder.ts';
 import { VERSION } from './version.ts';
@@ -102,8 +104,6 @@ export interface RelayDb {
   serverOf(teamId: number): Promise<string | null>;
   claimPosts(): Promise<QueuedPost[]>;
   finishPost(id: number, finish: Finish): Promise<void>;
-  // Whether a claimed row is still wanted: deleting an M+ group skips its post.
-  stillQueued(id: number): Promise<boolean>;
   markPosted(teamId: number, kind: Kind): Promise<void>;
   // Whether the caller may change this team's Discord settings.
   canManageDiscord(authHeader: string, teamId: number): Promise<boolean>;
@@ -127,6 +127,8 @@ export type Deps = {
   simsReminders?: SimsReminderDb;
   // The M+ group reminders due, and whether the bot can DM someone (#1889).
   mplusReminders?: MplusReminderDb;
+  // The M+ groups and their cards (#2304).
+  mplusCards: MplusCardDb;
   now?: () => Date;
   sleep?: (ms: number) => Promise<void>;
 };
@@ -367,7 +369,23 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
             siteUrl: deps.env.get('SITE_URL')
           })
         : null;
-    return jsonResponse({ success: true, claimed: rows.length, ...(mplusReminders ? { mplusReminders } : {}) });
+    // After the posts, so a group changed or deleted while its card went out is
+    // put right in the same run.
+    const mplusCards =
+      dest.kind === 'bot'
+        ? await sweepMplusCards({
+            db: deps.mplusCards,
+            discord: sheetContext(deps, token!, now).discord,
+            siteUrl: deps.env.get('SITE_URL'),
+            now
+          })
+        : null;
+    return jsonResponse({
+      success: true,
+      claimed: rows.length,
+      ...(mplusReminders ? { mplusReminders } : {}),
+      ...(mplusCards ? { mplusCards } : {})
+    });
   }
 
   if (action === 'checkDm') {
@@ -464,22 +482,35 @@ async function postQueued(
   token: string | undefined,
   row: QueuedPost
 ): Promise<Finish> {
-  // A group's post held past its start (quiet hours) has nothing left to ask.
-  const now = (deps.now ?? (() => new Date()))();
-  if (row.action === 'mplusGroup' && Date.parse(String(row.payload.startsAt)) <= now.getTime()) {
-    return { status: 'skipped', lastError: 'The group had already started' };
-  }
-  if (row.action === 'mplusGroup' && !(await deps.db.stillQueued(row.id))) {
-    return { status: 'skipped', lastError: 'The group was deleted' };
-  }
   const setting = await deps.db.postSetting(row.teamId, row.kind);
+  if (row.action === 'mplusGroup') {
+    // The card shows the group as it is now, not as it was when queued.
+    const now = (deps.now ?? (() => new Date()))();
+    const group = await deps.mplusCards.group(Number(row.payload.groupId));
+    if (!group) return { status: 'skipped', lastError: 'The group was deleted' };
+    // Held past its start (quiet hours): nothing left to ask.
+    if (Date.parse(group.startsAt) <= now.getTime()) {
+      return { status: 'skipped', lastError: 'The group had already started' };
+    }
+    return sendPost(
+      deps,
+      dest,
+      token,
+      row.teamId,
+      row.kind,
+      setting,
+      (roleId) => groupCard(group, roleId, now, deps.env.get('SITE_URL')),
+      (channelId, messageId) => deps.mplusCards.save(group.id, channelId, messageId, now)
+    );
+  }
   return sendPost(deps, dest, token, row.teamId, row.kind, setting, (roleId) =>
-    buildPost(row.action, row.payload, roleId, row.createdAt, deps.env.get('SITE_URL'))
+    buildPost(row.action, row.payload, roleId, row.createdAt)
   );
 }
 
 // One message to the team's channel for a kind of post, pinging the role it
-// picked. `build` throws MissingFields for a row too short to post.
+// picked. `build` throws MissingFields for a row too short to post; `sent` hears
+// which message it became.
 async function sendPost(
   deps: Deps,
   dest: ReturnType<typeof resolveBot>,
@@ -487,7 +518,8 @@ async function sendPost(
   teamId: number,
   kind: Kind,
   setting: PostSetting | null,
-  build: (roleId: string | null) => Message
+  build: (roleId: string | null) => Message,
+  sent?: (channelId: string, messageId: string) => Promise<void>
 ): Promise<Finish> {
   if (!setting?.channelId) return { status: 'skipped', lastError: 'That kind of post is off' };
 
@@ -521,8 +553,12 @@ async function sendPost(
     }
   }
 
-  const sent = await discord(deps, token!, `/channels/${setting.channelId}/messages`, message);
-  if (sent.status !== 200) return { status: 'queued', lastError: 'Discord answered ' + sent.status };
+  const answer = await discord(deps, token!, `/channels/${setting.channelId}/messages`, message);
+  if (answer.status !== 200) return { status: 'queued', lastError: 'Discord answered ' + answer.status };
+  // It is out: a retry over this would post, and ping, twice.
+  await sent?.(setting.channelId, String(answer.body?.id)).catch((err) =>
+    console.error(`discord-bot-webhook: message ${answer.body?.id} not remembered:`, err)
+  );
   await deps.db.markPosted(teamId, kind);
   return { status: 'posted', lastError: null };
 }

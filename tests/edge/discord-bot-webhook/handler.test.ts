@@ -22,6 +22,9 @@ import type {
   MplusReminder,
   MplusReminderDb
 } from '../../../supabase/functions/discord-bot-webhook/mplus-reminders.ts';
+import type { DueCard, MplusCardDb } from '../../../supabase/functions/discord-bot-webhook/mplus-card.ts';
+import type { Group } from '../../../supabase/functions/_shared/mplus-group.ts';
+import { GROUP } from './mplus-card.test.ts';
 import { PAYLOADS } from './posts.test.ts';
 import { RAID, type SheetState, fakeSheets } from '../_support/sheets.ts';
 
@@ -61,7 +64,7 @@ const queued = (action: string, over: Partial<QueuedPost> = {}): QueuedPost => (
   teamId: 1,
   kind: KINDS[action],
   action,
-  payload: PAYLOADS[action],
+  payload: PAYLOADS[action] ?? { groupId: 7 },
   createdAt: '2026-11-01T05:00:00.000Z',
   attempts: 1,
   ...over
@@ -76,7 +79,10 @@ type State = {
   rows?: QueuedPost[];
   // The M+ reminders due, and the caller's Discord account and last check (#1889).
   reminders?: MplusReminder[];
-  cancelled?: boolean;
+  // The M+ group behind a card, and the cards due (#2304).
+  group?: Group | null;
+  cards?: DueCard[];
+  saveFails?: boolean;
   discordId?: string | null;
   canDm?: boolean | null;
   // postSetting throws on these calls (1 = the first).
@@ -105,7 +111,6 @@ function fakeDb(state: State = {}) {
       log.push('claimPosts');
       return Promise.resolve(state.rows ?? []);
     },
-    stillQueued: () => Promise.resolve(!state.cancelled),
     finishPost: (id, finish) => {
       finished.push({ id, ...finish });
       return Promise.resolve();
@@ -134,7 +139,26 @@ function fakeDb(state: State = {}) {
       return Promise.resolve();
     }
   };
-  return { db, mplus, log, finished };
+  const posted: DueCard[] = [];
+  const cards: MplusCardDb = {
+    group: () => Promise.resolve(state.group === undefined ? GROUP : state.group),
+    save: (groupId, channelId, messageId, now) => {
+      if (state.saveFails) return Promise.reject(new Error('database hiccup'));
+      log.push(`card ${groupId} ${channelId} ${messageId}`);
+      posted.push({ groupId, channelId, messageId, refreshAt: now.toISOString() });
+      return Promise.resolve();
+    },
+    due: () => Promise.resolve([...(state.cards ?? []), ...posted]),
+    settle: (card, next) => {
+      log.push(`settle ${card.groupId} ${next}`);
+      return Promise.resolve();
+    },
+    forget: (groupId) => {
+      log.push('forget ' + groupId);
+      return Promise.resolve();
+    }
+  };
+  return { db, mplus, cards, log, finished };
 }
 
 // Discord, answered by "METHOD path"; anything unscripted is a 404.
@@ -172,7 +196,7 @@ async function run(
     headers = { Authorization: 'Bearer user-jwt' }
   }: Options = {}
 ) {
-  const { db, mplus, log, finished } = fakeDb(state);
+  const { db, mplus, cards, log, finished } = fakeDb(state);
   const sheets = fakeSheets(sheetState);
   const calls: Array<{ key: string; body: any }> = [];
   const fetch = async (input: string | URL | Request, init?: RequestInit) => {
@@ -190,6 +214,7 @@ async function run(
     db,
     sheets: sheets.db,
     mplusReminders: mplus,
+    mplusCards: cards,
     now: () => new Date(NOW),
     sleep: (ms) => {
       slept.push(ms);
@@ -532,7 +557,8 @@ Deno.test('answers its preflight with the stamped version', async () => {
     fetch: globalThis.fetch,
     env: { get: () => undefined },
     db: fakeDb().db,
-    sheets: fakeSheets().db
+    sheets: fakeSheets().db,
+    mplusCards: fakeDb().cards
   });
   assertEquals(res.headers.get('X-WGA-Version'), VERSION);
 });
@@ -701,7 +727,7 @@ Deno.test('a due M+ reminder is a direct message with the time, the dungeon, the
   assertEquals(calls[0].body, { recipient_id: DM_USER });
   assertEquals(calls[1].body, {
     content: [
-      'Your M+ group starts <t:1793543400:R>, at <t:1793543400:t>.',
+      'Your M+ group: <t:1793543400:t> (<t:1793543400:R>)',
       '**Voidscar Arena**, +10 to +12',
       'In the group: Katorrí (DPS), @1Bo (Tank)',
       '[Open the group](<https://site.test/g/wga/t/phoenix/calendar/mplus#group-7>)'
@@ -761,15 +787,75 @@ Deno.test('checkDm messages only the caller, once, and answers whether it got th
 });
 
 Deno.test('a new-group post held past its start, or for a deleted group, is skipped', async () => {
-  const late = await drain([
-    queued('mplusGroup', { payload: { ...PAYLOADS.mplusGroup, startsAt: '2026-11-01T13:00:00Z' } })
-  ]);
+  const late = await drain([queued('mplusGroup')], { state: { group: { ...GROUP, startsAt: NOW } } });
   assertEquals([late.finished[0].status, late.calls.length], ['skipped', 0]);
-  const deleted = await drain([queued('mplusGroup')], { state: { cancelled: true } });
+  const deleted = await drain([queued('mplusGroup')], { state: { group: null } });
   assertEquals([deleted.finished[0].lastError, deleted.calls.length], ['The group was deleted', 0]);
-  const soon = await drain([queued('mplusGroup')], { env: SITE });
-  assertEquals(soon.finished[0].status, 'posted');
-  assertEquals(posted(soon.calls)[0].body.flags, 4);
+});
+
+// -- M+ group cards (#2304) ---------------------------------------------------
+
+const CARD: DueCard = { groupId: 7, channelId: CHANNEL, messageId: 'm1', refreshAt: NOW };
+const EDIT = `/channels/${CHANNEL}/messages/m1`;
+
+Deno.test("a new group's card pings once; the bot remembers it, and an update pings nobody", async () => {
+  const { calls, log, finished } = await drain([queued('mplusGroup')], {
+    env: SITE,
+    routes: { ...DISCORD, [`PATCH ${EDIT}`]: ok({}) }
+  });
+  assertEquals(finished, [{ id: 7, status: 'posted', lastError: null }]);
+  const [post] = posted(calls);
+  assertEquals(post.body.content, `<@&${ROLE}> Bo started an M+ group.`);
+  assertEquals(post.body.allowed_mentions, { parse: [], roles: [ROLE], users: [] });
+  // Drawn again at once, in case the group changed while it went out.
+  const edit = calls.at(-1)!;
+  assertEquals(edit.key, `PATCH ${EDIT}`);
+  assertEquals([edit.body.content, edit.body.allowed_mentions], [undefined, { parse: [], roles: [], users: [] }]);
+  assertEquals(edit.body.embeds, post.body.embeds);
+  assertEquals(
+    log.filter((l) => /^(card|settle)/.test(l)),
+    [`card 7 ${CHANNEL} m1`, `settle 7 ${GROUP.startsAt}`]
+  );
+});
+
+Deno.test('a card that posted but could not be remembered is not posted again', async () => {
+  const { finished } = await drain([queued('mplusGroup')], { state: { saveFails: true } });
+  assertEquals(finished[0].status, 'posted');
+});
+
+Deno.test('a started group is edited one last time, and a deleted one has its card removed', async () => {
+  const started = await drain([], {
+    state: { cards: [CARD], group: { ...GROUP, startsAt: NOW } },
+    routes: { [`PATCH ${EDIT}`]: ok({}) }
+  });
+  assertEquals([started.log.at(-1), started.body.mplusCards], ['settle 7 null', { updated: 1, failed: 0 }]);
+  const deleted = await drain([], {
+    state: { cards: [CARD], group: null },
+    routes: { [`DELETE ${EDIT}`]: () => new Response(null, { status: 204 }) }
+  });
+  assertEquals([deleted.calls.map((c) => c.key), deleted.log.at(-1)], [[`DELETE ${EDIT}`], 'forget 7']);
+});
+
+Deno.test('a card deleted in Discord is left alone, and one Discord did not answer stays due', async () => {
+  const gone = await drain([], { state: { cards: [CARD] }, routes: {} });
+  assertEquals([gone.calls.map((c) => c.key), gone.log.at(-1)], [[`PATCH ${EDIT}`], 'forget 7']);
+  for (const group of [GROUP, null]) {
+    const down = await drain([], {
+      state: { cards: Array(5).fill(CARD), group },
+      routes: { [`PATCH ${EDIT}`]: status(503), [`DELETE ${EDIT}`]: status(503) }
+    });
+    // Stops at three; nothing is settled or forgotten.
+    assertEquals([down.calls.length, down.body.mplusCards], [3, { updated: 0, failed: 3 }]);
+    assertEquals(
+      down.log.some((l) => /^(settle|forget)/.test(l)),
+      false
+    );
+  }
+});
+
+Deno.test('a local stack edits no cards', async () => {
+  const { body, calls } = await drain([], { env: LOCAL_ENV, state: { cards: [CARD] } });
+  assertEquals([body.mplusCards, calls.length], [undefined, 0]);
 });
 
 Deno.test('an answer and the clear right after it post in the order they were made (#1922)', async () => {

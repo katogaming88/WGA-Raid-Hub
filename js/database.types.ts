@@ -1794,6 +1794,27 @@ export type Database = {
           },
         ]
       }
+      mplus_group_posts: {
+        Row: {
+          channel_id: string
+          group_id: number
+          message_id: string
+          refresh_at: string | null
+        }
+        Insert: {
+          channel_id: string
+          group_id: number
+          message_id: string
+          refresh_at?: string | null
+        }
+        Update: {
+          channel_id?: string
+          group_id?: number
+          message_id?: string
+          refresh_at?: string | null
+        }
+        Relationships: []
+      }
       mplus_groups: {
         Row: {
           armor_type: string | null

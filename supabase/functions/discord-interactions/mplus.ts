@@ -6,51 +6,26 @@
 // their own zone. Discord never says which zone a raider is in, so the time
 // box and the button labels use the team's raid zone and name it.
 import {
-  ARMOR_BY_CLASS,
   GROUP_SIZE,
   type MplusRole,
   type Places,
   REMIND_MINUTES,
   ROLES,
-  keyLabel,
   neededLabel,
   placesOpen,
   remindLabel,
   roleOfSpec
 } from '../_shared/mplus.ts';
+import { type Group, ASK_PREFIX, BLUE, brings, isFull, leaderName, people, run } from '../_shared/mplus-group.ts';
 import type { DmChecks } from '../_shared/dm.ts';
 import { isoDate, weekdayOf, zonedTimeToUtc } from '../_shared/time.ts';
 import { readDay } from './leave.ts';
 
-export const ASK_PREFIX = 'mplus-ask:';
 export const JOIN_PREFIX = 'mplus-join:';
 export const REMIND_PREFIX = 'mplus-remind:';
 export const DEFAULT_ZONE = 'America/New_York';
 export const MPLUS_NOTE_MAX = 200;
-const BLUE = 0x5b8cff;
 
-export type GroupMember = {
-  player_id: number;
-  role: MplusRole;
-  status: 'requested' | 'member' | 'declined';
-  name: string;
-  className: string | null;
-};
-export type Group = {
-  id: number;
-  teamId: number;
-  leader_player_id: number;
-  startsAt: string;
-  dungeon: string | null;
-  key_min: number;
-  key_max: number | null;
-  need_tank: number;
-  need_healer: number;
-  need_dps: number;
-  armor: string | null;
-  note: string | null;
-  members: GroupMember[];
-};
 export type NewGroup = {
   playerId: number;
   role: MplusRole;
@@ -251,10 +226,6 @@ export function readPlaces(value: string | undefined): Places | null {
 // ── What it says ──────────────────────────────────────────────────────────
 
 const stamp = (startsAt: string) => `<t:${Math.floor(Date.parse(startsAt) / 1000)}:F>`;
-const people = (g: Group) => g.members.filter((m) => m.status === 'member');
-const leaderName = (g: Group) => g.members.find((m) => m.player_id === g.leader_player_id)?.name ?? 'the leader';
-const run = (g: Pick<Group, 'dungeon' | 'key_min' | 'key_max'>) => `${g.dungeon ?? 'Any dungeon'}, ${keyLabel(g)}`;
-export const isFull = (g: Group) => people(g).length >= GROUP_SIZE;
 
 // This raider's characters that could ask: none once one of them is in.
 export function mayAsk<P extends { id: number }>(g: Group, own: P[]): P[] {
@@ -364,9 +335,7 @@ export function findMessage(
           : status.includes('declined')
             ? `${leaderName(g)} declined your last request`
             : null;
-    const inIt = people(g)
-      .sort((a, b) => Number(b.player_id === g.leader_player_id) - Number(a.player_id === g.leader_player_id))
-      .map((m) => `${m.name} (${[m.role, m.className && ARMOR_BY_CLASS[m.className]].filter(Boolean).join(', ')})`);
+    const inIt = people(g).map((m) => `${m.name} (${brings(m)})`);
     return [
       `**${stamp(g.startsAt)}**: ${run(g)}`,
       [

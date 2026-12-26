@@ -85,16 +85,15 @@ import {
 } from './received.ts';
 import { checkDm } from '../_shared/dm.ts';
 import { REMIND_DEFAULT, REMIND_MINUTES, roleOfSpec, usualPlaces } from '../_shared/mplus.ts';
+import { ASK_PREFIX, type Group, isFull } from '../_shared/mplus-group.ts';
 import {
   ALREADY,
-  ASK_PREFIX,
   BAD_DUNGEON,
   DEFAULT_ZONE,
   FULL,
   GONE,
   JOIN_PREFIX,
   MPLUS_OFF,
-  type Group,
   type MplusDb,
   type NewGroup,
   NOT_YOURS,
@@ -105,7 +104,6 @@ import {
   askMessage,
   askedMessage,
   findMessage,
-  isFull,
   mayAsk,
   readPlaces,
   readStart,

@@ -11,6 +11,8 @@ import type { RsvpTiming } from './rsvp-batch.ts';
 import type { SimsReminderDb } from './sims-reminder.ts';
 import { dmChecks } from '../_shared/dm-db.ts';
 import type { MplusReminderDb } from './mplus-reminders.ts';
+import { GROUP_COLUMNS, groupOf } from '../_shared/mplus-group.ts';
+import type { MplusCardDb } from './mplus-card.ts';
 
 type QueuedRow = {
   id: number;
@@ -122,11 +124,6 @@ function supabaseDb(): RelayDb {
         .eq('status', 'queued');
       // Left claimed, the row is taken again after ten minutes.
       if (error) console.error(`discord-bot-webhook: queued post ${id} not updated: ${error.message}`);
-    },
-    async stillQueued(id) {
-      const { data, error } = await db().from('discord_post_queue').select('status').eq('id', id).maybeSingle();
-      if (error) throw new Error(error.message);
-      return (data as { status: string } | null)?.status === 'queued';
     },
     async canManageDiscord(authHeader, teamId) {
       // team_discord_settings() refuses anyone without Change Discord settings.
@@ -326,6 +323,61 @@ function mplusReminderDb(): MplusReminderDb {
   };
 }
 
+// The M+ groups' cards (#2304), as the service role.
+export function mplusCardDb(db: () => SupabaseClient<any> = serviceClient): MplusCardDb {
+  const posts = () => db().from('mplus_group_posts');
+  const check = ({ error }: { error: { message: string } | null }) => {
+    if (error) throw new Error(error.message);
+  };
+  return {
+    async group(groupId) {
+      const { data, error } = await db().from('mplus_groups').select(GROUP_COLUMNS).eq('id', groupId).maybeSingle();
+      check({ error });
+      return data ? groupOf(data) : null;
+    },
+    async save(groupId, channelId, messageId, now) {
+      check(
+        await posts().upsert({
+          group_id: groupId,
+          channel_id: channelId,
+          message_id: messageId,
+          refresh_at: now.toISOString()
+        })
+      );
+    },
+    async due(now, limit) {
+      const { data, error } = await posts()
+        .select('group_id, channel_id, message_id, refresh_at')
+        .lte('refresh_at', now.toISOString())
+        .order('refresh_at')
+        .limit(limit);
+      check({ error });
+      return ((data as any[] | null) ?? []).map((r) => ({
+        groupId: r.group_id,
+        channelId: r.channel_id,
+        messageId: r.message_id,
+        refreshAt: r.refresh_at
+      }));
+    },
+    async settle(card, next) {
+      const { data, error } = await posts()
+        .update({ refresh_at: next })
+        .eq('group_id', card.groupId)
+        .eq('refresh_at', card.refreshAt)
+        .select('group_id');
+      check({ error });
+      // Marked again, or edited by an overlapping run, since it was read: this
+      // run's card may be the older one.
+      if (!data?.length) {
+        check(await posts().update({ refresh_at: new Date().toISOString() }).eq('group_id', card.groupId));
+      }
+    },
+    async forget(groupId) {
+      check(await posts().delete().eq('group_id', groupId));
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   return {
     fetch: globalThis.fetch,
@@ -336,6 +388,7 @@ export function productionDeps(): Deps {
     lineups: lineupDb(serviceClient),
     drawSvg: (svg) => drawSvg(svg),
     simsReminders: simsReminderDb(),
-    mplusReminders: mplusReminderDb()
+    mplusReminders: mplusReminderDb(),
+    mplusCards: mplusCardDb()
   };
 }

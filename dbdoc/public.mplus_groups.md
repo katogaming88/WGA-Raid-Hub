@@ -53,6 +53,7 @@ A Mythic+ group a raider started (#1529): when, which dungeon (null is Any), the
 | Name | Definition |
 | ---- | ---------- |
 | trg_mplus_groups_updated_at | CREATE TRIGGER trg_mplus_groups_updated_at BEFORE UPDATE ON public.mplus_groups FOR EACH ROW EXECUTE FUNCTION set_updated_at() |
+| trg_mplus_groups_card_removed | CREATE TRIGGER trg_mplus_groups_card_removed AFTER DELETE ON public.mplus_groups FOR EACH ROW EXECUTE FUNCTION mplus_group_card_due() |
 
 ## Relations
 
