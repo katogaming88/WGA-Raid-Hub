@@ -223,6 +223,8 @@ export function lootPriority(input: {
   for (const pick of [...marked('bis'), ...(input.wishlistTeam ? marked('ok') : [])]) {
     const item = byId.get(pick.item_id);
     if (!item || !inSeason(pick, item, input.season, input.zones)) continue;
+    // Already listed: a weapon can be marked in both hands, and one Sidegrade line is enough.
+    if (pick.status === 'ok' && !item.is_placeholder && rows.some((r) => r.row.itemId === item.id)) continue;
     if (!item.is_placeholder && pick.slot && PAIRED_SLOTS.has(pick.slot)) {
       if (seen.has(item.id)) continue;
       seen.add(item.id);

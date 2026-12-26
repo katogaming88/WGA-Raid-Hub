@@ -1297,14 +1297,16 @@ function WantsPanel({ item, items, rows }: { item: PriorityItem | null; items: P
               <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
                 {MARK_LABEL[r.mark!]}
               </span>
-              <span className="priority-flags">
-                {r.has && <span className="priority-flag priority-flag-good">Has {r.has}</span>}
-                {r.otherBis.length > 0 && (
-                  <span className="priority-flag priority-flag-warn">
-                    Has BiS {pairedNoun(item.slot)}: {r.otherBis.join(', ')}
-                  </span>
-                )}
-              </span>
+              {(r.has || r.otherBis.length > 0) && (
+                <span className="priority-flags">
+                  {r.has && <span className="priority-flag priority-flag-good">Has {r.has}</span>}
+                  {r.otherBis.length > 0 && (
+                    <span className="priority-flag priority-flag-warn">
+                      Has BiS {pairedNoun(item.slot)}: {r.otherBis.join(', ')}
+                    </span>
+                  )}
+                </span>
+              )}
               {r.note && <p className="priority-note-text">{r.note}</p>}
             </li>
           ))}

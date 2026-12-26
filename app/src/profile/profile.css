@@ -437,13 +437,11 @@
   color: var(--text-muted);
 }
 
-.priority-table tbody .priority-marked {
+.priority-sidegrades summary {
+  padding: var(--space-3) 0;
   color: var(--text-muted);
   font-weight: 600;
-}
-
-.priority-table tbody .priority-marked-bis {
-  color: var(--warn);
+  cursor: pointer;
 }
 
 .profile-lists {
@@ -470,10 +468,6 @@
   .priority-heroic,
   .priority-mythic {
     width: 78px;
-  }
-
-  .priority-marked {
-    width: 100px;
   }
 }
 

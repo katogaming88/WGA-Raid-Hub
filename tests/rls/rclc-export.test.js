@@ -599,6 +599,7 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
 
       const ranked = await ask('Hero');
       expect(ranked).not.toHaveProperty('system');
+      expect(ranked).not.toHaveProperty('notes');
       expect(ranked.priority['100002'].H).toEqual(['Seedplayertwo-Illidan', 'Seedraider-Illidan']);
 
       await q(
@@ -616,10 +617,11 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
         100002: {
           H: [],
           H_status: { 'Seedraider-Illidan': 'bis', 'Seedplayertwo-Illidan': 'ok' },
-          H_notes: { 'Seedraider-Illidan': 'Best for my build' },
           H_received: ['Seedplayertwo-Illidan']
         }
       });
+      // Beside the lists, which the addon shares with the whole raid.
+      expect(hero.notes).toEqual({ 100002: { 'Seedraider-Illidan': 'Best for my build' } });
       const myth = await ask('Myth');
       expect(myth.priority['100002']).toMatchObject({ M: [], M_received: [] });
 

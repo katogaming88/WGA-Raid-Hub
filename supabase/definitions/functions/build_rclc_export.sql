@@ -15,6 +15,7 @@ declare
   v_track_key text;
   v_myth_top_level smallint;
   v_wishlist boolean;
+  v_notes jsonb;
 begin
   if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
@@ -120,8 +121,10 @@ begin
         and l.player_id is not null
     ) awards
     -- Main spec awards only once the team saved a button list (#1561);
-    -- with none, every award, as today.
-    where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main', true)
+    -- with none, every award, as today, except on a Wishlist team (#1564),
+    -- which reads them as its Priority page does.
+    where bonus_roll or coalesce(public.loot_response_counts_as(p_team_id, response) = 'main',
+                                 not v_wishlist or public.loot_award_counts_as(p_team_id, response) = 'main')
     group by player_id, item_id
   ),
   -- A rank's own player+item wishlist mark, when one actually exists --
@@ -276,11 +279,19 @@ begin
       jsonb_build_object(
         v_track_key, '[]'::jsonb,
         v_track_key || '_status', jsonb_object_agg(name_realm, status),
-        v_track_key || '_notes', coalesce(jsonb_object_agg(name_realm, note) filter (where note is not null), '{}'::jsonb),
         v_track_key || '_received', coalesce(jsonb_agg(name_realm order by name_realm) filter (where has_it), '[]'::jsonb)
       ) as tracks
     from marks
     where from_raid
+    group by wow_item_id
+  ),
+  -- Apart from the lists: only the author and officers may read a note, and
+  -- the addon shares the lists with the whole raid. One that does not know
+  -- this key ignores it.
+  notes_agg as (
+    select wow_item_id, jsonb_object_agg(name_realm, note) as notes
+    from marks
+    where from_raid and note is not null
     group by wow_item_id
   ),
   merged as (
@@ -298,8 +309,10 @@ begin
     coalesce((select jsonb_object_agg(name_realm, slots) from players_agg), '{}'::jsonb),
     case when v_wishlist
          then coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from wishlist_agg), '{}'::jsonb)
-         else coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb) end
-  into v_players, v_priority;
+         else coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb) end,
+    case when v_wishlist
+         then coalesce((select jsonb_object_agg(wow_item_id::text, notes) from notes_agg), '{}'::jsonb) end
+  into v_players, v_priority, v_notes;
 
   -- The default label for each mark the export carries (BiS and Sidegrade,
   -- #1553), with the team's own names on top, so the addon always has a
@@ -317,6 +330,6 @@ begin
     || jsonb_build_object('team', (select jsonb_build_object('id', t.id, 'name', t.name)
                                      from public.teams t where t.id = p_team_id))
     -- How the addon reads the lists (#1564); a team on ranks carries no key.
-    || case when v_wishlist then jsonb_build_object('system', 'wishlist') else '{}'::jsonb end;
+    || case when v_wishlist then jsonb_build_object('system', 'wishlist', 'notes', v_notes) else '{}'::jsonb end;
 end;
 $function$;

@@ -420,15 +420,18 @@ describe('Profile page', () => {
         }
       })
     );
-    const table = await screen.findByRole('table', { name: 'BiS and Sidegrade picks' });
+    const table = await screen.findByRole('table', { name: 'BiS picks' });
     expect(
       within(table)
         .getAllByRole('columnheader')
         .map((h) => h.textContent)
-        .slice(0, 4)
-    ).toEqual(['Slot', 'Item', 'Mark', 'Status']);
-    expect(within(table).getByRole('row', { name: /Head Helm of the Abyss BiS Wanted/ })).toBeInTheDocument();
-    expect(within(table).getByRole('row', { name: /Back Abyss Cloak Sidegrade Wanted/ })).toBeInTheDocument();
+        .slice(0, 3)
+    ).toEqual(['Slot', 'Item', 'Status']);
+    expect(within(table).getByRole('row', { name: /Head Helm of the Abyss Wanted/ })).toBeInTheDocument();
+    expect(within(table).queryByText('Abyss Cloak')).not.toBeInTheDocument();
+    await userEvent.click(screen.getByText('Sidegrade (1)'));
+    const side = screen.getByRole('table', { name: 'Sidegrade picks' });
+    expect(within(side).getByRole('row', { name: /Back Abyss Cloak Wanted/ })).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
     expect(asked).toEqual([]);
   });

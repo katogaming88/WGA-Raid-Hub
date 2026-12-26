@@ -81,7 +81,7 @@ export function LootPriorityCard({
       </div>
       <DataState query={reads} label="BiS list and personal loot priority">
         {([[[s, w], [c, z]], [, [[r, t], [l, sr]]]]) => (
-          <PriorityTable
+          <PriorityTables
             player={player}
             canReport={canReport}
             wishlistTeam={wishlistTeam}
@@ -121,30 +121,33 @@ function StandingCell({ standing }: { standing: Standing | undefined }) {
   );
 }
 
-function PriorityTable({
-  rows,
-  player,
-  canReport,
-  wishlistTeam
-}: {
-  rows: PriorityRow[];
-  player: ProfilePlayer;
-  canReport: boolean;
-  wishlistTeam: boolean;
-}) {
+type TableProps = { rows: PriorityRow[]; player: ProfilePlayer; canReport: boolean; wishlistTeam: boolean };
+
+// A raider can mark dozens of items Sidegrade, so a Wishlist team's card
+// (#1564) keeps those folded under the BiS picks.
+function PriorityTables(props: TableProps) {
+  const sidegrade = props.rows.filter((r) => r.mark === 'ok');
+  return (
+    <>
+      <PriorityTable {...props} rows={props.rows.filter((r) => r.mark === 'bis')} caption="BiS picks" />
+      {sidegrade.length > 0 && (
+        <details className="priority-sidegrades">
+          <summary>Sidegrade ({sidegrade.length})</summary>
+          <PriorityTable {...props} rows={sidegrade} caption="Sidegrade picks" />
+        </details>
+      )}
+    </>
+  );
+}
+
+function PriorityTable({ rows, player, canReport, wishlistTeam, caption }: TableProps & { caption: string }) {
   if (!rows.length) {
-    return (
-      <p className="text-muted card-note">
-        No BiS {wishlistTeam && 'or Sidegrade '}picks on the wishlist for this season yet.
-      </p>
-    );
+    return <p className="text-muted card-note">No BiS picks on the wishlist for this season yet.</p>;
   }
   return (
     <div className="profile-table-wrap">
       <table className="profile-table priority-table">
-        <caption className="visually-hidden">
-          {wishlistTeam ? 'BiS and Sidegrade picks' : 'Loot priority for each BiS pick'}
-        </caption>
+        <caption className="visually-hidden">{wishlistTeam ? caption : 'Loot priority for each BiS pick'}</caption>
         <thead>
           <tr>
             <th scope="col" className="priority-slot">
@@ -153,11 +156,7 @@ function PriorityTable({
             <th scope="col" className="priority-name">
               Item
             </th>
-            {wishlistTeam ? (
-              <th scope="col" className="priority-marked">
-                Mark
-              </th>
-            ) : (
+            {!wishlistTeam && (
               <>
                 <th scope="col" className="priority-heroic">
                   Heroic
@@ -190,11 +189,7 @@ function PriorityTable({
                   )}
                 </span>
               </th>
-              {wishlistTeam ? (
-                <td className={row.mark === 'bis' ? 'priority-marked priority-marked-bis' : 'priority-marked'}>
-                  {row.mark === 'bis' ? 'BiS' : 'Sidegrade'}
-                </td>
-              ) : (
+              {!wishlistTeam && (
                 <>
                   <td className="priority-heroic">
                     <StandingCell standing={row.ranks.find((r) => r.track === 'Heroic')} />
