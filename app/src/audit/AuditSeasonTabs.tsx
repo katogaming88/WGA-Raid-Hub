@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { DataState } from '../components/DataState';
 import { TipArea } from '../components/Tooltip';
-import { AddonAge, VaultPick, rollCount } from './AddonData';
+import { AddonAge, AddonNote, VaultPick, rollCount } from './AddonData';
 import {
   VAULT_ROWS,
   bestKills,
@@ -15,7 +15,7 @@ import {
   weekOf,
   type AuditRaider
 } from './audit';
-import { Name, RELAYED_NOTE, Scroller, trackClass } from './AuditTabs';
+import { Name, Scroller, trackClass } from './AuditTabs';
 import { CREST_TRACKS, useCrestCaps, useDungeonNames, useRaidBosses, useSeasonWeeks } from './useAudit';
 
 // The audit's Great Vault, Raids, Dungeons and Crests views (#1641, #1261),
@@ -118,7 +118,7 @@ export function VaultTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }
       <p className="text-muted audit-note">
         Each box is a vault slot: the item level it offers, colored by track. A dashed box is not filled yet, with what
         is left to fill it. Worked out from Blizzard&rsquo;s data. Pick is what the raider took from the vault that
-        opened this week, from the addon; someone who took the tokens instead shows no pick. {RELAYED_NOTE}
+        opened this week, from the addon; someone who took the tokens instead shows no pick. <AddonNote />
       </p>
     </>
   );
@@ -251,7 +251,7 @@ export function RaidsTab({
       <p className="text-muted audit-note">
         M Mythic, H Heroic, N Normal, – not killed. The counts on the right are bosses killed on that difficulty. Raid
         Finder kills are not shown. Bonus rolls are the whole season&rsquo;s, counted from when the raider installed the
-        addon; open a raider on the Summary for the items. {RELAYED_NOTE}
+        addon; open a raider on the Summary for the items. <AddonNote />
       </p>
     </>
   );
@@ -462,7 +462,7 @@ export function CrestsTab({
         )}
       </DataState>
       <p className="text-muted audit-note">
-        Sparks used are the crafted pieces worn; sparks on hand are in bags and bank. {RELAYED_NOTE}
+        Sparks used are the crafted pieces worn; sparks on hand are in bags and bank. <AddonNote />
       </p>
     </>
   );

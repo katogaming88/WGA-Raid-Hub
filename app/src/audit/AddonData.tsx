@@ -1,3 +1,4 @@
+import { easternDate, isoDateShort, localTimeZoneNote } from '../lib/dates';
 import { ago, type AuditRaider } from './audit';
 import type { GameData, GamePart } from './gameData';
 
@@ -34,11 +35,19 @@ export function VaultPick({ game }: { game: GameData }) {
   );
 }
 
+// What "relayed" means, under each table that shows it.
+export const AddonNote = () => (
+  <>
+    Relayed: it came through a guildmate&rsquo;s addon, not from that raider&rsquo;s own upload. {localTimeZoneNote()}
+  </>
+);
+
 // Rolls are only known once the addon has sent anything at all; none since
 // then is a real zero.
 export const rollCount = (game: GameData) => game.rolls?.data.length ?? (game.newest ? 0 : null);
 
-const day = (iso: string) => (iso ? new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) : '');
+// A roll belongs to its raid night, as an award does, so it is the Eastern date.
+const day = (iso: string) => (iso ? isoDateShort(easternDate(iso)) : '');
 
 // Everything the addon sent about one raider, on their opened row.
 export function AddonSection({ raider, now }: { raider: AuditRaider; now: Date }) {

@@ -1,7 +1,7 @@
 import { Link } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useAddress } from '../data/address';
-import { AddonAge } from './AddonData';
+import { AddonAge, AddonNote } from './AddonData';
 import { CrestsTab, DungeonsTab, RaidsTab, VaultTab } from './AuditSeasonTabs';
 import { classColor } from '../roster/roster';
 import { TipArea } from '../components/Tooltip';
@@ -57,8 +57,6 @@ export function AuditTabView({
     </>
   );
 }
-
-export const RELAYED_NOTE = 'Relayed: it came through a guildmate’s addon, not from that raider’s own upload.';
 
 export const trackClass = (track: string | null) => (track ? `ilvl-${track}` : '');
 
@@ -264,7 +262,7 @@ function UpgradesTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }) {
       </Scroller>
       <p className="text-muted audit-note">
         Each slot: upgrade step out of its track&rsquo;s steps, colored by track (Myth, Hero, Champion); bold when fully
-        upgraded. Left: upgrade steps still to buy across all slots. Crafted pieces have no steps (–). {RELAYED_NOTE}
+        upgraded. Left: upgrade steps still to buy across all slots. Crafted pieces have no steps (–). <AddonNote />
       </p>
       <NotRead />
     </>
