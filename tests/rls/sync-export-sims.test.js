@@ -15,6 +15,16 @@ const ITEM = { id: 9190, wow: 919001 }; // a ring
 const PIECE = { id: 9191, wow: 919002 }; // the helm the token becomes for spec 1's class
 const TOKEN = { id: 9192, wow: 919003 }; // the token
 
+// Another spec, of spec 1's class unless given: the seed has only the one.
+const addSpec = async (q, spec, className = null) =>
+  (
+    await q(
+      `insert into public.classes_specs (class, spec)
+       values (coalesce($2, (select class from public.classes_specs where id = 1)), $1) returning id, spec`,
+      [spec, className]
+    )
+  ).rows[0];
+
 async function seedSims(q, lootSystem) {
   const team = await seedTeam(q);
   const season = (await q('select public.current_season() as s')).rows[0].s;
@@ -203,17 +213,8 @@ describe('build_rclc_sim_gains', () => {
       const s = await seedSims(q, 'sims');
       const before = (await exportOf(asUser, s)).tracks.Myth.sims;
       expect(before.otherSpecs).toEqual({});
-      const specs = (
-        await q(
-          `select id, spec from public.classes_specs
-            where class = (select class from public.classes_specs where id = 1) and id <> 1 order by spec`
-        )
-      ).rows;
-      const foreign = (
-        await q(
-          'select id from public.classes_specs where class <> (select class from public.classes_specs where id = 1) limit 1'
-        )
-      ).rows[0];
+      const specs = [await addSpec(q, 'Test Spec A'), await addSpec(q, 'Test Spec B')];
+      const foreign = await addSpec(q, 'Test Spec C', 'Test Class');
       const nameOf = async (id) =>
         (await q('select name_realm from public.players where id = $1', [id])).rows[0].name_realm;
       const [kat, none] = [await nameOf(s.players.kat), await nameOf(s.players.none)];
@@ -251,12 +252,7 @@ describe('build_rclc_sim_gains', () => {
   it('on the Priority system, sends another spec’s gain only for a raider ranked on the item (#2288)', async () => {
     await withTxn(async ({ q, asUser }) => {
       const s = await seedSims(q, null);
-      const other = (
-        await q(
-          `select id from public.classes_specs
-            where class = (select class from public.classes_specs where id = 1) and id <> 1 limit 1`
-        )
-      ).rows[0].id;
+      const other = (await addSpec(q, 'Test Spec A')).id;
       for (const id of [s.players.none, s.players.old]) await s.sim(id, 1, 1, [[ITEM.wow, 289, 2.0]], other);
       await q(
         `insert into public.priority_order (team_id, season, item_id, track, rank, player_id)
