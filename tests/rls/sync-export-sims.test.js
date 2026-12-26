@@ -230,6 +230,8 @@ describe('build_rclc_sim_gains', () => {
         specs[0].id
       );
       await s.sim(s.players.kat, 5, 40, [[ITEM.wow, 289, 9.0]], specs[0].id);
+      // A third spec with only an old sim: out of date, though her others are fresh.
+      await s.sim(s.players.kat, 1, 40, [[ITEM.wow, 289, 3.0]], specs[1].id);
       // A raider whose only sim is another spec's, out of date.
       await s.sim(s.players.none, 1, 40, [[ITEM.wow, 289, 2.0]], specs[1].id);
 
@@ -237,11 +239,11 @@ describe('build_rclc_sim_gains', () => {
       expect(myth).toEqual(await pageGains(q, s, null));
       expect([myth.gains, myth.outOfDate]).toEqual([before.gains, before.outOfDate]);
       expect(myth.otherSpecs[ITEM.wow]).toEqual({
-        [kat]: { [specs[0].spec]: 3.5 },
+        [kat]: { [specs[0].spec]: 3.5, [specs[1].spec]: 2.1 },
         [none]: { [specs[1].spec]: 1.4 }
       });
       expect(myth.otherSpecs[TOKEN.wow][kat]).toEqual({ [specs[0].spec]: 0.7 });
-      expect(myth.otherSpecsOutOfDate).toEqual({ [none]: [specs[1].spec] });
+      expect(myth.otherSpecsOutOfDate).toEqual({ [kat]: [specs[1].spec], [none]: [specs[1].spec] });
 
       // Another class's sim, left over from a character that changed, is not sent.
       await s.sim(s.players.old, 1, 1, [[ITEM.wow, 289, 8.0]], foreign.id);
@@ -271,8 +273,11 @@ describe('build_rclc_sim_gains', () => {
       const s = await seedSims(q, 'sims');
       s.config = { ...s.config, simStaleThen: 'hide' };
       await q('update public.team_settings set config = $2 where team_id = $1', [s.team.teamId, s.config]);
+      const other = await addSpec(q, 'Test Spec A');
+      await s.sim(s.players.kat, 1, 40, [[ITEM.wow, 289, 3.0]], other.id);
       const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
       expect(myth).toEqual(await pageGains(q, s, null));
+      expect([myth.otherSpecs, myth.otherSpecsOutOfDate]).toEqual([{}, {}]);
       expect(myth.outOfDate).toEqual([]);
       expect(Object.keys(myth.gains[ITEM.wow])).toHaveLength(1);
     });
