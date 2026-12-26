@@ -10,6 +10,19 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-26 -- An M+ group's Discord post is a card that keeps itself up to date (#2304)
+
+Shipped: 20261226114753_mplus_group_cards.sql
+
+- **`mplus_group_posts` remembers which Discord message is a group's card**, one row per group. It is a table of its own, with no foreign key to `mplus_groups`, because the row has to outlive a deleted group until the bot has removed the message.
+- **Triggers mark a card due (`refresh_at`)**, rather than each function doing it: a group also goes when its leader's character or its team is deleted, and no function runs then. Only a change to who is in the group counts; asking, being declined and reminders don't touch the card.
+- **The bot's run every minute edits what is due**, drawing the card from the group as it is then. Once up to date, `refresh_at` is the group's start, so the card says it has started; after that it is null. A change made during an edit leaves the card due again.
+- **Quiet hours hold the first post, not the edits**: an edit pings nobody.
+- **A card someone deleted in Discord is left alone**: its row goes and it is never posted again.
+- Groups posted before this shipped keep their one-line post.
+
+---
+
 ## 2026-12-25 -- A raider clearing their own RSVP posts too (#1922)
 
 Shipped: 20261225142325_rsvp_clear_posts.sql

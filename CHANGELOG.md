@@ -12,6 +12,21 @@ answers to.
 
 ---
 
+## [3.407.0] - 2026-12-26
+
+### Backend
+
+- The database remembers which Discord message is an M+ group's card, and marks the card for an update when someone joins or leaves the group or it is deleted (#2304).
+
+### Functions
+
+- A new M+ group posts a card in the team's M+ groups channel: the dungeon and keys, when it starts, the note, who is in it, who it still needs, an Ask to join button and a link to the group. The bot keeps it up to date as people join and leave, says when the group is full or has started, and removes it when the group is deleted (#2304).
+- The M+ reminder message leads with the time, as in "Your M+ group: 7:00 PM (in 30 minutes)", so it still reads right when it is opened late (#2304).
+
+### Project
+
+- New app: the M+ groups post on Settings > Discord describes the card (#2304).
+
 ## [3.406.1] - 2026-12-26
 
 ### Project

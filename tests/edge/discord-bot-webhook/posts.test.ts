@@ -15,18 +15,6 @@ const AT = '2026-11-01T14:00:00.000Z';
 
 // One payload per channel post, with "@everyone" in every free-text field.
 export const PAYLOADS: Record<string, Record<string, unknown>> = {
-  mplusGroup: {
-    groupId: 7,
-    path: '/g/wga/t/phoenix/calendar/mplus#group-7',
-    leader: '@everyone <@1>',
-    startsAt: '2026-11-08T01:00:00Z',
-    dungeon: null,
-    keyMin: 10,
-    keyMax: 12,
-    tank: 0,
-    healer: 1,
-    dps: 2
-  },
   signup: {
     charName: '@everyone',
     realm: 'Stormrage',
@@ -62,7 +50,8 @@ export const PAYLOADS: Record<string, Record<string, unknown>> = {
   }
 };
 
-const CHANNEL_POSTS = [...QUEUED_ACTIONS];
+// An M+ group's card is drawn from the group itself: mplus-card.test.ts.
+const CHANNEL_POSTS = QUEUED_ACTIONS.filter((a) => a !== 'mplusGroup');
 
 Deno.test('every queued channel post has a payload here, so the checks below cover all of them', () => {
   assertEquals(CHANNEL_POSTS.sort(), Object.keys(PAYLOADS).sort());
@@ -73,8 +62,7 @@ Deno.test('every channel post parses no mentions and allows only the team role',
     const withRole = buildPost(action, PAYLOADS[action], ROLE, AT);
     const noRole = buildPost(action, PAYLOADS[action], null, AT);
     assertEquals(noRole.allowed_mentions, { parse: [], roles: [], users: [] }, action);
-    // A new M+ group is a line of text, not a card (#1889).
-    if (action !== 'mplusGroup') assertEquals(noRole.content, undefined, action);
+    assertEquals(noRole.content, undefined, action);
     // addCharacter never pings, even with a role set (officers hear of adds).
     assertEquals(
       withRole.allowed_mentions,
@@ -271,23 +259,6 @@ Deno.test("an officer's RSVP change names them; a raider's own looks as before (
   );
   const bench = buildPost('rsvp', { ...base, cleared: true, optional: false, bench: true }, null, AT);
   assertEquals(bench.embeds[0].description, "Katorri cleared Dknixy-Area52's Absent for 2026-12-10 (back to Bench)");
-});
-
-Deno.test('a new M+ group is one line with when, the keys, who it needs and a link (#1889)', () => {
-  const line = (over: Record<string, unknown>, site?: string) =>
-    buildPost('mplusGroup', { ...PAYLOADS.mplusGroup, leader: 'Katorrí-Stormrage', ...over }, null, AT, site);
-  const message = line({}, 'https://site.test/');
-  assertEquals(
-    message.content,
-    '**Katorrí-Stormrage** started an M+ group for <t:1794099600:F> (+10 to +12) and needs a healer and 2 DPS. [Ask to join](<https://site.test/g/wga/t/phoenix/calendar/mplus#group-7>)'
-  );
-  assertEquals([message.embeds, message.flags], [[], 4]);
-  assertEquals(
-    line({ dungeon: 'Voidscar Arena', keyMax: null, healer: 0, dps: 0 }, 'https://site.test').content,
-    '**Katorrí-Stormrage** started an M+ group for <t:1794099600:F> (Voidscar Arena, +10). [See the group](<https://site.test/g/wga/t/phoenix/calendar/mplus#group-7>)'
-  );
-  // A name can't carry a mention of its own.
-  assertEquals(buildPost('mplusGroup', PAYLOADS.mplusGroup, null, AT).content?.includes('<@'), false);
 });
 
 Deno.test('a raider clearing their own answer says what they cleared and where it leaves them (#1922)', () => {

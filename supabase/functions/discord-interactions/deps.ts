@@ -9,7 +9,8 @@ import { drawPicture, drawSvg } from '../_shared/sheet-picture-draw.ts';
 import { lineupDb } from '../_shared/lineup-db.ts';
 import type { Deps, InteractionsDb } from './handler.ts';
 import { dmChecks } from '../_shared/dm-db.ts';
-import { DEFAULT_ZONE, type Group, type MplusDb, type Saved } from './mplus.ts';
+import { GROUP_COLUMNS, groupOf } from '../_shared/mplus-group.ts';
+import { DEFAULT_ZONE, type MplusDb, type Saved } from './mplus.ts';
 import type { WishlistSetupStatusRow } from './nudge.ts';
 import type { RecruitAction, RecruitDb } from './recruit.ts';
 
@@ -510,34 +511,6 @@ function recruitDb(): RecruitDb {
 }
 
 // M+ groups (#1889).
-const GROUP_COLUMNS =
-  'id, team_id, leader_player_id, starts_at, key_min, key_max, need_tank, need_healer, need_dps, armor_type, note,' +
-  ' mplus_dungeons(name), mplus_group_members(player_id, role, status, created_at, players(name_realm, nickname, classes_specs(class)))';
-
-const groupOf = (r: any): Group => ({
-  id: r.id,
-  teamId: r.team_id,
-  leader_player_id: r.leader_player_id,
-  startsAt: r.starts_at,
-  dungeon: r.mplus_dungeons?.name ?? null,
-  key_min: r.key_min,
-  key_max: r.key_max,
-  need_tank: r.need_tank,
-  need_healer: r.need_healer,
-  need_dps: r.need_dps,
-  armor: r.armor_type,
-  note: r.note,
-  members: ((r.mplus_group_members as any[] | null) ?? [])
-    .sort((a, b) => String(a.created_at).localeCompare(String(b.created_at)))
-    .map((m) => ({
-      player_id: m.player_id,
-      role: m.role,
-      status: m.status,
-      name: m.players?.nickname?.trim() || String(m.players?.name_realm ?? 'Someone').split('-')[0],
-      className: m.players?.classes_specs?.class ?? null
-    }))
-});
-
 function mplusDb(): MplusDb {
   const db = serviceClient;
   // P0001 is a raise exception: a refusal worded for people.

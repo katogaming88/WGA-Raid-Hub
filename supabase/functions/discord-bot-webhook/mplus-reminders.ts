@@ -47,7 +47,7 @@ export function reminderDm(r: MplusReminder, siteUrl: string | undefined) {
   const at = Math.floor(Date.parse(r.startsAt) / 1000);
   return {
     content: [
-      `Your M+ group starts <t:${at}:R>, at <t:${at}:t>.`,
+      `Your M+ group: <t:${at}:t> (<t:${at}:R>)`,
       `**${r.dungeon ?? 'Any dungeon'}**, ${keyLabel({ key_min: r.keyMin, key_max: r.keyMax })}`,
       `In the group: ${r.members.map(plain).join(', ')}`,
       ...(siteUrl ? [`[Open the group](<${siteUrl.replace(/\/$/, '')}${r.path}>)`] : [])

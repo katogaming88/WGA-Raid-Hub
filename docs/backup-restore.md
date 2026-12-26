@@ -49,6 +49,7 @@ Every `public` base table appears below. That is the point of the list: a table 
 - `discord_server_access` (the Discord servers each person was last found sharing with the bot, [#1712](https://github.com/katogaming88/WGA-Raid-Hub/issues/1712)): rewritten by the Discord Edge Function each time an officer opens the Discord page, and only rows from the last hour count, so a restore can leave it empty.
 - `discord_nudges_sent` (when `/nudge-missing` last DMed each Discord user about each thing missing from their loot setup, [#998](https://github.com/katogaming88/WGA-Raid-Hub/issues/998), and when `/officer missing-signups` last reminded them to sign up, [#990](https://github.com/katogaming88/WGA-Raid-Hub/issues/990)): only a 24-hour cooldown, so losing it means at most one extra nudge or reminder per raider within a day.
 - `discord_dm_checks` (whether the bot's last direct message to each Discord account got through, [#1889](https://github.com/katogaming88/WGA-Raid-Hub/issues/1889)): the next message the bot sends fills it in again, so losing it means at most one extra hello message per raider.
+- `mplus_group_posts` (which Discord message is each M+ group's card, [#2304](https://github.com/katogaming88/WGA-Raid-Hub/issues/2304)): nothing rebuilds it, but losing it only means the cards already posted stop updating. New groups are not affected.
 - `raid_zones`/`raid_encounters`, re-derivable from Warcraft Logs.
 - `forever_raids` (WoW: Forever's raids and their sizes, [#2002](https://github.com/katogaming88/WGA-Raid-Hub/issues/2002)), re-read from the game files by the daily `forever-raids-sync` Edge Function; the migration that added it carries the first list. Restore it before `raid_schedule` and `raid_schedule_exceptions`, which key to it.
 - `boss_setups` (other guilds' Mythic role counts per boss, [#1935](https://github.com/katogaming88/WGA-Raid-Hub/issues/1935)), rebuilt from Warcraft Logs by the daily `wcl-sync` boss setups run. Keys to `raid_encounters` only.
@@ -342,6 +343,8 @@ As of 2026-12-12, [#1485](https://github.com/katogaming88/WGA-Raid-Hub/issues/14
 As of 2026-12-16, [#1087](https://github.com/katogaming88/WGA-Raid-Hub/issues/1087) added `guild_discord_posts` (in-app-only), 121 base tables. Key: `guild_id` to `guilds` (ON DELETE CASCADE), so it restores after it. No new `auth.users` FK and no triggers. No `EMPTY_CHECK` floor: a guild may have both posts off. No re-drill due.
 
 As of 2026-12-25, [#1889](https://github.com/katogaming88/WGA-Raid-Hub/issues/1889) added `discord_dm_checks` (regenerable), 123 base tables. No foreign keys, no new `auth.users` FK and no triggers. No `EMPTY_CHECK` floor: nobody may have turned a reminder on yet. No re-drill due.
+
+As of 2026-12-26, [#2304](https://github.com/katogaming88/WGA-Raid-Hub/issues/2304) added `mplus_group_posts` (safe to lose), 124 base tables. No foreign keys and no new `auth.users` FK. New triggers: `trg_mplus_group_members_card_added`, `trg_mplus_group_members_card_changed` and `trg_mplus_group_members_card_removed` on `mplus_group_members`, and `trg_mplus_groups_card_removed` on `mplus_groups`; they only touch `mplus_group_posts`. No `EMPTY_CHECK` floor: no group may have been posted yet. No re-drill due.
 
 ## Ops notes
 

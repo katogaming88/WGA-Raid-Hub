@@ -142,6 +142,7 @@
 | [public.guild_discord_posts](public.guild_discord_posts.md) | 5 | The Discord channel each of a guild's own posts goes to (#1087): boe_found and boe_sold. No row means that post is off. Read through guild_discord_settings() and changed through set_guild_discord_post(); the BoE posting functions read it through guild_discord_post_channel(). | BASE TABLE |
 | [public.team_rare_items](public.team_rare_items.md) | 6 | An officer's call on whether an item is rare for a team and season (#2231): rare items are built first by Build every order. rare = true tags it, rare = false turns down the suggestion from items.has_effect; no row leaves the suggestion standing. Written from the Priority page by officers who manage loot. | BASE TABLE |
 | [public.discord_dm_checks](public.discord_dm_checks.md) | 3 | Whether the bot's last direct message to a Discord account got through (#1889): false when Discord refused it because the person does not take messages from server members. One row per account, written by the Edge Functions with the service role. A raider reads their own through my_discord_dm_state(). | BASE TABLE |
+| [public.mplus_group_posts](public.mplus_group_posts.md) | 4 | The Discord message that is an M+ group's card (#2304), one row per posted group, written by the Edge Functions with the service role. group_id is not a foreign key on purpose: the row outlives a deleted group until the bot has removed its message. | BASE TABLE |
 
 ## Stored procedures and functions
 
@@ -560,6 +561,7 @@
 | public.discord_request_mplus_join | void | p_discord_id text, p_group_id integer, p_player_id integer, p_role text, p_remind_minutes integer | FUNCTION |
 | public.discord_set_mplus_reminder | void | p_discord_id text, p_group_id integer, p_player_id integer, p_minutes integer | FUNCTION |
 | public.claim_mplus_reminders | record | p_limit integer DEFAULT 25 | FUNCTION |
+| public.mplus_group_card_due | trigger |  | FUNCTION |
 
 ## Enums
 
@@ -2267,6 +2269,12 @@ erDiagram
   text discord_id
   boolean can_dm
   timestamp_with_time_zone checked_at
+}
+"public.mplus_group_posts" {
+  integer group_id
+  text channel_id
+  text message_id
+  timestamp_with_time_zone refresh_at
 }
 ```
 

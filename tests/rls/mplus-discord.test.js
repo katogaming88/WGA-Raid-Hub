@@ -221,6 +221,82 @@ describe("the team's M+ groups post", () => {
   });
 });
 
+describe("a group's card", () => {
+  // Its card, up to date until the start; then whether something marked it due.
+  const card = (q, gid) =>
+    q(
+      "insert into public.mplus_group_posts (group_id, channel_id, message_id, refresh_at) values ($1, $2, '9', 'infinity') on conflict (group_id) do update set refresh_at = 'infinity'",
+      [gid, CHANNEL]
+    );
+  const isDue = async (q, gid) =>
+    (await q('select refresh_at <= now() as due from public.mplus_group_posts where group_id = $1', [gid])).rows[0].due;
+
+  it('is due when someone is accepted, added, leaves or is removed, and not for asking, declining or a reminder', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const [a, b, c] = [await raider(q), await raider(q), await raider(q)];
+      const gid = await start(asUser, lead, 90);
+      const other = await start(asUser, lead, 120);
+      await card(q, other);
+      const remove = (as, who) => asUser(as.uid, 'select public.remove_mplus_member($1, $2)', [gid, who.pid]);
+      const steps = [
+        ['asks', () => ask(asUser, a, gid), false],
+        ['accepted', () => answer(asUser, lead, gid, a, true), true],
+        ['reminder', () => remind(asUser, a, gid, 30), false],
+        ['asks', () => ask(asUser, b, gid), false],
+        ['declined', () => answer(asUser, lead, gid, b, false), false],
+        ['asks', () => ask(asUser, b, gid), false],
+        ['withdraws', () => remove(b, b), false],
+        ['added', () => asUser(lead.uid, "select public.add_mplus_member($1, $2, 'DPS')", [gid, c.pid]), true],
+        ['leaves', () => remove(a, a), true],
+        ['removed', () => remove(lead, c), true]
+      ];
+      for (const [what, step, want] of steps) {
+        await card(q, gid);
+        await step();
+        expect([what, await isDue(q, gid)]).toEqual([what, want]);
+      }
+      expect(await isDue(q, other)).toBe(false);
+    });
+  });
+
+  it('outlives a deleted group and is due, whoever or whatever deleted it', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const lead = await raider(q);
+      const byHand = await start(asUser, lead, 90);
+      const byCascade = await start(asUser, lead, 120);
+      await card(q, byHand);
+      await card(q, byCascade);
+      await asUser(lead.uid, 'select public.delete_mplus_group($1)', [byHand]);
+      expect([await isDue(q, byHand), await isDue(q, byCascade)]).toEqual([true, false]);
+      await q('delete from public.players where id = $1', [lead.pid]);
+      expect(await isDue(q, byCascade)).toBe(true);
+    });
+  });
+
+  it('is kept by the service role, and closed to a raider and a signed-out visitor', async () => {
+    await withTxn(async ({ q, asUser, asRole }) => {
+      const lead = await raider(q);
+      const gid = await start(asUser, lead, 90);
+      const bot = asRole('service_role', null);
+      await bot("insert into public.mplus_group_posts (group_id, channel_id, message_id) values ($1, $2, '9')", [
+        gid,
+        CHANNEL
+      ]);
+      expect(
+        (await bot('update public.mplus_group_posts set refresh_at = null where group_id = $1', [gid])).rowCount
+      ).toBe(1);
+      for (const run of [(s, p) => asUser(lead.uid, s, p), asRole('anon', null)]) {
+        await expect(run('select * from public.mplus_group_posts')).rejects.toThrow(/permission denied/);
+        await expect(run('delete from public.mplus_group_posts where group_id = $1', [gid])).rejects.toThrow(
+          /permission denied/
+        );
+      }
+      expect((await bot('delete from public.mplus_group_posts where group_id = $1', [gid])).rowCount).toBe(1);
+    });
+  });
+});
+
 describe("the bot's functions", () => {
   const startAs = (run, discordId, pid) =>
     run(

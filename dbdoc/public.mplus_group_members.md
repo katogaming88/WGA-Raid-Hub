@@ -41,6 +41,9 @@ Who is in each M+ group, and who asked to be (#1529): one row per group and char
 | Name | Definition |
 | ---- | ---------- |
 | trg_mplus_group_members_updated_at | CREATE TRIGGER trg_mplus_group_members_updated_at BEFORE UPDATE ON public.mplus_group_members FOR EACH ROW EXECUTE FUNCTION set_updated_at() |
+| trg_mplus_group_members_card_added | CREATE TRIGGER trg_mplus_group_members_card_added AFTER INSERT ON public.mplus_group_members FOR EACH ROW WHEN ((new.status = 'member'::text)) EXECUTE FUNCTION mplus_group_card_due() |
+| trg_mplus_group_members_card_changed | CREATE TRIGGER trg_mplus_group_members_card_changed AFTER UPDATE ON public.mplus_group_members FOR EACH ROW WHEN ((((old.status = 'member'::text) OR (new.status = 'member'::text)) AND ((old.status IS DISTINCT FROM new.status) OR (old.role IS DISTINCT FROM new.role)))) EXECUTE FUNCTION mplus_group_card_due() |
+| trg_mplus_group_members_card_removed | CREATE TRIGGER trg_mplus_group_members_card_removed AFTER DELETE ON public.mplus_group_members FOR EACH ROW WHEN ((old.status = 'member'::text)) EXECUTE FUNCTION mplus_group_card_due() |
 
 ## Relations
 
