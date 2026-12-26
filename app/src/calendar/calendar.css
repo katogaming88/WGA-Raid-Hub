@@ -2246,6 +2246,10 @@ button.blg-cell[data-in='false']:hover:not(:disabled) {
   gap: var(--space-2) var(--space-5);
 }
 
+.night-actions {
+  gap: var(--space-2);
+}
+
 /* Left with the rest of the row, not pushed right as over a grid. */
 .boss-groups-settings .blg-style {
   margin: 0;
