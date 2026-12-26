@@ -437,6 +437,15 @@
   color: var(--text-muted);
 }
 
+.priority-table tbody .priority-marked {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.priority-table tbody .priority-marked-bis {
+  color: var(--warn);
+}
+
 .profile-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -461,6 +470,10 @@
   .priority-heroic,
   .priority-mythic {
     width: 78px;
+  }
+
+  .priority-marked {
+    width: 100px;
   }
 }
 

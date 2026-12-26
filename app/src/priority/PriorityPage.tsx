@@ -15,7 +15,7 @@ import { editorSeason } from '../profile/wishlist';
 import { useCatalog, useCurrentSeason, useRaidZones, useWishlistSettings } from '../profile/useProfile';
 import { classColor, type PlayerRow } from '../roster/roster';
 import { useRosterPlayers } from '../roster/useRoster';
-import { useLootCouncil, usePriorityCalc } from '../settings/useSettings';
+import { useLootCouncil, useLootSettings, usePriorityCalc } from '../settings/useSettings';
 import { useSeasonRaids } from '../home/useHome';
 import type { CatalogItem } from '../profile/lootPriority';
 import {
@@ -42,6 +42,8 @@ import {
   slotTab,
   SLOT_TABS,
   sidegradeNames,
+  wantedItems,
+  wantRows,
   wishlistNotes,
   TRACK_LABEL,
   type PriorityData,
@@ -49,6 +51,7 @@ import {
   type NotesForItem,
   type WishlistNote,
   type PriorityItem,
+  type WantRow,
   unmanagedItems,
   type Track,
   type Unmanaged
@@ -112,11 +115,14 @@ function PriorityLists({ teamId }: { teamId: number }) {
   const team = useTeam();
   const { guild } = useAddress();
   const { can } = usePageCan();
-  const where = bothQueries(bothQueries(useCurrentSeason(teamId), useWishlistSettings(teamId)), useSeasons());
+  const where = bothQueries(
+    bothQueries(useCurrentSeason(teamId), useWishlistSettings(teamId)),
+    bothQueries(useSeasons(), useLootSettings(teamId))
+  );
   return (
     <section className="page priority-page" aria-labelledby="page-title">
       <DataState query={where} label="the season">
-        {([[current, settings], seasons]) => {
+        {([[current, settings], [seasons, system]]) => {
           // The season an officer pinned, else the one being raided: the
           // season every officer view is on (#1351).
           const season = editorSeason(settings.view, current);
@@ -146,7 +152,13 @@ function PriorityLists({ teamId }: { teamId: number }) {
           return (
             <>
               {season ? (
-                <Priority teamId={teamId} season={season} seasonName={seasonName ?? season} title={title} />
+                <Priority
+                  teamId={teamId}
+                  season={season}
+                  seasonName={seasonName ?? season}
+                  title={title}
+                  wishlist={system === 'wishlist'}
+                />
               ) : (
                 title
               )}
@@ -167,22 +179,24 @@ function Priority({
   teamId,
   season,
   seasonName,
-  title
+  title,
+  wishlist
 }: {
   teamId: number;
   season: string;
   seasonName: string;
   title: ReactNode;
+  // The Wishlist loot system (#1564): who marked each item, and no ranks, so
+  // nothing here reads or changes the saved orders.
+  wishlist: boolean;
 }) {
   const [params, setParams] = useSearchParams();
   const track: Track = params.get('track') === 'mythic' ? 'Myth' : 'Hero';
   const tabParam = params.get('tab');
   const tab =
-    tabParam === 'unmanaged' ||
     tabParam === 'contested' ||
     tabParam === 'notes' ||
-    tabParam === 'scoring' ||
-    tabParam === 'sims'
+    (!wishlist && (tabParam === 'unmanaged' || tabParam === 'scoring' || tabParam === 'sims'))
       ? tabParam
       : 'list';
   const picked = Number(params.get('item')) || null;
@@ -233,11 +247,17 @@ function Priority({
       </div>
       <DataState query={reads} label="the priority lists">
         {([[data, catalog], [[zones, players], raids]]) => {
-          const items = priorityItems(data, track, catalog, zones, season);
-          const item = picked ? itemFor(picked, data, track, catalog, zones, season) : null;
+          const items = wishlist
+            ? wantedItems(data, catalog, zones, season, players)
+            : priorityItems(data, track, catalog, zones, season);
+          const item = !picked
+            ? null
+            : wishlist
+              ? (items.find((i) => i.itemId === picked) ?? null)
+              : itemFor(picked, data, track, catalog, zones, season);
           const unmanaged = unmanagedItems(data, catalog, zones, season);
           const contested = contestedItems(data, catalog, zones, season, players);
-          const flagged = flaggedItemIds(items, track, data, players, catalog);
+          const flagged = wishlist ? NONE : flaggedItemIds(items, track, data, players, catalog);
           const notes = wishlistNotes(data, catalog, players);
           const noteCount = notes.reduce((n, i) => n + i.notes.length, 0);
           const sims = teamSims.isSuccess ? teamSims.data : [];
@@ -265,16 +285,18 @@ function Priority({
               {officer && <GearControls teamId={teamId} seasonName={seasonName} players={players} data={data} />}
               <nav ref={setTabsNav} className="priority-tabs" aria-label="Priority views">
                 <Link to={linkTo({ tab: null })} replace aria-current={tab === 'list' ? 'page' : undefined}>
-                  Priority list
+                  {wishlist ? 'Who wants what' : 'Priority list'}
                 </Link>
-                <Link
-                  to={linkTo({ tab: 'unmanaged' })}
-                  replace
-                  aria-current={tab === 'unmanaged' ? 'page' : undefined}
-                  aria-label={unmanaged.length ? `Unmanaged, ${unmanaged.length}` : undefined}
-                >
-                  Unmanaged {unmanaged.length > 0 && <span className="priority-tab-count">{unmanaged.length}</span>}
-                </Link>
+                {!wishlist && (
+                  <Link
+                    to={linkTo({ tab: 'unmanaged' })}
+                    replace
+                    aria-current={tab === 'unmanaged' ? 'page' : undefined}
+                    aria-label={unmanaged.length ? `Unmanaged, ${unmanaged.length}` : undefined}
+                  >
+                    Unmanaged {unmanaged.length > 0 && <span className="priority-tab-count">{unmanaged.length}</span>}
+                  </Link>
+                )}
                 <Link to={linkTo({ tab: 'contested' })} replace aria-current={tab === 'contested' ? 'page' : undefined}>
                   Contested
                 </Link>
@@ -286,17 +308,21 @@ function Priority({
                 >
                   Notes {noteCount > 0 && <span className="priority-tab-count">{noteCount}</span>}
                 </Link>
-                <Link
-                  to={linkTo({ tab: 'sims' })}
-                  replace
-                  aria-current={tab === 'sims' ? 'page' : undefined}
-                  aria-label={missing.length ? `Missing sims, ${missing.length}` : undefined}
-                >
-                  Missing sims {missing.length > 0 && <span className="priority-tab-count">{missing.length}</span>}
-                </Link>
-                <Link to={linkTo({ tab: 'scoring' })} replace aria-current={tab === 'scoring' ? 'page' : undefined}>
-                  Scoring
-                </Link>
+                {!wishlist && (
+                  <>
+                    <Link
+                      to={linkTo({ tab: 'sims' })}
+                      replace
+                      aria-current={tab === 'sims' ? 'page' : undefined}
+                      aria-label={missing.length ? `Missing sims, ${missing.length}` : undefined}
+                    >
+                      Missing sims {missing.length > 0 && <span className="priority-tab-count">{missing.length}</span>}
+                    </Link>
+                    <Link to={linkTo({ tab: 'scoring' })} replace aria-current={tab === 'scoring' ? 'page' : undefined}>
+                      Scoring
+                    </Link>
+                  </>
+                )}
               </nav>
               {tab === 'sims' ? (
                 <MissingSimsList missing={missing} track={track} needed={needed} />
@@ -312,7 +338,7 @@ function Priority({
               ) : tab === 'notes' ? (
                 <NotesList teamId={teamId} season={season} notes={notes} officer={officer} />
               ) : tab === 'contested' ? (
-                <ContestedList contested={contested} />
+                <ContestedList contested={contested} ranks={!wishlist} />
               ) : tab === 'unmanaged' ? (
                 <>
                   {officer && (
@@ -357,9 +383,16 @@ function Priority({
                     players={players}
                     unsaved={unsaved}
                     flagged={flagged}
+                    wishlist={wishlist}
                     onPick={(id) => change({ item: String(id), suggest: null })}
                   />
-                  {item && officer ? (
+                  {wishlist ? (
+                    <WantsPanel
+                      item={item}
+                      items={items}
+                      rows={item ? wantRows(item, track, data, players, catalog) : []}
+                    />
+                  ) : item && officer ? (
                     <ItemEditor
                       key={draftKey(item.itemId, track)}
                       teamId={teamId}
@@ -580,7 +613,7 @@ function NeedsALook({
 
 // Items many raiders marked BiS, and who wants them (the current site's
 // Contested Items). Each opens to the raiders and where they rank.
-function ContestedList({ contested }: { contested: Contested[] }) {
+function ContestedList({ contested, ranks }: { contested: Contested[]; ranks: boolean }) {
   if (contested.length === 0) {
     return (
       <div className="placeholder priority-none">
@@ -591,8 +624,8 @@ function ContestedList({ contested }: { contested: Contested[] }) {
   return (
     <div className="priority-contested">
       <p className="text-muted">
-        Items {CONTESTED_MIN} or more raiders marked BiS, most wanted first. H and M are where they rank on Heroic and
-        Mythic.
+        Items {CONTESTED_MIN} or more raiders marked BiS, most wanted first.
+        {ranks && ' H and M are where they rank on Heroic and Mythic.'}
       </p>
       {contested.map((c) => (
         <details key={c.item.itemId} className="priority-contested-item">
@@ -610,13 +643,15 @@ function ContestedList({ contested }: { contested: Contested[] }) {
                 >
                   {w.name}
                 </span>
-                <span className="priority-contested-ranks text-muted">
-                  {w.heroic === null && w.mythic === null
-                    ? 'Not ranked'
-                    : [w.heroic !== null && `#${w.heroic} H`, w.mythic !== null && `#${w.mythic} M`]
-                        .filter(Boolean)
-                        .join('  ')}
-                </span>
+                {ranks && (
+                  <span className="priority-contested-ranks text-muted">
+                    {w.heroic === null && w.mythic === null
+                      ? 'Not ranked'
+                      : [w.heroic !== null && `#${w.heroic} H`, w.mythic !== null && `#${w.mythic} M`]
+                          .filter(Boolean)
+                          .join('  ')}
+                  </span>
+                )}
                 {w.has && <span className="priority-flag priority-flag-good priority-contested-has">Has {w.has}</span>}
               </li>
             ))}
@@ -1006,6 +1041,7 @@ function ItemList({
   players,
   unsaved,
   flagged,
+  wishlist,
   onPick
 }: {
   items: PriorityItem[];
@@ -1014,6 +1050,7 @@ function ItemList({
   players: PlayerRow[];
   unsaved: ReadonlySet<number>;
   flagged: ReadonlySet<number>;
+  wishlist: boolean;
   onPick: (id: number) => void;
 }) {
   const [search, setSearch] = useState('');
@@ -1084,7 +1121,11 @@ function ItemList({
         </div>
         {shown.length === 0 ? (
           <p className="text-muted">
-            {items.length ? 'No items match.' : 'No priority lists saved for this track yet.'}
+            {items.length
+              ? 'No items match.'
+              : wishlist
+                ? 'No raid items for this season yet.'
+                : 'No priority lists saved for this track yet.'}
           </p>
         ) : (
           <div {...(searching ? {} : slotPanel(tab!))}>
@@ -1116,7 +1157,11 @@ function ItemList({
                             <span className="visually-hidden">Needs a look </span>
                           </>
                         )}
-                        <FirstInLine player={byId.get(i.ranked[0]!)} ranked={i.ranked.length} />
+                        {wishlist ? (
+                          <WantCount bis={i.bis ?? 0} sidegrade={i.ranked.length - (i.bis ?? 0)} />
+                        ) : (
+                          <FirstInLine player={byId.get(i.ranked[0]!)} ranked={i.ranked.length} />
+                        )}
                       </button>
                     </li>
                   ))}
@@ -1145,6 +1190,15 @@ function FirstInLine({ player, ranked }: { player: PlayerRow | undefined; ranked
     </>
   );
 }
+
+const WantCount = ({ bis, sidegrade }: { bis: number; sidegrade: number }) =>
+  bis + sidegrade ? (
+    <span className="priority-item-count">
+      {[bis && `${bis} BiS`, sidegrade && `${sidegrade} Sidegrade`].filter(Boolean).join(', ')}
+    </span>
+  ) : (
+    <span className="text-dim priority-item-count">Nobody yet</span>
+  );
 
 const slotTabOf = (items: PriorityItem[], id: number | null) => {
   const item = id === null ? undefined : items.find((i) => i.itemId === id);
@@ -1210,6 +1264,76 @@ function PrioritySlotTabs({
   return <SlotTabs tabs={tabs} chosen={chosen} onChoose={onChoose} />;
 }
 
+// The Wishlist system's right side (#1564): who marked the item, with their
+// note and the best copy they already have. Officers decide; no numbers.
+function WantsPanel({ item, items, rows }: { item: PriorityItem | null; items: PriorityItem[]; rows: WantRow[] }) {
+  if (!item) {
+    const wanted = items.filter((i) => i.ranked.length > 0).length;
+    return (
+      <div className="priority-panel priority-panel-empty">
+        <h2 className="section-title">Pick an item to see who wants it</h2>
+        <p className="text-muted">
+          {items.length} {items.length === 1 ? 'item' : 'items'}, {wanted} on someone’s wishlist. Raiders are listed by
+          their mark, BiS then Sidegrade, and nobody is ranked.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <section className="priority-panel" aria-labelledby="priority-item-title">
+      <div className="priority-panel-head">
+        <ItemHeading item={item} />
+      </div>
+      {rows.length === 0 ? (
+        <p className="text-muted priority-panel-body">Nobody has marked this item BiS or Sidegrade.</p>
+      ) : (
+        <ul className="priority-ranks priority-wants" aria-label={`Who wants ${item.name}`}>
+          {rows.map((r) => (
+            <li key={r.playerId} className="priority-rank">
+              <span className="priority-rank-name" style={r.className ? { color: classColor(r.className) } : undefined}>
+                {r.name}
+              </span>
+              <span className="priority-rank-role">{r.role ?? ''}</span>
+              <span className={r.mark === 'bis' ? 'priority-mark priority-mark-bis' : 'priority-mark'}>
+                {MARK_LABEL[r.mark!]}
+              </span>
+              <span className="priority-flags">
+                {r.has && <span className="priority-flag priority-flag-good">Has {r.has}</span>}
+                {r.otherBis.length > 0 && (
+                  <span className="priority-flag priority-flag-warn">
+                    Has BiS {pairedNoun(item.slot)}: {r.otherBis.join(', ')}
+                  </span>
+                )}
+              </span>
+              {r.note && <p className="priority-note-text">{r.note}</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function ItemHeading({ item }: { item: PriorityItem }) {
+  return (
+    <div>
+      <h2 id="priority-item-title" className="priority-panel-title">
+        <ItemLink link={item.link}>{item.name}</ItemLink>
+      </h2>
+      <p className="text-muted priority-panel-sub">
+        {item.slot}
+        {item.stats && (
+          <>
+            {' · '}
+            <StatPills stats={item.stats} />
+          </>
+        )}
+        {item.boss && ` · ${item.boss}`}
+      </p>
+    </div>
+  );
+}
+
 function ItemPanel({
   item,
   track,
@@ -1230,21 +1354,7 @@ function ItemPanel({
   return (
     <section className="priority-panel" aria-labelledby="priority-item-title">
       <div className="priority-panel-head">
-        <div>
-          <h2 id="priority-item-title" className="priority-panel-title">
-            <ItemLink link={item.link}>{item.name}</ItemLink>
-          </h2>
-          <p className="text-muted priority-panel-sub">
-            {item.slot}
-            {item.stats && (
-              <>
-                {' · '}
-                <StatPills stats={item.stats} />
-              </>
-            )}
-            {item.boss && ` · ${item.boss}`}
-          </p>
-        </div>
+        <ItemHeading item={item} />
         <span className={`difficulty difficulty-${track === 'Myth' ? 'mythic' : 'heroic'}`}>{TRACK_LABEL[track]}</span>
       </div>
       {rows.length === 0 ? (

@@ -127,6 +127,8 @@ export type PriorityItem = {
   boss: string | null;
   // Player ids, rank 1 first. Empty for an item saved with nobody on it.
   ranked: number[];
+  // On the Wishlist system (#1564) `ranked` is who marked it, and this is how many of them said BiS.
+  bis?: number;
 };
 export type Section = { label: string; items: PriorityItem[] };
 
@@ -393,7 +395,7 @@ export function contestedItems(
             className: p.classes_specs?.class ?? null,
             heroic: rank(id, 'Hero'),
             mythic: rank(id, 'Myth'),
-            has: o.mythic ? ('Mythic' as const) : o.heroic ? ('Heroic' as const) : o.normal ? ('Normal' as const) : null
+            has: bestCopy(o)
           };
         })
         .sort((a, b) => best(a) - best(b) || a.name.localeCompare(b.name))
@@ -561,6 +563,8 @@ export function owned(playerId: number, itemId: number, data: PriorityData): Own
   ].map((r) => r.track);
   return { normal: tracks.includes('Champion'), heroic: tracks.includes('Hero'), mythic: tracks.includes('Myth') };
 }
+
+const bestCopy = (o: Owned): Wanter['has'] => (o.mythic ? 'Mythic' : o.heroic ? 'Heroic' : o.normal ? 'Normal' : null);
 
 // A Mythic copy takes a raider off both lists; a Heroic copy only off Heroic.
 export const blocked = (o: Owned, track: Track) => o.mythic || (track === 'Hero' && o.heroic);
@@ -850,6 +854,47 @@ export function sidegradeNames(item: PriorityItem, data: PriorityData, players: 
     .filter((p) => ids.has(p.id))
     .map((p) => p.nickname?.trim() || firstName(p.name_realm))
     .sort((a, b) => a.localeCompare(b));
+}
+
+// -- The Wishlist loot system (#1564) ----------------------------------------
+
+// Every raid item of the season with who marked it: BiS first, then Sidegrade,
+// alphabetical within each. No saved order is read, so none can show.
+export function wantedItems(
+  data: PriorityData,
+  catalog: CatalogItem[],
+  zones: ZoneRow[],
+  season: string,
+  players: PlayerRow[]
+): PriorityItem[] {
+  const shown = (p: PlayerRow) => p.nickname?.trim() || firstName(p.name_realm);
+  const roster = [...players].sort((a, b) => shown(a).localeCompare(shown(b)));
+  const marked = (status: string) =>
+    new Set(data.prefs.filter((p) => p.status === status).map((p) => `${p.item_id}|${p.player_id}`));
+  const [bis, ok] = [marked('bis'), marked('ok')];
+  return unmanagedItems({ ...data, order: [], empty: [] }, catalog, zones, season).map(({ item }) => {
+    const has = (marks: Set<string>) => (p: PlayerRow) => marks.has(`${item.itemId}|${p.id}`);
+    const first = roster.filter(has(bis));
+    const rest = roster.filter((p) => has(ok)(p) && !has(bis)(p));
+    return { ...item, ranked: [...first, ...rest].map((p) => p.id), bis: first.length };
+  });
+}
+
+export type WantRow = RankedRow & { note: string | null; has: Wanter['has'] };
+
+// One item's raiders from wantedItems(), each with their note and the best copy they have.
+export function wantRows(
+  item: PriorityItem,
+  track: Track,
+  data: PriorityData,
+  players: PlayerRow[],
+  catalog: CatalogItem[]
+): WantRow[] {
+  return rankedRows(item, track, data, players, catalog).map((r) => {
+    const mine = data.prefs.filter((p) => p.player_id === r.playerId && p.item_id === item.itemId && p.note?.trim());
+    const note = (mine.find((p) => p.status === r.mark) ?? mine.find((p) => p.status !== 'pass'))?.note?.trim();
+    return { ...r, note: note ?? null, has: bestCopy(owned(r.playerId, item.itemId, data)) };
+  });
 }
 
 export type WishlistNote = {

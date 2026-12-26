@@ -14,6 +14,7 @@ declare
   v_status_labels jsonb;
   v_track_key text;
   v_myth_top_level smallint;
+  v_wishlist boolean;
 begin
   if not (public.has_team_permission(p_team_id, 'view_loot') or public.is_site_admin()) then
     raise exception 'Not authorized';
@@ -21,6 +22,8 @@ begin
   if p_track is null or p_track not in ('Hero', 'Myth') then
     raise exception 'Invalid track';
   end if;
+  v_wishlist := coalesce(
+    (select ts.config ->> 'lootSystem' = 'wishlist' from public.team_settings ts where ts.team_id = p_team_id), false);
   v_track_key := case p_track when 'Hero' then 'H' when 'Myth' then 'M' end;
   -- The 9/6 step's item level (#2086), as generate_priority_order() reads it
   -- for worn gear.
@@ -181,71 +184,104 @@ begin
     from prio
     group by wow_item_id
   ),
+  -- Each raider's best mark on each item, with their note and whether they
+  -- already have it on this track, by the same rule as the ranked list.
+  marks as (
+    select
+      i.wow_item_id,
+      p.name_realm,
+      w.player_id,
+      w.item_id,
+      w.status,
+      i.source = 'raid' and not i.is_placeholder as from_raid,
+      -- A ring or trinket marked in both slots is two rows with one note.
+      (select left(btrim(n.note), 200)
+         from public.item_preferences n
+        where n.team_id = p_team_id and n.season = p_season
+          and n.player_id = w.player_id and n.item_id = w.item_id
+          and n.status in ('bis', 'ok') and btrim(n.note) <> ''
+        order by n.status = w.status desc, n.id
+        limit 1) as note,
+      (
+        coalesce(r.has_myth, false)
+        or (p_track = 'Hero' and coalesce(r.has_hero, false))
+        -- An approved receipt counts too, as in Suggest order: a Mythic one
+        -- (the 9/6 copy, on an item a Mythic kill drops at 9/6) takes the
+        -- raider off both tracks, any other off Heroic.
+        or exists (
+              select 1 from public.self_received_requests sr
+               where sr.team_id = p_team_id
+                 and sr.player_id = w.player_id
+                 and sr.self_item_id = w.item_id
+                 and sr.status = 'approved'
+                 and (
+                   (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
+                   or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
+                 )
+            )
+        -- So does a copy the raider is wearing, the item itself or the piece
+        -- its tier token becomes this season: a Mythic one at the 9/6 item
+        -- level (on an item that drops it) takes them off both tracks, any
+        -- other Heroic or Mythic copy off Heroic.
+        or exists (
+              select 1 from public.player_equipped_gear peg
+               where peg.player_id = w.player_id
+                 and peg.wow_item_id in (
+                       select i.wow_item_id
+                       union
+                       select ri.wow_item_id
+                         from public.tier_token_map ttm
+                         join public.items ri on ri.id = ttm.resolved_item_id
+                        where ttm.token_item_id = w.item_id
+                          and ttm.season = p_season
+                     )
+                 and (
+                   (peg.track = 'Myth'
+                    and (not coalesce(i.drops_myth_top, false) or coalesce(peg.item_level >= v_myth_top_level, false)))
+                   or (p_track = 'Hero' and peg.track in ('Hero', 'Myth'))
+                 )
+            )
+      ) as has_it
+    from wish w
+    join public.players p on p.id = w.player_id
+    join public.items i on i.id = w.item_id
+    left join recip r on r.player_id = w.player_id and r.item_id = w.item_id
+    where p.team_id = p_team_id
+      and p.archived_at is null
+      and i.wow_item_id is not null
+  ),
   -- Raiders who marked the item Sidegrade and are not ranked on it (#1553),
   -- under <track>_sidegrade, so the loot council can still favor them over a
   -- Pass. A new key: an addon that does not know it ignores it. The same
   -- received-item rule as the ranked list.
   side as (
-    select i.wow_item_id, jsonb_agg(distinct p.name_realm) as names
-    from public.item_preferences ip
-    join public.players p on p.id = ip.player_id
-    join public.items i on i.id = ip.item_id
-    left join recip r on r.player_id = ip.player_id and r.item_id = ip.item_id
-    where ip.team_id = p_team_id
-      and p.team_id = p_team_id
-      and p.archived_at is null
-      and ip.season = p_season
-      and ip.status = 'ok'
-      and i.wow_item_id is not null
-      and not exists (
-            select 1 from public.item_preferences b
-             where b.player_id = ip.player_id and b.item_id = ip.item_id
-               and b.season = p_season and b.status = 'bis'
-          )
+    select m.wow_item_id, jsonb_agg(distinct m.name_realm) as names
+    from marks m
+    where m.status = 'ok'
+      and not m.has_it
       and not exists (
             select 1 from public.priority_order po
              where po.team_id = p_team_id and po.season = p_season and po.track = p_track
-               and po.item_id = ip.item_id and po.player_id = ip.player_id
+               and po.item_id = m.item_id and po.player_id = m.player_id
           )
-      and not coalesce(r.has_myth, false)
-      and not (p_track = 'Hero' and coalesce(r.has_hero, false))
-      -- An approved receipt counts too, as in Suggest order: a Mythic one
-      -- (the 9/6 copy, on an item a Mythic kill drops at 9/6) takes the
-      -- raider off both tracks, any other off Heroic.
-      and not exists (
-            select 1 from public.self_received_requests sr
-             where sr.team_id = p_team_id
-               and sr.player_id = ip.player_id
-               and sr.self_item_id = ip.item_id
-               and sr.status = 'approved'
-               and (
-                 (sr.track = 'Myth' and (not coalesce(i.drops_myth_top, false) or sr.myth_top))
-                 or (p_track = 'Hero' and sr.track in ('Hero', 'Myth'))
-               )
-          )
-      -- So does a copy the raider is wearing, the item itself or the piece
-      -- its tier token becomes this season: a Mythic one at the 9/6 item
-      -- level (on an item that drops it) takes them off both tracks, any
-      -- other Heroic or Mythic copy off Heroic.
-      and not exists (
-            select 1 from public.player_equipped_gear peg
-             where peg.player_id = ip.player_id
-               and peg.wow_item_id in (
-                     select i.wow_item_id
-                     union
-                     select ri.wow_item_id
-                       from public.tier_token_map ttm
-                       join public.items ri on ri.id = ttm.resolved_item_id
-                      where ttm.token_item_id = ip.item_id
-                        and ttm.season = p_season
-                   )
-               and (
-                 (peg.track = 'Myth'
-                  and (not coalesce(i.drops_myth_top, false) or coalesce(peg.item_level >= v_myth_top_level, false)))
-                 or (p_track = 'Hero' and peg.track in ('Hero', 'Myth'))
-               )
-          )
-    group by i.wow_item_id
+    group by m.wow_item_id
+  ),
+  -- The Wishlist system (#1564): marks, never ranks. The ranked list is there
+  -- and empty, so an import replaces one from before the team switched. Who
+  -- already has the item keeps their mark and is named under <track>_received:
+  -- left out, they would read as "Not on wishlist".
+  wishlist_agg as (
+    select
+      wow_item_id,
+      jsonb_build_object(
+        v_track_key, '[]'::jsonb,
+        v_track_key || '_status', jsonb_object_agg(name_realm, status),
+        v_track_key || '_notes', coalesce(jsonb_object_agg(name_realm, note) filter (where note is not null), '{}'::jsonb),
+        v_track_key || '_received', coalesce(jsonb_agg(name_realm order by name_realm) filter (where has_it), '[]'::jsonb)
+      ) as tracks
+    from marks
+    where from_raid
+    group by wow_item_id
   ),
   merged as (
     select
@@ -260,7 +296,9 @@ begin
   )
   select
     coalesce((select jsonb_object_agg(name_realm, slots) from players_agg), '{}'::jsonb),
-    coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb)
+    case when v_wishlist
+         then coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from wishlist_agg), '{}'::jsonb)
+         else coalesce((select jsonb_object_agg(wow_item_id::text, tracks) from merged), '{}'::jsonb) end
   into v_players, v_priority;
 
   -- The default label for each mark the export carries (BiS and Sidegrade,
@@ -277,6 +315,8 @@ begin
   -- data apart by the id, and shows the name. An older addon ignores the key.
   return jsonb_build_object('players', v_players, 'priority', v_priority, 'statusLabels', v_status_labels)
     || jsonb_build_object('team', (select jsonb_build_object('id', t.id, 'name', t.name)
-                                     from public.teams t where t.id = p_team_id));
+                                     from public.teams t where t.id = p_team_id))
+    -- How the addon reads the lists (#1564); a team on ranks carries no key.
+    || case when v_wishlist then jsonb_build_object('system', 'wishlist') else '{}'::jsonb end;
 end;
 $function$;

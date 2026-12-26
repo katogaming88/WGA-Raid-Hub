@@ -119,6 +119,8 @@ export type PriorityRow = {
   placeholder: boolean;
   // Mark Received offers Mythic 9/6 (#2086).
   mythTop: boolean;
+  // BiS or Sidegrade: Sidegrade only on a Wishlist team's card (#1564).
+  mark: 'bis' | 'ok';
   // raid, tier (a tier token, #2177), dungeon or crafted; the last two are never
   // ranked (#1166).
   source: string;
@@ -208,13 +210,17 @@ export function lootPriority(input: {
   tierTokens: TierTokenRow[];
   loot: ReceivedLoot[];
   selfReceived: SelfReceivedRow[];
+  // A Wishlist team (#1564) lists Sidegrade marks too, and nobody has a place in line.
+  wishlistTeam?: boolean;
 }): PriorityRow[] {
   const byId = new Map(input.catalog.map((i) => [i.id, i]));
   const seen = new Set<number>();
   const rows: { row: PriorityRow; order: number }[] = [];
 
-  for (const pick of input.wishlist) {
-    if (pick.status !== 'bis') continue;
+  const marked = (status: 'bis' | 'ok') =>
+    input.wishlist.filter((w) => w.status === status).map((w) => ({ ...w, status }));
+  // BiS first, so a ring marked BiS in one slot and Sidegrade in the other shows as BiS.
+  for (const pick of [...marked('bis'), ...(input.wishlistTeam ? marked('ok') : [])]) {
     const item = byId.get(pick.item_id);
     if (!item || !inSeason(pick, item, input.season, input.zones)) continue;
     if (!item.is_placeholder && pick.slot && PAIRED_SLOTS.has(pick.slot)) {
@@ -228,7 +234,7 @@ export function lootPriority(input: {
     rows.push({
       order: order === -1 ? WISHLIST_SLOTS.length : order,
       row: {
-        key: `${item.id}-${item.is_placeholder ? slot : ''}`,
+        key: `${item.id}-${item.is_placeholder ? slot : ''}${pick.status === 'ok' ? '-ok' : ''}`,
         itemId: item.id,
         slot,
         item: piece?.name ?? item.name,
@@ -237,6 +243,7 @@ export function lootPriority(input: {
         link: item.is_placeholder ? null : (itemLinkData(piece) ?? itemLinkData(item)),
         placeholder: item.is_placeholder,
         mythTop: !!item.drops_myth_top,
+        mark: pick.status,
         source: piece ? 'tier' : (item.source ?? 'raid'),
         // Crafted and M+ picks are not council loot and are never ranked.
         ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),

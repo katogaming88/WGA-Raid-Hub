@@ -393,6 +393,46 @@ describe('Profile page', () => {
     expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
   });
 
+  it('on a Wishlist team, lists BiS and Sidegrade marks without a place in line (#1564)', async () => {
+    const asked: string[] = [];
+    const raidItem = (id: number, name: string, slot: string) => ({
+      id,
+      name,
+      slot,
+      wcl_zone_id: 99,
+      is_placeholder: false,
+      source: 'raid',
+      item_seasons: []
+    });
+    const pick = (item_id: number, status: string) => ({ item_id, status, slot: null, season: SEASON.code });
+    renderApp(
+      '/g/wga/t/phoenix/me',
+      profileHandlers(person('raider', 11), {
+        team_settings: (read) => ({ data: read.columns?.includes('lootResponses') ? [] : { lootSystem: 'wishlist' } }),
+        raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: SEASON.code }] }),
+        items: () => ({ data: [raidItem(10, 'Helm of the Abyss', 'Head'), raidItem(12, 'Abyss Cloak', 'Back')] }),
+        item_preferences: () => ({ data: [pick(12, 'ok'), pick(10, 'bis')] }),
+        tier_token_map: () => ({ data: [] }),
+        self_received_requests: () => ({ data: [] }),
+        priority_order: () => {
+          asked.push('priority_order');
+          return { data: [] };
+        }
+      })
+    );
+    const table = await screen.findByRole('table', { name: 'BiS and Sidegrade picks' });
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((h) => h.textContent)
+        .slice(0, 4)
+    ).toEqual(['Slot', 'Item', 'Mark', 'Status']);
+    expect(within(table).getByRole('row', { name: /Head Helm of the Abyss BiS Wanted/ })).toBeInTheDocument();
+    expect(within(table).getByRole('row', { name: /Back Abyss Cloak Sidegrade Wanted/ })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
+    expect(asked).toEqual([]);
+  });
+
   it('says so when the signed-in person has no character on the team', async () => {
     renderApp('/g/wga/t/phoenix/me', profileHandlers(person('raider', null)));
     expect(await screen.findByText('You don’t have a character on Phoenix yet.')).toBeInTheDocument();

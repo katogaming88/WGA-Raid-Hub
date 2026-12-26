@@ -315,6 +315,19 @@
   padding: 8px 4px;
 }
 
+/* The Wishlist system's list (#1564): no number, and the note on its own line. */
+.priority-wants .priority-rank {
+  grid-template-columns: minmax(100px, 180px) 60px 90px 1fr;
+}
+
+.priority-wants .priority-flags {
+  justify-content: flex-start;
+}
+
+.priority-wants .priority-note-text {
+  grid-column: 1 / -1;
+}
+
 .priority-rank + .priority-rank {
   border-top: 1px solid var(--border);
 }
@@ -679,6 +692,14 @@
   .priority-flags {
     grid-column: 2 / -1;
     justify-content: flex-start;
+  }
+
+  .priority-wants .priority-rank {
+    grid-template-columns: 1fr auto;
+  }
+
+  .priority-wants .priority-flags {
+    grid-column: 1 / -1;
   }
 }
 

@@ -566,6 +566,74 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
     }
   });
 
+  // The Wishlist system (#1564): marks and notes, never a rank.
+  it("gives a Wishlist team each raider's mark and note, who already has it, and no ranks", async () => {
+    const client = await pool.connect();
+    const q = (text, params) => client.query(text, params);
+    try {
+      await q('begin');
+      await seedSeason(q, 'export-test');
+      await seedSeason(q, 'some-other-season');
+      await seedPriority(q);
+      await q(
+        `insert into public.items (id, wow_item_id, name, slot, is_placeholder, source) values
+           (902, 90003, 'Test Dungeon Cloak', 'Back', false, 'dungeon')`
+      );
+      await q(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season, slot, note) values
+           (1, 1, 2, 'bis', 'export-test', 'Trinket 1', '  Best for my build '),
+           (1, 1, 2, 'ok', 'export-test', 'Trinket 2', 'Second copy'),
+           (1, 2, 2, 'ok', 'export-test', null, null),
+           (1, 1, 902, 'bis', 'export-test', 'Back', null),
+           (1, 2, 3, 'pass', 'export-test', null, 'No thanks'),
+           (1, 2, 3, 'bis', 'some-other-season', null, null)`
+      );
+      const officer = JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' });
+      const ask = async (track) => {
+        await q("select set_config('request.jwt.claims', $1, true)", [officer]);
+        await q('set local role authenticated');
+        const { rows } = await q('select public.build_rclc_export(1, $1, $2) as p', ['export-test', track]);
+        await q('reset role');
+        return rows[0].p;
+      };
+
+      const ranked = await ask('Hero');
+      expect(ranked).not.toHaveProperty('system');
+      expect(ranked.priority['100002'].H).toEqual(['Seedplayertwo-Illidan', 'Seedraider-Illidan']);
+
+      await q(
+        `insert into public.team_settings (team_id, config) values (1, '{"lootSystem":"wishlist"}')
+         on conflict (team_id) do update set config = team_settings.config || excluded.config`
+      );
+      await q(
+        `insert into public.self_received_requests (team_id, player_id, self_item_id, track, source, status)
+         values (1, 2, 2, 'Hero', 'Great Vault', 'approved')`
+      );
+      const hero = await ask('Hero');
+      expect(hero.system).toBe('wishlist');
+      // One raid item is marked this season: the dungeon pick, the Pass and the other season's pick are not here.
+      expect(hero.priority).toEqual({
+        100002: {
+          H: [],
+          H_status: { 'Seedraider-Illidan': 'bis', 'Seedplayertwo-Illidan': 'ok' },
+          H_notes: { 'Seedraider-Illidan': 'Best for my build' },
+          H_received: ['Seedplayertwo-Illidan']
+        }
+      });
+      const myth = await ask('Myth');
+      expect(myth.priority['100002']).toMatchObject({ M: [], M_received: [] });
+
+      // Switching back: the saved order is as it was.
+      await q(`update public.team_settings set config = config - 'lootSystem' where team_id = 1`);
+      const back = await ask('Myth');
+      expect(back).not.toHaveProperty('system');
+      expect(back.priority['100002'].M).toEqual(['Seedraider-Illidan']);
+    } finally {
+      await q('rollback');
+      client.release();
+    }
+  });
+
   it('refuses a missing track', async () => {
     await withSeasons('authenticated', OFFICER_T1, async (q) => {
       await expect(q('select public.build_rclc_export(1, $1, null)', ['export-test'])).rejects.toThrow('Invalid track');
