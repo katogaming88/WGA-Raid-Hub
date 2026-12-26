@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { DataState } from '../components/DataState';
+import { TipArea } from '../components/Tooltip';
+import { AddonAge, AddonNote, VaultPick, rollCount } from './AddonData';
 import {
   VAULT_ROWS,
   bestKills,
@@ -8,6 +10,7 @@ import {
   killCounts,
   mplusFigures,
   seasonBestKeys,
+  units,
   vaultView,
   weekOf,
   type AuditRaider
@@ -20,7 +23,7 @@ import { CREST_TRACKS, useCrestCaps, useDungeonNames, useRaidBosses, useSeasonWe
 
 // -- Great Vault ---------------------------------------------------------------------
 
-export function VaultTab({ raiders }: { raiders: AuditRaider[] }) {
+export function VaultTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }) {
   // How many runs fill each slot is the season's setting, read off the slots.
   const needs = (row: (typeof VAULT_ROWS)[number]['id']) => {
     for (const r of raiders) {
@@ -31,79 +34,91 @@ export function VaultTab({ raiders }: { raiders: AuditRaider[] }) {
   };
   return (
     <>
-      <Scroller label="Great Vault slots">
-        <table className="audit-table">
-          <thead>
-            <tr className="audit-sections">
-              <td colSpan={2} />
-              {VAULT_ROWS.map((row) => (
-                <th key={row.id} scope="colgroup" colSpan={3} className="sep">
-                  {row.name}
-                  {needs(row.id).length > 0 && (
-                    <>
-                      {' '}
-                      &middot; {needs(row.id).join(', ')} {row.unit}s
-                    </>
-                  )}
-                </th>
-              ))}
-            </tr>
-            <tr>
-              <th scope="col">Raider</th>
-              <th scope="col">Filled</th>
-              {VAULT_ROWS.flatMap((row) =>
-                ['1st', '2nd', '3rd'].map((n, i) => (
-                  <th key={`${row.id}${n}`} scope="col" className={`col-tier${i === 0 ? ' sep' : ''}`}>
-                    {n}
+      <TipArea>
+        <Scroller label="Great Vault slots">
+          <table className="audit-table">
+            <thead>
+              <tr className="audit-sections">
+                <td colSpan={2} />
+                {VAULT_ROWS.map((row) => (
+                  <th key={row.id} scope="colgroup" colSpan={3} className="sep">
+                    {row.name}
+                    {needs(row.id).length > 0 && (
+                      <>
+                        {' '}
+                        &middot; {needs(row.id).join(', ')} {units(2, row.unit)}
+                      </>
+                    )}
                   </th>
-                ))
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {raiders.map((r) => {
-              const filled = VAULT_ROWS.reduce((n, row) => n + vaultView(r.thisWeek?.vault, row.id).filled, 0);
-              const known = VAULT_ROWS.some((row) => vaultView(r.thisWeek?.vault, row.id).slots !== null);
-              return (
-                <tr key={r.id}>
-                  <Name r={r} />
-                  <td className="audit-strong">{known ? `${filled} / 9` : '–'}</td>
-                  {VAULT_ROWS.flatMap((row) => {
-                    const v = vaultView(r.thisWeek?.vault, row.id);
-                    return [0, 1, 2].map((i) => {
-                      const slot = v.slots?.[i];
-                      return (
-                        <td key={`${row.id}${i}`} className={`col-tier${i === 0 ? ' sep' : ''}`}>
-                          {!slot ? (
-                            <span className="text-muted">–</span>
-                          ) : slot.item_level != null ? (
-                            <span className="vault-box">
-                              <span className={`gear-ilvl ${trackClass(slot.track ?? null)}`}>{slot.item_level}</span>
-                              <span className="text-muted audit-sub">{slot.track}</span>
-                            </span>
-                          ) : (
-                            <span className="vault-box vault-box-empty">
+                ))}
+                <th scope="colgroup" colSpan={2} className="sep">
+                  Vault opened this week
+                </th>
+              </tr>
+              <tr>
+                <th scope="col">Raider</th>
+                <th scope="col">Filled</th>
+                {VAULT_ROWS.flatMap((row) =>
+                  ['1st', '2nd', '3rd'].map((n, i) => (
+                    <th key={`${row.id}${n}`} scope="col" className={`col-tier${i === 0 ? ' sep' : ''}`}>
+                      {n}
+                    </th>
+                  ))
+                )}
+                <th scope="col" className="sep">
+                  Pick
+                </th>
+                <th scope="col">Addon data</th>
+              </tr>
+            </thead>
+            <tbody>
+              {raiders.map((r) => {
+                const filled = VAULT_ROWS.reduce((n, row) => n + vaultView(r.thisWeek?.vault, row.id).filled, 0);
+                const known = VAULT_ROWS.some((row) => vaultView(r.thisWeek?.vault, row.id).slots !== null);
+                return (
+                  <tr key={r.id}>
+                    <Name r={r} />
+                    <td className="audit-strong">{known ? `${filled} / 9` : '–'}</td>
+                    {VAULT_ROWS.flatMap((row) => {
+                      const v = vaultView(r.thisWeek?.vault, row.id);
+                      return [0, 1, 2].map((i) => {
+                        const slot = v.slots?.[i];
+                        return (
+                          <td key={`${row.id}${i}`} className={`col-tier${i === 0 ? ' sep' : ''}`}>
+                            {!slot ? (
                               <span className="text-muted">–</span>
-                              <span className="text-muted audit-sub">
-                                {slot.left} more {row.unit}
-                                {slot.left === 1 ? '' : 's'}
+                            ) : slot.item_level != null ? (
+                              <span className="vault-box">
+                                <span className={`gear-ilvl ${trackClass(slot.track ?? null)}`}>{slot.item_level}</span>
+                                <span className="text-muted audit-sub">{slot.track}</span>
                               </span>
-                            </span>
-                          )}
-                        </td>
-                      );
-                    });
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
-      </Scroller>
+                            ) : (
+                              <span className="vault-box vault-box-empty">
+                                <span className="text-muted">–</span>
+                                <span className="text-muted audit-sub">
+                                  {slot.left} more {units(slot.left ?? 0, row.unit)}
+                                </span>
+                              </span>
+                            )}
+                          </td>
+                        );
+                      });
+                    })}
+                    <td className="sep">
+                      <VaultPick game={r.game} />
+                    </td>
+                    <td>{r.game.vault && <AddonAge part={r.game.vault} game={r.game} now={now} />}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </Scroller>
+      </TipArea>
       <p className="text-muted audit-note">
         Each box is a vault slot: the item level it offers, colored by track. A dashed box is not filled yet, with what
-        is left to fill it. Worked out from Blizzard&rsquo;s data; the vault in game shows the exact items. This week
-        only.
+        is left to fill it. Worked out from Blizzard&rsquo;s data. Pick is what the raider took from the vault that
+        opened this week, from the addon; someone who took the tokens instead shows no pick. <AddonNote />
       </p>
     </>
   );
@@ -135,11 +150,13 @@ const LETTER: Record<string, string> = { mythic: 'M', heroic: 'H', normal: 'N' }
 export function RaidsTab({
   raiders,
   seasonCode,
-  seasonStart
+  seasonStart,
+  now
 }: {
   raiders: AuditRaider[];
   seasonCode: string | null;
   seasonStart: string | null;
+  now: Date;
 }) {
   const [period, setPeriod] = useState<Period>('this');
   const bosses = useRaidBosses(seasonCode);
@@ -182,6 +199,9 @@ export function RaidsTab({
                         </th>
                         <th scope="col">Heroic</th>
                         <th scope="col">Mythic</th>
+                        <th scope="col" className="sep">
+                          Bonus rolls
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -211,6 +231,12 @@ export function RaidsTab({
                             <td className="sep">{count(counts.normal)}</td>
                             <td>{count(counts.heroic)}</td>
                             <td className="audit-strong">{count(counts.mythic)}</td>
+                            <td className="sep">
+                              {rollCount(r.game)}
+                              <span className="audit-sub">
+                                <AddonAge part={r.game.newest} game={r.game} now={now} />
+                              </span>
+                            </td>
                           </tr>
                         );
                       })}
@@ -224,7 +250,8 @@ export function RaidsTab({
       </DataState>
       <p className="text-muted audit-note">
         M Mythic, H Heroic, N Normal, – not killed. The counts on the right are bosses killed on that difficulty. Raid
-        Finder kills are not shown.
+        Finder kills are not shown. Bonus rolls are the whole season&rsquo;s, counted from when the raider installed the
+        addon; open a raider on the Summary for the items. <AddonNote />
       </p>
     </>
   );
@@ -337,13 +364,21 @@ export function DungeonsTab({ raiders, seasonStart }: { raiders: AuditRaider[]; 
 
 // -- Crests ---------------------------------------------------------------------------
 
-export function CrestsTab({ raiders, seasonCode }: { raiders: AuditRaider[]; seasonCode: string | null }) {
+export function CrestsTab({
+  raiders,
+  seasonCode,
+  now
+}: {
+  raiders: AuditRaider[];
+  seasonCode: string | null;
+  now: Date;
+}) {
   const caps = useCrestCaps(seasonCode, weekOf(new Date()));
   return (
     <>
       <p className="text-muted audit-note">
         Crests earned this season against this week&rsquo;s cap, which grows each week. Some types have no cap, and
-        Blizzard usually lifts every cap in a later patch.
+        Blizzard usually lifts every cap in a later patch. On hand is what they have not spent, from the addon.
       </p>
       <DataState query={caps} label="the crest caps">
         {(rows) => (
@@ -362,7 +397,11 @@ export function CrestsTab({ raiders, seasonCode }: { raiders: AuditRaider[]; sea
                     );
                   })}
                   <th scope="col" className="sep">
-                    On hand
+                    Sparks used
+                  </th>
+                  <th scope="col">Sparks on hand</th>
+                  <th scope="col" className="sep">
+                    Addon data
                   </th>
                 </tr>
               </thead>
@@ -373,10 +412,15 @@ export function CrestsTab({ raiders, seasonCode }: { raiders: AuditRaider[]; sea
                     <tr key={r.id}>
                       <Name r={r} />
                       {CREST_TRACKS.map((t, i) => {
+                        const have = r.game.crests?.data[t];
+                        const onHand = have !== undefined && (
+                          <span className="text-muted audit-sub">{have} on hand</span>
+                        );
                         if (!week?.crests_at) {
                           return (
                             <td key={t} className={i === 0 ? 'sep' : undefined}>
                               <span className="text-muted">–</span>
+                              {onHand}
                             </td>
                           );
                         }
@@ -400,10 +444,15 @@ export function CrestsTab({ raiders, seasonCode }: { raiders: AuditRaider[]; sea
                                 </>
                               )}
                             </span>
+                            {onHand}
                           </td>
                         );
                       })}
-                      <td className="sep text-muted">from the addon, later</td>
+                      <td className="sep">{r.check.read ? r.check.sparks : '–'}</td>
+                      <td>{r.game.sparks?.data ?? '–'}</td>
+                      <td className="sep">
+                        <AddonAge part={r.game.crests ?? r.game.sparks} game={r.game} now={now} />
+                      </td>
                     </tr>
                   );
                 })}
@@ -413,7 +462,7 @@ export function CrestsTab({ raiders, seasonCode }: { raiders: AuditRaider[]; sea
         )}
       </DataState>
       <p className="text-muted audit-note">
-        Crests on hand (unspent) only the game knows; they come with the Raid Hub addon (#1444).
+        Sparks used are the crafted pieces worn; sparks on hand are in bags and bank. <AddonNote />
       </p>
     </>
   );

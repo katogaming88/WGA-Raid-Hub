@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import { usePageCan } from '../auth/access';
 import { useAddress } from '../data/address';
+import { AddonAge, AddonNote } from './AddonData';
 import { CrestsTab, DungeonsTab, RaidsTab, VaultTab } from './AuditSeasonTabs';
 import { classColor } from '../roster/roster';
 import { TipArea } from '../components/Tooltip';
@@ -22,6 +23,7 @@ import {
   type AuditRaider,
   type GearItem
 } from './audit';
+import { upgradeCap } from './gameData';
 
 export type AuditTab = 'summary' | 'gear' | 'upgrades' | 'enchants' | 'vault' | 'raids' | 'dungeons' | 'crests';
 
@@ -46,12 +48,12 @@ export function AuditTabView({
   return (
     <>
       {tab === 'gear' && <GearTab raiders={raiders} audit={audit} today={today} />}
-      {tab === 'upgrades' && <UpgradesTab raiders={raiders} />}
+      {tab === 'upgrades' && <UpgradesTab raiders={raiders} now={now} />}
       {tab === 'enchants' && <EnchantsTab raiders={raiders} audit={audit} today={today} />}
-      {tab === 'vault' && <VaultTab raiders={raiders} />}
-      {tab === 'raids' && <RaidsTab raiders={raiders} seasonCode={seasonCode} seasonStart={seasonStart} />}
+      {tab === 'vault' && <VaultTab raiders={raiders} now={now} />}
+      {tab === 'raids' && <RaidsTab raiders={raiders} seasonCode={seasonCode} seasonStart={seasonStart} now={now} />}
       {tab === 'dungeons' && <DungeonsTab raiders={raiders} seasonStart={seasonStart} />}
-      {tab === 'crests' && <CrestsTab raiders={raiders} seasonCode={seasonCode} />}
+      {tab === 'crests' && <CrestsTab raiders={raiders} seasonCode={seasonCode} now={now} />}
     </>
   );
 }
@@ -163,11 +165,12 @@ function GearCell({ item, read, enchantable }: { item: GearItem | null; read: bo
 
 // -- Upgrades ----------------------------------------------------------------------
 
-function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
+function UpgradesTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }) {
   return (
     <>
       <p className="text-muted audit-note">
-        How far each piece is upgraded on its track, and how many upgrade steps are left.
+        How far each piece is upgraded on its track, and how many upgrade steps are left. The small number is the item
+        level that slot upgrades to at the cheaper cost, from the addon.
       </p>
       <Scroller label="Upgrade steps by slot">
         <table className="audit-table">
@@ -183,6 +186,7 @@ function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
               <th scope="colgroup" colSpan={GEAR_SLOTS.length} className="sep">
                 Upgrade step per slot
               </th>
+              <td className="sep" />
             </tr>
             <tr>
               <th scope="col">Raider</th>
@@ -203,6 +207,9 @@ function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
                   {SHORT_SLOT[s]}
                 </th>
               ))}
+              <th scope="col" className="sep">
+                Addon data
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -222,6 +229,7 @@ function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
                   </td>
                   {GEAR_SLOTS.map((slot, i) => {
                     const item = itemIn(r, slot);
+                    const cap = upgradeCap(r.game, r.gear, slot);
                     const step = known && item && item.upgrade_rank != null && item.upgrade_max != null ? item : null;
                     return (
                       <td key={slot} className={`col-tier${i === 0 ? ' sep' : ''}`}>
@@ -234,9 +242,18 @@ function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
                         ) : (
                           <span className="text-muted">–</span>
                         )}
+                        {cap !== null && (
+                          <span className="text-muted audit-sub">
+                            <span className="visually-hidden">Cheaper up to </span>
+                            {cap}
+                          </span>
+                        )}
                       </td>
                     );
                   })}
+                  <td className="sep">
+                    <AddonAge part={r.game.caps} game={r.game} now={now} />
+                  </td>
                 </tr>
               );
             })}
@@ -245,7 +262,7 @@ function UpgradesTab({ raiders }: { raiders: AuditRaider[] }) {
       </Scroller>
       <p className="text-muted audit-note">
         Each slot: upgrade step out of its track&rsquo;s steps, colored by track (Myth, Hero, Champion); bold when fully
-        upgraded. Left: upgrade steps still to buy across all slots. Crafted pieces have no steps (–).
+        upgraded. Left: upgrade steps still to buy across all slots. Crafted pieces have no steps (–). <AddonNote />
       </p>
       <NotRead />
     </>

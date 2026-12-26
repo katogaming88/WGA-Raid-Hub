@@ -13,7 +13,7 @@ import {
 const GEAR_COLUMNS =
   'player_id, equipment_slot, item_level, wow_item_id, track, enchantment_id, gem_wow_item_ids, embellished, crafted, upgrade_rank, upgrade_max, synced_at';
 const WEEK_COLUMNS =
-  'name_realm_key, week_of, raid_kills, raids_at, mplus_runs, mplus_rating, mplus_at, crests, crests_at, vault, vault_at, item_level, best_item_level, gear_at';
+  'name_realm_key, week_of, raid_kills, raids_at, mplus_runs, mplus_rating, mplus_at, crests, crests_at, vault, vault_at, item_level, best_item_level, gear_at, game_vault, game_crests, game_upgrade_caps, game_sparks';
 
 // Everyone's audit read for a team (#1639), or for these players only (the
 // raider's own card). Current gear, this and last week's rows, the season's
@@ -40,7 +40,7 @@ export function useAuditData(teamId: number, seasonCode: string | null, playerId
       const lastWeek = weekBefore(weekOf(new Date()));
       const season = seasonCode ?? '';
 
-      const [gear, weeks, slots, enchants, gems, settings, tokens] = await Promise.all([
+      const [gear, weeks, slots, enchants, gems, settings, tokens, rolls] = await Promise.all([
         readAll<GearItem>((from, to) =>
           client.from('player_equipped_gear').select(GEAR_COLUMNS).eq('team_id', teamId).order('id').range(from, to)
         ),
@@ -87,9 +87,22 @@ export function useAuditData(teamId: number, seasonCode: string | null, playerId
             .eq('season', season)
             .order('id')
             .range(from, to)
-        )
+        ),
+        // Bonus rolls sit on the week of the newest roll, so any week this season.
+        keys.length
+          ? readAll<{ name_realm_key: string; game_bonus_rolls?: unknown }>((from, to) =>
+              client
+                .from('character_weeks')
+                .select('name_realm_key, week_of, game_bonus_rolls')
+                .in('name_realm_key', keys)
+                .eq('game_bonus_rolls->data->>season', season)
+                .order('name_realm_key')
+                .order('week_of')
+                .range(from, to)
+            )
+          : Promise.resolve({ data: [], error: null })
       ]);
-      for (const r of [gear, weeks, slots, enchants, gems, settings, tokens]) if (r.error) return fail(r.error);
+      for (const r of [gear, weeks, slots, enchants, gems, settings, tokens, rolls]) if (r.error) return fail(r.error);
 
       const rows = (gear.data ?? []).filter((g) => ids.has(g.player_id));
       // Items: the tier pieces' wow ids, and which off-hand items are weapons
@@ -132,6 +145,11 @@ export function useAuditData(teamId: number, seasonCode: string | null, playerId
           rule: asEnchantCheck(cfg?.enchantCheck),
           vaultRule: asVaultRule(cfg?.vaultRule),
           tierByClass,
+          season: seasonCode,
+          // Oldest week first, so the newest one is kept.
+          rolls: new Map(
+            (rolls.data ?? []).filter((r) => r.game_bonus_rolls).map((r) => [r.name_realm_key, r.game_bonus_rolls])
+          ),
           weaponIds: new Set((weapons.data ?? []).map((w) => w.wow_item_id).filter((id): id is number => id != null))
         },
         error: null

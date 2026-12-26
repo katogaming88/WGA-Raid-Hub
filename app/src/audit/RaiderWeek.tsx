@@ -7,12 +7,14 @@ import {
   weekOf,
   mplusFigures,
   raidCounts,
+  units,
   vaultFilled,
   vaultView,
   type AuditRaider,
   type VaultSlot,
   type WeekRow
 } from './audit';
+import { AddonSection } from './AddonData';
 import { CREST_TRACKS, useCrestCaps, useItemNames } from './useAudit';
 
 // What one raider's week looks like, drawn from the weekly row and current
@@ -22,9 +24,7 @@ import { CREST_TRACKS, useCrestCaps, useItemNames } from './useAudit';
 export const slotLabel = (slot: string) => SLOT_LABELS[slot] ?? slot;
 
 const slotText = (s: VaultSlot, unit: string) =>
-  s.item_level != null
-    ? `${s.item_level} from ${s.track} ${s.rank}`
-    : `${s.left} more ${unit}${s.left === 1 ? '' : 's'}`;
+  s.item_level != null ? `${s.item_level} from ${s.track} ${s.rank}` : `${s.left} more ${units(s.left ?? 0, unit)}`;
 
 // The Great Vault, drawn as the game draws it: three rows of three slots.
 export function VaultGrid({ week, compact = false }: { week: WeekRow | null; compact?: boolean }) {
@@ -168,7 +168,7 @@ export function MplusRuns({ rows }: { rows: { thisWeek: WeekRow | null; lastWeek
           {week && week.mplus_runs.length > 0 && (
             <p>
               {week.mplus_runs.map((r, i) => (
-                <span key={i} className="audit-run">
+                <span key={i} className="audit-joined">
                   +{r.level}
                   {!r.timed && <span className="text-muted"> (not timed)</span>}
                 </span>
@@ -191,12 +191,14 @@ export function RaidLine({ week }: { week: WeekRow | null }) {
 export function RaiderWeek({
   raider,
   seasonCode,
-  updated
+  updated,
+  now
 }: {
   raider: AuditRaider;
   seasonCode: string | null;
   // When the raider was last read, as the page words it ("2 h ago").
   updated: string;
+  now: Date;
 }) {
   const { thisWeek, lastWeek } = raider;
   const newest = thisWeek ?? lastWeek;
@@ -226,10 +228,13 @@ export function RaiderWeek({
         </h3>
         <MplusRuns rows={{ thisWeek, lastWeek }} />
       </section>
-      <p className="text-muted audit-note">
-        From Blizzard, updated {updated}. Bonus rolls, crests on hand and the vault pick come later, from the Raid Hub
-        addon.
-      </p>
+      <p className="text-muted audit-note">Everything above is from Blizzard, updated {updated}.</p>
+      <section aria-labelledby={`addon-${raider.id}`}>
+        <h3 id={`addon-${raider.id}`} className="audit-h">
+          From the addon
+        </h3>
+        <AddonSection raider={raider} now={now} />
+      </section>
     </div>
   );
 }

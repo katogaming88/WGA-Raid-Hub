@@ -57,7 +57,7 @@ export function AuditPage({ tab = 'summary' }: { tab?: AuditTab }) {
       <div className="page-header">
         <h1 id="page-title">Audit</h1>
         <p className="text-muted page-subtitle">
-          Everyone&rsquo;s gear, Great Vault and weekly runs, from Blizzard&rsquo;s data.
+          Everyone&rsquo;s gear, Great Vault and weekly runs, from Blizzard&rsquo;s data and the addon.
         </p>
       </div>
       <AuditTabs current={tab} />
@@ -157,7 +157,7 @@ export function AuditPage({ tab = 'summary' }: { tab?: AuditTab }) {
                           Close
                         </button>
                       </div>
-                      <RaiderWeek raider={opened} seasonCode={code} updated={ago(opened.updatedAt, now)} />
+                      <RaiderWeek raider={opened} seasonCode={code} updated={ago(opened.updatedAt, now)} now={now} />
                     </section>
                   )}
 
@@ -394,7 +394,7 @@ function RaiderRow({
               >
                 <span className="audit-bars" aria-hidden="true">
                   {v.slots.map((s, i) => (
-                    <span key={i} className={s.item_level != null ? `track-${s.track}` : 'bar-empty'} />
+                    <span key={i} className={s.item_level != null ? `track-${s.track ?? 'none'}` : 'bar-empty'} />
                   ))}
                 </span>
                 {v.filled}/3 {v.best && <span className="text-muted">{v.best}</span>}

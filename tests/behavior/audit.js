@@ -163,6 +163,86 @@ const week = (p, week_of, over = {}) => ({
   ...over
 });
 
+// What the addon sent (#1444): Katorri's own upload with a pick, Torbjorn's by way
+// of a guildmate with nothing picked yet, Brightmend's with no vault this week.
+// The others have none.
+const part = (data, relayed, seen_at = '2026-11-12T14:00:00Z') => ({ seen_at, relayed, uploaded_by: 1, data });
+const offer = (type, slot, ilvl, name, picked) => ({
+  type,
+  slot,
+  ilvl,
+  picked,
+  link: `|cffa335ee|Hitem:1::|h[${name}]|h|r`
+});
+const caps = (level) =>
+  Object.fromEntries(
+    [
+      'Head',
+      'Neck',
+      'Shoulder',
+      'Cloak',
+      'Chest',
+      'Wrist',
+      'Hand',
+      'Waist',
+      'Legs',
+      'Feet',
+      'Finger',
+      'Trinket',
+      'Twohand'
+    ].map((slot, i) => [slot, { character: level + (i % 3) * 3, account: 334 }])
+  );
+const roll = (boss, difficultyID, day, name) => ({
+  boss,
+  difficultyID,
+  time: Date.parse(day) / 1000,
+  ...(name ? { link: `|cffa335ee|Hitem:1::|h[${name}]|h|r` } : {})
+});
+const crestsOnHand = (...amounts) =>
+  ['Adventurer', 'Veteran', 'Champion', 'Hero', 'Myth'].map((track, i) => ({ track, quantity: amounts[i] }));
+const FROM_ADDON = {
+  1: {
+    game_crests: part(crestsOnHand(484, 25, 65, 15, 6), false),
+    game_sparks: part(3, false),
+    game_upgrade_caps: part(caps(318), false),
+    game_vault: part(
+      {
+        items: [
+          offer(3, 1, 334, 'Hood of the Hollow Choir', true),
+          offer(3, 2, 318, 'Sash of the Drowned Oath'),
+          offer(1, 1, 318, 'Signet of Quiet Tides')
+        ]
+      },
+      false
+    ),
+    game_bonus_rolls: part(
+      {
+        season: 'MID2',
+        rolls: [
+          roll('Entombed Sentinels', 15, '2026-10-21T01:00:00Z'),
+          roll('Sszorak', 16, '2026-11-11T02:00:00Z', 'Fang of the Deep Coil')
+        ]
+      },
+      false,
+      '2026-11-11T02:00:00Z'
+    )
+  },
+  2: {
+    game_crests: part(crestsOnHand(120, 40, 200, 90, 80), true, '2026-11-11T03:00:00Z'),
+    game_sparks: part(0, true, '2026-11-11T03:00:00Z'),
+    game_upgrade_caps: part(caps(321), true, '2026-11-11T03:00:00Z'),
+    game_vault: part(
+      { items: [offer(3, 1, 334, 'Bulwark of the Coil'), offer(3, 2, 318, 'Sash of the Drowned Oath')] },
+      true,
+      '2026-11-11T03:00:00Z'
+    )
+  },
+  3: {
+    game_crests: part(crestsOnHand(0, 0, 12, 45, 0), true, '2026-11-08T03:00:00Z'),
+    game_sparks: part(1, true, '2026-11-08T03:00:00Z')
+  }
+};
+
 export const WEEKS = PLAYERS.flatMap((p) => [
   week(
     p,
@@ -174,7 +254,7 @@ export const WEEKS = PLAYERS.flatMap((p) => [
           crests_at: '2026-11-09T14:00:00Z',
           vault_at: '2026-11-09T14:00:00Z'
         }
-      : {}
+      : (FROM_ADDON[p.id] ?? {})
   ),
   week(p, LAST_WEEK, {
     mplus_runs: (RUNS[p.id] ?? [])
