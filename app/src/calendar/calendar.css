@@ -1887,7 +1887,10 @@ button.blg-wants:hover {
 .button.blg-pick-spec {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  /* One width for short and long spec names, so they line up. */
+  min-width: 132px;
+  padding: 6px 14px 6px var(--space-3);
   text-align: left;
 }
 
@@ -1910,12 +1913,13 @@ button.blg-wants:hover {
   font-size: 11px;
 }
 
-.blg-pick-reach {
+/* Over the dialog's own paragraph spacing. */
+.dialog .blg-pick-reach {
   margin: 0 0 var(--space-4);
   font-size: var(--text-sm);
 }
 
-.blg-pick-note {
+.dialog .blg-pick-note {
   margin: var(--space-4) 0 0;
   font-size: var(--text-sm);
 }

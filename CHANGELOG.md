@@ -18,6 +18,7 @@ answers to.
 
 - New app: a ⇄ beside a raider's name on a night's boss lineup changes their spec or character on every boss they're in for at once. Bosses they sit out stay as they are, and a raider who is out for every boss is put in for all of them (#2305).
 - New app: a long tag beside a name on the boss lineup, such as "Leaving early", shortens before the name does (#2305).
+- New app: the window for picking what a raider plays has room around its buttons and its no-alts line (#2305).
 
 ## [3.405.0] - 2026-12-25
 
