@@ -6,6 +6,7 @@
 
 import { ARMOR_BY_CLASS, ROLE_LABELS, ROLE_ORDER, equippedItemLevel, type Role } from '../roster/roster';
 import type { EnchantCheck, VaultRule } from '../settings/settings';
+import { exactVault, gameData, type GameData } from './gameData';
 
 export type GearItem = {
   player_id: number;
@@ -51,6 +52,11 @@ export type WeekRow = {
   item_level: number | null;
   best_item_level: number | null;
   gear_at: string | null;
+  // What the addon saved (#1440), read through gameData() only.
+  game_vault?: unknown;
+  game_crests?: unknown;
+  game_upgrade_caps?: unknown;
+  game_sparks?: unknown;
 };
 
 export type SeasonRefs = {
@@ -286,6 +292,9 @@ export const VAULT_ROWS: { id: VaultRowId; name: string; unit: string }[] = [
   { id: 'world', name: 'World', unit: 'delve' }
 ];
 
+// "1 boss", "2 bosses", "3 runs": the word for `n` of a row's unit.
+export const units = (n: number, unit: string) => (n === 1 ? unit : unit === 'boss' ? 'bosses' : `${unit}s`);
+
 export function vaultView(vault: Vault | undefined, row: VaultRowId): VaultView {
   const slots = vault?.[row] ?? null;
   if (!slots) return { slots: null, filled: 0, best: null };
@@ -340,6 +349,8 @@ export type AuditRaider = {
   week: WeekRow | null;
   thisWeek: WeekRow | null;
   lastWeek: WeekRow | null;
+  // What the addon sent (#1444).
+  game: GameData;
   belowRule: VaultRowId[];
   issues: number;
   // The newest time any part of the raider's data was written.
@@ -376,6 +387,9 @@ export type AuditInput = {
   which: WhichWeek;
   thisWeek: string;
   now: Date;
+  // The season and the character's newest bonus roll part in it.
+  season?: string | null;
+  rolls?: unknown;
 };
 
 const STALE_MS = DAY_MS;
@@ -386,7 +400,9 @@ export function auditRaider(i: AuditInput): AuditRaider {
   const offHand = gear.find((g) => g.equipment_slot === 'OFF_HAND');
   const check = gearCheck(gear, refs, i.rule, today, !!offHand?.wow_item_id && i.weaponIds.has(offHand.wow_item_id));
   const thisWeek = i.weeks.find((w) => w.week_of === i.thisWeek) ?? null;
-  const lastWeek = i.weeks.find((w) => w.week_of === weekBefore(i.thisWeek)) ?? null;
+  const game = gameData(i.weeks, thisWeek, i.rolls, i.season ?? null);
+  const lastRow = i.weeks.find((w) => w.week_of === weekBefore(i.thisWeek)) ?? null;
+  const lastWeek = lastRow && { ...lastRow, vault: exactVault(lastRow.vault, game.vault?.data) };
   const week = i.which === 'this' ? thisWeek : lastWeek;
   const newest = i.weeks[0] ?? null;
   const worn = equippedItemLevel(gear);
@@ -424,6 +440,7 @@ export function auditRaider(i: AuditInput): AuditRaider {
     week,
     thisWeek,
     lastWeek,
+    game,
     belowRule,
     issues: countIssues(check) + (check.noEpicGem ? 1 : 0) + belowRule.length,
     updatedAt,
@@ -537,6 +554,9 @@ export type AuditData = {
   // This season's tier pieces' wow item ids, by class.
   tierByClass: Map<string, Set<number>>;
   weaponIds: Set<number>;
+  season: string | null;
+  // Each character's newest bonus roll part this season, by name_realm_key.
+  rolls: Map<string, unknown>;
 };
 
 export function buildAudit(data: AuditData, which: WhichWeek, now: Date): AuditRaider[] {
@@ -555,7 +575,9 @@ export function buildAudit(data: AuditData, which: WhichWeek, now: Date): AuditR
       weaponIds: data.weaponIds,
       which,
       thisWeek,
-      now
+      now,
+      season: data.season,
+      rolls: data.rolls.get(player.name_realm_key ?? '')
     })
   );
 }

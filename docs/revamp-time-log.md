@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  28 h 39 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  29 h 19 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **363 h 13 m** |             |
+| **All revamp work**                |  **363 h 53 m** |             |
 
 ### By area
 
@@ -44,11 +44,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 12 h 8 m | ~22 h 50 m |
 | Bot: new commands | Phase 3 | 6 h 20 m | |
 | Raid nights and lineups | Phase 3 | 35 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
-| Wishlist and priority rules | Phase 3 | 4 h 41 m | ~13 h |
+| Wishlist and priority rules | Phase 3 | 4 h 51 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1391,6 +1391,10 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:03-12:23 PM | #2304: PR #2309, the fresh-agent review and its three small fixes | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 190,000 | Tokens estimated, the reviewer's 146,300 included; the reviewer's and pre-push checks' waits left out. CodeRabbit was rate limited. Merge not yet counted |
 | 12:23-12:30 PM | #2304: PR #2309 merged on Kat's OK, cleanup, the deploy checked, #1487 updated and addon #23 taken off it | Phase 3: After the new site goes live / Bot: new commands | 5 m | ~4 m build, ~1 m Kat | 13,000 | CI wait left out |
 | 12:30-12:50 PM | #1564: the Wishlist loot system: the export carries marks and notes with no ranks, the Priority page lists who wants what, the profile shows marks; migration, tests, docs, Help, stamp 3.408.0, changelog, these rows | Phase 3: After the new site goes live / Wishlist and priority rules (#1564) | 20 m | 20 m build | 330,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 12:50-1:00 PM | #1564: PR #2310, the fresh-agent review and its fixes (notes kept out of the shared lists), merged by Kat, cleanup, #1487 updated | Phase 3: After the new site goes live / Wishlist and priority rules (#1564) | 10 m | ~9 m build, ~1 m Kat | 200,000 | Time and tokens estimated, the reviewer's 161,250 included; waits left out |
+| 3:16-3:26 PM | Addon #79: Wishlist teams show BiS, Sidegrade or Not on wishlist in game; addon PR #128, the fresh-agent review and its four fixes; sync #48 added to #1487 | Phase 3: After the new site goes live / Addon and Sync | 10 m | 10 m build | 337,000 | The reviewer's 169,490 included; waits left out |
+| 4:39-4:42 PM | Sync #48 closed as not needed; addon PR #128 merged by Kat, 1.0.0-beta.22 released, cleanup, #1487 updated | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 53,000 | |
+| 4:42-4:57 PM | #1444: the audit shows crests, sparks, upgrade caps, the vault pick and bonus rolls from the addon; tests, stamp 3.409.0, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#1444) | 15 m | 15 m build | 200,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

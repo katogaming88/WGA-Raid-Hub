@@ -408,7 +408,7 @@ thead .col-tier {
   font-size: var(--text-lg);
   font-weight: 700;
 }
-.audit-run + .audit-run::before {
+.audit-joined + .audit-joined::before {
   content: ' · ';
   color: var(--text-dim);
 }
@@ -705,4 +705,37 @@ thead .col-tier {
 }
 .audit-page .audit-toolbar {
   margin-bottom: var(--space-2);
+}
+
+/* What the addon sent about the opened raider (#1444): name, value, how old. */
+.audit-addon {
+  margin: 0;
+}
+.audit-addon > div {
+  display: grid;
+  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-bottom: 1px solid var(--border);
+}
+.audit-addon dt {
+  font-weight: 600;
+}
+.audit-addon dd {
+  margin: 0;
+}
+.audit-addon ul {
+  margin: var(--space-1) 0 0;
+  padding: 0;
+  list-style: none;
+}
+@media (max-width: 640px) {
+  .audit-addon > div {
+    grid-template-columns: 1fr;
+    gap: 2px;
+  }
+}
+/* A slot known only by its item level, from the addon, has no track color. */
+.audit-bars .track-none {
+  background: var(--text-muted);
 }

@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.409.0] - 2026-12-26
+
+### Project
+
+- New app: the Audit page shows what only the game knows, from the addon: crests and sparks on hand, the item level each slot upgrades to at the cheaper cost, the Great Vault pick (or what was offered), and the season's bonus rolls. Each says how old it is and whether it was relayed, and a raider without the addon reads "No addon data", not zero (#1444).
+- New app: last week's Great Vault on the Audit page uses the item levels the game really offered when the addon sent them (#1444).
+- New app: the M+ runs on an opened raider sit on one line again, and the Great Vault tab says "bosses" (#1444).
+
 ## [3.408.0] - 2026-12-26
 
 ### Backend

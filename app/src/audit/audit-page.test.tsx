@@ -81,8 +81,21 @@ const week = (key: string, week_of: string, over: object = {}) => ({
   ...over
 });
 
+const part = (data: unknown, relayed = false) => ({ seen_at: NOW_ISO, relayed, uploaded_by: 1, data });
+// Katorri's addon data came by a guildmate; the others have none.
+const FROM_ADDON = {
+  game_crests: part([{ track: 'Myth', id: 3446, quantity: 6, totalEarned: 640 }], true),
+  game_sparks: part(0, true),
+  game_upgrade_caps: part({ Head: { character: 334, account: 334 } }, true),
+  game_vault: part(
+    { items: [{ type: 3, slot: 1, ilvl: 333, picked: true, link: '|cffa335ee|Hitem:1::|h[Hood of the Choir]|h|r' }] },
+    true
+  ),
+  game_bonus_rolls: part({ season: 'MID2', rolls: [{ boss: 'Sszorak', difficultyID: 16, time: 1794400000 }] }, true)
+};
+
 const WEEKS = [
-  week('katorri-stormrage', THIS),
+  week('katorri-stormrage', THIS, FROM_ADDON),
   week('katorri-stormrage', LAST, { mplus_runs: [], vault: {} }),
   week('torbjorn-stormrage', THIS, { best_item_level: 724, item_level: 724 })
 ];
@@ -264,5 +277,35 @@ describe('Audit page', () => {
     const kat = within(region).getByRole('row', { name: /Katorri/ });
     expect(within(kat).getByText('640 / 800')).toBeInTheDocument();
     expect(within(kat).getAllByText('no cap').length).toBeGreaterThan(0);
+  });
+
+  it('shows what the addon sent beside each tab’s own columns, and says when there is none', async () => {
+    const row = async (region: string, name: RegExp) =>
+      within(await screen.findByRole('region', { name: region })).findByRole('row', { name });
+    const crests = renderApp(`${PATH}/crests`, handlers());
+    const kat = await row('Crests earned', /Katorri/);
+    expect(kat).toHaveTextContent('6 on hand');
+    expect(kat).toHaveTextContent('just now · relayed');
+    // No addon data is words, never a zero.
+    const torb = await row('Crests earned', /Torbjorn/);
+    expect(torb).toHaveTextContent('No addon data');
+    expect(torb).not.toHaveTextContent('on hand');
+    crests.view.unmount();
+
+    const vaultTab = renderApp(`${PATH}/vault`, handlers());
+    expect(await row('Great Vault slots', /Katorri/)).toHaveTextContent('Hood of the Choir 333');
+    vaultTab.view.unmount();
+    renderApp(`${PATH}/upgrades`, handlers());
+    expect(await row('Upgrade steps by slot', /Katorri/)).toHaveTextContent('Cheaper up to 334');
+  });
+
+  it('the opened raider lists the addon data, and last week’s vault is what the game offered', async () => {
+    renderApp(PATH, handlers());
+    await userEvent.click(await screen.findByRole('button', { name: 'Open Katorri' }));
+    const opened = await screen.findByRole('region', { name: 'Katorri' });
+    expect(within(opened).getByText('Hood of the Choir')).toBeInTheDocument();
+    expect(within(opened).getByText(/Sszorak · Mythic/)).toBeInTheDocument();
+    await userEvent.click(screen.getAllByRole('button', { name: 'Last week' })[0]!);
+    expect(await screen.findByLabelText('Raid: 1 of 3 slots, best 333')).toBeInTheDocument();
   });
 });
