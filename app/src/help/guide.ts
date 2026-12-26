@@ -258,7 +258,7 @@ export const GUIDES: Guide[] = [
     id: 'wishlist',
     topic: 'loot',
     title: 'Set your wishlist',
-    quick: 'Mark one item BiS for each gear slot. Only BiS picks get a loot priority number.',
+    quick: 'Mark one item BiS for each gear slot. On a Loot priority team, only BiS picks get a priority number.',
     place: { label: 'My profile, Wishlist', to: (b) => `${b.team}/me/wishlist` },
     picture: 'The Wishlist tab: a gear slot chosen on the left, and BiS and Pass marks beside its items.',
     marked: [1, 2, 3],
@@ -266,7 +266,7 @@ export const GUIDES: Guide[] = [
     steps: [
       'Open My profile, then the Wishlist tab. If it says editing is closed, ask your team leader to turn on Wishlist editing in Settings, Season.',
       'Pick a gear slot, then mark one item BiS for it. Mark Pass on anything you would not take.',
-      'Click a mark again to clear it. Only your BiS picks get a priority number.'
+      'Click a mark again to clear it. On a team using Loot priority, only your BiS picks get a priority number. On a Wishlist team nobody gets a number: officers decide from your BiS and Sidegrade marks and your notes.'
     ]
   },
   {
@@ -294,7 +294,7 @@ export const GUIDES: Guide[] = [
     menu: 'my-profile',
     steps: [
       'Open My profile.',
-      'The Overview tab shows your loot priority, one row per item you want.',
+      'The Overview tab shows your loot priority, one row per item you want. On a Wishlist team it shows your BiS and Sidegrade marks instead, with no place in line.',
       'Below it are your attendance and any flagged nights, the raid nights that counted less than in full.'
     ]
   },
@@ -419,7 +419,7 @@ export const GUIDES: Guide[] = [
       'Build every item’s order in one go, check each one, and save it. Raiders and the in-game loot window follow the saved order.',
     place: { label: 'Loot priority', to: (b) => `${b.team}/officer/priority` },
     steps: [
-      'In the Officer menu, open Loot, then Priority.',
+      'In the Officer menu, open Loot, then Priority. On a Wishlist team this page lists who wants each item, with their marks and notes, and there is no order to set: only the last step applies.',
       'Pick Heroic or Mythic at the top. Each has its own orders.',
       'Open the Unmanaged tab. It lists the items with no order yet. Choose Build every Heroic order (or Mythic). It builds a suggested order for each one: rare items first, then weapons, trinkets and tier, with the first spots spread between raiders. Nothing is saved yet.',
       'Choose Review on an item. Drag raiders to change the order, or lock one to a spot so a new suggestion keeps them there. Suggest order runs the suggestion again for that item.',

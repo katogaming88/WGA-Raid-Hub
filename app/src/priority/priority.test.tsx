@@ -835,6 +835,45 @@ describe('Loot priority page', () => {
     ]);
   });
 
+  it('on a Wishlist team, lists who marked each item with their notes and no ranks (#1564)', async () => {
+    const user = userEvent.setup();
+    renderApp(
+      `${PAGE}?tab=scoring`,
+      handlers({
+        ...TABLES,
+        team_settings: { ...TABLES.team_settings, lootSystem: 'wishlist' },
+        item_preferences: [
+          { id: 1, player_id: 12, item_id: 1, status: 'bis', note: null },
+          { id: 2, player_id: 10, item_id: 1, status: 'ok', note: 'Only for Destro' },
+          { id: 3, player_id: 11, item_id: 1, status: 'bis', note: null },
+          { id: 4, player_id: 99, item_id: 1, status: 'bis', note: null },
+          { id: 5, player_id: 11, item_id: 3, status: 'pass', note: 'No' }
+        ]
+      })
+    );
+    // An old link to Scoring opens the list: only three tabs are left.
+    expect(await screen.findByRole('heading', { name: 'Pick an item to see who wants it' })).toBeInTheDocument();
+    const tabs = within(screen.getByRole('navigation', { name: 'Priority views' })).getAllByRole('link');
+    expect(tabs.map((t) => t.textContent!.trim())).toEqual(['Who wants what', 'Contested', 'Notes 2']);
+
+    await user.click(screen.getByRole('tab', { name: 'Back' }));
+    await user.click(screen.getByRole('button', { name: /Silken Voodoo Drape, 2 BiS, 1 Sidegrade/ }));
+    const list = await screen.findByRole('list', { name: 'Who wants Silken Voodoo Drape' });
+    // BiS A to Z, then Sidegrade, whatever the saved order says.
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent)
+    ).toEqual([
+      expect.stringMatching(/^AmazonRangedBiS$/),
+      expect.stringMatching(/^BbldrizzyHealBiS$/),
+      expect.stringMatching(/^KatorríRangedSidegradeHas HeroicOnly for Destro$/)
+    ]);
+    expect(screen.queryByRole('button', { name: /Suggest order|Save priority/ })).toBeNull();
+    expect(document.querySelector('.priority-page')).not.toHaveTextContent(/#\d|ranked on|Not ranked/);
+    expect(screen.getByRole('button', { name: 'Generate Heroic string' })).toBeInTheDocument();
+  });
+
   it('lists the items and opens one to show its order and flags', async () => {
     const { router } = renderApp(PAGE, handlers(TABLES));
     expect(await screen.findByRole('heading', { name: 'Pick an item to see its priority order' })).toBeInTheDocument();

@@ -3,6 +3,7 @@ import { DataState } from '../components/DataState';
 import { ItemLink } from '../components/ItemLink';
 import { bothQueries } from '../data/query';
 import { latestSelfReceivedUpdate, lootPriority, sourceTag, type PriorityRow, type Standing } from './lootPriority';
+import { useLootSettings } from '../settings/useSettings';
 import { MarkReceivedButton } from './ProfileForms';
 import { wishlistSummary } from './wishlist';
 import { timeAgoLabel, type LootRow, type SeasonWindow } from './profile';
@@ -41,20 +42,26 @@ export function LootPriorityCard({
 }) {
   const settings = useRequestSettings(teamId);
   const canReport = own && settings.isSuccess && settings.data.reports;
+  const system = useLootSettings(teamId);
+  // Marks and no place in line (#1564).
+  const wishlistTeam = system.isSuccess && system.data === 'wishlist';
   const wishlist = useWishlist(player.id);
   const catalog = useCatalog();
   const zones = useRaidZones();
   const selfReceived = useSelfReceived(player.id);
   const seasonCode = season.isSuccess ? season.data.code : null;
   const className = player.classes_specs?.class ?? null;
-  const pickedIds = wishlist.isSuccess ? wishlist.data.filter((w) => w.status === 'bis').map((w) => w.item_id) : [];
+  const ranked = system.isSuccess && !wishlistTeam;
+  const pickedIds =
+    ranked && wishlist.isSuccess ? wishlist.data.filter((w) => w.status === 'bis').map((w) => w.item_id) : [];
   const ranksEnabled = seasonCode !== null && pickedIds.length > 0;
   const ranks = orEmpty(useItemRanks(teamId, seasonCode, pickedIds), ranksEnabled);
   const tiers = orEmpty(useTierTokens(seasonCode, className), seasonCode !== null && className !== null);
 
   const reads = bothQueries(
     bothQueries(bothQueries(season, wishlist), bothQueries(catalog, zones)),
-    bothQueries(bothQueries(ranks, tiers), bothQueries(loot, selfReceived))
+    // The loot system first: until it is known, the card can't say whether ranks apply.
+    bothQueries(system, bothQueries(bothQueries(ranks, tiers), bothQueries(loot, selfReceived)))
   );
 
   const updated = selfReceived.isSuccess ? timeAgoLabel(latestSelfReceivedUpdate(selfReceived.data)) : '';
@@ -63,16 +70,21 @@ export function LootPriorityCard({
     <section className="card profile-card" aria-labelledby="priority-title">
       <div className="priority-heading">
         <h2 id="priority-title" className="card-title">
-          BiS List & Loot priority
+          {wishlistTeam ? 'BiS and Sidegrade picks' : 'BiS List & Loot priority'}
         </h2>
-        <p className="text-muted card-note">Where this raider stands for each BiS pick this season.</p>
+        <p className="text-muted card-note">
+          {wishlistTeam
+            ? 'What this raider marked this season. Officers decide loot from the marks; nobody is ranked.'
+            : 'Where this raider stands for each BiS pick this season.'}
+        </p>
         {updated && <p className="priority-updated">Updated {updated}</p>}
       </div>
       <DataState query={reads} label="BiS list and personal loot priority">
-        {([[[s, w], [c, z]], [[r, t], [l, sr]]]) => (
-          <PriorityTable
+        {([[[s, w], [c, z]], [, [[r, t], [l, sr]]]]) => (
+          <PriorityTables
             player={player}
             canReport={canReport}
+            wishlistTeam={wishlistTeam}
             rows={lootPriority({
               playerId: player.id,
               wishlist: w,
@@ -83,7 +95,8 @@ export function LootPriorityCard({
               tierTokens: t,
               // An Off spec award is not received (#1561).
               loot: l.filter((row) => row.counted !== false),
-              selfReceived: sr
+              selfReceived: sr,
+              wishlistTeam
             })}
           />
         )}
@@ -108,22 +121,33 @@ function StandingCell({ standing }: { standing: Standing | undefined }) {
   );
 }
 
-function PriorityTable({
-  rows,
-  player,
-  canReport
-}: {
-  rows: PriorityRow[];
-  player: ProfilePlayer;
-  canReport: boolean;
-}) {
+type TableProps = { rows: PriorityRow[]; player: ProfilePlayer; canReport: boolean; wishlistTeam: boolean };
+
+// A raider can mark dozens of items Sidegrade, so a Wishlist team's card
+// (#1564) keeps those folded under the BiS picks.
+function PriorityTables(props: TableProps) {
+  const sidegrade = props.rows.filter((r) => r.mark === 'ok');
+  return (
+    <>
+      <PriorityTable {...props} rows={props.rows.filter((r) => r.mark === 'bis')} caption="BiS picks" />
+      {sidegrade.length > 0 && (
+        <details className="priority-sidegrades">
+          <summary>Sidegrade ({sidegrade.length})</summary>
+          <PriorityTable {...props} rows={sidegrade} caption="Sidegrade picks" />
+        </details>
+      )}
+    </>
+  );
+}
+
+function PriorityTable({ rows, player, canReport, wishlistTeam, caption }: TableProps & { caption: string }) {
   if (!rows.length) {
     return <p className="text-muted card-note">No BiS picks on the wishlist for this season yet.</p>;
   }
   return (
     <div className="profile-table-wrap">
       <table className="profile-table priority-table">
-        <caption className="visually-hidden">Loot priority for each BiS pick</caption>
+        <caption className="visually-hidden">{wishlistTeam ? caption : 'Loot priority for each BiS pick'}</caption>
         <thead>
           <tr>
             <th scope="col" className="priority-slot">
@@ -132,12 +156,16 @@ function PriorityTable({
             <th scope="col" className="priority-name">
               Item
             </th>
-            <th scope="col" className="priority-heroic">
-              Heroic
-            </th>
-            <th scope="col" className="priority-mythic">
-              Mythic
-            </th>
+            {!wishlistTeam && (
+              <>
+                <th scope="col" className="priority-heroic">
+                  Heroic
+                </th>
+                <th scope="col" className="priority-mythic">
+                  Mythic
+                </th>
+              </>
+            )}
             <th scope="col">Status</th>
             {/* Its own column so the buttons line up, whatever the status
                 reads (#1195). Left out entirely when there is nothing to
@@ -161,12 +189,16 @@ function PriorityTable({
                   )}
                 </span>
               </th>
-              <td className="priority-heroic">
-                <StandingCell standing={row.ranks.find((r) => r.track === 'Heroic')} />
-              </td>
-              <td className="priority-mythic">
-                <StandingCell standing={row.ranks.find((r) => r.track === 'Mythic')} />
-              </td>
+              {!wishlistTeam && (
+                <>
+                  <td className="priority-heroic">
+                    <StandingCell standing={row.ranks.find((r) => r.track === 'Heroic')} />
+                  </td>
+                  <td className="priority-mythic">
+                    <StandingCell standing={row.ranks.find((r) => r.track === 'Mythic')} />
+                  </td>
+                </>
+              )}
               <td className="priority-status">
                 {row.received ? (
                   <span className="received">

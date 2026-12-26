@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.408.0] - 2026-12-26
+
+### Backend
+
+- For a team on the Wishlist loot system, the RCLootCouncil export carries each raider's BiS or Sidegrade mark and note for each item, and who already has it, with no ranks. Other teams' exports are unchanged (#1564).
+
+### Project
+
+- New app: on a team using the Wishlist loot system, the Priority page lists who wants each item, BiS then Sidegrade, with their notes and what they already have. Nobody is ranked, and there is no order to set. Switching back to Loot priority brings the saved orders back (#1564).
+- New app: a raider's profile on that team shows their BiS and Sidegrade marks without a place in line (#1564).
+
 ## [3.407.0] - 2026-12-26
 
 ### Backend

@@ -10,6 +10,24 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-26 -- The Wishlist system's export carries marks, never ranks (#1564)
+
+Shipped: 20261226123255_wishlist_export.sql
+
+On a team whose loot system is Wishlist, officers decide from the raiders' marks. `build_rclc_export()` reads `team_settings.config.lootSystem` and, for `wishlist`, returns another `priority` map. Every other team's export is unchanged.
+
+- **A top-level `"system": "wishlist"`** tells the addon how to read the lists. No other team carries the key, so a missing one means ranks.
+- **Each raid item someone marked has three keys per track** (`H` shown, `M` the same): `H` is always `[]`, `H_status` maps each raider to `bis` or `ok`, and `H_received` names who marked it and already has it on that track or better.
+- **Notes sit in a top-level `notes` map**, item then raider, not inside `priority`. Only the author and officers may read a note, and the addon shares its whole `priority` table with the raid (found in review of PR #2310). An addon that doesn't know the key ignores it.
+- **The empty `H` is on purpose.** The addon replaces an item's list when one is there, so an import clears that item's ranks from before the team switched, even in an addon that does not know the new keys. An item nobody marked is not in the export; clearing its old ranks is the addon's part (addon #79).
+- **Who already has the item keeps their mark.** Left out, as on the ranked list, they would read as "Not on wishlist" in game. Whether they have it is a fact beside the mark, for the officers to weigh.
+- **No `H_sidegrade`**: it names Sidegrade raiders who are not ranked, and here nobody is.
+- **One rule for "already has it"**: it moved out of the Sidegrade list into a `marks` CTE that both now read.
+- **On a Wishlist team only a main-spec award counts as having the item** (`loot_award_counts_as()`), as on the Priority page. The ranked export keeps its older rule, where every award counts when the team has no button list.
+- **`priority_order` is neither read nor changed**, so switching back to Loot priority brings the saved orders back as they were.
+
+---
+
 ## 2026-12-26 -- An M+ group's Discord post is a card that keeps itself up to date (#2304)
 
 Shipped: 20261226114753_mplus_group_cards.sql

@@ -437,6 +437,13 @@
   color: var(--text-muted);
 }
 
+.priority-sidegrades summary {
+  padding: var(--space-3) 0;
+  color: var(--text-muted);
+  font-weight: 600;
+  cursor: pointer;
+}
+
 .profile-lists {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
