@@ -12,17 +12,17 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 
 | Phase                              |   Time so far |        Goal |
 | ---------------------------------- | ------------: | ----------: |
-| Planning and design                |     17 h 55 m |             |
+| Planning and design                |     18 h 20 m |             |
 | Revamp 1: decisions and foundation |      6 h 55 m |             |
 | Revamp 2: public pages             |     38 h 15 m |             |
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  26 h 54 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  27 h 34 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **361 h 3 m** |             |
+| **All revamp work**                |  **362 h 8 m** |             |
 
 ### By area
 
@@ -45,7 +45,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 11 h 38 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 5 h 30 m | |
+| Bot: new commands | Phase 3 | 5 h 55 m | |
+| Raid nights and lineups | Phase 3 | 15 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 21 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1375,6 +1376,14 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:37-2:50 PM | #2294: `/officer` commands use the only team in the server the officer may use them on; tests, stamp 3.404.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | 10 m build | 60,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 2:50-2:54 PM | #2294: PR #2301 merged by Kat, the deploy checked, #1487 updated; `/officer invite` and `/mplus start` tried on Sandbox | Phase 3: After the new site goes live / Bot: new commands | 5 m | ~2 m build, ~3 m Kat | 40,000 | Times and tokens estimated |
 | 2:54-3:05 PM | #2302: `/mplus start` asks for the day and the time in two boxes (Kat's idea), and reads a time from its list after it is edited; the issue, tests, stamp 3.405.0, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands | 10 m | ~8 m build, ~2 m Kat | 120,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 4:02-4:22 PM, 4:42-4:45 PM | #2302: CodeRabbit's points on PR #2303, merged by Kat, the deploy checked, #1487 updated; #2304 filed (the M+ group post as a card) | Phase 3: After the new site goes live / Bot: new commands | 25 m | ~20 m build, ~5 m Kat | 59,600 | Waits left out |
+
+### 2026-12-26
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:03-10:27 AM | Issues waiting on Kat gone through: #1276, #1737 (mocked up), #1684, #1883 and #2252 decided and written up, #2005's old label cleared, #1487 updated | Planning and design | 25 m | ~10 m build, ~15 m Kat | 205,000 | |
+| 10:27-10:42 AM | #2305: a ⇄ on a raider's row changes their spec or character on every boss they're in for (Kat, from an officer walkthrough); the issue, #2306 filed, tests, Help, stamp 3.406.0, changelog, these rows | Phase 3: After the new site goes live / Raid nights and lineups | 15 m | 15 m build | 120,000 | Tokens estimated to the end of the build; the browser tests' wait left out. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

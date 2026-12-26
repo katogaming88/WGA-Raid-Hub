@@ -204,6 +204,24 @@ function TipBody({ tip, setups }: { tip: Tip; setups: BossSetups | undefined }) 
 // A Needs a look line.
 export type Look = { key: string; head: string; text: string; full: string | null; total: BossTotal | undefined };
 
+// The ⇄ on a cell and on a raider's row.
+const SwapIcon = () => (
+  <svg
+    width="13"
+    height="13"
+    viewBox="0 0 16 16"
+    fill="none"
+    stroke="currentColor"
+    strokeWidth="1.6"
+    strokeLinecap="round"
+    strokeLinejoin="round"
+    aria-hidden="true"
+  >
+    <path d="M2 5h11M10 2l3 3-3 3" />
+    <path d="M14 11H3M6 8l-3 3 3 3" />
+  </svg>
+);
+
 export function RaidGrid({
   kind = 'night',
   onEditCap = null,
@@ -250,8 +268,9 @@ export function RaidGrid({
   picks: Picks;
   usualPicks: Picks;
   look: PlayLookup;
-  // Null where picks aren't changed (Boss groups).
-  onPicking: ((boss: LineupBoss, player: PlayerRow) => void) | null;
+  // A null boss is the raider's whole row (#2305). The prop is null where picks
+  // aren't changed (Boss groups).
+  onPicking: ((boss: LineupBoss | null, player: PlayerRow) => void) | null;
   targets: RoleTargets;
   cellStyle: CellStyle;
   canEdit: boolean;
@@ -693,6 +712,17 @@ export function RaidGrid({
                               </button>
                             </span>
                           )}
+                          {canEdit && onPicking && liveCount > 0 && (
+                            <button
+                              type="button"
+                              className="blg-row-swap"
+                              aria-label={`Change what ${name} plays on every boss`}
+                              disabled={busy}
+                              onClick={() => onPicking(null, r.row.player)}
+                            >
+                              <SwapIcon />
+                            </button>
+                          )}
                           <span
                             className="blg-raider-count num"
                             data-tone={off ? 'bad' : r.count === liveCount ? 'good' : undefined}
@@ -788,20 +818,7 @@ export function RaidGrid({
                                     disabled={busy}
                                     onClick={() => onPicking(c.boss, r.row.player)}
                                   >
-                                    <svg
-                                      width="13"
-                                      height="13"
-                                      viewBox="0 0 16 16"
-                                      fill="none"
-                                      stroke="currentColor"
-                                      strokeWidth="1.6"
-                                      strokeLinecap="round"
-                                      strokeLinejoin="round"
-                                      aria-hidden="true"
-                                    >
-                                      <path d="M2 5h11M10 2l3 3-3 3" />
-                                      <path d="M14 11H3M6 8l-3 3 3 3" />
-                                    </svg>
+                                    <SwapIcon />
                                   </button>
                                 )}
                               </>

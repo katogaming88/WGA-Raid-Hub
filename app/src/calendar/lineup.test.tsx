@@ -18,6 +18,7 @@ import {
   pickRows,
   picksOf,
   playWords,
+  rowBosses,
   setPick,
   changes,
   comingNights,
@@ -1077,6 +1078,68 @@ describe('the boss lineup tab', () => {
         p_plan: 'mythic'
       })
     ]);
+  });
+
+  it('changes a raider on every boss they are in for, from their row (#2305)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp(LINEUP, handlers(who('officer'), PLANNED));
+    const g = await grid();
+    const row = { name: 'Change what Bo plays on every boss' };
+    await user.click(g.getByRole('button', row));
+    let dialog = within(await screen.findByRole('dialog', { name: 'What Bo plays on every boss' }));
+    expect(dialog.getByText('Changes all 2 bosses.')).toBeInTheDocument();
+    expect(dialog.getByRole('button', { name: 'Spec healer · usual' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(dialog.getByRole('button', { name: 'Shadow ranged' }));
+    expect(g.getByRole('button', { name: /^Bo, Nek'zali the Soulcoiler: in, as Shadow/ })).toBeInTheDocument();
+    expect(g.getByRole('button', { name: /^Bo, Sszorak: in, as Shadow/ })).toBeInTheDocument();
+
+    // Back to usual on one boss: the row shows no single choice.
+    await user.click(g.getByRole('button', { name: 'Change what Bo plays on Sszorak' }));
+    dialog = within(await screen.findByRole('dialog', { name: 'What Bo plays on Sszorak' }));
+    await user.click(dialog.getByRole('button', { name: 'Spec healer · usual' }));
+    await user.click(g.getByRole('button', row));
+    dialog = within(await screen.findByRole('dialog', { name: 'What Bo plays on every boss' }));
+    expect(dialog.queryByRole('button', { pressed: true })).not.toBeInTheDocument();
+    await user.keyboard('{Escape}');
+
+    // Out for one boss: that one is left alone.
+    await user.click(g.getByRole('button', { name: 'Bo, Sszorak: in' }));
+    await user.click(g.getByRole('button', row));
+    dialog = within(await screen.findByRole('dialog', { name: 'What Bo plays on every boss' }));
+    expect(dialog.getByText('Changes the 1 boss Bo is in for. The 1 they sit out stays as is.')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Spec healer · usual' }));
+    expect(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" })).toBeInTheDocument();
+    expect(g.getByRole('button', { name: /^Bo, Sszorak: out/ })).toBeInTheDocument();
+
+    // Out for all of them: a pick puts them in everywhere.
+    await user.click(g.getByRole('button', { name: "Bo, Nek'zali the Soulcoiler: in" }));
+    await user.click(g.getByRole('button', row));
+    dialog = within(await screen.findByRole('dialog', { name: 'What Bo plays on every boss' }));
+    expect(dialog.getByText('Bo is out for every boss. Picking puts them in for all 2.')).toBeInTheDocument();
+    await user.click(dialog.getByRole('button', { name: 'Shadow ranged' }));
+    await save(user);
+    expect(rpcs(client, 'set_raid_night_lineup')).toEqual(
+      (
+        [
+          [101, [1, 2, 3]],
+          [102, [1, 2]]
+        ] as const
+      ).map(([id, ins]) =>
+        expect.objectContaining({
+          p_encounter_id: id,
+          p_player_ids: ins,
+          p_picks: [{ player_id: 2, character_id: null, class_spec_id: 2 }]
+        })
+      )
+    );
+  });
+
+  it('leaves skipped bosses out of a whole-row change (#2305)', () => {
+    const bosses = lineupRaids(ENCOUNTERS, [nightBoss(101, 1), { ...nightBoss(102, 2), skipped: true }], {
+      fresh: false,
+      season: 'S1'
+    })[0]!.bosses;
+    expect(rowBosses(new Map(), bosses, 2).map((b) => b.id)).toEqual([101]);
   });
 
   it('shows a saved pick on the grid and counts its role (#1580)', async () => {

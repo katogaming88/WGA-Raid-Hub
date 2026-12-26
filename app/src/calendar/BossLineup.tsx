@@ -44,7 +44,9 @@ import {
   placesOf,
   playOf,
   type RaiderOrder,
+  rowBosses,
   sameOrder,
+  samePick,
   samePicks,
   sameSet,
   seasonOn,
@@ -57,6 +59,7 @@ import {
   type PickEdits,
   type PickedCharacter,
   type PlayLookup,
+  type Places,
   type EncounterRow,
   type LineupBoss,
   type PlaceRow,
@@ -198,8 +201,9 @@ function Lineup({
   const [pickEdits, setPickEdits] = useState<PickEdits>(new Map());
   // An officer's unsaved pull order (#1679): every boss on the night, in order.
   const [orderEdit, setOrderEdit] = useState<number[] | null>(null);
-  // The raider and boss whose character or spec is being picked (#1580).
-  const [picking, setPicking] = useState<{ boss: LineupBoss; player: PlayerRow } | null>(null);
+  // The raider and boss whose character or spec is being picked (#1580); no
+  // boss is their whole row (#2305).
+  const [picking, setPicking] = useState<{ boss: LineupBoss | null; player: PlayerRow } | null>(null);
   // The boss whose standing targets are open (#1682).
   const [needsFor, setNeedsFor] = useState<LineupBoss | null>(null);
   const specs = useClassSpecs();
@@ -509,9 +513,20 @@ function Lineup({
       { onError: (e) => announce('error', `The raider order didn’t save: ${e.message}`) }
     );
 
-  const onPickPlay = (boss: LineupBoss, player: PlayerRow, pick: Pick | null) => {
-    setPickEdits((e) => setPick(savedPicks, e, boss.id, player.id, pick));
-    if (!placesFor(places, boss.id).has(player.id)) setEdits((e) => toggle(saved, e, boss.id, player.id));
+  // The bosses the open picker changes.
+  const pickingBosses = !picking
+    ? []
+    : picking.boss
+      ? [picking.boss]
+      : rowBosses(places, raid.bosses, picking.player.id);
+
+  const onPickPlay = (bosses: LineupBoss[], player: PlayerRow, pick: Pick | null) => {
+    setPickEdits((e) => bosses.reduce<PickEdits>((next, b) => setPick(savedPicks, next, b.id, player.id, pick), e));
+    const outs = bosses.filter((b) => !placesFor(places, b.id).has(player.id));
+    if (outs.length)
+      setEdits((e) =>
+        outs.reduce<ReadonlyMap<number, ReadonlySet<number>>>((next, b) => toggle(saved, next, b.id, player.id), e)
+      );
     setMessage('');
     setStale([]);
     setPicking(null);
@@ -614,12 +629,13 @@ function Lineup({
 
       {picking && (
         <PlayPicker
-          boss={picking.boss}
+          where={picking.boss?.short ?? 'every boss'}
+          note={picking.boss ? null : rowNote(places, raid.bosses, picking.player)}
           player={picking.player}
-          current={picksFor(picks, picking.boss.id).get(picking.player.id)}
+          currents={pickingBosses.map((b) => picksFor(picks, b.id).get(picking.player.id))}
           look={look}
           alts={alts.data ?? null}
-          onPick={(pick) => onPickPlay(picking.boss, picking.player, pick)}
+          onPick={(pick) => onPickPlay(pickingBosses, picking.player, pick)}
           onClose={() => setPicking(null)}
         />
       )}
@@ -792,18 +808,31 @@ function BossNeeds({ boss, targets, onClose }: { boss: LineupBoss; targets: Role
   );
 }
 
+// What a pick on a raider's whole row reaches (#2305).
+function rowNote(places: Places, bosses: LineupBoss[], player: PlayerRow): string {
+  const name = displayName(player);
+  const live = bosses.filter((b) => !b.skipped);
+  const ins = live.filter((b) => placesFor(places, b.id).has(player.id)).length;
+  if (ins === 0) return `${name} is out for every boss. Picking puts them in for all ${live.length}.`;
+  if (ins === live.length) return `Changes all ${live.length} bosses.`;
+  return `Changes the ${plural(ins, 'boss', 'bosses')} ${name} is in for. The ${live.length - ins} they sit out ${live.length - ins === 1 ? 'stays' : 'stay'} as is.`;
+}
+
 function PlayPicker({
-  boss,
+  where,
+  note,
   player,
-  current,
+  currents,
   look,
   alts,
   onPick,
   onClose
 }: {
-  boss: LineupBoss;
+  where: string;
+  note: string | null;
   player: PlayerRow;
-  current: Pick | undefined;
+  // Their pick on each boss this changes.
+  currents: (Pick | undefined)[];
   look: PlayLookup;
   alts: {
     personByMember: Map<number, number>;
@@ -828,7 +857,10 @@ function PlayPicker({
     .sort((a, b) => a.name.localeCompare(b.name));
   const specsOf = (cls: string) =>
     [...look.specs.values()].filter((cs) => cs.class === cls).sort((a, b) => a.spec.localeCompare(b.spec));
+  const current = currents[0];
   const now = playOf(player, current, look);
+  // Different things on different bosses: nothing is marked as chosen.
+  const mixed = currents.some((p) => !samePick(p, current));
   const characters = [
     {
       id: null as number | null,
@@ -847,7 +879,8 @@ function PlayPicker({
   ];
 
   return (
-    <Dialog title={`What ${name} plays on ${boss.short}`} onClose={onClose}>
+    <Dialog title={`What ${name} plays on ${where}`} onClose={onClose}>
+      {note && <p className="text-muted blg-pick-reach">{note}</p>}
       {characters.map((ch) => (
         <section key={ch.id ?? 'main'} className="blg-pick" aria-label={ch.name}>
           <h3>
@@ -859,6 +892,7 @@ function PlayPicker({
           <div className="blg-pick-specs">
             {specsOf(ch.cls).map((cs) => {
               const chosen =
+                !mixed &&
                 (ch.id === null ? now.character === null : current?.characterId === ch.id) &&
                 now.class === ch.cls &&
                 now.spec === cs.spec;
