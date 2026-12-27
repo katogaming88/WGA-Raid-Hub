@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-26 -- The Sync export sends sim gains for items marked Sidegrade (#2289)
+
+Shipped: 20261226220732_sync_export_sidegrade_sims.sql
+
+On the Priority system `build_rclc_sim_gains()` sent a gain only for a raider ranked on the item. An item marked Sidegrade is never ranked, so the loot council could not compare it with a BiS pick in game.
+
+- **A Sidegrade mark now counts like a rank** for which gains are sent: the raider's `ok` row in `item_preferences`, for that item and season. The rules for difficulty, out of date, setups and other specs' sims (#2288) apply to it as they do to a ranked item. An item marked Pass, or marked BiS but not ranked, still sends none. An item marked BiS in one slot and Sidegrade in another is BiS, as in `build_rclc_export()`.
+- **In the same keys, not a new one.** The export already names who marked an item Sidegrade (`<track>_sidegrade`, #1553), so `formatVersion` stays 1.
+- **Someone who already has the item still sends a gain**, as for ranked items. The lists are what leave them out.
+- Marks are on the item itself, not per difficulty, so the gain goes out on each track the raider has a sim for.
+- Checked on a copy of production with all six teams on the Priority system: 26 gains before, all unchanged, and 28 added, every one for an item its raider marked Sidegrade.
+
+---
+
 ## 2026-12-26 -- The Sync export sends every spec's sim gains (#2288)
 
 Shipped: 20261226182619_sync_export_other_specs.sql
