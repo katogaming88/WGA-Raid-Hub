@@ -18,6 +18,7 @@ On the Priority system `build_rclc_export()` listed every item a raider marked S
 
 - **The `side` step now has the `from_raid` filter** that the Wishlist system's lists and the notes already had: `source = 'raid'` and not a placeholder. Tier tokens are raid items, so they stay.
 - **The marks themselves are untouched.** They still show on the raider's wishlist on the site.
+- **A pasted import doesn't remove entries the addon already saved.** On the Priority system a paste only updates the items it carries. An import from the Sync app replaces the whole list, so it does.
 - Checked on a copy of production: 74 dungeon and crafted entries leave the Heroic export and 75 the Mythic, across all teams and seasons. Every raid item's entry is unchanged.
 
 ---

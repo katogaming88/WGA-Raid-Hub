@@ -16,7 +16,7 @@ answers to.
 
 ### Backend
 
-- On the Priority system, the Sync export's Sidegrade list holds raid items only. Dungeon and crafted items a raider marked Sidegrade no longer show in the addon; the marks stay on their wishlist on the site (#2314).
+- On the Priority system, the Sync export's Sidegrade list holds raid items only. Dungeon and crafted items a raider marked Sidegrade are left out, so they leave the addon the next time the Sync app updates it. A pasted import doesn't remove ones already saved there. The marks stay on their wishlist on the site (#2314).
 
 ### Project
 
