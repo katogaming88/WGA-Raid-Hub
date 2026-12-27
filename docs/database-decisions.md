@@ -10,6 +10,19 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-27 -- The Sync export's Sidegrade list holds raid items only (#2314)
+
+Shipped: 20261227104642_sync_export_sidegrade_raid_only.sql
+
+On the Priority system `build_rclc_export()` listed every item a raider marked Sidegrade, dungeon drops and crafted pieces too. The loot council can never hand those out, and the addon's "Wishes in this slot" popup showed them.
+
+- **The `side` step now has the `from_raid` filter** that the Wishlist system's lists and the notes already had: `source = 'raid'` and not a placeholder. Tier tokens are raid items, so they stay.
+- **The marks themselves are untouched.** They still show on the raider's wishlist on the site.
+- **A pasted import doesn't remove entries the addon already saved.** On the Priority system a paste only updates the items it carries. An import from the Sync app replaces the whole list, so it does.
+- Checked on a copy of production: 74 dungeon and crafted entries leave the Heroic export and 75 the Mythic, across all teams and seasons. Every raid item's entry is unchanged.
+
+---
+
 ## 2026-12-26 -- The Sync export sends sim gains for items marked Sidegrade (#2289)
 
 Shipped: 20261226220732_sync_export_sidegrade_sims.sql
