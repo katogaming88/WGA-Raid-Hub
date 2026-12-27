@@ -3,7 +3,7 @@
 -- On the Priority system build_rclc_sim_gains() sent a gain only for a raider
 -- ranked on the item. An item marked Sidegrade is never ranked, so the loot
 -- council could not compare it with a BiS pick in game. The one change is the
--- second "or exists" in the shown step; everything else is as 20261226182619
+-- second "or" in the shown step; everything else is as 20261226182619
 -- left it, and the keys are the same, so formatVersion stays 1.
 
 create or replace function public.build_rclc_sim_gains(p_team_id integer, p_season text, p_track text)
@@ -213,7 +213,8 @@ begin
      where t.season = p_season and tok.wow_item_id is not null
   ),
   -- On the Priority system, only raiders ranked on the item, or who marked it
-  -- Sidegrade (#2289), which is never ranked.
+  -- Sidegrade (#2289), which is never ranked. Marked BiS in one slot and
+  -- Sidegrade in another is BiS, as in build_rclc_export().
   shown as (
     select e.name_realm, e.wow_item_id, e.pct, e.stale, cs.spec, e.class_spec_id = r.class_spec_id as is_roster
       from entries e
@@ -226,6 +227,9 @@ begin
         or exists (select 1 from public.item_preferences ip
                     where ip.team_id = p_team_id and ip.season = p_season and ip.status = 'ok'
                       and ip.item_id = e.item_id and ip.player_id = e.player_id)
+           and not exists (select 1 from public.item_preferences ip
+                            where ip.team_id = p_team_id and ip.season = p_season and ip.status = 'bis'
+                              and ip.item_id = e.item_id and ip.player_id = e.player_id)
   )
   select jsonb_build_object('sims', jsonb_build_object(
     'gains', coalesce((select jsonb_object_agg(wow_item_id::text, names)
@@ -249,3 +253,6 @@ begin
   return v_result;
 end;
 $function$;
+
+comment on function public.build_rclc_sim_gains(integer, text, text) is
+  'Sim gains for one track of the Sync export (#1991): every raider with a sim on Council with sims, each raider ranked on the item or who marked it Sidegrade (#2289) on the Priority system, as the Priority page reads them: the roster spec''s, and every other spec''s apart, for information only (#2288). Needs view_loot on the team.';

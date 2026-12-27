@@ -273,11 +273,11 @@ describe('build_rclc_sim_gains', () => {
       const s = await seedSims(q, null);
       const { kat, old, none } = s.players;
       await s.sim(none, 1, 1, [[ITEM.wow, 289, 2.0]], (await addSpec(q, 'Test Spec A')).id);
-      const mark = (playerId, item, status, season = s.season) =>
+      const mark = (playerId, item, status, season = s.season, slot = null) =>
         q(
-          `insert into public.item_preferences (team_id, player_id, item_id, season, status)
-           values ($1, $2, $3, $4, $5)`,
-          [s.team.teamId, playerId, item.id, season, status]
+          `insert into public.item_preferences (team_id, player_id, item_id, season, status, slot)
+           values ($1, $2, $3, $4, $5, $6)`,
+          [s.team.teamId, playerId, item.id, season, status, slot]
         );
       await q(
         `insert into public.priority_order (team_id, season, item_id, track, rank, player_id)
@@ -290,13 +290,16 @@ describe('build_rclc_sim_gains', () => {
 
       // None of these is a Sidegrade mark this season: nothing more is sent.
       await mark(kat, PIECE, 'bis');
+      // BiS in one ring slot and Sidegrade in the other is BiS.
+      await mark(none, ITEM, 'bis', s.season, 'Finger 1');
+      await mark(none, ITEM, 'ok', s.season, 'Finger 2');
       await mark(old, ITEM, 'pass');
       await q("insert into public.seasons (code, display_name) values ('ZZ-T1', 'Sim Test Season')");
       await mark(kat, TOKEN, 'ok', 'ZZ-T1');
       expect((await exportOf(asUser, s)).tracks.Myth.sims).toEqual(before);
 
       // A tier token, an out-of-date sim, and a sim for another spec only.
-      await q('delete from public.item_preferences where player_id = any($1)', [[kat, old]]);
+      await q('delete from public.item_preferences where player_id = any($1)', [[kat, old, none]]);
       await mark(kat, TOKEN, 'ok');
       await mark(old, ITEM, 'ok');
       await mark(none, ITEM, 'ok');
