@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.411.1] - 2026-12-27
+
+### Backend
+
+- On the Priority system, the Sync export's Sidegrade list holds raid items only. Dungeon and crafted items a raider marked Sidegrade no longer show in the addon; the marks stay on their wishlist on the site (#2314).
+
+### Project
+
+- Time log rows for addon #127, and for reviewing and merging #2289 (#2314).
+
 ## [3.411.0] - 2026-12-26
 
 ### Backend

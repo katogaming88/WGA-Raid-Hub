@@ -460,6 +460,35 @@ describe('build_rclc_export carries unranked Sidegrade raiders (#1553)', () => {
     });
   });
 
+  it('leaves out dungeon and crafted items marked Sidegrade, and keeps raid ones (#2314)', async () => {
+    const client = await pool.connect();
+    try {
+      await client.query('begin');
+      await seedSeason((text, params) => client.query(text, params), 'export-test');
+      await client.query(
+        `insert into public.items (id, wow_item_id, name, slot, is_placeholder, source, expansion) values
+           (902, 90003, 'Test Dungeon Cloak', 'Back', false, 'dungeon', null),
+           (903, 90004, 'Test Crafted Belt', 'Waist', false, 'crafted', 'Testexp')`
+      );
+      await client.query(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, season) values
+           (1, 2, 1, 'ok', 'export-test'), (1, 2, 902, 'ok', 'export-test'), (1, 2, 903, 'ok', 'export-test')`
+      );
+      await client.query("select set_config('request.jwt.claims', $1, true)", [
+        JSON.stringify({ sub: OFFICER_T1, role: 'authenticated' })
+      ]);
+      await client.query('set local role authenticated');
+      const res = await client.query('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
+
+      expect(res.rows[0].payload.priority).toEqual({
+        100001: { H: [], H_status: {}, H_sidegrade: ['Seedplayertwo-Illidan'] }
+      });
+    } finally {
+      await client.query('rollback');
+      client.release();
+    }
+  });
+
   it('leaves out a Sidegrade raider who already received the item', async () => {
     const client = await pool.connect();
     try {

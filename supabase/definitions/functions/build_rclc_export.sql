@@ -256,11 +256,12 @@ begin
   -- Raiders who marked the item Sidegrade and are not ranked on it (#1553),
   -- under <track>_sidegrade, so the loot council can still favor them over a
   -- Pass. A new key: an addon that does not know it ignores it. The same
-  -- received-item rule as the ranked list.
+  -- received-item rule as the ranked list. Raid items only (#2314).
   side as (
     select m.wow_item_id, jsonb_agg(distinct m.name_realm) as names
     from marks m
     where m.status = 'ok'
+      and m.from_raid
       and not m.has_it
       and not exists (
             select 1 from public.priority_order po
