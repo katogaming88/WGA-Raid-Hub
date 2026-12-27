@@ -208,7 +208,8 @@ begin
       join gains g on g.player_id = r.player_id and g.wow_item_id = piece.wow_item_id
      where t.season = p_season and tok.wow_item_id is not null
   ),
-  -- On the Priority system, only raiders ranked on the item.
+  -- On the Priority system, only raiders ranked on the item, or who marked it
+  -- Sidegrade (#2289), which is never ranked.
   shown as (
     select e.name_realm, e.wow_item_id, e.pct, e.stale, cs.spec, e.class_spec_id = r.class_spec_id as is_roster
       from entries e
@@ -218,6 +219,9 @@ begin
         or exists (select 1 from public.priority_order po
                     where po.team_id = p_team_id and po.season = p_season and po.track = p_track
                       and po.item_id = e.item_id and po.player_id = e.player_id)
+        or exists (select 1 from public.item_preferences ip
+                    where ip.team_id = p_team_id and ip.season = p_season and ip.status = 'ok'
+                      and ip.item_id = e.item_id and ip.player_id = e.player_id)
   )
   select jsonb_build_object('sims', jsonb_build_object(
     'gains', coalesce((select jsonb_object_agg(wow_item_id::text, names)

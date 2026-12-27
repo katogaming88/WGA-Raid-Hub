@@ -268,6 +268,47 @@ describe('build_rclc_sim_gains', () => {
     });
   });
 
+  it('on the Priority system, also gives a raider the gains of items they marked Sidegrade (#2289)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await seedSims(q, null);
+      const { kat, old, none } = s.players;
+      await s.sim(none, 1, 1, [[ITEM.wow, 289, 2.0]], (await addSpec(q, 'Test Spec A')).id);
+      const mark = (playerId, item, status, season = s.season) =>
+        q(
+          `insert into public.item_preferences (team_id, player_id, item_id, season, status)
+           values ($1, $2, $3, $4, $5)`,
+          [s.team.teamId, playerId, item.id, season, status]
+        );
+      await q(
+        `insert into public.priority_order (team_id, season, item_id, track, rank, player_id)
+         values ($1, $2, $3, 'Myth', 1, $4)`,
+        [s.team.teamId, s.season, ITEM.id, kat]
+      );
+      const ranked = [[kat, ITEM.id]];
+      const before = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(before).toEqual(await pageGains(q, s, ranked));
+
+      // None of these is a Sidegrade mark this season: nothing more is sent.
+      await mark(kat, PIECE, 'bis');
+      await mark(old, ITEM, 'pass');
+      await q("insert into public.seasons (code, display_name) values ('ZZ-T1', 'Sim Test Season')");
+      await mark(kat, TOKEN, 'ok', 'ZZ-T1');
+      expect((await exportOf(asUser, s)).tracks.Myth.sims).toEqual(before);
+
+      // A tier token, an out-of-date sim, and a sim for another spec only.
+      await q('delete from public.item_preferences where player_id = any($1)', [[kat, old]]);
+      await mark(kat, TOKEN, 'ok');
+      await mark(old, ITEM, 'ok');
+      await mark(none, ITEM, 'ok');
+      const after = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(after).toEqual(await pageGains(q, s, [...ranked, [kat, TOKEN.id], [old, ITEM.id], [none, ITEM.id]]));
+      expect(Object.values(after.gains[TOKEN.wow])).toEqual([2.8]);
+      expect(Object.keys(after.gains[ITEM.wow])).toHaveLength(2);
+      expect(after.outOfDate).toHaveLength(1);
+      expect(Object.keys(after.otherSpecs[ITEM.wow])).toHaveLength(1);
+    });
+  });
+
   it('drops out-of-date sims for a team that hides them', async () => {
     await withTxn(async ({ q, asUser }) => {
       const s = await seedSims(q, 'sims');

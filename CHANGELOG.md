@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.411.0] - 2026-12-26
+
+### Backend
+
+- On the Priority system, the Sync export also carries a raider's sim gain for items they marked Sidegrade, so the loot council can compare them with BiS picks in game. Gains for ranked items are unchanged, and Pass items still send none (#2289).
+
+### Project
+
+- Time log rows for addon #126 and addon #129, and for merging #2288 (#2289).
+
 ## [3.410.0] - 2026-12-26
 
 ### Backend
