@@ -1411,6 +1411,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 10:39-10:46 AM | Addon #127: Kat's look in game, PR #132 merged by Kat, 1.0.0-beta.25 released, cleanup; #2314 filed, #1487 updated | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 69,000 | |
 | 10:46-10:56 AM | #2314: the Sync export's Sidegrade list holds raid items only; migration, test, before and after compared on production's data, stamp 3.411.1, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2314) | 10 m | 10 m build | 60,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+
 ## Not counted (same sessions, not revamp)
 
 | Date       | Time (ET)         | Item                                                                                                                         | Elapsed |
