@@ -15,6 +15,16 @@ const ITEM = { id: 9190, wow: 919001 }; // a ring
 const PIECE = { id: 9191, wow: 919002 }; // the helm the token becomes for spec 1's class
 const TOKEN = { id: 9192, wow: 919003 }; // the token
 
+// Another spec, of spec 1's class unless given: the seed has only the one.
+const addSpec = async (q, spec, className = null) =>
+  (
+    await q(
+      `insert into public.classes_specs (class, spec)
+       values (coalesce($2, (select class from public.classes_specs where id = 1)), $1) returning id, spec`,
+      [spec, className]
+    )
+  ).rows[0];
+
 async function seedSims(q, lootSystem) {
   const team = await seedTeam(q);
   const season = (await q('select public.current_season() as s')).rows[0].s;
@@ -44,13 +54,13 @@ async function seedSims(q, lootSystem) {
   const old = await seedPlayer(q, { teamId: team.teamId, nameRealm: name('Oldsim') });
   const none = await seedPlayer(q, { teamId: team.teamId, nameRealm: name('Nosim') });
 
-  const sim = async (playerId, targets, daysAgo, results) => {
+  const sim = async (playerId, targets, daysAgo, results, specId = 1) => {
     const { rows } = await q(
       `insert into public.character_sims
          (team_id, player_id, difficulty, source, report_id, simmed_at, fight_style, target_count, fight_length, class_spec_id)
-       values ($1, $2, 'mythic', 'raidbots', 'r' || $3::text, now() - make_interval(days => $4), 'Patchwerk', $3::integer, 300, 1)
+       values ($1, $2, 'mythic', 'raidbots', 'r' || $3::text, now() - make_interval(days => $4), 'Patchwerk', $3::integer, 300, $5)
        returning id`,
-      [team.teamId, playerId, targets, daysAgo]
+      [team.teamId, playerId, targets, daysAgo, specId]
     );
     for (const [wow, level, pct] of results) {
       await q(
@@ -69,7 +79,7 @@ async function seedSims(q, lootSystem) {
   await sim(kat, 5, 1, [[ITEM.wow, 289, 2.0]]);
   // Only an out-of-date Single target sim: it still gives the gain, greyed.
   await sim(old, 1, 30, [[ITEM.wow, 289, 3.0]]);
-  return { team, season, config, players: { kat, old, none } };
+  return { team, season, config, sim, players: { kat, old, none } };
 }
 
 const exportOf = async (asUser, s) =>
@@ -123,16 +133,28 @@ async function pageGains(q, s, onlyRanked) {
   );
   const gains = {};
   const outOfDate = new Set();
+  const otherSpecs = {};
+  const otherStale = {};
   for (const p of players) {
     for (const item of [ITEM, PIECE, TOKEN]) {
       if (onlyRanked && !onlyRanked.some(([pid, iid]) => pid === p.id && iid === item.id)) continue;
       const g = gainOf(p.id, item.id, 'Myth');
+      for (const o of g.others) {
+        const names = (otherSpecs[item.wow] = otherSpecs[item.wow] || {});
+        names[p.name_realm] = { ...names[p.name_realm], [o.spec]: o.pct };
+        if (o.stale) otherStale[p.name_realm] = (otherStale[p.name_realm] || new Set()).add(o.spec);
+      }
       if (!g.sim || g.pct === null) continue;
       gains[item.wow] = { ...gains[item.wow], [p.name_realm]: g.pct };
       if (g.stale) outOfDate.add(p.name_realm);
     }
   }
-  return { gains, outOfDate: [...outOfDate].sort() };
+  return {
+    gains,
+    outOfDate: [...outOfDate].sort(),
+    otherSpecs,
+    otherSpecsOutOfDate: Object.fromEntries(Object.entries(otherStale).map(([n, specs]) => [n, [...specs].sort()]))
+  };
 }
 
 describe('build_rclc_sim_gains', () => {
@@ -152,7 +174,7 @@ describe('build_rclc_sim_gains', () => {
       expect(myth.outOfDate).toHaveLength(1);
       expect(Object.keys(myth.gains[ITEM.wow])).toHaveLength(2);
       // No Heroic sims.
-      expect(e.tracks.Hero.sims).toEqual({ gains: {}, outOfDate: [] });
+      expect(e.tracks.Hero.sims).toEqual({ gains: {}, outOfDate: [], otherSpecs: {}, otherSpecsOutOfDate: {} });
       expect(e.formatVersion).toBe(1);
     });
   });
@@ -186,13 +208,76 @@ describe('build_rclc_sim_gains', () => {
     });
   });
 
+  it('sends every other spec’s gains apart, by the page’s rules, and leaves the roster spec’s alone (#2288)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await seedSims(q, 'sims');
+      const before = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(before.otherSpecs).toEqual({});
+      const specs = [await addSpec(q, 'Test Spec A'), await addSpec(q, 'Test Spec B')];
+      const foreign = await addSpec(q, 'Test Spec C', 'Test Class');
+      const nameOf = async (id) =>
+        (await q('select name_realm from public.players where id = $1', [id])).rows[0].name_realm;
+      const [kat, none] = [await nameOf(s.players.kat), await nameOf(s.players.none)];
+      // Katorri's other spec: both setups, one out of date, so only the fresh one counts.
+      await s.sim(
+        s.players.kat,
+        1,
+        1,
+        [
+          [ITEM.wow, 289, 5.0],
+          [PIECE.wow, 289, 1.0]
+        ],
+        specs[0].id
+      );
+      await s.sim(s.players.kat, 5, 40, [[ITEM.wow, 289, 9.0]], specs[0].id);
+      // A third spec with only an old sim: out of date, though her others are fresh.
+      await s.sim(s.players.kat, 1, 40, [[ITEM.wow, 289, 3.0]], specs[1].id);
+      // A raider whose only sim is another spec's, out of date.
+      await s.sim(s.players.none, 1, 40, [[ITEM.wow, 289, 2.0]], specs[1].id);
+
+      const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(myth).toEqual(await pageGains(q, s, null));
+      expect([myth.gains, myth.outOfDate]).toEqual([before.gains, before.outOfDate]);
+      expect(myth.otherSpecs[ITEM.wow]).toEqual({
+        [kat]: { [specs[0].spec]: 3.5, [specs[1].spec]: 2.1 },
+        [none]: { [specs[1].spec]: 1.4 }
+      });
+      expect(myth.otherSpecs[TOKEN.wow][kat]).toEqual({ [specs[0].spec]: 0.7 });
+      expect(myth.otherSpecsOutOfDate).toEqual({ [kat]: [specs[1].spec], [none]: [specs[1].spec] });
+
+      // Another class's sim, left over from a character that changed, is not sent.
+      await s.sim(s.players.old, 1, 1, [[ITEM.wow, 289, 8.0]], foreign.id);
+      expect((await exportOf(asUser, s)).tracks.Myth.sims).toEqual(myth);
+    });
+  });
+
+  it('on the Priority system, sends another spec’s gain only for a raider ranked on the item (#2288)', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await seedSims(q, null);
+      const other = (await addSpec(q, 'Test Spec A')).id;
+      for (const id of [s.players.none, s.players.old]) await s.sim(id, 1, 1, [[ITEM.wow, 289, 2.0]], other);
+      await q(
+        `insert into public.priority_order (team_id, season, item_id, track, rank, player_id)
+         values ($1, $2, $3, 'Myth', 1, $4)`,
+        [s.team.teamId, s.season, ITEM.id, s.players.none]
+      );
+      const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
+      expect(myth).toEqual(await pageGains(q, s, [[s.players.none, ITEM.id]]));
+      expect(Object.keys(myth.otherSpecs[ITEM.wow])).toHaveLength(1);
+      expect(myth.gains).toEqual({});
+    });
+  });
+
   it('drops out-of-date sims for a team that hides them', async () => {
     await withTxn(async ({ q, asUser }) => {
       const s = await seedSims(q, 'sims');
       s.config = { ...s.config, simStaleThen: 'hide' };
       await q('update public.team_settings set config = $2 where team_id = $1', [s.team.teamId, s.config]);
+      const other = await addSpec(q, 'Test Spec A');
+      await s.sim(s.players.kat, 1, 40, [[ITEM.wow, 289, 3.0]], other.id);
       const myth = (await exportOf(asUser, s)).tracks.Myth.sims;
       expect(myth).toEqual(await pageGains(q, s, null));
+      expect([myth.otherSpecs, myth.otherSpecsOutOfDate]).toEqual([{}, {}]);
       expect(myth.outOfDate).toEqual([]);
       expect(Object.keys(myth.gains[ITEM.wow])).toHaveLength(1);
     });

@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-26 -- The Sync export sends every spec's sim gains (#2288)
+
+Shipped: 20261226182619_sync_export_other_specs.sql
+
+`build_rclc_sim_gains()` read only the roster spec's sims, so a raider whose only sim is for another spec showed nothing in game, while the Priority page shows it greyed beside their mark.
+
+- **Two new keys beside `gains` and `outOfDate`**, which are unchanged: `otherSpecs` (item, then raider, then spec name, to the gain) and `otherSpecsOutOfDate` (raider to a list of specs). An addon that does not know them ignores them, so `formatVersion` stays 1, and the Sync app copies the whole `sims` part already.
+- **Apart, not mixed into `gains`**, because another spec's gain is information only and must never be sorted on.
+- **The spec's name is the label.** It is unique within a class, and the addon knows the raider's class. A sim for another class is left out: `record_character_sim()` refuses one, so it could only be left over from a roster change. A raider with no roster spec sends nothing, as before.
+- **The same rules per spec**: setups, weights, out of date, upgrade level, and which items are sent. On the Priority system that is still only raiders ranked on the item. The test that holds this function to the Priority page's `trackGains()` now compares its `others` too.
+- **Size:** about 1 MB, built in 0.3 to 1.4 seconds locally, if all 21 of Phoenix's raiders simmed every spec on 250 items at two difficulties. Phoenix's real Mythic part is 1.6 kB.
+
+---
+
 ## 2026-12-26 -- The Wishlist system's export carries marks, never ranks (#1564)
 
 Shipped: 20261226123255_wishlist_export.sql

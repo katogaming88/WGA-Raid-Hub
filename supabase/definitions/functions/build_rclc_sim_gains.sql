@@ -118,11 +118,12 @@ begin
      where team_id = p_team_id and item_level is not null and equipment_slot not in ('SHIRT', 'TABARD')
      group by player_id
   ),
-  -- The roster spec's sims at the track's difficulty; setup_i 0 is QE Live
-  -- (every setup), null a Raidbots sim that matches no setup now.
+  -- Every spec's sims at the track's difficulty, each spec read on its own;
+  -- setup_i 0 is QE Live (every setup), null a Raidbots sim that matches no
+  -- setup now. A spec of another class is left out: the raider can't play it.
   sims as (
     select
-      s.id, s.player_id, s.simmed_at,
+      s.id, s.player_id, s.class_spec_id, s.simmed_at,
       (s.simmed_at < v_since
        or (v_gear_rise is not null and s.gear_item_level is not null and g.gear_now is not null
            and g.gear_now - s.gear_item_level >= v_gear_rise)) as stale,
@@ -135,7 +136,8 @@ begin
                  and st.minutes * 60 = s.fight_length)
       end as setup_i
     from public.character_sims s
-    join roster r on r.player_id = s.player_id and r.class_spec_id = s.class_spec_id
+    join roster r on r.player_id = s.player_id
+    join public.classes_specs sc on sc.id = s.class_spec_id and sc.class = r.class
     left join gear g on g.player_id = s.player_id
     where s.team_id = p_team_id and s.difficulty = v_difficulty
   ),
@@ -144,53 +146,53 @@ begin
   ),
   -- Each setup's sim: the newest run as it, else the newest QE Live one.
   picks as (
-    select r.player_id, st.i, st.weight, pk.id as sim_id, pk.stale
-      from (select distinct player_id from live) r
+    select r.player_id, r.class_spec_id, st.i, st.weight, pk.id as sim_id, pk.stale
+      from (select distinct player_id, class_spec_id from live) r
      cross join setups st
       left join lateral (
         select l.id, l.stale from live l
-         where l.player_id = r.player_id and l.setup_i in (st.i, 0)
+         where l.player_id = r.player_id and l.class_spec_id = r.class_spec_id and l.setup_i in (st.i, 0)
          order by (l.setup_i = st.i) desc, l.simmed_at desc, l.id
          limit 1
       ) pk on true
   ),
-  player_state as (
-    select player_id,
+  spec_state as (
+    select player_id, class_spec_id,
            bool_or(sim_id is not null and not stale) as any_fresh,
            sum(weight) as total,
            count(*) as n
       from picks
-     group by player_id
+     group by player_id, class_spec_id
   ),
   -- The setups that count: the up-to-date ones, or with none, every one with
   -- a sim. A setup with no sim counts as no gain, so it simply adds nothing.
   used as (
-    select p.player_id, p.i, p.sim_id,
+    select p.player_id, p.class_spec_id, p.i, p.sim_id,
            case when ps.total > 0 then p.weight / ps.total else 1.0 / ps.n end as w,
            not ps.any_fresh as stale
       from picks p
-      join player_state ps using (player_id)
+      join spec_state ps using (player_id, class_spec_id)
      where p.sim_id is not null and (not ps.any_fresh or not p.stale)
   ),
   -- bestPerItem(): each item at the team's upgrade level, then its best slot.
   best as (
-    select distinct on (u.player_id, u.i, cr.wow_item_id)
-           u.player_id, u.w, u.stale, cr.wow_item_id, cr.pct_gain
+    select distinct on (u.player_id, u.class_spec_id, u.i, cr.wow_item_id)
+           u.player_id, u.class_spec_id, u.w, u.stale, cr.wow_item_id, cr.pct_gain
       from used u
       join public.character_sim_results cr on cr.sim_id = u.sim_id
-     order by u.player_id, u.i, cr.wow_item_id,
+     order by u.player_id, u.class_spec_id, u.i, cr.wow_item_id,
               case when v_upgrade = 'max' then cr.item_level else -cr.item_level end desc,
               cr.pct_gain desc
   ),
   gains as (
-    select player_id, wow_item_id, trim_scale(round(sum(w * pct_gain), 3)) as pct, bool_or(stale) as stale
+    select player_id, class_spec_id, wow_item_id, trim_scale(round(sum(w * pct_gain), 3)) as pct, bool_or(stale) as stale
       from best
-     group by player_id, wow_item_id
+     group by player_id, class_spec_id, wow_item_id
   ),
   -- Keyed by the item the export names: an item's own gain, or for a tier
   -- token, the gain of the piece it becomes for the raider's class.
   entries as (
-    select r.player_id, r.name_realm, i.id as item_id, i.wow_item_id, g.pct, g.stale
+    select r.player_id, r.name_realm, i.id as item_id, i.wow_item_id, g.class_spec_id, g.pct, g.stale
       from gains g
       join roster r using (player_id)
       join public.items i on i.wow_item_id = g.wow_item_id
@@ -198,7 +200,7 @@ begin
        and not exists (select 1 from public.tier_token_map t
                         where t.token_item_id = i.id and t.season = p_season and t.class = r.class)
     union all
-    select r.player_id, r.name_realm, tok.id, tok.wow_item_id, g.pct, g.stale
+    select r.player_id, r.name_realm, tok.id, tok.wow_item_id, g.class_spec_id, g.pct, g.stale
       from public.tier_token_map t
       join public.items tok on tok.id = t.token_item_id
       join public.items piece on piece.id = t.resolved_item_id
@@ -208,7 +210,10 @@ begin
   ),
   -- On the Priority system, only raiders ranked on the item.
   shown as (
-    select e.* from entries e
+    select e.name_realm, e.wow_item_id, e.pct, e.stale, cs.spec, e.class_spec_id = r.class_spec_id as is_roster
+      from entries e
+      join roster r using (player_id)
+      join public.classes_specs cs on cs.id = e.class_spec_id
      where v_system = 'sims'
         or exists (select 1 from public.priority_order po
                     where po.team_id = p_team_id and po.season = p_season and po.track = p_track
@@ -217,9 +222,19 @@ begin
   select jsonb_build_object('sims', jsonb_build_object(
     'gains', coalesce((select jsonb_object_agg(wow_item_id::text, names)
                          from (select wow_item_id, jsonb_object_agg(name_realm, pct) as names
-                                 from shown group by wow_item_id) x), '{}'::jsonb),
+                                 from shown where is_roster group by wow_item_id) x), '{}'::jsonb),
     'outOfDate', coalesce((select jsonb_agg(distinct name_realm order by name_realm)
-                             from shown where stale), '[]'::jsonb)
+                             from shown where is_roster and stale), '[]'::jsonb),
+    'otherSpecs', coalesce((select jsonb_object_agg(wow_item_id::text, names)
+                              from (select wow_item_id, jsonb_object_agg(name_realm, specs) as names
+                                      from (select wow_item_id, name_realm, jsonb_object_agg(spec, pct) as specs
+                                              from shown where not is_roster
+                                             group by wow_item_id, name_realm) y
+                                     group by wow_item_id) x), '{}'::jsonb),
+    'otherSpecsOutOfDate', coalesce((select jsonb_object_agg(name_realm, specs)
+                                       from (select name_realm, jsonb_agg(distinct spec order by spec) as specs
+                                               from shown where not is_roster and stale
+                                              group by name_realm) x), '{}'::jsonb)
   ))
   into v_result;
 

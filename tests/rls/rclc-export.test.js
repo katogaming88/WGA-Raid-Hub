@@ -661,7 +661,7 @@ describe('build_rclc_sync_export', () => {
         );
         const { sync, hero, myth, at } = res.rows[0];
         // Plus each track's sim gains (#1991); team 1 is on the Priority system with no sims.
-        const noSims = { sims: { gains: {}, outOfDate: [] } };
+        const noSims = { sims: { gains: {}, outOfDate: [], otherSpecs: {}, otherSpecsOutOfDate: {} } };
         expect(sync.tracks).toEqual({ Hero: { ...hero, ...noSims }, Myth: { ...myth, ...noSims } });
         expect(hero.priority['100002'].H).toEqual(['Seedplayertwo-Illidan', 'Seedraider-Illidan']);
         expect(myth.priority['100002'].M).toEqual(['Seedraider-Illidan']);

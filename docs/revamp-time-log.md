@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  29 h 19 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  29 h 44 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                |  **363 h 53 m** |             |
+| **All revamp work**                |  **364 h 18 m** |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 12 h 8 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 12 h 33 m | ~22 h 50 m |
 | Bot: new commands | Phase 3 | 6 h 20 m | |
 | Raid nights and lineups | Phase 3 | 35 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
@@ -1395,6 +1395,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 3:16-3:26 PM | Addon #79: Wishlist teams show BiS, Sidegrade or Not on wishlist in game; addon PR #128, the fresh-agent review and its four fixes; sync #48 added to #1487 | Phase 3: After the new site goes live / Addon and Sync | 10 m | 10 m build | 337,000 | The reviewer's 169,490 included; waits left out |
 | 4:39-4:42 PM | Sync #48 closed as not needed; addon PR #128 merged by Kat, 1.0.0-beta.22 released, cleanup, #1487 updated | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 53,000 | |
 | 4:42-4:57 PM | #1444: the audit shows crests, sparks, upgrade caps, the vault pick and bonus rolls from the addon; tests, stamp 3.409.0, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#1444) | 15 m | 15 m build | 200,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 5:00-5:42 PM | #1444: the date format fix, PR #2311 and its screenshots, merged by Kat, cleanup, the deploy checked, #1487 updated | Phase 3: After the new site goes live / Addon and Sync (#1444) | 5 m | ~4 m build, ~1 m Kat | 20,000 | Waits left out |
+| 6:25-6:35 PM | #2288: the Sync export sends every spec's sim gains; migration, tests, the roster spec's gains compared before and after on every team, stamp 3.410.0, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2288) | 10 m | 10 m build | 70,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 6:35-7:15 PM | #2288: the test fixes the clean database showed, PR #2312, the fresh-agent review (approve) and its two missing test cases, the production copy restored locally | Phase 3: After the new site goes live / Addon and Sync (#2288) | 10 m | 10 m build | 196,000 | Time and tokens estimated, the reviewer's 156,029 included; waits left out. Merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

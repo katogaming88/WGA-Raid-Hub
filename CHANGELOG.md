@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.410.0] - 2026-12-26
+
+### Backend
+
+- The Sync export carries each raider's sim gains for their other specs too, labelled by spec and apart from their roster spec's, which are unchanged. The addon will show them in game once it reads them (#2288).
+
 ## [3.409.0] - 2026-12-26
 
 ### Project
