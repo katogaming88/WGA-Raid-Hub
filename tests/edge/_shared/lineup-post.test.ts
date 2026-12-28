@@ -10,6 +10,7 @@ import {
   WEEK_FINISHED,
   type WeekPost,
   currentWeek,
+  finishLineups,
   lineupGrid,
   lineupSvg,
   postLineupNow,
@@ -62,17 +63,17 @@ Deno.test('the week is the latest time the post was due: Wednesday 6 PM Eastern'
   assertEquals([at.weekOf, at.due.toISOString()], ['2026-11-04', '2026-11-04T23:00:00.000Z']);
 });
 
-Deno.test('the grid marks who comes in and who goes out at each boss, and counts each raider’s bosses', () => {
+Deno.test('the grid marks who comes in and who goes out at each boss', () => {
   const grid = lineupGrid(ROSTER, BOSSES);
   assertEquals(grid.bosses, ["Nek'zali", 'Sentinels', 'Vashnik']);
   assertEquals(
-    grid.groups.map((g) => [g.label, g.rows.map((r) => `${r.name} ${r.cells.join(',')} ${r.count}`)]),
+    grid.groups.map((g) => [g.label, g.rows.map((r) => `${r.name} ${r.cells.join(',')}`)]),
     [
-      ['Tanks', ['Fluffy in,in,in 3']],
-      ['Healers', ['Brooke in,in,in 3']],
+      ['Tanks', ['Fluffy in,in,in']],
+      ['Healers', ['Brooke in,in,in']],
       // The bench is left off unless in for a boss.
-      ['Melee', ['Sub out,out,came 1']],
-      ['Ranged', ['Kat in,went,out 1', 'Noc out,came,in 2']]
+      ['Melee', ['Sub out,out,came']],
+      ['Ranged', ['Kat in,went,out', 'Noc out,came,in']]
     ]
   );
   assertEquals(grid.swaps, [
@@ -83,18 +84,15 @@ Deno.test('the grid marks who comes in and who goes out at each boss, and counts
   assertEquals(swapLines(grid), ['2. Sentinels: Noc in; Kat out', '3. Vashnik: Sub in']);
 });
 
-Deno.test(
-  'the drawing names each raider in class colour, marks swaps by direction, and lists them under each boss',
-  () => {
-    const svg = lineupSvg(lineupGrid(ROSTER, BOSSES));
-    assert(svg.includes('fill="#8788ee">Kat</text>'));
-    // A green up-arrow for Noc coming in, a red down-arrow for Kat going out.
-    assert(svg.includes('fill="#3fd68a"/>'));
-    assert(svg.includes('fill="#ff6b6b"/>'));
-    assert(svg.includes('>SWAPS</text>'));
-    assert(svg.includes('>Sentinels</tspan>'));
-  }
-);
+Deno.test('the drawing names each raider in class colour, marks swaps by direction, and lists them by boss', () => {
+  const svg = lineupSvg(lineupGrid(ROSTER, BOSSES));
+  assert(svg.includes('fill="#8788ee">Kat</text>'));
+  // A green up-arrow for Noc coming in, a red down-arrow for Kat going out.
+  assert(svg.includes('fill="#3fd68a"/>'));
+  assert(svg.includes('fill="#ff6b6b"/>'));
+  assert(svg.includes('>SWAPS BY BOSS</text>'));
+  assert(svg.includes('>Noc in;</tspan> <tspan fill="#ff6b6b">Kat out</tspan>'));
+});
 
 // Kat plays Destruction on the first boss; Noc comes in on their Restoration
 // Druid alt for the second and goes back to their main for the third (#1873).
@@ -133,6 +131,76 @@ Deno.test('the drawing shows a picked cell as the spec’s icon framed in the cl
   assert(svg.includes('href="spec-icon:warlock-destruction"'));
   assert(svg.includes('href="spec-icon:druid-restoration"'));
   assert(svg.includes('stroke="#ff7c0a"'));
+});
+
+Deno.test('a boss nobody is picked for is not compared with, so nobody swaps around it (#2326)', () => {
+  const none = (position: number): LineupBoss => ({ name: `Empty ${position}`, position, playerIds: [] });
+  // First: the raid is simply in for the boss after it.
+  const first = lineupGrid(ROSTER, [none(1), { ...BOSSES[0], position: 2 }]);
+  assertEquals(first.swaps, [
+    { came: [], went: [] },
+    { came: [], went: [] }
+  ]);
+  assertEquals(swapLines(first), []);
+  // In the middle: the boss after it is compared with the one before it, a
+  // character picked on both included.
+  const alt = { 1: { character: 'Tanky', className: 'Druid', spec: 'Guardian' } };
+  const middle = lineupGrid(ROSTER, [{ ...BOSSES[0], picks: alt }, none(2), { ...BOSSES[1], position: 3, picks: alt }]);
+  assertEquals(middle.swaps, [
+    { came: [], went: [] },
+    { came: [], went: [] },
+    { came: ['Noc'], went: ['Kat'] }
+  ]);
+  assertEquals(swapLines(middle), ["1. Nek'zali: Fluffy on Tanky (Guardian Druid)", '3. Sentinels: Noc in; Kat out']);
+});
+
+Deno.test('a long swap list is cut short in the picture and the words, and the picture stays short (#2326)', () => {
+  const ids = (from: number, count: number) => Array.from({ length: count }, (_, k) => from + k);
+  const raid = ids(1, 40).map((id) => player(id, `P${String(id).padStart(2, '0')}`, 'Ranged'));
+  const grid = (swapping: number) =>
+    lineupGrid(raid, [
+      { name: 'One', position: 1, playerIds: ids(1, 20) },
+      { name: 'Two', position: 2, playerIds: [...ids(1 + swapping, 20 - swapping), ...ids(21, swapping)] }
+    ]);
+  const size = (svg: string) =>
+    svg
+      .match(/width="([\d.]+)" height="([\d.]+)"/)!
+      .slice(1)
+      .map(Number);
+
+  assertEquals(swapLines(grid(20)), [
+    '2. Two: P21, P22, P23, P24, P25, +15 more in; P01, P02, P03, P04, P05, +15 more out'
+  ]);
+  assertEquals(lineupSvg(grid(20)).match(/>\+15 more (in;|out)</g)?.length, 2);
+  // Six names fit, so none is hidden behind "+1 more"; twenty take no more room.
+  assert(!lineupSvg(grid(6)).includes('more'));
+  assertEquals(size(lineupSvg(grid(20))), size(lineupSvg(grid(6))));
+  // Every swap is still in the grid itself.
+  assertEquals(grid(20).swaps[1].came.length, 20);
+});
+
+Deno.test('the drawing is wider than tall for a full raid, or Discord shrinks it (#2326)', () => {
+  const roles = ['Tank', 'Tank', ...Array(4).fill('Heal'), ...Array(7).fill('Melee'), ...Array(9).fill('Ranged')];
+  const raid = roles.map((role, i) => player(i + 1, `Raider${i + 1}`, role));
+  const bosses = Array.from({ length: 10 }, (_, i) => ({
+    name: `Boss ${i + 1}`,
+    position: i + 1,
+    playerIds: raid.map((p) => p.id).filter((id) => id !== 13 + (i % 2) && id !== 22)
+  }));
+  const [width, height] = lineupSvg(lineupGrid(raid, bosses))
+    .match(/width="([\d.]+)" height="([\d.]+)"/)!
+    .slice(1)
+    .map(Number);
+  assert(width > height * 1.3, `${width} by ${height}`);
+  // A long name gets a wider column, not smaller letters.
+  const long = lineupSvg(lineupGrid([...raid, player(99, 'Spoonsakimbööö', 'Ranged')], bosses));
+  assertEquals(
+    [...long.matchAll(/font-size="(\d+)" font-weight="700" fill="[^"]+">(?:Raider|Spoon)/g)].map((m) => m[1]),
+    Array(23).fill('22')
+  );
+  assert(Number(long.match(/width="([\d.]+)"/)![1]) > width);
+  // Only one role in: still drawn, its swaps beside it.
+  assert(lineupSvg(lineupGrid([ROSTER[1], ROSTER[2]], BOSSES)).includes('>SWAPS BY BOSS</text>'));
 });
 
 // -- Posting -------------------------------------------------------------------
@@ -213,14 +281,21 @@ async function postedKey(draw = true): Promise<string> {
   return first.rows.get(WEEK)!.key;
 }
 
+const pictures = (body: any): string[] =>
+  body.components
+    .flatMap((c: any) => c.components ?? [])
+    .flatMap((c: any) => (c.items ?? []).map((i: any) => i.media.url));
+
 Deno.test('the week’s post goes up with a grid per night, pinging the role, and is recorded', async () => {
   const { ctx, calls, rows, log } = context();
   assertEquals(await syncLineup(ctx, LINEUP), 'posted');
   const post = calls.find((c) => c.key === `POST ${MSG}`)!;
-  assertEquals(post.body.content, `<@&${ROLE}>`);
+  // A component message: Discord refuses one that has content or embeds.
+  assertEquals([post.body.flags, post.body.content, post.body.embeds], [1 << 15, undefined, undefined]);
+  assertEquals(post.body.components[0].content, `<@&${ROLE}>`);
   assertEquals(post.body.allowed_mentions, { parse: [], roles: [ROLE] });
   assertEquals(post.files!.length, 1);
-  assertEquals(post.body.embeds[0].image.url, `attachment://${post.files![0].name}`);
+  assertEquals(pictures(post.body)[0], `attachment://${post.files![0].name}`);
   assert(post.body.attachments[0].description.includes('Sentinels: Noc in; Kat out'));
   assertEquals(rows.get(WEEK)?.messageId, 'm1');
   assert(log.includes('markPosted'));
@@ -263,7 +338,9 @@ Deno.test('a changed lineup edits the post, pinging nobody, even one sent as tex
   assertEquals(await syncLineup(changed.ctx, LINEUP), 'edited');
   const edit = changed.calls.find((c) => c.key === `PATCH ${MSG}/m1`)!;
   assertEquals(edit.body.allowed_mentions, { parse: [] });
-  assertEquals(edit.body.content, undefined);
+  assert(!JSON.stringify(edit.body.components).includes(ROLE));
+  // A post from before #2326 loses its embed and tag text, which can't stay.
+  assertEquals([edit.body.content, edit.body.embeds], [null, []]);
   assert(changed.rows.get(WEEK)!.key !== key);
 });
 
@@ -287,7 +364,7 @@ Deno.test('a schedule moved mid-week posts only the nights the last post didn’
   const two = { '2026-11-05': RAID, '2026-11-07': RAID };
   const both = { bosses: { '2026-11-05': BOSSES, '2026-11-07': BOSSES }, nights: two };
   const shown = (calls: { key: string; body: any }[]) =>
-    calls.find((c) => c.key === `POST ${MSG}`)?.body.embeds.length ?? 0;
+    calls.find((c) => c.key === `POST ${MSG}`)?.body.components.filter((c: any) => c.type === 17).length ?? 0;
 
   // Moved earlier: Fridays to Wednesdays. The Friday 10-30 post covered up
   // to 11-06, so this week's shows only Saturday 11-07.
@@ -350,7 +427,7 @@ Deno.test(
     back.rows.set(WEEK, { messageId: null, channelId: null, key: 'empty' });
     assertEquals(await syncLineup(back.ctx, LINEUP), 'posted');
     const post = back.calls.find((c) => c.key === `POST ${MSG}`)!;
-    assertEquals(post.body.content, undefined);
+    assert(!JSON.stringify(post.body.components).includes(ROLE));
     assertEquals(post.body.allowed_mentions, { parse: [], roles: [] });
     assertEquals(back.rows.get(WEEK)?.messageId, 'm1');
   }
@@ -399,7 +476,8 @@ Deno.test('a picture that can’t be drawn sends the night as text: its bosses a
   await syncLineup(ctx, LINEUP);
   const post = calls.find((c) => c.key === `POST ${MSG}`)!;
   assertEquals(post.files, undefined);
-  assert(post.body.embeds[0].description.includes('2. Sentinels: Noc in; Kat out'));
+  assertEquals(pictures(post.body), []);
+  assert(JSON.stringify(post.body.components).includes('**2** Sentinels: Noc in; Kat out'));
 });
 
 Deno.test('/officer post lineup posts one night now, pinging nobody, and is not recorded as the week’s', async () => {
@@ -418,13 +496,15 @@ const keys = (calls: Array<{ key: string }>) => calls.map((c) => c.key);
 // Thursday 11-05's raid starts 02:00Z on 11-06; Monday 11-09's at 02:00Z on 11-10.
 const THURSDAY_OVER = new Date(Date.parse('2026-11-06T02:00:00Z') + 4 * 3_600_000);
 const MONDAY_OVER = new Date(Date.parse('2026-11-10T02:00:00Z') + 4 * 3_600_000);
+const EMBED_POST = { status: 200, body: { flags: 0, components: [] } };
 const TWO_NIGHTS = {
   nights: { '2026-11-05': RAID, '2026-11-09': RAID },
   bosses: { '2026-11-05': BOSSES, '2026-11-09': BOSSES }
 };
 
 Deno.test('the week’s post is marked finished once its last raid night has passed, and not before', async () => {
-  const { ctx, calls, rows } = context(TWO_NIGHTS);
+  // An embed post, from before #2326.
+  const { ctx, calls, rows } = context(TWO_NIGHTS, { [`GET ${MSG}/m1`]: EMBED_POST });
   await syncLineup(ctx, LINEUP);
   calls.length = 0;
   // Thursday is over, Monday still to come: left alone.
@@ -447,6 +527,54 @@ Deno.test('the week’s post is marked finished once its last raid night has pas
   assertEquals((await sweepLineups(ctx)).finished, 0);
   assertEquals(calls, []);
 });
+
+Deno.test(
+  'a finished component post keeps its lineup and picture, with the notice above and no button (#2326)',
+  async () => {
+    const sent = [
+      {
+        type: 17,
+        id: 1,
+        components: [
+          { type: 10, content: 'Lineup' },
+          {
+            type: 12,
+            items: [
+              { media: { url: 'https://cdn.discordapp.com/attachments/1/2/lineup-k-0.png?ex=1' }, description: 'alt' }
+            ]
+          }
+        ]
+      },
+      { type: 1, components: [{ type: 2 }] }
+    ];
+    const { ctx, calls, rows } = context(
+      {},
+      { [`GET ${MSG}/m1`]: { status: 200, body: { flags: 1 << 15, components: sent } } }
+    );
+    rows.set(WEEK, { messageId: 'm1', channelId: CHANNEL, key: 'k' });
+    ctx.now = THURSDAY_OVER;
+    assertEquals((await finishLineups(ctx, LINEUP)).finished, 1);
+    const { body } = calls.find((c) => c.key === `PATCH ${MSG}/m1`)!;
+    assertEquals(body.content, undefined);
+    assertEquals(body.components[0], { type: 10, content: WEEK_FINISHED });
+    assertEquals(
+      body.components.map((c: any) => c.type),
+      [10, 17]
+    );
+    assertEquals(pictures(body), ['attachment://lineup-k-0.png']);
+
+    // Deleted by hand: let go. Discord down: tried again.
+    for (const [status, finished] of [
+      [404, 1],
+      [500, 0]
+    ]) {
+      const gone = context({}, { [`GET ${MSG}/m1`]: { status } });
+      gone.rows.set(WEEK, { messageId: 'm1', channelId: CHANNEL, key: 'k' });
+      gone.ctx.now = THURSDAY_OVER;
+      assertEquals((await finishLineups(gone.ctx, LINEUP)).finished, finished);
+    }
+  }
+);
 
 Deno.test('a team that chose Delete has the week’s post deleted once its raids have passed', async () => {
   const deleting = { ...LINEUP, team: { ...LINEUP.team, afterRaid: 'delete' as const } };
@@ -477,7 +605,10 @@ Deno.test('a posting time moved later in the season does not finish an older wee
 });
 
 Deno.test('one week failing to finish leaves it for the next run and finishes the rest', async () => {
-  const { ctx, rows } = context({}, { [`PATCH ${MSG}/old`]: { status: 500 } });
+  const { ctx, rows } = context(
+    {},
+    { [`GET ${MSG}/old`]: EMBED_POST, [`GET ${MSG}/older`]: EMBED_POST, [`PATCH ${MSG}/old`]: { status: 500 } }
+  );
   rows.set('2026-10-21', { messageId: 'old', channelId: CHANNEL, key: 'k1' });
   rows.set('2026-10-28', { messageId: 'older', channelId: CHANNEL, key: 'k2' });
   ctx.now = THURSDAY_OVER;
