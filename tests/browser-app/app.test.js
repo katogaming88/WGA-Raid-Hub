@@ -2838,14 +2838,14 @@ const STATES = [
     path: '/g/wga/t/phoenix/officer/reports/performance',
     session: OFFICER,
     who: 'officer',
-    sentinel: 'text=Not built yet'
+    sentinel: 'text=Coming soon!'
   },
   {
     label: 'officer page, officer, light',
     path: '/g/wga/t/phoenix/officer/reports/performance',
     session: OFFICER,
     who: 'officer',
-    sentinel: 'text=Not built yet',
+    sentinel: 'text=Coming soon!',
     colorScheme: 'light'
   },
   {
