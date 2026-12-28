@@ -32,7 +32,7 @@ export const ARMOR_SLOTS = [
 const LOCAL_URL = 'postgres://postgres:postgres@127.0.0.1:54322/postgres';
 
 // data: { zones: [name], bosses: [name], raidItems: [{name, slot, icon, secondaryStats,
-// mainStats, isBoe, bosses: [name]}], seasonItems: [same shape, dungeon/crafted],
+// mainStats, isBoe, dungeon, profession, bosses: [name]}], seasonItems: [same shape, dungeon/crafted],
 // tokenRows: n, dungeonLines: [text] | null }. Returns the lines to print.
 export function findGaps(season, data) {
   const out = [];
@@ -63,6 +63,8 @@ export function findGaps(season, data) {
   for (const i of [...data.raidItems, ...data.seasonItems]) {
     if (!i.icon) out.push(`${i.name} has no icon.`);
     if (!i.secondaryStats || !i.mainStats) out.push(`${i.name} has no stats (run fetch-item-stats.js).`);
+    if (i.source === 'dungeon' && !i.dungeon) out.push(`${i.name} has no dungeon.`);
+    if (i.source === 'crafted' && !i.profession) out.push(`${i.name} has no crafting profession.`);
   }
   if (!data.tokenRows) out.push('No tier tokens for this season (tier_token_map).');
   return out;
@@ -80,9 +82,11 @@ async function load(client, season) {
     secondaryStats: r.secondary_stats,
     mainStats: r.main_stats,
     isBoe: r.is_boe,
+    dungeon: r.dungeon,
+    profession: r.crafting_profession,
     bosses: r.bosses ?? []
   });
-  const cols = `i.name, i.slot, i.icon, i.source, i.secondary_stats, i.main_stats, i.is_boe`;
+  const cols = `i.name, i.slot, i.icon, i.source, i.secondary_stats, i.main_stats, i.is_boe, i.dungeon, i.crafting_profession`;
   const raidItems = await q(
     `select ${cols}, array_remove(array_agg(b.boss), null) as bosses
        from items i left join item_bosses b on b.item_id = i.id

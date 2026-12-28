@@ -23,13 +23,18 @@
 | expansion | text |  | true |  |  | Crafted items only (#1335): the expansion it belongs to, so it is offered in every season of that expansion. Dungeon items are linked per season in item_seasons. |
 | has_effect | boolean |  | true |  |  | Whether a raid weapon, armor piece, ring or neck has an Equip or Use effect on its Wowhead tooltip (#2231), not counting a raid's own damage-taken line, read by scripts/fetch-item-effects.js. Null when not read: trinkets and tier tokens are never read, and other items until a season's catalog is. The Priority page suggests an item with one as rare. |
 | has_socket | boolean |  | true |  |  | Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare. |
+| dungeon | text |  | true |  |  | Dungeon items only (#2222): the dungeon it drops in, such as Iron Docks. Null until read. |
+| crafting_profession | text |  | true |  |  | Crafted items only (#2222): the profession that makes it, such as Engineering. Null until read. |
+| wear_needs_profession | boolean |  | true |  |  | Crafted items only (#2222): whether the wearer needs crafting_profession to equip it, from the item's Wowhead tooltip. Null exactly when crafting_profession is. |
 
 ## Constraints
 
 | Name | Type | Definition |
 | ---- | ---- | ---------- |
 | items_armor_type_check | CHECK | CHECK ((armor_type = ANY (ARRAY['Plate'::text, 'Mail'::text, 'Leather'::text, 'Cloth'::text]))) |
+| items_dungeon_source_only | CHECK | CHECK (((dungeon IS NULL) OR (source = 'dungeon'::text))) |
 | items_expansion_crafted_only | CHECK | CHECK (((source = 'crafted'::text) = (expansion IS NOT NULL))) |
+| items_profession_crafted_only | CHECK | CHECK ((((crafting_profession IS NULL) = (wear_needs_profession IS NULL)) AND ((crafting_profession IS NULL) OR (source = 'crafted'::text)))) |
 | items_source_check | CHECK | CHECK ((source = ANY (ARRAY['raid'::text, 'dungeon'::text, 'crafted'::text]))) |
 | items_pkey | PRIMARY KEY | PRIMARY KEY (id) |
 
@@ -80,6 +85,9 @@ erDiagram
   text expansion
   boolean has_effect
   boolean has_socket
+  text dungeon
+  text crafting_profession
+  boolean wear_needs_profession
 }
 "public.item_bosses" {
   integer item_id FK

@@ -7,10 +7,11 @@
 // expansion (#1335): it is offered in every season of it, so the crafted list
 // is loaded once per expansion, not each season. Requires Node 18+.
 //
-// The game already gives the item id, name, slot and armor or weapon type, so
-// the only lookup is each item's icon (plus quality and item level, for the
-// optional "-- min quality" and "-- min item level" lines), from Wowhead's
-// tooltip endpoint. An item only its PTR data has is marked is_ptr, and running
+// The game already gives the item id, name, slot and armor or weapon type, and
+// a crafted item's profession, so the only lookup is each item's icon (plus
+// quality and item level, for the optional "-- min quality" and "-- min item
+// level" lines, and whether a crafted item's wearer needs the profession,
+// #2222), from Wowhead's tooltip endpoint. An item only its PTR data has is marked is_ptr, and running
 // this again once the patch is live clears that. Stats and weapon type come afterwards from fetch-item-stats.js, the
 // same follow-up every new item takes.
 //
@@ -79,14 +80,16 @@ export function parseDungeonLoot(text) {
 }
 
 // What the tooltip endpoint says about an item: its icon, quality (2 green, 3
-// rare, 4 epic) and item level, which sits in the tooltip text.
+// rare, 4 epic), and from the tooltip text its item level and whether it
+// "Requires" a profession, linked to that skill's page, to wear (#2222).
 export function itemFacts(tooltip) {
   const html = tooltip?.tooltip ?? '';
   const level = html.match(/Item Level (?:<[^>]*>)?(\d+)/) ?? html.match(/ilvl-->(\d+)/);
   return {
     icon: tooltip?.icon ?? null,
     quality: typeof tooltip?.quality === 'number' ? tooltip.quality : null,
-    itemLevel: level ? Number(level[1]) : null
+    itemLevel: level ? Number(level[1]) : null,
+    needsProfession: /Requires <a href="[^"]*\/skill=/.test(html)
   };
 }
 
@@ -100,17 +103,22 @@ export function keepsItem(facts, { minQuality, minItemLevel }) {
 }
 
 export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {}) {
+  const crafted = source === 'crafted';
+  // The list's first column is the dungeon, or for a crafted list the profession (#2222).
+  const origin = (i) =>
+    crafted
+      ? `null, ${sqlString(i.dungeon)}, ${sqlBool(Boolean(i.needsProfession))}`
+      : `${sqlString(i.dungeon)}, null, null`;
   const rows = items.map(
     (i) =>
-      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])}, ${sqlBool(Boolean(i.isPtr))})`
+      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])}, ${sqlBool(Boolean(i.isPtr))}, ${origin(i)})`
   );
-  const crafted = source === 'crafted';
   const expansion = `(select expansion from public.seasons where code = ${sqlString(season)})`;
   return [
     `-- ${source} items for season ${season} (#1166): ${items.length} rows.`,
     '-- Made by scripts/dungeon-items-sql.js. Items already in the catalog are kept and only get the season.',
     'begin;',
-    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text, is_ptr boolean) on commit drop;',
+    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text, is_ptr boolean, dungeon text, profession text, wear_needs boolean) on commit drop;',
     'insert into incoming values',
     rows.join(',\n') + ';',
     // A unique index on wow_item_id and one on lower(name) both guard the
@@ -124,11 +132,13 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
           'end $$;'
         ]
       : []),
-    'insert into public.items (wow_item_id, name, slot, armor_type, icon, is_ptr, source, expansion)',
-    `select wow_item_id, name, slot, armor_type, icon, is_ptr, ${sqlString(source)}, ${crafted ? expansion : 'null'} from incoming`,
+    'insert into public.items (wow_item_id, name, slot, armor_type, icon, is_ptr, source, expansion, dungeon, crafting_profession, wear_needs_profession)',
+    `select wow_item_id, name, slot, armor_type, icon, is_ptr, ${sqlString(source)}, ${crafted ? expansion : 'null'}, dungeon, profession, wear_needs from incoming`,
     'on conflict do nothing;',
     'update public.items i set is_ptr = n.is_ptr from incoming n',
     ' where i.wow_item_id = n.wow_item_id and i.is_ptr <> n.is_ptr;',
+    'update public.items i set dungeon = n.dungeon, crafting_profession = n.profession, wear_needs_profession = n.wear_needs from incoming n',
+    ` where i.wow_item_id = n.wow_item_id and i.source = ${sqlString(source)};`,
     // Stop, and undo everything, if any listed item is not in the catalog as
     // a dungeon or crafted item: a name clash with another item would
     // otherwise leave it silently unoffered.
@@ -175,6 +185,7 @@ async function main() {
       if (!data) throw new Error('not on Wowhead');
       facts = itemFacts(data);
       item.isPtr = isPtr;
+      item.needsProfession = facts.needsProfession;
     } catch (err) {
       failed.push(`${item.id} ${item.name} (${err.message})`);
     }

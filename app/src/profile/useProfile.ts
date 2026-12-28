@@ -3,6 +3,7 @@ import type { Client } from '../lib/supabase';
 import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, ShareMode, WornItem } from './profile';
 import { currentSeason, DEFAULT_SHARES } from './profile';
 import { countedLoot } from '../settings/useSettings';
+import { UNPLACED_BOSS } from './lootPriority';
 import type { CatalogItem, RankRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
 import type { NewPick, Pick, TokenRow, WritePlan } from './wishlist';
 
@@ -167,22 +168,45 @@ export function useWishlistOf(owner: WishlistOwner) {
 export function useCatalog() {
   return useSupabaseQuery<CatalogItem[]>(['catalog'], async (client) => {
     const { data, error } = await readAll<
-      Omit<CatalogItem, 'seasons'> & { expansion: string | null; item_seasons: { season: string }[] | null }
+      Omit<CatalogItem, 'seasons' | 'bosses'> & {
+        expansion: string | null;
+        item_seasons: { season: string }[] | null;
+        item_bosses: { boss: string }[] | null;
+      }
     >((from, to) =>
       client
         .from('items')
         .select(
-          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, has_effect, has_socket, expansion, item_seasons(season)'
+          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, has_effect, has_socket, is_boe, dungeon, crafting_profession, wear_needs_profession, expansion, item_seasons(season), item_bosses(boss)'
         )
         .order('id')
         .range(from, to)
     );
     if (error || !data) return { data: null, error };
     // A crafted item is in every season of its expansion (#1335).
-    const seasons = await client.from('seasons').select('code, expansion');
+    const [seasons, order] = await Promise.all([
+      client.from('seasons').select('code, expansion'),
+      client.from('season_raid_bosses').select('name, sort_order')
+    ]);
     if (seasons.error) return { data: null, error: seasons.error };
-    return { data: withSeasons(data, seasons.data ?? []), error: null };
+    if (order.error) return { data: null, error: order.error };
+    return { data: withSeasons(withBosses(data, order.data ?? []), seasons.data ?? []), error: null };
   });
+}
+
+// Each item's bosses in the raid's order (#2222). A boss is matched by name,
+// as item_bosses keeps no id.
+export function withBosses<T extends { item_bosses?: { boss: string }[] | null }>(
+  items: T[],
+  order: { name: string; sort_order: number }[]
+): (Omit<T, 'item_bosses'> & { bosses: NonNullable<CatalogItem['bosses']> })[] {
+  const place = new Map(order.map((b) => [b.name, b.sort_order]));
+  return items.map(({ item_bosses, ...item }) => ({
+    ...item,
+    bosses: (item_bosses ?? [])
+      .map(({ boss }) => ({ name: boss, order: place.get(boss) ?? UNPLACED_BOSS }))
+      .sort((a, b) => a.order - b.order || a.name.localeCompare(b.name))
+  }));
 }
 
 export function withSeasons(

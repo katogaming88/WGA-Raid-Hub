@@ -57,8 +57,12 @@ describe('parseDungeonLoot', () => {
     expect(parsed.source).toBe('crafted');
     const sql = dungeonItemsSql(parsed, {});
     // A crafted item takes the season's expansion, not a season link (#1335).
-    expect(sql).toContain("'crafted', (select expansion from public.seasons where code = 'MID2') from incoming");
+    expect(sql).toContain(
+      "'crafted', (select expansion from public.seasons where code = 'MID2'), dungeon, profession, wear_needs from incoming"
+    );
     expect(sql).not.toContain('item_seasons');
+    // Its first column is the profession (#2222).
+    expect(sql).toContain("(7, 'Forged Helm', 'Head', 'Plate', null, false, null, 'Blacksmithing', false)");
     expect(parseDungeonLoot(HEAD + 'D | B | 1 | Hood | Head | Leather').source).toBe('dungeon');
     expect(() => parseDungeonLoot(HEAD + '-- source: vendor\nD | B | 1 | Hood | Head | Leather')).toThrow(
       /Unknown source/
@@ -79,12 +83,15 @@ describe('parseDungeonLoot', () => {
 });
 
 describe('dungeonItemsSql', () => {
-  const parsed = { season: 'MID2', items: [{ id: 5, name: "Slayer's Hood", slot: 'Head', armorType: 'Leather' }] };
+  const parsed = {
+    season: 'MID2',
+    items: [{ id: 5, name: "Slayer's Hood", slot: 'Head', armorType: 'Leather', dungeon: 'Iron Docks' }]
+  };
 
   it('doubles an apostrophe, adds the item as a dungeon item and files it under the season', () => {
     const sql = dungeonItemsSql(parsed, { 5: 'inv_helm_01' });
     expect(sql).toContain("'Slayer''s Hood'");
-    expect(sql).toContain("'dungeon', null from incoming");
+    expect(sql).toContain("'dungeon', null, dungeon, profession, wear_needs from incoming");
     expect(sql).toContain("select i.id, 'MID2' from incoming");
     expect(sql).toContain("'inv_helm_01'");
   });
@@ -96,7 +103,7 @@ describe('dungeonItemsSql', () => {
   });
 
   it('writes null for an item whose icon lookup failed', () => {
-    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null, false)");
+    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null, false, 'Iron Docks', null, null)");
   });
 });
 
@@ -113,10 +120,18 @@ describe('the crafted list filter', () => {
     expect(itemFacts({ icon: 'inv_a', quality: 4, tooltip: '<b>Item Level <!--ilvl-->246</b>' })).toEqual({
       icon: 'inv_a',
       quality: 4,
-      itemLevel: 246
+      itemLevel: 246,
+      needsProfession: false
     });
     expect(itemFacts({ icon: 'inv_b', quality: 2, tooltip: 'Item Level 263' }).itemLevel).toBe(263);
     expect(itemFacts({}).itemLevel).toBeNull();
+  });
+
+  it('reads whether the wearer needs the profession, not counting a level requirement (#2222)', () => {
+    const tooltip = (after) => ({ tooltip: `Requires Level <!--rlvl-->90<br>${after}` });
+    const skill = 'Requires <a href="/skill=2910/midnight-engineering" class="q1">Midnight Engineering</a> (1)<br>';
+    expect(itemFacts(tooltip(skill)).needsProfession).toBe(true);
+    expect(itemFacts(tooltip('')).needsProfession).toBe(false);
   });
 
   it('keeps an epic at item level 246, drops a green at 263 and a rare at 201, and never guesses', () => {

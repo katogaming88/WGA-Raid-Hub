@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.413.0] - 2026-12-28
+
+### Backend
+
+- Each M+ item in the catalog now says which dungeon it drops in, and each crafted item which profession makes it and whether you need that profession to wear it. All 413 dungeon and 97 crafted items are filled in, and the import fills them for new ones (#2222).
+
+### Project
+
+- The new app's Wishlist tab shows which boss drops each raid item, which dungeon each M+ item is from and which profession makes each crafted one, and says when you need that profession to wear it. A raid BoE says BoE. Every slot lists items in the same order: tier, raid by boss, M+, crafted, then crafted pieces that need the profession (#2222).
+- Time log rows for the #2259 merge and #2222 (#2222).
+
 ## [3.412.4] - 2026-12-28
 
 ### Project

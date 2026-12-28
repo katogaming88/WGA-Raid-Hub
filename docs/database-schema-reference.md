@@ -70,6 +70,9 @@ Master item catalog. Every loot piece the system knows about.
 | `is_ptr`         | bool | Fetched from a PTR zone page and not yet live (#561)                      |
 | `is_boe`         | bool | A season BoE (#875): offered by the found form's picker and linked by `submit_boe_found`; kept out of every other view |
 | `drops_myth_top` | bool | A Mythic kill drops it at the special Myth 9/6 step, above a regular Mythic version (#2086: The Coiled Altar and Ula'tek in Midnight Season 2). Only the 9/6 copy takes a raider off its Mythic priority list |
+| `dungeon` | text | Dungeon items only: the dungeon it drops in (#2222) |
+| `crafting_profession` | text | Crafted items only: the profession that makes it (#2222) |
+| `wear_needs_profession` | bool | Crafted items only: whether the wearer needs that profession to equip it (#2222) |
 
 ---
 

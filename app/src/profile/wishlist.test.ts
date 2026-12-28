@@ -1,4 +1,4 @@
-import { withSeasons } from './useProfile';
+import { withBosses, withSeasons } from './useProfile';
 import { describe, expect, it } from 'vitest';
 import { sourceTag, type CatalogItem } from './lootPriority';
 import type { SeasonWindow } from './profile';
@@ -353,9 +353,9 @@ describe('dungeon and crafted items (#1166)', () => {
   it('offers them only in the seasons item_seasons lists, tagged by source', () => {
     const head = editorSlots(withOff([])).find((s) => s.slot === 'Head')!;
     expect(head.items.map((i) => [i.name, i.source])).toEqual([
-      ['Crafted Helm', 'crafted'],
+      ['Plate Helm', 'raid'],
       ['Dungeon Helm', 'dungeon'],
-      ['Plate Helm', 'raid']
+      ['Crafted Helm', 'crafted']
     ]);
   });
 
@@ -517,5 +517,57 @@ describe('crafted items by expansion (#1335)', () => {
     );
     expect(crafted!.seasons).toEqual(['MID2', 'MID3']);
     expect(dungeon!.seasons).toEqual(['MID2']);
+  });
+});
+
+describe('where each item comes from, and the order (#2222)', () => {
+  const head = (id: number, name: string, extra: Partial<CatalogItem>) => item(id, name, 'Head', extra);
+  const boss = (name: string, order: number) => ({ bosses: [{ name, order }] });
+  const off = (source: string) => ({ source, wcl_zone_id: null, seasons: ['MID2'] });
+  const slot: EditorInput = {
+    ...input([]),
+    // Named so that neither the alphabet nor the catalog's order gives the answer.
+    catalog: [
+      head(1, 'A Goggles', { ...off('crafted'), crafting_profession: 'Engineering', wear_needs_profession: true }),
+      head(2, 'B Crown', { ...off('crafted'), crafting_profession: 'Tailoring', wear_needs_profession: false }),
+      head(3, 'C Dungeon Helm', { ...off('dungeon'), dungeon: 'Iron Docks' }),
+      head(4, 'D No Boss Helm', {}),
+      head(5, 'E Last Boss Helm', boss('Ula’tek', 8)),
+      head(6, 'Z First Boss Helm', boss('Nek’zali', 1)),
+      head(7, 'Y First Boss Helm', boss('Nek’zali', 1)),
+      head(8, 'Z Token', boss('Sszorak', 5)),
+      head(9, 'Z Class Helm', {}),
+      head(10, 'E BoE Helm', { is_boe: true })
+    ],
+    tokens: [{ token_item_id: 8, resolved_item_id: 9, class: 'Death Knight' }]
+  };
+
+  it('lists tier, raid by boss, M+, crafted anyone can wear, then crafted that needs the profession', () => {
+    expect(editorSlots(slot)[0]!.items.map((i) => [i.name, i.from])).toEqual([
+      ['Z Class Helm', 'Sszorak'],
+      ['Y First Boss Helm', 'Nek’zali'],
+      ['Z First Boss Helm', 'Nek’zali'],
+      ['E Last Boss Helm', 'Ula’tek'],
+      ['D No Boss Helm', ''],
+      ['E BoE Helm', 'BoE'],
+      ['C Dungeon Helm', 'Iron Docks'],
+      ['B Crown', 'Made with Tailoring'],
+      ['A Goggles', 'Made with Engineering (needs Engineering to wear)']
+    ]);
+  });
+
+  it('names every boss of an item, in the raid’s order, with one the season does not list last', () => {
+    const [helm, none] = withBosses(
+      [
+        { id: 1, item_bosses: [{ boss: 'Unlisted' }, { boss: 'Second' }, { boss: 'First' }] },
+        { id: 2, item_bosses: null }
+      ],
+      [
+        { name: 'First', sort_order: 1 },
+        { name: 'Second', sort_order: 2 }
+      ]
+    );
+    expect(helm!.bosses!.map((b) => b.name)).toEqual(['First', 'Second', 'Unlisted']);
+    expect(none!.bosses).toEqual([]);
   });
 });

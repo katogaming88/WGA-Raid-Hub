@@ -45,6 +45,15 @@ export type CatalogItem = {
   // weapons, armor, rings and necks are.
   has_effect?: boolean | null;
   has_socket?: boolean | null;
+  // The bosses that drop it, in the raid's order (#2222).
+  bosses?: { name: string; order: number }[];
+  // The dungeon an M+ item drops in (#2222).
+  dungeon?: string | null;
+  // Bind on Equip: raid trash drops it, so no boss is on file (#2222).
+  is_boe?: boolean | null;
+  // A crafted item's profession, and whether the wearer needs it too (#2222).
+  crafting_profession?: string | null;
+  wear_needs_profession?: boolean | null;
 };
 
 const SECONDARY_LABEL: Record<string, string> = {
@@ -74,6 +83,37 @@ export const itemLinkData = (item: Pick<CatalogItem, 'wow_item_id' | 'is_ptr' | 
 // The small tag a dungeon or crafted item wears; a raid item has none.
 const SOURCE_TAGS: Record<string, string> = { tier: 'Tier', dungeon: 'M+', crafted: 'Crafted' };
 export const sourceTag = (source: string): string | null => SOURCE_TAGS[source] ?? null;
+
+// Where to get an item, in words (#2222): a raid item's or tier token's
+// bosses, an M+ item's dungeon, or the profession that makes a crafted
+// one. A raid BoE has no boss, so it says BoE. '' when not known.
+export function whereFrom(item: CatalogItem): string {
+  if (item.crafting_profession) {
+    const needs = item.wear_needs_profession ? ` (needs ${item.crafting_profession} to wear)` : '';
+    return `Made with ${item.crafting_profession}${needs}`;
+  }
+  if (item.dungeon) return item.dungeon;
+  return (item.bosses ?? []).map((b) => b.name).join(' / ') || (item.is_boe ? 'BoE' : '');
+}
+
+// The order a wishlist lists items in (#2222): tier, raid by boss, M+, crafted
+// anyone can wear, crafted that needs the profession, then by name. A raid
+// item with no known boss comes after the ones with one.
+export type Placed = { source: string; name: string; catalog: CatalogItem };
+const placeOf = ({ source, catalog }: Placed) =>
+  source === 'crafted' && catalog.wear_needs_profession ? 4 : ['tier', 'raid', 'dungeon', 'crafted'].indexOf(source);
+export function bySource(a: Placed, b: Placed): number {
+  const [bossA, bossB] = [a.catalog.bosses?.[0], b.catalog.bosses?.[0]];
+  return (
+    placeOf(a) - placeOf(b) ||
+    (bossA?.order ?? NO_BOSS) - (bossB?.order ?? NO_BOSS) ||
+    (bossA?.name ?? '').localeCompare(bossB?.name ?? '') ||
+    a.name.localeCompare(b.name)
+  );
+}
+// Past any raid's boss count: a boss with no place on file (Season 1's), then no boss.
+export const UNPLACED_BOSS = 1000;
+const NO_BOSS = 1001;
 
 export const offRaid = (item: CatalogItem) => !!item.source && item.source !== 'raid';
 export type ZoneRow = { wcl_zone_id: number | null; season: string | null };
@@ -215,7 +255,7 @@ export function lootPriority(input: {
 }): PriorityRow[] {
   const byId = new Map(input.catalog.map((i) => [i.id, i]));
   const seen = new Set<number>();
-  const rows: { row: PriorityRow; order: number }[] = [];
+  const rows: { row: PriorityRow; order: number; placed: Placed }[] = [];
 
   const marked = (status: 'bis' | 'ok') =>
     input.wishlist.filter((w) => w.status === status).map((w) => ({ ...w, status }));
@@ -233,8 +273,10 @@ export function lootPriority(input: {
     const orderSlot = item.is_placeholder ? slot : (CATALOG_TO_WISHLIST_SLOT[item.slot] ?? item.slot);
     const order = WISHLIST_SLOTS.indexOf(orderSlot);
     const piece = input.tierTokens.find((t) => t.token_item_id === item.id)?.resolved ?? null;
+    const source = piece ? 'tier' : (item.source ?? 'raid');
     rows.push({
       order: order === -1 ? WISHLIST_SLOTS.length : order,
+      placed: { source, name: piece?.name ?? item.name, catalog: item },
       row: {
         key: `${item.id}-${item.is_placeholder ? slot : ''}${pick.status === 'ok' ? '-ok' : ''}`,
         itemId: item.id,
@@ -246,14 +288,18 @@ export function lootPriority(input: {
         placeholder: item.is_placeholder,
         mythTop: !!item.drops_myth_top,
         mark: pick.status,
-        source: piece ? 'tier' : (item.source ?? 'raid'),
+        source,
         // Crafted and M+ picks are not council loot and are never ranked.
         ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),
         received: received(item, slot, input.loot, input.selfReceived)
       }
     });
   }
-  return rows.sort((a, b) => a.order - b.order).map((r) => r.row);
+  // By slot, BiS before Sidegrade, then the wishlist's own order (#2222).
+  const sidegrade = (r: (typeof rows)[number]) => Number(r.row.mark === 'ok');
+  return rows
+    .sort((a, b) => a.order - b.order || sidegrade(a) - sidegrade(b) || bySource(a.placed, b.placed))
+    .map((r) => r.row);
 }
 
 function standings(itemId: number, playerId: number, ranks: RankRow[]): Standing[] {

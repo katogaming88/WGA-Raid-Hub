@@ -1460,7 +1460,9 @@ export type Database = {
       items: {
         Row: {
           armor_type: string | null
+          crafting_profession: string | null
           drops_myth_top: boolean
+          dungeon: string | null
           expansion: string | null
           has_effect: boolean | null
           has_socket: boolean | null
@@ -1477,11 +1479,14 @@ export type Database = {
           source: string
           wcl_zone_id: number | null
           weapon_subtype: string | null
+          wear_needs_profession: boolean | null
           wow_item_id: number | null
         }
         Insert: {
           armor_type?: string | null
+          crafting_profession?: string | null
           drops_myth_top?: boolean
+          dungeon?: string | null
           expansion?: string | null
           has_effect?: boolean | null
           has_socket?: boolean | null
@@ -1498,11 +1503,14 @@ export type Database = {
           source?: string
           wcl_zone_id?: number | null
           weapon_subtype?: string | null
+          wear_needs_profession?: boolean | null
           wow_item_id?: number | null
         }
         Update: {
           armor_type?: string | null
+          crafting_profession?: string | null
           drops_myth_top?: boolean
+          dungeon?: string | null
           expansion?: string | null
           has_effect?: boolean | null
           has_socket?: boolean | null
@@ -1519,6 +1527,7 @@ export type Database = {
           source?: string
           wcl_zone_id?: number | null
           weapon_subtype?: string | null
+          wear_needs_profession?: boolean | null
           wow_item_id?: number | null
         }
         Relationships: []

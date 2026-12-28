@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-28 -- An item names its dungeon or profession, and whether wearing it needs one (#2222)
+
+Shipped: 20261228143239_item_origins.sql
+
+The wishlist tagged an item "Crafted" or "M+" and nothing else, so a raider could mark a piece only an Engineer can equip, and could not see which dungeon to run.
+
+- **`items.dungeon`** (Kat, 2026-12-28): the dungeon an M+ item drops in, only on a dungeon item (`items_dungeon_source_only`). One name is enough: none of the 413 items drops in two. It is text, not a link to `mplus_dungeons`, because the dungeon list carries names and no ids.
+- **Two more columns for crafted items:** `crafting_profession` and `wear_needs_profession`. No item in the catalog needs a different profession from the one that makes it, so a yes or no is enough.
+- **Both or neither, and only on a crafted item** (`items_profession_crafted_only`). Null means not read yet, so a missing answer never reads as "anyone can wear it".
+- **The migration fills the 413 dungeon and 97 crafted items already on production**, from the lists in the repo and, for the wear requirement, each crafted item's Wowhead tooltip. Four need the profession, all Engineering headgear. `scripts/dungeon-items-sql.js` fills all three for a new list, and the season catalog report names an item without its dungeon or profession.
+- **A boss's place comes from `season_raid_bosses`**, matched by name, so nothing new is stored for the raid order. Season 1 has no rows there, so its bosses sort by name.
+
+---
+
 ## 2026-12-27 -- The Sync export's Sidegrade list holds raid items only (#2314)
 
 Shipped: 20261227104642_sync_export_sidegrade_raid_only.sql

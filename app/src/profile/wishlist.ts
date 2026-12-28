@@ -11,7 +11,15 @@
 
 import type { CatalogItem, WishlistRow, ZoneRow } from './lootPriority';
 import type { SeasonWindow } from './profile';
-import { WISHLIST_SLOTS, itemLinkData, offRaid, secondaryLabel, type ItemLinkData } from './lootPriority';
+import {
+  WISHLIST_SLOTS,
+  bySource,
+  itemLinkData,
+  offRaid,
+  secondaryLabel,
+  whereFrom,
+  type ItemLinkData
+} from './lootPriority';
 
 export type Mark = 'bis' | 'ok' | 'pass';
 export const MARKS: { mark: Mark; label: string }[] = [
@@ -30,6 +38,8 @@ export type EditorRow = {
   // Its Wowhead page: for a tier token, the piece it becomes for the wearer.
   link: ItemLinkData | null;
   stats: string;
+  // Its bosses, its dungeon, or the profession that makes it (#2222).
+  from: string;
   mark: Mark | null;
   takenBy: string | null;
   // The raider's note on the mark, and the saved rows that carry the mark,
@@ -360,7 +370,7 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
 
   const offered = new Map<
     string,
-    { itemId: number; name: string; source: string; link: ItemLinkData | null; stats: string }[]
+    { itemId: number; name: string; source: string; link: ItemLinkData | null; stats: string; from: string }[]
   >(WISHLIST_SLOTS.map((s) => [s, []]));
   for (const item of catalog) {
     if (item.is_placeholder || resolvedIds.has(item.id) || !inSeasonZone(item, seasonCode, zones)) continue;
@@ -371,13 +381,15 @@ export function editorSlots(input: EditorInput): EditorSlot[] {
         name: tokenPiece.get(item.id)?.name ?? item.name,
         source: tokenIds.has(item.id) ? 'tier' : (item.source ?? 'raid'),
         link: itemLinkData(tokenPiece.get(item.id)) ?? itemLinkData(item),
-        stats: secondaryLabel((tokenPiece.get(item.id) ?? item).secondary_stats)
+        stats: secondaryLabel((tokenPiece.get(item.id) ?? item).secondary_stats),
+        from: whereFrom(item)
       });
     }
   }
 
   return WISHLIST_SLOTS.flatMap((slot) => {
-    const items = offered.get(slot)!.sort((a, b) => a.name.localeCompare(b.name));
+    const placed = (i: { itemId: number; name: string; source: string }) => ({ ...i, catalog: byId.get(i.itemId)! });
+    const items = offered.get(slot)!.sort((a, b) => bySource(placed(a), placed(b)));
     if (!items.length) return [];
     const notFromRaid = picks.find((p) => {
       const item = byId.get(p.item_id);

@@ -648,6 +648,24 @@
           "type": "boolean",
           "nullable": true,
           "comment": "Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare."
+        },
+        {
+          "name": "dungeon",
+          "type": "text",
+          "nullable": true,
+          "comment": "Dungeon items only (#2222): the dungeon it drops in, such as Iron Docks. Null until read."
+        },
+        {
+          "name": "crafting_profession",
+          "type": "text",
+          "nullable": true,
+          "comment": "Crafted items only (#2222): the profession that makes it, such as Engineering. Null until read."
+        },
+        {
+          "name": "wear_needs_profession",
+          "type": "boolean",
+          "nullable": true,
+          "comment": "Crafted items only (#2222): whether the wearer needs crafting_profession to equip it, from the item's Wowhead tooltip. Null exactly when crafting_profession is."
         }
       ],
       "indexes": [
@@ -688,6 +706,17 @@
           ]
         },
         {
+          "name": "items_dungeon_source_only",
+          "type": "CHECK",
+          "def": "CHECK (((dungeon IS NULL) OR (source = 'dungeon'::text)))",
+          "table": "public.items",
+          "referenced_table": "",
+          "columns": [
+            "dungeon",
+            "source"
+          ]
+        },
+        {
           "name": "items_expansion_crafted_only",
           "type": "CHECK",
           "def": "CHECK (((source = 'crafted'::text) = (expansion IS NOT NULL)))",
@@ -696,6 +725,18 @@
           "columns": [
             "source",
             "expansion"
+          ]
+        },
+        {
+          "name": "items_profession_crafted_only",
+          "type": "CHECK",
+          "def": "CHECK ((((crafting_profession IS NULL) = (wear_needs_profession IS NULL)) AND ((crafting_profession IS NULL) OR (source = 'crafted'::text))))",
+          "table": "public.items",
+          "referenced_table": "",
+          "columns": [
+            "crafting_profession",
+            "wear_needs_profession",
+            "source"
           ]
         },
         {

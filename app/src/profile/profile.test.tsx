@@ -803,6 +803,23 @@ describe('lootPriority', () => {
     ]);
   });
 
+  it('lists one slot’s picks BiS first, then by where they come from (#2222)', () => {
+    const waist = (id: number, name: string, order: number) => ({
+      ...catalog[4]!,
+      id,
+      name,
+      bosses: [{ name: `Boss ${order}`, order }]
+    });
+    const rows = lootPriority({
+      ...base,
+      // Named so that neither the alphabet nor the picks' order gives the answer.
+      catalog: [waist(21, 'A Last Boss', 8), waist(22, 'B First Boss', 1), waist(23, 'C Sidegrade', 1)],
+      wishlistTeam: true,
+      wishlist: [pick(23, 'Waist', 'ok'), pick(21, 'Waist'), pick(22, 'Waist')]
+    });
+    expect(rows.map((r) => r.item)).toEqual(['B First Boss', 'A Last Boss', 'C Sidegrade']);
+  });
+
   it('lists this season’s BiS picks in slot order, once per ring, with standings and receipts', () => {
     const rows = lootPriority({
       ...base,
@@ -1491,13 +1508,15 @@ describe('Profile > Sims', () => {
               wow_item_id: 268252,
               is_ptr: false,
               icon: null,
-              item_seasons: []
+              item_seasons: [],
+              item_bosses: [{ boss: 'Sszorak' }]
             }
           ]
         })
       })
     );
     const band = (await screen.findByRole('group', { name: 'Band of the Abyss, Head' })).closest('li')!;
+    expect(band.querySelector('.wishlist-item-from')).toHaveTextContent('Sszorak');
     expect(band.querySelector('.wishlist-gains')).toHaveTextContent('M +1.98%H +1.20% (out of date)M +3.00%');
     const gains = band.querySelector('.wishlist-gains') as HTMLElement;
     expect(

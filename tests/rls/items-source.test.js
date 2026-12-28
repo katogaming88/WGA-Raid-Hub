@@ -27,7 +27,7 @@ const run = (q, items, season, source = 'dungeon') =>
       .replace(/^commit;$/m, 'drop table incoming;')
   );
 
-const item = (id, name, slot = 'Back') => ({ id, name, slot, armorType: null });
+const item = (id, name, slot = 'Back') => ({ id, name, slot, armorType: null, dungeon: 'Testing' });
 const seasonsOf = async (q, wowId) =>
   (
     await q(
@@ -72,8 +72,8 @@ describe('the dungeon import SQL', () => {
     await inTxn(async (q) => {
       await run(q, [item(960001, 'Import Test Cloak')], 'src-test');
       await run(q, [item(960001, 'Import Test Cloak')], 'src-test');
-      const { rows } = await q('select source from public.items where wow_item_id = 960001');
-      expect(rows).toEqual([{ source: 'dungeon' }]);
+      const { rows } = await q('select source, dungeon from public.items where wow_item_id = 960001');
+      expect(rows).toEqual([{ source: 'dungeon', dungeon: 'Testing' }]);
       expect(await seasonsOf(q, 960001)).toEqual(['src-test']);
     });
   });
@@ -119,6 +119,45 @@ describe('crafted items belong to the expansion (#1335)', () => {
       expect(rows).toEqual([{ source: 'crafted', expansion: 'Testexp' }]);
       expect(await seasonsOf(q, 960010)).toEqual([]);
     });
+  });
+
+  it('carries the profession and the wear requirement, and fills them on an item already there (#2222)', async () => {
+    await inTxn(async (q) => {
+      await q("update public.seasons set expansion = 'Testexp' where code = 'src-test'");
+      const goggles = { ...item(960013, 'Import Test Goggles', 'Head'), dungeon: 'Engineering' };
+      const read = async () =>
+        (await q('select crafting_profession, wear_needs_profession from public.items where wow_item_id = 960013'))
+          .rows[0];
+      await run(q, [goggles], 'src-test', 'crafted');
+      expect(await read()).toEqual({ crafting_profession: 'Engineering', wear_needs_profession: false });
+      await run(q, [{ ...goggles, needsProfession: true }], 'src-test', 'crafted');
+      expect(await read()).toEqual({ crafting_profession: 'Engineering', wear_needs_profession: true });
+    });
+  });
+
+  it('fills the dungeon on an item already there, and refuses one on any other item (#2222)', async () => {
+    await inTxn(async (q) => {
+      await q("insert into public.items (wow_item_id, name, slot, source) values (960014, 'V', 'Back', 'dungeon')");
+      await run(q, [item(960014, 'V')], 'src-test');
+      expect((await q('select dungeon from public.items where wow_item_id = 960014')).rows[0].dungeon).toBe('Testing');
+    });
+    await expect(
+      inTxn((q) => q("insert into public.items (id, name, slot, dungeon) values (967, 'W', 'Back', 'Iron Docks')"))
+    ).rejects.toThrow(/items_dungeon_source_only/);
+  });
+
+  it('refuses a profession on an item that is not crafted, and one without the other (#2222)', async () => {
+    const add = (source, expansion, profession, needs) =>
+      inTxn((q) =>
+        q(
+          `insert into public.items (id, name, slot, source, expansion, crafting_profession, wear_needs_profession)
+           values (965, 'Z', 'Back', $1, $2, $3, $4)`,
+          [source, expansion, profession, needs]
+        )
+      );
+    await expect(add('raid', null, 'Tailoring', false)).rejects.toThrow(/items_profession_crafted_only/);
+    await expect(add('crafted', 'Testexp', 'Tailoring', null)).rejects.toThrow(/items_profession_crafted_only/);
+    await expect(add('crafted', 'Testexp', null, true)).rejects.toThrow(/items_profession_crafted_only/);
   });
 
   it('stops the run when the season has no expansion', async () => {
