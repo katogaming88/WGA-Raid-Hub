@@ -26,6 +26,10 @@ function fakeDb(): SyncDb & {
       looted.push([personId, teamId, rows]);
       return Promise.resolve({ inserted: rows.length, skipped_not_on_roster: 0 });
     },
+    // Battle.net's spelling first, then the roster's: the same character twice.
+    characters(personId) {
+      return Promise.resolve(personId === 42 ? ['Kato-Area 52', 'Alt-Stormrage', 'kato-Area52'] : ['Other-Stormrage']);
+    },
     upload(personId, data) {
       uploaded.push([personId, data]);
       return Promise.resolve({ written: ['Kato-Stormrage'], refused: [] });
@@ -71,14 +75,24 @@ Deno.test('link refuses a wrong secret, an unknown code and a missing field', as
   assertEquals(db.redeemed.length, 2);
 });
 
-Deno.test('teams answers for a linked key only', async () => {
+Deno.test("teams answers for a linked key only, with its person's characters once each", async () => {
   const db = fakeDb();
   let res = await handle(post({ action: 'teams' }, { 'X-Sync-Key': 'wgas_good' }), { db });
-  assertEquals([res.status, await res.json()], [200, { teams: ACCESS.teams }]);
+  assertEquals(
+    [res.status, await res.json()],
+    [200, { teams: ACCESS.teams, characters: ['Kato-Area 52', 'Alt-Stormrage'] }]
+  );
   res = await handle(post({ action: 'teams' }, { 'X-Sync-Key': 'wgas_unlinked' }), { db });
   assertEquals([res.status, await res.json()], [401, { error: 'unlinked' }]);
   res = await handle(post({ action: 'teams' }), { db });
   assertEquals(res.status, 401);
+});
+
+Deno.test('teams still answers when the characters cannot be read, without a characters list', async () => {
+  const db = fakeDb();
+  db.characters = () => Promise.reject(new Error('connection lost'));
+  const res = await handle(post({ action: 'teams' }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [200, { teams: ACCESS.teams }]);
 });
 
 Deno.test("export answers a team the key may act for, for the key's own person", async () => {

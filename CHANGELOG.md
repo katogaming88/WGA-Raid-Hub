@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.412.0] - 2026-12-28
+
+### Functions
+
+- The Sync app can now get the names of the characters linked to your account, and nobody else's. A later Sync release will use them to show which game account is which (#2290).
+
+### Project
+
+- Time log rows for the addon and Sync work on 2026-12-27 and for #2290 (#2290).
+
 ## [3.411.1] - 2026-12-27
 
 ### Backend

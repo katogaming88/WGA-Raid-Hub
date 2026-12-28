@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   31 h 4 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  32 h 44 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **365 h 38 m**  |             |
+| **All revamp work**                | **367 h 18 m**  |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 13 h 53 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 15 h 33 m | ~22 h 50 m |
 | Bot: new commands | Phase 3 | 6 h 20 m | |
 | Raid nights and lineups | Phase 3 | 35 m | |
 | The look across the site | Phase 3 | 2 h 48 m | ~5 h |
@@ -1411,6 +1411,22 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 10:39-10:46 AM | Addon #127: Kat's look in game, PR #132 merged by Kat, 1.0.0-beta.25 released, cleanup; #2314 filed, #1487 updated | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 69,000 | |
 | 10:46-10:56 AM | #2314: the Sync export's Sidegrade list holds raid items only; migration, test, before and after compared on production's data, stamp 3.411.1, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2314) | 10 m | 10 m build | 60,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 10:53-11:29 AM | #2314: CodeRabbit had nothing, PR #2315 merged by Kat, cleanup, #1487 updated; addon #133 filed | Phase 3: After the new site goes live / Addon and Sync (#2314) | 5 m | ~4 m build, ~1 m Kat | 16,600 | Time estimated from the transcript; waits left out |
+| 11:30-11:36 AM | Addon #133: a pasted import removes items no longer in the export; addon PR #134, merged, 1.0.0-beta.26; addon #135 filed | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 37,100 | Time estimated from the transcript; waits left out |
+| 11:36 AM-12:04 PM | Sync #33: closing the window quits Sync, with a setting to keep it in the tray (sync PR #49, the fresh-agent review); release pull requests start their own checks (sync PR #51); both merged, 0.9.0 released | Phase 3: After the new site goes live / Addon and Sync | 20 m | ~17 m build, ~3 m Kat | 108,200 | Time estimated from the transcript; waits left out |
+| 12:04-12:26 PM | Sync #34: pages no longer flicker while they are open (sync PR #52, the fresh-agent review), merged, 0.9.1 released later that day | Phase 3: After the new site goes live / Addon and Sync | 20 m | ~19 m build, ~1 m Kat | 125,700 | Time estimated from the transcript; waits left out |
+| 4:21-4:28 PM | Addon #121: the guild version check shows everyone in class color; addon PR #136 and its review | Phase 3: After the new site goes live / Addon and Sync | 5 m | 5 m build | 45,100 | Time estimated from the transcript; waits left out |
+| 6:00-6:02 PM | Sync checks for a new version every hour while it is open; sync PR #54 and its review | Phase 3: After the new site goes live / Addon and Sync | 5 m | 5 m build | 209,600 | Time estimated from the transcript; waits left out |
+| 9:56-10:28 PM | Addon #121 merged, 1.0.0-beta.27; addon #137: the version check tells beta numbers apart (addon PR #138); addon #122 closed and off #1487 | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~8 m build, ~2 m Kat | 46,500 | Time estimated from the transcript; waits left out |
+| 10:41-10:45 PM | Addon PR #138 and sync PR #54 merged; sync #35: releases carry only the setup program (sync PR #56) | Phase 3: After the new site goes live / Addon and Sync | 5 m | 5 m build | 21,600 | Time estimated from the transcript; waits left out |
+| 10:58-11:10 PM | Sync #40: the Activity page lists what Sync did (sync PR #57 and its review), merged, 0.10.0 released; sync #58 filed | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~9 m build, ~1 m Kat | 124,300 | Time estimated from the transcript; waits left out |
+| 11:11-11:17 PM | Sync #58: switching the in-game team during a check no longer keeps the old team's data; sync PR #60 and its review | Phase 3: After the new site goes live / Addon and Sync | 5 m | 5 m build | 19,300 | Time estimated from the transcript; waits left out |
+
+### 2026-12-28
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 7:06-7:15 AM | Sync #58 merged by Kat, cleanup, #1487 updated; #2290: Sync gets the signed-in person's linked character names, tried on production's data, stamp 3.412.0, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2290) | 10 m | 10 m build | 220,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
