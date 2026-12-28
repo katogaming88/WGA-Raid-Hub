@@ -27,6 +27,7 @@ import { useDecide, useDeleteReview, useReviews, type Decision } from './useRevi
 import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
+import { HelpLink } from '../help/HelpPanel';
 
 // The officer's Reviews page (#1363), ported from js/tabs/tab-requests.js:
 // items raiders say they got outside the team's raids, which count only once
@@ -43,7 +44,7 @@ export function ReviewsPage() {
         <h1 id="page-title">Reviews</h1>
         <p className="text-muted page-subtitle">
           Items raiders say they got outside the team&apos;s raids, such as the Great Vault. An item counts as received
-          once you approve it. The raider is told either way.
+          once you approve it. The raider is told either way. <HelpLink />
         </p>
       </div>
       <DataState query={reviews} label="reviews">

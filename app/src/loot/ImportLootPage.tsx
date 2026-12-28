@@ -20,6 +20,7 @@ import { useLootAccess } from '../settings/useSettings';
 import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
+import { HelpLink } from '../help/HelpPanel';
 
 // The officer's Import loot page (#1363), ported from js/tabs/tab-loot-import.js:
 // paste an RCLootCouncil export, then check each paste went through in the
@@ -39,7 +40,7 @@ export function ImportLootPage() {
         <h1 id="page-title">Import loot</h1>
         <p className="text-muted page-subtitle">
           In game, open RCLootCouncil, choose Export, then JSON, and copy what it shows. Paste it here. You can paste
-          several nights at once: awards already on file are skipped.
+          several nights at once: awards already on file are skipped. <HelpLink />
         </p>
       </div>
       {/* Side by side, so an import is seen landing in the list (#1769). */}

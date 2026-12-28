@@ -25,6 +25,7 @@ import {
 import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
 import './loot.css';
+import { HelpLink } from '../help/HelpPanel';
 
 // "Nick (Character)", as the current site's picker shows a raider.
 export const pickerName = (p: Pick<PlayerRow, 'name_realm' | 'nickname'>) =>
@@ -47,7 +48,7 @@ export function ReassignPage() {
         <h1 id="page-title">Reassign loot</h1>
         <p className="text-muted page-subtitle">
           For an item loot council gave one raider that was then traded in game to someone else. Find the raider who has
-          it on file, or the item itself, and move it. Everywhere received items show follows the change.
+          it on file, or the item itself, and move it. Everywhere received items show follows the change. <HelpLink />
         </p>
       </div>
       {can('manageLoot') ? (
