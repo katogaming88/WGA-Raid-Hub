@@ -441,7 +441,8 @@ const COMPONENTS_V2 = 1 << 15;
 const text = (content: string) => ({ type: 10, content });
 // Discord's limit on a message's text, less room for the headings.
 const MOST_TEXT = 3600;
-const MARKS = '-# ▲ comes in for this boss · ▼ goes out for this boss · – sitting out';
+// Short enough for one line on a phone.
+const MARKS = '-# ▲ comes in · ▼ goes out · – sits out';
 
 // The post for some raid nights, a grid each. `files` names each night's
 // picture, or is null for a night sent as text. `pingRoleId` tags the role.
@@ -460,7 +461,8 @@ export function lineupMessage(
     const swaps = swapLines(n.grid).map((line) => line.replace(/^(\d+)\./, '**$1**'));
     const body =
       `**${nightLabel(n.raidDate, n.night)}** · ${count}\n` +
-      n.grid.bosses.map((b, k) => `**${k + 1}** ${b}`).join(' · ') +
+      // A no-break space, so a line never ends between a number and its boss.
+      n.grid.bosses.map((b, k) => `**${k + 1}**\u00a0${b}`).join(' · ') +
       (!file && swaps.length ? `\n\n**Swaps**\n${swaps.join('\n')}` : '');
     return {
       type: 17,
