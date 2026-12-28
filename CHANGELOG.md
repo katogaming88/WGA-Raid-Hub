@@ -16,7 +16,7 @@ answers to.
 
 ### Functions
 
-- The bot's boss lineup picture stays readable when a lot of people swap. A boss nobody is picked for yet no longer makes the whole raid show as coming in for the next one, and a boss with more than six people coming in or going out lists five names and then "+15 more" (#2326).
+- The bot's boss lineup post is easy to read in Discord: the picture shows larger, with raiders in two columns, and lists the swaps by boss number under the ranged. The boss names and what the marks mean are text in the post. A boss nobody is picked for yet no longer makes the whole raid show as coming in for the next one, and a boss with more than six people coming in or going out lists five names and then "+15 more". Lineups already posted change to the new look on their own (#2326).
 
 ### Project
 
