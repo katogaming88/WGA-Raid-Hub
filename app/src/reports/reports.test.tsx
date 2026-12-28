@@ -328,3 +328,14 @@ describe('Priority order health page', () => {
     );
   });
 });
+
+describe('Performance trends page', () => {
+  it('says when it is coming and shows a marked example (#2259)', async () => {
+    renderApp('/g/wga/t/phoenix/officer/reports/performance', handlers(TABLES));
+    expect(await screen.findByText('Coming soon! Tentative date: February 16')).toBeInTheDocument();
+    const trend = screen.getByRole('table', { name: 'Example season trend' });
+    expect(within(trend).getByRole('row', { name: /Katorrí/ })).toHaveTextContent('+10.5%');
+    expect(screen.getByRole('table', { name: 'Example progression deaths' })).toBeInTheDocument();
+    expect(screen.getAllByText(/Made-up numbers/)).toHaveLength(2);
+  });
+});

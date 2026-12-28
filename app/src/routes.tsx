@@ -10,6 +10,7 @@ import { MplusPage } from './mplus/MplusPage';
 import { BossGroupsPage } from './calendar/BossGroupsPage';
 import { AttendanceManagePage } from './attendance/AttendanceManagePage';
 import { BenchFairnessPage, LootFairnessPage } from './reports/FairnessPages';
+import { PerformancePage } from './reports/PerformancePage';
 import { RaidNightsPage, TierSetsPage } from './reports/TableReports';
 import { BisDemandPage, LootPacePage, PriorityHealthPage } from './reports/SeasonReports';
 import { LineupReportPage } from './reports/LineupReport';
@@ -85,6 +86,7 @@ const BUILT_PAGES: Record<string, ReactElement> = {
   'officer/reassign': <ReassignPage />,
   'officer/groups': <BossGroupsPage />,
   'officer/attendance': <AttendanceManagePage />,
+  'officer/reports/performance': <PerformancePage />,
   'officer/reports/loot-fairness': <LootFairnessPage />,
   'officer/reports/bench-fairness': <BenchFairnessPage />,
   'officer/reports/boss-lineups': <LineupReportPage />,
