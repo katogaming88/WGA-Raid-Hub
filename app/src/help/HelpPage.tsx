@@ -97,6 +97,25 @@ export function HelpPage() {
 
       <VideoTours />
 
+      <section className="help-discord" id="discord-commands" aria-labelledby="help-discord">
+        <h2 id="help-discord" className="help-heading">
+          Discord commands
+        </h2>
+        <p className="text-muted">Do the everyday things from your guild’s Discord, without opening the site.</p>
+        {[false, true].map((officers) => (
+          <Fragment key={String(officers)}>
+            {officers && <h3>Officers</h3>}
+            <ul className="help-links">
+              {GUIDES.filter((g) => g.topic === 'discord' && !!g.officers === officers).map((g) => (
+                <li key={g.id}>
+                  <GuideLink id={g.id} />
+                </li>
+              ))}
+            </ul>
+          </Fragment>
+        ))}
+      </section>
+
       <section className="help-setup-part" aria-labelledby="help-setup">
         <h2 id="help-setup" className="help-heading">
           Bringing your guild here
@@ -311,7 +330,14 @@ export function GuideBody({
         {guide.steps.map((step, i) => (
           <li key={step}>
             <span className={guide.marked?.includes(i + 1) ? 'help-step-n is-marked' : 'help-step-n'}>{i + 1}</span>
-            <span>{step}</span>
+            <span>
+              {step}
+              {guide.shots
+                ?.filter((shot) => shot.step === i + 1)
+                .map((shot) => (
+                  <img key={shot.file} className="help-picture" src={`/help-shots/${shot.file}.png`} alt={shot.alt} />
+                ))}
+            </span>
           </li>
         ))}
       </ol>

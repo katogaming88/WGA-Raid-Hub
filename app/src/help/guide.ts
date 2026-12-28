@@ -29,6 +29,9 @@ export type Guide = {
   menu?: MenuId;
   // A step happens in a pop-up: a picture of it open, help-shots/<id>-popup.png.
   popup?: string;
+  // Pictures from Discord (#2295), each under the step it shows; the file is
+  // app/public/help-shots/<file>.png, taken by hand (help:shots only takes the site).
+  shots?: { step: number; file: string; alt: string }[];
   steps: string[];
 };
 
@@ -49,13 +52,14 @@ export const MENUS = {
   'new-team': 'New team at the bottom of the team picker, open at the top of the sidebar'
 };
 
-export type TopicId = 'start' | 'loot' | 'raid' | 'gear';
+export type TopicId = 'start' | 'loot' | 'raid' | 'gear' | 'discord';
 
 export const TOPICS: { id: TopicId; title: string }[] = [
   { id: 'start', title: 'Getting started' },
   { id: 'loot', title: 'Wishlist and loot priority' },
   { id: 'raid', title: 'Raid nights and attendance' },
-  { id: 'gear', title: 'Gear from outside the raid' }
+  { id: 'gear', title: 'Gear from outside the raid' },
+  { id: 'discord', title: 'Discord commands' }
 ];
 
 const PROFILE: Place = { label: 'My profile', to: (b) => `${b.team}/me` };
@@ -480,6 +484,195 @@ export const GUIDES: Guide[] = [
       'Choose the raider who has it on file. Their loot for each season appears; or search for the item and its matches are listed.',
       'Choose Reassign beside the item, pick who it goes to under Give it to, and choose Reassign again.',
       'The change shows everywhere received items show, and the move is listed under Past reassignments.'
+    ]
+  },
+  {
+    id: 'discord-basics',
+    topic: 'discord',
+    title: 'Use the bot’s commands',
+    quick:
+      'Type / in your guild’s Discord and pick a WGA Raid Hub command. Only you see the answer, unless the command posts something for the channel.',
+    steps: [
+      'Type / in any channel the bot can see, then the command, such as /raider me. /help lists the commands you can use and where your team’s posts go.',
+      'Fill in the boxes Discord shows, then press Enter. +1 more or +3 more holds the optional ones.',
+      'The team box only matters when you are on more than one team in this Discord. Leave it empty otherwise.',
+      'If a command is missing, reload Discord: Ctrl+R on a computer, or close and reopen the app on a phone. Discord keeps the old list until then.',
+      'The /officer commands show only to people with Manage Server in Discord, unless a server admin opens them to more roles. Raid Hub still checks your rank on each one.'
+    ]
+  },
+  {
+    id: 'cmd-raider-me',
+    topic: 'discord',
+    title: '/raider me: your setup at a glance',
+    quick: 'Shows your wishlist, sims, season signup and items received, with buttons to fix them.',
+    steps: [
+      'Type /raider me and press Enter.',
+      'Wishlist says whether any slot still lacks a BiS pick. Sims, Season signup and Items received follow.',
+      'Choose Fix my wishlist or Open my profile to go to the site.'
+    ]
+  },
+  {
+    id: 'cmd-raider-schedule',
+    topic: 'discord',
+    title: '/raider schedule: your next raid nights',
+    quick: 'Lists your team’s raid nights for the next two weeks and what you have answered for each.',
+    steps: [
+      'Type /raider schedule and press Enter.',
+      'Each night shows its time in your own time zone and your answer. You count as Present unless you said otherwise; an optional night has no answer until you give one.',
+      'To change an answer, use the raid night’s signup post in Discord or the Calendar on the site.'
+    ]
+  },
+  {
+    id: 'cmd-raider-leave',
+    topic: 'discord',
+    title: '/raider leave: set or end your leave',
+    quick: 'Away for a while? Set your leave and those raid nights fill in as Extended Leave. Officers are told.',
+    steps: [
+      'Type /raider leave and press Enter. It shows your leave, if you have one.',
+      'Choose Set leave. Give the date you leave, the date you are back if you know it, and why.',
+      'To change it, run the command again and choose Change dates.',
+      'Back early? Choose End leave now, or Cancel leave if it has not started. The next night counts as normal.'
+    ]
+  },
+  {
+    id: 'cmd-raider-received',
+    topic: 'discord',
+    title: '/raider received: mark an item you got',
+    quick: 'Got an item outside the guild’s raids? Mark it received so it stops counting as something you need.',
+    shots: [
+      { step: 1, file: 'discord-received-1', alt: 'The item box, listing wishlist items.' },
+      { step: 2, file: 'discord-received-2', alt: 'The from box: Great Vault, M+, Crafted and more.' },
+      { step: 3, file: 'discord-received-3', alt: 'The track box: Mythic 9/6, Mythic, Heroic, Champion.' },
+      { step: 4, file: 'discord-received-4', alt: 'The answer: marked received, and it is on your profile.' },
+      { step: 5, file: 'discord-received-5', alt: 'The answer for an item already marked.' }
+    ],
+    steps: [
+      'Type /raider received and pick the item. Your wishlist shows first; type to search every item this season.',
+      'Pick how you got it.',
+      'Pick the track, then press Enter.',
+      'Only you see the answer. Some items count at once; others wait for an officer to check them.',
+      'An item you already marked at that track is not added twice.'
+    ]
+  },
+  {
+    id: 'cmd-raider-sim',
+    topic: 'discord',
+    title: '/raider sim: add a sim',
+    quick: 'Paste a Raidbots droptimizer or QE Live report so officers can see your upgrades.',
+    shots: [
+      { step: 2, file: 'discord-sim-1', alt: 'The link box with a Raidbots address pasted in.' },
+      { step: 3, file: 'discord-sim-2', alt: 'The answer: sim saved, with the biggest upgrades.' },
+      { step: 4, file: 'discord-sim-3', alt: 'The answer for a report run on another character.' }
+    ],
+    steps: [
+      'Run your droptimizer on the character you raid with, and copy the finished report’s address.',
+      'Type /raider sim, paste the address in link, and press Enter.',
+      'The answer lists your biggest upgrades and how long the sim counts. A sim for a spec other than your roster spec is saved for information only.',
+      'A report run on another character is turned down.'
+    ]
+  },
+  {
+    id: 'cmd-boe-found',
+    topic: 'discord',
+    title: '/boe found: report a BoE',
+    quick: 'Found a BoE? Report it before you put it in the guild bank, so the sale and your cut are tracked.',
+    shots: [
+      { step: 1, file: 'discord-boe-1', alt: 'The item box, listing this season’s BoEs.' },
+      { step: 2, file: 'discord-boe-2', alt: 'The track box: Champion, Hero, Myth.' },
+      { step: 3, file: 'discord-boe-3', alt: 'The rank box, 1/6 to 6/6.' },
+      { step: 4, file: 'discord-boe-4', alt: 'The optional boxes: character, donate, note, team.' },
+      { step: 5, file: 'discord-boe-5', alt: 'The answer: reported, and you get your cut when it sells.' },
+      { step: 5, file: 'discord-boe-6', alt: 'The post the BoE managers see.' }
+    ],
+    steps: [
+      'Type /boe found and pick the item from this season’s BoEs.',
+      'Pick its track.',
+      'Pick its upgrade rank.',
+      'Optional: character, when it wasn’t the one on your team; donate, to give your cut to the guild; and a note for the BoE managers.',
+      'Press Enter. It goes on the BoE page, and the BoE managers see a post. Then put the item in the guild bank.'
+    ]
+  },
+  {
+    id: 'cmd-mplus-start',
+    topic: 'discord',
+    title: '/mplus start: start an M+ group',
+    quick: 'Start a group your team can ask to join, without leaving Discord.',
+    shots: [
+      { step: 1, file: 'discord-mplus-1', alt: 'The day box: Today, Tomorrow and the coming dates.' },
+      { step: 2, file: 'discord-mplus-2', alt: 'The time box, in half hours.' },
+      { step: 3, file: 'discord-mplus-3', alt: 'The dungeon box, listing this season’s dungeons.' },
+      { step: 4, file: 'discord-mplus-4', alt: 'A note typed in the note box.' },
+      { step: 5, file: 'discord-mplus-5', alt: 'The answer: your group is up, with the reminder menu.' },
+      { step: 6, file: 'discord-mplus-6', alt: 'The bot’s first direct message.' }
+    ],
+    steps: [
+      'Type /mplus start. In day, pick from the list or type one, such as Sat or Dec 30.',
+      'In time, pick one or type one, such as 8pm.',
+      'Give the key level, and pick a dungeon if you have one in mind.',
+      'Optional: a range up to a second key level, who you still need, your role, an armor type, a note and which character.',
+      'Press Enter. The answer has a menu for when the bot reminds you, and a link to accept or decline people.',
+      'The reminder comes as a direct message. If it can’t reach you, turn on Direct Messages in the server’s Privacy Settings.'
+    ]
+  },
+  {
+    id: 'cmd-mplus-find',
+    topic: 'discord',
+    title: '/mplus find: join an M+ group',
+    quick: 'Lists your team’s coming M+ groups, with a button to ask to join each one with room.',
+    steps: [
+      'Type /mplus find and press Enter. Each group shows its time, dungeon and key, who it needs, who is in it and the leader’s note.',
+      'Choose Ask to join on the group you want.',
+      'Pick which character and role you would bring.',
+      'The leader accepts or declines on the site. The menu under the answer sets when the bot reminds you.'
+    ]
+  },
+  {
+    id: 'cmd-officer-nudge',
+    topic: 'discord',
+    title: '/officer nudge-missing: chase missing wishlists',
+    officers: true,
+    quick: 'Sends a direct message to every raider missing a wishlist or a BiS pick on it.',
+    steps: [
+      'Type /officer nudge-missing and press Enter. You need the Manage loot and View loot permissions on the team.',
+      'Each of those raiders gets a message saying what is missing, with a link to fix it.',
+      'The answer lists who was messaged, who was skipped because they were messaged in the last 24 hours, and who could not be reached.'
+    ]
+  },
+  {
+    id: 'cmd-officer-signups',
+    topic: 'discord',
+    title: '/officer missing-signups: who hasn’t signed up',
+    officers: true,
+    quick: 'Lists who on the roster hasn’t signed up for the coming season, by role.',
+    steps: [
+      'Type /officer missing-signups and press Enter. You need permission to manage the team’s signups, and signups have to be open.',
+      'Read the list: Tanks, Healers and DPS.',
+      'Choose DM them a reminder to message them. Anyone reminded in the last 24 hours is skipped.'
+    ]
+  },
+  {
+    id: 'cmd-officer-invite',
+    topic: 'discord',
+    title: '/officer invite: post your invite link',
+    officers: true,
+    quick: 'Posts your team’s invite link in the channel you are in.',
+    shots: [{ step: 2, file: 'discord-invite-1', alt: 'The invite link posted in a channel.' }],
+    steps: [
+      'Go to the channel where the link should appear.',
+      'Type /officer invite and press Enter. You need permission to edit the team’s roster.',
+      'If the team has no link, make one on Settings, then Invite link, and run it again.'
+    ]
+  },
+  {
+    id: 'cmd-officer-lineup',
+    topic: 'discord',
+    title: '/officer post lineup: post the boss lineup',
+    officers: true,
+    quick: 'Posts a raid night’s boss lineup to your lineup channel right away.',
+    steps: [
+      'Type /officer post lineup. You need permission to edit the team’s raid schedule.',
+      'Leave date empty for the next raid night, or type one as YYYY-MM-DD.',
+      'Press Enter. The lineup goes to the channel picked on Settings, then Discord, under Weekly lineup.'
     ]
   }
 ];
