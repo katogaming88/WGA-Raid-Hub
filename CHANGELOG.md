@@ -12,12 +12,18 @@ answers to.
 
 ---
 
-## [3.412.1] - 2026-12-28
+## [3.412.3] - 2026-12-28
 
 ### Project
 
 - Help in the new app has a Discord commands section: a short guide for each of the bot's commands, with pictures from Discord that open full size when tapped (#2295).
-- Time log rows for #2290, sync #43 and #2295 (#2295).
+- Time log rows for #2290, sync #43, #2295 and #2324 (#2295).
+
+## [3.412.2] - 2026-12-28
+
+### Project
+
+- Help in the new app’s sidebar always opens the main Help page. A page’s own guide opens from the "Help guide" link under its title, which Loot priority, Import loot, Reassign loot and Reviews now have too (#2324).
 
 ## [3.412.0] - 2026-12-28
 

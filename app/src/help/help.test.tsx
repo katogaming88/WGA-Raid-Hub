@@ -211,14 +211,11 @@ describe('the Help page', () => {
     expect(within(site).getByRole('link', { name: /Support Discord/ })).toHaveAttribute('href', SUPPORT_DISCORD_URL);
   });
 
-  it('opens the page\u2019s own guide beside it from the sidebar (#1972)', async () => {
+  it('opens the Help page from the sidebar, and the page\u2019s guide from its own link (#2324)', async () => {
     renderApp('/g/wga/t/phoenix/roster', asMember());
     const site = await screen.findByRole('complementary');
-    expect(within(site).getByRole('link', { name: 'Help' })).toHaveAttribute(
-      'href',
-      '/g/wga/t/phoenix/roster?help=claim'
-    );
-    await userEvent.click(within(site).getByRole('link', { name: 'Help' }));
+    expect(within(site).getByRole('link', { name: 'Help' })).toHaveAttribute('href', '/help');
+    await userEvent.click(await screen.findByRole('link', { name: 'Help guide' }));
     const panel = await screen.findByRole('dialog');
     expect(within(panel).getByRole('heading', { name: guideById('claim').title })).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Roster' })).toBeInTheDocument();
