@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.412.4] - 2026-12-28
+
+### Project
+
+- Performance trends in the new app says it is coming soon, tentatively February 16, and shows a marked example of the report with made-up numbers (#2259).
+- Time log rows for the #2295 merge and #2259 (#2259).
+
 ## [3.412.3] - 2026-12-28
 
 ### Project

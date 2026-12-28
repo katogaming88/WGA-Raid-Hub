@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  33 h 29 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  33 h 59 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **368 h 3 m**  |             |
+| **All revamp work**                | **368 h 33 m**  |             |
 
 ### By area
 
@@ -45,7 +45,8 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
 | Addon and Sync | Phase 3 | 15 h 43 m | ~22 h 50 m |
-| Bot: new commands | Phase 3 | 6 h 40 m | |
+| Bot: new commands | Phase 3 | 6 h 45 m | |
+| Reports and audit | Phase 3 | 25 m | ~14 h 20 m |
 | Raid nights and lineups | Phase 3 | 35 m | |
 | The look across the site | Phase 3 | 3 h 3 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 4 h 51 m | ~13 h |
@@ -1432,6 +1433,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 7:40-7:50 AM | #2295: the Discord command guides in Help, Kat's pictures with the invite code blanked, test, stamp 3.412.1, changelog, these rows | Phase 3: After the new site goes live / Bot: new commands (#2295) | 10 m | 10 m build | 200,000 | Time and tokens estimated to the end of the build. Waiting on the rest of Kat's pictures; review and merge not yet counted |
 | 1:29-1:40 PM | #2295: Kat's 14 new pictures added (other people's names swapped for Sandbox ones), pictures open full size when tapped; #2323 filed (M+ with a linked alt) and added to #1487 | Phase 3: After the new site goes live / Bot: new commands (#2295) | 10 m | 10 m build | 250,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 1:35-1:53 PM | #2324: Help in the sidebar opens the main Help page, Help guide links on four loot pages, tests, screenshot, PR #2325 merged by Kat, cleanup | Phase 3: After the new site goes live / The look across the site (#2324) | 15 m | ~13 m build, ~2 m Kat | 120,000 | Time and tokens estimated; the preflight wait overlaps |
+| 1:55-2:02 PM | #2326 filed (lineup picture unreadable), #2295 merged (PR #2322), cleanup, #1487 updated | Phase 3: After the new site goes live / Bot: new commands (#2295) | 5 m | ~4 m build, ~1 m Kat | 40,000 | Time and tokens estimated |
+| 2:03-2:30 PM | #2259: mockups of Performance trends (Kat picked table and deaths), the page, tests, stamp 3.412.4, changelog, these rows | Phase 3: After the new site goes live / Reports and audit (#2259) | 25 m | ~22 m build, ~3 m Kat | 250,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

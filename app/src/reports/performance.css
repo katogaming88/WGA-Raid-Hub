@@ -1,0 +1,8 @@
+.trend-soon {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.trend-line {
+  display: block;
+}
