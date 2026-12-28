@@ -137,11 +137,9 @@ describe('crafted items belong to the expansion (#1335)', () => {
 
   it('fills the dungeon on an item already there, and refuses one on any other item (#2222)', async () => {
     await inTxn(async (q) => {
-      await q(
-        "insert into public.items (id, wow_item_id, name, slot, source) values (966, 960014, 'V', 'Back', 'dungeon')"
-      );
+      await q("insert into public.items (wow_item_id, name, slot, source) values (960014, 'V', 'Back', 'dungeon')");
       await run(q, [item(960014, 'V')], 'src-test');
-      expect((await q('select dungeon from public.items where id = 966')).rows[0].dungeon).toBe('Testing');
+      expect((await q('select dungeon from public.items where wow_item_id = 960014')).rows[0].dungeon).toBe('Testing');
     });
     await expect(
       inTxn((q) => q("insert into public.items (id, name, slot, dungeon) values (967, 'W', 'Back', 'Iron Docks')"))
