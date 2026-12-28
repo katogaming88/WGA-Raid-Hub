@@ -58,11 +58,11 @@ describe('parseDungeonLoot', () => {
     const sql = dungeonItemsSql(parsed, {});
     // A crafted item takes the season's expansion, not a season link (#1335).
     expect(sql).toContain(
-      "'crafted', (select expansion from public.seasons where code = 'MID2'), profession, wear_needs from incoming"
+      "'crafted', (select expansion from public.seasons where code = 'MID2'), dungeon, profession, wear_needs from incoming"
     );
     expect(sql).not.toContain('item_seasons');
     // Its first column is the profession (#2222).
-    expect(sql).toContain("(7, 'Forged Helm', 'Head', 'Plate', null, false, 'Blacksmithing', false)");
+    expect(sql).toContain("(7, 'Forged Helm', 'Head', 'Plate', null, false, null, 'Blacksmithing', false)");
     expect(parseDungeonLoot(HEAD + 'D | B | 1 | Hood | Head | Leather').source).toBe('dungeon');
     expect(() => parseDungeonLoot(HEAD + '-- source: vendor\nD | B | 1 | Hood | Head | Leather')).toThrow(
       /Unknown source/
@@ -83,12 +83,15 @@ describe('parseDungeonLoot', () => {
 });
 
 describe('dungeonItemsSql', () => {
-  const parsed = { season: 'MID2', items: [{ id: 5, name: "Slayer's Hood", slot: 'Head', armorType: 'Leather' }] };
+  const parsed = {
+    season: 'MID2',
+    items: [{ id: 5, name: "Slayer's Hood", slot: 'Head', armorType: 'Leather', dungeon: 'Iron Docks' }]
+  };
 
   it('doubles an apostrophe, adds the item as a dungeon item and files it under the season', () => {
     const sql = dungeonItemsSql(parsed, { 5: 'inv_helm_01' });
     expect(sql).toContain("'Slayer''s Hood'");
-    expect(sql).toContain("'dungeon', null, profession, wear_needs from incoming");
+    expect(sql).toContain("'dungeon', null, dungeon, profession, wear_needs from incoming");
     expect(sql).toContain("select i.id, 'MID2' from incoming");
     expect(sql).toContain("'inv_helm_01'");
   });
@@ -100,7 +103,7 @@ describe('dungeonItemsSql', () => {
   });
 
   it('writes null for an item whose icon lookup failed', () => {
-    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null, false, null, null)");
+    expect(dungeonItemsSql(parsed, {})).toContain("'Leather', null, false, 'Iron Docks', null, null)");
   });
 });
 

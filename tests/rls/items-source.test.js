@@ -27,7 +27,7 @@ const run = (q, items, season, source = 'dungeon') =>
       .replace(/^commit;$/m, 'drop table incoming;')
   );
 
-const item = (id, name, slot = 'Back') => ({ id, name, slot, armorType: null });
+const item = (id, name, slot = 'Back') => ({ id, name, slot, armorType: null, dungeon: 'Testing' });
 const seasonsOf = async (q, wowId) =>
   (
     await q(
@@ -72,8 +72,8 @@ describe('the dungeon import SQL', () => {
     await inTxn(async (q) => {
       await run(q, [item(960001, 'Import Test Cloak')], 'src-test');
       await run(q, [item(960001, 'Import Test Cloak')], 'src-test');
-      const { rows } = await q('select source from public.items where wow_item_id = 960001');
-      expect(rows).toEqual([{ source: 'dungeon' }]);
+      const { rows } = await q('select source, dungeon from public.items where wow_item_id = 960001');
+      expect(rows).toEqual([{ source: 'dungeon', dungeon: 'Testing' }]);
       expect(await seasonsOf(q, 960001)).toEqual(['src-test']);
     });
   });
@@ -133,6 +133,19 @@ describe('crafted items belong to the expansion (#1335)', () => {
       await run(q, [{ ...goggles, needsProfession: true }], 'src-test', 'crafted');
       expect(await read()).toEqual({ crafting_profession: 'Engineering', wear_needs_profession: true });
     });
+  });
+
+  it('fills the dungeon on an item already there, and refuses one on any other item (#2222)', async () => {
+    await inTxn(async (q) => {
+      await q(
+        "insert into public.items (id, wow_item_id, name, slot, source) values (966, 960014, 'V', 'Back', 'dungeon')"
+      );
+      await run(q, [item(960014, 'V')], 'src-test');
+      expect((await q('select dungeon from public.items where id = 966')).rows[0].dungeon).toBe('Testing');
+    });
+    await expect(
+      inTxn((q) => q("insert into public.items (id, name, slot, dungeon) values (967, 'W', 'Back', 'Iron Docks')"))
+    ).rejects.toThrow(/items_dungeon_source_only/);
   });
 
   it('refuses a profession on an item that is not crafted, and one without the other (#2222)', async () => {

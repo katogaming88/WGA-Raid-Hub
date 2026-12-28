@@ -900,7 +900,7 @@
   margin-left: 0;
 }
 
-/* Its stats, and the boss or profession it comes from (#2222). */
+/* Its stats, and the boss, dungeon or profession it comes from (#2222). */
 .wishlist-item-detail {
   display: flex;
   flex-wrap: wrap;

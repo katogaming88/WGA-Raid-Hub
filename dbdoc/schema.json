@@ -650,6 +650,12 @@
           "comment": "Whether the item's Wowhead tooltip shows a socket (#2231), read with has_effect. On a ring or neck that is the extra socket a rare one drops with, and the Priority page suggests it as rare."
         },
         {
+          "name": "dungeon",
+          "type": "text",
+          "nullable": true,
+          "comment": "Dungeon items only (#2222): the dungeon it drops in, such as Iron Docks. Null until read."
+        },
+        {
           "name": "crafting_profession",
           "type": "text",
           "nullable": true,
@@ -697,6 +703,17 @@
           "referenced_table": "",
           "columns": [
             "armor_type"
+          ]
+        },
+        {
+          "name": "items_dungeon_source_only",
+          "type": "CHECK",
+          "def": "CHECK (((dungeon IS NULL) OR (source = 'dungeon'::text)))",
+          "table": "public.items",
+          "referenced_table": "",
+          "columns": [
+            "dungeon",
+            "source"
           ]
         },
         {

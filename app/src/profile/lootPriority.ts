@@ -47,6 +47,8 @@ export type CatalogItem = {
   has_socket?: boolean | null;
   // The bosses that drop it, in the raid's order (#2222).
   bosses?: { name: string; order: number }[];
+  // The dungeon an M+ item drops in (#2222).
+  dungeon?: string | null;
   // A crafted item's profession, and whether the wearer needs it too (#2222).
   crafting_profession?: string | null;
   wear_needs_profession?: boolean | null;
@@ -81,12 +83,13 @@ const SOURCE_TAGS: Record<string, string> = { tier: 'Tier', dungeon: 'M+', craft
 export const sourceTag = (source: string): string | null => SOURCE_TAGS[source] ?? null;
 
 // Where to get an item, in words (#2222): a raid item's or tier token's
-// bosses, or the profession that makes a crafted one. '' when not known.
+// bosses, an M+ item's dungeon, or the profession that makes a crafted one. '' when not known.
 export function whereFrom(item: CatalogItem): string {
   if (item.crafting_profession) {
     const needs = item.wear_needs_profession ? ` (needs ${item.crafting_profession} to wear)` : '';
     return `Made with ${item.crafting_profession}${needs}`;
   }
+  if (item.dungeon) return item.dungeon;
   return (item.bosses ?? []).map((b) => b.name).join(' / ');
 }
 

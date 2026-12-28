@@ -104,19 +104,21 @@ export function keepsItem(facts, { minQuality, minItemLevel }) {
 
 export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {}) {
   const crafted = source === 'crafted';
-  // A crafted list's first column is the profession (#2222).
-  const profession = (i) =>
-    crafted ? `${sqlString(i.dungeon)}, ${sqlBool(Boolean(i.needsProfession))}` : 'null, null';
+  // The list's first column is the dungeon, or for a crafted list the profession (#2222).
+  const origin = (i) =>
+    crafted
+      ? `null, ${sqlString(i.dungeon)}, ${sqlBool(Boolean(i.needsProfession))}`
+      : `${sqlString(i.dungeon)}, null, null`;
   const rows = items.map(
     (i) =>
-      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])}, ${sqlBool(Boolean(i.isPtr))}, ${profession(i)})`
+      `  (${sqlNumber(i.id)}, ${sqlString(i.name)}, ${sqlString(i.slot)}, ${sqlString(i.armorType)}, ${sqlString(icons[i.id])}, ${sqlBool(Boolean(i.isPtr))}, ${origin(i)})`
   );
   const expansion = `(select expansion from public.seasons where code = ${sqlString(season)})`;
   return [
     `-- ${source} items for season ${season} (#1166): ${items.length} rows.`,
     '-- Made by scripts/dungeon-items-sql.js. Items already in the catalog are kept and only get the season.',
     'begin;',
-    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text, is_ptr boolean, profession text, wear_needs boolean) on commit drop;',
+    'create temp table incoming (wow_item_id integer primary key, name text, slot text, armor_type text, icon text, is_ptr boolean, dungeon text, profession text, wear_needs boolean) on commit drop;',
     'insert into incoming values',
     rows.join(',\n') + ';',
     // A unique index on wow_item_id and one on lower(name) both guard the
@@ -130,17 +132,13 @@ export function dungeonItemsSql({ season, source = 'dungeon', items }, icons = {
           'end $$;'
         ]
       : []),
-    'insert into public.items (wow_item_id, name, slot, armor_type, icon, is_ptr, source, expansion, crafting_profession, wear_needs_profession)',
-    `select wow_item_id, name, slot, armor_type, icon, is_ptr, ${sqlString(source)}, ${crafted ? expansion : 'null'}, profession, wear_needs from incoming`,
+    'insert into public.items (wow_item_id, name, slot, armor_type, icon, is_ptr, source, expansion, dungeon, crafting_profession, wear_needs_profession)',
+    `select wow_item_id, name, slot, armor_type, icon, is_ptr, ${sqlString(source)}, ${crafted ? expansion : 'null'}, dungeon, profession, wear_needs from incoming`,
     'on conflict do nothing;',
     'update public.items i set is_ptr = n.is_ptr from incoming n',
     ' where i.wow_item_id = n.wow_item_id and i.is_ptr <> n.is_ptr;',
-    ...(crafted
-      ? [
-          'update public.items i set crafting_profession = n.profession, wear_needs_profession = n.wear_needs from incoming n',
-          " where i.wow_item_id = n.wow_item_id and i.source = 'crafted';"
-        ]
-      : []),
+    'update public.items i set dungeon = n.dungeon, crafting_profession = n.profession, wear_needs_profession = n.wear_needs from incoming n',
+    ` where i.wow_item_id = n.wow_item_id and i.source = ${sqlString(source)};`,
     // Stop, and undo everything, if any listed item is not in the catalog as
     // a dungeon or crafted item: a name clash with another item would
     // otherwise leave it silently unoffered.

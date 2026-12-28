@@ -38,7 +38,7 @@ export type EditorRow = {
   // Its Wowhead page: for a tier token, the piece it becomes for the wearer.
   link: ItemLinkData | null;
   stats: string;
-  // Its bosses, or the profession that makes it (#2222).
+  // Its bosses, its dungeon, or the profession that makes it (#2222).
   from: string;
   mark: Mark | null;
   takenBy: string | null;

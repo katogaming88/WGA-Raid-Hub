@@ -1462,6 +1462,7 @@ export type Database = {
           armor_type: string | null
           crafting_profession: string | null
           drops_myth_top: boolean
+          dungeon: string | null
           expansion: string | null
           has_effect: boolean | null
           has_socket: boolean | null
@@ -1485,6 +1486,7 @@ export type Database = {
           armor_type?: string | null
           crafting_profession?: string | null
           drops_myth_top?: boolean
+          dungeon?: string | null
           expansion?: string | null
           has_effect?: boolean | null
           has_socket?: boolean | null
@@ -1508,6 +1510,7 @@ export type Database = {
           armor_type?: string | null
           crafting_profession?: string | null
           drops_myth_top?: boolean
+          dungeon?: string | null
           expansion?: string | null
           has_effect?: boolean | null
           has_socket?: boolean | null

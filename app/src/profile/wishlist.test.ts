@@ -530,7 +530,7 @@ describe('where each item comes from, and the order (#2222)', () => {
     catalog: [
       head(1, 'A Goggles', { ...off('crafted'), crafting_profession: 'Engineering', wear_needs_profession: true }),
       head(2, 'B Crown', { ...off('crafted'), crafting_profession: 'Tailoring', wear_needs_profession: false }),
-      head(3, 'C Dungeon Helm', off('dungeon')),
+      head(3, 'C Dungeon Helm', { ...off('dungeon'), dungeon: 'Iron Docks' }),
       head(4, 'D No Boss Helm', {}),
       head(5, 'E Last Boss Helm', boss('Ula’tek', 8)),
       head(6, 'Z First Boss Helm', boss('Nek’zali', 1)),
@@ -548,7 +548,7 @@ describe('where each item comes from, and the order (#2222)', () => {
       ['Z First Boss Helm', 'Nek’zali'],
       ['E Last Boss Helm', 'Ula’tek'],
       ['D No Boss Helm', ''],
-      ['C Dungeon Helm', ''],
+      ['C Dungeon Helm', 'Iron Docks'],
       ['B Crown', 'Made with Tailoring'],
       ['A Goggles', 'Made with Engineering (needs Engineering to wear)']
     ]);
