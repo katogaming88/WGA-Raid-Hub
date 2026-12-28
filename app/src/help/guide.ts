@@ -492,6 +492,9 @@ export const GUIDES: Guide[] = [
     title: 'Use the bot’s commands',
     quick:
       'Type / in your guild’s Discord and pick a WGA Raid Hub command. Only you see the answer, unless the command posts something for the channel.',
+    shots: [
+      { step: 1, file: 'discord-help', alt: 'The /help answer: your team’s channels and the commands you can use.' }
+    ],
     steps: [
       'Type / in any channel the bot can see, then the command, such as /raider me. /help lists the commands you can use and where your team’s posts go.',
       'Fill in the boxes Discord shows, then press Enter. +1 more or +3 more holds the optional ones.',
@@ -505,6 +508,13 @@ export const GUIDES: Guide[] = [
     topic: 'discord',
     title: '/raider me: your setup at a glance',
     quick: 'Shows your wishlist, sims, season signup and items received, with buttons to fix them.',
+    shots: [
+      {
+        step: 2,
+        file: 'discord-me-1',
+        alt: 'The answer: wishlist, sims, season signup and items received, with two buttons.'
+      }
+    ],
     steps: [
       'Type /raider me and press Enter.',
       'Wishlist says whether any slot still lacks a BiS pick. Sims, Season signup and Items received follow.',
@@ -516,6 +526,7 @@ export const GUIDES: Guide[] = [
     topic: 'discord',
     title: '/raider schedule: your next raid nights',
     quick: 'Lists your team’s raid nights for the next two weeks and what you have answered for each.',
+    shots: [{ step: 2, file: 'discord-schedule-1', alt: 'The answer: the next raid nights and your answer for each.' }],
     steps: [
       'Type /raider schedule and press Enter.',
       'Each night shows its time in your own time zone and your answer. You count as Present unless you said otherwise; an optional night has no answer until you give one.',
@@ -527,6 +538,11 @@ export const GUIDES: Guide[] = [
     topic: 'discord',
     title: '/raider leave: set or end your leave',
     quick: 'Away for a while? Set your leave and those raid nights fill in as Extended Leave. Officers are told.',
+    shots: [
+      { step: 1, file: 'discord-leave-1', alt: 'The answer when you have no leave set, with Set leave.' },
+      { step: 2, file: 'discord-leave-2', alt: 'The Set leave box: from, until and why.' },
+      { step: 3, file: 'discord-leave-3', alt: 'The saved leave, with Change dates and Cancel leave.' }
+    ],
     steps: [
       'Type /raider leave and press Enter. It shows your leave, if you have one.',
       'Choose Set leave. Give the date you leave, the date you are back if you know it, and why.',
@@ -602,6 +618,7 @@ export const GUIDES: Guide[] = [
       { step: 2, file: 'discord-mplus-2', alt: 'The time box, in half hours.' },
       { step: 3, file: 'discord-mplus-3', alt: 'The dungeon box, listing this season’s dungeons.' },
       { step: 4, file: 'discord-mplus-4', alt: 'A note typed in the note box.' },
+      { step: 4, file: 'discord-mplus-character', alt: 'The character box, listing your characters on the team.' },
       { step: 5, file: 'discord-mplus-5', alt: 'The answer: your group is up, with the reminder menu.' },
       { step: 6, file: 'discord-mplus-6', alt: 'The bot’s first direct message.' }
     ],
@@ -619,6 +636,9 @@ export const GUIDES: Guide[] = [
     topic: 'discord',
     title: '/mplus find: join an M+ group',
     quick: 'Lists your team’s coming M+ groups, with a button to ask to join each one with room.',
+    shots: [
+      { step: 1, file: 'discord-mplus-find', alt: 'The answer: one open group, its time, key and who is in it.' }
+    ],
     steps: [
       'Type /mplus find and press Enter. Each group shows its time, dungeon and key, who it needs, who is in it and the leader’s note.',
       'Choose Ask to join on the group you want.',
@@ -632,6 +652,10 @@ export const GUIDES: Guide[] = [
     title: '/officer nudge-missing: chase missing wishlists',
     officers: true,
     quick: 'Sends a direct message to every raider missing a wishlist or a BiS pick on it.',
+    shots: [
+      { step: 2, file: 'discord-nudge-2', alt: 'The reminder a raider gets, listing the missing slots.' },
+      { step: 3, file: 'discord-nudge-1', alt: 'The answer: who was messaged and who was skipped.' }
+    ],
     steps: [
       'Type /officer nudge-missing and press Enter. You need the Manage loot and View loot permissions on the team.',
       'Each of those raiders gets a message saying what is missing, with a link to fix it.',
@@ -644,6 +668,13 @@ export const GUIDES: Guide[] = [
     title: '/officer missing-signups: who hasn’t signed up',
     officers: true,
     quick: 'Lists who on the roster hasn’t signed up for the coming season, by role.',
+    shots: [
+      {
+        step: 2,
+        file: 'discord-signups-1',
+        alt: 'The answer: who has not signed up, by role, with DM them a reminder.'
+      }
+    ],
     steps: [
       'Type /officer missing-signups and press Enter. You need permission to manage the team’s signups, and signups have to be open.',
       'Read the list: Tanks, Healers and DPS.',
@@ -669,6 +700,10 @@ export const GUIDES: Guide[] = [
     title: '/officer post lineup: post the boss lineup',
     officers: true,
     quick: 'Posts a raid night’s boss lineup to your lineup channel right away.',
+    shots: [
+      { step: 3, file: 'discord-lineup-1', alt: 'The answer: the lineup was posted.' },
+      { step: 3, file: 'discord-lineup-2', alt: 'The lineup post in the channel, with Open the lineup.' }
+    ],
     steps: [
       'Type /officer post lineup. You need permission to edit the team’s raid schedule.',
       'Leave date empty for the next raid night, or type one as YYYY-MM-DD.',

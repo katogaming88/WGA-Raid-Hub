@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- Help in the new app has a Discord commands section: a short guide for each of the bot's commands, with pictures from Discord for the ones taken so far (#2295).
+- Help in the new app has a Discord commands section: a short guide for each of the bot's commands, with pictures from Discord that open full size when tapped (#2295).
 - Time log rows for #2290, sync #43 and #2295 (#2295).
 
 ## [3.412.0] - 2026-12-28

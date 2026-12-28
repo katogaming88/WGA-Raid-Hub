@@ -335,7 +335,10 @@ export function GuideBody({
               {guide.shots
                 ?.filter((shot) => shot.step === i + 1)
                 .map((shot) => (
-                  <img key={shot.file} className="help-picture" src={`/help-shots/${shot.file}.png`} alt={shot.alt} />
+                  // Opens full size in a new tab, where a phone can zoom in.
+                  <a key={shot.file} href={`/help-shots/${shot.file}.png`} target="_blank" rel="noreferrer">
+                    <img className="help-picture" src={`/help-shots/${shot.file}.png`} alt={shot.alt} />
+                  </a>
                 ))}
             </span>
           </li>
