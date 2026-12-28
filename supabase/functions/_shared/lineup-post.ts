@@ -327,8 +327,11 @@ function swapWords(grid: Grid): Array<{ boss: number; lines: Word[][] }> {
 // long column of raiders came out too small to read (#2326).
 export function lineupSvg(grid: Grid): string {
   const n = grid.bosses.length;
-  const cellW = Math.max(28, Math.min(50, Math.floor((COLUMN_W - NAME_W) / n)));
-  const columnW = Math.max(COLUMN_W, NAME_W + n * cellW);
+  // Wide enough for the longest name, so every name is the same size (Kat).
+  const longest = Math.max(0, ...grid.groups.flatMap((g) => g.rows.map((r) => fit(r.name, 15).length)));
+  const nameW = Math.max(NAME_W, longest * 13 + 6);
+  const cellW = Math.max(28, Math.min(50, Math.floor((COLUMN_W - nameW) / n)));
+  const columnW = Math.max(COLUMN_W, nameW + n * cellW);
   const swaps = swapWords(grid);
   const swapsH = swaps.length ? ROW_H + 12 + swaps.reduce((sum, s) => sum + s.lines.length * SWAP_H + 4, 0) : 0;
   // The roles in order, split where the picture is shortest, with the swaps
@@ -350,7 +353,7 @@ export function lineupSvg(grid: Grid): string {
       // Boss numbers across the top.
       grid.bosses.forEach((_, i) => {
         parts.push(
-          `<text x="${left + NAME_W + i * cellW + cellW / 2}" y="${y + 20}" font-size="18" font-weight="700" fill="#c8ccd6" text-anchor="middle">${i + 1}</text>`
+          `<text x="${left + nameW + i * cellW + cellW / 2}" y="${y + 20}" font-size="18" font-weight="700" fill="#c8ccd6" text-anchor="middle">${i + 1}</text>`
         );
       });
       y += HEAD_H;
@@ -361,14 +364,11 @@ export function lineupSvg(grid: Grid): string {
       );
       y += ROW_H;
       for (const row of group.rows) {
-        const name = fit(row.name, 15);
-        // A long name is drawn smaller, so it stays clear of the first boss.
-        const size = Math.min(22, Math.floor((NAME_W - 6) / (name.length * 0.6)));
         parts.push(
-          `<text x="${left}" y="${y + 22}" font-size="${size}" font-weight="700" fill="${CLASS_COLORS[row.className] ?? '#e8eaf0'}">${escape(name)}</text>`
+          `<text x="${left}" y="${y + 22}" font-size="22" font-weight="700" fill="${CLASS_COLORS[row.className] ?? '#e8eaf0'}">${escape(fit(row.name, 15))}</text>`
         );
         row.cells.forEach((cell, i) => {
-          const x = left + NAME_W + i * cellW;
+          const x = left + nameW + i * cellW;
           const cx = x + cellW / 2;
           const cy = y + ROW_H / 2;
           const shade = (fill: string) =>

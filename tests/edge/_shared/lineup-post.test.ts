@@ -192,6 +192,13 @@ Deno.test('the drawing is wider than tall for a full raid, or Discord shrinks it
     .slice(1)
     .map(Number);
   assert(width > height * 1.3, `${width} by ${height}`);
+  // A long name gets a wider column, not smaller letters.
+  const long = lineupSvg(lineupGrid([...raid, player(99, 'Spoonsakimbööö', 'Ranged')], bosses));
+  assertEquals(
+    [...long.matchAll(/font-size="(\d+)" font-weight="700" fill="[^"]+">(?:Raider|Spoon)/g)].map((m) => m[1]),
+    Array(23).fill('22')
+  );
+  assert(Number(long.match(/width="([\d.]+)"/)![1]) > width);
   // Only one role in: still drawn, its swaps beside it.
   assert(lineupSvg(lineupGrid([ROSTER[1], ROSTER[2]], BOSSES)).includes('>SWAPS BY BOSS</text>'));
 });
