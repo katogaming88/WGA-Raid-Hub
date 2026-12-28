@@ -24,6 +24,23 @@ function supabaseDb(): SyncDb {
       if (error) throw new Error(error.message);
       return (data as Access | null) ?? null;
     },
+    // The characters upload_game_data() counts as the person's own, retail only.
+    async characters(personId) {
+      const [saved, roster] = await Promise.all([
+        db().from('characters').select('name_realm').eq('person_id', personId).eq('game', 'retail').order('name_realm'),
+        db()
+          .from('players')
+          .select('name_realm, team_members!inner(person_id), teams!players_team_id_fkey!inner(game)')
+          .eq('team_members.person_id', personId)
+          .is('team_members.archived_at', null)
+          .eq('teams.game', 'retail')
+          .is('archived_at', null)
+          .order('name_realm')
+      ]);
+      const error = saved.error ?? roster.error;
+      if (error) throw new Error(error.message);
+      return [...(saved.data ?? []), ...(roster.data ?? [])].map((c) => c.name_realm as string);
+    },
     async upload(personId, data) {
       const { data: result, error } = await db().rpc('upload_game_data', { p_person_id: personId, p_data: data });
       if (error) throw new Error(error.message);

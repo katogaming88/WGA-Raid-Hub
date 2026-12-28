@@ -10,6 +10,8 @@
 //   Answers { key }, or 400 { error: 'expired' | 'wrong_secret' }.
 // - { action: 'teams' } with the X-Sync-Key header: the teams the key may act
 //   for. Answers { teams: [{ id, name }] }, or 401 { error: 'unlinked' }.
+//   Also characters (#2290): the "Name-Realm" of each retail character linked
+//   to the key's own person, for Sync to name their game accounts by.
 //
 // - { action: 'export', teamId } with the X-Sync-Key header (#1996): a team's
 //   priority data, for the Sync app to write into the game as a data addon.
@@ -41,6 +43,11 @@ export type Access = { device_id: number; person_id: number; teams: Array<{ id: 
 export interface SyncDb {
   redeem(code: string, verifier: string): Promise<{ key?: string; error?: string }>;
   access(key: string): Promise<Access | null>;
+  /**
+   * "Name-Realm" of the person's own retail characters (#2290): the ones saved from Battle.net first, then their
+   * active roster characters. The same character can be in both.
+   */
+  characters(personId: number): Promise<string[]>;
   /** What the addon saved in the game, written for the person the key belongs to (#1998): { written, refused }. */
   upload(personId: number, data: Record<string, unknown>): Promise<unknown>;
   /**
@@ -67,6 +74,16 @@ const CORS_HEADERS = {
 };
 
 const reply = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: CORS_HEADERS });
+
+/** Each character once, the first spelling kept: "Fxd-Area 52" and "Fxd-Area52" are one, as in name_realm_key. */
+function uniqueNames(names: string[]): string[] {
+  const byKey = new Map<string, string>();
+  for (const name of names) {
+    const key = name.replaceAll(' ', '').toLowerCase();
+    if (!byKey.has(key)) byKey.set(key, name);
+  }
+  return [...byKey.values()];
+}
 
 /** The request body as text, or null once it passes max bytes (the rest is never read). */
 async function readCapped(req: Request, max: number): Promise<string | null> {
@@ -120,7 +137,9 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     const access = key ? await deps.db.access(key) : null;
     if (!access) return reply({ error: 'unlinked' }, 401);
 
-    if (body?.action === 'teams') return reply({ teams: access.teams });
+    if (body?.action === 'teams') {
+      return reply({ teams: access.teams, characters: uniqueNames(await deps.db.characters(access.person_id)) });
+    }
     if (body?.action === 'export' || body?.action === 'loot') {
       const teamId = body.teamId;
       if (typeof teamId !== 'number' || !Number.isInteger(teamId)) return reply({ error: 'bad_request' }, 400);
