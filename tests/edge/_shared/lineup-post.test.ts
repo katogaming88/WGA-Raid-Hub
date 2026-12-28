@@ -135,6 +135,48 @@ Deno.test('the drawing shows a picked cell as the spec’s icon framed in the cl
   assert(svg.includes('stroke="#ff7c0a"'));
 });
 
+Deno.test('a boss nobody is picked for is not compared with, so nobody swaps around it (#2326)', () => {
+  const none = (position: number): LineupBoss => ({ name: `Empty ${position}`, position, playerIds: [] });
+  // First: the raid is simply in for the boss after it.
+  const first = lineupGrid(ROSTER, [none(1), { ...BOSSES[0], position: 2 }]);
+  assertEquals(first.swaps, [
+    { came: [], went: [] },
+    { came: [], went: [] }
+  ]);
+  assertEquals(swapLines(first), []);
+  // In the middle: the boss after it is compared with the one before it, a
+  // character picked on both included.
+  const alt = { 1: { character: 'Tanky', className: 'Druid', spec: 'Guardian' } };
+  const middle = lineupGrid(ROSTER, [{ ...BOSSES[0], picks: alt }, none(2), { ...BOSSES[1], position: 3, picks: alt }]);
+  assertEquals(middle.swaps, [
+    { came: [], went: [] },
+    { came: [], went: [] },
+    { came: ['Noc'], went: ['Kat'] }
+  ]);
+  assertEquals(swapLines(middle), ["1. Nek'zali: Fluffy on Tanky (Guardian Druid)", '3. Sentinels: Noc in; Kat out']);
+});
+
+Deno.test('a long swap list is cut short in the picture and the words, and the picture stays short (#2326)', () => {
+  const ids = (from: number, count: number) => Array.from({ length: count }, (_, k) => from + k);
+  const raid = ids(1, 40).map((id) => player(id, `P${String(id).padStart(2, '0')}`, 'Ranged'));
+  const grid = (swapping: number) =>
+    lineupGrid(raid, [
+      { name: 'One', position: 1, playerIds: ids(1, 20) },
+      { name: 'Two', position: 2, playerIds: [...ids(1 + swapping, 20 - swapping), ...ids(21, swapping)] }
+    ]);
+  const height = (svg: string) => Number(svg.match(/height="([\d.]+)"/)![1]);
+
+  assertEquals(swapLines(grid(20)), [
+    '2. Two: P21, P22, P23, P24, P25, +15 more in; P01, P02, P03, P04, P05, +15 more out'
+  ]);
+  assertEquals(lineupSvg(grid(20)).split('>+15 more</text>').length - 1, 2);
+  // Six names fit, so none is hidden behind "+1 more"; twenty take no more room.
+  assert(!lineupSvg(grid(6)).includes(' more</text>'));
+  assertEquals(height(lineupSvg(grid(20))), height(lineupSvg(grid(6))));
+  // Every swap is still in the grid itself.
+  assertEquals(grid(20).swaps[1].came.length, 20);
+});
+
 // -- Posting -------------------------------------------------------------------
 
 function fakeLineups(over: Partial<{ bosses: Record<string, LineupBoss[]>; nights: Record<string, Night> }> = {}) {

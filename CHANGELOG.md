@@ -12,6 +12,16 @@ answers to.
 
 ---
 
+## [3.413.1] - 2026-12-28
+
+### Functions
+
+- The bot's boss lineup picture stays readable when a lot of people swap. A boss nobody is picked for yet no longer makes the whole raid show as coming in for the next one, and a boss with more than six people coming in or going out lists five names and then "+15 more" (#2326).
+
+### Project
+
+- Time log rows for the #2222 merge and #2326 (#2326).
+
 ## [3.413.0] - 2026-12-28
 
 ### Backend

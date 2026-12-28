@@ -9,7 +9,7 @@
 // side by role in class colour, the night's bosses across the top in pull
 // order, a dot where a raider is in, a green up-arrow where one comes in for
 // that boss, a red down-arrow where one goes out, a dash where they sit out,
-// and under each boss who comes in over who goes out.
+// and under each boss who comes in over who goes out, cut short when many do.
 //
 // No reads or Discord calls of its own, like signup-sheet.ts.
 import {
@@ -169,7 +169,8 @@ export type GridRow = {
 export type Grid = {
   bosses: string[];
   groups: Array<{ label: string; rows: GridRow[] }>;
-  // For each boss, who comes in and who goes out compared with the boss before.
+  // For each boss, who comes in and who goes out compared with the last boss
+  // before it that anyone is picked for (#2326).
   swaps: Array<{ came: string[]; went: string[] }>;
 };
 
@@ -181,17 +182,24 @@ const ROLES: Array<[string, string]> = [
 ];
 const nameOf = (p: RosterRow) => p.nickname || p.nameRealm.split('-')[0].trim();
 
+// The last boss before `i` that anyone is picked for, or -1. A boss nobody is
+// picked for yet is never compared with: the whole raid would read as coming
+// in at the next one (#2326).
+const pickedBefore = (picked: boolean[], i: number) => (i > 0 ? picked.lastIndexOf(true, i - 1) : -1);
+
 // One night's grid. Rows are everyone on the roster with a role and off the
 // bench, and anyone in for a boss whatever their status.
 export function lineupGrid(roster: RosterRow[], bosses: LineupBoss[]): Grid {
   const ordered = [...bosses].sort((a, b) => a.position - b.position);
   const sets = ordered.map((b) => new Set(b.playerIds));
   const shown = roster.filter((p) => p.role && (!p.isBench || sets.some((s) => s.has(p.id))));
+  const picked = sets.map((s) => s.size > 0);
   const cellsOf = (id: number): Cell[] =>
     sets.map((s, i) => {
       const inNow = s.has(id);
-      if (i === 0) return inNow ? 'in' : 'out';
-      const inBefore = sets[i - 1].has(id);
+      const last = pickedBefore(picked, i);
+      if (!picked[i] || last < 0) return inNow ? 'in' : 'out';
+      const inBefore = sets[last].has(id);
       return inNow && !inBefore ? 'came' : !inNow && inBefore ? 'went' : inNow ? 'in' : 'out';
     });
   const groups = ROLES.map(([role, label]) => ({
@@ -232,6 +240,12 @@ export function lineupGrid(roster: RosterRow[], bosses: LineupBoss[]): Grid {
 // A pick in words: "on Kattotem (Restoration Shaman)" or "as Destruction".
 export const pickWords = (p: LineupPick) =>
   p.character ? `on ${p.character} (${p.spec} ${p.className})` : `as ${p.spec}`;
+
+// Over this many names coming in, or going out, a list is cut to one fewer
+// and "+14 more" (#2326). The grid's green and red cells still show everyone.
+const MOST_NAMES = 6;
+const cutShort = (names: string[]): string[] =>
+  names.length > MOST_NAMES ? [...names.slice(0, MOST_NAMES - 1), `+${names.length - MOST_NAMES + 1} more`] : names;
 const pickKey = (p: LineupPick | null | undefined) => (p ? pickWords(p) : '');
 
 // The swaps in words, for the alt text and the text fallback: "3. Vashnik:
@@ -240,9 +254,11 @@ const pickKey = (p: LineupPick | null | undefined) => (p ? pickWords(p) : '');
 // Kattotem (Restoration Shaman)"), and where it ends the same way (#1873).
 export function swapLines(grid: Grid): string[] {
   const rows = grid.groups.flatMap((g) => g.rows);
+  const picked = grid.bosses.map((_, i) => rows.some((r) => r.cells[i] === 'in' || r.cells[i] === 'came'));
   return grid.bosses.flatMap((boss, i) => {
+    const last = pickedBefore(picked, i);
     const now = (r: GridRow) => r.picks?.[i] ?? null;
-    const before = (r: GridRow) => (i ? (r.picks?.[i - 1] ?? null) : null);
+    const before = (r: GridRow) => r.picks?.[last] ?? null;
     const came = rows
       .filter((r) => r.cells[i] === 'came')
       .map((r) => (now(r) ? `${r.name} ${pickWords(now(r)!)}` : r.name));
@@ -255,8 +271,8 @@ export function swapLines(grid: Grid): string[] {
           : `${r.name} ${before(r)?.character ? 'back on their main' : 'back to their usual spec'}`
       );
     const parts = [
-      came.length ? `${came.join(', ')} in` : '',
-      went.length ? `${went.join(', ')} out` : '',
+      came.length ? `${cutShort(came).join(', ')} in` : '',
+      went.length ? `${cutShort(went).join(', ')} out` : '',
       switched.join(', ')
     ].filter(Boolean);
     return parts.length ? [`${i + 1}. ${boss}: ${parts.join('; ')}`] : [];
@@ -336,7 +352,8 @@ export function lineupSvg(grid: Grid): string {
   y += 18;
   parts.push(`<text x="${PAD}" y="${y + 14}" font-size="15" fill="#9aa3b5" letter-spacing="1">SWAPS</text>`);
   let tallest = 0;
-  grid.swaps.forEach((s, i) => {
+  grid.swaps.forEach((swap, i) => {
+    const s = { came: cutShort(swap.came), went: cutShort(swap.went) };
     const cx = PAD + NAME_W + i * CELL_W + CELL_W / 2;
     let line = 0;
     const pairs = Math.max(s.came.length, s.went.length);
