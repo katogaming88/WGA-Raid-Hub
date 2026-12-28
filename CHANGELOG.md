@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.412.3] - 2026-12-28
+
+### Project
+
+- Help in the new app has a Discord commands section: a short guide for each of the bot's commands, with pictures from Discord that open full size when tapped (#2295).
+- Time log rows for #2290, sync #43, #2295 and #2324 (#2295).
+
 ## [3.412.2] - 2026-12-28
 
 ### Project

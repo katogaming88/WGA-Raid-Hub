@@ -327,6 +327,26 @@
   text-decoration: none;
 }
 
+/* Discord commands (#2295): the same band as Sync, one list for raiders and one for officers. */
+.help-discord {
+  margin-top: var(--space-6);
+}
+
+.help-discord > :not(h2) {
+  margin: var(--space-3) var(--space-3) 0;
+}
+
+.help-discord h3 {
+  color: var(--text-dim);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.help-discord ul {
+  columns: 320px;
+}
+
 /* Loot priority: one line, four stops. */
 .help-loot {
   margin-top: var(--space-6);
@@ -590,6 +610,14 @@
 .help-steps li {
   display: flex;
   gap: var(--space-2);
+}
+
+.help-steps li > span:last-child {
+  min-width: 0;
+}
+
+.help-steps .help-picture {
+  margin: var(--space-2) 0 0;
 }
 
 /* The step's number; orange like the picture's marker when the picture

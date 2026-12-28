@@ -72,6 +72,7 @@ describe('the Help page', () => {
     expect(main.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual([
       'Your raid week',
       'Video tours',
+      'Discord commands',
       'Bringing your guild here',
       'How Loot priority works',
       'Raid Hub Sync',
@@ -168,6 +169,32 @@ describe('the Help page', () => {
     }
     for (const guide of GUIDES.filter((g) => g.picture)) {
       expect(existsSync(join(process.cwd(), 'public', 'help-shots', `${guide.id}.png`)), guide.id).toBe(true);
+    }
+  });
+
+  it('has a guide for every bot command, each Discord picture on disk under a real step (#2295)', async () => {
+    // Loaded by a path the type check doesn't follow: the functions are typed by Deno's rules, not the app's.
+    const file = join(process.cwd(), '..', 'supabase', 'functions', 'discord-interactions', 'commands.ts');
+    type Command = { name: string; type?: number; options?: Command[] };
+    const { COMMANDS } = (await import(/* @vite-ignore */ file)) as { COMMANDS: Command[] };
+    const discord = GUIDES.filter((g) => g.topic === 'discord');
+    // The commands in supabase/functions/discord-interactions/commands.ts; /help is in the basics guide.
+    const commands = COMMANDS.flatMap((c) =>
+      (c.options ?? []).flatMap((o) =>
+        o.type === 2 ? o.options!.map((s) => `${c.name} ${o.name} ${s.name}`) : [`${c.name} ${o.name}`]
+      )
+    );
+    for (const command of commands) {
+      expect(
+        discord.some((g) => g.title.startsWith(`/${command}:`)),
+        command
+      ).toBe(true);
+    }
+    for (const guide of discord) {
+      for (const shot of guide.shots ?? []) {
+        expect(shot.step, guide.id).toBeLessThanOrEqual(guide.steps.length);
+        expect(existsSync(join(process.cwd(), 'public', 'help-shots', `${shot.file}.png`)), shot.file).toBe(true);
+      }
     }
   });
 
