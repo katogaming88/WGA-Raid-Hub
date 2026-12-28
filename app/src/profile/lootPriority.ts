@@ -49,6 +49,8 @@ export type CatalogItem = {
   bosses?: { name: string; order: number }[];
   // The dungeon an M+ item drops in (#2222).
   dungeon?: string | null;
+  // Bind on Equip: raid trash drops it, so no boss is on file (#2222).
+  is_boe?: boolean | null;
   // A crafted item's profession, and whether the wearer needs it too (#2222).
   crafting_profession?: string | null;
   wear_needs_profession?: boolean | null;
@@ -83,14 +85,15 @@ const SOURCE_TAGS: Record<string, string> = { tier: 'Tier', dungeon: 'M+', craft
 export const sourceTag = (source: string): string | null => SOURCE_TAGS[source] ?? null;
 
 // Where to get an item, in words (#2222): a raid item's or tier token's
-// bosses, an M+ item's dungeon, or the profession that makes a crafted one. '' when not known.
+// bosses, an M+ item's dungeon, or the profession that makes a crafted
+// one. A raid BoE has no boss, so it says BoE. '' when not known.
 export function whereFrom(item: CatalogItem): string {
   if (item.crafting_profession) {
     const needs = item.wear_needs_profession ? ` (needs ${item.crafting_profession} to wear)` : '';
     return `Made with ${item.crafting_profession}${needs}`;
   }
   if (item.dungeon) return item.dungeon;
-  return (item.bosses ?? []).map((b) => b.name).join(' / ');
+  return (item.bosses ?? []).map((b) => b.name).join(' / ') || (item.is_boe ? 'BoE' : '');
 }
 
 // The order a wishlist lists items in (#2222): tier, raid by boss, M+, crafted

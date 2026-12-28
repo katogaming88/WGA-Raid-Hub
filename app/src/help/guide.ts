@@ -269,7 +269,7 @@ export const GUIDES: Guide[] = [
     menu: 'my-profile',
     steps: [
       'Open My profile, then the Wishlist tab. If it says editing is closed, ask your team leader to turn on Wishlist editing in Settings, Season.',
-      'Pick a gear slot, then mark one item BiS for it. Mark Pass on anything you would not take. Under each item is the boss or dungeon that drops it, or the profession that makes it and whether you need that profession to wear it.',
+      'Pick a gear slot, then mark one item BiS for it. Mark Pass on anything you would not take. Under each item is the boss or dungeon that drops it, BoE for a raid item no boss drops, or the profession that makes it and whether you need that profession to wear it.',
       'Click a mark again to clear it. On a team using Loot priority, only your BiS picks get a priority number. On a Wishlist team nobody gets a number: officers decide from your BiS and Sidegrade marks and your notes.'
     ]
   },

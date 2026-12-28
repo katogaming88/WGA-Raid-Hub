@@ -177,7 +177,7 @@ export function useCatalog() {
       client
         .from('items')
         .select(
-          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, has_effect, has_socket, dungeon, crafting_profession, wear_needs_profession, expansion, item_seasons(season), item_bosses(boss)'
+          'id, name, slot, wcl_zone_id, is_placeholder, armor_type, main_stats, secondary_stats, drops_myth_top, weapon_subtype, source, wow_item_id, is_ptr, icon, has_effect, has_socket, is_boe, dungeon, crafting_profession, wear_needs_profession, expansion, item_seasons(season), item_bosses(boss)'
         )
         .order('id')
         .range(from, to)

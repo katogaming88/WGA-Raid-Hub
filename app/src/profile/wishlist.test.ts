@@ -536,7 +536,8 @@ describe('where each item comes from, and the order (#2222)', () => {
       head(6, 'Z First Boss Helm', boss('Nek’zali', 1)),
       head(7, 'Y First Boss Helm', boss('Nek’zali', 1)),
       head(8, 'Z Token', boss('Sszorak', 5)),
-      head(9, 'Z Class Helm', {})
+      head(9, 'Z Class Helm', {}),
+      head(10, 'E BoE Helm', { is_boe: true })
     ],
     tokens: [{ token_item_id: 8, resolved_item_id: 9, class: 'Death Knight' }]
   };
@@ -548,6 +549,7 @@ describe('where each item comes from, and the order (#2222)', () => {
       ['Z First Boss Helm', 'Nek’zali'],
       ['E Last Boss Helm', 'Ula’tek'],
       ['D No Boss Helm', ''],
+      ['E BoE Helm', 'BoE'],
       ['C Dungeon Helm', 'Iron Docks'],
       ['B Crown', 'Made with Tailoring'],
       ['A Goggles', 'Made with Engineering (needs Engineering to wear)']

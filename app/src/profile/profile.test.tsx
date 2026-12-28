@@ -803,6 +803,23 @@ describe('lootPriority', () => {
     ]);
   });
 
+  it('lists one slot’s picks BiS first, then by where they come from (#2222)', () => {
+    const waist = (id: number, name: string, order: number) => ({
+      ...catalog[4]!,
+      id,
+      name,
+      bosses: [{ name: `Boss ${order}`, order }]
+    });
+    const rows = lootPriority({
+      ...base,
+      // Named so that neither the alphabet nor the picks' order gives the answer.
+      catalog: [waist(21, 'A Last Boss', 8), waist(22, 'B First Boss', 1), waist(23, 'C Sidegrade', 1)],
+      wishlistTeam: true,
+      wishlist: [pick(23, 'Waist', 'ok'), pick(21, 'Waist'), pick(22, 'Waist')]
+    });
+    expect(rows.map((r) => r.item)).toEqual(['B First Boss', 'A Last Boss', 'C Sidegrade']);
+  });
+
   it('lists this season’s BiS picks in slot order, once per ring, with standings and receipts', () => {
     const rows = lootPriority({
       ...base,
