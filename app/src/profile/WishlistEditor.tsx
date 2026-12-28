@@ -412,7 +412,12 @@ function Slots({
                   {sourceTag(item.source) && (
                     <span className={`source-tag source-${item.source}`}>{sourceTag(item.source)}</span>
                   )}
-                  {item.stats && <StatPills stats={item.stats} />}
+                  {(item.stats || item.from) && (
+                    <span className="wishlist-item-detail">
+                      {item.stats && <StatPills stats={item.stats} />}
+                      {item.from && <span className="wishlist-item-from">{item.from}</span>}
+                    </span>
+                  )}
                 </span>
                 <span className="wishlist-item-end">
                   {gains && (

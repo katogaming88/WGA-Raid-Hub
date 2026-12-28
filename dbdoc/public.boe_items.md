@@ -196,6 +196,8 @@ erDiagram
   text expansion
   boolean has_effect
   boolean has_socket
+  text crafting_profession
+  boolean wear_needs_profession
 }
 "public.seasons" {
   text code

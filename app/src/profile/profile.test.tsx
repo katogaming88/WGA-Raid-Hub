@@ -1491,13 +1491,15 @@ describe('Profile > Sims', () => {
               wow_item_id: 268252,
               is_ptr: false,
               icon: null,
-              item_seasons: []
+              item_seasons: [],
+              item_bosses: [{ boss: 'Sszorak' }]
             }
           ]
         })
       })
     );
     const band = (await screen.findByRole('group', { name: 'Band of the Abyss, Head' })).closest('li')!;
+    expect(band.querySelector('.wishlist-item-from')).toHaveTextContent('Sszorak');
     expect(band.querySelector('.wishlist-gains')).toHaveTextContent('M +1.98%H +1.20% (out of date)M +3.00%');
     const gains = band.querySelector('.wishlist-gains') as HTMLElement;
     expect(

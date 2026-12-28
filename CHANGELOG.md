@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.413.0] - 2026-12-28
+
+### Backend
+
+- Each crafted item in the catalog now says which profession makes it, and whether you need that profession to wear it. All 97 Midnight crafted items are filled in, and the crafted import fills both for new ones (#2222).
+
+### Project
+
+- The new app's Wishlist tab shows which boss drops each raid item and which profession makes each crafted one, and says when you need that profession to wear it. Every slot lists items in the same order: tier, raid by boss, M+, crafted, then crafted pieces that need the profession (#2222).
+- Time log rows for the #2259 merge and #2222 (#2222).
+
 ## [3.412.4] - 2026-12-28
 
 ### Project

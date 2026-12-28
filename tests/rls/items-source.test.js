@@ -121,6 +121,34 @@ describe('crafted items belong to the expansion (#1335)', () => {
     });
   });
 
+  it('carries the profession and the wear requirement, and fills them on an item already there (#2222)', async () => {
+    await inTxn(async (q) => {
+      await q("update public.seasons set expansion = 'Testexp' where code = 'src-test'");
+      const goggles = { ...item(960013, 'Import Test Goggles', 'Head'), dungeon: 'Engineering' };
+      const read = async () =>
+        (await q('select crafting_profession, wear_needs_profession from public.items where wow_item_id = 960013'))
+          .rows[0];
+      await run(q, [goggles], 'src-test', 'crafted');
+      expect(await read()).toEqual({ crafting_profession: 'Engineering', wear_needs_profession: false });
+      await run(q, [{ ...goggles, needsProfession: true }], 'src-test', 'crafted');
+      expect(await read()).toEqual({ crafting_profession: 'Engineering', wear_needs_profession: true });
+    });
+  });
+
+  it('refuses a profession on an item that is not crafted, and one without the other (#2222)', async () => {
+    const add = (source, expansion, profession, needs) =>
+      inTxn((q) =>
+        q(
+          `insert into public.items (id, name, slot, source, expansion, crafting_profession, wear_needs_profession)
+           values (965, 'Z', 'Back', $1, $2, $3, $4)`,
+          [source, expansion, profession, needs]
+        )
+      );
+    await expect(add('raid', null, 'Tailoring', false)).rejects.toThrow(/items_profession_crafted_only/);
+    await expect(add('crafted', 'Testexp', 'Tailoring', null)).rejects.toThrow(/items_profession_crafted_only/);
+    await expect(add('crafted', 'Testexp', null, true)).rejects.toThrow(/items_profession_crafted_only/);
+  });
+
   it('stops the run when the season has no expansion', async () => {
     await expect(
       inTxn((q) => run(q, [item(960011, 'Import Test Crafted Neck', 'Neck')], 'src-test', 'crafted'))

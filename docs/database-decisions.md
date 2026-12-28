@@ -10,6 +10,19 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-28 -- A crafted item names its profession, and whether wearing it needs one (#2222)
+
+Shipped: 20261228143239_item_crafting_profession.sql
+
+The wishlist tagged an item "Crafted" and nothing else, so a raider could mark a piece only an Engineer can equip.
+
+- **Two columns on `items`:** `crafting_profession` and `wear_needs_profession`. No item in the catalog needs a different profession from the one that makes it, so a yes or no is enough.
+- **Both or neither, and only on a crafted item** (`items_profession_crafted_only`). Null means not read yet, so a missing answer never reads as "anyone can wear it".
+- **The migration fills the 97 Midnight items already on production**, from the crafted list in the repo and each item's Wowhead tooltip. Four need the profession, all Engineering headgear. `scripts/dungeon-items-sql.js` fills both for a new list, and the season catalog report names a crafted item without one.
+- **A boss's place comes from `season_raid_bosses`**, matched by name, so nothing new is stored for the raid order. Season 1 has no rows there, so its bosses sort by name.
+
+---
+
 ## 2026-12-27 -- The Sync export's Sidegrade list holds raid items only (#2314)
 
 Shipped: 20261227104642_sync_export_sidegrade_raid_only.sql
