@@ -88,6 +88,13 @@ Deno.test("teams answers for a linked key only, with its person's characters onc
   assertEquals(res.status, 401);
 });
 
+Deno.test('teams still answers when the characters cannot be read, without a characters list', async () => {
+  const db = fakeDb();
+  db.characters = () => Promise.reject(new Error('connection lost'));
+  const res = await handle(post({ action: 'teams' }, { 'X-Sync-Key': 'wgas_good' }), { db });
+  assertEquals([res.status, await res.json()], [200, { teams: ACCESS.teams }]);
+});
+
 Deno.test("export answers a team the key may act for, for the key's own person", async () => {
   const db = fakeDb();
   const res = await handle(post({ action: 'export', teamId: 1 }, { 'X-Sync-Key': 'wgas_good' }), { db });

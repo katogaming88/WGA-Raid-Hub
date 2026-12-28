@@ -12,6 +12,7 @@
 //   for. Answers { teams: [{ id, name }] }, or 401 { error: 'unlinked' }.
 //   Also characters (#2290): the "Name-Realm" of each retail character linked
 //   to the key's own person, for Sync to name their game accounts by.
+//   Left out when they could not be read; an empty list means there are none.
 //
 // - { action: 'export', teamId } with the X-Sync-Key header (#1996): a team's
 //   priority data, for the Sync app to write into the game as a data addon.
@@ -138,7 +139,12 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
     if (!access) return reply({ error: 'unlinked' }, 401);
 
     if (body?.action === 'teams') {
-      return reply({ teams: access.teams, characters: uniqueNames(await deps.db.characters(access.person_id)) });
+      // The names are an extra: a failed read leaves them out (never an empty list) and the teams still answer.
+      const names = await deps.db.characters(access.person_id).catch((err) => {
+        console.error('sync characters failed:', err instanceof Error ? err.message : err);
+        return null;
+      });
+      return reply(names ? { teams: access.teams, characters: uniqueNames(names) } : { teams: access.teams });
     }
     if (body?.action === 'export' || body?.action === 'loot') {
       const teamId = body.teamId;
