@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [3.412.2] - 2026-12-28
+
+### Project
+
+- Help in the new app’s sidebar always opens the main Help page. A page’s own guide opens from the "Help guide" link under its title, which Loot priority, Import loot, Reassign loot and Reviews now have too (#2324).
+
 ## [3.412.0] - 2026-12-28
 
 ### Functions

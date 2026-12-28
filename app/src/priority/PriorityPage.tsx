@@ -81,6 +81,7 @@ import {
 } from '../sims/sims';
 import { TrackGainText } from './TrackGain';
 import './priority.css';
+import { HelpLink } from '../help/HelpPanel';
 
 // Loot priority (#1362): each item's saved order on one track, picked from a
 // list on the left and shown on the right (Kat, 2026-10-18, mockup 2B). One
@@ -134,6 +135,9 @@ function PriorityLists({ teamId }: { teamId: number }) {
             <div className="priority-head-title">
               <h1 id="page-title">Loot priority</h1>
               {seasonName && <p className="text-muted page-subtitle">{seasonName}</p>}
+              <p className="text-muted page-subtitle">
+                <HelpLink />
+              </p>
               {season && open && (
                 <p className="text-muted page-subtitle">
                   Wishlists are open for {nameOf(open)}. This page shows {seasonName}.
