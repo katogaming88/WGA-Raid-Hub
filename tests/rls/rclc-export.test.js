@@ -11,7 +11,17 @@
 // track, and assertions that used to check both H and M off one combined
 // payload now make two calls (one per track) instead.
 import { describe, it, expect } from 'vitest';
-import { pool, withTxn, seedSeason, OFFICER_T1, TEAM_LEADER_T1, RAIDER_T1, OFFICER_T2 } from './helpers.js';
+import {
+  pool,
+  withTxn,
+  seedPlayer,
+  seedSeason,
+  seedTeam,
+  OFFICER_T1,
+  TEAM_LEADER_T1,
+  RAIDER_T1,
+  OFFICER_T2
+} from './helpers.js';
 
 // The seasons this file stamps (#932): every season column is a foreign key
 // to seasons, and an officer cannot insert one, so they are seeded as
@@ -406,9 +416,8 @@ describe('build_rclc_export', () => {
   it('a team leader is also authorized', async () => {
     await withSeasons('authenticated', TEAM_LEADER_T1, async (q) => {
       const res = await q('select public.build_rclc_export(1, $1, $2) as payload', ['export-test', 'Hero']);
-      // seed.sql has no item_preferences rows, so players comes back empty
-      // here -- this test only asserts authorization succeeds and
-      // season-scoped priority stays empty.
+      // This test only asserts authorization succeeds and season-scoped
+      // priority stays empty.
       expect(res.rows[0].payload.priority).toEqual({});
     });
   });
@@ -426,6 +435,59 @@ describe('build_rclc_export', () => {
       await expect(q('select public.build_rclc_export(1, $1, $2)', ['export-test', 'Hero'])).rejects.toThrow(
         'Not authorized'
       );
+    });
+  });
+});
+
+// #2333: the addon reads `players` as who the data is for, so a raider missing
+// from it was skipped by the leader's sync.
+describe('build_rclc_export names the whole team (#2333)', () => {
+  it('gives a raider with no picks an empty entry, and leaves out archived and other teams, on both exports', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const team = await seedTeam(q);
+      const other = await seedTeam(q);
+      await seedSeason(q, 'export-test');
+      const name = (who) => `${who}${team.teamId}-Illidan`;
+      const picker = await seedPlayer(q, { teamId: team.teamId, nameRealm: name('Picker') });
+      await seedPlayer(q, { teamId: team.teamId, nameRealm: name('Nopicks') });
+      const gone = await seedPlayer(q, {
+        teamId: team.teamId,
+        nameRealm: name('Gone'),
+        archivedAt: new Date('2026-09-05T16:28:00Z')
+      });
+      await seedPlayer(q, { teamId: other.teamId, nameRealm: name('Elsewhere') });
+      // The same character on both teams, with a pick only on the other one.
+      const twin = await seedPlayer(q, { teamId: other.teamId, nameRealm: name('Nopicks') });
+      await q(
+        `insert into public.item_preferences (team_id, player_id, item_id, status, slot, season) values
+           ($1, $2, 2, 'bis', 'Chest', 'export-test'),
+           ($1, $3, 2, 'bis', 'Chest', 'export-test'),
+           ($4, $5, 2, 'bis', 'Chest', 'export-test')`,
+        [team.teamId, picker, gone, other.teamId, twin]
+      );
+
+      // Every active character on the team, whoever seedTeam put there too.
+      const { rows } = await q('select name_realm from public.players where team_id = $1 and archived_at is null', [
+        team.teamId
+      ]);
+      const expected = Object.fromEntries(rows.map((r) => [r.name_realm, {}]));
+      expected[name('Picker')] = { chest: { bis: [100002] } };
+      expect(expected[name('Nopicks')]).toEqual({});
+
+      for (const track of ['Hero', 'Myth']) {
+        const res = await asUser(team.officer.uid, 'select public.build_rclc_export($1, $2, $3) as payload', [
+          team.teamId,
+          'export-test',
+          track
+        ]);
+        expect(res.rows[0].payload.players).toEqual(expected);
+      }
+      const sync = await asUser(team.officer.uid, 'select public.build_rclc_sync_export($1, $2) as payload', [
+        team.teamId,
+        'export-test'
+      ]);
+      expect(sync.rows[0].payload.tracks.Hero.players).toEqual(expected);
+      expect(sync.rows[0].payload.tracks.Myth.players).toEqual(expected);
     });
   });
 });

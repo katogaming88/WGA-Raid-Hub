@@ -86,9 +86,16 @@ begin
     group by name_realm, slot_key
   ),
   players_agg as (
-    select name_realm, jsonb_object_agg(slot_key, jsonb_build_object('bis', item_ids)) as slots
-    from bis_by_slot
-    group by name_realm
+    -- Everyone on the team, with {} for a raider with no picks (#2333): the
+    -- addon takes this list as who the data is for.
+    select p.name_realm,
+           coalesce(jsonb_object_agg(b.slot_key, jsonb_build_object('bis', b.item_ids))
+                      filter (where b.slot_key is not null), '{}'::jsonb) as slots
+    from public.players p
+    left join bis_by_slot b on b.name_realm = p.name_realm
+    where p.team_id = p_team_id
+      and p.archived_at is null
+    group by p.name_realm
   ),
   -- Same exclusion generate_priority_order() applies at generation time
   -- (#480): a Mythic recipient drops from every track's ranked list for that

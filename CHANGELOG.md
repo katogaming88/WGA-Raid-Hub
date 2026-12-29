@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.413.2] - 2026-12-28
+
+### Backend
+
+- The export for the loot addon, pasted or through the Sync app, names every raider on the team, not only those with a BiS pick. A raider with no picks now gets the raid leader's sync in game, and any old picks they had are cleared (#2333).
+
+### Project
+
+- The Help guide for `/officer post lineup` shows the lineup post's new look (#2326).
+- Time log rows for the #2326 merge, addon #135 and #2333 (#2333).
+
 ## [3.413.1] - 2026-12-28
 
 ### Functions
