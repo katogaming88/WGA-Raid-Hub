@@ -12,6 +12,10 @@ declare
   v_member_id integer := old.team_member_id;
   v_ids integer[] := old.claimed_player_ids;
 begin
+  -- Held against a character being added to this person at the same moment,
+  -- which would otherwise miss that they no longer have a Member.
+  perform 1 from public.team_members where id = v_member_id for share;
+
   -- One removed claim per person, so the notice names the latest.
   update public.names set claim_removed_member_id = null
    where claim_removed_member_id = v_member_id and id <> new.id;
@@ -58,10 +62,12 @@ begin
      and p.id = any (v_ids) and p.team_member_id = v_member_id;
 
   -- Active ones go back, and so does one that is archived only because the
-  -- person swapped mains from it to a character that stays with them. The
-  -- approval and the archive share one now(), so an older swap of a character
-  -- restored and archived again since doesn't count. Coming back resets the
-  -- officer's wishlist and BiS exceptions (#1618).
+  -- person swapped mains from it to one of their own, whatever became of that
+  -- one since. The approval and the archive share one now(), so an older swap
+  -- of a character restored and archived again doesn't count. Nor does a swap
+  -- closed by the archive itself (cancel_waiting_main_swaps_on_archive): an
+  -- officer removed that character. Coming back resets the officer's wishlist
+  -- and BiS exceptions (#1618).
   update public.players p
      set team_member_id = null, name_id = new.id, archived_at = null,
          wishlist_allowed = p.wishlist_allowed and p.archived_at is null,
@@ -70,11 +76,10 @@ begin
      and (p.archived_at is null
           or exists (select 1
                        from public.main_swap_requests r
-                       join public.players a on a.id = r.approved_player_id
                       where r.from_player_id = p.id and r.status = 'approved'
                         and r.reviewed_at = p.archived_at
-                        and a.team_member_id = v_member_id and a.archived_at is null
-                        and a.id <> all (v_ids)));
+                        and r.officer_note is distinct from 'Already on the roster'
+                        and r.approved_player_id <> all (v_ids)));
 
   -- The other archived ones follow an active one. With none they belong to no
   -- one, so nobody claims the Member and takes their history (#1485).

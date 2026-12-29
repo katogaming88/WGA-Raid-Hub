@@ -121,6 +121,47 @@ describe('Remove claim', () => {
     });
   });
 
+  // Fresh-agent review: the first swap's character needn't still be active.
+  for (const [label, third] of [
+    ['a second main swap', true],
+    ['an officer removing the new one', false]
+  ]) {
+    it(`brings it back after a main swap and then ${label}`, async () => {
+      await withTxn(async ({ q, asUser }) => {
+        const t = await fixture(q);
+        await claim(asUser, t.raider.uid, t.teamId, t.nameId);
+        const own = { teamId: t.teamId, memberId: t.raider.memberId };
+        const voxle = await seedPlayer(q, { ...own, nameRealm: 'Voxle-Tichondrius' });
+        await swap(q, { ...own, from: t.ash, to: voxle, status: 'approved' });
+        await q('update public.players set archived_at = now() where id = $1', [t.ash]);
+        if (third) {
+          const next = await seedPlayer(q, { ...own, nameRealm: 'Third-Tichondrius' });
+          await swap(q, { ...own, from: voxle, to: next, status: 'approved', toName: 'Third-Tichondrius' });
+        }
+        await q('update public.players set archived_at = now() where id = $1', [voxle]);
+        await removeClaim(asUser, t.officer.uid, t.nameId);
+        expect(await player(q, t.ash)).toEqual({ team_member_id: null, name_id: t.nameId, archived_at: null });
+        expect((await player(q, voxle)).team_member_id).toBe(t.raider.memberId);
+        expect((await held(q, t.raider.memberId))?.label).toBe(third ? 'Third' : undefined);
+      });
+    });
+  }
+
+  it('leaves it archived when an officer removed it while a main swap waited', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const t = await fixture(q);
+      await claim(asUser, t.raider.uid, t.teamId, t.nameId);
+      const own = { teamId: t.teamId, memberId: t.raider.memberId };
+      const id = await swap(q, { ...own, from: t.ash, status: 'pending' });
+      await seedPlayer(q, { ...own, nameRealm: 'Voxle-Tichondrius' });
+      await q('update public.players set archived_at = now() where id = $1', [t.ash]);
+      const { rows } = await q('select status from public.main_swap_requests where id = $1', [id]);
+      expect(rows).toEqual([{ status: 'approved' }]);
+      await removeClaim(asUser, t.officer.uid, t.nameId);
+      expect((await player(q, t.ash)).archived_at).not.toBeNull();
+    });
+  });
+
   it('leaves it archived when an officer archived it again after an older swap', async () => {
     await withTxn(async ({ q, asUser }) => {
       const t = await fixture(q);
