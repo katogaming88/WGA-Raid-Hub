@@ -12,6 +12,14 @@ answers to.
 
 ---
 
+## [3.414.1] - 2026-12-29
+
+### Project
+
+- New app: every address of the old site opens the matching new page: the team, officer, guild, BoE, calendar and admin pages, their tabs, and the links the bot has posted in Discord (#1105).
+- New app: an old link that names no team opens on the reader's own team (#1105).
+- Time log rows for #1917 and #2328's review and merge and this change (#1105).
+
 ## [3.414.0] - 2026-12-29
 
 ### Backend

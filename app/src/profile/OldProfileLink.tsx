@@ -1,4 +1,4 @@
-import { Navigate, useSearchParams } from 'react-router';
+import { Navigate, useParams, useSearchParams } from 'react-router';
 import { useAccess, type TeamAccess } from '../auth/access';
 import { useSession } from '../auth/session';
 import { DataState } from '../components/DataState';
@@ -17,8 +17,10 @@ function linkTeam(teams: TeamAccess[], name: string) {
 
 // Where an old '#profile/<name>/<tab>' link lands (#1656): the reader's own
 // profile on that tab. The profile page sends a tab it does not have to its
-// first one. Also '/me', the menu's My profile for someone on no team (#1917).
+// first one. Also '/me', the menu's My profile for someone on no team (#1917),
+// and '/my-team/<page>', an old link that named no team (#1105).
 export function OldProfileLink() {
+  const page = useParams()['*'];
   const [params] = useSearchParams();
   const { user } = useSession();
   const access = useAccess();
@@ -29,7 +31,7 @@ export function OldProfileLink() {
     { enabled: team !== undefined }
   );
 
-  let body = <p>Sign in to see your profile.</p>;
+  let body = <p>{page === undefined ? 'Sign in to see your profile.' : 'Sign in to open this page on your team.'}</p>;
   if (user && !access.isSuccess) {
     body = (
       <DataState query={access} label="your access">
@@ -43,15 +45,15 @@ export function OldProfileLink() {
       <DataState query={address} label="your team">
         {(rows) => {
           const row = rows.find((t) => t.id === team.teamId);
-          const tab = encodeURIComponent(params.get('tab') ?? '');
-          return <Navigate to={row ? `/g/${row.guilds.url_key}/t/${row.slug}/me/${tab}` : '/'} replace />;
+          const to = page ?? `me/${encodeURIComponent(params.get('tab') ?? '')}`;
+          return <Navigate to={row ? `/g/${row.guilds.url_key}/t/${row.slug}/${to}` : '/'} replace />;
         }}
       </DataState>
     );
   }
   return (
     <section className="page" aria-labelledby="page-title">
-      <h1 id="page-title">Profile</h1>
+      <h1 id="page-title">{page === undefined ? 'Profile' : 'Your team'}</h1>
       <div className="placeholder">{body}</div>
     </section>
   );

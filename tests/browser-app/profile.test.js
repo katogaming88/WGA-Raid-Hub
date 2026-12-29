@@ -368,4 +368,12 @@ describe('Profile (new app), an old profile link', () => {
     expect(new URL(opened.page.url()).search).toBe(`?name=${name}&tab=wishlist`);
     await opened.context.close();
   });
+
+  // The old site's files (#1105), here as Cloudflare served them: app/src/layout/oldLinks.test.tsx has them all.
+  it('opens the new page for an old file name, hash and all', async () => {
+    const opened = await openApp(browser, server.port, { path: '/guild#news', sentinel: 'main h1' });
+    expect(new URL(opened.page.url()).pathname).toBe('/news');
+    expect(opened.pageErrors).toEqual([]);
+    await opened.context.close();
+  });
 });
