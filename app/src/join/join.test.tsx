@@ -143,7 +143,7 @@ describe('the Join page', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Join Phoenix' }));
     expect(client.rpcs).toContainEqual(['team_invite_link_join', { p_code: 'phoenix-abc', p_blizzard_id: null }]);
-    expect(await screen.findByRole('heading', { name: 'What should the team call you?' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Is your name on this list?' })).toBeInTheDocument();
   });
 
   it('claims a Member an officer made, then shows the character pick', async () => {
@@ -152,6 +152,8 @@ describe('the Join page', () => {
       battlenetToken: 'tok'
     });
     await user.click(await screen.findByRole('button', { name: 'That’s me' }));
+    expect(client.rpcs.map(([name]) => name)).not.toContain('claim_name');
+    await user.click(await screen.findByRole('button', { name: /^Yes, I’m / }));
     expect(client.rpcs).toContainEqual(['claim_name', { p_team_id: 1, p_name_id: 5 }]);
     expect(await screen.findByRole('radio', { name: /Katorri/ })).toBeInTheDocument();
   });
@@ -168,6 +170,21 @@ describe('the Join page', () => {
     await user.click(screen.getByRole('button', { name: 'Add me to the roster' }));
     expect(client.rpcs).toContainEqual(['create_own_name', { p_team_id: 1, p_label: 'Katorri' }]);
     expect(await screen.findByRole('radio', { name: /Katorri/ })).toBeInTheDocument();
+  });
+
+  it('offers Add myself when their name isn’t on the list, and a way back (#2347)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/join/phoenix-abc', handlers({ world: { member: true, name: 'bare' } }), {
+      battlenetToken: 'tok'
+    });
+    expect(await screen.findByText(/Only claim a name if it’s yours/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Add myself' }));
+    expect(screen.getByRole('heading', { name: 'What should the team call you?' })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Your name' })).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Back to the list' }));
+    await user.click(screen.getByRole('button', { name: 'Add myself' }));
+    await user.click(screen.getByRole('button', { name: 'Add me to the roster' }));
+    expect(client.rpcs).toContainEqual(['create_own_name', { p_team_id: 1, p_label: 'Kat' }]);
   });
 
   it('does not cover the join steps with the import window on the way back from Battle.net (#1753)', async () => {

@@ -3,6 +3,7 @@ import { useSession } from '../auth/session';
 import { useStatus } from '../components/Status';
 import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
+import { CLAIM_WARNING } from './ClaimDialog';
 import { useCreateOwnName } from './useNames';
 
 // Someone on the team who holds no Member makes their own, claimed by them
@@ -12,11 +13,14 @@ export function OwnNameForm({
   teamId,
   card = true,
   label: heading = 'Add yourself to the roster',
+  focusOnOpen = false,
   removed = null
 }: {
   teamId: number;
   card?: boolean;
   label?: string;
+  // For the form a button opened.
+  focusOnOpen?: boolean;
   // The Member an officer took their claim off (#2346).
   removed?: string | null;
 }) {
@@ -47,6 +51,9 @@ export function OwnNameForm({
             type="text"
             // create_own_name() refuses more.
             maxLength={40}
+            // The button that opened this is gone, so focus would be lost.
+            // eslint-disable-next-line jsx-a11y/no-autofocus
+            autoFocus={focusOnOpen}
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
@@ -72,10 +79,11 @@ export function OwnNameForm({
     <SettingsGroup title="You don’t have a Member yet">
       <div className="own-name">
         {removed && <p>An officer removed your claim on {removed}. Claim the right one below.</p>}
-        <p className="text-muted">
-          If an officer already added you, press Claim under your name in the list. If you’re not listed, make your own.
+        <p>
+          <strong>Don’t see your name in the list below? Add yourself here.</strong>
         </p>
         {form}
+        <p className="text-muted">See your name? Press Claim under it. {CLAIM_WARNING}</p>
       </div>
     </SettingsGroup>
   );

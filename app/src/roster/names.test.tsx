@@ -40,6 +40,10 @@ const NAMES: NameRow[] = [
   { id: 3, label: 'Needs A Tank', team_member_id: null, role: 'Tank' }
 ];
 
+// Every claim asks "Are you ...?" first (#2347).
+const sayYes = async (user: ReturnType<typeof userEvent.setup>) =>
+  user.click(within(await screen.findByRole('dialog', { name: /^Are you / })).getByRole('button', { name: /^Yes, / }));
+
 function namesHandlers(
   overrides: {
     rpc?: FakeHandlers['rpc'];
@@ -146,6 +150,7 @@ describe('Names on the Roster page', () => {
     await user.click(within(bareRow).getByRole('button', { name: 'More actions for Bare Raider' }));
     const menu = await screen.findByRole('menu', { name: 'More actions for Bare Raider' });
     await user.click(within(menu).getByRole('menuitem', { name: 'Claim' }));
+    await sayYes(user);
     expect(await screen.findByText('Claimed Bare Raider.')).toBeInTheDocument();
     expect(seen[0]).toEqual({ p_team_id: 1, p_name_id: 1 });
     expect(client.rpcs.some(([n]) => n === 'claim_name')).toBe(true);
@@ -532,6 +537,7 @@ describe('focus after a row action', () => {
     renderApp('/g/wga/t/phoenix/roster', handlers);
     const { menu } = await openMenu(user, 'Bare Raider', 'Bare Raider');
     await user.click(within(menu).getByRole('menuitem', { name: 'Claim' }));
+    await sayYes(user);
     const region = screen.getByRole('region', { name: 'Current roster' });
     // The claimed row is the claimer's own name-only row now, with "+ Add".
     expect(await within(region).findByText('No characters yet')).toBeInTheDocument();
@@ -585,6 +591,7 @@ describe('messages after a row action', () => {
     const row = within(table).getByRole('rowheader', { name: 'Bare Raider' }).closest('tr')!;
     await user.click(within(row).getByRole('button', { name: 'More actions for Bare Raider' }));
     await user.click(within(await screen.findByRole('menu')).getByRole('menuitem', { name: 'Claim' }));
+    await sayYes(user);
     expect(await screen.findByText('Claimed Bare Raider.')).toBeInTheDocument();
   });
 
@@ -888,6 +895,7 @@ describe('what a write reads again', () => {
     await waitFor(() => expect(readsOf(client, 'team_members')).toBeGreaterThan(0));
     const before = readsOf(client, 'team_members');
     await user.click(within(menu).getByRole('menuitem', { name: 'Claim' }));
+    await sayYes(user);
     await screen.findByText('Claimed Bare Raider.');
     await waitFor(() => expect(readsOf(client, 'team_members')).toBeGreaterThan(before));
   });
@@ -1076,8 +1084,19 @@ describe('Roster page, quick Claim and accounts', () => {
     // A bare Name with a role guess, in its role group, gets one too.
     expect(within(table).getByRole('button', { name: 'Claim Needs A Tank' })).toBeInTheDocument();
     await user.click(within(table).getByRole('button', { name: 'Claim Bare Raider' }));
+    await sayYes(user);
     expect(await screen.findByText('Claimed Bare Raider.')).toBeInTheDocument();
     expect(client.rpcs).toContainEqual(['claim_name', { p_team_id: 1, p_name_id: 1 }]);
+  });
+
+  it('claims nothing until they say the name is theirs (#2347)', async () => {
+    const user = userEvent.setup();
+    const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers());
+    await user.click(within(await rosterTable()).getByRole('button', { name: 'Claim Bare Raider' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Are you Bare Raider?' });
+    await user.click(within(dialog).getByRole('button', { name: 'No, go back' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(client.rpcs.map(([name]) => name)).not.toContain('claim_name');
   });
 
   it('offers no quick Claim to someone who already holds a Name on the team', async () => {

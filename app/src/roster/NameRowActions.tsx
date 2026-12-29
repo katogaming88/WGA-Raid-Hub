@@ -6,12 +6,12 @@ import { useSession } from '../auth/session';
 import { useOpenAltsPicker } from '../characters/AltsPicker';
 import { useTouchScreen } from '../lib/device';
 import { ROLE_LABELS, ROLE_ORDER } from './roster';
+import { ClaimDialog } from './ClaimDialog';
 import {
   ARCHIVE_REASONS,
   unnamedLabel,
   useArchiveTeamMember,
   useAssignName,
-  useClaimName,
   useDeleteName,
   useRemoveNameClaim,
   useRenameName,
@@ -52,6 +52,7 @@ export function NameRowActions({
   const { announce } = useStatus();
   const openPicker = useOpenAltsPicker();
   const touch = useTouchScreen();
+  const [claiming, setClaiming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [assigning, setAssigning] = useState(false);
@@ -67,7 +68,6 @@ export function NameRowActions({
       if (region?.isConnected && document.activeElement === document.body) region.focus();
     }, 0);
   };
-  const claim = useClaimName(teamId, refocus);
   const removeClaim = useRemoveNameClaim(teamId, refocus);
   const deleteName = useDeleteName(teamId, refocus);
 
@@ -75,9 +75,8 @@ export function NameRowActions({
   if (canAdd && openPicker && !touch) menuActions.push({ label: '+ Add', onSelect: openPicker });
   if (nameId !== null && teamMemberId === null && user) {
     menuActions.push({
-      label: claim.isPending ? 'Claiming…' : 'Claim',
-      disabled: claim.isPending,
-      onSelect: () => claim.mutate({ nameId }, { onSuccess: () => announce('success', `Claimed ${label}.`) })
+      label: 'Claim',
+      onSelect: () => setClaiming(true)
     });
   }
   if (officer && nameId !== null) {
@@ -115,10 +114,14 @@ export function NameRowActions({
   return (
     <span className="name-actions" ref={wrapRef}>
       <Menu label={`More actions for ${label}`} actions={menuActions} />
-      {claim.isError && (
-        <p className="form-error" role="alert">
-          That did not save: {claim.error.message}
-        </p>
+      {claiming && nameId !== null && (
+        <ClaimDialog
+          teamId={teamId}
+          nameId={nameId}
+          label={label}
+          onClose={() => setClaiming(false)}
+          onClaimed={refocus}
+        />
       )}
       {removeClaim.isError && (
         <p className="form-error" role="alert">
