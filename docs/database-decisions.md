@@ -19,6 +19,7 @@ Shipped: 20261228190326_export_names_whole_team.sql
 - **`players` now starts from the team's active characters**, with an empty `{}` for one with no picks, on both tracks. Archived characters stay out. A member with no character is left out, as there is no name for the addon to match.
 - **No new key and no change to `formatVersion`.** An entry could already be missing any slot, so an empty one reads the same way. `build_rclc_sync_export()` wraps this function, so the Sync app gets the names too.
 - **A Council team with only sim gains now has a list of names**, so the addon sends it the ordinary way (lists, then gains) instead of the sims-only message (addon #129). Tried against the addon's own sync code: the gains arrive and old lists go. The import message counts raiders and "0 priority item(s)" instead of saying "sim gains only".
+- **An export with nothing marked is now accepted, where the addon used to refuse it as empty.** At the start of a season, the first Sync import clears last season's lists in game, where they used to stay until someone marked a BiS pick or a list was saved. One BiS pick on the team already did the same. Pasting an export for a season with nothing marked clears the BiS picks; pasting the right one brings them back.
 - Checked on a copy of production, every team, season and track (36 exports): the priority lists and every pick are unchanged, and each team's names match its active roster.
 
 ---

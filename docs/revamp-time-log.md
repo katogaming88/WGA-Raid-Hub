@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  35 h 34 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  35 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **370 h 8 m**  |             |
+| **All revamp work**                | **370 h 13 m**  |             |
 
 ### By area
 
@@ -44,7 +44,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 16 h 3 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 16 h 8 m | ~22 h 50 m |
 | Bot: new commands | Phase 3 | 6 h 45 m | |
 | Reports and audit | Phase 3 | 30 m | ~14 h 20 m |
 | Raid nights and lineups | Phase 3 | 1 h 5 m | |
@@ -1444,6 +1444,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 6:40-6:50 PM | #2326: long names stay full size (Kat), PR #2332 merged by Kat, cleanup, deploy checked, #1487 updated | Phase 3: After the new site goes live / Raid nights and lineups (#2326) | 10 m | ~8 m build, ~2 m Kat | 80,000 | Time and tokens estimated |
 | 6:49-7:00 PM | Addon #135: the preview says when a raider is on the team with no picks (addon PR #139, the fresh-agent review, Kat's test in game), merged by Kat, beta.29 released; #2333 filed | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 270,000 | The reviewer's 151,309 included; the rest estimated |
 | 7:02-7:16 PM | #2333: the addon export names every raider on the team; migration, tests, checked on production's data and against the addon's sync code; the Help picture of the lineup post, stamp 3.413.2, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2333) | 10 m | 10 m build | 250,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| After 7:25 PM | #2333: CodeRabbit clean, the fresh-agent migration review and its note added to the decisions log, this row | Phase 3: After the new site goes live / Addon and Sync (#2333) | 5 m | 5 m build | 200,000 | Time and tokens estimated, the reviewer's included. Merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
