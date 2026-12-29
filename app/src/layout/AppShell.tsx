@@ -53,9 +53,6 @@ export function AppShell() {
   const sitePage = params.guildKey === undefined;
   const [siteGuild, setSiteGuild] = useState(lastGuildKey);
   const guildKey = params.guildKey ?? siteGuild;
-  useEffect(() => {
-    if (params.guildKey) rememberGuild(params.guildKey);
-  }, [params.guildKey]);
   const location = useLocation();
   const [theme, setTheme] = useTheme();
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -74,7 +71,8 @@ export function AppShell() {
   if (resolved && (knownGuild?.key !== guildKey || knownGuild.id !== resolved.guildId)) {
     setKnownGuild({ key: guildKey, id: resolved.guildId });
   }
-  const guildId = resolved?.guildId ?? (knownGuild?.key === guildKey ? knownGuild.id : undefined);
+  // Signing out drops it: the guild's tables are for its members (#1699).
+  const guildId = user ? (resolved?.guildId ?? (knownGuild?.key === guildKey ? knownGuild.id : undefined)) : undefined;
   const guildQuery = useGuild(guildId);
   const teamsQuery = useGuildTeams(guildId);
 
@@ -157,16 +155,22 @@ export function AppShell() {
   const applyPage = /^\/g\/[^/]+\/(apply|applications)(\/|$)/.test(location.pathname);
   // Someone the guild's tables are closed to (#1699): signed out, or signed in
   // and on no team, for whom the address comes back as nothing. They get the
-  // public pages in a frame that names no guild. A member's site page on a
-  // guild that isn't theirs is the same, and a join link never waits for the
-  // guild, or joining would replace the steps half way.
+  // public pages in a frame that names no guild. The site and apply pages of a
+  // guild that isn't theirs are the same for a member or Staff, and a join link
+  // never waits for the guild, or joining would replace the steps half way.
   const noGuild = resolvedQuery.isSuccess && !resolved;
   const outside =
     user === null ||
     (noGuild && access.isSuccess && access.data.teams.length === 0 && !access.data.siteAdmin) ||
     (noGuild && sitePage && guildKey === defaultGuildKey()) ||
+    (noGuild && applyPage) ||
     (location.pathname.startsWith('/join/') && !(guildQuery.isSuccess && teamsQuery.isSuccess));
   const publicGuild = usePublicGuild(guildKey, outside && applyPage);
+  // Only a guild that exists, so a mistyped address is not carried to the next page.
+  const guildFound = !!(outside && applyPage ? publicGuild.data : resolved);
+  useEffect(() => {
+    if (params.guildKey && guildFound) rememberGuild(params.guildKey);
+  }, [params.guildKey, guildFound]);
   // The short menu (#1917), once it is known the person has no team or rank here.
   const visitor =
     outside ||

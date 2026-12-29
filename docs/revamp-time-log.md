@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  163 h 23 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  163 h 38 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **374 h 38 m**  |             |
+| **All revamp work**                | **374 h 53 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 2 h 25 m | ~7 h 30 m |
+| Going live | Phase 2 | 2 h 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1471,6 +1471,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 1:26-1:35 PM | Sync #65: messages no longer show a revision number (sync PR #72, the fresh-agent review), merged by Kat at 1:35 PM | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~8 m build, ~2 m Kat | 65,418 | The reviewer's tokens only |
 | 1:36-1:44 PM | The go-live plan: day, order, the way back and where reports go, checked against the live setup and written up on #1105 and #1699 | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~7 m build, ~3 m Kat | 120,000 | Tokens estimated |
 | 1:45-2:25 PM | #1917, #2328: public pages work once the guild tables close to visitors, the short menu, Join We Go Again; migration, tests, every public page loaded with the 26 tables closed, docs, stamp 3.414.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1917, #2328) | 40 m | 40 m build | 260,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 2:36-2:50 PM | #1917, #2328: CodeRabbit (nothing to fix) and the fresh-agent review of PR #2351, its three app points fixed | Phase 2: Before the new site goes live / Going live (#1917, #2328) | 15 m | 15 m build | 230,000 | Time estimated. Tokens include the reviewer's 197,110. Kat's review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

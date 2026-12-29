@@ -284,6 +284,31 @@ describe('for someone outside the guild, with its tables closed', () => {
     expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
   });
 
+  it.each([
+    [
+      'someone on a team in another guild',
+      false,
+      [{ team_id: 77, team_member_id: 770, role: 'raider', characters: [] }]
+    ],
+    ['Staff on no team', true, []]
+  ])('still opens the apply pages for %s', async (_who, siteAdmin, teams) => {
+    const h = closed(true);
+    const inner = h.rpc;
+    h.rpc = (name, args) =>
+      name === 'resolve_person'
+        ? { data: { site_admin: siteAdmin, guild_officer: false, boe_manager: false, teams } }
+        : inner(name, args);
+    renderApp('/g/wga/apply', h);
+    expect(await screen.findByRole('heading', { name: 'Join We Go Again', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Phoenix' })).toBeInTheDocument();
+  });
+
+  it('does not remember a mistyped guild for the next page', async () => {
+    renderApp('/g/nope/apply', closed(false));
+    await screen.findByRole('heading', { name: 'Page not found' });
+    expect(localStorage.getItem('wga_last_guild')).toBeNull();
+  });
+
   it('puts capitals in the address right, keeping the recruiter code', async () => {
     const { router } = renderApp('/g/WGA/apply?from=abcd1234', closed(false));
     expect(await screen.findByRole('heading', { name: 'Join We Go Again', level: 1 })).toBeInTheDocument();
