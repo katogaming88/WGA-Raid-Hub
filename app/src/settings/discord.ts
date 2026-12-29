@@ -94,7 +94,7 @@ export const POST_KINDS: { kind: PostKind; label: string; description: string; d
     label: 'RSVP changes',
     description: 'Someone marks themselves late, tentative or out',
     dialog:
-      'A post when someone marks themselves late, tentative or out. Choose below whether each change posts as it happens or in a batch.'
+      'A post when someone marks themselves late, tentative or out. Answers for optional nights don’t post. Choose below whether each change posts as it happens or in a batch.'
   },
   {
     kind: 'weekly_lineup',

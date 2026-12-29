@@ -699,6 +699,23 @@ Deno.test('a failed batched post keeps every change for a later try', async () =
   );
 });
 
+Deno.test('an answer for an optional night is not posted, batched or not (#2343)', async () => {
+  const optional = { nights: { '2026-11-04': { ...RAID, isOptional: true }, '2026-11-05': RAID } };
+  const rows = [
+    queued('rsvp', { id: 7, payload: { charName: 'Mira', raidDate: '2026-11-04', status: 'Attending' } }),
+    queued('rsvp', { id: 8, payload: { charName: 'Mira', raidDate: '2026-11-05', status: 'Absent' } })
+  ];
+  for (const timing of [null, { when: 'before_raid', hours: 168 }] as PostSetting['rsvpTiming'][]) {
+    const { calls, finished } = await drain(rows, { state: BATCHED(timing), sheets: optional });
+    assertEquals(posted(calls).length, 1);
+    assertEquals(JSON.stringify(posted(calls)[0].body).includes('2026-11-05'), true);
+    assertEquals(finished.map((f) => [f.id, f.status]).sort(), [
+      [7, 'skipped'],
+      [8, 'posted']
+    ]);
+  }
+});
+
 // -- M+ groups (#1889) --------------------------------------------------------
 
 const REMINDER: MplusReminder = {
