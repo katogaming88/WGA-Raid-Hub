@@ -740,7 +740,7 @@ describe('the officer writes and their audit rows', () => {
     ]);
   });
 
-  it('Remove claim clears the claim and logs which member held it', async () => {
+  it('Remove claim clears the claim, and leaves the audit row to the database', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
     await user.click(within(await openRowMenu(user, /Raz/, 'Raz')).getByRole('menuitem', { name: 'Remove claim' }));
@@ -756,15 +756,7 @@ describe('the officer writes and their audit rows', () => {
         ]
       }
     ]);
-    expect(audits(client)).toEqual([
-      {
-        p_team_id: 1,
-        p_action: 'Name Claim Removed',
-        p_target_type: 'names',
-        p_target_id: 2,
-        p_detail: { label: 'Raz', team_member_id: 9 }
-      }
-    ]);
+    expect(audits(client)).toEqual([]);
   });
 
   it('Delete Member deletes the unclaimed Member and logs Name Deleted', async () => {

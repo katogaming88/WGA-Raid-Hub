@@ -94,12 +94,12 @@ const CHANGED = {
 
 // Officer: fixes a wrong self-service claim. The database hands the Member's
 // characters back with it (names_hand_back_characters, #2346), so the roster
-// and anything read off a character's holder refresh too. The audit row keeps
-// which membership held it, as a claim's own row does.
+// and anything read off a character's holder refresh too, and writes the
+// audit row in the same step.
 type RemoveClaim = { nameId: number; label: string; teamMemberId: number };
 export function useRemoveNameClaim(teamId: number, done?: (variables: RemoveClaim) => void) {
   return useSupabaseMutation<null, RemoveClaim>(
-    async (client, { nameId, label, teamMemberId }) => {
+    async (client, { nameId, teamMemberId }) => {
       const result = await client
         .from('names')
         .update({ team_member_id: null })
@@ -108,7 +108,6 @@ export function useRemoveNameClaim(teamId: number, done?: (variables: RemoveClai
         .select('id');
       if (result.error) return result;
       if (result.data?.length === 0) return { data: null, error: CHANGED };
-      await writeAuditLog(client, teamId, 'Name Claim Removed', nameId, { label, team_member_id: teamMemberId });
       return { data: null, error: null };
     },
     {
