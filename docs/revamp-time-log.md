@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  160 h 13 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  35 h 49 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  160 h 28 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  36 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **370 h 23 m**  |             |
+| **All revamp work**                | **371 h 28 m**  |             |
 
 ### By area
 
@@ -40,14 +40,14 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 55 m | ~7 h 30 m |
+| Going live | Phase 2 | 1 h 10 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
-| Addon and Sync | Phase 3 | 16 h 8 m | ~22 h 50 m |
+| Addon and Sync | Phase 3 | 16 h 53 m | ~22 h 50 m |
 | Bot: new commands | Phase 3 | 6 h 45 m | |
 | Reports and audit | Phase 3 | 30 m | ~14 h 20 m |
-| Raid nights and lineups | Phase 3 | 1 h 15 m | |
+| Raid nights and lineups | Phase 3 | 1 h 20 m | |
 | The look across the site | Phase 3 | 3 h 3 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1445,7 +1445,18 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 6:49-7:00 PM | Addon #135: the preview says when a raider is on the team with no picks (addon PR #139, the fresh-agent review, Kat's test in game), merged by Kat, beta.29 released; #2333 filed | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~7 m build, ~3 m Kat | 270,000 | The reviewer's 151,309 included; the rest estimated |
 | 7:02-7:16 PM | #2333: the addon export names every raider on the team; migration, tests, checked on production's data and against the addon's sync code; the Help picture of the lineup post, stamp 3.413.2, changelog, these rows | Phase 3: After the new site goes live / Addon and Sync (#2333) | 10 m | 10 m build | 250,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | After 7:25 PM | #2333: CodeRabbit clean, the fresh-agent migration review and its note added to the decisions log, this row | Phase 3: After the new site goes live / Addon and Sync (#2333) | 5 m | 5 m build | 200,000 | Time and tokens estimated, the reviewer's included. Merge not yet counted |
+| 7:53-7:58 PM | #2333: PR #2336 merged by Kat, cleanup, #1487 updated | Phase 3: After the new site goes live / Addon and Sync (#2333) | 5 m | ~4 m build, ~1 m Kat | 40,000 | Time and tokens estimated |
+| 7:55-8:25 PM | Sync #63: the Sync app's new look (sync PR #67, the fresh-agent review), merged by Kat at 11:10 PM | Phase 3: After the new site goes live / Addon and Sync | 30 m | ~25 m build, ~5 m Kat | 376,000 | The reviewer's tokens only; the wait for the merge left out |
 | 8:07-8:20 PM | #2337: the Calendar shows nights on the greyed-out days of the months either side, tests, screenshots, stamp 3.413.3, changelog, this row | Phase 3: After the new site goes live / Raid nights and lineups (#2337) | 10 m | 10 m build | 130,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+
+### 2026-12-29
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 12:15-12:22 AM | Sync #64: Update now in the Sync app's sidebar (sync PR #69, the fresh-agent review), merged by Kat at 12:37 AM | Phase 3: After the new site goes live / Addon and Sync | 10 m | ~8 m build, ~2 m Kat | 91,609 | The reviewer's tokens only |
+| 12:40-12:43 AM | #2337: PR #2338 merged by Kat, cleanup | Phase 3: After the new site goes live / Raid nights and lineups (#2337) | 5 m | ~4 m build, ~1 m Kat | 20,000 | Time and tokens estimated |
+| 12:45-12:47 AM | The welcome News post draft brought up to date with 3.413.3: Discord commands, Sync, video tours, three corrections | Phase 2: Before the new site goes live / Going live (#1105) | 5 m | 5 m build | 174,600 | Its pictures still need retaking |
+| 12:47-12:57 AM | #2339: tables in News posts, on the page and in the editor's preview, with a Table button, tests, stamp 3.413.4, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2339) | 10 m | 10 m build | 80,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

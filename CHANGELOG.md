@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.413.4] - 2026-12-29
+
+### Project
+
+- New app: a News post can hold a table, on its page and in the editor's preview. The editor's new Table button types a small one to fill in (#2339).
+- Time log rows for the #2333 and #2337 merges, sync #63 and #64, the welcome post draft and #2339 (#2339).
+
 ## [3.413.3] - 2026-12-28
 
 ### Project

@@ -264,6 +264,9 @@ function PostEditor({ posts, post }: { posts: NewsPost[]; post: NewsPost | null 
                 <button type="button" className="button" onClick={() => format(formatting.link)}>
                   Link
                 </button>
+                <button type="button" className="button" onClick={() => format(formatting.table)}>
+                  Table
+                </button>
                 <button
                   type="button"
                   className="button"
@@ -294,7 +297,7 @@ function PostEditor({ posts, post }: { posts: NewsPost[]; post: NewsPost | null 
             />
             <p className="field-hint">
               ## starts a heading, - starts a list item, **two stars** make bold. The buttons type these for you. The
-              quoted text after a picture’s address is its caption.
+              quoted text after a picture’s address is its caption. In a table, | goes between columns.
             </p>
           </div>
           <div className="news-editor-preview">
