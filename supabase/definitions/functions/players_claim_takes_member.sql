@@ -13,7 +13,7 @@ begin
     return null;
   end if;
   begin
-    update public.names set team_member_id = new.team_member_id
+    update public.names set team_member_id = new.team_member_id, claimed_player_ids = array[new.id]
      where id = old.name_id
        and not exists (select 1 from public.names where team_member_id = new.team_member_id);
     if found then

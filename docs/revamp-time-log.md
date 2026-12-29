@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  160 h 48 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  161 h 13 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **371 h 48 m**  |             |
+| **All revamp work**                | **372 h 13 m**  |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 22 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 26 h 59 m | ~12 h 40 m |
+| The guild test | Phase 2 | 27 h 24 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
@@ -1460,6 +1460,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:20-9:23 AM | #2339: Kat's design review and merge of PR #2340 | Phase 2: Before the new site goes live / Going live (#2339) | 5 m | 5 m Kat | 0 | Review start estimated |
 | 9:24-9:32 AM | The welcome News post's pictures: 8 of 9 retaken on the local Sandbox at 3.413.4, testers' names swapped for made-up ones | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | 10 m build | 165,300 | Join us waits for the live site |
 | 9:54-10:00 AM | #2341: Help says every officer needs Sync, stamp 3.413.5, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2341) | 5 m | 5 m build | 25,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 10:36-11:01 AM | #2346: Remove claim hands the Member's characters back and tells the person, found when a new officer claimed the wrong Sandbox character; migration, 11 database tests, app tests, docs, stamp 3.413.7, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2346) | 25 m | 25 m build | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

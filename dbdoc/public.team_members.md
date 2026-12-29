@@ -61,6 +61,7 @@ erDiagram
 "public.season_signups" }o--o| "public.team_members" : "FOREIGN KEY (reviewed_by) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.raid_schedule_exceptions" }o--o| "public.team_members" : "FOREIGN KEY (created_by) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.removal_reasons" }o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id)"
+"public.names" }o--o| "public.team_members" : "FOREIGN KEY (claim_removed_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.names" |o--o| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
 "public.recruit_applications" }o--o| "public.team_members" : "FOREIGN KEY (trial_team_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
 "public.team_leave" |o--|| "public.team_members" : "FOREIGN KEY (team_member_id) REFERENCES team_members(id) ON DELETE CASCADE"
@@ -166,6 +167,8 @@ erDiagram
   integer team_member_id FK
   text role
   timestamp_with_time_zone created_at
+  integer__ claimed_player_ids
+  integer claim_removed_member_id FK
 }
 "public.recruit_applications" {
   integer id

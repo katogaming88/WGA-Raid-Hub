@@ -9972,6 +9972,18 @@
           "type": "timestamp with time zone",
           "nullable": false,
           "default": "now()"
+        },
+        {
+          "name": "claimed_player_ids",
+          "type": "integer[]",
+          "nullable": true,
+          "comment": "The characters that came with the current claim (#2346), so Remove claim knows which to hand back. Null on an unclaimed Member, on one made for its holder, and on one claimed before this column existed."
+        },
+        {
+          "name": "claim_removed_member_id",
+          "type": "integer",
+          "nullable": true,
+          "comment": "The membership whose claim on this Member an officer last removed (#2346). The app tells that person while they hold no Member on the team. At most one row per membership."
         }
       ],
       "indexes": [
@@ -10008,6 +10020,14 @@
             "id",
             "team_id"
           ]
+        },
+        {
+          "name": "names_claim_removed_member_id_idx",
+          "def": "CREATE INDEX names_claim_removed_member_id_idx ON public.names USING btree (claim_removed_member_id) WHERE (claim_removed_member_id IS NOT NULL)",
+          "table": "public.names",
+          "columns": [
+            "claim_removed_member_id"
+          ]
         }
       ],
       "constraints": [
@@ -10029,6 +10049,19 @@
           "referenced_table": "",
           "columns": [
             "role"
+          ]
+        },
+        {
+          "name": "names_claim_removed_member_id_fkey",
+          "type": "FOREIGN KEY",
+          "def": "FOREIGN KEY (claim_removed_member_id) REFERENCES team_members(id) ON DELETE SET NULL",
+          "table": "public.names",
+          "referenced_table": "public.team_members",
+          "columns": [
+            "claim_removed_member_id"
+          ],
+          "referenced_columns": [
+            "id"
           ]
         },
         {
@@ -10105,6 +10138,10 @@
         {
           "name": "names_keep_carrying_member",
           "def": "CREATE TRIGGER names_keep_carrying_member BEFORE DELETE ON public.names FOR EACH ROW EXECUTE FUNCTION names_keep_carrying_member()"
+        },
+        {
+          "name": "names_hand_back_characters",
+          "def": "CREATE TRIGGER names_hand_back_characters AFTER UPDATE OF team_member_id ON public.names FOR EACH ROW WHEN (((old.team_member_id IS NOT NULL) AND (new.team_member_id IS NULL))) EXECUTE FUNCTION names_hand_back_characters()"
         }
       ]
     },
@@ -20754,6 +20791,19 @@
     {
       "table": "public.names",
       "columns": [
+        "claim_removed_member_id"
+      ],
+      "cardinality": "zero_or_more",
+      "parent_table": "public.team_members",
+      "parent_columns": [
+        "id"
+      ],
+      "parent_cardinality": "zero_or_one",
+      "def": "FOREIGN KEY (claim_removed_member_id) REFERENCES team_members(id) ON DELETE SET NULL"
+    },
+    {
+      "table": "public.names",
+      "columns": [
         "team_member_id"
       ],
       "cardinality": "zero_or_one",
@@ -24519,6 +24569,12 @@
     },
     {
       "name": "public.mplus_group_card_due",
+      "return_type": "trigger",
+      "arguments": "",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.names_hand_back_characters",
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"

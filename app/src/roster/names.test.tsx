@@ -1243,6 +1243,25 @@ describe('Add me to the roster on the Roster (#1355)', () => {
     expect(client.rpcs).toContainEqual(['create_own_name', { p_team_id: 1, p_label: 'Katorri' }]);
   });
 
+  const REMOVED = /An officer removed your claim on Bare Raider/;
+  const removedFrom = (memberId: number) =>
+    NAMES.map((n) => (n.id === 1 ? { ...n, claim_removed_member_id: memberId } : n));
+
+  it('says which Member an officer removed their claim on (#2346)', async () => {
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ names: removedFrom(1) }));
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument();
+  });
+
+  it('does not say so for someone else’s removed claim, or once they hold a Member again', async () => {
+    const other = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ names: removedFrom(5) }));
+    await screen.findByRole('heading', { name: 'You don’t have a Member yet' });
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
+    other.view.unmount();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ teamMemberId: 9, names: removedFrom(9) }));
+    await rosterTable();
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
+  });
+
   it('is not shown to someone who already holds a Member', async () => {
     renderApp('/g/wga/t/phoenix/roster', namesHandlers({ teamMemberId: 9 }));
     await rosterTable();

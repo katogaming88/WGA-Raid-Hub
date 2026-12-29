@@ -1,8 +1,10 @@
 import { useState } from 'react';
+import { Link } from 'react-router';
 import { DataState } from '../components/DataState';
-import { useTeam } from '../data/address';
+import { useAddress, useTeam } from '../data/address';
 import { useTouchScreen } from '../lib/device';
 import { useNames } from '../roster/useNames';
+import { removedClaim } from '../roster/names';
 import { classColor } from '../roster/roster';
 import { useOpenAltsPicker } from './AltsPicker';
 import { AddCharacterDialog } from './AddCharacterDialog';
@@ -15,12 +17,14 @@ import './characters.css';
 // Member, the characters they have imported, and the way onto the roster.
 export function NoCharacterCard({ teamMemberId }: { teamMemberId: number }) {
   const team = useTeam();
+  const { guild } = useAddress();
   const names = useNames(team.id);
   const saved = useMySavedCharacters();
   const openPicker = useOpenAltsPicker();
   const touch = useTouchScreen();
   const [adding, setAdding] = useState<SavedCharacter | null>(null);
   const member = names.data?.find((n) => n.team_member_id === teamMemberId)?.label ?? null;
+  const removed = removedClaim(names.data, teamMemberId);
 
   return (
     <section className="card profile-card characters-card" aria-labelledby="characters-title">
@@ -34,6 +38,12 @@ export function NoCharacterCard({ teamMemberId }: { teamMemberId: number }) {
           </button>
         )}
       </div>
+      {removed && (
+        <p>
+          An officer removed your claim on {removed}. Claim the right one on the{' '}
+          <Link to={`/g/${guild.key}/t/${team.key}/roster`}>Roster</Link>.
+        </p>
+      )}
       <p>You don’t have a character on {team.name} yet.</p>
       <DataState query={saved} label="your characters">
         {(rows) =>

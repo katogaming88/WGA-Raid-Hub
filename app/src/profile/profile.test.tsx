@@ -441,6 +441,19 @@ describe('Profile page', () => {
     expect(await screen.findByText('You don’t have a character on Phoenix yet.')).toBeInTheDocument();
   });
 
+  it('says an officer removed their claim, with a link to the Roster (#2346)', async () => {
+    renderApp(
+      '/g/wga/t/phoenix/me',
+      profileHandlers(person('raider', null), {
+        names: () => ({
+          data: [{ id: 2, label: 'Ashblade', team_member_id: null, role: null, claim_removed_member_id: 1 }]
+        })
+      })
+    );
+    const notice = await screen.findByText(/An officer removed your claim on Ashblade/);
+    expect(within(notice).getByRole('link', { name: 'Roster' })).toHaveAttribute('href', '/g/wga/t/phoenix/roster');
+  });
+
   describe('with a membership and no roster character (#1464)', () => {
     const SAVED = {
       id: 5,

@@ -1,0 +1,71 @@
+-- Function public.names_hand_back_characters: current definition, generated from the database.
+-- Do not edit: change it with a migration, then run `npm run db:definitions` (#1107).
+-- execute (site roles): none
+
+CREATE OR REPLACE FUNCTION public.names_hand_back_characters()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_member_id integer := old.team_member_id;
+  v_ids integer[] := old.claimed_player_ids;
+begin
+  -- One removed claim per person, so the notice names the latest.
+  update public.names set claim_removed_member_id = null
+   where claim_removed_member_id = v_member_id and id <> new.id;
+  update public.names set claimed_player_ids = null, claim_removed_member_id = v_member_id
+   where id = new.id;
+
+  -- Someone who has left keeps their archived characters (#941).
+  if exists (select 1 from public.team_members where id = v_member_id and archived_at is not null) then
+    return null;
+  end if;
+
+  -- Nothing recorded: the Member was made for its holder, or claimed before
+  -- this was kept. Every active character it shows stays on it.
+  if v_ids is null then
+    select coalesce(array_agg(id), '{}') into v_ids
+      from public.players
+     where team_member_id = v_member_id and archived_at is null;
+  end if;
+
+  -- Every write below also asks that the person still holds the character:
+  -- the list is written by the claim, and a character may have moved since.
+
+  -- A waiting main swap from a character they no longer hold can't be
+  -- approved, and would stop them asking for another.
+  update public.main_swap_requests r
+     set status = 'cancelled', reviewed_at = now(), reviewed_by = public.my_person_id(),
+         officer_note = 'Claim removed'
+    from public.players p
+   where r.from_player_id = p.id and r.status = 'pending'
+     and p.id = any (v_ids) and p.team_member_id = v_member_id;
+
+  -- Active ones go back, and so does one that is archived only because the
+  -- person swapped mains from it to a character that stays with them.
+  update public.players p
+     set team_member_id = null, name_id = new.id, archived_at = null
+   where p.id = any (v_ids) and p.team_member_id = v_member_id
+     and (p.archived_at is null
+          or exists (select 1
+                       from public.main_swap_requests r
+                       join public.players a on a.id = r.approved_player_id
+                      where r.from_player_id = p.id and r.status = 'approved'
+                        and a.team_member_id = v_member_id and a.archived_at is null
+                        and a.id <> all (v_ids)));
+
+  -- The other archived ones follow an active one. With none they belong to no
+  -- one, so nobody claims the Member and takes their history (#1485).
+  update public.players p
+     set team_member_id = null,
+         name_id = (select new.id where exists (
+           select 1 from public.players a where a.name_id = new.id and a.archived_at is null))
+   where p.id = any (v_ids) and p.team_member_id = v_member_id;
+
+  -- A Member of their own for a character that stayed with them.
+  perform public.give_member_name(v_member_id);
+  return null;
+end;
+$function$;

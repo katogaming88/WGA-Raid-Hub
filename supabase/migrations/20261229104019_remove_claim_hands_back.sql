@@ -1,0 +1,160 @@
+-- #2346: Remove claim puts the Member back to how it was before the claim.
+--
+-- Claiming a Member hands its characters to the person
+-- (names_hand_over_characters). Remove claim only cleared
+-- names.team_member_id, so the characters stayed with whoever had claimed
+-- them and the Member was left empty.
+--
+-- Decided with Kat (2026-12-29):
+--   * The Member comes back unclaimed with the characters it had, so someone
+--     else can claim it.
+--   * A character the person added themselves stays with them, on a Member of
+--     their own. With none, they stay on the team with no Member.
+--   * They are told an officer removed the claim.
+--
+-- names.team_member_id going from someone to no one is what runs it, so the
+-- one update both frontends could make is the whole job.
+
+alter table public.names
+  add column claimed_player_ids integer[],
+  add column claim_removed_member_id integer references public.team_members (id) on delete set null;
+
+comment on column public.names.claimed_player_ids is
+  'The characters that came with the current claim (#2346), so Remove claim knows which to hand back. Null on an unclaimed Member, on one made for its holder, and on one claimed before this column existed.';
+comment on column public.names.claim_removed_member_id is
+  'The membership whose claim on this Member an officer last removed (#2346). The app tells that person while they hold no Member on the team. At most one row per membership.';
+
+create index names_claim_removed_member_id_idx
+  on public.names (claim_removed_member_id) where claim_removed_member_id is not null;
+
+-- As #1485 wrote it, and now it keeps which characters it handed over.
+create or replace function public.names_hand_over_characters()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_ids integer[];
+begin
+  with moved as (
+    update public.players
+       set team_member_id = new.team_member_id
+     where name_id = new.id and team_member_id is null
+    returning id
+  )
+  select array_agg(id) into v_ids from moved;
+
+  -- claimed_player_ids already holds the character when the character itself
+  -- was claimed (players_claim_takes_member).
+  update public.names
+     set claimed_player_ids = coalesce(new.claimed_player_ids, '{}') || coalesce(v_ids, '{}')
+   where id = new.id;
+  return null;
+end;
+$$;
+
+-- As #1485 wrote it, and now the claimed character is kept with the Member it
+-- brought along.
+create or replace function public.players_claim_takes_member()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not exists (select 1 from public.names where id = old.name_id and team_member_id is null) then
+    return null;
+  end if;
+  begin
+    update public.names set team_member_id = new.team_member_id, claimed_player_ids = array[new.id]
+     where id = old.name_id
+       and not exists (select 1 from public.names where team_member_id = new.team_member_id);
+    if found then
+      return null;
+    end if;
+  exception when unique_violation then
+    null;
+  end;
+  update public.players set team_member_id = new.team_member_id
+   where name_id = old.name_id and team_member_id is null;
+  delete from public.names where id = old.name_id;
+  return null;
+end;
+$$;
+
+create function public.names_hand_back_characters()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_member_id integer := old.team_member_id;
+  v_ids integer[] := old.claimed_player_ids;
+begin
+  -- One removed claim per person, so the notice names the latest.
+  update public.names set claim_removed_member_id = null
+   where claim_removed_member_id = v_member_id and id <> new.id;
+  update public.names set claimed_player_ids = null, claim_removed_member_id = v_member_id
+   where id = new.id;
+
+  -- Someone who has left keeps their archived characters (#941).
+  if exists (select 1 from public.team_members where id = v_member_id and archived_at is not null) then
+    return null;
+  end if;
+
+  -- Nothing recorded: the Member was made for its holder, or claimed before
+  -- this was kept. Every active character it shows stays on it.
+  if v_ids is null then
+    select coalesce(array_agg(id), '{}') into v_ids
+      from public.players
+     where team_member_id = v_member_id and archived_at is null;
+  end if;
+
+  -- Every write below also asks that the person still holds the character:
+  -- the list is written by the claim, and a character may have moved since.
+
+  -- A waiting main swap from a character they no longer hold can't be
+  -- approved, and would stop them asking for another.
+  update public.main_swap_requests r
+     set status = 'cancelled', reviewed_at = now(), reviewed_by = public.my_person_id(),
+         officer_note = 'Claim removed'
+    from public.players p
+   where r.from_player_id = p.id and r.status = 'pending'
+     and p.id = any (v_ids) and p.team_member_id = v_member_id;
+
+  -- Active ones go back, and so does one that is archived only because the
+  -- person swapped mains from it to a character that stays with them.
+  update public.players p
+     set team_member_id = null, name_id = new.id, archived_at = null
+   where p.id = any (v_ids) and p.team_member_id = v_member_id
+     and (p.archived_at is null
+          or exists (select 1
+                       from public.main_swap_requests r
+                       join public.players a on a.id = r.approved_player_id
+                      where r.from_player_id = p.id and r.status = 'approved'
+                        and a.team_member_id = v_member_id and a.archived_at is null
+                        and a.id <> all (v_ids)));
+
+  -- The other archived ones follow an active one. With none they belong to no
+  -- one, so nobody claims the Member and takes their history (#1485).
+  update public.players p
+     set team_member_id = null,
+         name_id = (select new.id where exists (
+           select 1 from public.players a where a.name_id = new.id and a.archived_at is null))
+   where p.id = any (v_ids) and p.team_member_id = v_member_id;
+
+  -- A Member of their own for a character that stayed with them.
+  perform public.give_member_name(v_member_id);
+  return null;
+end;
+$$;
+
+revoke all on function public.names_hand_back_characters() from public, anon, authenticated;
+
+create trigger names_hand_back_characters
+  after update of team_member_id on public.names
+  for each row
+  when (old.team_member_id is not null and new.team_member_id is null)
+  execute function public.names_hand_back_characters();

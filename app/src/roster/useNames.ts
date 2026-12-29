@@ -28,7 +28,12 @@ async function writeAuditLog(
 export function useNames(teamId: number) {
   return useSupabaseQuery<NameRow[]>(key(teamId), (client) =>
     readAll<NameRow>((from, to) =>
-      client.from('names').select('id, label, team_member_id, role').eq('team_id', teamId).order('id').range(from, to)
+      client
+        .from('names')
+        .select('id, label, team_member_id, role, claim_removed_member_id')
+        .eq('team_id', teamId)
+        .order('id')
+        .range(from, to)
     )
   );
 }
@@ -87,8 +92,10 @@ const CHANGED = {
   message: 'That Name has changed since the page loaded. Reload the page to see it as it is now.'
 };
 
-// Officer: fixes a wrong self-service claim. The label survives, bare, and
-// the audit row keeps which membership held it, as a claim's own row does.
+// Officer: fixes a wrong self-service claim. The database hands the Member's
+// characters back with it (names_hand_back_characters, #2346), so the roster
+// and anything read off a character's holder refresh too. The audit row keeps
+// which membership held it, as a claim's own row does.
 type RemoveClaim = { nameId: number; label: string; teamMemberId: number };
 export function useRemoveNameClaim(teamId: number, done?: (variables: RemoveClaim) => void) {
   return useSupabaseMutation<null, RemoveClaim>(
@@ -104,7 +111,19 @@ export function useRemoveNameClaim(teamId: number, done?: (variables: RemoveClai
       await writeAuditLog(client, teamId, 'Name Claim Removed', nameId, { label, team_member_id: teamMemberId });
       return { data: null, error: null };
     },
-    { key: ['remove-name-claim', teamId], refreshes: [key(teamId)], ...onDone(done) }
+    {
+      key: ['remove-name-claim', teamId],
+      refreshes: [
+        key(teamId),
+        ['roster', teamId],
+        ['archived', teamId],
+        ['team-alts', teamId],
+        ['team-main-swaps', teamId],
+        unnamedKey(teamId),
+        ['access']
+      ],
+      ...onDone(done)
+    }
   );
 }
 

@@ -236,7 +236,7 @@ The new Roster tells someone with no Member (`names` row) "You don't have a Memb
 - **Fill in the Names** (Kat, 2026-12-18), rather than change only the page's check. As its own merge before cutover, not on switch day.
 - **One trigger, `players_member_gets_name`**, rather than a call in each of the six functions that put a character on a member. It is the shape #1485 used for unclaimed characters, and it also covers claims, the Battle.net import and an officer's re-add. It runs after `players_claim_takes_member`, so someone claiming a character takes over the Member it already had.
 - **The label** is the main's nickname, else its character name; `free_name_label()` settles a clash by adding the realm. The main is the character `team_members.name_realm` names, else the earliest joined. The role stays blank, as `create_own_name()` leaves it.
-- **Left alone**: members with no active character (the box is right for them), ended memberships, and anyone who holds a Name already. An officer's Remove claim still leaves that person with no Name until it is assigned again, or they next get a character.
+- **Left alone**: members with no active character (the box is right for them), ended memberships, and anyone who holds a Name already. An officer's Remove claim still leaves that person with no Name until it is assigned again, or they next get a character (changed by #2346: their own characters now get them one at once).
 - **A bare Name an officer typed ahead is not matched by its label.** Someone who adds a character without claiming it first gets their own, and the officer assigns or deletes the typed one. The invite link asks for the name before the character, so this is only for someone who skips that step.
 - **The Name is a copy, made once.** The new Roster shows it ahead of the nickname, so a nickname changed on the current site after this, or a later main swap, does not change it; an officer renames the Member. The recruiter list and the other pages that name a person by their Name show the new one too.
 - **Declined (fresh-agent review): a lock for two people adding the same new character within about 3 ms**, such as a raider's Add character and an officer's hand add. The Name and the character are written in opposite orders there, so Postgres can stop one of them with "deadlock detected". The other goes through, nothing is half written, and a retry gets the normal "already on this roster". Same reasoning as the two declined on #1485. The fix, if it is ever seen, is `players_unclaimed_get_member()` taking its per-character advisory lock for linked characters too.
@@ -5390,3 +5390,27 @@ Shipped: `20261222141007_rclc_export_team.sql`.
 - **Nothing else moves:** same access check, same lists, no data touched.
 
 [Full discussion -> addon #99](https://github.com/katogaming88/RCLootCouncil_PriorityLoot/issues/99).
+
+---
+
+## #2346 -- Remove claim hands the characters back
+
+Shipped: `20261229104019_remove_claim_hands_back.sql`.
+
+**Why.** Claiming a Member hands its characters to the person. Remove claim only let go of the Member's name, so the character stayed with whoever had claimed it and the Member was left empty. Found when a new officer claimed the wrong Sandbox character (2026-12-28).
+
+**Decided with Kat (2026-12-29):**
+- The Member comes back unclaimed, with the characters it had, for someone else to claim. The person's own sign-in isn't touched and they stay on the team.
+- A character they added themselves stays with them, on a Member of their own. With none, they hold no Member and can claim another or add their own.
+- The Roster and My profile tell them an officer removed the claim, until they hold a Member again.
+
+**The shape.**
+- **A trigger, `names_hand_back_characters`**, on `names.team_member_id` going from someone to no one. The app's update stays the same one write, so it can't half finish, and access is still the update's own rule on `names`.
+- **`names.claimed_player_ids`** keeps which characters came with the claim, written by the two triggers that hand them over. Null means the Member was made for its holder or claimed before this shipped; then every active character the person holds stays on the Member. The trigger only ever moves characters the person still holds, whatever the list says.
+- **`names.claim_removed_member_id`** is the membership whose claim was last removed, one row per membership. It is on `names`, which the app has already read on both pages, rather than on `team_members`. If the Member is then deleted, the notice goes with it.
+- **A claimed character their approved main swap archived comes back** to the roster on the Member. Any other archived one follows only if the Member has an active character; with none it belongs to no one, so nobody claims the Member and takes its history (#1485's rule).
+- **A main swap still waiting from the character is cancelled**, since it could never be approved and would block their next one.
+
+**Not handled:** attendance an approved main swap moved to the new character stays there, and a claimed character archived by a season signup's main swap isn't brought back (an officer restores it from Archived). Claims removed before this shipped aren't repaired by the migration; the only one on production was fixed by hand.
+
+[Full discussion -> #2346](https://github.com/katogaming88/WGA-Raid-Hub/issues/2346).
