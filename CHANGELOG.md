@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.413.6] - 2026-12-29
+
+### Functions
+
+- An answer for an optional raid night no longer posts to the RSVP changes channel, so a team signing up together doesn't ping the officers once per raider. Regular nights post as before (#2343).
+
+### Project
+
+- New app: the RSVP changes post under Settings > Discord says optional nights don't post (#2343).
+- Time log rows for #2341's review and merge, Sync PR 71 and #2343 (#2343).
+
 ## [3.413.5] - 2026-12-29
 
 ### Project

@@ -9,7 +9,8 @@
 // minute by pg_cron, takes the due rows of teams not in quiet hours and posts
 // each once. A post that fails waits and tries again, five tries in all, then
 // stays as failed. A team can batch its RSVP changes (#1710, rsvp-batch.ts): a
-// change waits for its batched post, and waiting uses up no try. The drain also
+// change waits for its batched post, and waiting uses up no try. An answer for
+// an optional night is never posted (#2343). The drain also
 // sends the M+ group reminders due (#1889, mplus-reminders.ts) and brings the M+
 // group cards up to date (#2304, mplus-card.ts).
 //
@@ -304,13 +305,21 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
 
     for (const row of rows) {
       try {
+        const raidDate = String(row.payload.raidDate ?? '');
+        const night = row.action === 'rsvp' ? await deps.sheets.night(row.teamId, raidDate) : null;
+        // Everyone has to answer for an optional night, so its answers would
+        // post once per raider (#2343). The sheet and the Calendar show them.
+        if (night?.exists && night.isOptional) {
+          await settle(row, { status: 'skipped', lastError: 'Optional raid night' });
+          continue;
+        }
         // A team that batches its RSVP changes (#1710): the change waits for
         // the batched post, joins it once it is due, or, due the moment it
         // was made, posts now on its own.
-        const timing = row.action === 'rsvp' ? ((await settingOf(row.teamId, row.kind))?.rsvpTiming ?? null) : null;
-        if (timing) {
+        const timing = night ? ((await settingOf(row.teamId, row.kind))?.rsvpTiming ?? null) : null;
+        if (night && timing) {
           const madeAt = new Date(row.createdAt);
-          const due = dueAt(timing, madeAt, await raidStart(deps, row), String(row.payload.raidDate ?? ''));
+          const due = dueAt(timing, madeAt, night.exists ? startsAt(raidDate, night) : null, raidDate);
           if (due.getTime() > now.getTime()) {
             await settle(row, {
               status: 'queued',
@@ -465,13 +474,6 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   }
 
   return refuse('Unknown action: ' + action, 400);
-}
-
-// The raid night's start for a queued RSVP change, or null when it has none.
-async function raidStart(deps: Deps, row: QueuedPost): Promise<Date | null> {
-  const raidDate = String(row.payload.raidDate ?? '');
-  const night = await deps.sheets.night(row.teamId, raidDate);
-  return night.exists ? startsAt(raidDate, night) : null;
 }
 
 // One queued notice: built from its row, to the team's channel for its kind
