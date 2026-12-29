@@ -346,6 +346,8 @@ As of 2026-12-25, [#1889](https://github.com/katogaming88/WGA-Raid-Hub/issues/18
 
 As of 2026-12-26, [#2304](https://github.com/katogaming88/WGA-Raid-Hub/issues/2304) added `mplus_group_posts` (safe to lose), 124 base tables. No foreign keys and no new `auth.users` FK. New triggers: `trg_mplus_group_members_card_added`, `trg_mplus_group_members_card_changed` and `trg_mplus_group_members_card_removed` on `mplus_group_members`, and `trg_mplus_groups_card_removed` on `mplus_groups`; they only touch `mplus_group_posts`. No `EMPTY_CHECK` floor: no group may have been posted yet. No re-drill due.
 
+As of 2026-12-29, [#2346](https://github.com/katogaming88/WGA-Raid-Hub/issues/2346) added `names.claimed_player_ids` (no key) and `names.claim_removed_member_id`, keyed to `team_members` (ON DELETE SET NULL), so `names` still restores after `team_members`. No new table and no new `auth.users` FK. New trigger `names_hand_back_characters` (AFTER UPDATE on `names`, moves characters); keep it off with the others on `names`. No re-drill due.
+
 ## Ops notes
 
 - GitHub disables `schedule` workflows after 60 days without repo activity; any push re-enables them. Not a realistic risk while the project is active, but worth knowing if it ever goes dormant.

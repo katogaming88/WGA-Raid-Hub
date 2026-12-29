@@ -1913,6 +1913,8 @@ export type Database = {
       }
       names: {
         Row: {
+          claim_removed_member_id: number | null
+          claimed_player_ids: number[] | null
           created_at: string
           id: number
           label: string
@@ -1921,6 +1923,8 @@ export type Database = {
           team_member_id: number | null
         }
         Insert: {
+          claim_removed_member_id?: number | null
+          claimed_player_ids?: number[] | null
           created_at?: string
           id?: never
           label: string
@@ -1929,6 +1933,8 @@ export type Database = {
           team_member_id?: number | null
         }
         Update: {
+          claim_removed_member_id?: number | null
+          claimed_player_ids?: number[] | null
           created_at?: string
           id?: never
           label?: string
@@ -1937,6 +1943,13 @@ export type Database = {
           team_member_id?: number | null
         }
         Relationships: [
+          {
+            foreignKeyName: "names_claim_removed_member_id_fkey"
+            columns: ["claim_removed_member_id"]
+            isOneToOne: false
+            referencedRelation: "team_members"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "names_team_id_fkey"
             columns: ["team_id"]

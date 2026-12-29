@@ -13,13 +13,16 @@ export function OwnNameForm({
   teamId,
   card = true,
   label: heading = 'Add yourself to the roster',
-  focusOnOpen = false
+  focusOnOpen = false,
+  removed = null
 }: {
   teamId: number;
   card?: boolean;
   label?: string;
   // For the form a button opened.
   focusOnOpen?: boolean;
+  // The Member an officer took their claim off (#2346).
+  removed?: string | null;
 }) {
   const id = useId();
   const { user } = useSession();
@@ -75,6 +78,7 @@ export function OwnNameForm({
   return (
     <SettingsGroup title="You don’t have a Member yet">
       <div className="own-name">
+        {removed && <p>An officer removed your claim on {removed}. Claim the right one below.</p>}
         <p>
           <strong>Don’t see your name in the list below? Add yourself here.</strong>
         </p>

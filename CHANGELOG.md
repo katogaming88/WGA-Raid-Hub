@@ -19,7 +19,18 @@ answers to.
 - New app: the invite link asks "Is your name on this list?", with Add myself for anyone whose name isn't, and the Roster says the same (#2347).
 - New app: claiming a name asks "Are you Ashblade?" first, on the invite link and the Roster (#2347).
 - Help's claim guide says to add yourself when you're not listed, not to ask an officer (#2347).
-- Time log row for #2347 (#2347).
+- Time log rows for #2347 and #2346's review and merge (#2347).
+
+## [3.413.7] - 2026-12-29
+
+### Backend
+
+- Remove claim puts the Member back to how it was before the claim, with its characters, so someone else can claim it. A character the person added themselves stays with them (#2346).
+
+### Project
+
+- New app: someone whose claim an officer removed is told so on the Roster and My profile (#2346).
+- Time log rows for #2343's review and merge and #2346 (#2346).
 
 ## [3.413.6] - 2026-12-29
 

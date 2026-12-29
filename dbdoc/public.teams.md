@@ -628,6 +628,8 @@ erDiagram
   integer team_member_id FK
   text role
   timestamp_with_time_zone created_at
+  integer__ claimed_player_ids
+  integer claim_removed_member_id FK
 }
 "public.team_raid_reports" {
   integer team_id FK

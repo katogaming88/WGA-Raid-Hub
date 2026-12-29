@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  161 h 28 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  162 h 23 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 44 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **372 h 33 m**  |             |
+| **All revamp work**                | **373 h 28 m**  |             |
 
 ### By area
 
@@ -36,7 +36,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Addon and Sync for cutover | Phase 2 | 8 h 22 m | ~11 h 40 m |
 | WoW: Forever | Phase 2 | 5 h 1 m | ~7 h 10 m |
 | Calendar | Phase 2 | 1 h 20 m | ~2 h 20 m |
-| The guild test | Phase 2 | 27 h 34 m | ~12 h 40 m |
+| The guild test | Phase 2 | 28 h 29 m | ~12 h 40 m |
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
@@ -1463,7 +1463,10 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 10:10-10:15 AM | #2341: Kat's review and merge of PR #2342, cleanup | Phase 2: Before the new site goes live / Going live (#2341) | 5 m | 5 m Kat | 0 | Review start estimated |
 | 10:15-10:18 AM | Sync PR 71: the Sync README says every officer runs Sync, the fresh-agent review, merged by Kat at 10:17 AM | Phase 3: After the new site goes live / Addon and Sync | 5 m | ~4 m build, ~1 m Kat | 83,541 | Tokens include the reviewer's 70,841 |
 | 10:21-10:35 AM | #2343: answers for an optional raid night no longer post to the officers, found by Kat while testing one; test, settings wording, stamp 3.413.6, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2343) | 15 m | 15 m build | 78,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 10:35-10:46 AM | #2343: Kat's review and merge of PR #2345, cleanup | Phase 2: Before the new site goes live / The guild test (#2343) | 5 m | 5 m Kat | 0 | Review time estimated |
+| 10:36-11:01 AM | #2346: Remove claim hands the Member's characters back and tells the person, found when a new officer claimed the wrong Sandbox character; migration, 11 database tests, app tests, docs, stamp 3.413.7, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2346) | 25 m | 25 m build | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 11:01-11:21 AM | #2347: the invite link asks "Is your name on this list?" and claiming asks "Are you ...?" first, after a new officer claimed someone else's name; option pictures, build, tests, Help, stamp 3.413.8, changelog, these rows | Phase 2: Before the new site goes live / The guild test (#2347) | 20 m | ~18 m build, ~2 m Kat | 120,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:25 AM-1:11 PM | #2346: CodeRabbit's 7 points (5 fixed), the fresh-agent review and its re-check, Kat's review and merge of PR #2348, cleanup | Phase 2: Before the new site goes live / The guild test (#2346) | 25 m | ~20 m build, ~5 m Kat | 260,000 | Working time only, estimated. Tokens include about 204,000 for the reviewer |
 
 ## Not counted (same sessions, not revamp)
 
