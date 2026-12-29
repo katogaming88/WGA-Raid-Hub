@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.414.2] - 2026-12-29
+
+### Functions
+
+- The bot posts a raid night's attendance problems in the team's officer channel. It never had: the function asked for a guild column that doesn't exist (#2353).
+
+### Project
+
+- A new check fails when an Edge Function reads a column its table doesn't have (#2353).
+- Time log rows for PR #2354's review and merge and #2353 (#2353).
+
 ## [3.414.1] - 2026-12-29
 
 ### Project
