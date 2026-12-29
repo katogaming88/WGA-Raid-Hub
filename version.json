@@ -1,5 +1,5 @@
 {
-  "version": "3.414.1",
+  "version": "3.414.2",
   "pieces": {
     "frontend": "3.373.0",
     "db": "3.414.0",
@@ -24,7 +24,7 @@
       "upload-bio-photo": "3.112.13",
       "viserio": "3.392.1",
       "wcl-progression-sync": "3.326.0",
-      "wcl-sync": "3.392.3"
+      "wcl-sync": "3.414.2"
     }
   }
 }
