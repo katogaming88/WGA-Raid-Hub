@@ -220,6 +220,7 @@ export const routes: RouteObject[] = [
           },
           // My profile for someone with no team in the menu (#1917).
           { path: '/me', element: <OldProfileLink />, handle: { title: 'My profile' } satisfies RouteHandle },
+          { path: '/my-team/*', element: <OldProfileLink />, handle: { title: 'Your team' } satisfies RouteHandle },
           { path: '/old-profile', element: <OldProfileLink />, handle: { title: 'Profile' } satisfies RouteHandle },
           // A Staff invite link (#1520).
           {
