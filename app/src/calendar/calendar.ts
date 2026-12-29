@@ -150,6 +150,13 @@ export function nightsBetween(
 export const firstOfMonth = (year: number, month: number) => isoDate(new Date(year, month, 1));
 export const lastOfMonth = (year: number, month: number) => isoDate(new Date(year, month + 1, 0));
 
+// The whole weeks the month grid shows: Sunday on or before the 1st to
+// Saturday on or after the last, so it reaches into the months either side.
+export const gridRange = (year: number, month: number) => ({
+  from: isoDate(new Date(year, month, 1 - new Date(year, month, 1).getDay())),
+  to: isoDate(new Date(year, month + 1, 6 - new Date(year, month + 1, 0).getDay()))
+});
+
 // "2026-05" <-> year and month.
 export function parseMonth(value: string | null, today: Date): { year: number; month: number } {
   const match = /^(\d{4})-(\d{2})$/.exec(value ?? '');

@@ -24,6 +24,7 @@ import {
   answerLabel,
   ATTENDING,
   firstOfMonth,
+  gridRange,
   isDateParam,
   lastOfMonth,
   longDay,
@@ -129,8 +130,7 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
   const base = useCalendarBase();
   const [today] = useState(() => new Date());
   const { year, month } = parseMonth(monthValue, today);
-  const from = firstOfMonth(year, month);
-  const to = lastOfMonth(year, month);
+  const { from, to } = gridRange(year, month);
   const schedule = useSchedule(team.id);
   const changes = useScheduleChanges(team.id, from, to);
   const roster = useRosterPlayers(team.id);
@@ -206,6 +206,8 @@ function MonthPage({ month: monthValue }: { month: string | null }) {
             officerTools={officerTools}
             year={year}
             month={month}
+            from={from}
+            to={to}
             today={today}
             viewer={viewer}
             players={players}
@@ -231,6 +233,8 @@ function Month({
   officerTools,
   year,
   month,
+  from,
+  to,
   today,
   viewer,
   players,
@@ -242,6 +246,8 @@ function Month({
   officerTools: boolean;
   year: number;
   month: number;
+  from: string;
+  to: string;
   today: Date;
   viewer: Viewer;
   players: PlayerRow[];
@@ -269,15 +275,17 @@ function Month({
 
   type Entry = { date: string; night: RaidNight | null; cancelled: CancelledNight | null; group: GroupRow | null };
   // The M+ groups still to come, on the viewer's own date for their start (#1529).
-  const monthGroups = upcoming(groups, today).filter((g) => {
+  const gridGroups = upcoming(groups, today).filter((g) => {
     const date = localDateOf(g.starts_at);
-    return date >= isoDate(new Date(year, month, 1)) && date <= isoDate(new Date(year, month + 1, 0));
+    return date >= from && date <= to;
   });
   const entries: Entry[] = [
     ...nights.map((night) => ({ date: night.date, night, cancelled: null, group: null })),
     ...cancelled.map((c) => ({ date: c.date, night: null, cancelled: c, group: null })),
-    ...monthGroups.map((g) => ({ date: localDateOf(g.starts_at), night: null, cancelled: null, group: g }))
+    ...gridGroups.map((g) => ({ date: localDateOf(g.starts_at), night: null, cancelled: null, group: g }))
   ].sort((a, b) => a.date.localeCompare(b.date) || (a.group ? 1 : 0) - (b.group ? 1 : 0));
+  // The phone list has no greyed-out days, so it keeps to the month itself.
+  const listed = entries.filter((e) => e.date.startsWith(monthParam(year, month)));
   const nextUp = viewer.me ? nights.find((n) => n.date >= todayIso) : undefined;
 
   const chip = (entry: Entry) => {
@@ -366,13 +374,9 @@ function Month({
   };
 
   // The grid: the month's days under their weekdays, with the days either
-  // side greyed out to fill the weeks.
-  const first = new Date(year, month, 1);
+  // side greyed out to fill the weeks. Their raid nights show too.
   const days: { date: string; day: number; inMonth: boolean }[] = [];
-  const start = new Date(year, month, 1 - first.getDay());
-  const length = Math.ceil((first.getDay() + new Date(year, month + 1, 0).getDate()) / 7) * 7;
-  for (let i = 0; i < length; i++) {
-    const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+  for (const d = new Date(`${from}T00:00:00`); isoDate(d) <= to; d.setDate(d.getDate() + 1)) {
     days.push({ date: isoDate(d), day: d.getDate(), inMonth: d.getMonth() === month });
   }
 
@@ -429,14 +433,13 @@ function Month({
                 {d.day}
               </span>
               {d.date === todayIso && <span className="month-today">Today</span>}
-              {d.inMonth &&
-                entries
-                  .filter((e) => e.date === d.date)
-                  .map((e, i) => (
-                    <div key={i} className="month-day-night">
-                      {chip(e)}
-                    </div>
-                  ))}
+              {entries
+                .filter((e) => e.date === d.date)
+                .map((e, i) => (
+                  <div key={i} className="month-day-night">
+                    {chip(e)}
+                  </div>
+                ))}
               {officerTools &&
                 d.inMonth &&
                 d.date >= todayIso &&
@@ -456,8 +459,8 @@ function Month({
 
       {/* On a phone the grid is a list of the month's nights. */}
       <ol className="month-list" aria-label={`Raid nights in ${monthLabel(year, month)}`}>
-        {entries.map((e, i) => {
-          const showToday = e.date >= todayIso && (i === 0 || entries[i - 1]!.date < todayIso);
+        {listed.map((e, i) => {
+          const showToday = e.date >= todayIso && (i === 0 || listed[i - 1]!.date < todayIso);
           const d = new Date(`${e.date}T00:00:00`);
           return (
             <li key={`${e.date}-${i}`} className="month-list-item">
@@ -474,7 +477,7 @@ function Month({
             </li>
           );
         })}
-        {!entries.length && <li className="text-dim month-list-empty">No raid nights this month.</li>}
+        {!listed.length && <li className="text-dim month-list-empty">No raid nights this month.</li>}
       </ol>
 
       <ul className="calendar-legend">
