@@ -740,7 +740,7 @@ describe('the officer writes and their audit rows', () => {
     ]);
   });
 
-  it('Remove claim clears the claim and logs which member held it', async () => {
+  it('Remove claim clears the claim, and leaves the audit row to the database', async () => {
     const user = userEvent.setup();
     const { client } = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ role: 'officer' }));
     await user.click(within(await openRowMenu(user, /Raz/, 'Raz')).getByRole('menuitem', { name: 'Remove claim' }));
@@ -756,15 +756,7 @@ describe('the officer writes and their audit rows', () => {
         ]
       }
     ]);
-    expect(audits(client)).toEqual([
-      {
-        p_team_id: 1,
-        p_action: 'Name Claim Removed',
-        p_target_type: 'names',
-        p_target_id: 2,
-        p_detail: { label: 'Raz', team_member_id: 9 }
-      }
-    ]);
+    expect(audits(client)).toEqual([]);
   });
 
   it('Delete Member deletes the unclaimed Member and logs Name Deleted', async () => {
@@ -1241,6 +1233,25 @@ describe('Add me to the roster on the Roster (#1355)', () => {
     await user.click(screen.getByRole('button', { name: 'Add me to the roster' }));
     await screen.findByText('Katorri is your Member now.');
     expect(client.rpcs).toContainEqual(['create_own_name', { p_team_id: 1, p_label: 'Katorri' }]);
+  });
+
+  const REMOVED = /An officer removed your claim on Bare Raider/;
+  const removedFrom = (memberId: number) =>
+    NAMES.map((n) => (n.id === 1 ? { ...n, claim_removed_member_id: memberId } : n));
+
+  it('says which Member an officer removed their claim on (#2346)', async () => {
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ names: removedFrom(1) }));
+    expect(await screen.findByText(REMOVED)).toBeInTheDocument();
+  });
+
+  it('does not say so for someone else’s removed claim, or once they hold a Member again', async () => {
+    const other = renderApp('/g/wga/t/phoenix/roster', namesHandlers({ names: removedFrom(5) }));
+    await screen.findByRole('heading', { name: 'You don’t have a Member yet' });
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
+    other.view.unmount();
+    renderApp('/g/wga/t/phoenix/roster', namesHandlers({ teamMemberId: 9, names: removedFrom(9) }));
+    await rosterTable();
+    expect(screen.queryByText(REMOVED)).not.toBeInTheDocument();
   });
 
   it('is not shown to someone who already holds a Member', async () => {

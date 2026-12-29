@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.413.7] - 2026-12-29
+
+### Backend
+
+- Remove claim puts the Member back to how it was before the claim, with its characters, so someone else can claim it. A character the person added themselves stays with them (#2346).
+
+### Project
+
+- New app: someone whose claim an officer removed is told so on the Roster and My profile (#2346).
+- Time log rows for #2343's review and merge and #2346 (#2346).
+
 ## [3.413.6] - 2026-12-29
 
 ### Functions

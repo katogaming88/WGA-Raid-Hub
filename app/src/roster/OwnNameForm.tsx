@@ -11,11 +11,14 @@ import { useCreateOwnName } from './useNames';
 export function OwnNameForm({
   teamId,
   card = true,
-  label: heading = 'Add yourself to the roster'
+  label: heading = 'Add yourself to the roster',
+  removed = null
 }: {
   teamId: number;
   card?: boolean;
   label?: string;
+  // The Member an officer took their claim off (#2346).
+  removed?: string | null;
 }) {
   const id = useId();
   const { user } = useSession();
@@ -68,6 +71,7 @@ export function OwnNameForm({
   return (
     <SettingsGroup title="You don’t have a Member yet">
       <div className="own-name">
+        {removed && <p>An officer removed your claim on {removed}. Claim the right one below.</p>}
         <p className="text-muted">
           If an officer already added you, press Claim under your name in the list. If you’re not listed, make your own.
         </p>
