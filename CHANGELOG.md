@@ -12,6 +12,20 @@ answers to.
 
 ---
 
+## [3.414.0] - 2026-12-29
+
+### Backend
+
+- `guild_public_name()` gives the public apply pages the guild's current address and name, and nothing else, so they keep working when the guild tables close to visitors at go-live (#2328).
+
+### Project
+
+- New app: signed out or on no team, the sidebar shows only You and Site, with no team switcher (#1917).
+- New app: the apply pages say whose teams they list ("Join We Go Again"), and a wrong guild address says Page not found (#2328).
+- New app: the public pages, apply pages and invite links no longer read the guild's own tables for someone outside it, ready for #1699 (#1917).
+- New app: My profile tells someone on no team to open their invite link (#1917).
+- Time log rows for #2347's review and merge, Sync #65, the go-live plan and this change (#1917).
+
 ## [3.413.8] - 2026-12-29
 
 ### Project

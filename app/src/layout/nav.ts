@@ -49,8 +49,8 @@ export function navGroups(
     attendanceWaiting?: number;
     // Main swap requests waiting on officers (#1908), on Roster.
     swapsWaiting?: number;
-    // Someone with no team and no guild rank here (#1546): the apply pages
-    // are all the guild offers them, so the rest of the menu is left out.
+    // Signed out, or on no team and with no guild rank (#1917): only You and
+    // Site, since every guild and team link would send them to the front page.
     visitor?: boolean;
     // The person has sent an application (#1547): My applications, under You.
     applied?: boolean;
@@ -148,13 +148,11 @@ export function navGroups(
   ];
   if (show.visitor) {
     return groups
-      .filter((g) => g.heading === 'Guild' || g.heading === 'Site' || (g.heading === 'You' && show.applied))
+      .filter((g) => g.heading === 'You' || g.heading === 'Site')
       .map((g) =>
-        g.heading === 'Guild'
-          ? { ...g, items: g.items.filter((i) => i.label === 'Join us') }
-          : g.heading === 'You'
-            ? { ...g, items: g.items.filter((i) => i.label === 'My applications') }
-            : g
+        g.heading === 'You'
+          ? { ...g, items: g.items.map((i) => (i.label === 'My profile' ? { ...i, to: '/me' } : i)) }
+          : g
       );
   }
   // The Officer group is only for people who can open one of those pages.

@@ -25,16 +25,19 @@ async function writeAuditLog(
   }
 }
 
-export function useNames(teamId: number) {
-  return useSupabaseQuery<NameRow[]>(key(teamId), (client) =>
-    readAll<NameRow>((from, to) =>
-      client
-        .from('names')
-        .select('id, label, team_member_id, role, claim_removed_member_id')
-        .eq('team_id', teamId)
-        .order('id')
-        .range(from, to)
-    )
+export function useNames(teamId: number, enabled = true) {
+  return useSupabaseQuery<NameRow[]>(
+    key(teamId),
+    (client) =>
+      readAll<NameRow>((from, to) =>
+        client
+          .from('names')
+          .select('id, label, team_member_id, role, claim_removed_member_id')
+          .eq('team_id', teamId)
+          .order('id')
+          .range(from, to)
+      ),
+    { enabled }
   );
 }
 

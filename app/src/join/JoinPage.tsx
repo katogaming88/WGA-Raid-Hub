@@ -56,15 +56,16 @@ type Step = {
 function Join({ code, target }: { code: string; target: InviteTarget }) {
   const { user, signIn, connect } = useSession();
   const access = useAccess();
-  const names = useNames(target.teamId);
   const [skippedMember, setSkippedMember] = useState(false);
   const [adding, setAdding] = useState(false);
-  const bare = (names.data ?? []).filter((n) => n.team_member_id === null);
   const ready = !!user && user.hasBattlenet && user.hasDiscord;
   const membership = ready ? access.data?.teams.find((t) => t.teamId === target.teamId) : undefined;
+  // The names are for the team's own members (#1699), so not before they join.
+  const names = useNames(target.teamId, !!membership);
+  const bare = (names.data ?? []).filter((n) => n.team_member_id === null);
   const member = membership && names.data?.find((n) => n.team_member_id === membership.teamMemberId);
   const onRoster = !!membership && membership.characters.length > 0;
-  const loading = ready && (access.isPending || names.isPending);
+  const loading = ready && (access.isPending || (!!membership && names.isPending));
   const error = ready ? (access.error ?? names.error) : null;
 
   const steps: Step[] = [

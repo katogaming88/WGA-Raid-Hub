@@ -56,12 +56,12 @@ describe('address lookup (#1114)', () => {
   });
 
   it('shows page not found for a team that does not exist', async () => {
-    renderApp('/g/wga/t/nope');
+    renderApp('/g/wga/t/nope', asMember());
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
   });
 
   it('shows page not found for a guild that does not exist', async () => {
-    renderApp('/g/nope/t/phoenix/roster');
+    renderApp('/g/nope/t/phoenix/roster', asMember());
     expect(await screen.findByRole('heading', { level: 1, name: 'Page not found' })).toBeInTheDocument();
   });
 
@@ -79,9 +79,9 @@ describe('address lookup (#1114)', () => {
   });
 
   it('resolves a guild page with no team', async () => {
-    const { client } = renderApp('/g/wga/news');
+    const { client } = renderApp('/g/wga/news', asMember());
     expect(await screen.findByRole('heading', { level: 1, name: 'News' })).toBeInTheDocument();
-    expect(client.rpcs[0]).toEqual(['resolve_address', { p_guild_key: 'wga' }]);
+    expect(client.rpcs).toContainEqual(['resolve_address', { p_guild_key: 'wga' }]);
   });
 });
 
@@ -133,7 +133,7 @@ describe('the data layer never hides a failed read (#1101)', () => {
 
   it('shows the error when the address lookup itself fails, instead of page not found', async () => {
     setErrorReporter(() => {});
-    renderApp('/g/wga/t/phoenix', seededHandlers({ rpc: () => ({ error: { message: 'network down' } }) }));
+    renderApp('/g/wga/t/phoenix', asMember(seededHandlers({ rpc: () => ({ error: { message: 'network down' } }) })));
     const alert = await within(await screen.findByRole('main')).findByRole('alert');
     expect(alert).toHaveTextContent('Couldn’t load this page.');
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();

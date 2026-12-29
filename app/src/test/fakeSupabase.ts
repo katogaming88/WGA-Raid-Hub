@@ -371,6 +371,10 @@ export function seededHandlers(overrides: FakeHandlers = {}): FakeHandlers {
     rpc(name, args) {
       // The live season, whose raids a test lists in raid_zones (#1531).
       if (name === 'current_season') return { data: 'MID2' };
+      if (name === 'guild_public_name') {
+        const known = String(args['p_guild_key']).toLowerCase() === 'wga';
+        return { data: known ? [{ guild_key: 'wga', name: 'We Go Again' }] : [] };
+      }
       if (name !== 'resolve_address') return { data: null };
       const guildKey = String(args['p_guild_key']);
       const teamKey = args['p_team_key'] === undefined ? null : String(args['p_team_key']);

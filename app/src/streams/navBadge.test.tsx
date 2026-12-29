@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { screen, within } from '@testing-library/react';
 import { renderApp } from '../test/renderApp';
-import { seededHandlers } from '../test/fakeSupabase';
+import { asMember, seededHandlers } from '../test/fakeSupabase';
 
 // The sidebar's live count on the Streams item (#1102).
 
@@ -18,9 +18,11 @@ const streamer = (id: number, extra: Record<string, unknown> = {}) => ({
 
 const withStreamers = (rows: unknown[]) => {
   const base = seededHandlers();
-  return seededHandlers({
-    from: (read) => (read.table === 'streamers' ? { data: rows } : base.from!(read))
-  });
+  return asMember(
+    seededHandlers({
+      from: (read) => (read.table === 'streamers' ? { data: rows } : base.from!(read))
+    })
+  );
 };
 
 describe('the Streams item’s live count', () => {

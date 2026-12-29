@@ -1,6 +1,7 @@
 import { describe, it, expect, afterEach } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import { renderApp } from '../test/renderApp';
+import { asMember } from '../test/fakeSupabase';
 
 // News, About, Help and Site admin have site addresses (#1482), in the frame
 // of the guild this browser was last on.
@@ -20,7 +21,7 @@ describe('site addresses', () => {
   );
 
   it('shows the site pages in the frame of the guild last visited, and links to them without a guild', async () => {
-    renderApp('/about');
+    renderApp('/about', asMember());
     expect(await within(sidebar()).findByText('We Go Again')).toBeInTheDocument();
     for (const [name, href] of [
       ['News', '/news'],
@@ -32,7 +33,7 @@ describe('site addresses', () => {
   });
 
   it("shows the build's version on News, linking to the news (#1314)", async () => {
-    renderApp('/about');
+    renderApp('/about', asMember());
     const news = await within(sidebar()).findByRole('link', { name: /^News/ });
     expect(news).toHaveTextContent(`News v${__APP_VERSION__}`);
     expect(news).toHaveAttribute('href', '/news');
@@ -40,14 +41,14 @@ describe('site addresses', () => {
   });
 
   it('remembers the guild a guild page was opened on', async () => {
-    renderApp('/g/wga');
+    renderApp('/g/wga', asMember());
     await within(sidebar()).findByText('We Go Again');
     expect(localStorage.getItem('wga_last_guild')).toBe('wga');
   });
 
   it('falls back to the default guild when the remembered one no longer exists', async () => {
     localStorage.setItem('wga_last_guild', 'gone');
-    renderApp('/help');
+    renderApp('/help', asMember());
     expect(await within(sidebar()).findByText('We Go Again')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Page not found' })).not.toBeInTheDocument();
     expect(localStorage.getItem('wga_last_guild')).toBeNull();
@@ -55,11 +56,11 @@ describe('site addresses', () => {
 
   it('points the team links at the team last visited in the guild, on guild and site pages', async () => {
     const roster = () => within(sidebar()).getByRole('link', { name: /^Roster/ });
-    const view = renderApp('/g/wga/t/hellfire');
+    const view = renderApp('/g/wga/t/hellfire', asMember());
     await waitFor(() => expect(localStorage.getItem('wga_last_team:wga')).toBe('hellfire'));
     view.view.unmount();
 
-    renderApp('/g/wga');
+    renderApp('/g/wga', asMember());
     await within(sidebar()).findByText('We Go Again');
     await waitFor(() => expect(roster()).toHaveAttribute('href', '/g/wga/t/hellfire/roster'));
     expect(screen.getByRole('button', { name: /Choose a team/ })).toBeInTheDocument();
@@ -67,7 +68,7 @@ describe('site addresses', () => {
 
   it('keeps the remembered team through a site page', async () => {
     localStorage.setItem('wga_last_team:wga', 'hellfire');
-    renderApp('/help');
+    renderApp('/help', asMember());
     await within(sidebar()).findByText('We Go Again');
     await waitFor(() =>
       expect(within(sidebar()).getByRole('link', { name: /^Roster/ })).toHaveAttribute(
@@ -79,7 +80,7 @@ describe('site addresses', () => {
 
   it('skips a remembered team the guild no longer lists', async () => {
     localStorage.setItem('wga_last_team:wga', 'gone');
-    renderApp('/help');
+    renderApp('/help', asMember());
     await within(sidebar()).findByText('We Go Again');
     await waitFor(() =>
       expect(within(sidebar()).getByRole('link', { name: /^Roster/ })).not.toHaveAttribute(

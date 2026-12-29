@@ -220,15 +220,20 @@ export function useLootCouncil(teamId: number): boolean {
 }
 
 export function useLootSettings(teamId: number) {
-  return useSupabaseQuery<LootSystem>(lootKey(teamId), async (client) => {
-    const result = await client
-      .from('team_settings')
-      .select('lootSystem:config->>lootSystem')
-      .eq('team_id', teamId)
-      .maybeSingle();
-    if (result.error) return { data: null, error: result.error };
-    return { data: asLootSystem((result.data as { lootSystem?: unknown } | null)?.lootSystem), error: null };
-  });
+  return useSupabaseQuery<LootSystem>(
+    lootKey(teamId),
+    async (client) => {
+      const result = await client
+        .from('team_settings')
+        .select('lootSystem:config->>lootSystem')
+        .eq('team_id', teamId)
+        .maybeSingle();
+      if (result.error) return { data: null, error: result.error };
+      return { data: asLootSystem((result.data as { lootSystem?: unknown } | null)?.lootSystem), error: null };
+    },
+    // The frame asks with 0 while it has no team.
+    { enabled: teamId > 0 }
+  );
 }
 
 // Only the loot system changes: saved priority orders are left in place, so

@@ -18,6 +18,7 @@ function handlers(
 ): FakeHandlers {
   const { open = false, siteAdmin = false, signedIn = true, discord = true } = opts;
   const base = seededHandlers();
+  let created = false;
   return seededHandlers({
     ...(signedIn
       ? {
@@ -30,8 +31,15 @@ function handlers(
     rpc(name, args) {
       if (name === 'guild_creation_open') return { data: open };
       if (name === 'current_discord_id') return { data: 'discord-ana' };
-      if (name === 'resolve_person') return { data: person(siteAdmin) };
-      if (name === 'create_guild') return { data: [{ guild_key: 'k7q2m9xa', team_key: 'p3n8v5tc' }] };
+      // Creating a guild puts the person on its first team.
+      if (name === 'resolve_person') {
+        const team = { team_id: 7, team_member_id: 70, role: 'team_leader', characters: [] };
+        return { data: { ...person(siteAdmin), teams: created ? [team] : [] } };
+      }
+      if (name === 'create_guild') {
+        created = true;
+        return { data: [{ guild_key: 'k7q2m9xa', team_key: 'p3n8v5tc' }] };
+      }
       if (name === 'admin_set_guild_creation_open') return { data: null };
       return base.rpc!(name, args);
     }

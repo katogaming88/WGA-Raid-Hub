@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
-import { fakeSession, seededHandlers } from '../test/fakeSupabase';
+import { asMember, fakeSession, seededHandlers } from '../test/fakeSupabase';
 import { nightInViewerZone } from '../lib/dates';
 import { progressSummary, quickFacts, sortedSpots, spotLabel, type RecruitingTeam } from './apply';
 import { rememberRecruiter, savedRecruiter } from './recruiterLink';
@@ -141,7 +141,7 @@ describe('the recruiter link', () => {
 describe('the guild apply page', () => {
   it('is open to someone signed out and lists each team with the right button', async () => {
     renderApp('/g/wga/apply', handlers([BASE, TICKET, CLOSED]));
-    expect(await screen.findByRole('heading', { name: 'Join us', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Join We Go Again', level: 1 })).toBeInTheDocument();
 
     const phoenix = within(await screen.findByRole('region', { name: 'Phoenix' }));
     expect(phoenix.getByText('Recruiting')).toBeInTheDocument();
@@ -163,9 +163,11 @@ describe('the guild apply page', () => {
     expect(wrathless.queryByRole('link', { name: 'Open a Discord ticket' })).toBeNull();
     // Still shows when it raids.
     expect(wrathless.getAllByRole('listitem')).toHaveLength(1);
-    // The mockup's one visitor menu, not the whole team menu.
-    expect(screen.queryByRole('link', { name: 'Roster' })).toBeNull();
-    expect(screen.getByRole('link', { name: 'Join us' })).toBeInTheDocument();
+    // The visitor menu (#1917): You and Site, nothing of the guild's.
+    const menu = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(menu.getAllByRole('heading').map((h) => h.textContent)).toEqual(['You', 'Site']);
+    expect(menu.getAllByRole('link').map((l) => l.getAttribute('href'))).toEqual(['/me', '/news', '/about', '/help']);
+    expect(screen.queryByRole('button', { name: /Choose a team/ })).toBeNull();
   });
 
   it('is open to someone signed in who is on no team', async () => {
@@ -215,12 +217,89 @@ describe('a team apply page', () => {
     expect(screen.getByText('14-day trial before a full spot')).toBeInTheDocument();
     expect(screen.getByText('Restoration Shaman')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Apply' })).toBeInTheDocument();
-    // A guild-level page: the shell must not treat Phoenix as the team being viewed.
+    expect(screen.getByText('We Go Again · Mythic 1/2 · Heroic 2/2 in New Raid')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Join We Go Again' })).toHaveAttribute('href', '/g/wga/apply');
+  });
+
+  it('is not the team being viewed for a member: the switcher still asks for one', async () => {
+    renderApp('/g/wga/apply/phoenix', asMember(handlers([BASE])));
+    expect(await screen.findByRole('heading', { name: 'Phoenix', level: 1 })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Choose a team/ })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Join us' })).toBeInTheDocument();
   });
 
   it('is not found for a team that is not listed', async () => {
     renderApp('/g/wga/apply/nobody', handlers([BASE]));
     expect(await screen.findByRole('heading', { name: /not found/i })).toBeInTheDocument();
+  });
+});
+
+// The guild's tables close to anyone outside it at go-live (#1699): a direct
+// read is refused, and an address lookup answers with nothing.
+describe('for someone outside the guild, with its tables closed', () => {
+  const refused = { error: { message: 'permission denied for table guilds' } };
+  const closed = (signedIn: boolean) => {
+    const open = handlers([BASE]);
+    const reads: string[] = [];
+    return {
+      reads,
+      ...open,
+      ...(signedIn ? { session: fakeSession({ battlenet: 'K#1', discord: { id: 'd', name: 'Kat' } }) } : {}),
+      from(read: Parameters<NonNullable<typeof open.from>>[0]) {
+        if (!['guilds', 'teams', 'team_members', 'players'].includes(read.table)) return open.from!(read);
+        reads.push(read.table);
+        return signedIn ? { data: read.single ? null : [] } : refused;
+      },
+      rpc(name: string, args: Record<string, unknown>) {
+        if (name === 'resolve_address') {
+          if (!signedIn) reads.push(name);
+          return signedIn ? { data: [] } : refused;
+        }
+        if (name === 'current_discord_id') return { data: signedIn ? 'd' : null };
+        if (name === 'resolve_person' && signedIn) {
+          return { data: { site_admin: false, guild_officer: false, boe_manager: false, teams: [] } };
+        }
+        return open.rpc!(name, args);
+      }
+    };
+  };
+
+  it.each([
+    ['signed out', false],
+    ['signed in, on no team', true]
+  ])('names the guild and shows the short menu: %s', async (_who, signedIn) => {
+    const h = closed(signedIn);
+    renderApp('/g/wga/apply', h);
+    expect(await screen.findByRole('heading', { name: 'Join We Go Again', level: 1 })).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Phoenix' })).toBeInTheDocument();
+    const menu = within(screen.getByRole('navigation', { name: 'Main' }));
+    expect(menu.getAllByRole('heading').map((x) => x.textContent)).toEqual(['You', 'Site']);
+    expect(screen.queryByText(/Couldn’t load/)).toBeNull();
+    // Nothing was even asked for that would be refused.
+    if (!signedIn) expect(h.reads).toEqual([]);
+  });
+
+  it('is page not found for a guild that does not exist', async () => {
+    renderApp('/g/nope/apply', closed(false));
+    expect(await screen.findByRole('heading', { name: 'Page not found' })).toBeInTheDocument();
+  });
+
+  it('puts capitals in the address right, keeping the recruiter code', async () => {
+    const { router } = renderApp('/g/WGA/apply?from=abcd1234', closed(false));
+    expect(await screen.findByRole('heading', { name: 'Join We Go Again', level: 1 })).toBeInTheDocument();
+    expect(router.state.location.pathname + router.state.location.search).toBe('/g/wga/apply?from=abcd1234');
+  });
+
+  it.each(['/help', '/about', '/news', '/'])('shows %s signed out', async (path) => {
+    const h = closed(false);
+    renderApp(path, h);
+    expect(await screen.findByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.queryByText(/permission denied/)).toBeNull();
+    expect(h.reads).toEqual([]);
+  });
+
+  it('tells someone on no team how to join, at My profile', async () => {
+    renderApp('/me', closed(true));
+    expect(await screen.findByText(/You’re not on a team yet/)).toBeInTheDocument();
   });
 });

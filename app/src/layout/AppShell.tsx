@@ -11,6 +11,7 @@ import {
   canonicalPath,
   useGuild,
   useGuildTeams,
+  usePublicGuild,
   useResolvedAddress,
   type Address
 } from '../data/address';
@@ -62,7 +63,9 @@ export function AppShell() {
   const menuButton = useRef<HTMLButtonElement>(null);
   const sidebar = useRef<HTMLElement>(null);
 
-  const resolvedQuery = useResolvedAddress(guildKey, teamKey);
+  const { user } = useSession();
+  const access = useAccess();
+  const resolvedQuery = useResolvedAddress(guildKey, teamKey, user !== null);
   const resolved = resolvedQuery.data ?? null;
   // A new address is looked up again, so remember the guild meanwhile: without
   // it the sidebar lost its Officer group for a moment on every page change
@@ -75,8 +78,6 @@ export function AppShell() {
   const guildQuery = useGuild(guildId);
   const teamsQuery = useGuildTeams(guildId);
 
-  const { user } = useSession();
-  const access = useAccess();
   // On the preview, everyone but a site admin sees only the test team (#1676).
   const preview = usePreviewTeams();
   const limited = preview !== null;
@@ -154,10 +155,29 @@ export function AppShell() {
   const swaps = useTeamMainSwaps(navTeam?.id ?? 0, !!navTeam && can('editRoster'));
   // The apply pages (#1546) are open to anyone: no team or guild rank needed.
   const applyPage = /^\/g\/[^/]+\/(apply|applications)(\/|$)/.test(location.pathname);
-  const visitor = !hasGuildRank && !teams.some((t) => onTeamIds.has(t.id));
+  // Someone the guild's tables are closed to (#1699): signed out, or signed in
+  // and on no team, for whom the address comes back as nothing. They get the
+  // public pages in a frame that names no guild. A member's site page on a
+  // guild that isn't theirs is the same, and a join link never waits for the
+  // guild, or joining would replace the steps half way.
+  const noGuild = resolvedQuery.isSuccess && !resolved;
+  const outside =
+    user === null ||
+    (noGuild && access.isSuccess && access.data.teams.length === 0 && !access.data.siteAdmin) ||
+    (noGuild && sitePage && guildKey === defaultGuildKey()) ||
+    (location.pathname.startsWith('/join/') && !(guildQuery.isSuccess && teamsQuery.isSuccess));
+  const publicGuild = usePublicGuild(guildKey, outside && applyPage);
+  // The short menu (#1917), once it is known the person has no team or rank here.
+  const visitor =
+    outside ||
+    (access.isSuccess &&
+      !permissions.loading &&
+      teamsQuery.isSuccess &&
+      !hasGuildRank &&
+      !teamsQuery.data.some((t) => onTeamIds.has(t.id)));
   const groups = navGroups(base, {
     can,
-    visitor: applyPage && visitor,
+    visitor,
     applied: (myApplications.data?.length ?? 0) > 0,
     recruiter: !!myRecruiterCode.data,
     myRecruitsWaiting: (myRecruits.data ?? []).filter((r) => r.guild_id === guildId && needsOfficers(r)).length,
@@ -228,7 +248,27 @@ export function AppShell() {
   // found or a redirect to the current keys, then the guild and its teams,
   // then the page itself. A failure at any step shows its error box.
   let content;
-  if (resolvedQuery.isError || resolvedQuery.isPending) {
+  let address: Address | null = null;
+  if (outside && !sitePage && !applyPage) {
+    // A guild's pages are for its members (#1264).
+    content = <Navigate to="/" replace />;
+  } else if (outside && applyPage && !publicGuild.isSuccess) {
+    content = (
+      <DataState query={publicGuild} label="this guild">
+        {() => null}
+      </DataState>
+    );
+  } else if (outside && applyPage) {
+    // The apply pages name the guild they are for (#2328), and nothing else.
+    const found = publicGuild.data;
+    if (!found) content = <NotFoundPage home={wayOn()} />;
+    else if (found.guildKey !== guildKey)
+      content = <Navigate to={canonicalPath(location.pathname, found) + location.search} replace />;
+    else address = { guild: { id: 0, key: guildKey, name: found.name }, team: null, teams: [] };
+  } else if (outside) {
+    // No guild to name; these pages read nothing from it.
+    address = { guild: { id: 0, key: guildKey, name: guildKey }, team: null, teams: [] };
+  } else if (resolvedQuery.isError || resolvedQuery.isPending) {
     content = (
       <DataState query={resolvedQuery} label="this page">
         {() => null}
@@ -238,6 +278,13 @@ export function AppShell() {
     forgetGuild();
     setSiteGuild(defaultGuildKey());
     content = null;
+  } else if (!resolved && !access.isSuccess) {
+    // Whether that is a wrong address or a page for members depends on who asks.
+    content = (
+      <DataState query={access} label="your access">
+        {() => null}
+      </DataState>
+    );
   } else if (!resolved) {
     // The guild or team key does not exist, so a link back to it would land
     // here again.
@@ -269,7 +316,6 @@ export function AppShell() {
     // page, and so does Staff. Someone whose rank in this guild holds any
     // guild permission (Owner, Admin, Team Lead by default, #1649) gets in
     // without a team, as the database counts them in the guild (#1771).
-    // The database still lets them read until cutover (#1699).
     content = <Navigate to="/" replace />;
   } else if (
     limited &&
@@ -286,7 +332,7 @@ export function AppShell() {
   } else if (guildQuery.data.boe_sales === false && /^\/g\/[^/]+\/boe(\/|$)/.test(location.pathname)) {
     content = <FeatureOffPage name={guildQuery.data.name} home={`/g/${guildKey}`} />;
   } else {
-    const address: Address = {
+    address = {
       guild: { id: guildQuery.data.id, key: guildQuery.data.url_key, name: guildQuery.data.name },
       team: currentTeam
         ? {
@@ -300,6 +346,9 @@ export function AppShell() {
         : null,
       teams
     };
+  }
+  // One place for both frames, so a page stays put when the guild arrives.
+  if (address) {
     content = (
       <AddressProvider value={address}>
         <AltsPickerProvider>
@@ -330,7 +379,7 @@ export function AppShell() {
             </span>
             <span className="brand-text">
               <span className="brand-name">WGA Raid Hub</span>
-              <span className="brand-guild">{guildQuery.data?.name ?? guildKey}</span>
+              {!visitor && <span className="brand-guild">{guildQuery.data?.name ?? guildKey}</span>}
             </span>
           </Link>
           <button type="button" className="drawer-close icon-button" aria-label="Close menu" onClick={closeDrawer}>
@@ -338,14 +387,16 @@ export function AppShell() {
           </button>
         </div>
 
-        <TeamSwitcher
-          guildKey={guildKey}
-          guildId={guildId}
-          canAddTeam={can('createTeams') && !limited}
-          teams={teams}
-          currentKey={currentTeam?.key ?? null}
-          label={currentTeam?.name ?? 'Choose a team'}
-        />
+        {!visitor && (
+          <TeamSwitcher
+            guildKey={guildKey}
+            guildId={guildId}
+            canAddTeam={can('createTeams') && !limited}
+            teams={teams}
+            currentKey={currentTeam?.key ?? null}
+            label={currentTeam?.name ?? 'Choose a team'}
+          />
+        )}
 
         <nav aria-label="Main">
           {groups.map((group) => (
@@ -450,7 +501,7 @@ export function AppShell() {
           </button>
           <nav className="breadcrumb" aria-label="Breadcrumb">
             <ol>
-              <li>{currentTeam?.name ?? guildQuery.data?.name ?? guildKey}</li>
+              <li>{visitor ? 'WGA Raid Hub' : (currentTeam?.name ?? guildQuery.data?.name ?? guildKey)}</li>
               <li aria-current="page">
                 <Icon name="chevronRight" size={14} />
                 {pageTitle}

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
 import { Link, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
+import { useAddress } from '../data/address';
 import { classColor } from '../roster/roster';
 import { localTimeZoneNote, nightInViewerZone } from '../lib/dates';
 import { NotFoundPage } from '../pages/NotFoundPage';
@@ -156,12 +157,13 @@ function TeamCard({ team, guildKey, role }: { team: RecruitingTeam; guildKey: st
 export function GuildApplyPage() {
   const guildKey = useParams()['guildKey'] ?? '';
   useCaptureRecruiter(guildKey);
+  const { guild } = useAddress();
   const teams = useRecruitingTeams(guildKey);
   const [role, setRole] = useState<RoleFilter>('any');
   return (
     <section className="page apply-page" aria-labelledby="page-title">
       <div className="page-header">
-        <h1 id="page-title">Join us</h1>
+        <h1 id="page-title">Join {guild.name}</h1>
         <p className="text-muted page-subtitle">
           Each team below recruits on its own. Pick the one that fits your schedule. <HelpLink />
         </p>
@@ -205,12 +207,13 @@ export function TeamApplyPage() {
 }
 
 function TeamPage({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) {
+  const { guild } = useAddress();
   const progress = progressSummary(team.progress);
   const facts = quickFacts(team);
   return (
     <section className="page apply-page" aria-labelledby="page-title">
       <p className="text-dim apply-crumb">
-        <Link to={`/g/${guildKey}/apply`}>Join us</Link> / {team.name}
+        <Link to={`/g/${guildKey}/apply`}>Join {guild.name}</Link> / {team.name}
       </p>
       <div className="apply-card-head">
         <div className="page-header">
@@ -218,11 +221,9 @@ function TeamPage({ team, guildKey }: { team: RecruitingTeam; guildKey: string }
             <h1 id="page-title">{team.name}</h1>
             <Status team={team} />
           </div>
-          {progress && (
-            <p className="text-muted page-subtitle">
-              {progress.main} · {progress.sub}
-            </p>
-          )}
+          <p className="text-muted page-subtitle">
+            {[guild.name, progress?.main, progress?.sub].filter(Boolean).join(' · ')}
+          </p>
         </div>
         <JoinButton team={team} guildKey={guildKey} />
       </div>

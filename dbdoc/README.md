@@ -563,6 +563,7 @@
 | public.claim_mplus_reminders | record | p_limit integer DEFAULT 25 | FUNCTION |
 | public.mplus_group_card_due | trigger |  | FUNCTION |
 | public.names_hand_back_characters | trigger |  | FUNCTION |
+| public.guild_public_name | record | p_guild_key text | FUNCTION |
 
 ## Enums
 
