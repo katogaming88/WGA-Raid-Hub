@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.413.3] - 2026-12-28
+
+### Project
+
+- New app: the Calendar's month shows raid nights, cancelled nights and M+ groups on the greyed-out days of the months either side, so a night on January 1 shows on December's page (#2337).
+- Time log row for #2337 (#2337).
+
 ## [3.413.2] - 2026-12-28
 
 ### Backend

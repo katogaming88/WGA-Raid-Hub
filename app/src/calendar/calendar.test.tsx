@@ -219,10 +219,32 @@ describe('the Calendar page', () => {
     renderApp('/g/wga/t/phoenix/calendar?month=2026-05', asMember(handlers(null)));
     const grid = within(await screen.findByRole('region', { name: 'Raid nights in May 2026' }));
     const links = await grid.findAllByRole('link');
-    expect(links).toHaveLength(8);
-    expect(links[0]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-05');
-    expect(links[0]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM, 3 available');
+    // May's 8, and the 4 on the greyed-out days of April and June.
+    expect(links).toHaveLength(12);
+    expect(links[2]).toHaveAttribute('href', '/g/wga/t/phoenix/calendar?date=2026-05-05');
+    expect(links[2]).toHaveAccessibleName('Tue, May 5, Raid night, 9:00 PM, 3 available');
     expect(screen.getByText('Raids Tuesday and Thursday, 9:00 PM to midnight Eastern.')).toBeInTheDocument();
+  });
+
+  it('shows a night added on a greyed-out day of the next month, but not in the phone list', async () => {
+    const { client } = renderApp(
+      '/g/wga/t/phoenix/calendar?month=2026-12',
+      asMember(
+        handlers(null, {
+          tables: { raid_schedule_exceptions: () => [change('2027-01-01', 'added', { is_optional: true })] }
+        })
+      )
+    );
+    const grid = within(await screen.findByRole('region', { name: 'Raid nights in December 2026' }));
+    expect(await grid.findByRole('link', { name: /^Fri, Jan 1, Optional night/ })).toHaveAttribute(
+      'href',
+      '/g/wga/t/phoenix/calendar?date=2027-01-01'
+    );
+    const list = within(screen.getByRole('list', { name: 'Raid nights in December 2026' }));
+    expect(list.queryByRole('link', { name: /Jan 1/ })).not.toBeInTheDocument();
+    const read = client.reads.find((r) => r.table === 'raid_schedule_exceptions')!;
+    expect(read.filters).toContainEqual(['gte', 'raid_date', '2026-11-29']);
+    expect(read.filters).toContainEqual(['lte', 'raid_date', '2027-01-02']);
   });
 
   it('reads a raider’s teammates through the notes-free read', async () => {

@@ -101,8 +101,9 @@ function recordCalls(page) {
 }
 
 // The shapes tests/behavior/calendar.js describes, read from the new markup.
+// The current site leaves the greyed-out days of other months empty.
 const readMonth = (page) =>
-  page.locator('.month-grid .night-chip[data-date]').evaluateAll((chips) =>
+  page.locator('.month-day:not(.month-day-other) .night-chip[data-date]').evaluateAll((chips) =>
     chips.map((chip) => ({
       date: chip.dataset.date,
       status: chip.querySelector('.night-mine')?.dataset.status ?? null
