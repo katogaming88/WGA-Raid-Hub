@@ -177,9 +177,9 @@ export function HelpPage() {
           Raid Hub Sync
         </h2>
         <p className="text-muted">
-          For officers. Sync is a small Windows app that carries data between the game and Raid Hub. The game can’t
+          Every officer needs Sync, a small Windows app that carries data between the game and Raid Hub. The game can’t
           reach the internet, so Sync does it: it puts your team’s loot priority into the game, and after you log out it
-          sends back what the in-game addon saved and RCLootCouncil’s loot history. One officer per team is enough.
+          sends back what the in-game addon saved and RCLootCouncil’s loot history.
         </p>
         <a className="button" href={SYNC_DOWNLOAD_URL}>
           Download Sync

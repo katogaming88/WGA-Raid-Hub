@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  160 h 28 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  160 h 48 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **371 h 28 m**  |             |
+| **All revamp work**                | **371 h 48 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 1 h 10 m | ~7 h 30 m |
+| Going live | Phase 2 | 1 h 30 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1457,6 +1457,9 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:40-12:43 AM | #2337: PR #2338 merged by Kat, cleanup | Phase 3: After the new site goes live / Raid nights and lineups (#2337) | 5 m | ~4 m build, ~1 m Kat | 20,000 | Time and tokens estimated |
 | 12:45-12:47 AM | The welcome News post draft brought up to date with 3.413.3: Discord commands, Sync, video tours, three corrections | Phase 2: Before the new site goes live / Going live (#1105) | 5 m | 5 m build | 174,600 | Its pictures still need retaking |
 | 12:47-12:57 AM | #2339: tables in News posts, on the page and in the editor's preview, with a Table button, tests, stamp 3.413.4, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2339) | 10 m | 10 m build | 80,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 9:20-9:23 AM | #2339: Kat's design review and merge of PR #2340 | Phase 2: Before the new site goes live / Going live (#2339) | 5 m | 5 m Kat | 0 | Review start estimated |
+| 9:24-9:32 AM | The welcome News post's pictures: 8 of 9 retaken on the local Sandbox at 3.413.4, testers' names swapped for made-up ones | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | 10 m build | 165,300 | Join us waits for the live site |
+| 9:54-10:00 AM | #2341: Help says every officer needs Sync, stamp 3.413.5, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2341) | 5 m | 5 m build | 25,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.413.5] - 2026-12-29
+
+### Project
+
+- New app: Help's Raid Hub Sync section says every officer needs Sync, not one per team (#2341).
+- Time log rows for #2339's review and merge, the welcome post's pictures and #2341 (#2341).
+
 ## [3.413.4] - 2026-12-29
 
 ### Project
