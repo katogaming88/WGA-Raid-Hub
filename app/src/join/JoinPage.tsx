@@ -10,9 +10,11 @@ import { pickerRows, type AccountCharacter, type CharactersAnswer } from '../cha
 import { errorMessage } from '../lib/errors';
 import { refusalStatus, useBattlenetCharacters } from '../characters/useCharacters';
 import { defaultGuildPath } from '../config';
+import { CLAIM_WARNING, ClaimDialog } from '../roster/ClaimDialog';
+import type { NameRow } from '../roster/names';
 import { OwnNameForm } from '../roster/OwnNameForm';
 import { classColor } from '../roster/roster';
-import { useClaimName, useNames } from '../roster/useNames';
+import { useNames } from '../roster/useNames';
 import { useInviteTarget, useJoinTeam, type InviteTarget } from './useJoin';
 import '../characters/characters.css';
 import './join.css';
@@ -56,6 +58,8 @@ function Join({ code, target }: { code: string; target: InviteTarget }) {
   const access = useAccess();
   const names = useNames(target.teamId);
   const [skippedMember, setSkippedMember] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const bare = (names.data ?? []).filter((n) => n.team_member_id === null);
   const ready = !!user && user.hasBattlenet && user.hasDiscord;
   const membership = ready ? access.data?.teams.find((t) => t.teamId === target.teamId) : undefined;
   const member = membership && names.data?.find((n) => n.team_member_id === membership.teamMemberId);
@@ -106,10 +110,18 @@ function Join({ code, target }: { code: string; target: InviteTarget }) {
     },
     {
       title: 'Your name',
-      ask: 'What should the team call you?',
+      ask: bare.length > 0 && !adding ? 'Is your name on this list?' : 'What should the team call you?',
       done: !!member || skippedMember,
       answer: member ? member.label : 'Skipped for now',
-      body: <MemberStep target={target} onSkip={() => setSkippedMember(true)} />
+      body: (
+        <MemberStep
+          target={target}
+          bare={bare}
+          adding={adding}
+          setAdding={setAdding}
+          onSkip={() => setSkippedMember(true)}
+        />
+      )
     },
     {
       title: 'Your character',
@@ -229,53 +241,69 @@ function JoinStep({ code, target }: { code: string; target: InviteTarget }) {
   );
 }
 
-// Which Member is you: one an officer already made (Claim), or your own.
-function MemberStep({ target, onSkip }: { target: InviteTarget; onSkip: () => void }) {
-  const names = useNames(target.teamId);
-  const claim = useClaimName(target.teamId);
-  const { announce } = useStatus();
-  const bare = (names.data ?? []).filter((n) => n.team_member_id === null);
+// Which Member is you: one an officer already made (Claim), or your own. With
+// names to choose from it asks that first (#2347), and "My name isn't on the
+// list" is one of the answers.
+function MemberStep({
+  target,
+  bare,
+  adding,
+  setAdding,
+  onSkip
+}: {
+  target: InviteTarget;
+  bare: NameRow[];
+  adding: boolean;
+  setAdding: (adding: boolean) => void;
+  onSkip: () => void;
+}) {
+  const [claiming, setClaiming] = useState<NameRow | null>(null);
   return (
     <>
-      {bare.length > 0 && (
-        <div>
-          <p className="text-muted">An officer may have already added you. Find your name and claim it.</p>
-          <h3 className="join-head">
-            Already added by an officer <span className="text-muted">{bare.length}</span>
-          </h3>
+      {bare.length > 0 && !adding ? (
+        <>
+          <p>{CLAIM_WARNING}</p>
           <ul className="join-members" aria-label="Members an officer already added">
             {bare.map((n) => (
               <li key={n.id}>
                 <span>{n.label}</span>
-                <button
-                  type="button"
-                  className="button"
-                  disabled={claim.isPending}
-                  onClick={() =>
-                    claim.mutate({ nameId: n.id }, { onSuccess: () => announce('success', `Claimed ${n.label}.`) })
-                  }
-                >
+                <button type="button" className="button" onClick={() => setClaiming(n)}>
                   That’s me
                 </button>
               </li>
             ))}
           </ul>
-          {claim.isError && (
-            <p className="form-error" role="alert">
-              That did not save: {claim.error.message}
-            </p>
-          )}
+          <div className="join-not-listed">
+            <strong>My name isn’t on the list</strong>
+            <button type="button" className="button button-primary" onClick={() => setAdding(true)}>
+              Add myself
+            </button>
+          </div>
+        </>
+      ) : (
+        <div>
+          <h3 className="join-head">Add yourself to the roster</h3>
+          <OwnNameForm teamId={target.teamId} card={false} label="Your name" focusOnOpen={adding} />
         </div>
       )}
-      <div>
-        <h3 className="join-head">
-          {bare.length > 0 ? 'Not on the list? Add yourself' : 'Add yourself to the roster'}
-        </h3>
-        <OwnNameForm teamId={target.teamId} card={false} label="Your name" />
+      <div className="connect-actions">
+        <button type="button" className="button" onClick={onSkip}>
+          Skip for now
+        </button>
+        {bare.length > 0 && adding && (
+          <button type="button" className="button" onClick={() => setAdding(false)}>
+            Back to the list
+          </button>
+        )}
       </div>
-      <button type="button" className="button" onClick={onSkip}>
-        Skip for now
-      </button>
+      {claiming && (
+        <ClaimDialog
+          teamId={target.teamId}
+          nameId={claiming.id}
+          label={claiming.label}
+          onClose={() => setClaiming(null)}
+        />
+      )}
     </>
   );
 }

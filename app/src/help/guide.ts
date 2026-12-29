@@ -248,14 +248,14 @@ export const GUIDES: Guide[] = [
     id: 'claim',
     topic: 'start',
     title: 'Claim your spot on the roster',
-    quick: 'Find your name on the Roster and choose Claim under it.',
+    quick: 'Find your name on the Roster and choose Claim under it. Not there? Add yourself.',
     place: { label: 'Roster', to: (b) => `${b.team}/roster` },
     menu: 'roster',
     marked: [1],
     steps: [
       'Open the Roster and find your name.',
-      'Choose Claim under it. If you are signed out, this signs you in with Battle.net first.',
-      'If your name isn’t on the Roster, ask an officer to add you.'
+      'Choose Claim under it, then say yes if that’s you. If you are signed out, this signs you in with Battle.net first.',
+      'If your name isn’t on the Roster, add yourself at the top of the page. Don’t claim someone else’s name: it takes their spot and their character.'
     ]
   },
   {

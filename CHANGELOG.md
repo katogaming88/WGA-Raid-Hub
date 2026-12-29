@@ -12,6 +12,15 @@ answers to.
 
 ---
 
+## [3.413.8] - 2026-12-29
+
+### Project
+
+- New app: the invite link asks "Is your name on this list?", with Add myself for anyone whose name isn't, and the Roster says the same (#2347).
+- New app: claiming a name asks "Are you Ashblade?" first, on the invite link and the Roster (#2347).
+- Help's claim guide says to add yourself when you're not listed, not to ask an officer (#2347).
+- Time log row for #2347 (#2347).
+
 ## [3.413.6] - 2026-12-29
 
 ### Functions
