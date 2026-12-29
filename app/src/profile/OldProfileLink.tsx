@@ -17,7 +17,7 @@ function linkTeam(teams: TeamAccess[], name: string) {
 
 // Where an old '#profile/<name>/<tab>' link lands (#1656): the reader's own
 // profile on that tab. The profile page sends a tab it does not have to its
-// first one.
+// first one. Also '/me', the menu's My profile for someone on no team (#1917).
 export function OldProfileLink() {
   const [params] = useSearchParams();
   const { user } = useSession();
@@ -37,8 +37,9 @@ export function OldProfileLink() {
       </DataState>
     );
   } else if (user) {
-    if (!team) return <Navigate to="/" replace />;
-    body = (
+    body = !team ? (
+      <p>You’re not on a team yet. Open the invite link your officer sent you to join and add your characters.</p>
+    ) : (
       <DataState query={address} label="your team">
         {(rows) => {
           const row = rows.find((t) => t.id === team.teamId);

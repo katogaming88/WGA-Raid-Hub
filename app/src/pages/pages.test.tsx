@@ -58,7 +58,7 @@ describe('crash screen', () => {
     quietConsole();
     setErrorReporter(() => {});
     frame.crash = true;
-    renderApp('/help');
+    renderApp('/help', asMember());
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Something went wrong on this page' })).toBeVisible();
     expect(screen.queryByRole('navigation', { name: 'Main' })).not.toBeInTheDocument();

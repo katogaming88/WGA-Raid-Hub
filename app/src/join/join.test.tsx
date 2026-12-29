@@ -95,8 +95,10 @@ describe('the Join page', () => {
   });
 
   it('names the team and guild and offers Battle.net sign-in to a visitor', async () => {
-    renderApp('/join/phoenix-abc', handlers({ signedIn: false }));
+    const { client } = renderApp('/join/phoenix-abc', handlers({ signedIn: false }));
     expect(await screen.findByRole('heading', { name: 'Join Phoenix (WGA)' })).toBeInTheDocument();
+    // The names are for the team's members (#1699).
+    expect(client.reads.some((r) => r.table === 'names')).toBe(false);
     // The sidebar keeps its own sign-in button too.
     expect(
       within(screen.getByRole('main')).getByRole('button', { name: 'Sign in with Battle.net' })

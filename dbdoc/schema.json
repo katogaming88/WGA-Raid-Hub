@@ -24578,6 +24578,12 @@
       "return_type": "trigger",
       "arguments": "",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.guild_public_name",
+      "return_type": "record",
+      "arguments": "p_guild_key text",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

@@ -82,10 +82,11 @@ export const GUIDES: Guide[] = [
     id: 'apply',
     topic: 'start',
     title: 'Apply to a raid team',
-    quick: 'Open Join us, pick a team, and send its short application. Your ticket with the officers opens in Discord.',
+    quick:
+      'Open the guild’s apply link, pick a team, and send its short application. Your ticket with the officers opens in Discord.',
     place: { label: 'Join us', to: (b) => `${b.guild}/apply` },
     steps: [
-      'Open Join us in the sidebar. Each team shows when it raids in your own time zone, its progress and who it’s looking for. Pick what you play under I play to see which teams need you.',
+      'Open the apply link a guild or one of its teams posted. If you’re already in the guild, it’s Join us in the sidebar. Each team shows when it raids in your own time zone, its progress and who it’s looking for. Pick what you play under I play to see which teams need you.',
       'Choose Apply on a team that uses the form. A team that says Open a Discord ticket instead takes people in its Discord: open the ticket and chat with its officers there.',
       'Sign in with Battle.net and pick the character you’d raid on. Its item level, Mythic+ score and logs fill in on their own; you don’t type them.',
       'Answer the questions. Anything marked optional can be skipped. If a recruiter sent you a link, Who sent you? is already filled in.',

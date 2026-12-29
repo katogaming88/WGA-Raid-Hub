@@ -63,7 +63,9 @@ const ANON_DEFINER_ALLOWLIST = [
   'team_recruiting_page',
   // #1537: an apply link's recruiter and the "Who sent you?" list, names only.
   'recruiter_for_code',
-  'guild_active_recruiters'
+  'guild_active_recruiters',
+  // #2328: the apply pages' guild name, and nothing else about the guild.
+  'guild_public_name'
 ];
 
 // Comments are stripped before the body is searched: a function that

@@ -39,6 +39,7 @@ import {
   type StatsAnswer
 } from './useApplyForm';
 import { useRecruitingTeams } from './useApply';
+import { useAddress } from '../data/address';
 import { rememberPending } from './pending';
 import { SettingsGroup } from '../settings/SettingRows';
 import '../settings/settings.css';
@@ -82,6 +83,7 @@ function NoForm({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) 
 
 function Form({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) {
   const { user, signIn, connect, battlenetToken, refreshBattlenet } = useSession();
+  const { guild } = useAddress();
   const form = useApplicationForm(user ? team.team_id : undefined);
   const nights = team.nights
     .filter((n) => !n.is_optional)
@@ -94,7 +96,7 @@ function Form({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) {
   const header = (
     <>
       <p className="text-dim apply-crumb">
-        <Link to={`/g/${guildKey}/apply`}>Join us</Link> /{' '}
+        <Link to={`/g/${guildKey}/apply`}>Join {guild.name}</Link> /{' '}
         <Link to={`/g/${guildKey}/apply/${team.slug}`}>{team.name}</Link> / Apply
       </p>
       <div className="page-header">

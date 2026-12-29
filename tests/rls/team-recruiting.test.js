@@ -280,3 +280,32 @@ describe('team recruiting', () => {
     });
   });
 });
+
+// #2328: the apply pages' guild name, from the address alone.
+describe('guild_public_name', () => {
+  const COLUMNS = 'select * from public.guild_public_name($1)';
+
+  it('gives anyone the current key and name, for capitals and a retired key too, and nothing for no guild', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      await q(
+        "insert into public.retired_url_keys (guild_id, url_key) select id, 'oldkey12' from public.guilds where url_key = 'wga'"
+      );
+      const { name } = (await q("select name from public.guilds where url_key = 'wga'")).rows[0];
+      for (const key of ['wga', 'WGA', 'oldkey12']) {
+        expect((await asAnon(COLUMNS, [key])).rows).toEqual([{ guild_key: 'wga', name }]);
+      }
+      expect((await asUser(RAIDER_T1, COLUMNS, ['wga'])).rows).toEqual([{ guild_key: 'wga', name }]);
+      for (const key of ['nope', '', null]) expect((await asAnon(COLUMNS, [key])).rows).toEqual([]);
+    });
+  });
+
+  it('still answers, with the teams, once the guild tables close to signed-out visitors (#1699)', async () => {
+    await withTxn(async ({ q, asAnon }) => {
+      await q(
+        'revoke select on public.guilds, public.teams, public.retired_url_keys, public.raid_schedule, public.team_raid_progress from anon'
+      );
+      expect((await asAnon(COLUMNS, ['wga'])).rows).toHaveLength(1);
+      expect(await page(asAnon)).not.toEqual([]);
+    });
+  });
+});

@@ -10,6 +10,16 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-29 -- The public apply pages get the guild's name from a function (#2328)
+
+Shipped: 20261229135317_guild_public_name.sql
+
+The apply pages are open to anyone, but at go-live signed-out visitors lose direct reads of `guilds` and `teams` (#1699). The page still has to say whose teams it lists.
+
+- **`guild_public_name(guild_key)` returns the guild's current key and name, and nothing else.** It is SECURITY DEFINER and open to `anon`, like `team_recruiting_page()`. No row means no guild has that address, so the page can say Page not found.
+- **It looks the guild up through `resolve_address()`**, so capitals and a retired key keep working in links already posted.
+- **Not a column on `team_recruiting_page()`**: that returns one entry per team, so a guild with no team listed would have no name.
+
 ## 2026-12-28 -- The addon export names every raider on the team (#2333)
 
 Shipped: 20261228190326_export_names_whole_team.sql

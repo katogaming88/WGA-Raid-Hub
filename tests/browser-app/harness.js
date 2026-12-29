@@ -392,6 +392,8 @@ export async function openApp(browser, port, state) {
           ])
         );
       }
+      // The guild a public apply page names (#2328).
+      if (rest === 'rpc/guild_public_name') return route.fulfill(json([{ guild_key: 'wga', name: 'We Go Again' }]));
       if (rest === 'rpc/current_discord_id') return route.fulfill(json(who?.discordId ?? null));
       // Earlier characters whose loot counts toward a raider's total (#942
       // step 5b): none unless the state says otherwise.

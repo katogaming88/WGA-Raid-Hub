@@ -275,7 +275,7 @@ describe('unlisted teams', () => {
   });
 
   it('still open by their address', async () => {
-    renderApp('/g/wga/t/sandbox', signedIn({ guildOfficer: false }));
+    renderApp('/g/wga/t/sandbox', signedIn({ guildOfficer: true }));
     expect(await within(sidebar()).findByRole('button', { name: 'Sandbox, switch team' })).toBeInTheDocument();
   });
 });

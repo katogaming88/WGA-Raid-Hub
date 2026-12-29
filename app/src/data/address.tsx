@@ -25,27 +25,46 @@ export type Resolved = {
 // part's current key. No row means the address does not exist; is_canonical
 // false means it used a retired key or different capitals, and the page should
 // move to the current address rather than show a 404.
-export function useResolvedAddress(guildKey: string, teamKey: string | undefined) {
-  return useSupabaseQuery<Resolved | null>(['address', guildKey, teamKey ?? null], async (client) => {
-    const { data, error } = await client.rpc('resolve_address', {
-      p_guild_key: guildKey,
-      ...(teamKey ? { p_team_key: teamKey } : {})
-    });
-    if (error) return { data: null, error };
-    const row = data?.[0];
-    return {
-      data: row
-        ? {
-            guildId: row.guild_id,
-            guildKey: row.guild_key,
-            teamId: row.team_id ?? null,
-            teamKey: row.team_key ?? null,
-            isCanonical: row.is_canonical
-          }
-        : null,
-      error: null
-    };
-  });
+// Off for someone signed out: the guild tables are for its members (#1699).
+export function useResolvedAddress(guildKey: string, teamKey: string | undefined, enabled = true) {
+  return useSupabaseQuery<Resolved | null>(
+    ['address', guildKey, teamKey ?? null],
+    async (client) => {
+      const { data, error } = await client.rpc('resolve_address', {
+        p_guild_key: guildKey,
+        ...(teamKey ? { p_team_key: teamKey } : {})
+      });
+      if (error) return { data: null, error };
+      const row = data?.[0];
+      return {
+        data: row
+          ? {
+              guildId: row.guild_id,
+              guildKey: row.guild_key,
+              teamId: row.team_id ?? null,
+              teamKey: row.team_key ?? null,
+              isCanonical: row.is_canonical
+            }
+          : null,
+        error: null
+      };
+    },
+    { enabled }
+  );
+}
+
+// The guild a public apply page is for, for someone the guild tables are closed
+// to (#2328): its current key and name, or null when there is no such guild.
+export function usePublicGuild(guildKey: string, enabled: boolean) {
+  return useSupabaseQuery<{ guildKey: string; name: string } | null>(
+    ['public-guild', guildKey],
+    async (client) => {
+      const { data, error } = await client.rpc('guild_public_name', { p_guild_key: guildKey });
+      const row = data?.[0];
+      return { data: row ? { guildKey: row.guild_key, name: row.name } : null, error };
+    },
+    { enabled }
+  );
 }
 
 export function useGuild(guildId: number | undefined) {
@@ -92,7 +111,7 @@ export function useGuildTeams(guildId: number | undefined) {
 
 // The address a non-canonical one should become: the same page under the
 // current guild and team keys.
-export function canonicalPath(pathname: string, resolved: Resolved): string {
+export function canonicalPath(pathname: string, resolved: { guildKey: string; teamKey?: string | null }): string {
   const parts = pathname.split('/');
   // ['', 'g', guildKey, 't', teamKey, ...rest]
   parts[2] = resolved.guildKey;
