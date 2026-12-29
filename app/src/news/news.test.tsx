@@ -198,6 +198,31 @@ describe('Markdown in a post', () => {
     expect(container.querySelector('p figure')).toBeNull();
   });
 
+  it('draws a table, with formatting in its cells, only in a post', () => {
+    const text = 'Before\n\n| Old | Now |\n|---|:---|\n| The \\| page | **My profile** |\n| Short |\n\nAfter';
+    const { container, rerender } = render(<Markdown text={text} pictures />);
+    expect(screen.getAllByRole('columnheader').map((c) => c.textContent)).toEqual(['Old', 'Now']);
+    expect(screen.getAllByRole('cell').map((c) => c.textContent)).toEqual(['The | page', 'My profile', 'Short', '']);
+    expect(container.querySelector('td strong')?.textContent).toBe('My profile');
+    expect(screen.getByText('After')).toBeInTheDocument();
+    rerender(<Markdown text={text} />);
+    expect(container.querySelector('table')).toBeNull();
+  });
+
+  it('leaves lines with bars but no row of dashes as text', () => {
+    const { container } = render(<Markdown text={'Heroic | Mythic\nBoth | count'} pictures />);
+    expect(container.querySelector('table')).toBeNull();
+  });
+
+  it('draws what the Table button types', () => {
+    const made = formatting.table('Intro\nNext', 0, 5);
+    expect(made.text.slice(made.start, made.end)).toBe('Column 1');
+    render(<Markdown text={made.text} pictures />);
+    expect(screen.getByRole('table')).toBeInTheDocument();
+    expect(screen.getByText('Intro')).toBeInTheDocument();
+    expect(screen.getByText('Next')).toBeInTheDocument();
+  });
+
   it('makes a heading line its own heading, at the level asked for', () => {
     render(<Markdown text={'## Open any night\nClick a day.'} headingLevel={2} />);
     expect(screen.getByRole('heading', { level: 2, name: 'Open any night' })).toBeInTheDocument();

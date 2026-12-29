@@ -351,6 +351,27 @@
   padding-left: 22px;
 }
 
+.news-body .markdown-table {
+  width: 100%;
+  margin: var(--space-3) 0;
+  border-collapse: collapse;
+}
+
+.news-body .markdown-table :is(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--border);
+  color: var(--text-muted);
+  font-size: var(--text-md);
+  line-height: 1.5;
+  text-align: left;
+  vertical-align: top;
+  overflow-wrap: anywhere;
+}
+
+.news-body .markdown-table th {
+  color: var(--text);
+}
+
 .news-body .markdown-figure {
   margin: var(--space-3) 0;
 }
