@@ -1,7 +1,7 @@
 // Whether the caller's own Discord is in the guild's server (#2358).
 import { assertEquals } from 'jsr:@std/assert@1';
 import { API, handle, type SettingsDb } from '../../../supabase/functions/discord-settings/handler.ts';
-import type { MembershipDb } from '../../../supabase/functions/discord-settings/membership.ts';
+import { type MembershipDb, serversFor } from '../../../supabase/functions/discord-settings/membership.ts';
 
 const A = '100000000000000001';
 const B = '100000000000000002';
@@ -82,6 +82,18 @@ Deno.test("my_membership: only ever the caller's own account, whatever the body 
   );
   assertEquals(calls, [member(A), `/guilds/${A}`]);
   assertEquals(asked, [{ inviteCode: 'phoenix-abc' }]);
+});
+
+Deno.test("serversFor: listed teams' servers once each, and an unlisted team's only for its own invite", () => {
+  const team = (id: number, unlisted: boolean, guild_id: string) => ({
+    id,
+    unlisted,
+    team_discord_config: { guild_id }
+  });
+  const teams = [team(1, false, A), team(2, false, A), team(5, true, B)];
+  assertEquals(serversFor(teams, null), [A]);
+  assertEquals(serversFor(teams, 1), [A]);
+  assertEquals(serversFor(teams, 5), [A, B]);
 });
 
 Deno.test('my_membership: signed out, or no guild named, is refused before Discord', async () => {

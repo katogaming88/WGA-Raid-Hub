@@ -15,9 +15,17 @@ export type Asked = { guildKey: string } | { inviteCode: string };
 export interface MembershipDb {
   // The Discord account on the caller's sign-in, not the one on their person row.
   discordId(authHeader: string): Promise<string | null>;
-  // The guild's name and the Discord servers its listed, current teams use.
+  // The guild's name and its Discord servers (serversFor).
   guild(authHeader: string, asked: Asked): Promise<{ name: string; serverIds: string[] } | null>;
 }
+
+export type TeamServer = { id: number; unlisted: boolean; team_discord_config: { guild_id: string } };
+
+// The servers the guild's listed teams use, each once, and the invited team's
+// own even when it is unlisted: that is the server its invite is about.
+export const serversFor = (teams: TeamServer[], invitedTeamId: number | null): string[] => [
+  ...new Set(teams.filter((t) => !t.unlisted || t.id === invitedTeamId).map((t) => t.team_discord_config.guild_id))
+];
 
 type Call = (method: string, path: string) => Promise<{ ok: boolean; status: number }>;
 

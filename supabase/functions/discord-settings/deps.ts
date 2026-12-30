@@ -5,7 +5,7 @@ import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Deps, SettingsDb } from './handler.ts';
 import type { FindTicketDb } from './find-ticket.ts';
 import type { GuildPostsDb, GuildSettings } from './guild-posts.ts';
-import type { MembershipDb } from './membership.ts';
+import { type MembershipDb, serversFor, type TeamServer } from './membership.ts';
 import { serversOf, type TeamServerRow } from './connect.ts';
 
 function supabaseDb(): SettingsDb {
@@ -210,23 +210,23 @@ function membershipDb(): MembershipDb {
         'guildKey' in asked
           ? await service.rpc('resolve_address', { p_guild_key: asked.guildKey })
           : await caller(authHeader).rpc('team_invite_link_resolve', { p_code: asked.inviteCode })
-      ) as { guild_id: number }[] | null;
+      ) as { guild_id: number; team_id: number | null }[] | null;
       const guildId = rows?.[0]?.guild_id;
       if (!guildId) return null;
       const [guild, teams] = await Promise.all([
         service.from('guilds').select('name').eq('id', guildId).single().then(check),
         service
           .from('teams')
-          .select('team_discord_config!inner(guild_id)')
+          .select('id, unlisted, team_discord_config!inner(guild_id)')
           .eq('guild_id', guildId)
-          .eq('unlisted', false)
           .is('archived_at', null)
           .then(check)
       ]);
-      const servers = (teams as unknown as { team_discord_config: { guild_id: string } }[]).map(
-        (t) => t.team_discord_config.guild_id
-      );
-      return { name: (guild as { name: string }).name, serverIds: [...new Set(servers)] };
+      const invited = 'inviteCode' in asked ? (rows?.[0]?.team_id ?? null) : null;
+      return {
+        name: (guild as { name: string }).name,
+        serverIds: serversFor(teams as unknown as TeamServer[], invited)
+      };
     }
   };
 }
