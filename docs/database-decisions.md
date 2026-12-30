@@ -22,6 +22,7 @@ The old site read 50 tables signed out. The new app is for members (#1264), so w
 - **Site admins read everything; a Moderator or Support does not**, as in every other rule.
 - **The signed-out grant goes too**, so a read is refused instead of coming back empty.
 - **`incoming_roster` follows (#503)**: signed in, and in the guild. It runs as its owner, so its filter is the only thing between one guild's signups and another's.
+- **A claim is not a way in.** `claim_name()` and `claim_character()` made a place on the team for any Discord account, and that place now opens the guild's data, so a stranger could guess a Member's number and read everything (found in the fresh-agent review of PR #2365). Both now refuse a caller who is neither on the team nor in the guild; the invite link, an officer, or a Battle.net character already on the roster is how someone new gets in.
 - **It merges after the new site is live**, since the old site stops working signed out when it runs. The way back is a migration that adds the open rules again; its SQL is in the pull request.
 
 ## 2026-12-29 -- A raider's places in the priority order come from a function (#1699)

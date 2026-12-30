@@ -258,3 +258,44 @@ describe("a guild's tables (#1699)", () => {
     });
   });
 });
+
+// The fresh-agent review of PR #2365: a claim made a place on the team for any
+// Discord account, and a place is what opens the guild's data.
+describe('a stranger cannot claim their way into a guild', () => {
+  const claims = [
+    [
+      'claim_name()',
+      async (q, g) =>
+        (await q("insert into public.names (team_id, label) values ($1, 'Bare') returning id", [g.teamId])).rows[0].id,
+      'select public.claim_name($1, $2)'
+    ],
+    [
+      'claim_character()',
+      async (q, g) => {
+        await seedPlayer(q, { teamId: g.teamId, nameRealm: 'Unclaimed-Illidan' });
+        return 'Unclaimed-Illidan';
+      },
+      'select * from public.claim_character($1, $2)'
+    ]
+  ];
+  for (const [label, target, call] of claims) {
+    it(`${label} refuses a stranger and a member of another guild, and gives them nothing`, async () => {
+      await withTxn(async ({ q, asUser }) => {
+        const g = await guild(q);
+        const what = await target(q, g);
+        const stranger = randomUUID();
+        await insertDiscordUser(q, stranger, `fixture-${stranger}`);
+        const elsewhere = await seedMember(q, { teamId: (await guild(q)).teamId });
+        for (const uid of [stranger, elsewhere.uid]) {
+          await expect(asUser(uid, call, [g.teamId, what])).rejects.toThrow(/not in this guild yet/);
+          expect(await seen(asUser, uid, g, [...MEMBER_TABLES, ...NARROWER])).toEqual([]);
+        }
+        const places = await q('select 1 from public.team_members where team_id = $1 and auth_user_id = any($2)', [
+          g.teamId,
+          [stranger, elsewhere.uid]
+        ]);
+        expect(places.rows).toEqual([]);
+      });
+    });
+  }
+});

@@ -95,10 +95,11 @@ describe('claim_character rejects invalid claims', () => {
 });
 
 describe('claim_character links a character to the caller', () => {
-  it('a brand-new user gets a raider team_members row and the player link', async () => {
+  it('someone in the guild but on no team gets a raider team_members row and the player link', async () => {
     await withTxn(async ({ q, asUser }) => {
       const uid = '00000000-0000-0000-0000-0000000000aa';
       await addAuthUser(q, uid, 'discord-brandnew');
+      await grantGuild(q, 'discord-brandnew', 'boe_manager'); // in the guild, on no team
       const playerId = await seedPlayer(q, { teamId: 1, nameRealm: 'Brandnew-Illidan' });
 
       const res = await claim(asUser, uid, 1, 'Brandnew-Illidan');
@@ -174,7 +175,11 @@ describe('a forged Discord id in metadata reaches nobody else row', () => {
 
   // Metadata claiming the officer Discord id, over an identity row that says
   // otherwise. The metadata is exactly what the account itself can write.
-  const addImpostor = (q) => insertDiscordUser(q, IMPOSTOR, IMPOSTOR_DISCORD, OFFICER_DISCORD);
+  // In the guild on no team, since a stranger's claim is refused (#1699).
+  const addImpostor = async (q) => {
+    await insertDiscordUser(q, IMPOSTOR, IMPOSTOR_DISCORD, OFFICER_DISCORD);
+    await grantGuild(q, IMPOSTOR_DISCORD, 'boe_manager');
+  };
 
   it('leaves the officer row with its owner', async () => {
     await withTxn(async ({ q, asUser }) => {
@@ -347,10 +352,11 @@ describe('claim_character and an archived membership (#1401)', () => {
     });
   });
 
-  it('still lets them claim on a team they were not archived off', async () => {
+  it('still lets them claim on a team they were not archived off, while the guild has them', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await archivedTeam(q, asUser);
       const other = await seedTeam(q);
+      await grantGuild(q, team.raider.discordId, 'boe_manager'); // in the guild, on no team
       const playerId = await seedPlayer(q, { teamId: other.teamId, nameRealm: 'Elsewhere-Illidan' });
       await claim(asUser, team.raider.uid, other.teamId, 'Elsewhere-Illidan');
       const member = (

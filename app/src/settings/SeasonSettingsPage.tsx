@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { usePageCan } from '../auth/access';
 import { useTeam } from '../data/address';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
@@ -197,6 +198,9 @@ function SeasonPerfFetchRow({
   const liveSeason = useCurrentSeason(teamId);
   const fetchedCount = useSeasonPerfFetchedCount(teamId, seasonCode);
   const fetchPerf = useSeasonPerfFetch(teamId);
+  // The count opens to whoever may see the team's loot (#1699); to anyone
+  // else it would always read as none.
+  const { can } = usePageCan();
 
   if (!groups.length) return null;
 
@@ -237,9 +241,11 @@ function SeasonPerfFetchRow({
       <button type="button" className="button" onClick={onFetch} disabled={fetchPerf.isPending}>
         {fetchPerf.isPending ? 'Fetching…' : 'Fetch performance'}
       </button>
-      <span className="text-muted">
-        {fetchedCount.isSuccess ? seasonPerfFetchedText(fetchedCount.data) : 'Checking…'}
-      </span>
+      {can('viewLoot') && (
+        <span className="text-muted">
+          {fetchedCount.isSuccess ? seasonPerfFetchedText(fetchedCount.data) : 'Checking…'}
+        </span>
+      )}
     </div>
   );
 }

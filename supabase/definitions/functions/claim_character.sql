@@ -20,6 +20,15 @@ begin
     raise exception 'Not signed in';
   end if;
 
+  -- A place on a team is what opens the guild's data (#1699), so a claim
+  -- cannot be how a stranger gets one: in the guild already, or through the
+  -- team's invite link first.
+  if not (p_team_id = any (public.my_guild_team_ids()))
+     and not exists (select 1 from public.team_members tm
+                      where tm.team_id = p_team_id and tm.person_id = public.my_person_id()) then
+    raise exception 'You are not in this guild yet. Ask an officer for the team''s invite link.';
+  end if;
+
   -- The target character must be an active roster member of this team.
   select p.id into v_player_id
   from public.players p

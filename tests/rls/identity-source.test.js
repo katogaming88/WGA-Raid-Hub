@@ -9,7 +9,7 @@
 // identity row proves 'discord-forger', its metadata claims 'discord-raider-1',
 // the seeded team 1 raider. Every case asks which one the schema believes.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn, insertDiscordUser, SITE_ADMIN } from './helpers.js';
+import { pool, withTxn, insertDiscordUser, grantGuild, SITE_ADMIN } from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -112,6 +112,7 @@ describe('claim_character() follows the identity row', () => {
   it('claims onto the identity Discord id, not the one the metadata names', async () => {
     await withTxn(async ({ q, asUser }) => {
       await addForger(q);
+      await grantGuild(q, FORGER_DISCORD, 'boe_manager'); // in the guild, on no team
       await asUser(FORGER, "select * from public.claim_character(1, 'Seedplayertwo-Illidan')");
       const { rows } = await q('select discord_id from public.team_members where auth_user_id = $1', [FORGER]);
       expect(rows.map((r) => r.discord_id)).toEqual([FORGER_DISCORD]);
@@ -123,7 +124,7 @@ describe('claim_character() follows the identity row', () => {
       await addMetadataOnly(q);
       await expect(
         asUser(NO_IDENTITY, "select * from public.claim_character(1, 'Seedplayertwo-Illidan')")
-      ).rejects.toThrow(/Discord/);
+      ).rejects.toThrow(/not in this guild yet/);
     });
   });
 });
