@@ -463,6 +463,11 @@ a.raider-name:hover {
     white-space: normal;
   }
 
+  /* Room for Archive Member, wider than a row's gear (#2367). */
+  .roster-current .no-character .roster-table tbody tr > .raider-cell {
+    padding-right: 150px;
+  }
+
   .roster-current .roster-table tbody tr.alt-row > .raider-cell {
     padding-left: 24px;
   }
@@ -767,10 +772,12 @@ a.raider-name:hover {
 }
 
 /* The guild-wide not-welcome-back list under the Archived tab (#1500). */
+.no-character,
 .guild-not-welcome {
   margin-top: var(--space-6);
 }
 
+.no-character h3,
 .guild-not-welcome h3 {
   margin: 0 0 var(--space-1);
 }

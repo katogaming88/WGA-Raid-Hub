@@ -40,6 +40,7 @@ import { AccountsLine, QuickClaim } from './AccountsLine';
 import { ArchivedRoster, byMember } from './ArchivedRoster';
 import { NameRowActions } from './NameRowActions';
 import { NeedsALook } from './NeedsALook';
+import { NoCharacterMembers } from './NoCharacterMembers';
 import { LeaveTag, leaveByMember } from '../leave/LeaveTag';
 import type { Leave } from '../leave/useLeave';
 import { useTeamLeave } from '../leave/useLeave';
@@ -460,6 +461,7 @@ function CurrentRoster({ players, gear }: { players: RosterPlayers; gear: GearRo
           />
         </>
       )}
+      {seesAccounts && <NoCharacterMembers teamId={team.id} />}
     </div>
   );
   return officer ? (

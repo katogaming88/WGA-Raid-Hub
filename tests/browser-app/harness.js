@@ -401,6 +401,8 @@ export async function openApp(browser, port, state) {
       if (rest === 'rpc/also_on_teams') return route.fulfill(json([]));
       // Nobody marked not welcome back (#1500) unless the state says otherwise.
       if (rest === 'rpc/team_welcome_back' && !state.rpc?.team_welcome_back) return route.fulfill(json([]));
+      // Nobody on the team without a Member (#2367) unless the state says otherwise.
+      if (rest === 'rpc/team_unnamed_members' && !state.rpc?.team_unnamed_members) return route.fulfill(json([]));
       // The live season, the first the state lists (#1531: its raids are raid_zones).
       if (rest === 'rpc/current_season' && !state.rpc?.current_season)
         return route.fulfill(json(state.tables?.seasons?.[0]?.code ?? null));

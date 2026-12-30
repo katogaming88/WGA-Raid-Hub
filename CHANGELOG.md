@@ -12,6 +12,15 @@ answers to.
 
 ---
 
+## [3.417.0] - 2026-12-29
+
+### Project
+
+- New app: the Roster page lists members who have no Member name and no active character, so officers can see and archive them. Raiders don't see the list (#2367).
+- New app: on the Archived tab, someone who is still on the team says so and has Archive Member, which also asks whether they're welcome back. Mark not welcome back was offered there before and always refused (#2367).
+- New app: Archive Member says what someone loses if this is their only team in the guild (#2367).
+- Time log rows for #2358's review and merge and this change (#2367).
+
 ## [3.416.0] - 2026-12-29
 
 ### Functions

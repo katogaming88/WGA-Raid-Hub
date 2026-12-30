@@ -360,6 +360,12 @@ export function ArchiveMemberDialog({
         with their name on it, so nothing shows as Unknown. You can re-add them later from the Archived tab. This is not
         a delete.
       </p>
+      {/* An officer can't read who is on other teams, so this can't be only for
+          someone whose last team this is (#2367). */}
+      <p className="text-muted">
+        If this is their only team in the guild, they lose its members-only pages and can’t sign up for a season.
+        Someone changing teams should be on the new team first.
+      </p>
       <form onSubmit={onSubmit} noValidate className="archive-reason-form">
         <div className="field">
           <label className="field-label" htmlFor={`${id}-reason`}>
