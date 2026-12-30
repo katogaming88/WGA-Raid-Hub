@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  166 h 53 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  167 h 8 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  37 h 34 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **378 h 48 m**  |             |
+| **All revamp work**                | **379 h 3 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 5 h 55 m | ~7 h 30 m |
+| Going live | Phase 2 | 6 h 10 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1491,6 +1491,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 11:38-11:48 AM | #2370: linking Sync while signed out offers Discord too, found by the review of sync PR #74; tests, screenshots, stamp 3.417.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2370) | 10 m | 10 m build | 50,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 12:24-12:40 PM | #2374: ### makes a smaller heading in news posts, found by Kat writing the welcome post, and the draft's headings changed to match; tests, screenshots, stamp 3.417.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2374) | 15 m | ~13 m build, ~2 m Kat | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

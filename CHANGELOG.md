@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.417.2] - 2026-12-30
+
+### Project
+
+- New app: `###` makes a smaller heading in a news post and in a team's About text. All three heading marks used to come out the same size (#2374).
+- Time log row for this change (#2374).
+
 ## [3.417.1] - 2026-12-30
 
 ### Project

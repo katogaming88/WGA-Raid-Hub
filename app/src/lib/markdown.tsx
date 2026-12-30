@@ -67,11 +67,12 @@ function inline(text: string, key: string, pictures: boolean): ReactNode[] {
   });
 }
 
-// Blocks are separated by a blank line: a line starting "# " is a heading, a
+// Blocks are separated by a blank line: a line starting "# " or "## " is a heading
+// and "### " a smaller one (#2374), a
 // run of lines starting "- " is a list, lines with bars a table (news posts only), anything else a paragraph. A heading
 // line is a block of its own, so the line after it needs no blank line.
 // `headingLevel` is the tag a heading gets, for a page whose own title is the
-// h1.
+// h1; the smaller one gets the next tag down.
 export function Markdown({
   text,
   pictures = false,
@@ -81,7 +82,6 @@ export function Markdown({
   pictures?: boolean;
   headingLevel?: 2 | 3;
 }) {
-  const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const blocks = text
     .replace(/\r\n/g, '\n')
     .replace(/^(#{1,3} .+)$/gm, '\n$1\n')
@@ -135,9 +135,11 @@ export function Markdown({
             </table>
           );
         }
-        const heading = /^#{1,3} (.+)$/.exec(lines[0] ?? '');
-        if (heading && lines.length === 1)
-          return <Heading key={i}>{inline(heading[1] ?? '', String(i), pictures)}</Heading>;
+        const heading = /^(#{1,3}) (.+)$/.exec(lines[0] ?? '');
+        if (heading && lines.length === 1) {
+          const Heading = `h${headingLevel + (heading[1] === '###' ? 1 : 0)}` as 'h2' | 'h3' | 'h4';
+          return <Heading key={i}>{inline(heading[2] ?? '', String(i), pictures)}</Heading>;
+        }
         return (
           <p key={i}>
             {lines.map((l, j) =>

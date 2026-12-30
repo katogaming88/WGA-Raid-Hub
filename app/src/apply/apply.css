@@ -202,6 +202,11 @@
   font-size: var(--text-md);
 }
 
+.apply-about h4 {
+  color: var(--text-muted);
+  font-size: var(--text-sm);
+}
+
 .apply-facts {
   display: flex;
   flex-direction: column;
