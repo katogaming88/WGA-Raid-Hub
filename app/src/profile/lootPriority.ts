@@ -117,7 +117,8 @@ const NO_BOSS = 1001;
 
 export const offRaid = (item: CatalogItem) => !!item.source && item.source !== 'raid';
 export type ZoneRow = { wcl_zone_id: number | null; season: string | null };
-export type RankRow = { item_id: number; track: string; rank: number; player_id: number };
+// The raider's place in one saved list and the list's length (player_priority_places()).
+export type PlaceRow = { item_id: number; track: string; place: number; total: number };
 export type TierTokenRow = {
   token_item_id: number;
   resolved: { name: string; wow_item_id?: number | null; is_ptr?: boolean | null; icon?: string | null } | null;
@@ -241,12 +242,11 @@ function inSeason(pick: WishlistRow, item: CatalogItem, season: SeasonWindow, zo
 }
 
 export function lootPriority(input: {
-  playerId: number;
   wishlist: WishlistRow[];
   catalog: CatalogItem[];
   zones: ZoneRow[];
   season: SeasonWindow;
-  ranks: RankRow[];
+  places: PlaceRow[];
   tierTokens: TierTokenRow[];
   loot: ReceivedLoot[];
   selfReceived: SelfReceivedRow[];
@@ -290,7 +290,7 @@ export function lootPriority(input: {
         mark: pick.status,
         source,
         // Crafted and M+ picks are not council loot and are never ranked.
-        ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.playerId, input.ranks),
+        ranks: item.is_placeholder || offRaid(item) ? [] : standings(item.id, input.places),
         received: received(item, slot, input.loot, input.selfReceived)
       }
     });
@@ -302,15 +302,14 @@ export function lootPriority(input: {
     .map((r) => r.row);
 }
 
-function standings(itemId: number, playerId: number, ranks: RankRow[]): Standing[] {
+function standings(itemId: number, places: PlaceRow[]): Standing[] {
   const out: Standing[] = [];
   for (const [code, track] of [
     ['Hero', 'Heroic'],
     ['Myth', 'Mythic']
   ] as const) {
-    const list = ranks.filter((r) => r.item_id === itemId && r.track === code).sort((a, b) => a.rank - b.rank);
-    const at = list.findIndex((r) => r.player_id === playerId);
-    if (at !== -1) out.push({ track, rank: at + 1, of: list.length });
+    const at = places.find((r) => r.item_id === itemId && r.track === code);
+    if (at) out.push({ track, rank: at.place, of: at.total });
   }
   return out;
 }

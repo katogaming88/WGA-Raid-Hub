@@ -4,7 +4,7 @@ import type { AttendanceRow, AttendanceShares, GearRow, LootRow, SeasonWindow, S
 import { currentSeason, DEFAULT_SHARES } from './profile';
 import { countedLoot } from '../settings/useSettings';
 import { UNPLACED_BOSS } from './lootPriority';
-import type { CatalogItem, RankRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
+import type { CatalogItem, PlaceRow, SelfReceivedRow, TierTokenRow, ZoneRow } from './lootPriority';
 import type { NewPick, Pick, TokenRow, WritePlan } from './wishlist';
 
 export type ProfilePlayer = {
@@ -227,25 +227,13 @@ export function useRaidZones() {
   );
 }
 
-// Every saved rank for the picked items this season, so a standing can say
-// "#2 of 5". Only the items asked about, since the whole table grows by a
-// season's worth of rows every season.
-export function useItemRanks(teamId: number, seasonCode: string | null, itemIds: number[]) {
-  const ids = [...new Set(itemIds)].sort((a, b) => a - b);
-  return useSupabaseQuery<RankRow[]>(
-    ['item-ranks', teamId, seasonCode, ids],
-    (client) =>
-      readAll<RankRow>((from, to) =>
-        client
-          .from('priority_order')
-          .select('item_id, track, rank, player_id')
-          .eq('team_id', teamId)
-          .eq('season', seasonCode!)
-          .in('item_id', ids)
-          .order('id')
-          .range(from, to)
-      ),
-    { enabled: seasonCode !== null && ids.length > 0 }
+// Where the raider stands in each saved list this season, so a standing can say
+// "#2 of 5". Counted by the database: a raider reads no one else's rows (#1699).
+export function usePriorityPlaces(playerId: number, seasonCode: string | null, enabled: boolean) {
+  return useSupabaseQuery<PlaceRow[]>(
+    ['priority-places', playerId, seasonCode],
+    (client) => client.rpc('player_priority_places', { p_player_id: playerId, p_season: seasonCode! }),
+    { enabled: enabled && seasonCode !== null }
   );
 }
 
