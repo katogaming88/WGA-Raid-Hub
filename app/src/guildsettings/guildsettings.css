@@ -34,13 +34,9 @@
   flex: 1;
 }
 
-.guildsettings-move .icon-button:disabled {
-  opacity: 0.3;
-  cursor: default;
-}
-
 .guildsettings-move {
   display: flex;
+  gap: 6px;
 }
 
 .guildsettings-name {

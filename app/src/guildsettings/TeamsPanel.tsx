@@ -7,6 +7,7 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { Icon } from '../components/Icon';
 import { useStatus } from '../components/Status';
+import { TipArea } from '../components/Tooltip';
 import { useAddress, useGuild, useGuildTeams, type GuildTeamRow } from '../data/address';
 import { errorMessage } from '../lib/errors';
 import { BoeChannels } from './BoeChannels';
@@ -101,11 +102,12 @@ export function TeamsPanel() {
                 return (
                   <li key={team.id} className="guildsettings-row" data-archived={archived} data-team={team.id}>
                     {canRename && rows.length > 1 && (
-                      <span className="guildsettings-move">
+                      <TipArea className="guildsettings-move">
                         <button
                           type="button"
-                          className="icon-button"
+                          className="icon-button priority-icon"
                           data-move="up"
+                          data-tip="Move up"
                           aria-label={`Move ${team.name} up`}
                           disabled={i === 0}
                           onClick={() => move(rows, i, 'up')}
@@ -114,15 +116,16 @@ export function TeamsPanel() {
                         </button>
                         <button
                           type="button"
-                          className="icon-button"
+                          className="icon-button priority-icon"
                           data-move="down"
+                          data-tip="Move down"
                           aria-label={`Move ${team.name} down`}
                           disabled={i === rows.length - 1}
                           onClick={() => move(rows, i, 'down')}
                         >
                           <Icon name="chevronDown" />
                         </button>
-                      </span>
+                      </TipArea>
                     )}
                     <div className="guildsettings-team">
                       <span className="guildsettings-name">{team.name}</span>
