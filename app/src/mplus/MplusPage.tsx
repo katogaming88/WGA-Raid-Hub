@@ -4,6 +4,7 @@ import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { charactersOn, useAccess, usePageCan } from '../auth/access';
+import { DiscordAccountNote } from '../auth/DiscordAccountNote';
 import { DISCORD, useSession } from '../auth/session';
 import { useTeam } from '../data/address';
 import { bothQueries } from '../data/query';
@@ -523,7 +524,7 @@ function RemindField({
       )}
       {state === 'unlinked' && (
         <p className="text-muted">
-          The bot can’t message you until your Discord account is connected.{' '}
+          The bot can’t message you until your Discord account is connected. <DiscordAccountNote />{' '}
           <button
             type="button"
             className="link-button"

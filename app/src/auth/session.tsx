@@ -20,6 +20,9 @@ export type SignedInUser = {
   name: string;
   avatarUrl: string | null;
   battleTag: string | null;
+  // Which Discord account it is: the display name, with the username beside it
+  // when they differ, since someone's two accounts can share a display name.
+  discordAccount: string | null;
   hasBattlenet: boolean;
   hasDiscord: boolean;
 };
@@ -34,6 +37,7 @@ export type AuthReturn = { intent: Intent | null; error: string | null };
 
 const INTENT_KEY = 'wga-auth-intent';
 const PROVIDER_KEY = 'wga-auth-provider';
+const SIGNED_OUT_KEY = 'wga-signed-out';
 
 type SessionValue = {
   user: SignedInUser | null;
@@ -75,6 +79,7 @@ export function userFromSession(session: Session | null): SignedInUser | null {
   const discordData = (discord?.identity_data ?? {}) as Record<string, unknown>;
   const discordClaims = (discordData['custom_claims'] ?? {}) as Record<string, unknown>;
   const discordName = text(discordClaims['global_name']) ?? text(discordData['full_name']) ?? text(discordData['name']);
+  const discordUsername = text(discordData['full_name']);
   return {
     id: session.user.id,
     // Discord's display name when there is one, since that is what the guild
@@ -82,6 +87,10 @@ export function userFromSession(session: Session | null): SignedInUser | null {
     name: discordName ?? battleTag?.split('#')[0] ?? 'Signed in',
     avatarUrl: text(discordData['avatar_url']),
     battleTag,
+    discordAccount:
+      discordName && discordUsername && discordUsername !== discordName
+        ? `${discordName} (${discordUsername})`
+        : discordName,
     hasBattlenet: battlenet !== undefined,
     hasDiscord: discord !== undefined
   };
@@ -147,6 +156,25 @@ function setIntent(intent: Intent, provider: Provider) {
   }
 }
 
+// Someone who signed out in this browser may be changing accounts, so their next
+// Discord sign-in shows Discord's screen. Cleared once anyone is signed in.
+function signedOutHere(): boolean {
+  try {
+    return localStorage.getItem(SIGNED_OUT_KEY) !== null;
+  } catch {
+    return false;
+  }
+}
+
+function setSignedOutHere(signedOut: boolean) {
+  try {
+    if (signedOut) localStorage.setItem(SIGNED_OUT_KEY, '1');
+    else localStorage.removeItem(SIGNED_OUT_KEY);
+  } catch {
+    // Private windows can refuse storage; Discord's screen is then skipped as usual.
+  }
+}
+
 // The session's provider token is whichever login the last round trip used,
 // so it is a Battle.net token only when that round trip was to Battle.net.
 export function battlenetTokenAfter(
@@ -180,6 +208,7 @@ export async function loadInitialSession(
   if (import.meta.env.DEV) await takeDevLogin(client, location);
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError) reportError(sessionError, { where: 'sign-in' });
+  if (data.session) setSignedOutHere(false);
   // An already-linked refusal is the person's situation, not a bug (#1748).
   if (error && !isAlreadyLinked(error)) reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
   return {
@@ -210,12 +239,13 @@ const returnAddress = () => {
   return origin + withoutAuthError({ pathname, search, hash: '' });
 };
 
-// Discord asks to authorize the app again on every sign-in unless told not to.
-// prompt=none skips that screen once someone has said yes; the first time it
-// still shows.
-const oauthOptions = (provider: Provider) => ({
+// Discord uses whichever account the browser is signed in to, and its own screen
+// is the only place that says which one and lets the person change it. Choosing
+// an account (connect, switch) always shows it. An ordinary sign-in skips it
+// with prompt=none once someone has said yes, or it would ask every time.
+const oauthOptions = (provider: Provider, chooseAccount = true) => ({
   redirectTo: returnAddress(),
-  ...(provider === DISCORD && { queryParams: { prompt: 'none' } })
+  ...(provider === DISCORD && { queryParams: { prompt: chooseAccount ? 'consent' : 'none' } })
 });
 
 export function SessionProvider({
@@ -266,7 +296,10 @@ export function SessionProvider({
   const value = useMemo<SessionValue>(() => {
     const signIn = async (provider: Provider) => {
       setIntent('sign-in', provider);
-      const { error } = await client.auth.signInWithOAuth({ provider, options: oauthOptions(provider) });
+      const { error } = await client.auth.signInWithOAuth({
+        provider,
+        options: oauthOptions(provider, signedOutHere())
+      });
       if (error) throw error;
     };
     return {
@@ -305,6 +338,7 @@ export function SessionProvider({
       async signOut() {
         const { error } = await client.auth.signOut();
         if (error) throw error;
+        setSignedOutHere(true);
         // Not left to the auth event alone, so the page changes even if the
         // listener missed it.
         userId.current = null;
