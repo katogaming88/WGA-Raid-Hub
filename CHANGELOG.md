@@ -12,10 +12,13 @@ answers to.
 
 ---
 
-## [3.418.0] - 2026-12-30
+## [4.0.0] - 2026-12-30
 
 ### Project
 
+- **The new WGA Raid Hub has a new design on every page.** This is a major version because of the next two lines: things that worked before now work differently (#1105).
+- **Every page has a new address.** Old links and bookmarks open the matching new page (#1105).
+- **Team pages need a sign-in.** Rosters, loot and attendance were open to anyone on the old site (#1105).
 - wgaraidhub.com is the new app. Each merge builds it once and uploads it to wgaraidhub.com, then to the private preview (#1105).
 - Every team shows on the preview again, not only the Sandbox (#1105).
 - The old github.io address forwards every link to the same page on wgaraidhub.com (#1105).

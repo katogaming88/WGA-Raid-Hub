@@ -1492,7 +1492,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 12:00-12:05 AM | #2367: Kat's review and merge of PR #2368, cleanup | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 5 m | 5 m Kat | 2,600 | |
 | 12:11-12:25 AM | #2367: the leftover members archived with Kat | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 15 m | ~5 m build, ~10 m Kat | 38,400 | |
-| 11:14-11:22 AM | #1105, the switch PR, held for January 1: the deploy puts the new app on wgaraidhub.com, every team shows, the github.io address forwards, the Discord post follows the new deploy, search engines may list the site; tests, docs, stamp 3.418.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~9 m build, ~1 m Kat | 110,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:14-11:22 AM | #1105, the switch PR, held for January 1: the deploy puts the new app on wgaraidhub.com, every team shows, the github.io address forwards, the Discord post follows the new deploy, search engines may list the site; tests, docs, stamp 4.0.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~9 m build, ~1 m Kat | 110,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
