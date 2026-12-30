@@ -16,7 +16,7 @@ answers to.
 
 ### Project
 
-- New app: linking Raid Hub Sync while signed out offers Discord as well as Battle.net, and says to choose Discord if you used the old Raid Hub. Battle.net alone gave someone who had only used Discord a new, empty account (#2370).
+- New app: linking Raid Hub Sync while signed out offers Discord first, then Battle.net, and says to choose Discord if you used the old Raid Hub. Battle.net alone gave someone who had only used Discord a new, empty account (#2370).
 - Time log row for this change (#2370).
 
 ## [3.417.0] - 2026-12-29

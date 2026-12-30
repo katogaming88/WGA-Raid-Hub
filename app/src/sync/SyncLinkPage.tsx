@@ -48,11 +48,12 @@ export function SyncLinkPage() {
         <p>Sign in to link the Sync app on {request.device} to your Raid Hub account.</p>
         <p>If you used the old Raid Hub, choose Discord. That&rsquo;s the account with your teams on it.</p>
         <p>
-          <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
-            Sign in with Battle.net
-          </button>{' '}
-          <button type="button" className="button" onClick={() => void signIn(DISCORD)}>
+          {/* Discord leads here, not Battle.net: at launch an officer's account is their old Discord one (#2370). */}
+          <button type="button" className="button button-primary" onClick={() => void signIn(DISCORD)}>
             Sign in with Discord
+          </button>{' '}
+          <button type="button" className="button" onClick={() => void signIn(BATTLENET)}>
+            Sign in with Battle.net
           </button>
         </p>
       </section>
