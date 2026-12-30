@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useStatus } from '../components/Status';
 import { useAccess } from '../auth/access';
+import { DiscordAccountNote } from '../auth/DiscordAccountNote';
 import { BATTLENET, DISCORD, useSession } from '../auth/session';
 import { SUPPORT_DISCORD_URL } from '../config';
 import { SettingRow, SettingsGroup } from '../settings/SettingRows';
@@ -76,7 +77,10 @@ function SignedInGate({
             )
           ) : !hasDiscord ? (
             <section className="front-next">
-              <p>Connect your Discord too: you become your team’s leader, and team roles come from Discord.</p>
+              <p>
+                Connect your Discord too: you become your team’s leader, and team roles come from Discord.{' '}
+                <DiscordAccountNote />
+              </p>
               <button type="button" className="button" onClick={() => void connectDiscord()}>
                 Connect Discord
               </button>

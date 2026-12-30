@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
+import { DiscordAccountNote } from './DiscordAccountNote';
 import { BATTLENET, DISCORD, isAlreadyLinked, useSession } from './session';
 import './auth.css';
 
@@ -54,7 +55,9 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
       );
       return;
     }
-    if (intent === 'connect-discord' && user?.hasDiscord) announce('success', 'Discord connected.');
+    if (intent === 'connect-discord' && user?.hasDiscord) {
+      announce('success', user.discordAccount ? `Discord connected as ${user.discordAccount}.` : 'Discord connected.');
+    }
     if (intent === 'connect-battlenet' && user?.hasBattlenet) announce('success', 'Battle.net connected.');
   }, [authReturn, clearAuthReturn, connect, announce, user]);
 
@@ -84,7 +87,8 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
         <section className="connect-card" aria-labelledby="connect-discord-title">
           <p>
             <strong id="connect-discord-title">Connect your Discord.</strong> Your team roles and raid notifications
-            come from Discord. Connect the Discord account you use in the guild to finish setting up.
+            come from Discord. Connect the Discord account you use in the guild to finish setting up.{' '}
+            <DiscordAccountNote />
           </p>
           <div className="connect-actions">
             <button
@@ -144,6 +148,9 @@ export function SwitchDialog({
       <p>
         Switching removes the empty account, signs you in with Discord, and connects Battle.net there, so either login
         opens your real account from then on.
+      </p>
+      <p>
+        <DiscordAccountNote />
       </p>
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy}>
