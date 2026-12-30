@@ -11,11 +11,9 @@ name: Deploy
 # rather than as one statement about the system. Nothing detects that window
 # now; it cannot open, because `deploy` needs `migrate`.
 #
-# Three consequences, all accepted rather than worked around:
+# Two consequences, both accepted rather than worked around:
 #
 #   - A merge takes a minute or two to reach the site rather than forty seconds.
-#   - The Discord deploy embed credits the Actions bot, because the workflow
-#     token creates the deployment rather than the person who merged.
 #   - SQL applied by hand in the dashboard leaves supabase_migrations behind, and
 #     that now blocks every deploy until `supabase migration repair` runs. That
 #     rule predates this workflow (docs/supabase-local-dev-setup.md section 7);
@@ -28,8 +26,7 @@ name: Deploy
 on:
   push:
     branches: [main]
-  # Two uses: publishing the site by hand once the publishing source is switched
-  # over, and a dry run that prints what a push would apply without applying it.
+  # Two uses: publishing the site by hand, and a dry run that prints what a push would apply without applying it.
   workflow_dispatch:
     inputs:
       dry_run:
@@ -388,183 +385,37 @@ jobs:
             "$DISCORD_WEBHOOK_URL"
           echo
 
-  pages-source:
-    name: Read the Pages build type
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      pages: read
-    outputs:
-      build_type: ${{ steps.read.outputs.build_type }}
-    steps:
-      - name: Read it
-        id: read
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -o pipefail
-          BUILD_TYPE="$(gh api "repos/$REPO/pages" --jq '.build_type')"
-          echo "Pages build type: $BUILD_TYPE"
-          echo "build_type=$BUILD_TYPE" >> "$GITHUB_OUTPUT"
-
-  build:
-    name: Build the site
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-
-      # The same build container Pages runs for a branch build, so switching the
-      # source changes who invokes Jekyll and not what it produces. Jekyll has to
-      # stay: build.json carries empty front matter purely so Jekyll renders the
-      # deployed commit and build time into it (#967), and that file is the only
-      # record of which commit is live. Never add .nojekyll.
-      - uses: actions/jekyll-build-pages@v1
-        with:
-          source: ./
-          destination: ./_site
-
-      # Printed rather than asserted. build_revision comes from the action's
-      # input rather than from the Pages environment now, and this is where that
-      # is checked on the first run, before anything depends on it.
-      - name: Show the rendered build identity
-        run: cat ./_site/build.json
-
-      - uses: actions/upload-pages-artifact@v5
-
-  deploy:
-    name: Deploy to Pages
-    needs: [migrate, functions, build, pages-source]
-    if: ${{ needs.pages-source.outputs.build_type == 'workflow' && !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v5
-
-  # The same built site, uploaded to Cloudflare Pages as well (#1099). It runs
-  # beside the GitHub Pages deploy, not instead of it: GitHub Pages keeps serving
-  # everyone until the rebuild's cutover (#1105). It needs the same jobs the
-  # GitHub Pages deploy does, so the site still never reaches Cloudflare ahead of
-  # the migrations and functions it calls. Uploaded from here with wrangler rather
-  # than through Cloudflare's own Git integration, which builds on its own
-  # schedule and could put the site live before the database has what it needs.
-  #
-  # Cloudflare's default cache header on Pages is `public, max-age=0,
-  # must-revalidate` with an ETag, so a browser checks for a new copy on every
-  # load and gets a cheap 304 when nothing changed. That is the header GitHub
-  # Pages would not let us set (#450), so no _headers file is added.
-  cloudflare:
-    name: Deploy to Cloudflare Pages
-    needs: [migrate, functions, build]
-    if: ${{ !inputs.dry_run }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-    env:
-      CF_PROJECT: wga-raid-hub
-    steps:
-      # Skipped with a notice rather than failed while the secrets are unset, so
-      # a merge before they exist does not mark the whole Deploy run red.
-      - name: Check the Cloudflare secrets are set
-        id: secrets
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; skipping the Cloudflare Pages deploy."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
-      - uses: actions/download-artifact@v8
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        with:
-          name: github-pages
-          path: ./artifact
-
-      - name: Unpack the built site
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        run: |
-          mkdir -p ./_site
-          tar -xf ./artifact/artifact.tar -C ./_site
-          cat ./_site/build.json
-
-      # Pages projects are created once. Doing it here keeps the setup to two
-      # secrets instead of a trip through the dashboard first.
-      - name: Create the Pages project on the first run
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        # Create and accept "already exists", rather than grepping the project
-        # list: a name match there would also hit wga-raid-hub-app (#1101).
-        run: |
-          if OUT="$(npx --yes wrangler@4 pages project create "$CF_PROJECT" --production-branch=main 2>&1)"; then
-            echo "Created Pages project $CF_PROJECT."
-          elif echo "$OUT" | grep -qi "already exists"; then
-            echo "Pages project $CF_PROJECT exists."
-          else
-            echo "$OUT"
-            exit 1
-          fi
-
-      - name: Upload to Cloudflare Pages
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          COMMIT_SHA: ${{ github.sha }}
-        run: |
-          npx --yes wrangler@4 pages deploy ./_site \
-            --project-name="$CF_PROJECT" \
-            --branch=main \
-            --commit-hash="$COMMIT_SHA" \
-            --commit-dirty=false
-
-  # The new app (app/, #1101) to its own Cloudflare Pages project, private and
-  # unlinked until the cutover (#1105). Same order as the current site: after
-  # the migrations and functions it calls. Same wrangler route and
-  # create-and-accept-exists as the job above.
+  # The site (app/), built once and uploaded to Cloudflare Pages: first to
+  # wga-raid-hub, which wgaraidhub.com serves (#1105), then to the private
+  # preview (docs/app-preview.md). It needs the migrations and functions, so the
+  # site never reaches anyone ahead of the database it calls. Uploaded from here
+  # with wrangler rather than through Cloudflare's own Git integration, which
+  # builds on its own schedule and could put the site live before them.
   #
   # Cloudflare Pages treats a build with no 404.html as a single-page app and
   # serves index.html for any address it has no file for, which is what the
   # app's router needs, so no _redirects file is added. Its security headers
   # come from app/public/_headers (#1412).
-  cloudflare-app:
-    name: Deploy the new app preview
+  #
+  # The environment is what makes GitHub announce the deploy, and that
+  # announcement is what discord-deploy.yml posts.
+  cloudflare:
+    name: Deploy the site
     needs: [migrate, functions]
     if: ${{ !inputs.dry_run }}
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    environment:
+      name: wgaraidhub.com
+      url: https://wgaraidhub.com
     env:
-      CF_PROJECT: wga-raid-hub-app
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      COMMIT_SHA: ${{ github.sha }}
     steps:
-      - name: Check the Cloudflare secrets are set
-        id: secrets
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
-            echo "::notice::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set; skipping the app preview deploy."
-            echo "configured=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          fi
-
       - uses: actions/checkout@v7
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
       - uses: actions/setup-node@v7
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
         with:
           node-version: '24'
           cache: 'npm'
@@ -572,49 +423,59 @@ jobs:
 
       # A production build: app/.env.production points it at the hosted project.
       - name: Build the app
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
         working-directory: app
         env:
           # Uploads source maps to Sentry (#1161); empty skips it.
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
-          # The preview shows testers only the Sandbox (#1676). Set here, not
-          # in app/.env.production, so the browser tests and a local build
-          # keep every team. Delete at cutover (#1105).
-          VITE_PREVIEW_TEAMS: sandbox
         run: |
           npm ci
           npm run build
 
-      # Which commit this build is, as the site job prints _site/build.json (#1312).
+      # Which commit this build is (#1312).
       - name: Show what was built
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
         working-directory: app
         run: cat dist/build.json
 
-      - name: Create the Pages project on the first run
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: |
-          if OUT="$(npx --yes wrangler@4 pages project create "$CF_PROJECT" --production-branch=main 2>&1)"; then
-            echo "Created Pages project $CF_PROJECT."
-          elif echo "$OUT" | grep -qi "already exists"; then
-            echo "Pages project $CF_PROJECT exists."
-          else
-            echo "$OUT"
-            exit 1
-          fi
-
-      - name: Upload to Cloudflare Pages
-        if: ${{ steps.secrets.outputs.configured == 'true' }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          COMMIT_SHA: ${{ github.sha }}
+      - name: Upload to wgaraidhub.com
         run: |
           npx --yes wrangler@4 pages deploy ./app/dist \
-            --project-name="$CF_PROJECT" \
+            --project-name=wga-raid-hub \
             --branch=main \
             --commit-hash="$COMMIT_SHA" \
             --commit-dirty=false
+
+      # The site is already live here, so a failed preview upload must not post
+      # "Deployment failed" or hold back the forwarding page.
+      - name: Upload to the preview
+        continue-on-error: true
+        run: |
+          npx --yes wrangler@4 pages deploy ./app/dist \
+            --project-name=wga-raid-hub-app \
+            --branch=main \
+            --commit-hash="$COMMIT_SHA" \
+            --commit-dirty=false
+
+  # The old katogaming88.github.io address, which now only forwards to
+  # wgaraidhub.com (#1105). GitHub Pages answers any address it has no file for
+  # with 404.html, so the same page saved under both names covers every old link.
+  # After the site, so nobody is forwarded before the new one is up.
+  deploy:
+    name: Deploy the forwarding page
+    needs: [cloudflare]
+    if: ${{ !inputs.dry_run }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - run: cp forwarding/index.html forwarding/404.html
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: forwarding
+      - id: deployment
+        uses: actions/deploy-pages@v5

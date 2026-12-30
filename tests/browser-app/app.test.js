@@ -373,6 +373,29 @@ const ARCHIVED_TAB = {
   afterClick: 'table.archived-table'
 };
 
+// Members no roster row can show (#2367): the same member, with both
+// characters archived and still on the team, and an officer with none.
+const NO_CHARACTER = {
+  path: '/g/wga/t/phoenix/roster',
+  sentinel: '.no-character button',
+  session: OFFICER,
+  who: 'officer',
+  tables: {
+    ...ARCHIVED_TAB.tables,
+    team_members: [
+      ...rosterWithAlts().team_members,
+      { id: 900, person_id: 190, rank: 'raider' },
+      { id: 901, person_id: 191, rank: 'officer' }
+    ]
+  },
+  rpc: {
+    team_unnamed_members: [
+      { team_member_id: 900, discord_name: 'oldie', battletag: 'Oldie#1234', character_name: null },
+      { team_member_id: 901, discord_name: 'quietofficer', battletag: null, character_name: null }
+    ]
+  }
+};
+
 // The same swap, declined (#1430): the alt says so, with the officer's note.
 const declinedSwap = (fromNameRealm, officerNote = 'We need your Death Knight for battle res this tier.') => [
   { ...waitingSwap(fromNameRealm)[0], status: 'declined', officer_note: officerNote }
@@ -2955,6 +2978,15 @@ const STATES = [
     ...ARCHIVED_TAB
   },
   { label: 'roster, officer, Archived tab, light', ...ARCHIVED_TAB, colorScheme: 'light' },
+  { label: 'roster, officer, members with no character', ...NO_CHARACTER },
+  { label: 'roster, officer, members with no character, light', ...NO_CHARACTER, colorScheme: 'light' },
+  {
+    label: 'roster, officer, Archived tab, still on the team',
+    ...NO_CHARACTER,
+    sentinel: ARCHIVED_TAB.sentinel,
+    click: ARCHIVED_TAB.click,
+    afterClick: '#roster-panel-archived table.archived-table'
+  },
   {
     label: 'roster, officer, Needs a look',
     path: '/g/wga/t/phoenix/roster',

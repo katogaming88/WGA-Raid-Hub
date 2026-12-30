@@ -21,6 +21,8 @@
 // POST { guildId, action: 'guild_load' | 'guild_test', ... } is a guild's BoE
 //   post channels (#1087), guild-posts.ts's, for Guild settings with its own
 //   gate.
+// POST { action: 'my_membership', guildKey | inviteCode } is membership.ts's:
+//   whether the caller's own Discord is in the guild's server (#2358).
 //
 // The team's, all but find_ticket, are for whoever team_discord_settings() lets read the team's settings
 // (Change Discord settings on the team's grid, or a site admin): it is called
@@ -43,6 +45,7 @@ import {
 import { API, type BotApp, connectServer, DiscordDown } from './connect.ts';
 import { type FindTicketDb, findTicket } from './find-ticket.ts';
 import { type GuildPostsDb, guildPosts } from './guild-posts.ts';
+import { type Asked, isAsked, type MembershipDb, myMembership } from './membership.ts';
 import { VERSION } from './version.ts';
 
 export { API };
@@ -70,6 +73,8 @@ export type Deps = {
   findTicket?: FindTicketDb;
   // A guild's BoE post channels (#1087).
   guildPosts?: GuildPostsDb;
+  // Whether the caller is in a guild's server (#2358).
+  membership?: MembershipDb;
 };
 
 export const NOT_SET_UP = 'The Discord bot is not set up on this site yet.';
@@ -169,6 +174,8 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
   let body: {
     teamId?: unknown;
     guildId?: unknown;
+    guildKey?: unknown;
+    inviteCode?: unknown;
     action?: unknown;
     channelId?: unknown;
     kind?: unknown;
@@ -188,6 +195,24 @@ export async function handle(req: Request, deps: Deps): Promise<Response> {
       return jsonResponse(answer.body, answer.status);
     } catch (e) {
       if (e instanceof DiscordDown) return refuse(DISCORD_DOWN, 502);
+      throw e;
+    }
+  }
+  if (body?.action === 'my_membership') {
+    if (!isAsked(body)) return refuse('Bad request', 400);
+    if (!(await deps.db.getUser(authHeader))) return refuse('Not signed in', 401);
+    if (!deps.botToken || !deps.membership) return refuse(NOT_SET_UP, 500);
+    try {
+      const answer = await myMembership(
+        deps.membership,
+        call(deps.fetch, deps.botToken),
+        authHeader,
+        (body.guildKey ? { guildKey: body.guildKey } : { inviteCode: body.inviteCode }) as Asked
+      );
+      return jsonResponse({ success: true, ...answer });
+    } catch (e) {
+      // Only a warning hangs on this, so Discord being down is "can't tell".
+      if (e instanceof DiscordDown) return jsonResponse({ success: true, inServer: null, guildName: null });
       throw e;
     }
   }

@@ -1,8 +1,11 @@
-import { Fragment, useId, useState, type ReactNode } from 'react';
+import { Fragment, useId, useRef, useState, type ReactNode } from 'react';
 import { useAccess } from '../auth/access';
+import { useTeamAlts } from '../characters/useCharacters';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { awardDate } from '../lib/dates';
+import { ArchiveMemberDialog } from './NameRowActions';
+import { useCanArchive } from './NoCharacterMembers';
 import { classColor } from './roster';
 import { specIcon } from './specIcons';
 import { ARCHIVE_REASONS, useNames } from './useNames';
@@ -51,6 +54,11 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
   const guildOfficer = !!(access.data?.guildOfficer || access.data?.siteAdmin);
   const [welcoming, setWelcoming] = useState<{ teamMemberId: number; name: string } | null>(null);
   const [marking, setMarking] = useState<{ teamMemberId: number; name: string } | null>(null);
+  // A character can be archived while its member is still on the team (#2367).
+  const members = useTeamAlts(teamId, true);
+  const canArchive = useCanArchive();
+  const [archiving, setArchiving] = useState<{ teamMemberId: number; name: string; hasName: boolean } | null>(null);
+  const regionRef = useRef<HTMLDivElement>(null);
 
   if (rows.length === 0) {
     return (
@@ -85,7 +93,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
         </p>
       )}
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- scrollable on a phone, as the roster table */}
-      <div className="roster-table-wrap" tabIndex={0} role="region" aria-label="Archived">
+      <div ref={regionRef} className="roster-table-wrap" tabIndex={0} role="region" aria-label="Archived">
         <table className="roster-table archived-table">
           <caption className="visually-hidden">Archived</caption>
           <thead>
@@ -113,6 +121,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
               const icon = specIcon(cls, spec);
               const mark = row.team_member_id !== null ? marks.data?.get(row.team_member_id) : undefined;
               const notWelcome = !!mark && !mark.welcome_back;
+              const stillOnTeam = row.team_member_id !== null && !!members.data?.currentMembers.has(row.team_member_id);
               // Why each character left is its own (the reason is saved per character).
               const reasonOf = (char: ArchivedRow) => {
                 const charNotes = char.player_officer_notes;
@@ -131,6 +140,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
               // The member's mark, which is on the person and not on a character.
               const memberMark = (
                 <>
+                  {stillOnTeam && <span className="archived-detail">Still on the team.</span>}
                   {mark && !mark.welcome_back && (
                     <span className="not-welcome">
                       <span className="status-tag not-welcome-tag">Not welcome back</span> {mark.why_not}
@@ -180,9 +190,21 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                     <span className="text-dim archived-locked">A guild Owner or Admin can welcome them back.</span>
                   )
                 ) : null;
+              // Still on the team: archiving them asks Welcome back? itself, and the
+              // database refuses the mark until they are archived (#2367).
+              const archiveMember =
+                stillOnTeam && canArchive(members.data?.rankByMember.get(row.team_member_id!)) ? (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={() => setArchiving({ teamMemberId: row.team_member_id!, name, hasName: !!memberLabel })}
+                  >
+                    Archive Member<span className="visually-hidden">: {name}</span>
+                  </button>
+                ) : null;
               // For anyone removed before the question existed (#1500).
               const markLink =
-                row.team_member_id !== null && marks.isSuccess ? (
+                row.team_member_id !== null && marks.isSuccess && !members.isPending && !stillOnTeam ? (
                   <button
                     type="button"
                     className="link-button"
@@ -236,7 +258,10 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                       {/* One right-aligned column, whichever buttons the row has. */}
                       <div className="archived-actions">
                         {notWelcome ? (
-                          noActions
+                          <>
+                            {noActions}
+                            {archiveMember}
+                          </>
                         ) : (
                           <>
                             {reAdd(
@@ -246,6 +271,7 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                               </>
                             )}
                             {markLink}
+                            {archiveMember}
                           </>
                         )}
                       </div>
@@ -265,7 +291,10 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
                     <td />
                     <td className="archived-why">{memberMark}</td>
                     <td className="status-cell">
-                      <div className="archived-actions">{notWelcome ? noActions : markLink}</div>
+                      <div className="archived-actions">
+                        {notWelcome ? noActions : markLink}
+                        {archiveMember}
+                      </div>
                     </td>
                   </tr>
                   {chars.map((char) => {
@@ -319,6 +348,16 @@ export function ArchivedRoster({ teamId, rows }: { teamId: number; rows: Archive
           teamMemberId={marking.teamMemberId}
           name={marking.name}
           onClose={() => setMarking(null)}
+        />
+      )}
+      {archiving && (
+        <ArchiveMemberDialog
+          teamId={teamId}
+          teamMemberId={archiving.teamMemberId}
+          label={archiving.name}
+          hasName={archiving.hasName}
+          onClose={() => setArchiving(null)}
+          onArchived={() => window.setTimeout(() => regionRef.current?.focus(), 0)}
         />
       )}
     </div>

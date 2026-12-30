@@ -12,7 +12,7 @@ answers to.
 
 ---
 
-## [3.416.0] - 2026-12-29
+## [4.1.0] - 2026-12-30
 
 ### Backend
 
@@ -25,6 +25,41 @@ answers to.
 - New app: a rank that can't see loot no longer gets an empty Sims tab on a raider's profile, or a Warcraft Logs count that always reads as none in Settings (#1699).
 - Tests hold the exact list of 24 tables that stay open, so a new one can't open by accident (#1699).
 - Time log rows for PR #2363's review and merge and this change (#1699).
+
+## [4.0.0] - 2026-12-30
+
+### Project
+
+- **The new WGA Raid Hub has a new design on every page.** This is a major version because of the next two lines: things that worked before now work differently (#1105).
+- **Every page has a new address.** Old links and bookmarks open the matching new page (#1105).
+- **Team pages need a sign-in.** Rosters, loot and attendance were open to anyone on the old site (#1105).
+- wgaraidhub.com is the new app. Each merge builds it once and uploads it to wgaraidhub.com, then to the private preview (#1105).
+- Every team shows on the preview again, not only the Sandbox (#1105).
+- The old github.io address forwards every link to the same page on wgaraidhub.com (#1105).
+- The "Deployed" post in Discord follows the new site's deploy (#1105).
+- Search engines may list the new site. The app told them not to while it was being built (#1105).
+- How to go back to the old site is written up in `docs/app-preview.md` (#1105).
+- Time log rows for #2367's review and merge, the archiving, and this change (#1105).
+
+## [3.417.0] - 2026-12-29
+
+### Project
+
+- New app: the Roster page lists members who have no Member name and no active character, so officers can see and archive them. Raiders don't see the list (#2367).
+- New app: on the Archived tab, someone who is still on the team says so and has Archive Member, which also asks whether they're welcome back. Mark not welcome back was offered there before and always refused (#2367).
+- New app: Archive Member says what someone loses if this is their only team in the guild (#2367).
+- Time log rows for #2358's review and merge and this change (#2367).
+
+## [3.416.0] - 2026-12-29
+
+### Functions
+
+- `discord-settings` can say whether your own connected Discord account is in a guild's Discord server. It never answers about anyone else's account (#2358).
+
+### Project
+
+- New app: connecting a Discord account that isn't in the guild's server shows a warning, in case it's the wrong account. It never stops you from carrying on (#2358).
+- Time log rows for #2357's review and merge and this change (#2358).
 
 ## [3.415.0] - 2026-12-29
 

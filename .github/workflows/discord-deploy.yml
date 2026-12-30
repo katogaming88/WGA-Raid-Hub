@@ -5,7 +5,8 @@ on:
 
 jobs:
   notify:
-    if: contains(fromJson('["success","failure","error"]'), github.event.deployment_status.state)
+    # Not github-pages: that is only the page forwarding the old address (#1105).
+    if: github.event.deployment.environment != 'github-pages' && contains(fromJson('["success","failure","error"]'), github.event.deployment_status.state)
     runs-on: ubuntu-latest
     # Only to read version.json at the deployed commit through the API. This
     # job never checks anything out.

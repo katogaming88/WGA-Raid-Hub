@@ -13,8 +13,8 @@ export function defaultTeamKey(): string {
 }
 
 // The teams the preview shows to anyone but a site admin (#1676), by address
-// key, comma-separated. Unset shows every team; at cutover the line in
-// .env.production goes.
+// key, comma-separated. Unset shows every team, and since the
+// switch (#1105) no deploy sets it.
 export function previewTeamKeys(): string[] | null {
   const keys: unknown = import.meta.env.VITE_PREVIEW_TEAMS;
   if (typeof keys !== 'string') return null;

@@ -1,8 +1,8 @@
 {
-  "version": "3.416.0",
+  "version": "4.0.0",
   "pieces": {
     "frontend": "3.373.0",
-    "db": "3.416.0",
+    "db": "3.415.0",
     "functions": {
       "battlenet-characters": "3.340.0",
       "blizzard-gear-sync": "3.351.0",
@@ -14,7 +14,7 @@
       "discord-bot-webhook": "3.413.6",
       "discord-interactions": "3.413.1",
       "discord-join": "3.391.0",
-      "discord-settings": "3.403.0",
+      "discord-settings": "3.416.0",
       "forever-raids-sync": "3.345.0",
       "optional-rsvp-reminders": "3.240.0",
       "recruit-reminders": "3.391.0",

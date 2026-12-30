@@ -47,6 +47,10 @@
   border-left-color: var(--brand);
 }
 
+.status-warning {
+  border-left-color: var(--warn);
+}
+
 .status-error {
   border-left-color: var(--bad);
 }
