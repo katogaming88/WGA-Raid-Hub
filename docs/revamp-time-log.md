@@ -1476,6 +1476,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 3:25-3:55 PM | #1105: every address the old site or the bot handed out opens the matching new page, tried on Cloudflare's own server, stamp 3.414.1, changelog, these rows; #2353 found and filed | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | 30 m build | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 4:40-4:49 PM | #1105: Kat's review and merge of PR #2354 (old links), cleanup | Phase 2: Before the new site goes live / Going live (#1105) | 5 m | 5 m Kat | 0 | Review start estimated |
 | 4:50-5:05 PM | #2353: the bot's attendance post read a guild column that doesn't exist and never went out; one-word fix, run against last night's production copy, a check over every Edge Function's reads, stamp 3.414.2, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2353) | 15 m | 15 m build | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 9:00-9:15 PM | #2353: CodeRabbit's two comments answered, Kat's review and merge of PR #2355, cleanup | Phase 2: Before the new site goes live / Going live (#2353) | 10 m | ~5 m build, ~5 m Kat | 30,000 | Time and tokens estimated |
+| 9:16-9:50 PM | #1699, the part that ships before go-live: a profile's places come from a function; the held migration that closes the 26 tables written and tested on its own branch; stamp 3.415.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1699) | 35 m | 35 m build | 300,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
