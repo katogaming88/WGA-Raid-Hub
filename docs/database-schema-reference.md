@@ -208,7 +208,7 @@ The active raid roster. One row per character on a team.
 
 Officer-only annotations on a roster slot (#925). One row per `players` row, created on first write.
 
-These were columns on `players` until #925. That table carries a `FOR SELECT USING (true)` policy whose roles are PUBLIC, plus a table-level SELECT grant to both `anon` and `authenticated`, so the notes were readable with the publishable key from the JS bundle and by every signed-in raider. Officers and raiders share the `authenticated` role, so no column privilege could separate them, and a policy cannot hide a column, so the columns moved to a table with its own officer-scoped policy instead.
+These were columns on `players` until #925. That table then carried a `FOR SELECT USING (true)` policy whose roles were PUBLIC, plus a table-level SELECT grant to both `anon` and `authenticated` (until #1699 limited it to the guild's members), so the notes were readable with the publishable key from the JS bundle and by every signed-in raider. Officers and raiders share the `authenticated` role, so no column privilege could separate them, and a policy cannot hide a column, so the columns moved to a table with its own officer-scoped policy instead.
 
 `m_plus_note` stayed on `players`: the public profile renders it beside the Excluded badge, so it is officer-written but not officer-only.
 
