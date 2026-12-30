@@ -228,6 +228,15 @@ describe('Markdown in a post', () => {
     expect(screen.getByRole('heading', { level: 2, name: 'Open any night' })).toBeInTheDocument();
     expect(screen.getByText('Click a day.')).toBeInTheDocument();
   });
+
+  it('makes ### the next level down, smaller than # and ##', () => {
+    const { rerender } = render(<Markdown text={'## For raiders\n### My profile'} headingLevel={2} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'For raiders' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: 'My profile' })).toBeInTheDocument();
+    rerender(<Markdown text={'# Phoenix\n### Raid nights'} />);
+    expect(screen.getByRole('heading', { level: 3, name: 'Phoenix' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Raid nights' })).toBeInTheDocument();
+  });
 });
 
 // The rows news_posts answers with.

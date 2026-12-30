@@ -23,6 +23,20 @@ answers to.
 - New app: Guild settings > Teams has up and down arrows to choose the order teams are listed in. The team switcher and Join us follow it; Join us was A to Z before (#2372).
 - Time log row for this change (#2372).
 
+## [3.417.2] - 2026-12-30
+
+### Project
+
+- New app: `###` makes a smaller heading in a news post and in a team's About text. All three heading marks used to come out the same size (#2374).
+- Time log row for this change (#2374).
+
+## [3.417.1] - 2026-12-30
+
+### Project
+
+- New app: linking Raid Hub Sync while signed out offers Discord first, then Battle.net, and says to choose Discord if you used the old Raid Hub. Battle.net alone gave someone who had only used Discord a new, empty account (#2370).
+- Time log row for this change (#2370).
+
 ## [3.417.0] - 2026-12-29
 
 ### Project
