@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |   166 h 3 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  166 h 28 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **377 h 18 m**  |             |
+| **All revamp work**                | **377 h 43 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 5 h 5 m | ~7 h 30 m |
+| Going live | Phase 2 | 5 h 30 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1479,6 +1479,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 9:00-9:15 PM | #2353: CodeRabbit's two comments answered, Kat's review and merge of PR #2355, cleanup | Phase 2: Before the new site goes live / Going live (#2353) | 10 m | ~5 m build, ~5 m Kat | 30,000 | Time and tokens estimated |
 | 9:16-10:05 PM | #1699, the part that ships before go-live: a profile's places come from a function; the held migration that closes the 26 tables written and tested on its own branch; stamp 3.415.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1699) | 50 m | 50 m build | 300,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 9:22-9:42 PM | #2357: connecting Discord always shows Discord's screen, a note beside every Connect Discord button, the account named after; #2357, #2358 and #2359 filed, stamp 3.414.3, changelog, this row | Phase 2: Before the new site goes live / Going live (#2357) | 20 m | ~13 m build, ~7 m Kat | 140,000 | Time and tokens estimated to the end of the build. Kat's real sign-in check, review and merge not yet counted |
+| 10:06-10:17 PM | #1699: CodeRabbit (nothing to fix), the fresh-agent review, Kat's review and merge of PR #2363, cleanup | Phase 2: Before the new site goes live / Going live (#1699) | 10 m | ~5 m build, ~5 m Kat | 145,000 | Time and tokens estimated. Tokens include the reviewer's 124,708 |
+| 10:17-10:35 PM | #1699: the held migration brought up to date, the way back made complete, stamp 3.416.0, changelog, these rows, its pull request | Phase 2: Before the new site goes live / Going live (#1699) | 15 m | 15 m build | 60,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

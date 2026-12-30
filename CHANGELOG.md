@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.416.0] - 2026-12-29
+
+### Backend
+
+- A guild's data is for its members. The 26 tables that hold one guild's data, such as rosters, loot, attendance and schedules, no longer open to signed-out visitors or to other guilds. The priority order, sims, Warcraft Logs averages and scoring go to those who can see the team's loot, and raiders still read their own places and sims (#1699).
+- `incoming_roster` shows a guild's upcoming raiders to that guild only (#1699).
+
+### Project
+
+- Tests hold the exact list of 24 tables that stay open, so a new one can't open by accident (#1699).
+- Time log rows for PR #2363's review and merge and this change (#1699).
+
 ## [3.415.0] - 2026-12-29
 
 ### Backend
