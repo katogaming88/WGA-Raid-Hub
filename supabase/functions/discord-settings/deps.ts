@@ -5,6 +5,7 @@ import { createClient, type SupabaseClient } from 'jsr:@supabase/supabase-js@2';
 import type { Deps, SettingsDb } from './handler.ts';
 import type { FindTicketDb } from './find-ticket.ts';
 import type { GuildPostsDb, GuildSettings } from './guild-posts.ts';
+import type { MembershipDb } from './membership.ts';
 import { serversOf, type TeamServerRow } from './connect.ts';
 
 function supabaseDb(): SettingsDb {
@@ -187,6 +188,49 @@ function guildPostsDb(): GuildPostsDb {
   };
 }
 
+// Whose Discord, and which guild (#2358). The service role finds the guild and
+// its servers: someone on the wrong account is no member of it, and the guild
+// tables are for members only (#1699).
+function membershipDb(): MembershipDb {
+  const caller = (authHeader: string) =>
+    createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: authHeader } }
+    });
+  const check = <T>({ data, error }: { data: T; error: { message: string } | null }) => {
+    if (error) throw new Error(error.message);
+    return data;
+  };
+  return {
+    async discordId(authHeader) {
+      return check(await caller(authHeader).rpc('current_discord_id')) as string | null;
+    },
+    async guild(authHeader, asked) {
+      const service = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
+      const rows = check(
+        'guildKey' in asked
+          ? await service.rpc('resolve_address', { p_guild_key: asked.guildKey })
+          : await caller(authHeader).rpc('team_invite_link_resolve', { p_code: asked.inviteCode })
+      ) as { guild_id: number }[] | null;
+      const guildId = rows?.[0]?.guild_id;
+      if (!guildId) return null;
+      const [guild, teams] = await Promise.all([
+        service.from('guilds').select('name').eq('id', guildId).single().then(check),
+        service
+          .from('teams')
+          .select('team_discord_config!inner(guild_id)')
+          .eq('guild_id', guildId)
+          .eq('unlisted', false)
+          .is('archived_at', null)
+          .then(check)
+      ]);
+      const servers = (teams as unknown as { team_discord_config: { guild_id: string } }[]).map(
+        (t) => t.team_discord_config.guild_id
+      );
+      return { name: (guild as { name: string }).name, serverIds: [...new Set(servers)] };
+    }
+  };
+}
+
 export function productionDeps(): Deps {
   const clientId = Deno.env.get('DISCORD_APPLICATION_ID');
   const clientSecret = Deno.env.get('DISCORD_BOT_CLIENT_SECRET');
@@ -196,6 +240,7 @@ export function productionDeps(): Deps {
     botToken: Deno.env.get('DISCORD_BOT_TOKEN'),
     botApp: clientId && clientSecret ? { clientId, clientSecret } : undefined,
     findTicket: findTicketDb(),
-    guildPosts: guildPostsDb()
+    guildPosts: guildPostsDb(),
+    membership: membershipDb()
   };
 }

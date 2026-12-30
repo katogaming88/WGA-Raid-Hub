@@ -358,7 +358,18 @@ export function AppShell() {
         <AltsPickerProvider>
           {/* The join steps ask for both logins themselves, so there it only
               finishes round trips and offers the switch. */}
-          <ConnectPrompt cards={!location.pathname.startsWith('/join/')} />
+          <ConnectPrompt
+            cards={!location.pathname.startsWith('/join/')}
+            // Applying is how someone gets into the guild's Discord, and a new
+            // guild has none, so neither page asks whether they are in it.
+            checkGuild={
+              params.code
+                ? { inviteCode: params.code }
+                : applyPage || location.pathname === '/new-guild'
+                  ? null
+                  : { guildKey }
+            }
+          />
           {currentTeam && !/\/(signup|join)(\/|$)/.test(location.pathname) && <SignupBanner />}
           <Outlet context={base} />
           {currentTeam && <StreamWidget teamId={currentTeam.id} teamIds={teamIds} />}

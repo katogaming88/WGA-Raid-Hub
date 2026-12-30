@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.415.0] - 2026-12-29
+
+### Functions
+
+- `discord-settings` can say whether your own connected Discord account is in a guild's Discord server. It never answers about anyone else's account (#2358).
+
+### Project
+
+- New app: connecting a Discord account that isn't in the guild's server shows a warning, in case it's the wrong account. It never stops you from carrying on (#2358).
+- Time log rows for #2357's review and merge and this change (#2358).
+
 ## [3.414.3] - 2026-12-29
 
 ### Project

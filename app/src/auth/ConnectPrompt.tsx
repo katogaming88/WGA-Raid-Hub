@@ -4,6 +4,7 @@ import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
 import { DiscordAccountNote } from './DiscordAccountNote';
 import { BATTLENET, DISCORD, isAlreadyLinked, useSession } from './session';
+import { useServerCheck, type CheckGuild } from './useServerCheck';
 import './auth.css';
 
 // Keeps each account holding both logins (#1101 part 3):
@@ -14,9 +15,16 @@ import './auth.css';
 // Also says how a round trip to Battle.net or Discord went, once, when the
 // person comes back. With cards off (the join page, which asks for both logins
 // itself) it does only that, and offers the switch.
-export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
+export function ConnectPrompt({
+  cards = true,
+  checkGuild = null
+}: {
+  cards?: boolean;
+  checkGuild?: CheckGuild | null;
+}) {
   const { user, authReturn, clearAuthReturn, connect, switchToDiscord } = useSession();
   const { announce } = useStatus();
+  const { mutate: checkServer } = useServerCheck(user?.discordAccount ?? null);
   const [busy, setBusy] = useState(false);
   // Opens straight away when connecting Discord was refused because that
   // Discord already has an account: the switch is the way out.
@@ -57,9 +65,10 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
     }
     if (intent === 'connect-discord' && user?.hasDiscord) {
       announce('success', user.discordAccount ? `Discord connected as ${user.discordAccount}.` : 'Discord connected.');
+      if (checkGuild) checkServer(checkGuild);
     }
     if (intent === 'connect-battlenet' && user?.hasBattlenet) announce('success', 'Battle.net connected.');
-  }, [authReturn, clearAuthReturn, connect, announce, user]);
+  }, [authReturn, clearAuthReturn, connect, announce, user, checkGuild, checkServer]);
 
   const run = async (action: () => Promise<void>, failure: string) => {
     setBusy(true);
