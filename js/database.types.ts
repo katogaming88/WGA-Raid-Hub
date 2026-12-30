@@ -8010,6 +8010,15 @@ export type Database = {
         Args: { p_raid_date: string; p_team_id: number }
         Returns: number
       }
+      player_priority_places: {
+        Args: { p_player_id: number; p_season: string }
+        Returns: {
+          item_id: number
+          place: number
+          total: number
+          track: string
+        }[]
+      }
       preview_signup_promotion: {
         Args: { p_season: string; p_team_id: number }
         Returns: Json

@@ -564,6 +564,7 @@
 | public.mplus_group_card_due | trigger |  | FUNCTION |
 | public.names_hand_back_characters | trigger |  | FUNCTION |
 | public.guild_public_name | record | p_guild_key text | FUNCTION |
+| public.player_priority_places | record | p_player_id integer, p_season text | FUNCTION |
 
 ## Enums
 

@@ -327,6 +327,23 @@ describe('Priority order health page', () => {
       'None for Midnight Season 2.'
     );
   });
+
+  it('shows no report to a rank that can’t see loot, which would read every raider as missing (#1699)', async () => {
+    const base = handlers({
+      ...TABLES,
+      seasons: SEASONS,
+      priority_order_stale_entries: [],
+      priority_order_gaps: [{ player_id: 2, name_realm: 'Zuggz-Illidan' }],
+      priority_order_stale_after_heroic: []
+    });
+    renderApp('/g/wga/t/phoenix/officer/reports/priority-health', {
+      ...base,
+      rpc: (name, args) =>
+        name === 'my_permissions' ? { data: { team: ['view_reports'], guild: [] } } : base.rpc!(name, args)
+    });
+    expect(await screen.findByText('Your rank can’t see this team’s priority order.')).toBeInTheDocument();
+    expect(screen.queryByText(/Zuggz/)).not.toBeInTheDocument();
+  });
 });
 
 describe('Performance trends page', () => {

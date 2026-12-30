@@ -9,7 +9,7 @@ import { wishlistSummary } from './wishlist';
 import { timeAgoLabel, type LootRow, type SeasonWindow } from './profile';
 import {
   useCatalog,
-  useItemRanks,
+  usePriorityPlaces,
   useRaidZones,
   useRequestSettings,
   useSelfReceived,
@@ -52,16 +52,15 @@ export function LootPriorityCard({
   const seasonCode = season.isSuccess ? season.data.code : null;
   const className = player.classes_specs?.class ?? null;
   const ranked = system.isSuccess && !wishlistTeam;
-  const pickedIds =
-    ranked && wishlist.isSuccess ? wishlist.data.filter((w) => w.status === 'bis').map((w) => w.item_id) : [];
-  const ranksEnabled = seasonCode !== null && pickedIds.length > 0;
-  const ranks = orEmpty(useItemRanks(teamId, seasonCode, pickedIds), ranksEnabled);
+  const placesEnabled =
+    ranked && seasonCode !== null && wishlist.isSuccess && wishlist.data.some((w) => w.status === 'bis');
+  const places = orEmpty(usePriorityPlaces(player.id, seasonCode, placesEnabled), placesEnabled);
   const tiers = orEmpty(useTierTokens(seasonCode, className), seasonCode !== null && className !== null);
 
   const reads = bothQueries(
     bothQueries(bothQueries(season, wishlist), bothQueries(catalog, zones)),
     // The loot system first: until it is known, the card can't say whether ranks apply.
-    bothQueries(system, bothQueries(bothQueries(ranks, tiers), bothQueries(loot, selfReceived)))
+    bothQueries(system, bothQueries(bothQueries(places, tiers), bothQueries(loot, selfReceived)))
   );
 
   const updated = selfReceived.isSuccess ? timeAgoLabel(latestSelfReceivedUpdate(selfReceived.data)) : '';
@@ -86,12 +85,11 @@ export function LootPriorityCard({
             canReport={canReport}
             wishlistTeam={wishlistTeam}
             rows={lootPriority({
-              playerId: player.id,
               wishlist: w,
               catalog: c,
               zones: z,
               season: s,
-              ranks: r,
+              places: r,
               tierTokens: t,
               // An Off spec award is not received (#1561).
               loot: l.filter((row) => row.counted !== false),
