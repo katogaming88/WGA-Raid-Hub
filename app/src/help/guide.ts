@@ -74,7 +74,7 @@ export const GUIDES: Guide[] = [
     marked: [1],
     steps: [
       'Choose Sign in with Battle.net at the bottom of the sidebar. On a phone, open the menu first.',
-      'A card then asks you to connect your Discord. Your team roles and raid notifications come from Discord, so connect the account you use in the guild. It uses the Discord account you’re signed in to in this browser, so check the name on Discord’s screen before you authorize.',
+      'A card then asks you to connect your Discord. Your team roles and raid notifications come from Discord, so connect the account you use in the guild. It uses the Discord account you’re signed in to in this browser, so on Discord’s screen, check the name after “Signed in as” and press “Not you?” if it’s the wrong one.',
       'If you already used WGA Raid Hub with Discord, choose Already use WGA Raid Hub with Discord? so Battle.net joins that account instead of starting a new one.'
     ]
   },

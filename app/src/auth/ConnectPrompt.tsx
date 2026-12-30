@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
-import { BATTLENET, DISCORD, DISCORD_ACCOUNT_NOTE, isAlreadyLinked, useSession } from './session';
+import { DiscordAccountNote } from './DiscordAccountNote';
+import { BATTLENET, DISCORD, isAlreadyLinked, useSession } from './session';
 import './auth.css';
 
 // Keeps each account holding both logins (#1101 part 3):
@@ -87,7 +88,7 @@ export function ConnectPrompt({ cards = true }: { cards?: boolean }) {
           <p>
             <strong id="connect-discord-title">Connect your Discord.</strong> Your team roles and raid notifications
             come from Discord. Connect the Discord account you use in the guild to finish setting up.{' '}
-            {DISCORD_ACCOUNT_NOTE}
+            <DiscordAccountNote />
           </p>
           <div className="connect-actions">
             <button
@@ -148,7 +149,9 @@ export function SwitchDialog({
         Switching removes the empty account, signs you in with Discord, and connects Battle.net there, so either login
         opens your real account from then on.
       </p>
-      <p>{DISCORD_ACCOUNT_NOTE}</p>
+      <p>
+        <DiscordAccountNote />
+      </p>
       <div className="dialog-actions">
         <button type="button" className="button" onClick={onClose} disabled={busy}>
           Cancel

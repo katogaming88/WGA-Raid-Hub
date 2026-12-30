@@ -17,7 +17,7 @@ answers to.
 ### Project
 
 - New app: connecting Discord always shows Discord's own screen, so you can see which account it is before you authorize. It used to be skipped for anyone who had approved the site before (#2357).
-- New app: every Connect Discord button says it uses the account signed in to in this browser, and the site names the account once it's connected (#2357).
+- New app: every Connect Discord button says it uses the account signed in to in this browser and how to switch, and the site names the account once it's connected (#2357).
 - New app: the first Discord sign-in after signing out shows Discord's screen too, so you can change accounts (#2357).
 - Time log row for this change (#2357).
 

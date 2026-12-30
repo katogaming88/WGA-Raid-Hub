@@ -3,7 +3,8 @@ import { Link } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useAccess } from '../auth/access';
 import { SwitchDialog } from '../auth/ConnectPrompt';
-import { BATTLENET, DISCORD, DISCORD_ACCOUNT_NOTE, useSession } from '../auth/session';
+import { DiscordAccountNote } from '../auth/DiscordAccountNote';
+import { BATTLENET, DISCORD, useSession } from '../auth/session';
 import { useStatus } from '../components/Status';
 import { CharacterIcon } from '../characters/CharacterIcon';
 import { pickerRows, type AccountCharacter, type CharactersAnswer } from '../characters/characters';
@@ -99,7 +100,9 @@ function Join({ code, target }: { code: string; target: InviteTarget }) {
       answer: user?.discordAccount,
       body: (
         <>
-          <p className="text-muted">Your team roles and raid notifications come from it. {DISCORD_ACCOUNT_NOTE}</p>
+          <p className="text-muted">
+            Your team roles and raid notifications come from it. <DiscordAccountNote />
+          </p>
           <DiscordStep onConnect={() => void connect(DISCORD)} />
         </>
       )

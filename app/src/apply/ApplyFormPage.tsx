@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useSupabase } from '../data/DataProvider';
-import { BATTLENET, DISCORD, DISCORD_ACCOUNT_NOTE, useSession } from '../auth/session';
+import { DiscordAccountNote } from '../auth/DiscordAccountNote';
+import { BATTLENET, DISCORD, useSession } from '../auth/session';
 import { useBattlenetCharacters } from '../characters/useCharacters';
 import { pickerRows, type AccountCharacter, type CharactersAnswer } from '../characters/characters';
 import { classColor } from '../roster/roster';
@@ -428,7 +429,9 @@ function Picked({
               </p>
             ) : (
               <div className="apply-discord">
-                <p>Link your Discord account first: the team’s officers talk to you there. {DISCORD_ACCOUNT_NOTE}</p>
+                <p>
+                  Link your Discord account first: the team’s officers talk to you there. <DiscordAccountNote />
+                </p>
                 <button type="button" className="button" onClick={onConnectDiscord}>
                   Connect Discord
                 </button>

@@ -234,6 +234,7 @@ describe('keeping both logins on one account', () => {
   it('warns that the browser’s Discord account is the one used', async () => {
     renderApp('/g/wga/t/phoenix', signedIn(BATTLENET_ONLY, null));
     expect(await screen.findByText(/signed in to in this browser/)).toBeInTheDocument();
+    expect(screen.getByText(/press “Not you\?” to switch/)).toBeInTheDocument();
   });
 
   it('asks a Discord-only account to connect Battle.net', async () => {

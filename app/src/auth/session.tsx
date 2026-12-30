@@ -39,10 +39,6 @@ const INTENT_KEY = 'wga-auth-intent';
 const PROVIDER_KEY = 'wga-auth-provider';
 const SIGNED_OUT_KEY = 'wga-signed-out';
 
-// Beside every Connect Discord button (#2357).
-export const DISCORD_ACCOUNT_NOTE =
-  'This uses the Discord account you’re signed in to in this browser, which may not be the one in your Discord app. Check the name on the next screen before you authorize.';
-
 type SessionValue = {
   user: SignedInUser | null;
   // Set once at startup; cleared when the page has dealt with it.
