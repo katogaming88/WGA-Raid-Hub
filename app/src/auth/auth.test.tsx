@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach } from 'vitest';
-import { screen, within, waitFor } from '@testing-library/react';
+import { cleanup, screen, within, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { renderApp } from '../test/renderApp';
 import { fakeSession, seededHandlers, type FakeHandlers } from '../test/fakeSupabase';
@@ -53,6 +53,33 @@ describe('signed out', () => {
       'signInWithOAuth',
       { provider: 'custom:battlenet', options: { redirectTo: 'http://localhost:3000/' } }
     ]);
+  });
+});
+
+describe('Discord’s own screen on sign-in (#2357)', () => {
+  afterEach(() => localStorage.clear());
+  const discordPrompt = async () => {
+    const { client } = renderApp('/news');
+    await screen.findByRole('heading', { level: 1, name: 'News' });
+    await userEvent.click(within(sidebar()).getByRole('button', { name: 'Sign in with Discord' }));
+    return client.authCalls[0]?.[1];
+  };
+  const prompt = (value: string) => ({ options: { queryParams: { prompt: value } } });
+
+  it('is skipped on an ordinary sign-in', async () => {
+    expect(await discordPrompt()).toMatchObject(prompt('none'));
+  });
+
+  it('shows after signing out, until someone is signed in again', async () => {
+    const { view } = renderApp('/g/wga/t/phoenix', signedIn(OFFICER, person('officer')));
+    await userEvent.click(await within(sidebar()).findByRole('button', { name: 'Sign out' }));
+    await within(sidebar()).findByRole('button', { name: 'Sign in with Discord' });
+    view.unmount();
+    expect(await discordPrompt()).toMatchObject(prompt('consent'));
+    cleanup();
+    const client = { auth: { getSession: async () => ({ data: { session: OFFICER }, error: null }) } };
+    await loadInitialSession(client as never, { pathname: '/', search: '', hash: '' } as Location);
+    expect(await discordPrompt()).toMatchObject(prompt('none'));
   });
 });
 
@@ -190,9 +217,24 @@ describe('keeping both logins on one account', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Connect Discord' }));
     expect(client.authCalls[0]).toEqual([
       'linkIdentity',
-      // prompt=none, or Discord asks to authorize the app on every sign-in.
-      { provider: 'discord', options: { redirectTo: 'http://localhost:3000/', queryParams: { prompt: 'none' } } }
+      // Discord's screen always shows, so they see which account it is (#2357).
+      { provider: 'discord', options: { redirectTo: 'http://localhost:3000/', queryParams: { prompt: 'consent' } } }
     ]);
+  });
+
+  it('says which Discord account was connected', async () => {
+    const both = fakeSession({ battlenet: 'Aeglos#1234', discord: { id: 'd', name: 'Aeglos' } });
+    both.user.identities[1]!.identity_data.full_name = 'oldalt123';
+    renderApp('/g/wga/t/phoenix', signedIn(both, person('raider')), {
+      authReturn: { intent: 'connect-discord', error: null }
+    });
+    expect(await screen.findByText('Discord connected as Aeglos (oldalt123).')).toBeInTheDocument();
+  });
+
+  it('warns that the browser’s Discord account is the one used', async () => {
+    renderApp('/g/wga/t/phoenix', signedIn(BATTLENET_ONLY, null));
+    expect(await screen.findByText(/signed in to in this browser/)).toBeInTheDocument();
+    expect(screen.getByText(/press “Not you\?” to switch/)).toBeInTheDocument();
   });
 
   it('asks a Discord-only account to connect Battle.net', async () => {
@@ -220,7 +262,10 @@ describe('keeping both logins on one account', () => {
     );
     expect(client.authCalls[0]).toEqual(['invoke', ['discard-empty-account', { method: 'POST' }]]);
     expect(client.authCalls[1]).toEqual(['signOut', { scope: 'local' }]);
-    expect(client.authCalls[2]?.[1]).toMatchObject({ provider: 'discord' });
+    expect(client.authCalls[2]?.[1]).toMatchObject({
+      provider: 'discord',
+      options: { queryParams: { prompt: 'consent' } }
+    });
   });
 
   it('keeps the account and says why when the switch is refused', async () => {

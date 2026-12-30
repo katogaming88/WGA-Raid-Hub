@@ -99,3 +99,7 @@
 img.avatar {
   object-fit: cover;
 }
+
+.discord-account-check {
+  color: var(--text);
+}
