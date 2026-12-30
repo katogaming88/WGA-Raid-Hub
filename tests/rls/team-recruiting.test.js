@@ -247,7 +247,7 @@ describe('team recruiting', () => {
       );
 
       const list = await page(asAnon);
-      expect(list.map((t) => t.slug)).toEqual(['hellfire', 'immolation', 'phoenix']);
+      expect(list.map((t) => t.slug)).toEqual(['phoenix', 'hellfire', 'immolation']);
       const phoenix = list.find((t) => t.slug === 'phoenix');
       expect(phoenix).toMatchObject({
         taking_applications: true,

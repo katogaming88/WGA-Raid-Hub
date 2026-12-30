@@ -111,6 +111,37 @@ describe('who sees Guild settings and New team', () => {
   });
 });
 
+describe('the order of the teams (#2372)', () => {
+  it('saves every team in the new order, moves the row, and keeps the focus on it', async () => {
+    const handlers = signedIn({ guildOfficer: true });
+    let teams = [...TEAMS];
+    const sent: unknown[] = [];
+    const { rpc, from } = handlers;
+    handlers.rpc = (name, args) => {
+      if (name !== 'set_guild_team_order') return rpc!(name, args);
+      sent.push(args);
+      teams = (args['p_team_ids'] as number[]).map((id) => TEAMS.find((t) => t.id === id)!);
+      return { data: null };
+    };
+    handlers.from = (read) => (read.table === 'teams' ? { data: [...teams] } : from!(read));
+    renderApp('/g/wga/settings/teams', handlers);
+
+    expect(await screen.findByRole('button', { name: 'Move Phoenix up' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Move Old Team down' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Move Hellfire Rollers up' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Hellfire Rollers up' })).toBeDisabled());
+    expect(sent).toEqual([{ p_guild_id: 1, p_team_ids: [2, 1, 3, 9] }]);
+    // Up is off at the top, so Down takes the focus.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Move Hellfire Rollers down' })).toHaveFocus());
+  });
+
+  it('has no arrows for a rank that may not rename teams', async () => {
+    renderApp('/g/wga/settings/teams', signedIn({ guildOfficer: false, guildPermissions: ['create_teams'] }));
+    expect(await screen.findByText('/g/wga/t/hellfire')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Move / })).not.toBeInTheDocument();
+  });
+});
+
 describe('a guild rank on no team (#1771)', () => {
   it('opens the guild pages, so a Team Lead can create the team their rank is for', async () => {
     renderApp(

@@ -71,6 +71,7 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
+  integer sort_order
 }
 ```
 

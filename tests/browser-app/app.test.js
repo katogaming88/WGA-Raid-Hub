@@ -3623,7 +3623,8 @@ const HELP_SHOT_STATES = {
       null,
       null,
       'role=button[name="Rename Phoenix"]',
-      '.guildsettings-row:has-text("Sandbox") .guildsettings-team'
+      '.guildsettings-row:has-text("Sandbox") .guildsettings-switch',
+      'role=button[name="Move Hellfire Rollers up"]'
     ],
     frame: 'main .guildsettings-list'
   },
@@ -3695,7 +3696,7 @@ const HELP_MENU_SHOTS = {
 const HELP_POPUP_SHOTS = {
   'add-team': {
     state: { ...GUILD_SETTINGS, click: 'main >> role=button[name="New team"]', afterClick: '[role="dialog"]' },
-    markers: [null, '[role="dialog"] input', null, null],
+    markers: [null, '[role="dialog"] input', null, null, null],
     frame: '.dialog',
     viewport: { width: 1000, height: 900 }
   },

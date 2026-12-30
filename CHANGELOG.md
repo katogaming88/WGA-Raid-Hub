@@ -12,6 +12,17 @@ answers to.
 
 ---
 
+## [3.418.0] - 2026-12-30
+
+### Backend
+
+- `teams` has a `sort_order`, and `set_guild_team_order()` saves the order a guild's teams are listed in, for anyone who may rename and archive teams. `team_recruiting_page()` lists teams in that order instead of by name (#2372).
+
+### Project
+
+- New app: Guild settings > Teams has up and down arrows to choose the order teams are listed in. The team switcher and Join us follow it; Join us was A to Z before (#2372).
+- Time log row for this change (#2372).
+
 ## [3.417.2] - 2026-12-30
 
 ### Project
