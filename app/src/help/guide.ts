@@ -165,7 +165,8 @@ export const GUIDES: Guide[] = [
     officers: true,
     quick: 'Guild officers choose New team at the bottom of the team picker and give it a name. You lead the new team.',
     place: { label: 'Guild settings', to: (b) => `${b.guild}/settings` },
-    picture: 'The Teams tab of Guild settings, with a team’s Rename button, an unlisted team and the arrows that move a team marked.',
+    picture:
+      'The Teams tab of Guild settings, with a team’s Rename button, an unlisted team and the arrows that move a team marked.',
     popup: 'The New team pop-up, with the team name box marked.',
     menu: 'new-team',
     marked: [1, 2, 3, 4, 5],

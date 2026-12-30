@@ -205,38 +205,52 @@ describe('set_guild_team_order()', () => {
     );
   const save = (asUser, uid, ids) => asUser(uid, `select public.set_guild_team_order(${WGA}, $1)`, [ids]);
 
+  // In a guild of its own: other test files write WGA's teams at the same time.
   it('saves the order, Join us follows it, a new team goes last, and one audit line is written', async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
-      const was = await order(q);
-      expect(was).toEqual([...was].sort((a, b) => a - b)); // by id until someone moves one
-      const next = [...was].reverse();
-      await save(asUser, GUILD_OFFICER, next);
-      await save(asUser, GUILD_OFFICER, next); // no change, no second line
-      expect(await order(q)).toEqual(next);
+      const { uid, guild } = await otherGuildOfficer(q);
+      const add = async (name) =>
+        (await asUser(uid, 'select team_id from public.create_team($1, $2)', [guild, name])).rows[0].team_id;
+      const saveTheirs = (ids) => asUser(uid, 'select public.set_guild_team_order($1, $2)', [guild, ids]);
+      const [b, c, a] = [await add('B'), await add('C'), await add('A')];
+      await q(
+        'update public.team_recruiting set listed_on_guild_page = true where team_id in (select id from public.teams where guild_id = $1)',
+        [guild]
+      );
+      const joinUs = async () =>
+        (
+          await asAnon('select public.team_recruiting_page($1) as teams', [
+            (await q('select url_key from public.guilds where id = $1', [guild])).rows[0].url_key
+          ])
+        ).rows[0].teams.map((t) => t.name);
 
-      await q('update public.team_recruiting set listed_on_guild_page = true');
-      await q('update public.teams set unlisted = false, archived_at = null');
-      const page = (await asAnon("select public.team_recruiting_page('wga') as teams")).rows[0].teams;
-      expect(page.map((t) => t.team_id)).toEqual(next);
+      expect(await joinUs()).toEqual(['B', 'C', 'A']); // as created, until someone moves one
+      await saveTheirs([a, b, c]);
+      await saveTheirs([a, b, c]); // no change, no second line
+      expect(await joinUs()).toEqual(['A', 'B', 'C']);
 
       const audit = await q("select team_id, detail from public.audit_log where action = 'Team Order Changed'");
-      expect(audit.rows).toEqual([{ team_id: null, detail: { order: next, was } }]);
+      expect(audit.rows).toEqual([{ team_id: null, detail: { order: [a, b, c], was: [b, c, a] } }]);
 
-      const { team_id } = (await create(asUser, GUILD_OFFICER)).rows[0];
-      expect(await order(q)).toEqual([...next, team_id]);
+      const d = await add('Aa');
+      await q('update public.team_recruiting set listed_on_guild_page = true where team_id = $1', [d]);
+      expect(await joinUs()).toEqual(['A', 'B', 'C', 'Aa']);
     });
   });
 
   it("refuses a list missing a team, naming one twice, holding another guild's team, or empty", async () => {
     await withTxn(async ({ q, asUser }) => {
-      const other = await otherGuildOfficer(q);
-      const theirs = (await asUser(other.uid, 'select team_id from public.create_team($1, $2)', [other.guild, 'Theirs']))
-        .rows[0].team_id;
-      const all = await order(q);
-      for (const ids of [all.slice(1), [...all, all[0]], [...all.slice(1), theirs], [...all, null], [], null]) {
-        await expect(save(asUser, GUILD_OFFICER, ids)).rejects.toThrow(/teams changed/);
+      const { uid, guild } = await otherGuildOfficer(q);
+      const add = async (name) =>
+        (await asUser(uid, 'select team_id from public.create_team($1, $2)', [guild, name])).rows[0].team_id;
+      const [a, b] = [await add('A'), await add('B')];
+      for (const ids of [[a], [a, b, b], [a, PHOENIX], [a, b, null], [], null]) {
+        await expect(asUser(uid, 'select public.set_guild_team_order($1, $2)', [guild, ids])).rejects.toThrow(
+          /teams changed/
+        );
       }
-      expect(await order(q)).toEqual(all);
+      const saved = await q('select id from public.teams where guild_id = $1 and sort_order is not null', [guild]);
+      expect(saved.rows).toEqual([]);
     });
   });
 

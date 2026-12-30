@@ -29,9 +29,10 @@ begin
     raise exception 'Not authorized';
   end if;
 
-  -- Locked, so two saves run one after the other and no team is added between
-  -- the check and the write.
-  perform 1 from guilds g where g.id = p_guild_id for update;
+  -- Locked, so two saves run one after the other. Not a full lock, which would
+  -- hold up every write that points at the guild; a team added meanwhile has no
+  -- place yet, so it goes last.
+  perform 1 from guilds g where g.id = p_guild_id for no key update;
 
   select array_agg(t.id order by t.sort_order nulls last, t.id) into v_was
     from teams t where t.guild_id = p_guild_id;
