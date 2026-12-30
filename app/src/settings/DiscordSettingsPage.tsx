@@ -6,7 +6,7 @@ import { bothQueries } from '../data/query';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
-import { DISCORD, useSession } from '../auth/session';
+import { DISCORD, DISCORD_ACCOUNT_NOTE, useSession } from '../auth/session';
 import { errorMessage } from '../lib/errors';
 import { timeAgoLabel } from '../profile/profile';
 import {
@@ -124,7 +124,9 @@ function ConnectDiscord() {
   const { connect } = useSession();
   return (
     <>
-      <p className="text-muted">Choosing your team’s server needs your Discord account. Connect it, then come back.</p>
+      <p className="text-muted">
+        Choosing your team’s server needs your Discord account. Connect it, then come back. {DISCORD_ACCOUNT_NOTE}
+      </p>
       <button type="button" className="button button-primary" onClick={() => void connect(DISCORD)}>
         Connect Discord
       </button>

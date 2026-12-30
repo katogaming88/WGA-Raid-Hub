@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { DataState } from '../components/DataState';
 import { useSupabase } from '../data/DataProvider';
-import { BATTLENET, DISCORD, useSession } from '../auth/session';
+import { BATTLENET, DISCORD, DISCORD_ACCOUNT_NOTE, useSession } from '../auth/session';
 import { useBattlenetCharacters } from '../characters/useCharacters';
 import { pickerRows, type AccountCharacter, type CharactersAnswer } from '../characters/characters';
 import { classColor } from '../roster/roster';
@@ -159,6 +159,7 @@ function Form({ team, guildKey }: { team: RecruitingTeam; guildKey: string }) {
             nights={nights}
             token={battlenetToken}
             discord={user.hasDiscord}
+            discordAccount={user.discordAccount}
             userId={user.id}
             onConnectDiscord={() => void connect(DISCORD, 'connect-discord')}
           />
@@ -212,6 +213,7 @@ function Picked({
   nights,
   token,
   discord,
+  discordAccount,
   userId,
   onConnectDiscord
 }: {
@@ -221,6 +223,7 @@ function Picked({
   nights: string;
   token: string;
   discord: boolean;
+  discordAccount: string | null;
   userId: string;
   onConnectDiscord: () => void;
 }) {
@@ -419,12 +422,13 @@ function Picked({
             <span className="field-label">Discord</span>
             {discord ? (
               <p className="apply-discord">
-                <b>Linked.</b> When you send this, we add you to the team’s Discord and open your ticket with the
-                officers. That’s why Discord asks to “join servers for you”.
+                <b>{discordAccount ? `Linked as ${discordAccount}.` : 'Linked.'}</b> When you send this, we add you to
+                the team’s Discord and open your ticket with the officers. That’s why Discord asks to “join servers for
+                you”.
               </p>
             ) : (
               <div className="apply-discord">
-                <p>Link your Discord account first: the team’s officers talk to you there.</p>
+                <p>Link your Discord account first: the team’s officers talk to you there. {DISCORD_ACCOUNT_NOTE}</p>
                 <button type="button" className="button" onClick={onConnectDiscord}>
                   Connect Discord
                 </button>
