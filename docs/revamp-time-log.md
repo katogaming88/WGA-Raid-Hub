@@ -1503,7 +1503,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:50 AM-12:20 PM | Who needs an invite link at the switch, checked against the live data; the announcement, checklist and welcome post corrected; the post's launch banner | Phase 2: Before the new site goes live / Going live (#1105) | 15 m | ~12 m build, ~3 m Kat | 60,000 | Working time only. Time and tokens estimated |
 | 12:24-12:40 PM | #2374: ### makes a smaller heading in news posts, found by Kat writing the welcome post, and the draft's headings changed to match; tests, screenshots, stamp 3.417.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2374) | 15 m | ~13 m build, ~2 m Kat | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 12:25-12:30 PM | #2370: Kat's design review and merge of PR #2371, cleanup | Phase 2: Before the new site goes live / Going live (#2370) | 5 m | 5 m Kat | 2,000 | Review start and tokens estimated |
-| 12:40-12:45 PM | #2374: Kat's review and the merge of PR #2375, cleanup | Phase 2: Before the new site goes live / Going live (#2374) | 5 m | 5 m Kat | 5,000 | Time and tokens estimated |
+| 12:31-12:36 PM | #2374: Kat's review and the merge of PR #2375, cleanup | Phase 2: Before the new site goes live / Going live (#2374) | 5 m | 5 m Kat | 5,000 | Time and tokens estimated |
 
 ## Not counted (same sessions, not revamp)
 
