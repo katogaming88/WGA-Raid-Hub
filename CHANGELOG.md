@@ -41,6 +41,20 @@ answers to.
 - How to go back to the old site is written up in `docs/app-preview.md` (#1105).
 - Time log rows for #2367's review and merge, the archiving, and this change (#1105).
 
+## [3.417.2] - 2026-12-30
+
+### Project
+
+- New app: `###` makes a smaller heading in a news post and in a team's About text. All three heading marks used to come out the same size (#2374).
+- Time log row for this change (#2374).
+
+## [3.417.1] - 2026-12-30
+
+### Project
+
+- New app: linking Raid Hub Sync while signed out offers Discord first, then Battle.net, and says to choose Discord if you used the old Raid Hub. Battle.net alone gave someone who had only used Discord a new, empty account (#2370).
+- Time log row for this change (#2370).
+
 ## [3.417.0] - 2026-12-29
 
 ### Project

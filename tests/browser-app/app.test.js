@@ -2362,6 +2362,7 @@ const STATES = [
   { label: 'sync link, approve', ...SYNC_LINK },
   { label: 'sync link, approve, light', ...SYNC_LINK, colorScheme: 'light' },
   { label: 'sync link, approve, on a phone', ...SYNC_LINK, viewport: NARROW },
+  { label: 'sync link, signed out', path: SYNC_LINK.path, sentinel: 'main .sync-card .button' },
   { label: 'join, which Member is you', ...JOIN_MEMBER_STEP },
   { label: 'join, which Member is you, light', ...JOIN_MEMBER_STEP, colorScheme: 'light' },
   { label: 'join, which Member is you, on a phone', ...JOIN_MEMBER_STEP, viewport: NARROW },
