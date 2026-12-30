@@ -55,6 +55,15 @@ describe('/sync/link', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).not.toBeInTheDocument();
   });
 
+  // Battle.net alone made a new, empty account for an officer who only ever used Discord (#2370).
+  it('offers Discord too, and says who should choose it', async () => {
+    const { client } = renderApp(LINK);
+    const card = (await screen.findByRole('heading', { name: 'Link the Raid Hub Sync' })).closest('section')!;
+    expect(within(card).getByText(/If you used the old Raid Hub, choose Discord/)).toBeInTheDocument();
+    await userEvent.click(within(card).getByRole('button', { name: 'Sign in with Discord' }));
+    expect(client.authCalls[0]).toEqual(['signInWithOAuth', expect.objectContaining({ provider: 'discord' })]);
+  });
+
   it('says to start again when the request is incomplete', async () => {
     renderApp('/sync/link?device=KATO', signedIn());
     expect(await screen.findByText(/Start the link again from the Sync app/)).toBeInTheDocument();

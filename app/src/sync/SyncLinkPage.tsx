@@ -4,7 +4,7 @@
 // page: the key is made by the sync Edge Function and goes only to the app.
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { BATTLENET, useSession } from '../auth/session';
+import { BATTLENET, DISCORD, useSession } from '../auth/session';
 import { useSupabaseMutation } from '../data/query';
 import { handoff, readLinkRequest, returnAddress } from './link';
 import './sync.css';
@@ -46,9 +46,15 @@ export function SyncLinkPage() {
       <section className="sync-card">
         {heading}
         <p>Sign in to link the Sync app on {request.device} to your Raid Hub account.</p>
-        <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
-          Sign in with Battle.net
-        </button>
+        <p>If you used the old Raid Hub, choose Discord. That&rsquo;s the account with your teams on it.</p>
+        <p>
+          <button type="button" className="button button-primary" onClick={() => void signIn(BATTLENET)}>
+            Sign in with Battle.net
+          </button>{' '}
+          <button type="button" className="button" onClick={() => void signIn(DISCORD)}>
+            Sign in with Discord
+          </button>
+        </p>
       </section>
     );
   }
