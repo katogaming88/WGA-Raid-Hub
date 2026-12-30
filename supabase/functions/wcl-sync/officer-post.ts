@@ -245,12 +245,12 @@ export async function postAttendanceProblems(
     });
     return { status: res.status, body: await res.json().catch(() => null) };
   };
-  const team = check(await supabase.from('teams').select('slug, guilds(slug)').eq('id', teamId).maybeSingle()) as {
+  const team = check(await supabase.from('teams').select('slug, guilds(url_key)').eq('id', teamId).maybeSingle()) as {
     slug: string;
-    guilds: { slug: string } | null;
+    guilds: { url_key: string } | null;
   } | null;
   const site = io.env('SITE_URL')?.replace(/\/$/, '');
-  const link = site && team?.guilds ? `${site}/g/${team.guilds.slug}/t/${team.slug}/officer/attendance` : null;
+  const link = site && team?.guilds ? `${site}/g/${team.guilds.url_key}/t/${team.slug}/officer/attendance` : null;
 
   // The channel must be in the team's own server, as for the lineup post.
   let channelOk: boolean | null = null;

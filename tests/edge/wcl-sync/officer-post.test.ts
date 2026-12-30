@@ -95,7 +95,7 @@ const flag = (player_id: number, source: string, raid_date = NIGHT) => ({
 
 function tables(extra: Partial<Tables> = {}): Tables {
   return {
-    teams: [{ id: 1, slug: 'phoenix', guilds: { slug: 'wga' } }],
+    teams: [{ id: 1, slug: 'phoenix', guilds: { url_key: 'wga' } }],
     team_discord_config: [{ team_id: 1, guild_id: 'G1', officer_channel_id: 'C1' }],
     players: [
       { id: 1, team_id: 1, name_realm: 'Katorrí-Stormrage', nickname: null, archived_at: null },

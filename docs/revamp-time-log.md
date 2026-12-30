@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  164 h 23 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  164 h 43 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  36 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **375 h 38 m**  |             |
+| **All revamp work**                | **375 h 58 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 3 h 25 m | ~7 h 30 m |
+| Going live | Phase 2 | 3 h 45 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1474,6 +1474,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2:36-2:50 PM | #1917, #2328: CodeRabbit (nothing to fix) and the fresh-agent review of PR #2351, its three app points fixed | Phase 2: Before the new site goes live / Going live (#1917, #2328) | 15 m | 15 m build | 230,000 | Time estimated. Tokens include the reviewer's 197,110. Kat's review and merge not yet counted |
 | 2:50-3:10 PM | #1917, #2328: the reviewer's re-check, Kat's review and merge of PR #2351, cleanup, #2352 filed | Phase 2: Before the new site goes live / Going live (#1917, #2328) | 15 m | ~5 m build, ~10 m Kat | 40,000 | Time and tokens estimated |
 | 3:25-3:55 PM | #1105: every address the old site or the bot handed out opens the matching new page, tried on Cloudflare's own server, stamp 3.414.1, changelog, these rows; #2353 found and filed | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | 30 m build | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 4:40-4:49 PM | #1105: Kat's review and merge of PR #2354 (old links), cleanup | Phase 2: Before the new site goes live / Going live (#1105) | 5 m | 5 m Kat | 0 | Review start estimated |
+| 4:50-5:05 PM | #2353: the bot's attendance post read a guild column that doesn't exist and never went out; one-word fix, run against last night's production copy, a check over every Edge Function's reads, stamp 3.414.2, changelog, these rows | Phase 2: Before the new site goes live / Going live (#2353) | 15 m | 15 m build | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
