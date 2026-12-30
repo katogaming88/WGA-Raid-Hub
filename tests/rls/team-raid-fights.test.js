@@ -478,7 +478,7 @@ describe('team_raid_fights', () => {
       expect(await count(asUser(a.officer.uid, READ, [a.teamId]))).toBe(5);
       expect(await count(asUser(SITE_ADMIN, READ, [a.teamId]))).toBe(5);
       expect(await count(asUser(b.officer.uid, READ, [a.teamId]))).toBe(0);
-      expect(await count(asAnon(READ, [a.teamId]))).toBe(0);
+      await expect(asAnon(READ, [a.teamId])).rejects.toThrow(/permission denied/);
       // An officer with Attendance but not Reports reads them too, as on team_raid_reports.
       await asUser(a.leader.uid, 'select public.set_team_rank_permissions($1, $2::jsonb)', [
         a.teamId,

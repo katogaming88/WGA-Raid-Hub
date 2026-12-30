@@ -58,8 +58,8 @@ describe('the three columns are gone from players', () => {
     });
   });
 
-  it('m_plus_note is still there, and still public', async () => {
-    expect(await countAs('anon', null, 'players', 'm_plus_note is null')).toBeGreaterThan(0);
+  it('m_plus_note is still there, and the guild’s members still read it', async () => {
+    expect(await countAs('authenticated', RAIDER_T1, 'players', 'm_plus_note is null')).toBeGreaterThan(0);
   });
 });
 

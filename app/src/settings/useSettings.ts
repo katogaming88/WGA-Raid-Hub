@@ -412,8 +412,8 @@ export function useSeasonHistorySettings(teamId: number) {
   });
 }
 
-// _checkSeasonPerfFetchedStatus(): player_wcl_season_perf has a public-read
-// policy, so this is a plain count, no RPC needed.
+// _checkSeasonPerfFetchedStatus(): the team's loot officers read
+// player_wcl_season_perf, so this is a plain count, no RPC needed.
 export function useSeasonPerfFetchedCount(teamId: number, seasonCode: string | null) {
   return useSupabaseQuery<number>(
     ['season-perf-fetched-count', teamId, seasonCode],

@@ -398,7 +398,7 @@ describe('save_character_sim()', () => {
       ]);
     }));
 
-  it('cannot be written directly, and anyone can read it', () =>
+  it('cannot be written directly, and its raider and the team’s officers read it', () =>
     withTxn(async ({ q, asUser, asAnon }) => {
       const { team, playerId } = await raiderWithCharacter(q);
       await save(asUser, team.raider.uid, playerId);
@@ -408,11 +408,16 @@ describe('save_character_sim()', () => {
       await expect(asUser(team.officer.uid, "update public.character_sims set report_id = 'x'")).rejects.toMatchObject({
         code: RLS_DENIED
       });
-      const read = await asAnon(
-        'select count(*)::int as n from public.character_sim_results r join public.character_sims s on s.id = r.sim_id where s.player_id = $1',
-        [playerId]
-      );
-      expect(read.rows[0].n).toBe(2);
+      const READ =
+        'select count(*)::int as n from public.character_sim_results r join public.character_sims s on s.id = r.sim_id where s.player_id = $1';
+      const read = async (uid) => (await asUser(uid, READ, [playerId])).rows[0].n;
+      const { uid: teammate } = await seedMember(q, { teamId: team.teamId });
+      expect(await read(team.raider.uid)).toBe(2);
+      expect(await read(team.officer.uid)).toBe(2);
+      expect(await read(teammate)).toBe(0);
+      expect(await read((await seedTeam(q)).officer.uid)).toBe(0);
+      expect((await asUser(teammate, 'select id from public.character_sim_results')).rows).toEqual([]);
+      await expect(asAnon(READ, [playerId])).rejects.toMatchObject({ code: RLS_DENIED });
     }));
 });
 
@@ -424,8 +429,11 @@ describe('delete_character_sim()', () => {
       await save(asUser, team.raider.uid, playerId);
       await save(asUser, team.raider.uid, playerId, { difficulty: 'heroic' });
       const { uid: teammate } = await seedMember(q, { teamId: team.teamId });
-      await expect(remove(asUser, other.officer.uid, playerId)).rejects.toThrow(/not authorized/i);
-      await expect(remove(asUser, teammate, playerId)).rejects.toThrow(/not authorized/i);
+      // They can't read the sim to find it (#1699), so they call with its id.
+      const simId = (await q('select min(id) as id from public.character_sims where player_id = $1', [playerId]))
+        .rows[0].id;
+      for (const uid of [other.officer.uid, teammate])
+        await expect(asUser(uid, 'select public.delete_character_sim($1)', [simId])).rejects.toThrow(/not authorized/i);
       await expect(asAnon('select public.delete_character_sim(1)')).rejects.toMatchObject({
         code: RLS_DENIED
       });

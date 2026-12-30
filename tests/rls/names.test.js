@@ -25,12 +25,14 @@ const insertName = (q, teamId, label, memberId = null) =>
 const claimName = (asUser, uid, teamId, nameId) => asUser(uid, 'select public.claim_name($1, $2)', [teamId, nameId]);
 
 describe('names table RLS', () => {
-  it('anon reads names (public)', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('a member of the guild reads names; signed out does not', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const team = await seedTeam(q);
-      await insertName(q, team.teamId, 'Anon Read Test');
-      const res = await asAnon('select label from public.names where team_id = $1', [team.teamId]);
-      expect(res.rows.map((r) => r.label)).toEqual(['Anon Read Test']);
+      await insertName(q, team.teamId, 'Member Read Test');
+      const read = 'select label from public.names where team_id = $1';
+      const res = await asUser(team.raider.uid, read, [team.teamId]);
+      expect(res.rows.map((r) => r.label)).toEqual(['Member Read Test']);
+      await expect(asAnon(read, [team.teamId])).rejects.toThrow(/permission denied/);
     });
   });
 

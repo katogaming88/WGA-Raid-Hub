@@ -298,10 +298,9 @@ describe('Remove claim', () => {
       expect((await removeClaim(asUser, RAIDER_T1, t.nameId)).rowCount).toBe(0);
       expect((await removeClaim(asUser, t.raider.uid, t.nameId)).rowCount).toBe(0);
       expect((await removeClaim(asUser, OFFICER_T1, t.nameId)).rowCount).toBe(0);
-      const signedOut = await asAnon('update public.names set team_member_id = null where id = $1 returning id', [
-        t.nameId
-      ]);
-      expect(signedOut.rowCount).toBe(0);
+      await expect(
+        asAnon('update public.names set team_member_id = null where id = $1 returning id', [t.nameId])
+      ).rejects.toThrow(/permission denied/);
       expect((await nameRow(q, t.nameId)).team_member_id).toBe(t.raider.memberId);
       expect((await player(q, t.ash)).team_member_id).toBe(t.raider.memberId);
     });

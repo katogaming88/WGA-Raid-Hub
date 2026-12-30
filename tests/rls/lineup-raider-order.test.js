@@ -173,7 +173,7 @@ describe('set_lineup_raider_order()', () => {
       expect((await asUser(RAIDER_T1, read)).rows).toEqual([{ player_id: a }]);
       expect((await asUser(OFFICER_T1, read)).rows).toEqual([{ player_id: a }]);
       expect((await asUser(OFFICER_T2, read)).rows).toEqual([]);
-      expect((await asAnon(read)).rows).toEqual([]);
+      await expect(asAnon(read)).rejects.toThrow(/permission denied/);
       await expect(
         asUser(
           OFFICER_T1,

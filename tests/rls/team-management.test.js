@@ -90,15 +90,17 @@ describe('create_team()', () => {
 
 describe('update_team()', () => {
   it('renames a team and changes its address; the old address still resolves', async () => {
-    await withTxn(async ({ q, asUser, asAnon }) => {
+    await withTxn(async ({ q, asUser }) => {
       const { team_id, team_key } = (await create(asUser, GUILD_OFFICER)).rows[0];
       await asUser(GUILD_OFFICER, 'select public.update_team($1, $2, $3)', [team_id, 'Test Bench', 'Test-Bench']);
       const team = await q('select name, slug from public.teams where id = $1', [team_id]);
       expect(team.rows).toEqual([{ name: 'Test Bench', slug: 'test-bench' }]);
 
-      const old = await asAnon("select team_id, team_key, is_canonical from public.resolve_address('wga', $1)", [
-        team_key
-      ]);
+      const old = await asUser(
+        RAIDER_T1,
+        "select team_id, team_key, is_canonical from public.resolve_address('wga', $1)",
+        [team_key]
+      );
       expect(old.rows).toEqual([{ team_id, team_key: 'test-bench', is_canonical: false }]);
 
       const audit = await q("select detail from public.audit_log where action = 'Team Updated'");
@@ -291,12 +293,12 @@ describe('an unlisted team', () => {
   });
 
   it('is still read by its own members and opened by its address', async () => {
-    await withTxn(async ({ asUser, asAnon }) => {
+    await withTxn(async ({ asUser }) => {
       const { team_id, team_key } = (await create(asUser, GUILD_OFFICER)).rows[0];
       await asUser(GUILD_OFFICER, 'select public.set_team_unlisted($1, true)', [team_id]);
       const own = await asUser(GUILD_OFFICER, 'select name, unlisted from public.teams where id = $1', [team_id]);
       expect(own.rows).toEqual([{ name: 'Sandbox', unlisted: true }]);
-      const opened = await asAnon("select team_id from public.resolve_address('wga', $1)", [team_key]);
+      const opened = await asUser(RAIDER_T1, "select team_id from public.resolve_address('wga', $1)", [team_key]);
       expect(opened.rows).toEqual([{ team_id }]);
     });
   });

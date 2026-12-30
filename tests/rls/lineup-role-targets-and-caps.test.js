@@ -132,12 +132,12 @@ describe('set_lineup_role_targets()', () => {
     });
   });
 
-  it('reads publicly, and a direct write touches no row', async () => {
+  it('reads for the guild’s members, and a direct write touches no row', async () => {
     await withTxn(async ({ q, asAnon, asUser }) => {
       await setTargets(asUser, OFFICER_T1, 3, 5);
-      const asAnonRow = (await asAnon('select tanks_wanted from public.team_lineup_settings where team_id = 1'))
-        .rows[0];
-      expect(asAnonRow.tanks_wanted).toBe(3);
+      const read = 'select tanks_wanted from public.team_lineup_settings where team_id = 1';
+      expect((await asUser(RAIDER_T1, read)).rows).toEqual([{ tanks_wanted: 3 }]);
+      await expect(asAnon(read)).rejects.toThrow(/permission denied/);
       // Same default-deny shape as raid_encounters above: no UPDATE policy
       // means the statement succeeds and changes nothing.
       const result = await asUser(
@@ -227,7 +227,7 @@ describe('set_boss_role_targets()', () => {
       expect((await asUser(RAIDER_T1, read)).rows).toEqual([{ tanks: 3 }]);
       expect((await asUser(OFFICER_T1, read)).rows).toEqual([{ tanks: 3 }]);
       expect((await asUser(OFFICER_T2, read)).rows).toEqual([]);
-      expect((await asAnon(read)).rows).toEqual([]);
+      await expect(asAnon(read)).rejects.toThrow(/permission denied/);
       await expect(
         asUser(OFFICER_T1, 'update public.team_boss_role_targets set tanks = 9 where team_id = 1')
       ).rejects.toThrow(/permission denied/);

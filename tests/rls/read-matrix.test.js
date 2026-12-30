@@ -13,21 +13,34 @@ import {
   GUILD_OFFICER
 } from './helpers.js';
 
-// Matrix: tables with a `using (true)` public SELECT policy.
+// Matrix: tables with a `using (true)` public SELECT policy: reference data,
+// the same for every guild (#1699). The list is exact, so a new table that
+// opens to everyone has to be added here on purpose.
 const PUBLIC_READ = [
-  'attendance',
   'classes_specs',
-  'guilds',
+  'forever_raids',
   'item_bosses',
+  'item_seasons',
   'items',
-  'player_wcl_season_perf',
-  'players',
-  'priority_order',
-  'rclc_loot',
-  'scoring',
+  'mplus_dungeons',
+  'raid_encounters',
+  'raid_zones',
+  'rank_permissions',
+  'season_crests',
+  'season_enchant_slots',
+  'season_enchants',
+  'season_gems',
+  'season_mplus_dungeons',
+  'season_raid_bosses',
+  'season_track_floors',
+  'season_track_steps',
+  'season_vault_raids',
+  'season_vault_rewards',
+  'season_vault_slots',
+  'seasons',
   'site_settings',
-  'team_settings',
-  'teams'
+  'tier_token_map',
+  'track_bonus_ids'
 ];
 
 // Matrix: tables whose SELECT is officer/admin/site-admin scoped. All seeded
@@ -57,22 +70,34 @@ const GUILD_OFFICER_GRANTS = "grant_type = 'guild_officer'";
 const BOE_MANAGER_GRANTS = "grant_type = 'boe_manager'";
 
 describe('public-read tables are visible to everyone', () => {
+  it('are exactly the reference tables', async () => {
+    // rls-pool-read-only: reads pg_policies, writes nothing.
+    const { rows } = await pool.query(`
+      select distinct tablename from pg_policies
+       where schemaname = 'public' and cmd in ('SELECT', 'ALL') and qual = 'true'
+         and roles && array['public', 'anon', 'authenticated']::name[]
+       order by tablename`);
+    expect(rows.map((r) => r.tablename)).toEqual(PUBLIC_READ);
+  });
   for (const table of PUBLIC_READ) {
-    it(`anon sees seeded rows in ${table}`, async () => {
-      expect(await countAs('anon', null, table)).toBeGreaterThan(0);
-    });
-    it(`raider sees seeded rows in ${table}`, async () => {
-      expect(await countAs('authenticated', RAIDER_T1, table)).toBeGreaterThan(0);
+    it(`anon and a raider read all of ${table}`, async () => {
+      const all = await countAs('service_role', null, table);
+      expect(await countAs('anon', null, table)).toBe(all);
+      expect(await countAs('authenticated', RAIDER_T1, table)).toBe(all);
     });
   }
 });
 
 describe('gated tables hide their rows from anon and raiders', () => {
-  for (const table of GATED) {
+  for (const table of GATED.filter((t) => t !== 'audit_log')) {
     it(`anon sees no rows in ${table}`, async () => {
       expect(await countAs('anon', null, table)).toBe(0);
     });
   }
+  // Its rule looks teams up, which a signed-out caller may not read (#1699).
+  it('anon is refused audit_log', async () => {
+    await expect(countAs('anon', null, 'audit_log')).rejects.toThrow(/permission denied/);
+  });
   // team_members has a self-read policy (a member reads their own row, #212);
   // the other gated tables stay fully hidden from raiders.
   for (const table of GATED.filter((t) => t !== 'team_members')) {

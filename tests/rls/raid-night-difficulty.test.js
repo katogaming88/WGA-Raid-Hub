@@ -158,12 +158,12 @@ describe('raid_night_info() difficulty', () => {
     });
   });
 
-  it('gives a signed-out caller and a raider the same answer as an officer', async () => {
+  it('gives a raider the same answer as an officer, and a signed-out caller none', async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
       await setDefault(q, 'mythic');
       await rule(q);
       const sql = `select difficulty from public.raid_night_info(1, '${TUESDAY}')`;
-      expect((await asAnon(sql)).rows[0].difficulty).toBe('mythic');
+      await expect(asAnon(sql)).rejects.toThrow(/permission denied/);
       expect((await asUser(RAIDER_T1, sql)).rows[0].difficulty).toBe('mythic');
       expect((await asUser(OFFICER_T1, sql)).rows[0].difficulty).toBe('mythic');
     });
@@ -229,10 +229,11 @@ describe('team_schedule_settings', () => {
     });
   });
 
-  it('is readable by a signed-out visitor, like the schedule', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('is read by the guild’s members, like the schedule', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       await setDefault(q, 'heroic');
-      expect((await asAnon(READ)).rows).toEqual([{ team_id: 1, default_difficulty: 'heroic' }]);
+      await expect(asAnon(READ)).rejects.toThrow(/permission denied/);
+      expect((await asUser(RAIDER_T1, READ)).rows).toEqual([{ team_id: 1, default_difficulty: 'heroic' }]);
     });
   });
 });

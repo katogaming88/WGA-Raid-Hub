@@ -10,6 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-29 -- A guild's tables are for its members (#1699)
+
+Shipped: 20261229212341_guild_tables_members_only.sql
+
+The old site read 50 tables signed out. The new app is for members (#1264), so when it goes live 26 of them close. The other 24 are reference data, the same for every guild, and stay open. The sorting is on [#1286](https://github.com/katogaming88/WGA-Raid-Hub/issues/1286#issuecomment-6475090889).
+
+- **20 tables go to the members of the guild.** A member is anyone with a rank above Member, a current place on one of its teams, or a job the guild gave them. The first alone would miss raiders, the second would shut out people who run the guild without raiding, and the BoE manager can be neither.
+- **Six go to the team's officers**, and a raider also reads their own rows of three of them: the priority order, the sims and the sims' results.
+- **An officer here is `view_loot` or `manage_loot`, not only the permission that writes the table.** The issue said the writing permission, but the team grid offers "View wishlists, priority order and loot history" by itself, and Assistants hold it by default. The writing permission alone would have emptied the Priority page for them. `view_loot` also carries the guild grid's "See every team".
+- **Site admins read everything; a Moderator or Support does not**, as in every other rule.
+- **The signed-out grant goes too**, so a read is refused instead of coming back empty.
+- **`incoming_roster` follows (#503)**: signed in, and in the guild. It runs as its owner, so its filter is the only thing between one guild's signups and another's.
+- **It merges after the new site is live**, since the old site stops working signed out when it runs. The way back is a migration that adds the open rules again; its SQL is in the pull request.
+
 ## 2026-12-29 -- A raider's places in the priority order come from a function (#1699)
 
 Shipped: 20261229211757_player_priority_places.sql

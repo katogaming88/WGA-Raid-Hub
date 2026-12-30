@@ -565,6 +565,8 @@
 | public.names_hand_back_characters | trigger |  | FUNCTION |
 | public.guild_public_name | record | p_guild_key text | FUNCTION |
 | public.player_priority_places | record | p_player_id integer, p_season text | FUNCTION |
+| public.my_guild_ids | _int4 |  | FUNCTION |
+| public.my_guild_team_ids | _int4 |  | FUNCTION |
 
 ## Enums
 

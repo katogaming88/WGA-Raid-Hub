@@ -102,18 +102,20 @@ describe('guild and key data', () => {
 });
 
 describe('who can read and change keys', () => {
-  it('anon reads guilds, retired keys and player codes, and can resolve an address', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('a member reads guilds, retired keys and player codes, and can resolve an address; signed out can do neither', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const member = (text, params) => asUser(RAIDER_T1, text, params);
       const team = await mintTeam(q, 'Fixture Phoenix', 'fixture-phoenix');
       await rename(q, team, 'fixture-team-phoenix');
-      expect((await asAnon('select url_key from public.guilds')).rows).toEqual([{ url_key: 'wga' }]);
-      expect((await asAnon('select url_key from public.retired_url_keys')).rows).toEqual([
+      expect((await member('select url_key from public.guilds')).rows).toEqual([{ url_key: 'wga' }]);
+      expect((await member('select url_key from public.retired_url_keys')).rows).toEqual([
         { url_key: 'fixture-phoenix' }
       ]);
-      expect((await asAnon('select url_code from public.players where id = 1')).rows[0].url_code).toMatch(
+      expect((await member('select url_code from public.players where id = 1')).rows[0].url_code).toMatch(
         /^[a-z0-9]{8}$/
       );
-      expect(await resolve(asAnon, 'wga', 'fixture-phoenix')).toHaveLength(1);
+      expect(await resolve(member, 'wga', 'fixture-phoenix')).toHaveLength(1);
+      await expect(resolve(asAnon, 'wga', 'fixture-phoenix')).rejects.toThrow(/permission denied/);
     });
   });
 
