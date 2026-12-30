@@ -246,6 +246,7 @@ export function useRestorePlayer(teamId: number) {
         ['roster', teamId],
         ['archived', teamId],
         ['team-alts', teamId],
+        ['unnamed-members', teamId],
         ['names', teamId]
       ]
     }

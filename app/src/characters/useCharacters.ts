@@ -72,6 +72,7 @@ export function useTeamAlts(teamId: number, enabled: boolean) {
   return useSupabaseQuery<{
     personByMember: Map<number, number>;
     currentMembers: Set<number>;
+    rankByMember: Map<number, string>;
     characters: SavedCharacter[];
   }>(
     ['team-alts', teamId],
@@ -81,19 +82,26 @@ export function useTeamAlts(teamId: number, enabled: boolean) {
       // team-read-guard: one row per current member of the team (80 on the largest)
       const members = await client
         .from('team_members')
-        .select('id, person_id')
+        .select('id, person_id, rank')
         .eq('team_id', teamId)
         .is('archived_at', null);
       if (members.error) return { data: null, error: members.error };
-      const rows = (members.data ?? []) as { id: number; person_id: number }[];
+      const rows = (members.data ?? []) as { id: number; person_id: number; rank: string }[];
       const personByMember = new Map(rows.map((m) => [m.id, m.person_id]));
       const currentMembers = new Set(rows.map((m) => m.id));
+      const rankByMember = new Map(rows.map((m) => [m.id, m.rank]));
       const people = [...new Set(rows.map((m) => m.person_id))];
-      if (!people.length) return { data: { personByMember, currentMembers, characters: [] }, error: null };
+      if (!people.length)
+        return { data: { personByMember, currentMembers, rankByMember, characters: [] }, error: null };
       const characters = await retailOf(client, people);
       if (characters.error) return { data: null, error: characters.error };
       return {
-        data: { personByMember, currentMembers, characters: (characters.data ?? []) as SavedCharacter[] },
+        data: {
+          personByMember,
+          currentMembers,
+          rankByMember,
+          characters: (characters.data ?? []) as SavedCharacter[]
+        },
         error: null
       };
     },
