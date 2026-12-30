@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  166 h 53 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  167 h 53 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  37 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **379 h 8 m**  |             |
+| **All revamp work**                | **380 h 8 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 5 h 55 m | ~7 h 30 m |
+| Going live | Phase 2 | 6 h 55 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1493,6 +1493,12 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:00-12:05 AM | #2367: Kat's review and merge of PR #2368, cleanup | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 5 m | 5 m Kat | 2,600 | |
 | 12:11-12:25 AM | #2367: the leftover members archived with Kat | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 15 m | ~5 m build, ~10 m Kat | 38,400 | |
 | 11:14-11:22 AM | #1105, the switch PR, held for January 1: the deploy puts the new app on wgaraidhub.com, every team shows, the github.io address forwards, the Discord post follows the new deploy, search engines may list the site; tests, docs, stamp 4.0.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~9 m build, ~1 m Kat | 110,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:29-11:40 AM | Sync goes to wgaraidhub.com at the switch, as 1.0.0 (sync PR #74, held for January 1), and its fresh-agent review | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~8 m build, ~2 m Kat | 135,000 | Tokens estimated, and include the reviewer's 110,647. The merge and release on January 1 not yet counted |
+| 11:38-11:48 AM | #2370: linking Sync while signed out offers Discord too, found by the review of sync PR #74; tests, screenshots, stamp 3.417.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2370) | 10 m | 10 m build | 50,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:50 AM-12:20 PM | Who needs an invite link at the switch, checked against the live data; the announcement, checklist and welcome post corrected; the post's launch banner | Phase 2: Before the new site goes live / Going live (#1105) | 15 m | ~12 m build, ~3 m Kat | 60,000 | Working time only. Time and tokens estimated |
+| 12:24-12:40 PM | #2374: ### makes a smaller heading in news posts, found by Kat writing the welcome post, and the draft's headings changed to match; tests, screenshots, stamp 3.417.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2374) | 15 m | ~13 m build, ~2 m Kat | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 12:25-12:30 PM | #2370: Kat's design review and merge of PR #2371, cleanup | Phase 2: Before the new site goes live / Going live (#2370) | 5 m | 5 m Kat | 2,000 | Review start and tokens estimated |
+| 12:40-12:45 PM | #2374: Kat's review and the merge of PR #2375, cleanup | Phase 2: Before the new site goes live / Going live (#2374) | 5 m | 5 m Kat | 5,000 | Time and tokens estimated |
 
 ## Not counted (same sessions, not revamp)
 
