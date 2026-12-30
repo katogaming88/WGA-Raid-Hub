@@ -12,7 +12,7 @@ answers to.
 
 ---
 
-## [3.415.0] - 2026-12-29
+## [3.416.0] - 2026-12-29
 
 ### Functions
 
@@ -22,6 +22,18 @@ answers to.
 
 - New app: connecting a Discord account that isn't in the guild's server shows a warning, in case it's the wrong account. It never stops you from carrying on (#2358).
 - Time log rows for #2357's review and merge and this change (#2358).
+
+## [3.415.0] - 2026-12-29
+
+### Backend
+
+- `player_priority_places()` returns where one character stands in each priority list of a season and how long the list is, never who else is in it, so a profile keeps its "#2 of 5" once the priority order closes to other raiders at go-live (#1699).
+
+### Project
+
+- New app: the profile's places in the priority order come from that function. Nothing on the page changes (#1699).
+- New app: Priority order health in the reports says when your rank can't see the team's priority order, instead of showing an empty check (#1699).
+- Time log rows for #2353's review and merge and this change (#1699).
 
 ## [3.414.3] - 2026-12-29
 

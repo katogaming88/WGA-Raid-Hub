@@ -10,6 +10,16 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-29 -- A raider's places in the priority order come from a function (#1699)
+
+Shipped: 20261229211757_player_priority_places.sql
+
+A profile says "#2 of 5" beside each BiS pick. The app worked that out from everyone's rows for the item, and at go-live `priority_order` closes to a raider's own rows and the team's officers, which would turn every place into "#1 of 1".
+
+- **`player_priority_places(player_id, season)` returns the character's place and the length of each list, and never who else is in it.** The place is counted, not read from `rank`, because removing a raider leaves gaps in the ranks.
+- **It answers the character's own raider, anyone with `view_loot` or `manage_loot` on the team, and site admins.** Anyone else gets no rows, as the table's own rules would give them after go-live.
+- **It ships before the rules change**, so the app is already using it when the table closes.
+
 ## 2026-12-29 -- The public apply pages get the guild's name from a function (#2328)
 
 Shipped: 20261229135317_guild_public_name.sql

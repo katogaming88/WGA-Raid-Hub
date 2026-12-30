@@ -479,6 +479,23 @@ export async function openApp(browser, port, state) {
       if (rest === 'rpc/team_sends_lineups_to_viserio' && !state.rpc?.team_sends_lineups_to_viserio) {
         return route.fulfill(json(false));
       }
+      // A character's places in the priority lists (#1699), counted from the
+      // state's priority_order as the function counts them.
+      if (rest === 'rpc/player_priority_places' && !state.rpc?.player_priority_places) {
+        const { p_player_id: player, p_season: season } = request.postDataJSON();
+        const rows = (tables.priority_order ?? []).filter((r) => r.season === season);
+        return route.fulfill(
+          json(
+            rows
+              .filter((r) => r.player_id === player)
+              .map((r) => {
+                const list = rows.filter((o) => o.item_id === r.item_id && o.track === r.track);
+                const place = list.filter((o) => o.rank <= r.rank).length;
+                return { item_id: r.item_id, track: r.track, place, total: list.length };
+              })
+          )
+        );
+      }
       // Other RPCs a state expects, like a form's submit.
       if (rest?.startsWith('rpc/') && state.rpc && rest.slice(4) in state.rpc) {
         return route.fulfill(json(state.rpc[rest.slice(4)]));

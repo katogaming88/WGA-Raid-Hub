@@ -393,8 +393,43 @@ describe('Profile page', () => {
     expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
   });
 
+  it('shows the place the database counts, without reading the order itself (#1699)', async () => {
+    const base = profileHandlers(person('raider', 11));
+    const { client } = renderApp('/g/wga/t/phoenix/me', {
+      ...profileHandlers(person('raider', 11), {
+        team_settings: (read) => ({ data: read.columns?.includes('lootResponses') ? [] : { lootSystem: 'priority' } }),
+        raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: SEASON.code }] }),
+        items: () => ({
+          data: [
+            {
+              id: 10,
+              name: 'Helm of the Abyss',
+              slot: 'Head',
+              wcl_zone_id: 99,
+              is_placeholder: false,
+              source: 'raid',
+              item_seasons: []
+            }
+          ]
+        }),
+        item_preferences: () => ({ data: [{ item_id: 10, status: 'bis', slot: null, season: SEASON.code }] }),
+        tier_token_map: () => ({ data: [] }),
+        self_received_requests: () => ({ data: [] }),
+        priority_order: () => ({ error: { message: 'permission denied for table priority_order' } })
+      }),
+      rpc: (name, args) =>
+        name === 'player_priority_places'
+          ? { data: [{ item_id: 10, track: 'Hero', place: 2, total: 5 }] }
+          : base.rpc!(name, args)
+    });
+    const table = await screen.findByRole('table', { name: 'Loot priority for each BiS pick' });
+    expect(within(table).getByRole('row', { name: /Head Helm of the Abyss.*#2 of 5/ })).toBeInTheDocument();
+    expect(client.rpcs).toContainEqual(['player_priority_places', { p_player_id: 11, p_season: SEASON.code }]);
+  });
+
   it('on a Wishlist team, lists BiS and Sidegrade marks without a place in line (#1564)', async () => {
     const asked: string[] = [];
+    const base = profileHandlers(person('raider', 11));
     const raidItem = (id: number, name: string, slot: string) => ({
       id,
       name,
@@ -405,21 +440,20 @@ describe('Profile page', () => {
       item_seasons: []
     });
     const pick = (item_id: number, status: string) => ({ item_id, status, slot: null, season: SEASON.code });
-    renderApp(
-      '/g/wga/t/phoenix/me',
-      profileHandlers(person('raider', 11), {
+    renderApp('/g/wga/t/phoenix/me', {
+      ...profileHandlers(person('raider', 11), {
         team_settings: (read) => ({ data: read.columns?.includes('lootResponses') ? [] : { lootSystem: 'wishlist' } }),
         raid_zones: () => ({ data: [{ wcl_zone_id: 99, season: SEASON.code }] }),
         items: () => ({ data: [raidItem(10, 'Helm of the Abyss', 'Head'), raidItem(12, 'Abyss Cloak', 'Back')] }),
         item_preferences: () => ({ data: [pick(12, 'ok'), pick(10, 'bis')] }),
         tier_token_map: () => ({ data: [] }),
-        self_received_requests: () => ({ data: [] }),
-        priority_order: () => {
-          asked.push('priority_order');
-          return { data: [] };
-        }
-      })
-    );
+        self_received_requests: () => ({ data: [] })
+      }),
+      rpc: (name, args) => {
+        if (name === 'player_priority_places') asked.push(name);
+        return base.rpc!(name, args);
+      }
+    });
     const table = await screen.findByRole('table', { name: 'BiS picks' });
     expect(
       within(table)
@@ -761,14 +795,12 @@ describe('lootPriority', () => {
   ];
   const pick = (item_id: number, slot: string, status = 'bis') => ({ item_id, status, slot, season: SEASON.code });
   const base = {
-    playerId: 11,
     catalog,
     zones,
     season,
-    ranks: [
-      { item_id: 1, track: 'Hero', rank: 1, player_id: 12 },
-      { item_id: 1, track: 'Hero', rank: 2, player_id: 11 },
-      { item_id: 1, track: 'Myth', rank: 1, player_id: 11 }
+    places: [
+      { item_id: 1, track: 'Hero', place: 2, total: 2 },
+      { item_id: 1, track: 'Myth', place: 1, total: 1 }
     ],
     tierTokens: [{ token_item_id: 1, resolved: { name: 'Grave-Knight Deathgrips' } }],
     loot: [{ track: 'Hero', awarded_at: '2026-08-20T18:00:00Z', items: { name: 'Caustic Sash' } }],

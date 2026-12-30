@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react';
+import { usePageCan } from '../auth/access';
 import { useSeasons } from '../calendar/useCalendar';
 import { DataState } from '../components/DataState';
 import { useTeam } from '../data/address';
@@ -259,14 +260,21 @@ function LootPace({ teamId, season, seasons }: { teamId: number; season: string;
 
 export function PriorityHealthPage() {
   const team = useTeam();
+  // The order itself opens to whoever may see loot (#1699). Without it the
+  // report would list every raider as missing.
+  const { can, loading } = usePageCan();
   return (
     <SeasonReport
       title="Priority order health"
       intro="Things in the season's priority order worth cleaning up or a second look."
     >
-      {(season, seasons) => (
-        <PriorityHealthReport teamId={team.id} season={season} seasonName={nameOf(seasons, season)} />
-      )}
+      {(season, seasons) =>
+        !loading && !can('viewLoot') ? (
+          <p className="text-muted">Your rank can’t see this team’s priority order.</p>
+        ) : (
+          <PriorityHealthReport teamId={team.id} season={season} seasonName={nameOf(seasons, season)} />
+        )
+      }
     </SeasonReport>
   );
 }

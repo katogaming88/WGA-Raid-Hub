@@ -24584,6 +24584,12 @@
       "return_type": "record",
       "arguments": "p_guild_key text",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.player_priority_places",
+      "return_type": "record",
+      "arguments": "p_player_id integer, p_season text",
+      "type": "FUNCTION"
     }
   ],
   "enums": [
