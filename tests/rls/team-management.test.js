@@ -198,6 +198,62 @@ describe('set_team_unlisted()', () => {
   });
 });
 
+describe('set_guild_team_order()', () => {
+  const order = async (q) =>
+    (await q(`select id from public.teams where guild_id = ${WGA} order by sort_order nulls last, id`)).rows.map(
+      (r) => r.id
+    );
+  const save = (asUser, uid, ids) => asUser(uid, `select public.set_guild_team_order(${WGA}, $1)`, [ids]);
+
+  it('saves the order, Join us follows it, a new team goes last, and one audit line is written', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const was = await order(q);
+      expect(was).toEqual([...was].sort((a, b) => a - b)); // by id until someone moves one
+      const next = [...was].reverse();
+      await save(asUser, GUILD_OFFICER, next);
+      await save(asUser, GUILD_OFFICER, next); // no change, no second line
+      expect(await order(q)).toEqual(next);
+
+      await q('update public.team_recruiting set listed_on_guild_page = true');
+      await q('update public.teams set unlisted = false, archived_at = null');
+      const page = (await asAnon("select public.team_recruiting_page('wga') as teams")).rows[0].teams;
+      expect(page.map((t) => t.team_id)).toEqual(next);
+
+      const audit = await q("select team_id, detail from public.audit_log where action = 'Team Order Changed'");
+      expect(audit.rows).toEqual([{ team_id: null, detail: { order: next, was } }]);
+
+      const { team_id } = (await create(asUser, GUILD_OFFICER)).rows[0];
+      expect(await order(q)).toEqual([...next, team_id]);
+    });
+  });
+
+  it("refuses a list missing a team, naming one twice, holding another guild's team, or empty", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const other = await otherGuildOfficer(q);
+      const theirs = (await asUser(other.uid, 'select team_id from public.create_team($1, $2)', [other.guild, 'Theirs']))
+        .rows[0].team_id;
+      const all = await order(q);
+      for (const ids of [all.slice(1), [...all, all[0]], [...all.slice(1), theirs], [...all, null], [], null]) {
+        await expect(save(asUser, GUILD_OFFICER, ids)).rejects.toThrow(/teams changed/);
+      }
+      expect(await order(q)).toEqual(all);
+    });
+  });
+
+  it("refuses another guild's officer, a team officer, a raider, Staff and anon", async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
+      const other = await otherGuildOfficer(q);
+      const next = (await order(q)).reverse();
+      for (const uid of [other.uid, OFFICER_T1, RAIDER_T1, SITE_ADMIN]) {
+        await expect(save(asUser, uid, next)).rejects.toThrow(/Not authorized/);
+      }
+      await expect(asAnon(`select public.set_guild_team_order(${WGA}, '{1}')`)).rejects.toMatchObject({
+        code: RLS_DENIED
+      });
+    });
+  });
+});
+
 describe('archive and unlist switches', () => {
   it('write nothing and log nothing when there is no change, and refuse a missing value', async () => {
     await withTxn(async ({ q, asUser }) => {

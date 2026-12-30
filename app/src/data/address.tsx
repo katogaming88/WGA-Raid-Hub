@@ -94,8 +94,8 @@ export type GuildTeamRow = {
   open_roster?: boolean;
 };
 
-// In team id order, the order the guild created them (Kat, 2026-09-13), not
-// alphabetical.
+// In the order the guild chose (#2372). A team with no place yet goes last, in
+// team id order, the order the guild created them.
 export function useGuildTeams(guildId: number | undefined) {
   return useSupabaseQuery<GuildTeamRow[]>(
     ['guild-teams', guildId],
@@ -104,6 +104,7 @@ export function useGuildTeams(guildId: number | undefined) {
         .from('teams')
         .select('id, name, slug, archived_at, unlisted, game, ruleset, open_roster')
         .eq('guild_id', guildId!)
+        .order('sort_order', { nullsFirst: false })
         .order('id'),
     { enabled: guildId !== undefined }
   );

@@ -350,12 +350,13 @@ Top-level tenant. One row per raid team.
 | `name` | text | Display name of the team           |
 | `slug` | text | URL-safe identifier used in routes |
 | `unlisted` | bool | Kept off the team lists of anyone not on the team and out of `also_on_teams()` and `earlier_characters()`; still opens by its address. Default false; Wrathless is unlisted (#1643) |
+| `sort_order` | int4 | The team's place in its guild's lists (#2372). Null goes last, by `id` |
 | `game` | text | `retail` or `forever` (WoW: Forever, #2001); only characters of the same game join. Default `retail` |
 | `ruleset` | text | Forever only: the server ruleset its characters must be on (Normal, PvP, ...). Null means any (#2001) |
 | `ingame_guild_name` | text | The in-game guild the team raids as when it is not the guild's own, such as We Go Forever (#2001) |
 | `open_roster` | bool | Anyone in the team's guild adds themselves with `team_open_roster_join()`, and the guild's Admins act as its officers (#2001). Default false |
 
-Guild officers of the team's guild add, rename, re-address, archive and unlist teams through `create_team()`, `update_team()`, `set_team_archived()` and `set_team_unlisted()` (#1643).
+Guild officers of the team's guild add, rename, re-address, archive and unlist teams through `create_team()`, `update_team()`, `set_team_archived()` and `set_team_unlisted()` (#1643), and order them with `set_guild_team_order()` (#2372).
 
 We Go Forever (`/t/forever`) is WGA's WoW: Forever team, made by a migration: Normal ruleset, open roster, attendance and loot off (#2001).
 

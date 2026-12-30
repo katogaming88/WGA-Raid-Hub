@@ -16,6 +16,7 @@
 | ruleset | text |  | true |  |  | WoW: Forever only: the server ruleset its characters must be on (Normal, PvP, ...), since players group only within one. Null means any (#2001). |
 | ingame_guild_name | text |  | true |  |  | The in-game guild the team raids as, when it is not the guild's own, such as We Go Forever (#2001). |
 | open_roster | boolean | false | false |  |  | Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001). |
+| sort_order | integer |  | true |  |  | The team's place in its guild's lists (#2372), saved by set_guild_team_order(). Null goes last, by id. |
 
 ## Constraints
 
@@ -124,6 +125,7 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
+  integer sort_order
 }
 "public.attendance" {
   integer id
