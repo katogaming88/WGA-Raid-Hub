@@ -85,12 +85,13 @@ describe('the Deploy workflow (#1050)', () => {
     expect(checkAt).toBeGreaterThan(pushAt);
   });
 
-  it('deploys only after the migrations applied', () => {
-    // The dependency this whole workflow exists for. Without it the two jobs
-    // race and the site can still win.
-    const needs = jobs.get('deploy').match(/needs:\s*(.+)/);
+  it('puts the site live only after the migrations and functions', () => {
+    // The dependency this whole workflow exists for. Without it the jobs race
+    // and the site can still win.
+    const needs = jobs.get('cloudflare').match(/needs:\s*(.+)/);
     expect(needs).not.toBeNull();
     expect(needs[1]).toContain('migrate');
+    expect(needs[1]).toContain('functions');
   });
 
   it('carries the permissions Pages deployment requires', () => {
@@ -99,15 +100,59 @@ describe('the Deploy workflow (#1050)', () => {
     expect(deployJob).toMatch(/id-token:\s*write/);
     expect(deployJob).toMatch(/environment:/);
   });
+});
 
-  it('skips deploying while Pages still builds from the branch', () => {
-    // The workflow lands before the publishing source is switched, which is a
-    // repository setting only the owner can change. Until then the branch build
-    // still serves the site and this job must not fight it.
-    const deployJob = jobs.get('deploy');
-    expect(deployJob).toMatch(/if:/);
-    expect(deployJob).toMatch(/build_type/);
-    expect(deployJob).toMatch(/workflow/);
+// The switch (#1105): wgaraidhub.com serves the new app, and the old github.io
+// address only forwards to it.
+describe('the switch to the new app (#1105)', () => {
+  const site = jobs.get('cloudflare');
+
+  it('uploads the app to wgaraidhub.com first, then to the preview', () => {
+    const live = site.search(/--project-name=wga-raid-hub \\\n/);
+    const preview = site.indexOf('--project-name=wga-raid-hub-app');
+    expect(site.indexOf('npm run build')).toBeGreaterThan(-1);
+    expect(live).toBeGreaterThan(site.indexOf('cat dist/build.json'));
+    expect(preview).toBeGreaterThan(live);
+    expect(site.match(/pages deploy \.\/app\/dist/g)).toHaveLength(2);
+  });
+
+  it('shows every team, on the site and the preview', () => {
+    expect(stripComments(deploy)).not.toMatch(/VITE_PREVIEW_TEAMS/);
+  });
+
+  it('skips the site and the forwarding page on a dry run', () => {
+    for (const name of ['cloudflare', 'deploy']) {
+      expect(jobs.get(name).split(/\n\s+steps:/)[0]).toMatch(/if:\s*\$\{\{\s*!inputs\.dry_run\s*\}\}/);
+    }
+  });
+
+  it('posts the site deploy to Discord and not the forwarding page', () => {
+    // discord-deploy.yml runs on the event GitHub sends for a job's environment.
+    expect(site).toMatch(/environment:\s*\n\s+name:\s*wgaraidhub\.com/);
+    expect(stripComments(read('discord-deploy.yml'))).toMatch(/environment != 'github-pages'/);
+  });
+
+  it('publishes only the forwarding page to GitHub Pages, after the site', () => {
+    const pages = jobs.get('deploy');
+    expect(pages.match(/needs:\s*(.+)/)[1]).toContain('cloudflare');
+    expect(pages).toMatch(/path:\s*forwarding\s*$/m);
+    expect(pages).toMatch(/cp forwarding\/index\.html forwarding\/404\.html/);
+  });
+
+  it.each([
+    ['/WGA-Raid-Hub/', '', '', '/'],
+    ['/WGA-Raid-Hub', '', '', '/'],
+    ['/WGA-Raid-Hub/index.html', '?team=hellfire', '#roster', '/index.html?team=hellfire#roster'],
+    ['/WGA-Raid-Hub/officer.html', '?tab=priority', '', '/officer.html?tab=priority'],
+    ['/WGA-Raid-Hub/calendar.html', '?date=2026-12-30', '', '/calendar.html?date=2026-12-30'],
+    ['/WGA-Raid-Hub//example.com', '', '', '//example.com']
+  ])('forwards %s%s%s to the same page on wgaraidhub.com', (pathname, search, hash, want) => {
+    const html = readFileSync(join(ROOT, 'forwarding', 'index.html'), 'utf8');
+    const script = html.match(/<script>([\s\S]*?)<\/script>/)[1];
+    let went;
+    new Function('location', script)({ pathname, search, hash, replace: (to) => (went = to) });
+    expect(went).toBe(`https://wgaraidhub.com${want}`);
+    expect(new URL(went).host).toBe('wgaraidhub.com');
   });
 });
 
@@ -155,37 +200,6 @@ describe('the functions half of Deploy (#1083)', () => {
     const needs = functionsJob.match(/needs:\s*(.+)/);
     expect(needs).not.toBeNull();
     expect(needs[1]).toContain('migrate');
-  });
-
-  it('deploys the site only after the functions did, and still after the migrations', () => {
-    const needs = jobs.get('deploy').match(/needs:\s*(.+)/)[1];
-    expect(needs).toContain('functions');
-    expect(needs).toContain('migrate');
-  });
-
-  it('uploads to Cloudflare Pages only after the migrations and functions, from the same build (#1099)', () => {
-    const cloudflare = jobs.get('cloudflare');
-    expect(cloudflare).toBeDefined();
-    const needs = cloudflare.match(/needs:\s*(.+)/)[1];
-    expect(needs).toContain('migrate');
-    expect(needs).toContain('functions');
-    expect(needs).toContain('build');
-    expect(cloudflare).toMatch(/name:\s*github-pages/);
-    expect(cloudflare).toMatch(/pages deploy \.\/_site/);
-    expect(cloudflare).toMatch(/CF_PROJECT:\s*wga-raid-hub\s*$/m);
-  });
-
-  it("prints the app build's build.json after building it (#1312)", () => {
-    const app = jobs.get('cloudflare-app');
-    expect(app.indexOf('cat dist/build.json')).toBeGreaterThan(app.indexOf('npm run build'));
-  });
-
-  it('skips the Cloudflare upload on a dry run and while its secrets are unset', () => {
-    const cloudflare = jobs.get('cloudflare');
-    expect(cloudflare.split(/\n\s+steps:/)[0]).toMatch(/if:\s*\$\{\{\s*!inputs\.dry_run\s*\}\}/);
-    expect(cloudflare).toMatch(/secrets\.CLOUDFLARE_API_TOKEN/);
-    expect(cloudflare).toMatch(/secrets\.CLOUDFLARE_ACCOUNT_ID/);
-    expect(cloudflare).toMatch(/configured=false/);
   });
 
   it('is never skipped at the job level, so the site job can need it', () => {

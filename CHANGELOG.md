@@ -12,6 +12,18 @@ answers to.
 
 ---
 
+## [3.418.0] - 2026-12-30
+
+### Project
+
+- wgaraidhub.com is the new app. Each merge builds it once and uploads it to wgaraidhub.com, then to the private preview (#1105).
+- Every team shows on the preview again, not only the Sandbox (#1105).
+- The old github.io address forwards every link to the same page on wgaraidhub.com (#1105).
+- The "Deployed" post in Discord follows the new site's deploy (#1105).
+- Search engines may list the new site. The app told them not to while it was being built (#1105).
+- How to go back to the old site is written up in `docs/app-preview.md` (#1105).
+- Time log rows for #2367's review and merge, the archiving, and this change (#1105).
+
 ## [3.417.0] - 2026-12-29
 
 ### Project

@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  166 h 43 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  37 h 34 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  166 h 53 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  37 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **378 h 38 m**  |             |
+| **All revamp work**                | **379 h 8 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 5 h 45 m | ~7 h 30 m |
+| Going live | Phase 2 | 5 h 55 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -50,7 +50,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
 | The look across the site | Phase 3 | 3 h 3 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
-| Cleanup after go-live | Phase 3 | 40 m | |
+| Cleanup after go-live | Phase 3 | 1 h 0 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1485,6 +1485,14 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:14-11:22 PM | #2358: CodeRabbit's two comments on PR #2364 (one real, fixed with a test), the database tests rerun, Kat's merge, cleanup | Phase 2: Before the new site goes live / Going live (#2358) | 10 m | ~7 m build, ~3 m Kat | 60,000 | Tokens estimated |
 | 11:23-11:43 PM | #2367 filed: Kat went through the members with no active character, who left and who stays, and archived the ones the Roster page shows | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 20 m | ~8 m build, ~12 m Kat | 90,000 | Tokens estimated |
 | 11:43 PM-12:03 AM | #2367: members with no character listed on the Roster page, Archive Member on the Archived tab for someone still on the team; tests, screenshots, stamp 3.417.0, changelog, these rows | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 20 m | 20 m build | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+
+### 2026-12-30
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 12:00-12:05 AM | #2367: Kat's review and merge of PR #2368, cleanup | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 5 m | 5 m Kat | 2,600 | |
+| 12:11-12:25 AM | #2367: the leftover members archived with Kat | Phase 3: After the new site goes live / Cleanup after go-live (#2367) | 15 m | ~5 m build, ~10 m Kat | 38,400 | |
+| 11:14-11:22 AM | #1105, the switch PR, held for January 1: the deploy puts the new app on wgaraidhub.com, every team shows, the github.io address forwards, the Discord post follows the new deploy, search engines may list the site; tests, docs, stamp 3.418.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~9 m build, ~1 m Kat | 110,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

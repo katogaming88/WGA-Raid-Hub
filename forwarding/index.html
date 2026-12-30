@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>WGA Raid Hub has moved</title>
+    <link rel="canonical" href="https://wgaraidhub.com/" />
+    <!-- Served at the old katogaming88.github.io/WGA-Raid-Hub address, for every
+         path (deploy.yml saves it as 404.html too). Keeps the page, ?team= and
+         #hash, and the new site turns them into the matching page (#1105,
+         app/src/layout/oldLinks.ts). -->
+    <script>
+      location.replace(
+        'https://wgaraidhub.com' +
+          (location.pathname.replace(/^\/WGA-Raid-Hub(?=\/|$)/i, '') || '/') +
+          location.search +
+          location.hash
+      );
+    </script>
+  </head>
+  <body>
+    <p>WGA Raid Hub has moved to <a href="https://wgaraidhub.com/">wgaraidhub.com</a>.</p>
+  </body>
+</html>
