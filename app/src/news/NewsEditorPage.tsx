@@ -296,8 +296,9 @@ function PostEditor({ posts, post }: { posts: NewsPost[]; post: NewsPost | null 
               onChange={(e) => setBody(e.target.value)}
             />
             <p className="field-hint">
-              ## starts a heading, ### a smaller one, - starts a list item, **two stars** make bold. The buttons type these for you. The
-              quoted text after a picture’s address is its caption. In a table, | goes between columns.
+              ## starts a heading, ### a smaller one, - starts a list item, **two stars** make bold. The buttons type
+              these for you. The quoted text after a picture’s address is its caption. In a table, | goes between
+              columns.
             </p>
           </div>
           <div className="news-editor-preview">
