@@ -1,11 +1,13 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { HelpLink } from '../help/HelpPanel';
 import { SettingsGroup, SettingsGroups } from '../settings/SettingRows';
 import '../settings/settings.css';
 import { usePageCan } from '../auth/access';
 import { DataState } from '../components/DataState';
 import { Dialog } from '../components/Dialog';
+import { Icon } from '../components/Icon';
 import { useStatus } from '../components/Status';
+import { TipArea } from '../components/Tooltip';
 import { useAddress, useGuild, useGuildTeams, type GuildTeamRow } from '../data/address';
 import { errorMessage } from '../lib/errors';
 import { BoeChannels } from './BoeChannels';
@@ -13,7 +15,13 @@ import { NewTeamDialog } from './NewTeamDialog';
 import { useChangeTeamOwner, useTeamMemberRanks } from '../settings/useRanks';
 import { OfficerRecordWarning } from '../roster/ArchivedRoster';
 import { useWelcomeBack } from '../roster/useRoster';
-import { useSetGuildBoeSales, useSetTeamArchived, useSetTeamUnlisted, useUpdateTeam } from './useGuildSettings';
+import {
+  useSetGuildBoeSales,
+  useSetTeamArchived,
+  useSetTeamOrder,
+  useSetTeamUnlisted,
+  useUpdateTeam
+} from './useGuildSettings';
 
 type Editing = { kind: 'rename' | 'address' | 'archive' | 'owner'; team: GuildTeamRow };
 
@@ -32,6 +40,41 @@ export function TeamsPanel() {
   const [editing, setEditing] = useState<Editing | null>(null);
   const [adding, setAdding] = useState(false);
 
+  const setOrder = useSetTeamOrder(guild.id);
+  const list = useRef<HTMLUListElement>(null);
+  const moved = useRef<{ id: number; dir: 'up' | 'down' } | null>(null);
+  // The moved row's button keeps the focus, so it can be pressed again. At
+  // either end that button is off, so the other one takes it.
+  useEffect(() => {
+    if (!moved.current) return;
+    const { id, dir } = moved.current;
+    moved.current = null;
+    const row = list.current?.querySelector(`[data-team="${id}"]`);
+    (
+      row?.querySelector<HTMLElement>(`[data-move="${dir}"]:not([disabled])`) ??
+      row?.querySelector<HTMLElement>('[data-move]:not([disabled])')
+    )?.focus();
+  }, [teams.data]);
+
+  const move = (rows: GuildTeamRow[], from: number, dir: 'up' | 'down') => {
+    if (setOrder.isPending) return;
+    const to = dir === 'up' ? from - 1 : from + 1;
+    const next = [...rows];
+    const [team] = next.splice(from, 1);
+    next.splice(to, 0, team!);
+    moved.current = { id: team!.id, dir };
+    setOrder.mutate(
+      { teamIds: next.map((t) => t.id) },
+      {
+        onSuccess: () => announce('success', `${team!.name} is now ${to + 1} of ${rows.length}.`),
+        onError: (error) => {
+          moved.current = null;
+          fail(`move ${team!.name}`)(error);
+        }
+      }
+    );
+  };
+
   const fail = (what: string) => (error: Error) => announce('error', `Could not ${what}: ${errorMessage(error)}`);
 
   return (
@@ -41,7 +84,7 @@ export function TeamsPanel() {
           <h1 id="page-title">Teams</h1>
           <p className="text-muted page-subtitle">
             Add, rename and archive your guild's teams. An unlisted team stays off the team switcher for anyone not on
-            it, but still opens by its address. <HelpLink />
+            it, but still opens by its address. The team switcher and Join us list teams in this order. <HelpLink />
           </p>
         </div>
         {can('createTeams') && (
@@ -53,11 +96,37 @@ export function TeamsPanel() {
       <DataState query={teams} label="the guild's teams">
         {(rows) => (
           <SettingsGroup title="All teams" note={rows.length}>
-            <ul className="guildsettings-list">
-              {rows.map((team) => {
+            <ul className="guildsettings-list" ref={list}>
+              {rows.map((team, i) => {
                 const archived = team.archived_at !== null;
                 return (
-                  <li key={team.id} className="guildsettings-row" data-archived={archived}>
+                  <li key={team.id} className="guildsettings-row" data-archived={archived} data-team={team.id}>
+                    {canRename && rows.length > 1 && (
+                      <TipArea className="guildsettings-move">
+                        <button
+                          type="button"
+                          className="icon-button priority-icon"
+                          data-move="up"
+                          data-tip="Move up"
+                          aria-label={`Move ${team.name} up`}
+                          disabled={i === 0}
+                          onClick={() => move(rows, i, 'up')}
+                        >
+                          <Icon name="chevronUp" />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-button priority-icon"
+                          data-move="down"
+                          data-tip="Move down"
+                          aria-label={`Move ${team.name} down`}
+                          disabled={i === rows.length - 1}
+                          onClick={() => move(rows, i, 'down')}
+                        >
+                          <Icon name="chevronDown" />
+                        </button>
+                      </TipArea>
+                    )}
                     <div className="guildsettings-team">
                       <span className="guildsettings-name">{team.name}</span>
                       {archived && <span className="text-muted"> (archived)</span>}

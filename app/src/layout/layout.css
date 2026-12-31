@@ -507,3 +507,32 @@ button.team-option {
   background: var(--raised);
   font-size: var(--text-sm);
 }
+
+/* The bordered icon buttons of the loot priority editor, and the arrows that
+   move a team in Guild settings (#2372). */
+.priority-icon {
+  width: 40px;
+  height: 36px;
+  padding: 0;
+  border: 1px solid var(--border);
+  background: var(--raised);
+  color: var(--text);
+}
+
+.priority-icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Hovered, a button fills in its own color: blue to move, amber to lock, red
+   to remove. */
+.priority-icon:hover:not(:disabled) {
+  border-color: currentcolor;
+  background: color-mix(in srgb, currentcolor 18%, var(--panel));
+  color: var(--brand);
+}
+
+.priority-icon:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}

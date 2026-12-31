@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  168 h 53 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  37 h 54 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  171 h 8 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  38 h 54 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **381 h 8 m**  |             |
+| **All revamp work**                | **384 h 23 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 7 h 55 m | ~7 h 30 m |
+| Going live | Phase 2 | 10 h 10 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -48,9 +48,9 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Bot: new commands | Phase 3 | 6 h 45 m | |
 | Reports and audit | Phase 3 | 30 m | ~14 h 20 m |
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
-| The look across the site | Phase 3 | 3 h 3 m | ~5 h |
+| The look across the site | Phase 3 | 3 h 28 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
-| Cleanup after go-live | Phase 3 | 1 h 0 m | |
+| Cleanup after go-live | Phase 3 | 1 h 35 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1499,11 +1499,22 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:14-11:22 AM | #1105, the switch PR, held for January 1: the deploy puts the new app on wgaraidhub.com, every team shows, the github.io address forwards, the Discord post follows the new deploy, search engines may list the site; tests, docs, stamp 4.0.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~9 m build, ~1 m Kat | 110,000 | Tokens estimated to the end of the build. Review and merge not yet counted |
 | 11:29-11:40 AM | Sync goes to wgaraidhub.com at the switch, as 1.0.0 (sync PR #74, held for January 1), and its fresh-agent review | Phase 2: Before the new site goes live / Going live (#1105) | 10 m | ~8 m build, ~2 m Kat | 135,000 | Tokens estimated, and include the reviewer's 110,647. The merge and release on January 1 not yet counted |
 | 11:30-11:40 AM | #1699: PR #2365 brought up to date on top of the switch PR, so the two merge in order on January 1; stamp 4.1.0, changelog, these rows | Phase 2: Before the new site goes live / Going live (#1699) | 10 m | 10 m build | 45,000 | Time and tokens estimated. Kat's OK and the January 1 merge not yet counted |
+| 11:35 AM-12:10 PM | #2372: a guild chooses the order its teams are listed in: Kat's pick, the saved order and its function, arrows on Guild settings > Teams, Join us following it; tests, the Help picture retaken, stamp 3.418.0, changelog, this row | Phase 3: After the new site goes live / Cleanup after go-live (#2372) | 35 m | ~30 m build, ~5 m Kat | 150,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 11:38-11:48 AM | #2370: linking Sync while signed out offers Discord too, found by the review of sync PR #74; tests, screenshots, stamp 3.417.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2370) | 10 m | 10 m build | 50,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 11:50 AM-12:20 PM | Who needs an invite link at the switch, checked against the live data; the announcement, checklist and welcome post corrected; the post's launch banner | Phase 2: Before the new site goes live / Going live (#1105) | 15 m | ~12 m build, ~3 m Kat | 60,000 | Working time only. Time and tokens estimated |
 | 12:24-12:40 PM | #2374: ### makes a smaller heading in news posts, found by Kat writing the welcome post, and the draft's headings changed to match; tests, screenshots, stamp 3.417.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2374) | 15 m | ~13 m build, ~2 m Kat | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 12:25-12:30 PM | #2370: Kat's design review and merge of PR #2371, cleanup | Phase 2: Before the new site goes live / Going live (#2370) | 5 m | 5 m Kat | 2,000 | Review start and tokens estimated |
 | 12:31-12:36 PM | #2374: Kat's review and the merge of PR #2375, cleanup | Phase 2: Before the new site goes live / Going live (#2374) | 5 m | 5 m Kat | 5,000 | Time and tokens estimated |
+
+### 2026-12-31
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:37-11:12 AM | #2202: the expansion's key art behind Guild home and Team home: three mockups, Kat's pick (option 2) and its second version, the build, contrast measured on both pages in both themes; tests, screenshots, stamp 3.419.0, changelog, this row | Phase 3: After the new site goes live / The look across the site (#2202) | 25 m | ~20 m build, ~5 m Kat | 150,000 | Time and tokens estimated to the end of the build; 10 minutes went to #2376. Review and merge not yet counted |
+| 10:41-10:51 AM | #2376: everyone starts in dark mode, regardless of what their computer is set to; the light mode browser checks now pick light mode themselves; tests, stamp 3.418.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2376) | 10 m | ~9 m build, ~1 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:30 AM-12:40 PM | #2381: Kat's walkthrough of every page before go-live, and the 13 small fixes from it (audit tabs, Default lineup, loot priority, loot history, attendance, Team home); tests, screenshots, stamp 3.419.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2381) | 70 m | ~30 m build, ~40 m Kat | 300,000 | Time and tokens estimated to the end of the build. The walkthrough's later finds are not built here. Review and merge not yet counted |
+| 12:40-1:20 PM | #2381: the last of the walkthrough, the screen reader fix, PR #2396 and its pictures, the drop count lined up, Kat's design review and the merge | Phase 2: Before the new site goes live / Going live (#2381) | 25 m | ~15 m build, ~10 m Kat | 100,000 | Working time only. Time and tokens estimated |
+| 1:20-1:50 PM | #1105: the three held PRs brought up to date for midnight | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | 30 m build | 150,000 | Time and tokens estimated. The merges at midnight not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

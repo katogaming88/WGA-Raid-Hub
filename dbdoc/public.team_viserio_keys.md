@@ -86,6 +86,7 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
+  integer sort_order
 }
 "public.viserio_member_links" {
   integer team_id FK

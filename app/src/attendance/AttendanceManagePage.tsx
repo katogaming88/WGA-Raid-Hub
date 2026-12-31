@@ -284,12 +284,19 @@ function LookList({
           })}
         </ul>
       )}
-      {[...strangers].map(([date, names]) => (
-        <p className="text-muted" key={date}>
-          In the {nightLabel(date)} log but not on the roster: {names.map(capitalized).join(', ')}. These never hold up
-          scores.
-        </p>
-      ))}
+      {strangers.size > 0 && (
+        <div className="attend-strangers text-muted">
+          <p>In the log but not on the roster. These never hold up scores.</p>
+          {[...strangers].map(([date, names]) => (
+            <details key={date}>
+              <summary>
+                {nightLabel(date)}: {names.length} {names.length === 1 ? 'person' : 'people'}
+              </summary>
+              <p>{names.map(capitalized).join(', ')}</p>
+            </details>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

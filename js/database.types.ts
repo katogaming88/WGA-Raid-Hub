@@ -6223,6 +6223,7 @@ export type Database = {
           open_roster: boolean
           ruleset: string | null
           slug: string
+          sort_order: number | null
           team_plan: boolean
           unlisted: boolean
           wcl_guild_id: number | null
@@ -6237,6 +6238,7 @@ export type Database = {
           open_roster?: boolean
           ruleset?: string | null
           slug?: string
+          sort_order?: number | null
           team_plan?: boolean
           unlisted?: boolean
           wcl_guild_id?: number | null
@@ -6251,6 +6253,7 @@ export type Database = {
           open_roster?: boolean
           ruleset?: string | null
           slug?: string
+          sort_order?: number | null
           team_plan?: boolean
           unlisted?: boolean
           wcl_guild_id?: number | null
@@ -8549,6 +8552,10 @@ export type Database = {
       set_guild_recruiter: {
         Args: { p_guild_id: number; p_on: boolean; p_person_id: number }
         Returns: string
+      }
+      set_guild_team_order: {
+        Args: { p_guild_id: number; p_team_ids: number[] }
+        Returns: undefined
       }
       set_lineup_raider_order: {
         Args: { p_player_ids: number[]; p_role: string; p_team_id: number }
