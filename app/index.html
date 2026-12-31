@@ -23,19 +23,13 @@
     <meta name="theme-color" content="#f2703f" />
     <script>
       // Set the theme before first paint so a light-mode visitor never sees a dark flash.
-      // Same rule as src/theme/theme.ts: a saved choice wins, otherwise the system setting.
+      // Same rule as src/theme/theme.ts: a saved choice wins, otherwise dark.
       (function () {
         var saved = null;
         try {
           saved = localStorage.getItem('wga-theme');
         } catch (e) {}
-        var theme =
-          saved === 'light' || saved === 'dark'
-            ? saved
-            : window.matchMedia('(prefers-color-scheme: light)').matches
-              ? 'light'
-              : 'dark';
-        document.documentElement.dataset.theme = theme;
+        document.documentElement.dataset.theme = saved === 'light' ? 'light' : 'dark';
       })();
     </script>
     <!-- Wowhead's hover tooltips for every item link (ItemLink). Its own colors
