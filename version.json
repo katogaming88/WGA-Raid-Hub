@@ -1,5 +1,5 @@
 {
-  "version": "4.1.0",
+  "version": "4.1.1",
   "pieces": {
     "frontend": "3.373.0",
     "db": "4.1.0",

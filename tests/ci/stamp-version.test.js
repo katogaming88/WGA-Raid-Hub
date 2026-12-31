@@ -269,7 +269,11 @@ describe('computePieces', () => {
   // bot/ was retired in #999. A manifest still carrying its old piece does not
   // carry it forward, and a change under bot/ does not bring it back.
   it('no longer keeps a bot piece', () => {
-    const stale = computePieces({ changed: ['app/src/roster/RosterPage.tsx'], previous: { bot: '3.70.0' }, version: '3.92.0' });
+    const stale = computePieces({
+      changed: ['app/src/roster/RosterPage.tsx'],
+      previous: { bot: '3.70.0' },
+      version: '3.92.0'
+    });
     expect('bot' in stale).toBe(false);
     const touched = computePieces({ changed: ['bot/src/index.ts'], version: '3.92.0' });
     expect('bot' in touched).toBe(false);
@@ -512,7 +516,12 @@ describe('stampAll writes the manifest and the piece stamps', () => {
   it('still writes nothing at all when one page would fail', () => {
     writeFileSync(join(dir, 'officer.html'), '<html><body>no assets</body></html>', 'utf8');
     expect(() =>
-      stampAll({ root: dir, version: '2.1.3', pages: ['index.html', 'officer.html'], changed: ['app/src/roster/RosterPage.tsx'] })
+      stampAll({
+        root: dir,
+        version: '2.1.3',
+        pages: ['index.html', 'officer.html'],
+        changed: ['app/src/roster/RosterPage.tsx']
+      })
     ).toThrow(/no local/i);
     expect(existsSync(join(dir, 'version.json'))).toBe(false);
     expect(read('js/common.js')).toContain("var VERSION = '1.0.0';");
