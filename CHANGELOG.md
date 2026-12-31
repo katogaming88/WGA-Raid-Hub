@@ -12,15 +12,15 @@ answers to.
 
 ---
 
-## [4.1.1] - 2027-01-01
+## [4.0.0] - 2027-01-01
 
-### Project
+### Frontend
 
-- Changes to the new site (`app/`) go under Frontend from here on, and move the Frontend version in `version.json`. They went under Project while the site was being built. The old site's files no longer count as Frontend (#1152).
-- Pull requests no longer get a reminder about `news.json`. Only the old site read that file; news posts are written on the site now (#1152).
-- Time log row for this change (#1152).
-
-## [4.1.0] - 2027-01-01
+- **The new WGA Raid Hub has a new design on every page.** This is a major version because of the next two lines: things that worked before now work differently (#1105).
+- **Every page has a new address.** Old links and bookmarks open the matching new page (#1105).
+- **Team pages need a sign-in.** Rosters, loot and attendance were open to anyone on the old site (#1105).
+- Search engines may list the new site. The app told them not to while it was being built (#1105).
+- A rank that can't see loot no longer gets an empty Sims tab on a raider's profile, or a Warcraft Logs count that always reads as none in Settings (#1699).
 
 ### Backend
 
@@ -30,24 +30,22 @@ answers to.
 
 ### Project
 
-- New app: a rank that can't see loot no longer gets an empty Sims tab on a raider's profile, or a Warcraft Logs count that always reads as none in Settings (#1699).
-- Tests hold the exact list of 24 tables that stay open, so a new one can't open by accident (#1699).
-- Time log rows for PR #2363's review and merge and this change (#1699).
-
-## [4.0.0] - 2027-01-01
-
-### Project
-
-- **The new WGA Raid Hub has a new design on every page.** This is a major version because of the next two lines: things that worked before now work differently (#1105).
-- **Every page has a new address.** Old links and bookmarks open the matching new page (#1105).
-- **Team pages need a sign-in.** Rosters, loot and attendance were open to anyone on the old site (#1105).
 - wgaraidhub.com is the new app. Each merge builds it once and uploads it to wgaraidhub.com, then to the private preview (#1105).
 - Every team shows on the preview again, not only the Sandbox (#1105).
 - The old github.io address forwards every link to the same page on wgaraidhub.com (#1105).
 - The "Deployed" post in Discord follows the new site's deploy (#1105).
-- Search engines may list the new site. The app told them not to while it was being built (#1105).
 - How to go back to the old site is written up in `docs/app-preview.md` (#1105).
-- Time log rows for #2367's review and merge, the archiving, #2381's review and merge, and this change (#1105).
+- Changes to the new site (`app/`) go under Frontend from here on, and move the Frontend version in `version.json`. They went under Project while the site was being built. The old site's files no longer count as Frontend (#1152).
+- Pull requests no longer get a reminder about `news.json`. Only the old site read that file; news posts are written on the site now (#1152).
+- Tests hold the exact list of 24 tables that stay open, so a new one can't open by accident (#1699).
+- Time log rows for the go-live work, and for the reviews and merges of #2363, #2367, #2381 and #2397 (#1105).
+
+## [3.419.2] - 2026-12-31
+
+### Project
+
+- New app, Audit > Summary: every column but Raider is centered, heading and rows alike (#2397).
+- Time log row for this change (#2397).
 
 ## [3.419.1] - 2026-12-31
 

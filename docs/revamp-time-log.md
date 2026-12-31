@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  171 h 8 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  171 h 48 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |  39 h 9 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **384 h 38 m**  |             |
+| **All revamp work**                | **385 h 18 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 10 h 10 m | ~7 h 30 m |
+| Going live | Phase 2 | 10 h 50 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1516,6 +1516,8 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 11:30 AM-12:40 PM | #2381: Kat's walkthrough of every page before go-live, and the 13 small fixes from it (audit tabs, Default lineup, loot priority, loot history, attendance, Team home); tests, screenshots, stamp 3.419.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2381) | 70 m | ~30 m build, ~40 m Kat | 300,000 | Time and tokens estimated to the end of the build. The walkthrough's later finds are not built here. Review and merge not yet counted |
 | 12:40-1:20 PM | #2381: the last of the walkthrough, the screen reader fix, PR #2396 and its pictures, the drop count lined up, Kat's design review and the merge | Phase 2: Before the new site goes live / Going live (#2381) | 25 m | ~15 m build, ~10 m Kat | 100,000 | Working time only. Time and tokens estimated |
 | 1:20-1:50 PM | #1105: the three held PRs brought up to date for midnight | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | 30 m build | 150,000 | Time and tokens estimated. The merges at midnight not yet counted |
+| 5:10-5:20 PM | #2397: Audit > Summary centered in every column but Raider, found by Kat; tests, screenshots, stamp 3.419.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2397) | 10 m | ~8 m build, ~2 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 5:20-6:00 PM | #1105: go-live becomes one PR (#2377) as 4.0.0, with the announcement updated; Kat's review and merge of PR #2398 | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | ~25 m build, ~5 m Kat | 150,000 | Time and tokens estimated. The merge at midnight not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

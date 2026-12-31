@@ -585,8 +585,11 @@ thead .col-tier {
   padding-inline: 6px;
 }
 /* Every column but the raider's name is centered, heading and all. */
-.audit-enchants :is(th, td):not(:first-child) {
+:is(.audit-enchants, .audit-centered) :is(th, td):not(:first-child) {
   text-align: center;
+}
+.audit-centered .audit-cell-vault {
+  align-items: center;
 }
 .audit-enchants .enchant-cell {
   max-width: 6.5rem;
