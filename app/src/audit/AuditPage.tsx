@@ -388,10 +388,10 @@ function RaiderRow({
             {v.slots === null ? (
               <span className="text-muted">–</span>
             ) : (
-              <span
-                className="audit-cell-vault"
-                aria-label={`${row.name}: ${v.filled} of 3 slots${v.best ? `, best ${v.best}` : ''}`}
-              >
+              <span className="audit-cell-vault">
+                <span className="visually-hidden">
+                  {row.name}: {v.filled} of 3 slots{v.best ? ', best' : ''}
+                </span>
                 <span className="audit-bars" aria-hidden="true">
                   {v.slots.map((s, i) => (
                     <span key={i} className={s.item_level != null ? `track-${s.track ?? 'none'}` : 'bar-empty'} />

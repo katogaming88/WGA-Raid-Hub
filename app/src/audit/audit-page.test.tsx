@@ -166,12 +166,12 @@ describe('Audit page', () => {
     expect(within(table).getByRole('row', { name: /Katorri/ })).not.toHaveTextContent('721');
   });
 
-  it('draws the vault as bars with a count, and unknown rows as a dash', async () => {
+  it('draws the vault as bars with the best item level, and unknown rows as a dash', async () => {
     renderApp(PATH, handlers());
     const table = await screen.findByRole('table');
     const kat = within(table).getByRole('row', { name: /Katorri/ });
-    expect(within(kat).getByLabelText('Raid: 3 of 3 slots, best 730')).toBeInTheDocument();
-    expect(within(kat).getByLabelText('Dungeons: 1 of 3 slots, best 723')).toBeInTheDocument();
+    expect(within(kat).getByText('Raid: 3 of 3 slots, best').parentElement).toHaveTextContent(/best ?730$/);
+    expect(within(kat).getByText('Dungeons: 1 of 3 slots, best').parentElement).toHaveTextContent(/best ?723$/);
   });
 
   it('the week switch changes the vault, M+ and raid columns to last week', async () => {
@@ -335,6 +335,6 @@ describe('Audit page', () => {
     expect(within(opened).getByText('Hood of the Choir')).toBeInTheDocument();
     expect(within(opened).getByText(/Sszorak · Mythic/)).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Last week' })[0]!);
-    expect(await screen.findByLabelText('Raid: 1 of 3 slots, best 333')).toBeInTheDocument();
+    expect((await screen.findByText('Raid: 1 of 3 slots, best')).parentElement).toHaveTextContent(/best ?333$/);
   });
 });
