@@ -556,7 +556,9 @@ const HOME_TABLES = {
       code: HOME_SEASON.code,
       display_name: HOME_SEASON.name,
       starts_at: HOME_SEASON.start || '2026-01-01',
-      ends_at: null
+      ends_at: null,
+      // Its key art sits behind the page (#2202).
+      expansion: 'Midnight'
     }
   ],
   // The season's raids (#1531).
