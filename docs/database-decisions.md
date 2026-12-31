@@ -23,7 +23,7 @@ The team switcher and Guild settings listed teams by id and Join us by name, and
 
 ## 2026-12-29 -- A guild's tables are for its members (#1699)
 
-Shipped: 20261229212341_guild_tables_members_only.sql
+Shipped: 20261231132327_guild_tables_members_only.sql
 
 The old site read 50 tables signed out. The new app is for members (#1264), so when it goes live 26 of them close. The other 24 are reference data, the same for every guild, and stay open. The sorting is on [#1286](https://github.com/katogaming88/WGA-Raid-Hub/issues/1286#issuecomment-6475090889).
 

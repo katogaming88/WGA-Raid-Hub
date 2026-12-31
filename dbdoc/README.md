@@ -566,6 +566,8 @@
 | public.guild_public_name | record | p_guild_key text | FUNCTION |
 | public.player_priority_places | record | p_player_id integer, p_season text | FUNCTION |
 | public.set_guild_team_order | void | p_guild_id integer, p_team_ids integer[] | FUNCTION |
+| public.my_guild_ids | _int4 |  | FUNCTION |
+| public.my_guild_team_ids | _int4 |  | FUNCTION |
 
 ## Enums
 
