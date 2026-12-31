@@ -209,6 +209,8 @@ function Priority({
   // Unsaved orders, by item and track, kept while the officer looks around.
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [scoreDraft, setScoreDraft] = useState<ScoreDraft | null>(null);
+  // Where the officer was on Unmanaged, kept while they review and save an order.
+  const [unmanagedAt, setUnmanagedAt] = useState<UnmanagedAt>({ slot: 'Head', boss: '' });
   // On a phone the tabs scroll sideways; the open one is brought into view,
   // so a link to Scoring doesn't land with its tab off the edge.
   const [tabsNav, setTabsNav] = useState<HTMLElement | null>(null);
@@ -366,6 +368,8 @@ function Priority({
                       raids
                     )}
                     officer={officer}
+                    at={unmanagedAt}
+                    onAt={setUnmanagedAt}
                     built={(id, t) => !!drafts[draftKey(id, t)]}
                     // A built order opens as it is; anything else opens with a suggestion.
                     onSet={(id, t) =>
@@ -673,12 +677,16 @@ function UnmanagedList({
   unmanaged,
   bosses,
   officer,
+  at,
+  onAt,
   built,
   onSet
 }: {
   unmanaged: Unmanaged[];
   bosses: string[];
   officer: boolean;
+  at: UnmanagedAt;
+  onAt: (at: UnmanagedAt) => void;
   built: (itemId: number, track: Track) => boolean;
   onSet: (itemId: number, track: Track) => void;
 }) {
@@ -689,32 +697,45 @@ function UnmanagedList({
       </div>
     );
   }
-  return <UnmanagedSlots unmanaged={unmanaged} bosses={bosses} officer={officer} built={built} onSet={onSet} />;
+  return (
+    <UnmanagedSlots
+      unmanaged={unmanaged}
+      bosses={bosses}
+      officer={officer}
+      at={at}
+      onAt={onAt}
+      built={built}
+      onSet={onSet}
+    />
+  );
 }
 
 function UnmanagedSlots({
   unmanaged,
   bosses,
   officer,
+  at,
+  onAt,
   built,
   onSet
 }: {
   unmanaged: Unmanaged[];
   bosses: string[];
   officer: boolean;
+  at: UnmanagedAt;
+  onAt: (at: UnmanagedAt) => void;
   built: (itemId: number, track: Track) => boolean;
   onSet: (itemId: number, track: Track) => void;
 }) {
-  const [boss, setBoss] = useState('');
   const bossId = useId();
   const missing = new Map(unmanaged.map((u) => [u.item.itemId, u.missing]));
   // By slot, or by boss then slot, as on the item list (Kat, 2026-10-23).
   const groups = sections(
     unmanaged.map((u) => u.item),
-    { search: '', boss, hideEmpty: false }
+    { search: '', boss: at.boss, hideEmpty: false }
   );
-  const tabs = withAll(groups, boss);
-  const [tab, setChosen] = useSlotTab(tabs);
+  const tabs = withAll(groups, at.boss);
+  const tab = openSlot(tabs, at.slot);
   // Built and not saved: the same ring as the item list's slots.
   const unsaved = new Set(
     unmanaged.filter((u) => u.missing.some((t) => built(u.item.itemId, t))).map((u) => u.item.itemId)
@@ -722,7 +743,7 @@ function UnmanagedSlots({
   return (
     <div className="priority-split">
       <div className="priority-by-slot">
-        <PrioritySlotTabs groups={tabs} chosen={tab} unsaved={unsaved} onChoose={setChosen} />
+        <PrioritySlotTabs groups={tabs} chosen={tab} unsaved={unsaved} onChoose={(slot) => onAt({ ...at, slot })} />
         <div className="priority-slot-body">
           <p className="text-muted">
             {unmanaged.length} {unmanaged.length === 1 ? 'item has' : 'items have'} no order saved on one track or both.
@@ -731,7 +752,12 @@ function UnmanagedSlots({
             <label className="visually-hidden" htmlFor={bossId}>
               Boss
             </label>
-            <select id={bossId} className="select" value={boss} onChange={(e) => setBoss(e.target.value)}>
+            <select
+              id={bossId}
+              className="select"
+              value={at.boss}
+              onChange={(e) => onAt({ ...at, boss: e.target.value })}
+            >
               <option value="">All bosses</option>
               {bosses.map((b) => (
                 <option key={b} value={b}>
@@ -1224,9 +1250,11 @@ const slotGroups = <G extends SlotGroup>(groups: G[], tab: string | null) =>
 // Head opens first (Kat, 2026-10-23).
 function useSlotTab(groups: SlotGroup[], initial = 'Head') {
   const [chosen, setChosen] = useState(initial);
-  const tab = groups.find((g) => g.label === chosen)?.label ?? groups[0]?.label ?? null;
-  return [tab, setChosen, chosen] as const;
+  return [openSlot(groups, chosen), setChosen, chosen] as const;
 }
+const openSlot = (groups: SlotGroup[], chosen: string) =>
+  groups.find((g) => g.label === chosen)?.label ?? groups[0]?.label ?? null;
+type UnmanagedAt = { slot: string; boss: string };
 
 // The slots down the left of the item list, Unmanaged and Notes (#1769), or
 // in one scrolling row on a narrow screen. On the item list each carries the
@@ -1265,7 +1293,18 @@ function PrioritySlotTabs({
         (needsLook ? `, ${needsLook} ${needsLook === 1 ? 'needs' : 'need'} a look` : '')
     };
   });
-  return <SlotTabs tabs={tabs} chosen={chosen} onChoose={onChoose} />;
+  const strip = <SlotTabs tabs={tabs} chosen={chosen} onChoose={onChoose} />;
+  if (flagged === NONE) return strip;
+  // Says what the numbers are. It keeps its place when there are none, so
+  // saving the last one doesn't move the slots. Screen readers hear it per slot.
+  return (
+    <div className="priority-slots">
+      <span className="priority-slots-key" aria-hidden="true" data-empty={flagged.size === 0 || undefined}>
+        Needs a look
+      </span>
+      {strip}
+    </div>
+  );
 }
 
 // The Wishlist system's right side (#1564): who marked the item, with their

@@ -241,6 +241,11 @@ export async function openApp(browser, port, state) {
       for (const [key, value] of entries) window.sessionStorage.setItem(key, value);
     }, Object.entries(state.sessionStorage));
   }
+  // The app starts dark regardless of what the computer is set to (#2376), so a light
+  // state is someone who picked light mode.
+  if (state.colorScheme === 'light') {
+    await context.addInitScript(() => window.localStorage.setItem('wga-theme', 'light'));
+  }
   // The newest news post this browser has seen (#1102, #1230): its version, else its address.
   if (state.newsSeen) {
     await context.addInitScript((v) => window.localStorage.setItem('wga_news_last_seen', v), state.newsSeen);

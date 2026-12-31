@@ -556,7 +556,9 @@ const HOME_TABLES = {
       code: HOME_SEASON.code,
       display_name: HOME_SEASON.name,
       starts_at: HOME_SEASON.start || '2026-01-01',
-      ends_at: null
+      ends_at: null,
+      // Its key art sits behind the page (#2202).
+      expansion: 'Midnight'
     }
   ],
   // The season's raids (#1531).
@@ -3211,6 +3213,24 @@ describe('roster alt rows', () => {
   });
 });
 
+// Dark for everyone until they pick light, regardless of what the computer is set to (#2376).
+describe('first visit on a computer set to light', () => {
+  it('is dark, and stays light once light mode is picked', async () => {
+    const { context, page } = await openApp(browser, server.port, asMember(GUILD));
+    const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+    try {
+      await page.emulateMedia({ colorScheme: 'light' });
+      await page.reload();
+      expect(await theme()).toBe('dark');
+      await page.getByRole('button', { name: 'Light mode' }).click();
+      await page.reload();
+      expect(await theme()).toBe('light');
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe('narrow-screen drawer', () => {
   it('opens as a dialog-like panel with no violations and returns focus on Escape', async () => {
     const { context, page } = await openApp(
@@ -3623,7 +3643,8 @@ const HELP_SHOT_STATES = {
       null,
       null,
       'role=button[name="Rename Phoenix"]',
-      '.guildsettings-row:has-text("Sandbox") .guildsettings-team'
+      '.guildsettings-row:has-text("Sandbox") .guildsettings-switch',
+      'role=button[name="Move Hellfire Rollers up"]'
     ],
     frame: 'main .guildsettings-list'
   },
@@ -3695,7 +3716,7 @@ const HELP_MENU_SHOTS = {
 const HELP_POPUP_SHOTS = {
   'add-team': {
     state: { ...GUILD_SETTINGS, click: 'main >> role=button[name="New team"]', afterClick: '[role="dialog"]' },
-    markers: [null, '[role="dialog"] input', null, null],
+    markers: [null, '[role="dialog"] input', null, null, null],
     frame: '.dialog',
     viewport: { width: 1000, height: 900 }
   },

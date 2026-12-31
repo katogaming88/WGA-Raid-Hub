@@ -10,9 +10,20 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2026-12-30 -- A guild chooses the order its teams are listed in (#2372)
+
+Shipped: 20261230115213_guild_team_order.sql
+
+The team switcher and Guild settings listed teams by id and Join us by name, and nobody could change either (Kat, 2026-12-30).
+
+- **`teams.sort_order`, null until a guild moves a team.** Every list reads `sort_order` with nulls last, then `id`, so the switcher is unchanged on the day it ships and a new team goes last without `create_team()` knowing about it.
+- **`set_guild_team_order(guild_id, team_ids)` saves the whole list**, archived and unlisted teams included. A list that doesn't name every team once is refused, so a page opened before a team was added can't save over it.
+- **It asks for `rename_archive_teams`**, like the other changes on that page, instead of a new permission.
+- **No unique rule on the number.** Only this function writes it, and ties fall back to `id`.
+
 ## 2026-12-29 -- A guild's tables are for its members (#1699)
 
-Shipped: 20261229212341_guild_tables_members_only.sql
+Shipped: 20261231132327_guild_tables_members_only.sql
 
 The old site read 50 tables signed out. The new app is for members (#1264), so when it goes live 26 of them close. The other 24 are reference data, the same for every guild, and stay open. The sorting is on [#1286](https://github.com/katogaming88/WGA-Raid-Hub/issues/1286#issuecomment-6475090889).
 

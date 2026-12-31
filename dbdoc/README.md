@@ -20,7 +20,7 @@
 | [public.self_received_requests](public.self_received_requests.md) | 13 |  | BASE TABLE |
 | [public.team_members](public.team_members.md) | 10 |  | BASE TABLE |
 | [public.team_settings](public.team_settings.md) | 4 |  | BASE TABLE |
-| [public.teams](public.teams.md) | 12 |  | BASE TABLE |
+| [public.teams](public.teams.md) | 13 |  | BASE TABLE |
 | [public.pending_roster](public.pending_roster.md) | 15 |  | VIEW |
 | [public.rnlsi](public.rnlsi.md) | 6 |  | VIEW |
 | [public.bis_demand_vs_awards](public.bis_demand_vs_awards.md) | 7 |  | VIEW |
@@ -565,6 +565,7 @@
 | public.names_hand_back_characters | trigger |  | FUNCTION |
 | public.guild_public_name | record | p_guild_key text | FUNCTION |
 | public.player_priority_places | record | p_player_id integer, p_season text | FUNCTION |
+| public.set_guild_team_order | void | p_guild_id integer, p_team_ids integer[] | FUNCTION |
 | public.my_guild_ids | _int4 |  | FUNCTION |
 | public.my_guild_team_ids | _int4 |  | FUNCTION |
 
@@ -1046,6 +1047,7 @@ erDiagram
   text ruleset
   text ingame_guild_name
   boolean open_roster
+  integer sort_order
 }
 "public.pending_roster" {
   integer signup_id

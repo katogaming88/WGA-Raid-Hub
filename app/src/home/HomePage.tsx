@@ -1,6 +1,7 @@
 import { Fragment, useState } from 'react';
 import { Link } from 'react-router';
 import { ItemLink } from '../components/ItemLink';
+import { PageArt } from '../components/PageArt';
 import { DataState } from '../components/DataState';
 import { charactersOn, useAccess } from '../auth/access';
 import { useAddress, useTeam } from '../data/address';
@@ -46,6 +47,8 @@ export function HomePage() {
 
   return (
     <section className="page home-page" aria-labelledby="page-title">
+      {/* The art is retail's. */}
+      {team.game === 'retail' && <PageArt />}
       <div className="page-header">
         <h1 id="page-title">{team.name}</h1>
         {facts.length > 0 && (

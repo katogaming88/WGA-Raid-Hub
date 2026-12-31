@@ -165,15 +165,17 @@ export const GUIDES: Guide[] = [
     officers: true,
     quick: 'Guild officers choose New team at the bottom of the team picker and give it a name. You lead the new team.',
     place: { label: 'Guild settings', to: (b) => `${b.guild}/settings` },
-    picture: 'The Teams tab of Guild settings, with a team’s Rename button and an unlisted team marked.',
+    picture:
+      'The Teams tab of Guild settings, with a team’s Rename button, an unlisted team and the arrows that move a team marked.',
     popup: 'The New team pop-up, with the team name box marked.',
     menu: 'new-team',
-    marked: [1, 2, 3, 4],
+    marked: [1, 2, 3, 4, 5],
     steps: [
       'Open the team picker at the top of the sidebar and choose New team. Guild settings, under Guild in the sidebar, has the same button.',
       'Type the team’s name and choose Add team. You land on its home page as its team leader. Its address starts as a short code, like /t/q6v6gljx.',
       'To rename a team, archive it or bring it back, open Guild settings. Renaming leaves the address alone. Change address is there if you want a readable one, like /t/sandbox; the old address keeps working.',
-      'Tick Unlisted to keep a team, like a test team, off the team picker and the guild’s pages for anyone not on it. People on it still see it, and it still opens by its address.'
+      'Tick Unlisted to keep a team, like a test team, off the team picker and the guild’s pages for anyone not on it. People on it still see it, and it still opens by its address.',
+      'Use the up and down arrows beside a team to change the order. The team picker and Join us list teams in the same order, and a new team goes last.'
     ]
   },
   {

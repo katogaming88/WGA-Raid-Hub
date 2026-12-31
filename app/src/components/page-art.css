@@ -1,0 +1,48 @@
+/* The expansion's key art behind Guild home and Team home (#2202). It stays
+   put while the page scrolls, and fills the empty space under a short page. */
+
+/* Keeps the art behind this column only, and the fade off the sidebar. */
+.main-column:has(.page-art) {
+  isolation: isolate;
+  overflow-x: clip;
+}
+
+.page-art {
+  position: fixed;
+  inset: 0 0 0 var(--sidebar-width);
+  z-index: -1;
+  background: center / cover no-repeat;
+  opacity: 0.2;
+  pointer-events: none;
+}
+
+:root[data-theme='light'] .page-art {
+  opacity: 0.13;
+}
+
+@media (max-width: 900px) {
+  .page-art {
+    left: 0;
+  }
+}
+
+/* The page's own color behind each section, soft at the edges, so the art is
+   quiet where there is text to read. */
+.page-art ~ .home-grid > *,
+.page-art ~ .guild-grid .guild-main > *,
+.page-art ~ .guild-grid .guild-side > * {
+  --fade: color-mix(in srgb, var(--page) 80%, transparent);
+  background: var(--fade);
+  box-shadow: 0 0 28px 22px var(--fade);
+}
+
+/* Over the fade of the section below it. */
+.page-art ~ .page-header {
+  position: relative;
+  z-index: 1;
+}
+
+/* The dimmest text is too faint on the art, which shows in the top bar. */
+.main-column:has(.page-art) .breadcrumb {
+  color: var(--text-muted);
+}
