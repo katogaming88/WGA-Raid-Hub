@@ -3211,7 +3211,7 @@ describe('roster alt rows', () => {
   });
 });
 
-// Dark for everyone until they pick light, whatever the computer is set to (#2376).
+// Dark for everyone until they pick light, regardless of what the computer is set to (#2376).
 describe('first visit on a computer set to light', () => {
   it('is dark, and stays light once light mode is picked', async () => {
     const { context, page } = await openApp(browser, server.port, asMember(GUILD));

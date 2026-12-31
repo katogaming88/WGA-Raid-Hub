@@ -1498,7 +1498,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
-| 10:41-10:51 AM | #2376: everyone starts in dark mode, whatever their computer is set to; the light mode browser checks now pick light mode themselves; tests, stamp 3.418.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2376) | 10 m | ~9 m build, ~1 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 10:41-10:51 AM | #2376: everyone starts in dark mode, regardless of what their computer is set to; the light mode browser checks now pick light mode themselves; tests, stamp 3.418.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2376) | 10 m | ~9 m build, ~1 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

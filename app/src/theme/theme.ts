@@ -4,7 +4,7 @@ export type Theme = 'dark' | 'light';
 
 export const THEME_STORAGE_KEY = 'wga-theme';
 
-// A saved choice wins, otherwise dark, whatever the computer is set to (Kat,
+// A saved choice wins, otherwise dark, regardless of what the computer is set to (Kat,
 // 2026-12-31). index.html runs the same rule inline before first paint; this
 // reads what it set.
 export function initialTheme(): Theme {

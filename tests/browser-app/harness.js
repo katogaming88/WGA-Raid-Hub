@@ -241,7 +241,7 @@ export async function openApp(browser, port, state) {
       for (const [key, value] of entries) window.sessionStorage.setItem(key, value);
     }, Object.entries(state.sessionStorage));
   }
-  // The app starts dark whatever the computer is set to (#2376), so a light
+  // The app starts dark regardless of what the computer is set to (#2376), so a light
   // state is someone who picked light mode.
   if (state.colorScheme === 'light') {
     await context.addInitScript(() => window.localStorage.setItem('wga-theme', 'light'));
