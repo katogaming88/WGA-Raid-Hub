@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  167 h 18 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |   38 h 9 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |   38 h 34 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **379 h 48 m**  |             |
+| **All revamp work**                | **380 h 13 m**  |             |
 
 ### By area
 
@@ -48,7 +48,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Bot: new commands | Phase 3 | 6 h 45 m | |
 | Reports and audit | Phase 3 | 30 m | ~14 h 20 m |
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
-| The look across the site | Phase 3 | 3 h 3 m | ~5 h |
+| The look across the site | Phase 3 | 3 h 28 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
 | Cleanup after go-live | Phase 3 | 1 h 15 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
@@ -1498,6 +1498,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
+| 10:37-11:12 AM | #2202: the expansion's key art behind Guild home and Team home: three mockups, Kat's pick (option 2) and its second version, the build, contrast measured on both pages in both themes; tests, screenshots, stamp 3.419.0, changelog, this row | Phase 3: After the new site goes live / The look across the site (#2202) | 25 m | ~20 m build, ~5 m Kat | 150,000 | Time and tokens estimated to the end of the build; 10 minutes went to #2376. Review and merge not yet counted |
 | 10:41-10:51 AM | #2376: everyone starts in dark mode, regardless of what their computer is set to; the light mode browser checks now pick light mode themselves; tests, stamp 3.418.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2376) | 10 m | ~9 m build, ~1 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)

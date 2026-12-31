@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.419.0] - 2026-12-31
+
+### Project
+
+- New app: Guild home and Team home show the current expansion's key art, faint behind the page and quieter behind the text. An expansion with no picture yet, and a WoW: Forever team's home, stay plain (#2202).
+- Time log row for this change (#2202).
+
 ## [3.418.1] - 2026-12-31
 
 ### Project
