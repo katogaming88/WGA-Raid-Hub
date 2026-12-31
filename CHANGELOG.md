@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.419.2] - 2026-12-31
+
+### Project
+
+- New app, Audit > Summary: every column but Raider is centered, heading and rows alike (#2397).
+- Time log row for this change (#2397).
+
 ## [3.419.1] - 2026-12-31
 
 ### Project
