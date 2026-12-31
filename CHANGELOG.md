@@ -12,6 +12,13 @@ answers to.
 
 ---
 
+## [3.418.1] - 2026-12-31
+
+### Project
+
+- New app: everyone starts in dark mode, regardless of what their computer is set to. The sun and moon buttons still switch it, and the choice is remembered (#2376).
+- Time log row for this change (#2376).
+
 ## [3.418.0] - 2026-12-30
 
 ### Backend
