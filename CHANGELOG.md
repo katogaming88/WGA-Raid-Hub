@@ -3,7 +3,7 @@
 All notable changes to WGA Raid Hub will be documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-with each release split into `### Frontend`, `### Backend` (migrations and
+with each release split into `### Frontend` (the site), `### Backend` (migrations and
 import tooling), `### Functions` (Edge Functions) and `### Project`
 (everything else: docs, tests, CI, config) sections. One version covers the
 whole release, and a change to any of them moves it: the number names the
@@ -11,6 +11,14 @@ release, not the frontend. See CONTRIBUTING.md for the contracts each section
 answers to.
 
 ---
+
+## [4.1.1] - 2026-12-31
+
+### Project
+
+- Changes to the new site (`app/`) go under Frontend from here on, and move the Frontend version in `version.json`. They went under Project while the site was being built. The old site's files no longer count as Frontend (#1152).
+- Pull requests no longer get a reminder about `news.json`. Only the old site read that file; news posts are written on the site now (#1152).
+- Time log row for this change (#1152).
 
 ## [4.1.0] - 2026-12-30
 

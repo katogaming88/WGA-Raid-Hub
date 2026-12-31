@@ -247,7 +247,7 @@ describe('readVersion', () => {
 describe('computePieces', () => {
   it('marks only the classes the branch actually changed', () => {
     const pieces = computePieces({
-      changed: ['js/roster.js'],
+      changed: ['app/src/roster/RosterPage.tsx'],
       previous: { frontend: '3.90.0', db: '3.80.0' },
       version: '3.92.0'
     });
@@ -255,10 +255,21 @@ describe('computePieces', () => {
     expect(pieces.db).toBe('3.80.0');
   });
 
+  // The switch (#1105): an app-only release moves the frontend piece, and a
+  // leftover edit to the old site's files moves nothing (#1152).
+  it('marks frontend for app/, not for the old site', () => {
+    const previous = { frontend: '3.373.0', db: '4.1.0', functions: {} };
+    expect(computePieces({ changed: ['app/src/App.tsx'], previous, version: '4.2.0' })).toEqual({
+      ...previous,
+      frontend: '4.2.0'
+    });
+    expect(computePieces({ changed: ['js/common.js', 'index.html'], previous, version: '4.2.0' })).toEqual(previous);
+  });
+
   // bot/ was retired in #999. A manifest still carrying its old piece does not
   // carry it forward, and a change under bot/ does not bring it back.
   it('no longer keeps a bot piece', () => {
-    const stale = computePieces({ changed: ['js/roster.js'], previous: { bot: '3.70.0' }, version: '3.92.0' });
+    const stale = computePieces({ changed: ['app/src/roster/RosterPage.tsx'], previous: { bot: '3.70.0' }, version: '3.92.0' });
     expect('bot' in stale).toBe(false);
     const touched = computePieces({ changed: ['bot/src/index.ts'], version: '3.92.0' });
     expect('bot' in touched).toBe(false);
@@ -272,7 +283,7 @@ describe('computePieces', () => {
   });
 
   it('leaves a piece absent when it has never been stamped', () => {
-    const pieces = computePieces({ changed: ['js/roster.js'], version: '3.92.0' });
+    const pieces = computePieces({ changed: ['app/src/roster/RosterPage.tsx'], version: '3.92.0' });
     expect(pieces.frontend).toBe('3.92.0');
     expect('db' in pieces).toBe(false);
   });
@@ -330,7 +341,7 @@ describe('computePieces', () => {
 
   it('does not invent an entry for a function that never had one', () => {
     const pieces = computePieces({
-      changed: ['js/roster.js'],
+      changed: ['app/src/roster/RosterPage.tsx'],
       version: '3.92.0',
       functions: ['boe-webhook']
     });
@@ -440,7 +451,7 @@ describe('stampAll writes the manifest and the piece stamps', () => {
   }
 
   it('writes version.json as pure JSON, with no front matter', () => {
-    stamp(['js/roster.js']);
+    stamp(['app/src/roster/RosterPage.tsx']);
     const raw = read('version.json');
     expect(raw.startsWith('---')).toBe(false);
     const manifest = JSON.parse(raw);
@@ -449,7 +460,7 @@ describe('stampAll writes the manifest and the piece stamps', () => {
   });
 
   it('writes build.json with the front matter Jekyll needs', () => {
-    stamp(['js/roster.js']);
+    stamp(['app/src/roster/RosterPage.tsx']);
     expect(read('build.json').startsWith('---\n---\n')).toBe(true);
   });
 
@@ -459,20 +470,20 @@ describe('stampAll writes the manifest and the piece stamps', () => {
       JSON.stringify({ version: '1.0.0', pieces: { frontend: '1.0.0', db: '0.9.0' } }, null, 2) + '\n',
       'utf8'
     );
-    stamp(['js/roster.js']);
+    stamp(['app/src/roster/RosterPage.tsx']);
     const manifest = JSON.parse(read('version.json'));
     expect(manifest.pieces.frontend).toBe('2.1.3');
     expect(manifest.pieces.db).toBe('0.9.0');
   });
 
   it('stamps REQUIRED_SCHEMA from the newest migration in the tree', () => {
-    stamp(['js/roster.js']);
+    stamp(['app/src/roster/RosterPage.tsx']);
     expect(read('js/common.js')).toContain("var REQUIRED_SCHEMA = '20260905154234';");
   });
 
   it('rewrites a function version file only when that function changed', () => {
     writeFileSync(join(dir, 'supabase', 'functions', 'boe-webhook', 'version.ts'), "export const VERSION = '1.0.0';\n");
-    stamp(['js/roster.js']);
+    stamp(['app/src/roster/RosterPage.tsx']);
     expect(read('supabase/functions/boe-webhook/version.ts')).toContain("'1.0.0'");
     stamp(['supabase/functions/boe-webhook/index.ts'], '2.2.0');
     expect(read('supabase/functions/boe-webhook/version.ts')).toContain("'2.2.0'");
@@ -493,7 +504,7 @@ describe('stampAll writes the manifest and the piece stamps', () => {
   });
 
   it('reports what it wrote beyond the pages', () => {
-    const result = stamp(['js/roster.js']);
+    const result = stamp(['app/src/roster/RosterPage.tsx']);
     expect(result.pieces.frontend).toBe('2.1.3');
     expect(result.schema).toBe('20260905154234');
   });
@@ -501,7 +512,7 @@ describe('stampAll writes the manifest and the piece stamps', () => {
   it('still writes nothing at all when one page would fail', () => {
     writeFileSync(join(dir, 'officer.html'), '<html><body>no assets</body></html>', 'utf8');
     expect(() =>
-      stampAll({ root: dir, version: '2.1.3', pages: ['index.html', 'officer.html'], changed: ['js/roster.js'] })
+      stampAll({ root: dir, version: '2.1.3', pages: ['index.html', 'officer.html'], changed: ['app/src/roster/RosterPage.tsx'] })
     ).toThrow(/no local/i);
     expect(existsSync(join(dir, 'version.json'))).toBe(false);
     expect(read('js/common.js')).toContain("var VERSION = '1.0.0';");

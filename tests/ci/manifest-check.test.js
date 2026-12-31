@@ -116,14 +116,11 @@ describe('checkManifest', () => {
     expect(result.problems.join(' ')).toContain('db');
   });
 
-  // The whole reason the frontend case above is not simply "the pages changed":
-  // a real frontend release restamps the same tags AND edits the markup, and
-  // then the frontend piece has to move.
   it('passes when the frontend really changed and carries the new version', () => {
     const result = onBranch('frontend-release', () => {
-      write('js/roster.js', '// roster v2\n');
+      write('app/src/roster/RosterPage.tsx', '// roster v2\n');
       write('js/common.js', "var VERSION = '3.20.0';\n");
-      write('index.html', page('3.20.0').replace('<h1>Roster</h1>', '<h1>The Roster</h1>'));
+      write('index.html', page('3.20.0'));
       write('version.json', manifest('3.20.0', { frontend: '3.20.0', functions: {} }));
     });
     expect(result.problems).toEqual([]);

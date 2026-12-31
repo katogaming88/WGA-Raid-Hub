@@ -87,7 +87,7 @@ A new outside site the app fetches or frames has to be added to the policy in th
 The old site's files stay at the root of the repo for at least one raid week after the switch (#1105).
 
 1. **Right away:** Cloudflare dashboard -> Workers & Pages -> `wga-raid-hub` -> Deployments, find the last deployment from before the switch, and choose **Rollback to this deployment**. The old site is back at wgaraidhub.com in seconds. The next merge to `main` would put the new app back, so hold merges.
-2. **To keep it there:** merge a PR that undoes the switch PR. The next deploy publishes the old site again, on wgaraidhub.com and on the github.io address.
+2. **To keep it there:** merge a PR that undoes the switch PR, and #1152's with it, so the changelog counts the old site as the Frontend again. The next deploy publishes the old site again, on wgaraidhub.com and on the github.io address.
 
 The old site is partly wrong after the data conversions, and signed-out visitors see nothing on it once #1699 has merged (accepted, Kat 2026-12-05).
 

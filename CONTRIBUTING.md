@@ -53,10 +53,15 @@ release is named by that number, and a change to any piece moves it:
 
 | Piece | Paths | CHANGELOG section |
 |-------|-------|-------------------|
-| Frontend | `js/`, `css/`, the root HTML pages | `### Frontend` |
+| Frontend | `app/`, except its tests (`*.test.ts`, `*.test.tsx`) and `.env.example` | `### Frontend` |
 | Database | `supabase/migrations/`, `scripts/import/` | `### Backend` |
 | Edge Functions | `supabase/functions/`, except a dot-prefixed entry at its top level (`.env.example` is read by `supabase functions serve` and never deployed; a dot-directory there counts the same way) | `### Functions` |
 | Project | everything else | `### Project` |
+
+`app/` became the Frontend at the switch to the new site (#1105, #1152); until
+then its changes logged under `### Project`. The old site's `js/`, `css/` and root
+HTML pages are published nowhere, so a change there is Project until they are
+deleted.
 
 A PR touching more than one piece writes a section for each and takes one bump.
 A PR touching none of them still takes a bump and still writes a line, under
@@ -130,14 +135,10 @@ CI enforces this (#353, extended by #966 and #1019): a path in any shipped
 piece requires that piece's CHANGELOG section, a PR that ships none of them
 requires a `### Project` section, every PR requires the bump, a bump with no
 new version heading fails, and a new heading must be unique and above every
-heading already in the file. Nothing the stamp itself writes counts as a
-frontend change, so stamping
-never satisfies the checks it has to pass (#978): not the `VERSION` line, not
-`REQUIRED_SCHEMA`, and not the `?v=` tags and footer span it rewrites in all six
-pages. Without that, a release shipping only a migration would arrive looking
-like a frontend change and be asked for a `### Frontend` entry it has nothing to
-put in. A page is judged on what is left after the stamp is taken back out, so
-any real edit riding along with one still counts.
+heading already in the file. Nothing the stamp itself writes is a frontend path,
+so stamping never satisfies the checks it has to pass (#978): `VERSION`,
+`REQUIRED_SCHEMA`, the `?v=` tags and the footer span are all in the old site's
+files.
 
 A mechanical change to a shipped path (formatting, lint, comment-only edits)
 is still that piece's change and logs under that piece's section. Say in the

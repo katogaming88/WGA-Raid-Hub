@@ -2,9 +2,7 @@
 // Classifies a PR diff for the Changelog Check workflow (#353, extended by
 // #966): which shipped pieces changed, whether the VERSION in js/common.js
 // was bumped, which CHANGELOG.md sections gained entries, and whether the
-// version heading a PR adds is legal. Also reports whether news.json was
-// touched, reused by the needs-news-entry nudge in the same workflow (#525)
-// so it doesn't need its own diff classification.
+// version heading a PR adds is legal.
 //
 // Three shipped pieces, one version line. A change to any of them requires
 // that piece's CHANGELOG section AND the bump (#965): the number names the
@@ -19,9 +17,9 @@
 // reached main with no version and no line, and the release history read as
 // though those days had no releases.
 //
-// The js/common.js VERSION line itself does not count as a frontend change,
-// so complying with "bump VERSION" cannot itself mark a PR functional (the
-// circularity #353 describes).
+// The product version still lives in js/common.js, which is the old site's and
+// is no piece's path, so complying with "bump VERSION" cannot itself mark a PR
+// functional (the circularity #353 describes).
 //
 // No external dependencies, so the workflow can run it without npm ci.
 //
@@ -40,11 +38,11 @@ import { pathToFileURL } from 'node:url';
 // the project class below, which owes a version and an entry like everything
 // else and only differs in which heading it writes under.
 //
-// css/ counts as frontend -- missed in the original #353 rules, caught by
-// #361 tripping the reverse (bump without a frontend change) check on a
-// CSS-only fix. gs/ was dropped in #966: kat deleted that directory on
-// 2026-09-04 (#912, #913), so the rule only stood to misclassify anything
-// later recreated at the path.
+// The frontend is app/, the site at wgaraidhub.com since the switch (#1105,
+// #1152). The old site's js/, css/ and root pages are published nowhere, so
+// they fall to the project class until they are deleted. app/'s own tests and
+// its .env.example are not in the build either. Every other file there counts,
+// config and lockfile included: over-claiming a release beats missing one.
 //
 // A dot-prefixed entry directly under supabase/functions/ (.env.example, read
 // only by `supabase functions serve`; a dot-directory and everything in it)
@@ -55,7 +53,7 @@ import { pathToFileURL } from 'node:url';
 // input, and here over-claiming a release beats inheriting the selector's
 // blind spot (#1126).
 export const SHIPPED_CLASSES = [
-  { name: 'frontend', section: 'Frontend', pattern: /^js\/.+\.(js|html)$|^css\/.+\.css$|^[^/]+\.html$/ },
+  { name: 'frontend', section: 'Frontend', pattern: /^app\/(?!.*\.test\.tsx?$|\.env\.example$)/ },
   { name: 'db', section: 'Backend', pattern: /^(supabase\/migrations|scripts\/import)\// },
   { name: 'functions', section: 'Functions', pattern: /^supabase\/functions\/(?!\.)/ }
 ];
@@ -73,20 +71,10 @@ export const SHIPPED_CLASSES = [
 // already carry, to answer a question nothing asks.
 export const PROJECT_CLASS = { name: 'project', section: 'Project' };
 
-// The lines in js/common.js the stamper writes rather than a person: VERSION,
-// and REQUIRED_SCHEMA, which it fills from the newest migration in the tree.
-// Neither marks the frontend as changed. VERSION for the reason #353 gives
-// (complying with "bump VERSION" must not itself make a PR look functional),
-// and REQUIRED_SCHEMA because it moves as a consequence of a migration: a
-// database-only release would otherwise still demand a Frontend entry, which
-// is the same hole the ?v= asset tags opened.
-const STAMPED_COMMON_LINES = [/^[+-]var VERSION\b/, /^[+-]var REQUIRED_SCHEMA\b/];
 const VERSION_HEADING = /^## \[(\d+\.\d+\.\d+)\]/;
 
 // Which shipped class a path belongs to, or null for chore territory.
-// js/common.js is excluded here and decided by its diff content instead.
 export function classifyPath(path) {
-  if (path === 'js/common.js') return null;
   const hit = SHIPPED_CLASSES.find((c) => c.pattern.test(path));
   return hit ? hit.name : null;
 }
@@ -102,24 +90,15 @@ export function isBackendPath(path) {
   return classifyPath(path) === 'db';
 }
 
-// True when js/common.js changed beyond the lines the stamper writes.
-export function commonJsIsFunctional(diff) {
-  return diff
-    .split('\n')
-    .filter((line) => /^[+-]/.test(line) && !/^(\+\+\+|---)/.test(line))
-    .some((line) => !STAMPED_COMMON_LINES.some((pattern) => pattern.test(line)));
-}
-
 export function hasVersionBump(diff) {
   return diff.split('\n').some((line) => /^\+var VERSION\b/.test(line));
 }
 
 // The stamp (scripts/ci/stamp-version.js) rewrites the ?v= cache-bust token on
 // every local css/ and js/ asset in all six pages, plus the versionNum footer
-// span, on every release. So a release that ships nothing but a migration still
-// arrives with six changed root pages, and classifyPath calls each of them
-// frontend. #966 and #967 shipped that hole together and neither could show it,
-// because every PR since really did change the frontend.
+// span, on every release. stamp-version.js and manifest-check.js drop a page
+// whose whole diff is that stamp from the paths a release changed. No root page
+// is a shipped path any more (#1152), so this goes when the pages do (#1105).
 //
 // These two patterns are exactly what stampAll writes into a page and nothing
 // else. The asset one is anchored to the same local css/ and js/ paths
@@ -300,28 +279,12 @@ export function classify(baseRef, cwd = process.cwd()) {
   const files = git(['diff', '--name-only', range], cwd).split('\n').filter(Boolean);
 
   const commonDiff = files.includes('js/common.js') ? git(['diff', range, '--', 'js/common.js'], cwd) : '';
-  const commonIsFunctional = commonDiff !== '' && commonJsIsFunctional(commonDiff);
   const versionBump = commonDiff !== '' && hasVersionBump(commonDiff);
-
-  // Pages carrying nothing but the stamp are not a frontend change, the same
-  // way js/common.js's VERSION line is not: complying with "stamp the product"
-  // must not itself be the shipped change that justifies the stamp. Compared
-  // against the merge base rather than the base tip, so the two sides match
-  // the diff that produced `files`.
-  const mergeBase = mergeBaseOf(baseRef, cwd);
-  const stampOnly = new Set(
-    files
-      .filter(isRootPage)
-      .filter((f) =>
-        pageIsStampOnly(gitOrEmpty(['show', `${mergeBase}:${f}`], cwd), gitOrEmpty(['show', `HEAD:${f}`], cwd))
-      )
-  );
 
   const changed = {};
   for (const c of SHIPPED_CLASSES) {
-    changed[c.name] = files.some((f) => !stampOnly.has(f) && classifyPath(f) === c.name);
+    changed[c.name] = files.some((f) => classifyPath(f) === c.name);
   }
-  changed.frontend = changed.frontend || commonIsFunctional;
 
   let sections = Object.fromEntries([...SHIPPED_CLASSES, PROJECT_CLASS].map((c) => [outputKey(c.name), false]));
   let headingError = '';
@@ -362,8 +325,7 @@ export function classify(baseRef, cwd = process.cwd()) {
     // only shape left that nothing else would catch.
     new_heading: newHeading,
     missing_entry: missing.join(','),
-    heading_error: headingError,
-    news_touched: files.includes('news.json')
+    heading_error: headingError
   };
 }
 

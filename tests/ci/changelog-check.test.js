@@ -9,7 +9,6 @@ import {
   isBackendPath,
   classifyPath,
   SHIPPED_CLASSES,
-  commonJsIsFunctional,
   withoutStamp,
   pageIsStampOnly,
   hasVersionBump,
@@ -37,11 +36,26 @@ function makeDiff(dir, oldText, newText) {
 }
 
 describe('path classification', () => {
-  it('counts js/, css/, and root pages as frontend', () => {
-    expect(isFrontendPath('js/index.js')).toBe(true);
-    expect(isFrontendPath('css/styles.css')).toBe(true);
-    expect(isFrontendPath('index.html')).toBe(true);
-    expect(isFrontendPath('officer.html')).toBe(true);
+  // The switch to the new site (#1105) moved the frontend from js/ to app/.
+  it('counts app/ as frontend', () => {
+    expect(isFrontendPath('app/src/roster/RosterPage.tsx')).toBe(true);
+    expect(isFrontendPath('app/index.html')).toBe(true);
+    expect(isFrontendPath('app/public/_headers')).toBe(true);
+    expect(isFrontendPath('app/package-lock.json')).toBe(true);
+    expect(isFrontendPath('app/.env.production')).toBe(true);
+  });
+
+  it("leaves out app/'s tests and its env template, which are not in the build", () => {
+    expect(classifyPath('app/src/App.test.tsx')).toBe(null);
+    expect(classifyPath('app/build-identity.test.ts')).toBe(null);
+    expect(classifyPath('app/.env.example')).toBe(null);
+  });
+
+  it("no longer counts the old site's files, which are published nowhere", () => {
+    expect(classifyPath('js/index.js')).toBe(null);
+    expect(classifyPath('js/common.js')).toBe(null);
+    expect(classifyPath('css/styles.css')).toBe(null);
+    expect(classifyPath('officer.html')).toBe(null);
   });
 
   // gs/ was the Apps Script era. kat deleted the directory in #912/#913 on
@@ -52,11 +66,7 @@ describe('path classification', () => {
     expect(classifyPath('gs/include.html')).toBe(null);
   });
 
-  it('excludes js/common.js from the path rule (its diff decides instead)', () => {
-    expect(isFrontendPath('js/common.js')).toBe(false);
-  });
-
-  it('does not count docs, tests, or nested html outside js/', () => {
+  it('does not count docs, tests, or html outside app/', () => {
     expect(isFrontendPath('docs/RLS.md')).toBe(false);
     expect(isFrontendPath('tests/frontend/roster.test.js')).toBe(false);
     expect(isFrontendPath('dbdoc/players.html')).toBe(false);
@@ -105,18 +115,8 @@ describe('path classification', () => {
   });
 });
 
-describe('js/common.js diff classification', () => {
+describe('hasVersionBump', () => {
   const versionOnly = ["-var VERSION = '3.16.0';", "+var VERSION = '3.16.1';"].join('\n');
-  const versionPlusLogic = [versionOnly, '+function newHelper() {}'].join('\n');
-
-  it('a VERSION-only diff is not functional', () => {
-    expect(commonJsIsFunctional(versionOnly)).toBe(false);
-  });
-
-  it('a diff beyond the VERSION line is functional', () => {
-    expect(commonJsIsFunctional(versionPlusLogic)).toBe(true);
-    expect(commonJsIsFunctional('+// a comment counts too')).toBe(true);
-  });
 
   it('detects the bump either way', () => {
     expect(hasVersionBump(versionOnly)).toBe(true);
@@ -125,20 +125,9 @@ describe('js/common.js diff classification', () => {
 
   // REQUIRED_SCHEMA is the stamper's output too: it fills it from the newest
   // migration in the tree, so every release that adds one rewrites this line.
-  // Counting it as a frontend change puts a migrations-only release back where
-  // the ?v= tags had it, demanding a Frontend entry for a line no person wrote.
   const schemaOnly = ["-var REQUIRED_SCHEMA = '20260905154234';", "+var REQUIRED_SCHEMA = '20260907150000';"].join(
     '\n'
   );
-
-  it('a REQUIRED_SCHEMA-only diff is not functional', () => {
-    expect(commonJsIsFunctional(schemaOnly)).toBe(false);
-    expect(commonJsIsFunctional([versionOnly, schemaOnly].join('\n'))).toBe(false);
-  });
-
-  it('still reports a real edit that arrives alongside both stamped lines', () => {
-    expect(commonJsIsFunctional([versionOnly, schemaOnly, '+function newHelper() {}'].join('\n'))).toBe(true);
-  });
 
   it('does not mistake the bump for a schema stamp', () => {
     expect(hasVersionBump(schemaOnly)).toBe(false);
@@ -473,8 +462,7 @@ describe('classify against a git repo', () => {
     project_entry: 'false',
     new_heading: 'false',
     missing_entry: '',
-    heading_error: '',
-    news_touched: 'false'
+    heading_error: ''
   };
 
   it('a db-only PR with an entry and a bump passes every axis', () => {
@@ -582,9 +570,9 @@ describe('classify against a git repo', () => {
 
   it('a frontend PR done right passes every axis', () => {
     const result = onBranch('frontend-full', () => {
-      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\nfunction newHelper() {}\n");
-      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- New helper behavior' }));
-      write('news.json', '[]\n');
+      write('app/src/roster/RosterPage.tsx', '// roster v2\n');
+      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\n");
+      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- New roster behavior' }));
     });
     expect(result).toEqual({
       ...clean,
@@ -592,18 +580,28 @@ describe('classify against a git repo', () => {
       shipped: 'true',
       version_bump: 'true',
       frontend_entry: 'true',
-      new_heading: 'true',
-      news_touched: 'true'
+      new_heading: 'true'
     });
   });
 
-  it('a frontend PR with no news.json touch reports news_touched=false (#525)', () => {
-    const result = onBranch('frontend-no-news', () => {
-      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\nfunction anotherHelper() {}\n");
-      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Frontend: '- Another behavior' }));
+  it('an app PR logged under Project reports the Frontend entry missing (#1152)', () => {
+    const result = onBranch('app-under-project', () => {
+      write('app/src/roster/RosterPage.tsx', '// roster v3\n');
+      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\n");
+      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Project: '- New app: roster tweak' }));
     });
-    expect(result.frontend_entry).toBe('true');
-    expect(result.news_touched).toBe('false');
+    expect(result.frontend).toBe('true');
+    expect(result.missing_entry).toBe('frontend');
+  });
+
+  it("an edit to the old site's files ships nothing and owes a Project entry (#1152)", () => {
+    const result = onBranch('old-site-edit', () => {
+      write('js/roster.js', '// roster v2\n');
+      write('js/common.js', "var VERSION = '3.16.1';\nvar WEB_APP_URL = 'x';\nfunction newHelper() {}\n");
+      write('index.html', stampedPage('3.16.1').replace('<h1>Roster</h1>', '<h1>The Roster</h1>'));
+      write('CHANGELOG.md', bumpedChangelog('3.16.1', { Project: '- Old site: heading' }));
+    });
+    expect(result).toEqual({ ...clean, version_bump: 'true', project_entry: 'true', new_heading: 'true' });
   });
 
   it('refuses a heading that repeats one already on the base branch', () => {
@@ -644,8 +642,7 @@ describe('classify against a git repo', () => {
       project_entry: false,
       new_heading: true,
       missing_entry: '',
-      heading_error: '',
-      news_touched: false
+      heading_error: ''
     });
   });
 
@@ -667,25 +664,6 @@ describe('classify against a git repo', () => {
       backend: 'true',
       shipped: 'true',
       version_bump: 'true',
-      backend_entry: 'true',
-      new_heading: 'true'
-    });
-  });
-
-  it('a page edited beyond the stamp is still a frontend change', () => {
-    const result = onBranch('page-edited-with-stamp', () => {
-      write('supabase/migrations/20260907130000_add_index.sql', 'create index on players (id);\n');
-      write('js/common.js', "var VERSION = '3.16.2';\nvar WEB_APP_URL = 'x';\n");
-      write('index.html', stampedPage('3.16.2').replace('<h1>Roster</h1>', '<h1>The Roster</h1>'));
-      write('CHANGELOG.md', bumpedChangelog('3.16.2', { Frontend: '- Renamed the heading', Backend: '- A new index' }));
-    });
-    expect(result).toEqual({
-      ...clean,
-      frontend: 'true',
-      backend: 'true',
-      shipped: 'true',
-      version_bump: 'true',
-      frontend_entry: 'true',
       backend_entry: 'true',
       new_heading: 'true'
     });
@@ -736,7 +714,7 @@ describe('classify against a git repo', () => {
 
   it('a PR that ships something owes its shipped sections and no Project entry', () => {
     const result = onBranch('frontend-and-docs', () => {
-      write('js/roster.js', '// roster v5\n');
+      write('app/src/roster/RosterPage.tsx', '// roster v5\n');
       write('docs/RLS.md', '# policies v4\n');
       write('js/common.js', "var VERSION = '3.16.6';\nvar WEB_APP_URL = 'x';\n");
       write('CHANGELOG.md', bumpedChangelog('3.16.6', { Frontend: '- Roster tweak' }));
@@ -756,7 +734,6 @@ describe('classify against a git repo', () => {
       write('news.json', '[{"title":"BoE tracker"}]\n');
     });
     expect(result.shipped).toBe('false');
-    expect(result.news_touched).toBe('true');
     expect(result.missing_entry).toBe('project');
   });
 

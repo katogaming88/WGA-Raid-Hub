@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  168 h 53 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  37 h 54 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |   38 h 9 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **381 h 8 m**  |             |
+| **All revamp work**                | **381 h 23 m** |             |
 
 ### By area
 
@@ -50,7 +50,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
 | The look across the site | Phase 3 | 3 h 3 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
-| Cleanup after go-live | Phase 3 | 1 h 0 m | |
+| Cleanup after go-live | Phase 3 | 1 h 15 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1504,6 +1504,12 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 12:24-12:40 PM | #2374: ### makes a smaller heading in news posts, found by Kat writing the welcome post, and the draft's headings changed to match; tests, screenshots, stamp 3.417.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2374) | 15 m | ~13 m build, ~2 m Kat | 45,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 12:25-12:30 PM | #2370: Kat's design review and merge of PR #2371, cleanup | Phase 2: Before the new site goes live / Going live (#2370) | 5 m | 5 m Kat | 2,000 | Review start and tokens estimated |
 | 12:31-12:36 PM | #2374: Kat's review and the merge of PR #2375, cleanup | Phase 2: Before the new site goes live / Going live (#2374) | 5 m | 5 m Kat | 5,000 | Time and tokens estimated |
+
+### 2026-12-31
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 10:40-10:55 AM | #1152, held for January 1: changes to the new site count as Frontend in the changelog and `version.json`, and the `news.json` reminder is gone; tests, docs, stamp 4.1.1, changelog, this row | Phase 3: After the new site goes live / Cleanup after go-live (#1152) | 15 m | ~14 m build, ~1 m Kat | 150,000 | Time and tokens estimated to the end of the build. Review and the January 1 merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
