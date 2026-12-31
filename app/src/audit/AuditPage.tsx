@@ -233,7 +233,7 @@ function SummaryTable({
     <TipArea>
       {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex */}
       <div className="audit-table-wrap" tabIndex={0} role="region" aria-label="Audit summary">
-        <table className="audit-table">
+        <table className="audit-table audit-centered">
           <thead>
             <tr className="audit-sections">
               <td colSpan={5} />
