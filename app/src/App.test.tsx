@@ -71,6 +71,18 @@ describe('theme', () => {
     await screen.findByRole('heading', { level: 1 });
     expect(screen.getByRole('button', { name: 'Light mode' })).toHaveAttribute('aria-pressed', 'true');
   });
+
+  it('starts dark on a computer set to light (#2376)', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = (query) => ({ ...real(query), matches: query === '(prefers-color-scheme: light)' });
+    try {
+      renderAt('/g/wga/t/phoenix', asMember());
+      await screen.findByRole('heading', { level: 1 });
+      expect(document.documentElement.dataset.theme).toBe('dark');
+    } finally {
+      window.matchMedia = real;
+    }
+  });
 });
 
 describe('narrow-screen drawer', () => {
