@@ -1586,6 +1586,9 @@ describe('the boss groups page', () => {
     expect(
       g.getByText('Click a cell to put someone in a group or take them out. Click a name for every boss.')
     ).toBeInTheDocument();
+    // The key for unsaved cells shows only once there is one.
+    expect(screen.queryByText('Not saved yet')).not.toBeInTheDocument();
+    await user.click(g.getByRole('button', { name: "Ana, Nek'zali the Soulcoiler: in the group" }));
     expect(screen.getByText('Not saved yet')).toBeInTheDocument();
     await user.click(screen.getByRole('radio', { name: 'Solid bars' }));
     expect(screen.getByRole('table', { name: /boss groups/ })).toHaveAttribute('data-style', 'bars');

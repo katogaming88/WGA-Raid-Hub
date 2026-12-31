@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  167 h 18 m |  ~105 h 50 m |
+| Phase 2: Before the new site goes live |  168 h 28 m |  ~105 h 50 m |
 | Phase 3: After the new site goes live  |   38 h 34 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **380 h 13 m**  |             |
+| **All revamp work**                | **381 h 23 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 6 h 20 m | ~7 h 30 m |
+| Going live | Phase 2 | 7 h 30 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -1500,6 +1500,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 10:37-11:12 AM | #2202: the expansion's key art behind Guild home and Team home: three mockups, Kat's pick (option 2) and its second version, the build, contrast measured on both pages in both themes; tests, screenshots, stamp 3.419.0, changelog, this row | Phase 3: After the new site goes live / The look across the site (#2202) | 25 m | ~20 m build, ~5 m Kat | 150,000 | Time and tokens estimated to the end of the build; 10 minutes went to #2376. Review and merge not yet counted |
 | 10:41-10:51 AM | #2376: everyone starts in dark mode, regardless of what their computer is set to; the light mode browser checks now pick light mode themselves; tests, stamp 3.418.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2376) | 10 m | ~9 m build, ~1 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 11:30 AM-12:40 PM | #2381: Kat's walkthrough of every page before go-live, and the 13 small fixes from it (audit tabs, Default lineup, loot priority, loot history, attendance, Team home); tests, screenshots, stamp 3.419.1, changelog, this row | Phase 2: Before the new site goes live / Going live (#2381) | 70 m | ~30 m build, ~40 m Kat | 300,000 | Time and tokens estimated to the end of the build. The walkthrough's later finds are not built here. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

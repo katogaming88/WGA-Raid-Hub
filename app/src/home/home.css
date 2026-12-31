@@ -180,6 +180,7 @@
 .boss-line {
   display: grid;
   grid-template-columns: minmax(80px, auto) minmax(64px, 1fr);
+  column-gap: var(--space-2);
   white-space: nowrap;
 }
 

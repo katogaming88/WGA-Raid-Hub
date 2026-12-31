@@ -270,13 +270,42 @@ describe('Audit page', () => {
     expect(within(kat).getAllByText(/\+12/).length).toBeGreaterThan(0);
   });
 
+  it.each(['vault', 'raids', 'dungeons', 'crests'])('%s says which week it shows', async (tab) => {
+    renderApp(`${PATH}/${tab}`, handlers());
+    expect(await screen.findByText(new RegExp(`^Week of ${weekOf(new Date())}`))).toBeInTheDocument();
+  });
+
+  it('Gear marks an unenchanted off hand only when it is a weapon', async () => {
+    const base = handlers();
+    renderApp(`${PATH}/gear`, {
+      ...base,
+      from: (read) =>
+        read.table === 'player_equipped_gear'
+          ? {
+              data: [
+                gear(1, 'OFF_HAND', { enchantment_id: null, wow_item_id: 901 }),
+                gear(2, 'OFF_HAND', { enchantment_id: null, wow_item_id: 902 })
+              ]
+            }
+          : read.table === 'season_enchant_slots'
+            ? { data: [{ slot: 'OFF_HAND', counts_from: null }] }
+            : read.table === 'items'
+              ? { data: [{ id: 1, wow_item_id: 901 }] }
+              : base.from!(read)
+    });
+    const region = await screen.findByRole('region', { name: 'Equipped gear by slot' });
+    expect(within(region).getAllByText('No enchant')).toHaveLength(1);
+  });
+
   it('Crests shows each type against its cap, and Capped when full', async () => {
     renderApp(`${PATH}/crests`, handlers());
     const region = await screen.findByRole('region', { name: 'Crests earned' });
     expect(await within(region).findByText('cap 800')).toBeInTheDocument();
     const kat = within(region).getByRole('row', { name: /Katorri/ });
     expect(within(kat).getByText('640 / 800')).toBeInTheDocument();
-    expect(within(kat).getAllByText('no cap').length).toBeGreaterThan(0);
+    // A type with no cap says so in its heading, not in every row.
+    expect(within(region).getAllByText('no cap').length).toBeGreaterThan(0);
+    expect(within(kat).queryByText('no cap')).not.toBeInTheDocument();
   });
 
   it('shows what the addon sent beside each tab’s own columns, and says when there is none', async () => {

@@ -12,7 +12,8 @@
   max-width: 12rem;
 }
 
+/* Level with the Show box beside it. */
 .loot-history-count {
-  margin: 0 auto 0 0;
+  margin: 0 0 5px;
   font-size: var(--text-lg);
 }

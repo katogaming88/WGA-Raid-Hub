@@ -397,7 +397,7 @@ function RaiderRow({
                     <span key={i} className={s.item_level != null ? `track-${s.track ?? 'none'}` : 'bar-empty'} />
                   ))}
                 </span>
-                {v.filled}/3 {v.best && <span className="text-muted">{v.best}</span>}
+                {v.best && <span className="text-muted">{v.best}</span>}
               </span>
             )}
           </td>
