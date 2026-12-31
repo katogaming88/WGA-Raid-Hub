@@ -854,12 +854,15 @@ export function RaidGrid({
 
       <p className="blg-key text-muted">
         {kind === 'groups' ? (
-          <span>
-            <span className="blg-mark" data-kind="unsaved" aria-hidden="true">
-              •
-            </span>{' '}
-            Not saved yet
-          </span>
+          // Only with a mark to explain: alone it reads as a change to save.
+          view.groups.some((g) => g.rows.some((r) => r.cells.some((c) => c.differs))) && (
+            <span>
+              <span className="blg-mark" data-kind="unsaved" aria-hidden="true">
+                •
+              </span>{' '}
+              Not saved yet
+            </span>
+          )
         ) : (
           <>
             <span>

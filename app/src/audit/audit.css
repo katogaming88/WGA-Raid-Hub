@@ -584,6 +584,10 @@ thead .col-tier {
 .audit-enchants td {
   padding-inline: 6px;
 }
+/* Every column but the raider's name is centered, heading and all. */
+.audit-enchants :is(th, td):not(:first-child) {
+  text-align: center;
+}
 .audit-enchants .enchant-cell {
   max-width: 6.5rem;
   min-width: 4.5rem;
@@ -591,8 +595,10 @@ thead .col-tier {
 .enchant-name {
   display: flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   max-width: 5.5rem;
+  margin-inline: auto;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

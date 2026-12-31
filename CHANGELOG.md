@@ -12,7 +12,7 @@ answers to.
 
 ---
 
-## [4.0.0] - 2026-12-30
+## [4.0.0] - 2027-01-01
 
 ### Project
 
@@ -25,7 +25,42 @@ answers to.
 - The "Deployed" post in Discord follows the new site's deploy (#1105).
 - Search engines may list the new site. The app told them not to while it was being built (#1105).
 - How to go back to the old site is written up in `docs/app-preview.md` (#1105).
-- Time log rows for #2367's review and merge, the archiving, and this change (#1105).
+- Time log rows for #2367's review and merge, the archiving, #2381's review and merge, and this change (#1105).
+
+## [3.419.1] - 2026-12-31
+
+### Project
+
+- New app, Audit: a shield or held off-hand no longer gets the red E for a missing enchant; Upgrades has one Steps left heading; Enchants & gems is centered; Great Vault, Raids, Dungeons and Crests say which week they show; "no cap" and "2/3" no longer repeat what the page already says (#2381).
+- New app, Default lineup: someone who is out looks out on every row, and "Not saved yet" shows only when something is unsaved (#2381).
+- New app, Loot priority: the slots' orange numbers are labeled Needs a look, and Unmanaged keeps your slot and boss while you review and save an order (#2381).
+- New app: Loot history's Show box sits beside the drop count, Manage attendance folds away the people in a log who aren't on the roster, and Team home keeps a boss's best percent apart from its pulls (#2381).
+- Time log row for this change (#2381).
+
+## [3.419.0] - 2026-12-31
+
+### Project
+
+- New app: Guild home and Team home show the current expansion's key art, faint behind the page and quieter behind the text. An expansion with no picture yet, and a WoW: Forever team's home, stay plain (#2202).
+- Time log row for this change (#2202).
+
+## [3.418.1] - 2026-12-31
+
+### Project
+
+- New app: everyone starts in dark mode, regardless of what their computer is set to. The sun and moon buttons still switch it, and the choice is remembered (#2376).
+- Time log row for this change (#2376).
+
+## [3.418.0] - 2026-12-30
+
+### Backend
+
+- `teams` has a `sort_order`, and `set_guild_team_order()` saves the order a guild's teams are listed in, for anyone who may rename and archive teams. `team_recruiting_page()` lists teams in that order instead of by name (#2372).
+
+### Project
+
+- New app: Guild settings > Teams has up and down arrows to choose the order teams are listed in. The team switcher and Join us follow it; Join us was A to Z before (#2372).
+- Time log row for this change (#2372).
 
 ## [3.417.2] - 2026-12-30
 

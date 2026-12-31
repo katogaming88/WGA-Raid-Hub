@@ -42,6 +42,15 @@ export function useSetTeamUnlisted() {
   );
 }
 
+// Every team of the guild, archived ones included, in its new order (#2372).
+// Join us lists teams in it too.
+export function useSetTeamOrder(guildId: number) {
+  return useSupabaseMutation<void, { teamIds: number[] }>(
+    (client, v) => client.rpc('set_guild_team_order', { p_guild_id: guildId, p_team_ids: v.teamIds }),
+    { key: ['set-guild-team-order', guildId], refreshes: [teamsKey, ['recruiting-page']] }
+  );
+}
+
 // The guild's BoE sales page on or off (#2021): Edit BoE payout settings.
 // The guild read is refreshed, so the sidebar link follows.
 export function useSetGuildBoeSales(guildId: number) {

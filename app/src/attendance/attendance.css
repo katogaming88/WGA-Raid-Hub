@@ -88,6 +88,21 @@
   color: var(--text-muted);
 }
 
+/* Who else was in a night's log: one line a night, opened for the names. */
+.attend-strangers {
+  padding-block: var(--space-3);
+}
+
+.attend-strangers p {
+  margin: 0;
+}
+
+.attend-strangers summary {
+  width: fit-content;
+  padding: var(--space-1) 0;
+  cursor: pointer;
+}
+
 /* At phone width each item stacks: name and night, the reason, then the
    status at full width (editable on a phone, Kat 2026-11-16). */
 @media (max-width: 720px) {

@@ -242,6 +242,9 @@ const EXPANSION_ART: Record<string, string> = {
     'https://wow.zamimg.com/uploads/blog/images/50167-midnights-new-key-art-is-an-epic-battle-of-darkness-versus-light.jpg'
 };
 
+export const expansionArt = (expansion: string | null | undefined): string | undefined =>
+  EXPANSION_ART[expansion ?? ''];
+
 // The pictures a night can show, best first: Blizzard's own art for the raid of
 // the season it falls in (the address is the raid's name in lowercase with
 // dashes), then its expansion's. A missing picture fails to load, and the page
@@ -253,7 +256,7 @@ export function raidArtsOn(seasons: SeasonRow[], encounters: EncounterRow[], dat
     .map((e) => e.zone)
     .filter((z) => z.season === code && !z.is_mini_raid)
     .sort((a, b) => a.sort_index - b.sort_index)[0];
-  const expansion = EXPANSION_ART[seasons.find((s) => s.code === code)?.expansion ?? ''];
+  const expansion = expansionArt(seasons.find((s) => s.code === code)?.expansion);
   const slug = raid?.name
     .toLowerCase()
     .replace(/['\u2019]/g, '')

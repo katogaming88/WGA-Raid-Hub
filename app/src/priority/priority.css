@@ -579,39 +579,12 @@
   gap: 6px;
 }
 
-.priority-icon {
-  width: 40px;
-  height: 36px;
-  padding: 0;
-  border: 1px solid var(--border);
-  background: var(--raised);
-  color: var(--text);
-}
-
-.priority-icon svg {
-  width: 18px;
-  height: 18px;
-}
-
-/* Hovered, a button fills in its own color: blue to move, amber to lock, red
-   to remove. */
-.priority-icon:hover:not(:disabled) {
-  border-color: currentcolor;
-  background: color-mix(in srgb, currentcolor 18%, var(--panel));
-  color: var(--brand);
-}
-
 .priority-lock:hover:not(:disabled) {
   color: var(--warn);
 }
 
 .priority-remove:hover:not(:disabled) {
   color: var(--bad);
-}
-
-.priority-icon:disabled {
-  opacity: 0.35;
-  cursor: not-allowed;
 }
 
 .priority-lock[aria-pressed='true'] {
@@ -960,6 +933,28 @@
   font-weight: 600;
 }
 
+/* What the orange numbers down the slots count, over their column. */
+.priority-slots {
+  display: flex;
+  flex: 0 0 136px;
+  flex-direction: column;
+}
+
+.priority-slots .slot-tabs {
+  flex: none;
+}
+
+.priority-slots-key {
+  padding: 0 26px var(--space-1) 0;
+  color: var(--warn);
+  font-size: var(--text-xs);
+  text-align: right;
+}
+
+.priority-slots-key[data-empty] {
+  visibility: hidden;
+}
+
 /* Not saved: a hollow ring in the warning color beside the name. */
 .priority-slot-unsaved {
   width: 0.5rem;
@@ -1064,6 +1059,16 @@
     padding: 0;
     overflow-x: auto;
     border-bottom: 1px solid var(--border);
+  }
+
+  .priority-slots {
+    flex: none;
+    min-width: 0;
+  }
+
+  .priority-slots-key {
+    padding-right: 0;
+    text-align: left;
   }
 
   .priority-split .slot-tab {

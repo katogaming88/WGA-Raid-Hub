@@ -2857,6 +2857,12 @@
           "nullable": false,
           "default": "false",
           "comment": "Anyone with a current membership in the team's guild, or a guild rank in it, adds themselves with team_open_roster_join(), no officer needed. The guild's Admins run the team as officers (#2001)."
+        },
+        {
+          "name": "sort_order",
+          "type": "integer",
+          "nullable": true,
+          "comment": "The team's place in its guild's lists (#2372), saved by set_guild_team_order(). Null goes last, by id."
         }
       ],
       "indexes": [
@@ -24589,6 +24595,12 @@
       "name": "public.player_priority_places",
       "return_type": "record",
       "arguments": "p_player_id integer, p_season text",
+      "type": "FUNCTION"
+    },
+    {
+      "name": "public.set_guild_team_order",
+      "return_type": "void",
+      "arguments": "p_guild_id integer, p_team_ids integer[]",
       "type": "FUNCTION"
     }
   ],

@@ -52,7 +52,7 @@ AS $function$
                join raid_encounters e on e.id = p.encounter_id
                join raid_zones z on z.id = e.zone_id
               where p.team_id = t.id), '[]'::jsonb)
-         ) order by t.name), '[]'::jsonb)
+         ) order by t.sort_order nulls last, t.id), '[]'::jsonb)
     from guilds g
     join teams t on t.guild_id = g.id and t.archived_at is null
     join team_recruiting r on r.team_id = t.id

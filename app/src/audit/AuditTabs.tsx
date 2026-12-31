@@ -52,7 +52,7 @@ export function AuditTabView({
       {tab === 'enchants' && <EnchantsTab raiders={raiders} audit={audit} today={today} />}
       {tab === 'vault' && <VaultTab raiders={raiders} now={now} />}
       {tab === 'raids' && <RaidsTab raiders={raiders} seasonCode={seasonCode} seasonStart={seasonStart} now={now} />}
-      {tab === 'dungeons' && <DungeonsTab raiders={raiders} seasonStart={seasonStart} />}
+      {tab === 'dungeons' && <DungeonsTab raiders={raiders} seasonStart={seasonStart} now={now} />}
       {tab === 'crests' && <CrestsTab raiders={raiders} seasonCode={seasonCode} now={now} />}
     </>
   );
@@ -118,7 +118,12 @@ function GearTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit: Aud
                   <td className="col-num">{r.check.read ? r.check.embellishments : '–'}</td>
                   {GEAR_SLOTS.map((slot) => (
                     <td key={slot} className="col-tier">
-                      <GearCell item={itemIn(r, slot)} read={r.check.read} enchantable={enchantable.has(slot)} />
+                      <GearCell
+                        item={itemIn(r, slot)}
+                        read={r.check.read}
+                        // A shield or held item needs no enchant.
+                        enchantable={enchantable.has(slot) && (slot !== 'OFF_HAND' || r.check.weaponOffHand)}
+                      />
                     </td>
                   ))}
                 </tr>
@@ -180,9 +185,7 @@ function UpgradesTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }) {
               <th scope="colgroup" colSpan={3} className="sep">
                 Items by track
               </th>
-              <th scope="col" className="sep">
-                Steps
-              </th>
+              <td className="sep" />
               <th scope="colgroup" colSpan={GEAR_SLOTS.length} className="sep">
                 Upgrade step per slot
               </th>
@@ -200,7 +203,7 @@ function UpgradesTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }) {
                 Champ
               </th>
               <th scope="col" className="col-num sep">
-                Left
+                Steps left
               </th>
               {GEAR_SLOTS.map((s, i) => (
                 <th key={s} scope="col" className={`col-tier${i === 0 ? ' sep' : ''}`} title={SLOT_LABELS[s]}>
@@ -400,9 +403,9 @@ function EnchantsTab({ raiders, audit, today }: { raiders: AuditRaider[]; audit:
       <p className="text-muted audit-note">
         Each cell is the enchant on that slot, shortened (hover for the full name), with a dot for its rank; the slots
         are this season&rsquo;s. None: no enchant, fix before raid. A dash under Off hand: a shield or held item, which
-        takes no enchant. Sockets are read from each item as Blizzard reports it, so a blank Head, Wrist or Waist means
-        that piece has no socket (not counted against them). Gems: one dot per socket, green the best rank, amber a
-        lower rank (information only, never an issue), a red ring no gem.
+        doesn&rsquo;t need one. Sockets are read from each item as Blizzard reports it, so a blank Head, Wrist or Waist
+        means that piece has no socket (not counted against them). Gems: one dot per socket, green the best rank, amber
+        a lower rank (information only, never an issue), a red ring no gem.
       </p>
       <NotRead />
     </>

@@ -1,5 +1,6 @@
 import { useMemo } from 'react';
 import { Link } from 'react-router';
+import { PageArt } from '../components/PageArt';
 import { DataState } from '../components/DataState';
 import { SiteLink } from '../components/SiteLink';
 import { usePermissionTeams, useAccess, type Access } from '../auth/access';
@@ -39,6 +40,7 @@ export function GuildHomePage() {
 
   return (
     <section className="page guild-page" aria-labelledby="page-title">
+      <PageArt />
       <div className="page-header">
         <div className="guild-title">
           <h1 id="page-title">{guild.name}</h1>
