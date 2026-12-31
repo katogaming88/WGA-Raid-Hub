@@ -1126,6 +1126,9 @@ describe('Loot priority page', () => {
     ]);
     expect(client.rpcs.filter(([name]) => name === 'generate_priority_order')).toHaveLength(1);
     expect(client.rpcs.map(([name]) => name)).not.toContain('save_priority_order');
+    // Back on Unmanaged, the slot they were working on is still open.
+    await userEvent.click(screen.getByRole('link', { name: /^Unmanaged/ }));
+    expect(await screen.findByRole('tab', { name: 'Back, not saved' })).toHaveAttribute('aria-selected', 'true');
   });
 
   // #2231 part 3: the Rare tag, on the team plan only.

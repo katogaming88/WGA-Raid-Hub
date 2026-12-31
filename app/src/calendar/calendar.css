@@ -1976,8 +1976,9 @@ button.blg-cell {
   background: color-mix(in srgb, var(--cc) 45%, var(--panel));
 }
 
+/* Its own color, so the shade of every other row never makes it look in. */
 .blg-cell[data-in='false'] {
-  background: transparent;
+  background: var(--page);
   color: var(--text-dim);
   font-weight: 500;
 }

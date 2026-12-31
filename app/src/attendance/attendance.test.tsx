@@ -142,7 +142,10 @@ describe('Needs a look (#1846)', () => {
       expect.stringContaining('Thu Nov 12Absent? On the roster, not in the log.'),
       expect.stringContaining('Thu Nov 12Absent? Said Tentative in the Calendar, not in the log.')
     ]);
-    expect(within(section).getByText(/In the Thu Nov 12 log but not on the roster: Pugzilla/)).toBeInTheDocument();
+    // Who else was in the log: one line a night, the names inside it.
+    const others = within(section).getByText('Thu Nov 12: 1 person').closest('details')!;
+    expect(others).not.toHaveAttribute('open');
+    expect(others).toHaveTextContent('Pugzilla');
     expect(
       await screen.findByText('Scores waiting on 3 items. They go into loot priority once these are set.')
     ).toBeInTheDocument();

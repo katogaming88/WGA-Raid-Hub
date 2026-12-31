@@ -166,12 +166,12 @@ describe('Audit page', () => {
     expect(within(table).getByRole('row', { name: /Katorri/ })).not.toHaveTextContent('721');
   });
 
-  it('draws the vault as bars with a count, and unknown rows as a dash', async () => {
+  it('draws the vault as bars with the best item level, and unknown rows as a dash', async () => {
     renderApp(PATH, handlers());
     const table = await screen.findByRole('table');
     const kat = within(table).getByRole('row', { name: /Katorri/ });
-    expect(within(kat).getByLabelText('Raid: 3 of 3 slots, best 730')).toBeInTheDocument();
-    expect(within(kat).getByLabelText('Dungeons: 1 of 3 slots, best 723')).toBeInTheDocument();
+    expect(within(kat).getByText('Raid: 3 of 3 slots, best').parentElement).toHaveTextContent(/best ?730$/);
+    expect(within(kat).getByText('Dungeons: 1 of 3 slots, best').parentElement).toHaveTextContent(/best ?723$/);
   });
 
   it('the week switch changes the vault, M+ and raid columns to last week', async () => {
@@ -270,13 +270,42 @@ describe('Audit page', () => {
     expect(within(kat).getAllByText(/\+12/).length).toBeGreaterThan(0);
   });
 
+  it.each(['vault', 'raids', 'dungeons', 'crests'])('%s says which week it shows', async (tab) => {
+    renderApp(`${PATH}/${tab}`, handlers());
+    expect(await screen.findByText(new RegExp(`^Week of ${weekOf(new Date())}`))).toBeInTheDocument();
+  });
+
+  it('Gear marks an unenchanted off hand only when it is a weapon', async () => {
+    const base = handlers();
+    renderApp(`${PATH}/gear`, {
+      ...base,
+      from: (read) =>
+        read.table === 'player_equipped_gear'
+          ? {
+              data: [
+                gear(1, 'OFF_HAND', { enchantment_id: null, wow_item_id: 901 }),
+                gear(2, 'OFF_HAND', { enchantment_id: null, wow_item_id: 902 })
+              ]
+            }
+          : read.table === 'season_enchant_slots'
+            ? { data: [{ slot: 'OFF_HAND', counts_from: null }] }
+            : read.table === 'items'
+              ? { data: [{ id: 1, wow_item_id: 901 }] }
+              : base.from!(read)
+    });
+    const region = await screen.findByRole('region', { name: 'Equipped gear by slot' });
+    expect(within(region).getAllByText('No enchant')).toHaveLength(1);
+  });
+
   it('Crests shows each type against its cap, and Capped when full', async () => {
     renderApp(`${PATH}/crests`, handlers());
     const region = await screen.findByRole('region', { name: 'Crests earned' });
     expect(await within(region).findByText('cap 800')).toBeInTheDocument();
     const kat = within(region).getByRole('row', { name: /Katorri/ });
     expect(within(kat).getByText('640 / 800')).toBeInTheDocument();
-    expect(within(kat).getAllByText('no cap').length).toBeGreaterThan(0);
+    // A type with no cap says so in its heading, not in every row.
+    expect(within(region).getAllByText('no cap').length).toBeGreaterThan(0);
+    expect(within(kat).queryByText('no cap')).not.toBeInTheDocument();
   });
 
   it('shows what the addon sent beside each tab’s own columns, and says when there is none', async () => {
@@ -306,6 +335,6 @@ describe('Audit page', () => {
     expect(within(opened).getByText('Hood of the Choir')).toBeInTheDocument();
     expect(within(opened).getByText(/Sszorak · Mythic/)).toBeInTheDocument();
     await userEvent.click(screen.getAllByRole('button', { name: 'Last week' })[0]!);
-    expect(await screen.findByLabelText('Raid: 1 of 3 slots, best 333')).toBeInTheDocument();
+    expect((await screen.findByText('Raid: 1 of 3 slots, best')).parentElement).toHaveTextContent(/best ?333$/);
   });
 });

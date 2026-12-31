@@ -12,6 +12,7 @@ import {
   seasonBestKeys,
   units,
   vaultView,
+  weekBefore,
   weekOf,
   type AuditRaider
 } from './audit';
@@ -34,6 +35,7 @@ export function VaultTab({ raiders, now }: { raiders: AuditRaider[]; now: Date }
   };
   return (
     <>
+      <p className="audit-summary">Week of {weekOf(now)}</p>
       <TipArea>
         <Scroller label="Great Vault slots">
           <table className="audit-table">
@@ -145,6 +147,10 @@ function Periods({ value, onChange, options }: { value: Period; onChange: (p: Pe
   );
 }
 
+// The week on show, by the reset day it started on.
+const weekLabel = (period: Period, now: Date) =>
+  period === 'season' ? 'Whole season' : `Week of ${period === 'this' ? weekOf(now) : weekBefore(weekOf(now))}`;
+
 const LETTER: Record<string, string> = { mythic: 'M', heroic: 'H', normal: 'N' };
 
 export function RaidsTab({
@@ -165,7 +171,7 @@ export function RaidsTab({
   return (
     <>
       <div className="audit-toolbar">
-        <span className="text-muted">Highest difficulty killed, per boss</span>
+        <span className="text-muted">{weekLabel(period, now)} &middot; Highest difficulty killed, per boss</span>
         <Periods value={period} onChange={setPeriod} options={['this', 'last', 'season']} />
       </div>
       <DataState query={bosses} label="the raid bosses">
@@ -259,7 +265,15 @@ export function RaidsTab({
 
 // -- Dungeons -------------------------------------------------------------------------
 
-export function DungeonsTab({ raiders, seasonStart }: { raiders: AuditRaider[]; seasonStart: string | null }) {
+export function DungeonsTab({
+  raiders,
+  seasonStart,
+  now
+}: {
+  raiders: AuditRaider[];
+  seasonStart: string | null;
+  now: Date;
+}) {
   const [period, setPeriod] = useState<Period>('this');
   const names = useDungeonNames();
   const keys = raiders.map((r) => r.key).filter((k): k is string => !!k);
@@ -267,7 +281,9 @@ export function DungeonsTab({ raiders, seasonStart }: { raiders: AuditRaider[]; 
   return (
     <>
       <div className="audit-toolbar">
-        <span className="text-muted">Runs in the week, and the best key in each dungeon this season</span>
+        <span className="text-muted">
+          {weekLabel(period, now)} &middot; Runs in the week, and the best key in each dungeon this season
+        </span>
         <Periods value={period} onChange={setPeriod} options={['this', 'last']} />
       </div>
       <DataState query={names} label="the dungeon names">
@@ -373,9 +389,10 @@ export function CrestsTab({
   seasonCode: string | null;
   now: Date;
 }) {
-  const caps = useCrestCaps(seasonCode, weekOf(new Date()));
+  const caps = useCrestCaps(seasonCode, weekOf(now));
   return (
     <>
+      <p className="audit-summary">Week of {weekOf(now)}</p>
       <p className="text-muted audit-note">
         Crests earned this season against this week&rsquo;s cap, which grows each week. Some types have no cap, and
         Blizzard usually lifts every cap in a later patch. On hand is what they have not spent, from the addon.
@@ -439,9 +456,7 @@ export function CrestsTab({
                               ) : p.kind === 'open' ? (
                                 `${p.earned} / ${cap}`
                               ) : (
-                                <>
-                                  {p.earned} <span className="text-muted">no cap</span>
-                                </>
+                                p.earned
                               )}
                             </span>
                             {onHand}
