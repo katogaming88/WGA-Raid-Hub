@@ -37,10 +37,11 @@ const pct = async (q, player) =>
 const commit = (q, team) => q('select public.commit_attendance_scores($1)', [team]);
 
 describe('team attendance shares (#1525)', () => {
-  it("a new team starts with today's numbers, which anyone can read", async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it("a new team starts with today's numbers, which its members can read", async () => {
+    await withTxn(async ({ q, asUser }) => {
       const team = await seedTeam(q);
-      const { rows } = await asAnon(
+      const { rows } = await asUser(
+        team.raider.uid,
         'select status, share::float as share from public.team_attendance_shares where team_id = $1',
         [team.teamId]
       );

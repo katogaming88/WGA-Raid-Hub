@@ -57,7 +57,7 @@ export const ALLOWLIST = [
   {
     cacheKey: 'security_definer_view_public_incoming_roster',
     reason:
-      'Deliberate and documented (docs/RLS.md, the migration comment): the view surfaces approved signups to anon and raiders, so its narrow column list is the safety boundary rather than RLS. Tracked as #503, which refactors it to a definer function; delete this entry when that lands.'
+      'Deliberate and documented (docs/RLS.md, the migration comment): the view surfaces approved signups to raiders, who cannot read season_signups, so its own guild filter (#1699) and narrow column list are the safety boundary rather than RLS. Tracked as #503, which refactors it to a definer function; delete this entry when that lands.'
   },
   {
     name: 'anon_security_definer_function_executable',

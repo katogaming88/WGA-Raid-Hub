@@ -26,6 +26,8 @@ const HELPERS = [
   'my_leader_team_ids',
   'my_loot_import_team_ids',
   'my_guild_officer_team_ids',
+  'my_guild_ids',
+  'my_guild_team_ids',
   'my_active_player_ids',
   'my_player_ids',
   'my_wishlist_signup_ids',

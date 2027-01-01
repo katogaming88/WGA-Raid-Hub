@@ -56,10 +56,11 @@ describe('raid_night_titles', () => {
     }
   });
 
-  it('is readable by a signed-out visitor, like the schedule', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('is read by the guild’s members, like the schedule', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       await seed(q);
-      expect((await asAnon(READ)).rows).toEqual([{ team_id: 1, raid_date: DATE, title: 'Ulatek Prog' }]);
+      await expect(asAnon(READ)).rejects.toMatchObject({ code: RLS_DENIED });
+      expect((await asUser(RAIDER_T1, READ)).rows).toEqual([{ team_id: 1, raid_date: DATE, title: 'Ulatek Prog' }]);
     });
   });
 

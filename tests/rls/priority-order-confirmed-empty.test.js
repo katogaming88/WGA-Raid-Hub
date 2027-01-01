@@ -81,15 +81,12 @@ describe('save_priority_order confirmed-empty marker', () => {
     });
   });
 
-  it('is publicly readable, matching priority_order itself', async () => {
+  it('is read by the team’s officers and no raider, like the rest of the order', async () => {
     await withTxn(async ({ q, asUser }) => {
       await save(asUser, 1, 'Hero', []);
-      const res = await asUser(
-        RAIDER_T1,
-        'select * from public.priority_order_confirmed_empty where team_id = 1 and season = $1',
-        [SEASON]
-      );
-      expect(res.rows.length).toBe(1);
+      const read = 'select * from public.priority_order_confirmed_empty where team_id = 1 and season = $1';
+      expect((await asUser(OFFICER_T1, read, [SEASON])).rows).toHaveLength(1);
+      expect((await asUser(RAIDER_T1, read, [SEASON])).rows).toEqual([]);
     });
   });
 });

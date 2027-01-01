@@ -403,6 +403,8 @@ function Profile({
   // What the team switched off (#2021) leaves the profile too; a tab it took
   // away opens the Overview.
   const on = useTeamFeatures(teamId).data ?? ALL_ON;
+  // Someone else's sims open to whoever may see the team's loot (#1699).
+  const seesSims = own || pageCan.can('viewLoot');
   const tabs = PROFILE_TABS.filter((t) =>
     t.key === ''
       ? true
@@ -411,10 +413,10 @@ function Profile({
         : t.key === 'wishlist'
           ? !council
           : t.key === 'sims'
-            ? council && !signup
+            ? council && !signup && seesSims
             : true
   );
-  const tab = on.loot ? asked : '';
+  const tab = on.loot && (asked !== 'sims' || seesSims) ? asked : '';
 
   const character = player.name_realm.split('-')[0]!.trim();
   const name = player.nickname?.trim() || character;

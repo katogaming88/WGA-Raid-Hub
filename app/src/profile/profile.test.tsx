@@ -393,6 +393,23 @@ describe('Profile page', () => {
     expect(screen.queryByRole('heading', { name: /Loot priority/ })).not.toBeInTheDocument();
   });
 
+  it('on a Loot council team, has no Sims tab for an officer whose rank can’t see loot (#1699)', async () => {
+    const base = profileHandlers(person('officer', null), {
+      team_settings: (read) => ({ data: read.columns?.includes('lootResponses') ? [] : { lootSystem: 'council' } })
+    });
+    renderApp('/g/wga/t/phoenix/p/tb000011/sims', {
+      ...base,
+      rpc: (name, args) =>
+        name === 'my_permissions'
+          ? { data: { team: ['attendance'], guild: [] } }
+          : (base.rpc?.(name, args) ?? { data: [] })
+    });
+    const tabs = await screen.findByRole('tablist', { name: 'Profile sections' });
+    await screen.findByText('Loot on this team is decided by the loot council, from the rolls in game.');
+    expect(within(tabs).queryByRole('tab', { name: 'Sims' })).not.toBeInTheDocument();
+    expect(screen.queryByText('No sims yet.')).not.toBeInTheDocument();
+  });
+
   it('shows the place the database counts, without reading the order itself (#1699)', async () => {
     const base = profileHandlers(person('raider', 11));
     const { client } = renderApp('/g/wga/t/phoenix/me', {

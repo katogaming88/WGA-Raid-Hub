@@ -8,6 +8,7 @@ import {
   pool,
   withTxn,
   insertDiscordUser,
+  grantGuild,
   seedTeam,
   seedMember,
   rowLockModes,
@@ -25,12 +26,14 @@ const insertName = (q, teamId, label, memberId = null) =>
 const claimName = (asUser, uid, teamId, nameId) => asUser(uid, 'select public.claim_name($1, $2)', [teamId, nameId]);
 
 describe('names table RLS', () => {
-  it('anon reads names (public)', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('a member of the guild reads names; signed out does not', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const team = await seedTeam(q);
-      await insertName(q, team.teamId, 'Anon Read Test');
-      const res = await asAnon('select label from public.names where team_id = $1', [team.teamId]);
-      expect(res.rows.map((r) => r.label)).toEqual(['Anon Read Test']);
+      await insertName(q, team.teamId, 'Member Read Test');
+      const read = 'select label from public.names where team_id = $1';
+      const res = await asUser(team.raider.uid, read, [team.teamId]);
+      expect(res.rows.map((r) => r.label)).toEqual(['Member Read Test']);
+      await expect(asAnon(read, [team.teamId])).rejects.toThrow(/permission denied/);
     });
   });
 
@@ -137,12 +140,13 @@ describe('claim_name', () => {
     });
   });
 
-  it('a caller with no membership yet gets one created from their Discord identity', async () => {
+  it('someone in the guild with no membership yet gets one created from their Discord identity', async () => {
     await withTxn(async ({ q, asUser }) => {
       const team = await seedTeam(q);
       const uid = randomUUID();
       const discordId = `fixture-${randomUUID()}`;
       await insertDiscordUser(q, uid, discordId);
+      await grantGuild(q, discordId, 'boe_manager'); // in the guild, on no team
       const nameId = await insertName(q, team.teamId, 'Brand New Claimant');
 
       await claimName(asUser, uid, team.teamId, nameId);
@@ -177,7 +181,7 @@ describe('claim_name', () => {
         [uid, `no-discord-${uid}@example.com`]
       );
       const nameId = await insertName(q, team.teamId, 'No Discord Claimant');
-      await expect(claimName(asUser, uid, team.teamId, nameId)).rejects.toThrow(/no Discord identity/);
+      await expect(claimName(asUser, uid, team.teamId, nameId)).rejects.toThrow(/not in this guild yet/);
     });
   });
 
@@ -230,9 +234,7 @@ describe('claim_name() checks the Name first', () => {
       await insertDiscordUser(q, uid, `fixture-${randomUUID()}`);
       const missingTeam = (await q('select coalesce(max(id), 0) + 1000 as id from public.teams')).rows[0].id;
 
-      await expect(claimName(asUser, uid, missingTeam, nameId)).rejects.toThrow(
-        /^That Name is not available to claim$/
-      );
+      await expect(claimName(asUser, uid, missingTeam, nameId)).rejects.toThrow(/^You are not in this guild yet\./);
     });
   });
 });
@@ -261,7 +263,9 @@ describe('claim_name() leaves an audit row', () => {
       await claimName(asUser, team.raider.uid, team.teamId, memberNameId);
 
       const uid = randomUUID();
-      await insertDiscordUser(q, uid, `fixture-${randomUUID()}`);
+      const discordId = `fixture-${randomUUID()}`;
+      await insertDiscordUser(q, uid, discordId);
+      await grantGuild(q, discordId, 'boe_manager'); // in the guild, on no team
       const newcomerNameId = await insertName(q, team.teamId, 'Just Arrived');
       await claimName(asUser, uid, team.teamId, newcomerNameId);
       const newcomerMemberId = (
@@ -333,7 +337,9 @@ describe('who can write a Name, and what survives a membership ending', () => {
       const other = await seedTeam(q);
       const otherNameId = await insertName(q, other.teamId, 'Over There');
       const uid = randomUUID();
-      await insertDiscordUser(q, uid, `fixture-${randomUUID()}`);
+      const discordId = `fixture-${randomUUID()}`;
+      await insertDiscordUser(q, uid, discordId);
+      await grantGuild(q, discordId, 'boe_manager'); // in the guild, on no team
 
       await expect(claimName(asUser, uid, team.teamId, otherNameId)).rejects.toThrow(
         /^That Name is not available to claim$/

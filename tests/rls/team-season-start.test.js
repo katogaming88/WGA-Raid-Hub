@@ -158,13 +158,14 @@ describe('team_season_start', () => {
     });
   });
 
-  it('is callable by anon, the way attendance and seasons are readable', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('answers a member of the guild, and refuses a signed-out caller', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       const team = await seedTeam(q);
       const season = tier();
       const day = await seedSeason(q, season);
-      const res = await asAnon(...start(team.teamId, season));
+      const res = await asUser(team.raider.uid, ...start(team.teamId, season));
       expect(res.rows).toEqual([{ day }]);
+      await expect(asAnon(...start(team.teamId, season))).rejects.toThrow(/permission denied/);
     });
   });
 

@@ -7955,11 +7955,13 @@ export type Database = {
       my_applications: { Args: never; Returns: Json }
       my_audit_character_keys: { Args: never; Returns: string[] }
       my_discord_dm_state: { Args: never; Returns: string }
+      my_guild_ids: { Args: never; Returns: number[] }
       my_guild_officer_team_ids: { Args: never; Returns: number[] }
       my_guild_permission_team_ids: {
         Args: { p_permission: string }
         Returns: number[]
       }
+      my_guild_team_ids: { Args: never; Returns: number[] }
       my_leader_team_ids: { Args: never; Returns: number[] }
       my_loot_import_team_ids: { Args: never; Returns: number[] }
       my_officer_team_ids: { Args: never; Returns: number[] }

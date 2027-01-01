@@ -285,11 +285,11 @@ describe('the loot reports leave out what is not loot received (#1585)', () => {
     });
   });
 
-  it('can be read signed out, as before: the views grant anon and call the rule as their caller', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('can be read by a raider: the views call the rule as their caller', async () => {
+    await withTxn(async ({ q, asUser }) => {
       await award(q, 'Disenchant');
       for (const view of ['rnlsi', 'season_loot_pace', 'bis_demand_vs_awards']) {
-        await expect(asAnon(`select count(*) from public.${view}`), view).resolves.toBeDefined();
+        await expect(asUser(RAIDER_T1, `select count(*) from public.${view}`), view).resolves.toBeDefined();
       }
     });
   });

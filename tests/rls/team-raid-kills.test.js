@@ -67,7 +67,7 @@ describe('team_raid_kills', () => {
       await kill(q, { team: 1, report: 'r1', date: '2026-09-29' });
       await q('update public.players set archived_at = now() where id = $1', [p1]);
       expect(await teams(asUser, RAIDER_T1)).toEqual([]);
-      expect((await asAnon('select * from public.team_raid_kills')).rows).toHaveLength(0);
+      await expect(asAnon('select * from public.team_raid_kills')).rejects.toThrow(/permission denied/);
     });
   });
 
@@ -241,12 +241,12 @@ describe('team_raid_kills_this_week', () => {
     });
   });
 
-  it('answers a signed-out visitor with no rows, not an error', async () => {
+  it('refuses a signed-out visitor', async () => {
     await withTxn(async ({ q, asAnon }) => {
       await seed(q);
       const { tue } = await days(q);
       await kill(q, { report: 'r1', date: tue });
-      expect((await asAnon(WEEK)).rows).toEqual([]);
+      await expect(asAnon(WEEK)).rejects.toThrow(/permission denied/);
     });
   });
 });

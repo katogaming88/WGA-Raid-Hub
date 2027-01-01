@@ -624,7 +624,7 @@ describe('record_raid_night_participation()', () => {
         { team_id: 1 }
       ]);
       expect((await asUser(RAIDER_T2, 'select * from public.raid_night_participation')).rows).toEqual([]);
-      expect((await asAnon('select * from public.raid_night_participation')).rows).toEqual([]);
+      await expect(asAnon('select * from public.raid_night_participation')).rejects.toThrow(/permission denied/);
       await expect(
         asUser(
           OFFICER_T1,
@@ -716,7 +716,7 @@ describe('lineup reads', () => {
       const { p1 } = await plans(q, asUser);
       await q('update public.players set archived_at = now() where id = $1', [p1]);
       for (const table of TABLES) {
-        expect((await asAnon(`select * from public.${table}`)).rows).toHaveLength(0);
+        await expect(asAnon(`select * from public.${table}`)).rejects.toThrow(/permission denied/);
         expect(await teams(asUser, RAIDER_T1, table)).toEqual([]);
       }
     });

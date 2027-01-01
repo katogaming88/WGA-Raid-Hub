@@ -71,9 +71,10 @@ describe('promotion of an approved signup', () => {
         signupId
       ]);
       expect(before.rows[0].n).toBe(1);
-      const beforeIncoming = await q('select count(*)::int as n from public.incoming_roster where signup_id = $1', [
-        signupId
-      ]);
+      const beforeIncoming = await asOfficer(
+        'select count(*)::int as n from public.incoming_roster where signup_id = $1',
+        [signupId]
+      );
       expect(beforeIncoming.rows[0].n).toBe(1);
 
       await promote(asOfficer, signupId);
@@ -82,9 +83,10 @@ describe('promotion of an approved signup', () => {
         signupId
       ]);
       expect(after.rows[0].n).toBe(0);
-      const afterIncoming = await q('select count(*)::int as n from public.incoming_roster where signup_id = $1', [
-        signupId
-      ]);
+      const afterIncoming = await asOfficer(
+        'select count(*)::int as n from public.incoming_roster where signup_id = $1',
+        [signupId]
+      );
       expect(afterIncoming.rows[0].n).toBe(0);
     });
   });

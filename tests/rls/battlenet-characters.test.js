@@ -376,7 +376,7 @@ describe('who reads characters', () => {
       expect(await count((t) => asUser(SITE_ADMIN, t))).toBe(1);
       expect(await count((t) => asUser(GUILD_OFFICER, t))).toBe(1);
       expect(await count((t) => asUser(OFFICER_T2, t))).toBe(0);
-      expect(await count(asAnon)).toBe(0);
+      await expect(count(asAnon)).rejects.toThrow(/permission denied/);
     });
   });
 
@@ -392,7 +392,7 @@ describe('who reads characters', () => {
       expect(await count((t) => asUser(SITE_ADMIN, t))).toBe(1);
       expect(await count((t) => asUser(GUILD_OFFICER, t))).toBe(1);
       expect(await count((t) => asUser(OFFICER_T2, t))).toBe(0);
-      expect(await count(asAnon)).toBe(0);
+      await expect(count(asAnon)).rejects.toThrow(/permission denied/);
     });
   });
 

@@ -66,9 +66,9 @@ describe('team permissions (#1646)', () => {
         code: RLS_DENIED
       });
 
-      expect(
-        (await asAnon("update public.players set nickname = 'Renamed' where id = $1 returning id", [player])).rowCount
-      ).toBe(0);
+      await expect(
+        asAnon("update public.players set nickname = 'Renamed' where id = $1 returning id", [player])
+      ).rejects.toMatchObject({ code: RLS_DENIED });
       await expect(
         asAnon(
           "insert into public.attendance (team_id, player_id, raid_date, status) values ($1, $2, '2026-08-01', 'Present')",

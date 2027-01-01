@@ -218,13 +218,12 @@ describe('one season open for wishlist editing (#2206)', () => {
 });
 
 describe('team_seasons', () => {
-  it('is readable by anyone and written by nobody through the API roles', async () => {
+  it('is read by the guild’s members and written by nobody through the API roles', async () => {
     await withTxn(async ({ q, asUser, asAnon }) => {
       await set(asUser, TEAM_LEADER_T1, true, true);
-      const anon = await asAnon('select team_id, season_code, signups_open from public.team_seasons');
-      expect(anon.rows).toEqual([{ team_id: 1, season_code: 'seed-season', signups_open: true }]);
-      const raider = await asUser(RAIDER_T1, 'select wishlist_open from public.team_seasons where team_id = 1');
-      expect(raider.rows).toEqual([{ wishlist_open: true }]);
+      await expect(asAnon('select team_id from public.team_seasons')).rejects.toMatchObject({ code: RLS_DENIED });
+      const raider = await asUser(RAIDER_T1, 'select team_id, signups_open, wishlist_open from public.team_seasons');
+      expect(raider.rows).toEqual([{ team_id: 1, signups_open: true, wishlist_open: true }]);
       const insert =
         "insert into public.team_seasons (team_id, season_code, signups_open) values (2, 'seed-season', true)";
       await expect(asUser(TEAM_LEADER_T2, insert)).rejects.toMatchObject({ code: RLS_DENIED });

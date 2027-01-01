@@ -3,7 +3,7 @@
 All notable changes to WGA Raid Hub will be documented here.
 
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
-with each release split into `### Frontend`, `### Backend` (migrations and
+with each release split into `### Frontend` (the site), `### Backend` (migrations and
 import tooling), `### Functions` (Edge Functions) and `### Project`
 (everything else: docs, tests, CI, config) sections. One version covers the
 whole release, and a change to any of them moves it: the number names the
@@ -11,6 +11,34 @@ release, not the frontend. See CONTRIBUTING.md for the contracts each section
 answers to.
 
 ---
+
+## [4.0.0] - 2027-01-01
+
+### Frontend
+
+- **The new WGA Raid Hub has a new design on every page.** This is a major version because of the next two lines: things that worked before now work differently (#1105).
+- **Every page has a new address.** Old links and bookmarks open the matching new page (#1105).
+- **Team pages need a sign-in.** Rosters, loot and attendance were open to anyone on the old site (#1105).
+- Search engines may list the new site. The app told them not to while it was being built (#1105).
+- A rank that can't see loot no longer gets an empty Sims tab on a raider's profile, or a Warcraft Logs count that always reads as none in Settings (#1699).
+
+### Backend
+
+- A guild's data is for its members. The 26 tables that hold one guild's data, such as rosters, loot, attendance and schedules, no longer open to signed-out visitors or to other guilds. The priority order, sims, Warcraft Logs averages and scoring go to those who can see the team's loot, and raiders still read their own places and sims (#1699).
+- `incoming_roster` shows a guild's upcoming raiders to that guild only (#1699).
+- Claiming a Member or a character needs you to be in the guild already. Anyone with a Discord account could do it before, which would have let them in to the guild's data (#1699).
+
+### Project
+
+- wgaraidhub.com is the new app. Each merge builds it once and uploads it to wgaraidhub.com, then to the private preview (#1105).
+- Every team shows on the preview again, not only the Sandbox (#1105).
+- The old github.io address forwards every link to the same page on wgaraidhub.com (#1105).
+- The "Deployed" post in Discord follows the new site's deploy (#1105).
+- How to go back to the old site is written up in `docs/app-preview.md` (#1105).
+- Changes to the new site (`app/`) go under Frontend from here on, and move the Frontend version in `version.json`. They went under Project while the site was being built. The old site's files no longer count as Frontend (#1152).
+- Pull requests no longer get a reminder about `news.json`. Only the old site read that file; news posts are written on the site now (#1152).
+- Tests hold the exact list of 24 tables that stay open, so a new one can't open by accident (#1699).
+- Time log rows for the go-live work, and for the reviews and merges of #2363, #2367, #2381 and #2397 (#1105).
 
 ## [3.419.2] - 2026-12-31
 

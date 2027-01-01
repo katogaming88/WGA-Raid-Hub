@@ -93,7 +93,7 @@ describe('who reads team_raid_reports', () => {
       await report(q, a.teamId, 'ra');
       await q('update public.players set archived_at = now() where id = $1', [player]);
       expect(await seen(asUser, a.raider.uid)).toEqual([]);
-      expect((await asAnon('select * from public.team_raid_reports')).rows).toEqual([]);
+      await expect(asAnon('select * from public.team_raid_reports')).rejects.toThrow(/permission denied/);
     });
   });
 });

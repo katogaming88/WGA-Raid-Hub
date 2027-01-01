@@ -55,6 +55,5 @@ existing data is rewritten or removed. -->
 - [ ] CHANGELOG.md entry under this PR's version block, in the section for
       each piece it touches: `### Frontend`, `### Backend`, `### Functions`,
       or `### Project` when it touches none of them
-- [ ] `news.json` entry if raiders would want to hear about this
 - [ ] Any new migration was created with `npm run migration:new -- <slug>` and
       still sorts after everything applied on prod (CI checks both)

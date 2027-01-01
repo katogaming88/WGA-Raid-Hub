@@ -71,7 +71,7 @@ const table = [
   // names it as a decision still to make.
   ['config.toml', 'supabase/config.toml', null, [], ['alpha', 'beta']],
   ['a migration', 'supabase/migrations/20260917000000_x.sql', 'db', [], []],
-  ['a frontend file', 'js/roster.js', 'frontend', [], []]
+  ['a frontend file', 'app/src/App.tsx', 'frontend', [], []]
 ];
 
 describe('the three rules over supabase/functions/ agree (#1223)', () => {

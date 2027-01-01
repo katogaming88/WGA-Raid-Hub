@@ -1,5 +1,5 @@
-// Read-path and column-safety assertions for incoming_roster (#499): a
-// public view over season_signups' approved rows not yet on the roster, and
+// Read-path and column-safety assertions for incoming_roster (#499): a view
+// for the guild's members (#1699) over season_signups' approved rows not yet on the roster, and
 // since #1342 their pending ones too, with the status, for the team's own
 // members, guild officers and site admins only, narrowed to
 // safe columns and scoped to the tiers the team has taken signups for. Since
@@ -11,33 +11,48 @@
 // rolled-back transaction (helpers.js withTxn) so the row and the read share
 // a connection; the column cases keep queryAs, which needs no fixture.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn, queryAs, seedSeason, RAIDER_T1, RAIDER_T2, GUILD_OFFICER, SITE_ADMIN } from './helpers.js';
+import { randomUUID } from 'node:crypto';
+import {
+  pool,
+  withTxn,
+  queryAs,
+  insertDiscordUser,
+  seedSeason,
+  RAIDER_T1,
+  RAIDER_T2,
+  GUILD_OFFICER,
+  SITE_ADMIN
+} from './helpers.js';
 
 const openSignups = (q, team = 1, season = 'seed-season', open = true) =>
   q('insert into public.team_seasons (team_id, season_code, signups_open) values ($1, $2, $3)', [team, season, open]);
 
+const as = (asUser, uid) => (text) => asUser(uid, text);
+
 const countIncoming = async (asCaller, where) =>
   (await asCaller(`select count(*)::int as n from public.incoming_roster where ${where}`)).rows[0].n;
 
-describe('incoming_roster is visible to everyone, scoped to the tiers the team has taken signups for', () => {
-  it('anon sees the seeded approved signup for team 1 once the team has a row for its tier, and not before', async () => {
-    await withTxn(async ({ q, asAnon }) => {
-      expect(await countIncoming(asAnon, 'team_id = 1')).toBe(0);
+describe('incoming_roster is for the guild’s members, scoped to the tiers the team has taken signups for', () => {
+  it('a raider sees the seeded approved signup for team 1 once the team has a row for its tier, and not before', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      expect(await countIncoming(as(asUser, RAIDER_T1), 'team_id = 1')).toBe(0);
       await openSignups(q);
-      expect(await countIncoming(asAnon, 'team_id = 1')).toBeGreaterThan(0);
+      expect(await countIncoming(as(asUser, RAIDER_T1), 'team_id = 1')).toBeGreaterThan(0);
     });
   });
 
-  it('raider sees the seeded approved signup for team 1', async () => {
-    await withTxn(async ({ q, asUser }) => {
+  it('refuses a signed-out visitor, and shows someone outside the guild nothing (#1699)', async () => {
+    await withTxn(async ({ q, asUser, asAnon }) => {
       await openSignups(q);
-      expect(await countIncoming((text) => asUser(RAIDER_T1, text), 'team_id = 1')).toBeGreaterThan(0);
+      await expect(asAnon('select * from public.incoming_roster')).rejects.toThrow(/permission denied/);
+      const outsider = randomUUID();
+      await insertDiscordUser(q, outsider, `fixture-${outsider}`);
+      expect(await countIncoming(as(asUser, outsider), 'true')).toBe(0);
     });
   });
 
   // Waiting signups are the team's own business (Kat, 2026-10-23): its
-  // members, guild officers and site admins. Approved ones stay public until
-  // cutover, for the current site's public roster.
+  // members, guild officers and site admins. Approved ones are the guild's.
   const pendingSeen = async (asCaller) =>
     (await asCaller("select status from public.incoming_roster where signup_name_realm = 'Seedsignup-Illidan'")).rows;
 
@@ -56,35 +71,38 @@ describe('incoming_roster is visible to everyone, scoped to the tiers the team h
     });
   });
 
-  it("hides it from anon and from another team's raider", async () => {
-    await withTxn(async ({ q, asAnon, asUser }) => {
+  it("hides it from another team's raider", async () => {
+    await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
-      expect(await pendingSeen(asAnon)).toEqual([]);
       expect(await pendingSeen((text) => asUser(RAIDER_T2, text))).toEqual([]);
     });
   });
 
-  it('team 2 rows are visible too (the view has no team scoping of its own -- callers filter client-side)', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+  it('another team of the guild is visible too (callers filter client-side)', async () => {
+    await withTxn(async ({ q, asUser }) => {
       await openSignups(q, 2);
-      expect(await countIncoming(asAnon, 'team_id = 2')).toBeGreaterThan(0);
+      expect(await countIncoming(as(asUser, RAIDER_T1), 'team_id = 2')).toBeGreaterThan(0);
     });
   });
 });
 
 describe('incoming_roster excludes officer-only columns', () => {
   it('selecting officer-only columns by name fails', async () => {
-    await expect(queryAs('anon', null, 'select player_note from public.incoming_roster limit 1')).rejects.toThrow();
     await expect(
-      queryAs('anon', null, 'select signup_officer_note from public.incoming_roster limit 1')
-    ).rejects.toThrow();
-    await expect(queryAs('anon', null, 'select reviewed_by from public.incoming_roster limit 1')).rejects.toThrow();
+      queryAs('authenticated', RAIDER_T1, 'select player_note from public.incoming_roster limit 1')
+    ).rejects.toThrow(/does not exist/);
+    await expect(
+      queryAs('authenticated', RAIDER_T1, 'select signup_officer_note from public.incoming_roster limit 1')
+    ).rejects.toThrow(/does not exist/);
+    await expect(
+      queryAs('authenticated', RAIDER_T1, 'select reviewed_by from public.incoming_roster limit 1')
+    ).rejects.toThrow(/does not exist/);
   });
 });
 
 describe('incoming_roster respects the row per tier', () => {
   it('a signup on a tier the team has no row for is excluded, appears with the row, and stays when the switch turns off', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+    await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
       // The tier this case stamps (#932): season_signups.season is a foreign key to seasons.
       await seedSeason(q, 'incoming-roster-other-season');
@@ -93,23 +111,23 @@ describe('incoming_roster respects the row per tier', () => {
          values (1, 'Otherseason-Illidan', 1, 'incoming-roster-other-season', 'approved')`
       );
       const where = "signup_name_realm = 'Otherseason-Illidan'";
-      expect(await countIncoming(asAnon, where)).toBe(0);
+      expect(await countIncoming(as(asUser, RAIDER_T1), where)).toBe(0);
       await openSignups(q, 1, 'incoming-roster-other-season');
-      expect(await countIncoming(asAnon, where)).toBe(1);
+      expect(await countIncoming(as(asUser, RAIDER_T1), where)).toBe(1);
       await q(
         "update public.team_seasons set signups_open = false where team_id = 1 and season_code = 'incoming-roster-other-season'"
       );
-      expect(await countIncoming(asAnon, where)).toBe(1);
+      expect(await countIncoming(as(asUser, RAIDER_T1), where)).toBe(1);
       await q("delete from public.team_seasons where team_id = 1 and season_code = 'incoming-roster-other-season'");
-      expect(await countIncoming(asAnon, where)).toBe(0);
+      expect(await countIncoming(as(asUser, RAIDER_T1), where)).toBe(0);
     });
   });
 
   it('reads no team_settings key: an empty config with the row open still lists the rows', async () => {
-    await withTxn(async ({ q, asAnon }) => {
+    await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
       await q("update public.team_settings set config = '{}'::jsonb where team_id = 1");
-      expect(await countIncoming(asAnon, 'team_id = 1')).toBeGreaterThan(0);
+      expect(await countIncoming(as(asUser, RAIDER_T1), 'team_id = 1')).toBeGreaterThan(0);
     });
   });
 });
