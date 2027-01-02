@@ -1567,7 +1567,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2026-12-02 | 9:58-10:07 AM | The addon for patch 12.1.7: 0.7.6 released from a branch off v0.7.5 with only the TOC change so no beta work shipped (addon PRs #96 and #98; the first run failed on release-please's leftover files), and the same TOC line on main (#97) | 10 m |
 | 2026-12-24 | 12:05-12:10 PM | The nightly backup fails on US West runners (PR #2286) | 5 m |
 | 2027-01-01 | 7:44-7:56 PM | #2402: the Sentry alert for a cancelled sign-in read, then the fix (a plain message, no alert); tests, screenshot, stamp 4.0.2, changelog, this row; review and merge not yet counted | 10 m |
-| 2027-01-01 | 10:28-10:42 PM | Removing the Sandbox testers looked up; then #2407: a person's archived characters are indented under their name on the Archived tab; browser test red first, screenshots, stamp 4.0.3, changelog, this row; review and merge not yet counted | 15 m |
+| 2027-01-01 | 10:28-10:50 PM | Removing the Sandbox testers looked up; then #2407: a person's archived characters are indented under their name on the Archived tab; browser test red first, screenshots, stamp 4.0.3, changelog, this row; review and merge not yet counted | 20 m |
 
 ## Remaining in Revamp 1
 
