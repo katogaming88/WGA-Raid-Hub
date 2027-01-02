@@ -3,7 +3,7 @@ import { Dialog } from '../components/Dialog';
 import { useStatus } from '../components/Status';
 import { errorMessage } from '../lib/errors';
 import { DiscordAccountNote } from './DiscordAccountNote';
-import { BATTLENET, DISCORD, isAlreadyLinked, useSession } from './session';
+import { BATTLENET, DISCORD, isAlreadyLinked, isCancelled, useSession } from './session';
 import { useServerCheck, type CheckGuild } from './useServerCheck';
 import './auth.css';
 
@@ -51,6 +51,8 @@ export function ConnectPrompt({
           'error',
           'That Battle.net account is already connected to a different login on WGA Raid Hub, so it was not added to this one. If you have used Sign in with Battle.net before: sign out, sign in with Battle.net, choose “Already use WGA Raid Hub with Discord?”, then “Switch to my Discord account”. If that does not work, ask in the support Discord.'
         );
+      } else if (isCancelled(error)) {
+        announce('warning', 'Sign-in was cancelled. You can try again whenever you like.');
       } else {
         announce('error', `Sign-in did not finish: ${error}`);
       }

@@ -124,6 +124,13 @@ export function isAlreadyLinked(error: string | null): boolean {
   return /already linked/i.test(error ?? '');
 }
 
+// Pressing Cancel on the Battle.net or Discord permission screen, in OAuth's
+// standard wording. Matched on the words, not error=access_denied, which other
+// refusals can carry too.
+export function isCancelled(error: string | null): boolean {
+  return /resource owner or authorization server denied/i.test(error ?? '');
+}
+
 function takeIntent(): { intent: Intent | null; provider: string | null } {
   try {
     const intent = sessionStorage.getItem(INTENT_KEY);
@@ -209,8 +216,9 @@ export async function loadInitialSession(
   const { data, error: sessionError } = await client.auth.getSession();
   if (sessionError) reportError(sessionError, { where: 'sign-in' });
   if (data.session) setSignedOutHere(false);
-  // An already-linked refusal is the person's situation, not a bug (#1748).
-  if (error && !isAlreadyLinked(error)) reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
+  // An already-linked refusal (#1748) or a cancel is the person's situation, not a bug.
+  if (error && !isAlreadyLinked(error) && !isCancelled(error))
+    reportError(new Error(error), { where: `sign-in:${intent ?? 'unknown'}` });
   return {
     user: userFromSession(data.session),
     authReturn: { intent, error },
