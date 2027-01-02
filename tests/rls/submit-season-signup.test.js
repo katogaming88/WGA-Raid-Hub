@@ -100,9 +100,7 @@ describe('submit_season_signup', () => {
     await withTxn(async ({ q, asUser }) => {
       await seedSeason(q, 'signup-code-tier', 'Signup Name Tier');
       await openSignups(q, 'signup-code-tier');
-      await expect(submit(asUser, RAIDER_T1, { p_season: 'Signup Name Tier' })).rejects.toThrow(
-        /signups are not open/
-      );
+      await expect(submit(asUser, RAIDER_T1, { p_season: 'Signup Name Tier' })).rejects.toThrow(/signups are not open/);
       const res = await submit(asUser, RAIDER_T1, { p_season: 'signup-code-tier' });
       expect(await seasonOf(q, res.rows[0].id)).toBe('signup-code-tier');
     });

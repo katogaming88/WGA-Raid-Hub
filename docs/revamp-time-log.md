@@ -18,11 +18,11 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 3: officer dashboard        |     57 h 21 m |             |
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
-| Phase 2: Before the new site goes live |  171 h 48 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  39 h 9 m |   ~56 h 40 m |
+| Phase 2: Before the new site goes live |  173 h 38 m |  ~105 h 50 m |
+| Phase 3: After the new site goes live  |  39 h 39 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **385 h 18 m**  |             |
+| **All revamp work**                | **387 h 38 m**  |             |
 
 ### By area
 
@@ -40,7 +40,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | What going live changes | Phase 2 | 29 h 40 m | ~24 h |
 | BoE sales: before go-live | Phase 2 | 1 h 45 m | ~1 h 40 m |
 | Roster fixes from Kat | Phase 2 | 3 h 50 m | ~4 h 10 m |
-| Going live | Phase 2 | 10 h 50 m | ~7 h 30 m |
+| Going live | Phase 2 | 12 h 40 m | ~7 h 30 m |
 | Revamp 3 extras | Phase 3 | 20 m | ~21 h 30 m |
 | Revamp 4 | Phase 3 | 2 h 17 m | ~4 h 50 m |
 | Discord notifications | Phase 3 | 0 m | ~2 h 30 m |
@@ -50,7 +50,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
 | The look across the site | Phase 3 | 3 h 28 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
-| Cleanup after go-live | Phase 3 | 1 h 50 m | |
+| Cleanup after go-live | Phase 3 | 2 h 20 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1518,6 +1518,14 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 1:20-1:50 PM | #1105: the three held PRs brought up to date for midnight | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | 30 m build | 150,000 | Time and tokens estimated. The merges at midnight not yet counted |
 | 5:10-5:20 PM | #2397: Audit > Summary centered in every column but Raider, found by Kat; tests, screenshots, stamp 3.419.2, changelog, this row | Phase 2: Before the new site goes live / Going live (#2397) | 10 m | ~8 m build, ~2 m Kat | 40,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 | 5:20-6:00 PM | #1105: go-live becomes one PR (#2377) as 4.0.0, with the announcement updated; Kat's review and merge of PR #2398 | Phase 2: Before the new site goes live / Going live (#1105) | 30 m | ~25 m build, ~5 m Kat | 150,000 | Time and tokens estimated. The merge at midnight not yet counted |
+| 9:25-9:41 PM | #1105: CodeRabbit's review of PR #2377 read and answered, #2399 filed for two missing tests | Phase 2: Before the new site goes live / Going live (#1105) | 15 m | 15 m build | 79,400 | Start time estimated |
+| 11:42 PM-1:18 AM | #1105: the switch with Kat: the merge at midnight, the live checks, the Sync 1.0.0 release, two Sentry alerts, the checklists, cleanup | Phase 2: Before the new site goes live / Going live (#1105) | 95 m | ~45 m build, ~50 m Kat | 182,300 | The split is estimated |
+
+### 2027-01-01
+
+| Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
+| --- | --- | --- | ---: | --- | ---: | --- |
+| 7:37-8:07 PM | #2366: only people in the guild can sign up for a season, and nobody else goes on a roster when one starts; migration, database tests, docs, stamp 4.0.1, changelog, these rows | Phase 3: After the new site goes live / Cleanup after go-live (#2366) | 30 m | 30 m build | 230,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 
