@@ -1566,7 +1566,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | 2026-11-09 | 9:20-9:40 PM | #1795's rls check: the #1246 boss-lineups tests failed every Monday evening (the Monday they plan had already started); today fixed to the lockout's Tuesday, in #1795 at Kat's ask. A flaky deadlock between team-ranks and the recruit and guild test files noted | 20 m |
 | 2026-12-02 | 9:58-10:07 AM | The addon for patch 12.1.7: 0.7.6 released from a branch off v0.7.5 with only the TOC change so no beta work shipped (addon PRs #96 and #98; the first run failed on release-please's leftover files), and the same TOC line on main (#97) | 10 m |
 | 2026-12-24 | 12:05-12:10 PM | The nightly backup fails on US West runners (PR #2286) | 5 m |
-| 2027-01-01 | 7:44-7:50 PM | #2402: the Sentry alert for a cancelled sign-in read, then the fix (a plain message, no alert); tests, screenshot, stamp 4.0.2, changelog, this row; review and merge not yet counted | 5 m |
+| 2027-01-01 | 7:44-7:56 PM | #2402: the Sentry alert for a cancelled sign-in read, then the fix (a plain message, no alert); tests, screenshot, stamp 4.0.2, changelog, this row; review and merge not yet counted | 10 m |
 
 ## Remaining in Revamp 1
 
