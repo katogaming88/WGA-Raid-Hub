@@ -25,6 +25,13 @@ begin
     raise exception 'Not signed in';
   end if;
 
+  -- A signup becomes a place on the team when the season starts, and that
+  -- place opens the guild's data (#1699), so only someone in the guild can
+  -- sign up, as claim_name() asks.
+  if not (p_team_id = any (public.my_guild_team_ids())) then
+    raise exception 'You need to be in the guild to sign up. Ask an officer for the team''s invite link.';
+  end if;
+
   if not exists (
     select 1 from public.team_seasons ts
      where ts.team_id = p_team_id and ts.season_code = p_season and ts.signups_open
