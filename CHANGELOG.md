@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [4.0.3] - 2027-01-01
+
+### Frontend
+
+- On the Roster's Archived tab, someone's archived characters are indented under their name, so the next people in the list no longer look like part of their group (#2407).
+
 ## [4.0.2] - 2027-01-01
 
 ### Frontend

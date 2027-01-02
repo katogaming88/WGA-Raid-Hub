@@ -312,3 +312,49 @@ describe('Roster page (new app), attendance and items awarded', () => {
     }
   });
 });
+
+describe('Archived tab (#2407)', () => {
+  // A member with two archived characters, then someone with one.
+  const archived = (player, id, teamMemberId, archivedAt) => ({
+    ...player,
+    id,
+    name_realm: `Archived${id}-Illidan`,
+    nickname: null,
+    team_member_id: teamMemberId,
+    archived_at: archivedAt
+  });
+
+  for (const width of [1280, 390]) {
+    it(`indents a member’s characters under their header, and nobody else, at ${width}px`, async () => {
+      const opened = await openApp(browser, server.port, {
+        ...STATE,
+        viewport: { width, height: 844 },
+        tables: {
+          ...ROSTER_TABLES,
+          players: [
+            ...SCENARIO.players,
+            archived(SCENARIO.players[0], 90, 900, '2026-09-20T23:30:00Z'),
+            archived(SCENARIO.players[1], 92, 900, '2026-09-10T23:30:00Z'),
+            archived(SCENARIO.players[1], 91, null, '2026-09-01T23:30:00Z')
+          ]
+        },
+        session: storedSession({ battlenet: 'Kato#1499', discord: 'Phoenix Officer' }),
+        who: 'officer'
+      });
+      try {
+        await opened.page.getByRole('tab', { name: 'Archived (2)' }).click();
+        const table = opened.page.getByRole('table', { name: 'Archived', exact: true });
+        await table.waitFor();
+        const lefts = (selector) =>
+          table.locator(selector).evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left));
+        const grouped = await lefts('.archived-char .spec-icon');
+        const single = await lefts('tbody tr:not(.archived-char) .spec-icon');
+        expect(grouped).toHaveLength(2);
+        expect(single).toHaveLength(1);
+        for (const left of grouped) expect(left).toBeGreaterThanOrEqual(single[0] + 10);
+      } finally {
+        await opened.context.close();
+      }
+    });
+  }
+});
