@@ -372,6 +372,20 @@ describe('session and access helpers', () => {
     expect(reported).toHaveLength(1);
   });
 
+  it('does not report a cancelled sign-in, and says so plainly', async () => {
+    const reported: unknown[] = [];
+    setErrorReporter((e) => reported.push(e));
+    const error = 'The resource owner or authorization server denied the request';
+    const client = { auth: { getSession: async () => ({ data: { session: null }, error: null }) } };
+    const search = `?${new URLSearchParams({ error: 'access_denied', error_description: error })}`;
+    await loadInitialSession(client as never, { pathname: '/me', search, hash: '' } as Location);
+    expect(reported).toHaveLength(0);
+
+    renderApp('/me', seededHandlers(), { authReturn: { intent: 'sign-in', error } });
+    expect(await screen.findByText('Sign-in was cancelled. You can try again whenever you like.')).toBeInTheDocument();
+    expect(screen.queryByText(/resource owner/)).not.toBeInTheDocument();
+  });
+
   it('strips a refused sign-in from the address, so the next return address does not carry it back', () => {
     expect(
       withoutAuthError({

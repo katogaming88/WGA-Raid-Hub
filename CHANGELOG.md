@@ -12,6 +12,12 @@ answers to.
 
 ---
 
+## [4.0.2] - 2027-01-01
+
+### Frontend
+
+- Pressing Cancel while signing in now says the sign-in was cancelled, in plain words. It used to show a raw error and send us an alert as if the site had broken (#2402).
+
 ## [4.0.0] - 2027-01-01
 
 ### Frontend
