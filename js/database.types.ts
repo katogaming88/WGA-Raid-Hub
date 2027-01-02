@@ -8007,6 +8007,7 @@ export type Database = {
       }
       only_guild_id: { Args: never; Returns: number }
       person_for_discord_id: { Args: { p_discord_id: string }; Returns: number }
+      person_guild_ids: { Args: { p_person_id: number }; Returns: number[] }
       person_owns_player: {
         Args: { p_person_id: number; p_player_id: number }
         Returns: boolean

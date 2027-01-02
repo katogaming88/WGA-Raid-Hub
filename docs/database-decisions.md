@@ -10,6 +10,18 @@ Each heading's date is the real calendar date the decision was made. It is delib
 
 ---
 
+## 2027-01-01 -- Only people in the guild can sign up for a season (#2366)
+
+Shipped: 20270101193928_season_signup_guild_only.sql
+
+A signup needs no approval and goes on the roster when the season starts. Since #1699 a place on a team opens the guild's data, so any Discord account could have signed itself in.
+
+- **`declare_season_signup()` and `submit_season_signup()` ask `my_guild_team_ids()`**, as `claim_name()` does. Unlike a claim, an ended place on the team is not enough: a raider who was removed comes back through an invite link or an officer first. The old site's function stays, with the check, while going back to that site is possible.
+- **Closing signups asks again.** Someone can leave after signing up, so `signup_promotion_plan()` skips a signer who is not in the guild with the reason `not_in_guild`. It covers a leader closing by hand and the season starting. The signup stays as it is and the officers are told, as for the other skipped ones.
+- **An officer's approval does not get past that.** An approved signup is skipped too. An officer who wants them on the team sends the invite link, which puts them in the guild.
+- **A signup with no account on it is skipped.** Nothing shows whose it is. None was waiting on production on 2027-01-01.
+- **`person_guild_ids(person_id)` now holds the rule, and `my_guild_ids()` calls it.** The season start runs with nobody signed in, so it can't ask about "me". `in_guild()` was not used: it leaves out guild jobs, so a BoE manager could have signed up and then been skipped.
+
 ## 2026-12-30 -- A guild chooses the order its teams are listed in (#2372)
 
 Shipped: 20261230115213_guild_team_order.sql

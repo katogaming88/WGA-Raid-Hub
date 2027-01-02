@@ -20,7 +20,7 @@
 // transaction, fixture writes happen as postgres, the RPC call happens as the
 // impersonated caller, and assertions happen back as postgres.
 import { describe, it, expect, afterAll } from 'vitest';
-import { pool, withTxn, seedSeason, SIGNUP_OWNER_T1, RLS_DENIED } from './helpers.js';
+import { pool, withTxn, seedSeason, RAIDER_T1, RLS_DENIED } from './helpers.js';
 
 const openSignups = (q, season = 'seed-season', open = true) =>
   q('insert into public.team_seasons (team_id, season_code, signups_open) values (1, $1, $2)', [season, open]);
@@ -60,9 +60,9 @@ describe('submit_season_signup', () => {
   it('a signed-in caller inserts a pending signup owned by them, stamped with the tier they picked', async () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
-      const res = await submit(asUser, SIGNUP_OWNER_T1);
+      const res = await submit(asUser, RAIDER_T1);
       const signup = (await q('select * from public.season_signups where id = $1', [res.rows[0].id])).rows[0];
-      expect(signup.auth_user_id).toBe(SIGNUP_OWNER_T1);
+      expect(signup.auth_user_id).toBe(RAIDER_T1);
       expect(signup.status).toBe('pending');
       expect(signup.season).toBe('seed-season');
       expect(signup.class_spec_id).toBe(1);
@@ -79,9 +79,9 @@ describe('submit_season_signup', () => {
 
   it("raises when the team's signups are closed for that tier: no row, or a row with the switch off", async () => {
     await withTxn(async ({ q, asUser }) => {
-      await expect(submit(asUser, SIGNUP_OWNER_T1)).rejects.toThrow(/signups are not open/);
+      await expect(submit(asUser, RAIDER_T1)).rejects.toThrow(/signups are not open/);
       await openSignups(q, 'seed-season', false);
-      await expect(submit(asUser, SIGNUP_OWNER_T1)).rejects.toThrow(/signups are not open/);
+      await expect(submit(asUser, RAIDER_T1)).rejects.toThrow(/signups are not open/);
     });
   });
 
@@ -89,10 +89,10 @@ describe('submit_season_signup', () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
       await seedSeason(q, 'signup-other-tier');
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_season: 'signup-other-tier' })).rejects.toThrow(
+      await expect(submit(asUser, RAIDER_T1, { p_season: 'signup-other-tier' })).rejects.toThrow(
         /signups are not open/
       );
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_season: 'MIDX' })).rejects.toThrow(/signups are not open/);
+      await expect(submit(asUser, RAIDER_T1, { p_season: 'MIDX' })).rejects.toThrow(/signups are not open/);
     });
   });
 
@@ -100,10 +100,10 @@ describe('submit_season_signup', () => {
     await withTxn(async ({ q, asUser }) => {
       await seedSeason(q, 'signup-code-tier', 'Signup Name Tier');
       await openSignups(q, 'signup-code-tier');
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_season: 'Signup Name Tier' })).rejects.toThrow(
+      await expect(submit(asUser, RAIDER_T1, { p_season: 'Signup Name Tier' })).rejects.toThrow(
         /signups are not open/
       );
-      const res = await submit(asUser, SIGNUP_OWNER_T1, { p_season: 'signup-code-tier' });
+      const res = await submit(asUser, RAIDER_T1, { p_season: 'signup-code-tier' });
       expect(await seasonOf(q, res.rows[0].id)).toBe('signup-code-tier');
     });
   });
@@ -111,18 +111,18 @@ describe('submit_season_signup', () => {
   it('with no tier passed, takes the one tier the team has open', async () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
-      const res = await submit(asUser, SIGNUP_OWNER_T1, { p_season: null });
+      const res = await submit(asUser, RAIDER_T1, { p_season: null });
       expect(await seasonOf(q, res.rows[0].id)).toBe('seed-season');
     });
   });
 
   it('with no tier passed, refuses when none is open and when more than one is', async () => {
     await withTxn(async ({ q, asUser }) => {
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_season: null })).rejects.toThrow(/signups are not open/);
+      await expect(submit(asUser, RAIDER_T1, { p_season: null })).rejects.toThrow(/signups are not open/);
       await openSignups(q);
       await seedSeason(q, 'signup-second-tier');
       await openSignups(q, 'signup-second-tier');
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_season: null })).rejects.toThrow(/pick one/);
+      await expect(submit(asUser, RAIDER_T1, { p_season: null })).rejects.toThrow(/pick one/);
     });
   });
 
@@ -130,7 +130,7 @@ describe('submit_season_signup', () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
       await q("update public.team_settings set config = '{}'::jsonb where team_id = 1");
-      const res = await submit(asUser, SIGNUP_OWNER_T1);
+      const res = await submit(asUser, RAIDER_T1);
       expect(await seasonOf(q, res.rows[0].id)).toBe('seed-season');
     });
   });
@@ -138,7 +138,7 @@ describe('submit_season_signup', () => {
   it('raises on a class/spec that does not exist', async () => {
     await withTxn(async ({ q, asUser }) => {
       await openSignups(q);
-      await expect(submit(asUser, SIGNUP_OWNER_T1, { p_spec: 'Nope' })).rejects.toThrow(/unknown class\/spec/);
+      await expect(submit(asUser, RAIDER_T1, { p_spec: 'Nope' })).rejects.toThrow(/unknown class\/spec/);
     });
   });
 });

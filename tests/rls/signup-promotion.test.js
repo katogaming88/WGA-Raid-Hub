@@ -16,11 +16,11 @@ const personOf = async (q, memberId) =>
 
 // A signup as declare_season_signup() leaves it: the signer's person and the
 // character's name, pending.
-async function declared(q, teamId, season, memberId, nameRealm) {
+async function declared(q, teamId, season, memberId, nameRealm, status = 'pending') {
   const { rows } = await q(
     `insert into public.season_signups (team_id, season, person_id, signup_name_realm, class_spec_id, status)
-     values ($1, $2, $3, $4, 1, 'pending') returning id`,
-    [teamId, season, await personOf(q, memberId), nameRealm]
+     values ($1, $2, $3, $4, 1, $5) returning id`,
+    [teamId, season, await personOf(q, memberId), nameRealm, status]
   );
   return rows[0].id;
 }
@@ -60,13 +60,8 @@ async function scene(q) {
     swap: await declared(q, t, season, swapper.memberId, n.next),
     first: await declared(q, t, season, newcomer.memberId, n.first),
     skipped: await declared(q, t, season, twoMains.memberId, n.third),
-    join: (
-      await q(
-        `insert into public.season_signups (team_id, season, signup_name_realm, class_spec_id, status)
-         values ($1, $2, $3, 1, 'approved') returning id`,
-        [t, season, n.outsider]
-      )
-    ).rows[0].id
+    // In the guild through another of its teams (#2366), and new to this one.
+    join: await declared(q, t, season, (await seedTeam(q)).raider.memberId, n.outsider, 'approved')
   };
   return { team, season, n, signups, ids: { stayId, oldId, twoAId, twoBId, goneId, quietId }, quiet };
 }
@@ -126,14 +121,12 @@ describe('preview_signup_promotion()', () => {
   it('skips two signups that would swap from the same character', async () => {
     await withTxn(async ({ q, asUser }) => {
       const s = await scene(q);
-      const second = (
-        await q(
-          `insert into public.season_signups (team_id, season, signup_name_realm, class_spec_id, status, swap_from_name_realm)
-           values ($1, $2, $3, 1, 'pending', $4) returning id`,
-          [s.team.teamId, s.season, name('Second'), s.n.gone]
-        )
-      ).rows[0].id;
-      await q('update public.season_signups set swap_from_name_realm = $1 where id = $2', [s.n.gone, s.signups.join]);
+      const guildmate = (await seedTeam(q)).raider.memberId;
+      const second = await declared(q, s.team.teamId, s.season, guildmate, name('Second'));
+      await q('update public.season_signups set swap_from_name_realm = $1 where id = any ($2)', [
+        s.n.gone,
+        [s.signups.join, second]
+      ]);
       const p = await preview(asUser, s.team.leader.uid, s);
       expect(
         p.skipped
@@ -142,6 +135,42 @@ describe('preview_signup_promotion()', () => {
           .sort()
       ).toEqual([s.signups.join, second].sort());
       expect(p.swaps.map((x) => x.from_player_id)).toEqual([s.ids.oldId]);
+    });
+  });
+
+  // #2366: a signup goes on the roster with nobody approving it, so the
+  // signer has to be in the guild when signups close, not only on the day
+  // they signed up.
+  it('leaves a signer who is not in the guild for an officer, and promotes nothing of theirs', async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await scene(q);
+      const removed = await seedMember(q, { teamId: s.team.teamId });
+      const left = await declared(q, s.team.teamId, s.season, removed.memberId, name('Left'), 'approved');
+      await q('update public.team_members set archived_at = now() where id = $1', [removed.memberId]);
+      // A signup with no account on it can't be shown to be a member's. This
+      // one names the swapper's old character, which must not hold them up.
+      const unknown = (
+        await q(
+          `insert into public.season_signups (team_id, season, signup_name_realm, class_spec_id, status, swap_from_name_realm)
+           values ($1, $2, $3, 1, 'pending', $4) returning id`,
+          [s.team.teamId, s.season, s.n.old, s.n.old]
+        )
+      ).rows[0].id;
+      const p = await preview(asUser, s.team.leader.uid, s);
+      expect(
+        p.skipped
+          .filter((x) => x.reason === 'not_in_guild')
+          .map((x) => x.signup_id)
+          .sort()
+      ).toEqual([left, unknown].sort());
+      expect(p.swaps.map((x) => x.signup_id)).toEqual([s.signups.swap]);
+      await promote(asUser, s.team.leader.uid, s, p.expected, []);
+      const { rows } = await q('select status from public.season_signups where id = any ($1) order by status', [
+        [left, unknown]
+      ]);
+      expect(rows.map((r) => r.status)).toEqual(['approved', 'pending']);
+      const m = await q('select archived_at from public.team_members where id = $1', [removed.memberId]);
+      expect(m.rows[0].archived_at).toBeInstanceOf(Date);
     });
   });
 

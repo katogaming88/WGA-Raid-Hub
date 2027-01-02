@@ -5,7 +5,16 @@
 // season; seedSeason() dates are all in the past, so each has started.
 import { describe, it, expect, afterAll } from 'vitest';
 import { randomUUID } from 'node:crypto';
-import { pool, withTxn, seedTeam, seedMember, seedPlayer, seedSeason, SITE_ADMIN } from './helpers.js';
+import {
+  pool,
+  withTxn,
+  insertDiscordUser,
+  seedTeam,
+  seedMember,
+  seedPlayer,
+  seedSeason,
+  SITE_ADMIN
+} from './helpers.js';
 
 afterAll(() => pool.end());
 
@@ -291,11 +300,18 @@ describe('close_started_season_signups()', () => {
     });
   });
 
-  it('brings an archived signer back as a raider', async () => {
+  it('brings an archived signer who is still in the guild back as a raider', async () => {
     await withTxn(async ({ q }) => {
       const s = await scene(q);
       const back = await seedMember(q, { teamId: s.team.teamId });
       await q(`update public.team_members set archived_at = now(), role = 'officer' where id = $1`, [back.memberId]);
+      // Still on another of the guild's teams (#2366).
+      const other = await seedTeam(q);
+      await q('insert into public.team_members (team_id, discord_id, role) values ($1, $2, $3)', [
+        other.teamId,
+        back.discordId,
+        'raider'
+      ]);
       const nameRealm = name('Back');
       await declared(q, s.team.teamId, s.season, back.memberId, nameRealm);
       await run(q);
@@ -312,6 +328,39 @@ describe('close_started_season_signups()', () => {
       expect(rows.find((r) => r.action === 'Player Added' && r.target_id === added.id).detail).toMatch(
         /membership restored$/
       );
+    });
+  });
+
+  // #2366: signed up before the check shipped, or removed since.
+  it('puts nobody from outside the guild on the roster, and tells the officers they are waiting', async () => {
+    await withTxn(async ({ q }) => {
+      const s = await scene(q);
+      const t = s.team.teamId;
+      await officerChannel(q, t);
+      const removed = await seedMember(q, { teamId: t });
+      const strangerUid = randomUUID();
+      await insertDiscordUser(q, strangerUid, `stranger-${strangerUid}`);
+      const n = { removed: name('ARemoved'), stranger: name('BStranger') };
+      await declared(q, t, s.season, removed.memberId, n.removed);
+      await q('update public.team_members set archived_at = now() where id = $1', [removed.memberId]);
+      await q(
+        `insert into public.season_signups (team_id, season, auth_user_id, signup_name_realm, class_spec_id, status)
+         values ($1, $2, $3, $4, 1, 'approved')`,
+        [t, s.season, strangerUid, n.stranger]
+      );
+      await run(q);
+
+      expect(await player(q, t, n.removed)).toBeUndefined();
+      expect(await player(q, t, n.stranger)).toBeUndefined();
+      const m = await q('select archived_at from public.team_members where id = $1', [removed.memberId]);
+      expect(m.rows[0].archived_at).toBeInstanceOf(Date);
+      const waiting = (await notices(q, t)).rows[0].payload.waiting;
+      expect(waiting.filter((w) => w.reason === 'not_in_guild')).toEqual([
+        { name: n.removed, reason: 'not_in_guild' },
+        { name: n.stranger, reason: 'not_in_guild' }
+      ]);
+      // Everyone else's signup still went through.
+      expect((await player(q, t, s.n.next)).archived_at).toBeNull();
     });
   });
 

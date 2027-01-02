@@ -12,6 +12,25 @@ answers to.
 
 ---
 
+## [4.0.1] - 2027-01-01
+
+### Frontend
+
+- Closing signups lists anyone who signed up but isn't in the guild, with a note to send them the team's invite link (#2366).
+
+### Backend
+
+- Only people in the guild can sign up for a season. Anyone else, including a raider who was removed and is on no other team, is told to ask an officer for the team's invite link (#2366).
+- Nobody from outside the guild goes on a roster when signups close or a season starts. Their signup waits for an officer (#2366).
+
+### Functions
+
+- The "Signups Closed" post in Discord says when a signup is waiting because the person isn't in the guild (#2366).
+
+### Project
+
+- Time log rows for go-live night (#1105).
+
 ## [4.0.0] - 2027-01-01
 
 ### Frontend

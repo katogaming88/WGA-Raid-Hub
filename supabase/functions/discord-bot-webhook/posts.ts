@@ -128,7 +128,8 @@ function signupField(s: Payload, submittedAt: string): Field {
 // signup_promotion_plan()'s reasons.
 const WAITING_REASONS: Record<string, string> = {
   several_characters: 'has more than one character on the roster',
-  character_taken: 'another signup uses the same character'
+  character_taken: 'another signup uses the same character',
+  not_in_guild: 'not in the guild, so they need an invite link'
 };
 
 // A list as one field, a line each, with its count in the name. A list too
