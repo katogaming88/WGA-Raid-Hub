@@ -19,10 +19,10 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Revamp 4: cutover                  |      14 h 5 m |             |
 | Phase 1: For the guild test        |     37 h 25 m |       ~29 h |
 | Phase 2: Before the new site goes live |  173 h 38 m |  ~105 h 50 m |
-| Phase 3: After the new site goes live  |  39 h 39 m |   ~56 h 40 m |
+| Phase 3: After the new site goes live  |  39 h 59 m |   ~56 h 40 m |
 | Phase 4: Anytime, alongside        |       2 h 0 m |  ~31 h 20 m |
 | Phase 5: Back burner               |           0 m |       ~13 h |
-| **All revamp work**                | **387 h 38 m**  |             |
+| **All revamp work**                | **387 h 58 m**  |             |
 
 ### By area
 
@@ -50,7 +50,7 @@ Work that happened in the same sessions but isn't part of the revamp (bug fixes,
 | Raid nights and lineups | Phase 3 | 1 h 20 m | |
 | The look across the site | Phase 3 | 3 h 28 m | ~5 h |
 | Wishlist and priority rules | Phase 3 | 5 h 31 m | ~13 h |
-| Cleanup after go-live | Phase 3 | 2 h 20 m | |
+| Cleanup after go-live | Phase 3 | 2 h 40 m | |
 | Midnight Season 3 catalog | Phase 4 | 2 h 0 m | ~5 h 30 m |
 | App delivery and CI | Phase 4 | 0 m | ~2 h 50 m |
 | CI and deploy | Phase 4 | 0 m | ~10 h 50 m |
@@ -1526,6 +1526,7 @@ Totals are the sum of the rows below. They were kept by hand until 2026-09-18, w
 | Time (ET) | Item | Phase | Elapsed | Build / Kat | Tokens | Notes |
 | --- | --- | --- | ---: | --- | ---: | --- |
 | 7:37-8:07 PM | #2366: only people in the guild can sign up for a season, and nobody else goes on a roster when one starts; migration, database tests, docs, stamp 4.0.1, changelog, these rows | Phase 3: After the new site goes live / Cleanup after go-live (#2366) | 30 m | 30 m build | 230,000 | Time and tokens estimated to the end of the build. Review and merge not yet counted |
+| 8:05-8:25 PM | #2366: CodeRabbit (nothing to fix), the fresh-agent review of PR #2404 (a raider could bring in a stranger by naming the stranger's character), fixed with its tests | Phase 3: After the new site goes live / Cleanup after go-live (#2366) | 20 m | 20 m build | 260,000 | Time and tokens estimated. Tokens include the reviewer's 167,299. Its re-check, Kat's review and merge not yet counted |
 
 ## Not counted (same sessions, not revamp)
 

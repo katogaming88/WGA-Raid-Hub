@@ -20,7 +20,20 @@ afterAll(() => pool.end());
 
 const name = (label) => `${label}${randomUUID().slice(0, 6)}-Illidan`;
 
+// The signer's own saved character, which a signup has to name to put a new one
+// on the roster (#2366).
+async function saveCharacter(q, personId, nameRealm) {
+  const [charName, realm] = nameRealm.split('-');
+  await q(
+    `insert into public.characters (person_id, blizzard_id, name, realm, realm_slug, class_name, spec_name, level)
+     values ($1, $2, $3, $4, lower($4), 'Mage', 'Frost', 90)`,
+    [personId, Math.floor(Math.random() * 1e9), charName, realm]
+  );
+}
+
 async function declared(q, teamId, season, memberId, nameRealm) {
+  const person = await q('select person_id from public.team_members where id = $1', [memberId]);
+  await saveCharacter(q, person.rows[0].person_id, nameRealm);
   const { rows } = await q(
     `insert into public.season_signups (team_id, season, person_id, signup_name_realm, class_spec_id, status)
      select $1, $2, person_id, $4, 1, 'pending' from public.team_members where id = $3 returning id`,
@@ -361,6 +374,29 @@ describe('close_started_season_signups()', () => {
       ]);
       // Everyone else's signup still went through.
       expect((await player(q, t, s.n.next)).archived_at).toBeNull();
+    });
+  });
+
+  // The whole way in the fresh-agent review of PR #2404 found.
+  it("a raider naming a stranger's character does not let the stranger in", async () => {
+    await withTxn(async ({ q, asUser }) => {
+      const s = await scene(q);
+      const t = s.team.teamId;
+      const uid = randomUUID();
+      await insertDiscordUser(q, uid, `stranger-${uid}`);
+      const stranger = (await q('select id from public.people where auth_user_id = $1', [uid])).rows[0].id;
+      const theirs = name('Theirs');
+      await saveCharacter(q, stranger, theirs);
+      const guildmate = (await seedTeam(q)).raider;
+      await asUser(guildmate.uid, "select public.submit_season_signup($1, $2, 'Mage', 'Frost', p_season => $3)", [
+        t,
+        theirs,
+        s.season
+      ]);
+      await run(q);
+      expect(await player(q, t, theirs)).toBeUndefined();
+      const { rows } = await q('select public.person_guild_ids($1) as ids', [stranger]);
+      expect(rows[0].ids).toEqual([]);
     });
   });
 

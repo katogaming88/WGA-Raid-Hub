@@ -25,7 +25,14 @@ AS $function$
                join teams t on t.id = s.team_id
               where (pe.id = s.person_id or (s.person_id is null and pe.auth_user_id = s.auth_user_id))
                 and t.guild_id = any (person_guild_ids(pe.id))
-           ) as in_guild
+           ) as in_guild,
+           exists (
+             select 1
+               from people pe
+               join characters c on c.person_id = pe.id and c.game = 'retail'
+              where (pe.id = s.person_id or (s.person_id is null and pe.auth_user_id = s.auth_user_id))
+                and c.name_realm_key = lower(replace(s.signup_name_realm, ' ', ''))
+           ) as own_character
       from season_signups s
      where s.team_id = p_team_id and s.season = p_season and s.status <> 'rejected'
   ),
@@ -50,12 +57,14 @@ AS $function$
   plan as (
     select case when not t.in_guild then 'skipped'
                 when t.same_id is not null then 'stays'
+                when not t.own_character then 'skipped'
                 when t.held > 1 or taken then 'skipped'
                 when t.from_id is not null then 'swaps'
                 when t.member_id is not null then 'first_mains'
                 else 'joins' end as kind,
            case when not t.in_guild then 'not_in_guild'
                 when t.same_id is not null then null
+                when not t.own_character then 'not_their_character'
                 when t.held > 1 then 'several_characters'
                 when taken then 'character_taken' end as reason,
            t.id, t.signup_name_realm, t.same_id, t.from_id
@@ -63,7 +72,8 @@ AS $function$
      cross join lateral (
        select t.from_id is not null and exists (
                 select 1 from todo o
-                 where o.id <> t.id and o.in_guild and (o.from_id = t.from_id or o.same_id = t.from_id)
+                 where o.id <> t.id and o.in_guild
+                    and ((o.own_character and o.from_id = t.from_id) or o.same_id = t.from_id)
               ) as taken
      ) x
   )

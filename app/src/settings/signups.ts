@@ -52,7 +52,7 @@ export type PromotionEntry = {
   name_realm: string;
   from_player_id?: number;
   from_name_realm?: string;
-  reason?: 'several_characters' | 'character_taken' | 'not_in_guild';
+  reason?: 'several_characters' | 'character_taken' | 'not_in_guild' | 'not_their_character';
 };
 
 export type PromotionPreview = {
@@ -68,5 +68,6 @@ export type PromotionPreview = {
 export const SKIP_REASONS: Record<NonNullable<PromotionEntry['reason']>, string> = {
   several_characters: 'has more than one character on the roster; pick which one this replaces by hand',
   character_taken: 'another signup uses the same character; settle the two by hand',
-  not_in_guild: 'not in the guild; if they should be on the team, send them its invite link'
+  not_in_guild: 'not in the guild; if they should be on the team, send them its invite link',
+  not_their_character: 'not one of the characters saved on their account; check with them whose it is'
 };
