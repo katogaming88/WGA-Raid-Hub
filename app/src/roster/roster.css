@@ -623,7 +623,8 @@ a.raider-name:hover {
   box-shadow: var(--section-head-edge);
 }
 
-.archived-char > th {
+/* As specific as the roster cells' own padding, which would otherwise win. */
+.roster-table.archived-table tbody tr.archived-char > th {
   padding-left: var(--space-5);
 }
 
