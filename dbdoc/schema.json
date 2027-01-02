@@ -24614,6 +24614,12 @@
       "return_type": "_int4",
       "arguments": "",
       "type": "FUNCTION"
+    },
+    {
+      "name": "public.person_guild_ids",
+      "return_type": "_int4",
+      "arguments": "p_person_id integer",
+      "type": "FUNCTION"
     }
   ],
   "enums": [

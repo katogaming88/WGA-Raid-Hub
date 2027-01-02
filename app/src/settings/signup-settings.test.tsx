@@ -35,7 +35,11 @@ const PREVIEW = {
     { player_id: 8, name_realm: 'Quietone-Illidan' },
     { player_id: 9, name_realm: 'Gonefishing-Illidan' }
   ],
-  skipped: [{ signup_id: 4, name_realm: 'Twomains-Illidan', reason: 'several_characters' }]
+  skipped: [
+    { signup_id: 4, name_realm: 'Twomains-Illidan', reason: 'several_characters' },
+    { signup_id: 5, name_realm: 'Stranger-Illidan', reason: 'not_in_guild' },
+    { signup_id: 6, name_realm: 'Borrowed-Illidan', reason: 'not_their_character' }
+  ]
 };
 
 function handlers({
@@ -124,6 +128,8 @@ describe('Signup settings', () => {
     expect(within(dialog).getByText('Brellik-Illidan')).toBeInTheDocument();
     expect(within(dialog).getByText('Sorrelwind-Illidan, replacing Sorrelmoon-Illidan')).toBeInTheDocument();
     expect(within(dialog).getByText(/Twomains-Illidan: has more than one character/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Stranger-Illidan: not in the guild/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Borrowed-Illidan: not one of the characters/)).toBeInTheDocument();
 
     const keep = within(dialog).getByRole('checkbox', { name: 'Quietone-Illidan' });
     expect(keep).toBeChecked();

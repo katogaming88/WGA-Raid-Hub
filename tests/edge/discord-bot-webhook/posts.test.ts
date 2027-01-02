@@ -45,7 +45,9 @@ export const PAYLOADS: Record<string, Record<string, unknown>> = {
     archived: ['@here'],
     waiting: [
       { name: 'Dknixy-Area52', reason: 'several_characters' },
-      { name: 'Shared-Illidan', reason: 'character_taken' }
+      { name: 'Shared-Illidan', reason: 'character_taken' },
+      { name: 'Stranger-Illidan', reason: 'not_in_guild' },
+      { name: 'Borrowed-Illidan', reason: 'not_their_character' }
     ]
   }
 };
@@ -191,7 +193,7 @@ Deno.test('leave says who set it, the dates and why; an end says only who and wh
 
 Deno.test('signups closing by themselves lists who joined, swapped, left and waits (#1613)', () => {
   const message = buildPost('signupsClosed', PAYLOADS.signupsClosed, ROLE, AT);
-  assertEquals(message.content, `<@&${ROLE}> 2 signups need an officer.`);
+  assertEquals(message.content, `<@&${ROLE}> 4 signups need an officer.`);
   const [embed] = message.embeds;
   assertEquals(embed.title, 'Midnight Season 3 Signups Closed');
   assertEquals(embed.description, 'The season started, so signups closed by themselves.');
@@ -199,8 +201,8 @@ Deno.test('signups closing by themselves lists who joined, swapped, left and wai
     embed.fields?.map((f) => [f.name, f.value]),
     [
       [
-        'Needs an officer (2)',
-        'Dknixy-Area52: has more than one character on the roster\nShared-Illidan: another signup uses the same character'
+        'Needs an officer (4)',
+        "Dknixy-Area52: has more than one character on the roster\nShared-Illidan: another signup uses the same character\nStranger-Illidan: not in the guild, so they need an invite link\nBorrowed-Illidan: not one of the signer's own characters"
       ],
       ['Joined the roster (1)', '@everyone'],
       ['Changed character (1)', 'Katorrí-Stormrage → Katalt-Stormrage'],

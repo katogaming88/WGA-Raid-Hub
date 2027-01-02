@@ -18,6 +18,13 @@ begin
   if v_auth_user_id is null then
     raise exception 'Not signed in';
   end if;
+
+  -- A signup becomes a place on the team when the season starts, and that
+  -- place opens the guild's data (#1699), so only someone in the guild can
+  -- sign up, as claim_name() asks.
+  if not (p_team_id = any (public.my_guild_team_ids())) then
+    raise exception 'You need to be in the guild to sign up. Ask an officer for the team''s invite link.';
+  end if;
   -- A signup with no character could not be posted (CodeRabbit on #1729).
   if coalesce(btrim(p_name_realm), '') = '' then
     raise exception 'Character name is required';

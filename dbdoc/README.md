@@ -568,6 +568,7 @@
 | public.set_guild_team_order | void | p_guild_id integer, p_team_ids integer[] | FUNCTION |
 | public.my_guild_ids | _int4 |  | FUNCTION |
 | public.my_guild_team_ids | _int4 |  | FUNCTION |
+| public.person_guild_ids | _int4 | p_person_id integer | FUNCTION |
 
 ## Enums
 
